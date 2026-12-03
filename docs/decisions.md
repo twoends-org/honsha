@@ -15,7 +15,7 @@ when it no longer fits the context budget. A line leaves once a standard states 
 - 2026-12-02: TypeScript import graph: dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx`; TypeScript 7.0 has no compiler API.
 - 2026-12-02: `doctor`'s context probe runs on the default model: haiku answered NONE while the hook's output held the marker.
 - 2026-12-03: Installed from its own folder (a local marketplace), the kit is copied with `node_modules`, whose pnpm links fail on Windows (EPERM): install with `node_modules` moved aside. The copy is a snapshot: a change reaches sessions after a reinstall.
-- 2026-12-03: The kit's commits carry the agent's identity: repository-local git config with its noreply address.
-- 2026-12-03: `HONSHA_NAMES` holds the host's list as the agent sees it (`names --list` with gh as the agent), the list `pr` uses; the person's login would match the organisation's name in every PR body.
-- 2026-12-03: The organisation's actions policy allows GitHub's own actions plus `pnpm/action-setup`, all pinned to a full commit SHA.
-- 2026-12-03: A repository Actions policy allows `pull_request_target` for `.github/workflows/names.yml` alone: GitHub blocks the event on public repositories without one.
+- 2026-12-03: The kit's commits carry the agent's identity (repository-local git config, its noreply address).
+- 2026-12-03: `HONSHA_NAMES` is the host's list as the agent sees it, as `pr` uses it; the person's login would match the org's name.
+- 2026-12-03: Organisation actions policy: GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA.
+- 2026-12-03: A repository Actions policy allows `pull_request_target` for `names.yml` alone; public repositories block it without one.
