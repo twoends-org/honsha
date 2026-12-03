@@ -498,10 +498,10 @@ Each objective leaves a tool that is used from then on.
 | --- | --- | --- |
 | O1 | Stopping the first edit with the rules (deny once, then retry) works in the desktop app and the CLI | verified 2026-12-02 in both |
 | O1 | The `context` output stays within 10,000 characters. Above it, Claude Code saves the text to a file and the session sees only a 2 KB preview (verified 2026-12-02) | verified 2026-12-03: 7,159 characters in the kit, 5,264 in a project |
-| O1 | The probe on a public repository | to verify |
+| O1 | The probe on a public repository | verified 2026-12-03: every check passed on a throwaway public repository |
 | O1 | The secret scanner, chosen from the November trial | decided 2026-12-02: Betterleaks 1.10.1 (`docs/decisions.md`) |
 | O1 | The Windows host file and `rules` on the first shell command: in O1's integration, or as the kit's first item after O1 | decided 2026-12-02: in O1's integration |
-| O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | to verify on the kit's first PR |
+| O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | verified 2026-12-03 on the kit's first PR: the job reads the secret under `pull_request_target` once a repository Actions policy allows the event (GitHub blocks it on public repositories since 2026-12-02), and its check is required |
 | O1 | The import-graph tool for TypeScript, for the blast radius | decided 2026-12-02: dependency-cruiser 18.9.0 with typescript 6.0.3 (`docs/decisions.md`) |
 | O2 | The probe on a private repository | to verify |
 | O2 | A project's CI, which calls the kit's workflow, uses the organisation's minutes and not the kit's (expected; documented only indirectly) | to verify |
