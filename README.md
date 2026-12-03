@@ -150,9 +150,9 @@ code. Its list is a secret of an environment that only the default branch can us
 it. It runs on `pull_request_target`, which GitHub blocks on public repositories since 2026-12-02 unless an Actions
 event policy allows it: without one, every run of `names` is a startup failure.
 
-A run starts when a pull request is opened, on each push to it, and when its body alone is edited, on the web or with
-`gh`. An edit that sends the unchanged title along with the body starts none, so `honsha pr` sends the title only when
-it changed. Whether an edit of the title alone starts one is untested (#15).
+A run starts when a pull request is opened, on each push to it, and when its title alone or its body alone is edited, on
+the web or with `gh`. An edit that sends the unchanged title along with the body starts none, so `honsha pr` sends the
+title only when it changed.
 
 1. **Settings** › **Environments** › **New environment**, named `names`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
