@@ -126,11 +126,11 @@ async function signInSteps(options: SetupOptions, runner: Runner): Promise<{ cha
  * git's global user.name and user.email set to the agent's (§13), so that no commit carries the person's name. The
  * values before the first change are kept in the host folder, once, as the settings file's are.
  */
-async function identityChanges(hostDir: string, agent: string, runner: Runner): Promise<Change[]> {
+async function identityChanges(dir: string, agent: string, runner: Runner): Promise<Change[]> {
   const { want, have, differs } = await gitIdentity(runner, agent);
   if (!differs) return [];
-  const kept = path.join(hostDir, "git-identity.honsha.bak");
-  const says = [`set git's global user.name to ${want["user.name"]} and user.email to ${want["user.email"]}`, `the previous values are kept in ${kept}`];
+  const kept = path.join(dir, "git-identity.honsha.bak");
+  const says = [`set git's global ${Object.entries(want).map(([key, value]) => `${key} to ${value}`).join(" and ")}`, `the previous values are kept in ${kept}`];
   const apply = async (): Promise<void> => {
     if (!existsSync(kept)) writeJsonFile(kept, have);
     for (const [key, value] of Object.entries(want)) {
