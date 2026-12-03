@@ -49,6 +49,8 @@ without this file, and refuses a change, a branch name or a PR text that holds a
 - A project joins with a `honsha.json` at its root: its stacks, its verify commands, its own area paths.
 - Ask a session to work on an issue, or run `/honsha:work <owner/repo>#<n>`. The skill runs `honsha start`, the work,
   `honsha verify`, `honsha review` and `honsha pr`, then follows CI. You approve and merge.
+- A pull request that `honsha pr` opens requests the review of every account with admin rights on the repository other
+  than the agent's: GitHub notifies you, and GitHub Mobile offers you the review. With no such account, it refuses.
 - In sessions, `honsha` is on the Bash tool's path; `honsha help` lists the commands.
 
 ## The ruleset on the kit's repository

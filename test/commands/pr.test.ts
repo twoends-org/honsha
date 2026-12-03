@@ -10,7 +10,7 @@ import { originRepo } from "../../src/lib/gh.ts";
 import { stampKey } from "../../src/lib/git.ts";
 import { writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
-import { fakeGitHub, type FakeState } from "./start-pr/fake-github.ts";
+import { fakeGitHub, type FakeGitHub, type FakeState } from "./start-pr/fake-github.ts";
 
 const BRANCH = "item/7-add-a-thing";
 const ITEM: WorkItem = {
@@ -68,6 +68,13 @@ function stamp(repo: TestRepo, review: Partial<ReviewDetail> = {}, reviewOk = tr
   writeStamp(repo.dir, { kind: "review", key, at, ok: reviewOk, detail });
 }
 
+/** The body sent with `gh pr create` or `gh pr edit`. */
+function bodyOf(github: FakeGitHub): string {
+  return github.calls.find((call) => call.args[0] === "pr" && (call.args[1] === "create" || call.args[1] === "edit"))?.input ?? "";
+}
+
+const ADMINS = "api --paginate repos/org/kit/collaborators?affiliation=all&permission=admin --jq .[].login";
+
 function remoteHead(bare: string): string | undefined {
   const result = runSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`], { cwd: bare });
   return result.code === 0 ? result.stdout.trim() : undefined;
@@ -86,10 +93,12 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
     [
       "repo view org/kit --json visibility",
       `pr list --repo org/kit --head ${BRANCH} --state open --json number,url`,
-      `pr create --repo org/kit --base main --head ${BRANCH} --title Add a thing --body-file -`,
+      "api user --jq .login",
+      ADMINS,
+      `pr create --repo org/kit --base main --head ${BRANCH} --title Add a thing --body-file - --reviewer owner-a`,
     ],
   );
-  const body = github.calls[2]?.input ?? "";
+  const body = bodyOf(github);
   assert.ok(body.startsWith("Work item: [org/kit#7](https://github.com/org/kit/issues/7)\nCloses #7\n\n## What changed\n\nLoad takes a strict flag.\n"));
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   assert.deepEqual(headings, ["What changed", "Why", "Documentation", "How it was verified", "Checklists applied", "Risks", "Open points for the person", "Follow-ups"]);
@@ -108,7 +117,7 @@ test("flags a change under .github/ and a PR above the line budget, and lists th
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
-  const body = github.calls[2]?.input ?? "";
+  const body = bodyOf(github);
   assert.match(body, /Closes #7\n\n## Flags\n\n- Changes under `\.github\/`, which can change what CI runs: `\.github\/workflows\/ci\.yml`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
   assert.match(body, /- review: 2 rounds, reviewer and security reviewer\./);
   assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\./);
@@ -130,17 +139,21 @@ test("flags a change to what every session is told or allowed, at any depth for 
   await pr(repo.dir, NARRATIVE, github.io);
 
   const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`.";
-  assert.ok((github.calls[2]?.input ?? "").includes(`## Flags\n\n- ${flag}\n\n## What changed`));
+  assert.ok(bodyOf(github).includes(`## Flags\n\n- ${flag}\n\n## What changed`));
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
 });
 
-test("updates the open PR of the branch instead of opening another; an issue elsewhere is linked, not closed", async (t) => {
+test("updates the open PR of the branch instead of opening another, and leaves its review requests; an issue elsewhere is linked, not closed", async (t) => {
   const { repo } = setup(t, { ...ITEM, repo: "org/home", url: "https://github.com/org/home/issues/7" });
   stamp(repo, {}, true);
   const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12" }] });
   await pr(repo.dir, NARRATIVE, github.io);
+  assert.deepEqual(
+    github.calls.map((call) => call.args.slice(0, 2).join(" ")),
+    ["repo view", "pr list", "pr edit"],
+  );
   assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --title Add a thing --body-file -");
-  const body = github.calls[2]?.input ?? "";
+  const body = bodyOf(github);
   assert.match(body, /^Work item: \[org\/home#7\]\(https:\/\/github\.com\/org\/home\/issues\/7\)\n\n## What changed/);
   assert.doesNotMatch(body, /Closes/);
   assert.equal(github.output(), "honsha pr: updated https://github.com/org/kit/pull/12\n");
@@ -164,7 +177,33 @@ test("never merges, never turns on auto-merge, never force-pushes", async (t) =>
   const again = fakeGitHub(GITHUB);
   await assert.rejects(pr(repo.dir, NARRATIVE, again.io), /git push failed[\s\S]*Never force-push/);
   assert.equal(remoteHead(bare), theirs);
-  assert.deepEqual(again.calls.map((call) => call.args[0]), ["repo"], "no PR call after a refused push");
+  assert.deepEqual(
+    again.calls.map((call) => call.args.slice(0, 2).join(" ")),
+    ["repo view", "pr list", "api user", "api --paginate"],
+    "only reads before the push, and no PR opened or updated after a refused one",
+  );
+});
+
+test("a PR it opens requests the review of every admin but the agent; without one, or with an odd login, it refuses before pushing", async (t) => {
+  const { repo, bare } = setup(t);
+  stamp(repo);
+  const github = fakeGitHub({ agent: "agent-bot", admins: ["owner-a", "Agent-Bot", "owner-b"] });
+  await pr(repo.dir, NARRATIVE, github.io);
+  assert.equal(remoteHead(bare), repo.git("rev-parse", "HEAD").trim());
+  const create = github.calls.find((call) => call.args[1] === "create")?.args ?? [];
+  assert.deepEqual(create.slice(-2), ["--reviewer", "owner-a,owner-b"]);
+
+  const refuses = async (admins: string[], pattern: RegExp): Promise<void> => {
+    const { repo: other, bare: otherBare } = setup(t);
+    stamp(other);
+    const lone = fakeGitHub({ agent: "agent-bot", admins });
+    await assert.rejects(pr(other.dir, NARRATIVE, lone.io), (error) => error instanceof CliError && pattern.test(error.message));
+    assert.equal(remoteHead(otherBare), undefined);
+    assert.ok(lone.calls.every((call) => call.args[0] !== "pr" || call.args[1] === "list"));
+  };
+  await refuses(["agent-bot"], /^no account other than the one gh is signed in as has admin rights on org\/kit, so no one could approve a PR/);
+  await refuses([], /^no account other than the one gh is signed in as has admin rights on org\/kit/);
+  await refuses(["owner-a", "evil,agent-bot"], /^gh api: org\/kit's admins include a login GitHub would not issue: "evil,agent-bot"$/);
 });
 
 test("on a public repository, a personal name or a missing list stops the PR before anything is pushed", async (t) => {
