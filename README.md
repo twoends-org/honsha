@@ -24,25 +24,40 @@ Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `honsha` 
 default for marketplaces other than the official ones. The plugin has no version field, so each commit on main is a
 new version.
 
-Then set up the host. `honsha host setup` adds deny rules to Claude Code's user settings, writes the shim that
-scheduled tasks run, and has git use gh's sign-in once gh is signed in as the agent account; what only you can do,
-such as signing gh in with the agent's token, it prints as commands to run. First see what it would change:
+Then allow the actions that the kit's workflows use, on the organisation that holds the kit and the projects, before
+the first push: the organisation's **Settings** › **Actions** › **General**, under **Policies**, choose **Allow
+\<org\>, and select non-\<org\>, actions and reusable workflows**; check **Allow actions created by GitHub**; add
+`pnpm/action-setup@*` under **Allow or block specified actions and reusable workflows**; check **Require actions to
+be pinned to a full-length commit SHA**; click **Save**. Without it, the first run of `ci.yml` is a startup failure,
+and a run that failed at startup cannot be re-run.
+
+Then set up the host, in a terminal of your own. `honsha` is on the path only in Claude Code sessions, so run the CLI
+with Node: this first time from a clone of the kit, `node src/cli.ts <command>`; from then on through the shim that
+`host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
+`node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
+Claude Code's user settings, writes that shim, which scheduled tasks run too, and has git use gh's sign-in once gh is
+signed in as the agent account; what only you can do, such as signing gh in with the agent's token, it prints as
+commands to run. First see what it would change:
 
 ```sh
-honsha host setup --dry-run
+node src/cli.ts host setup --dry-run
 ```
 
 Then run it with the agent's GitHub login, and again until it reports nothing left to do:
 
 ```sh
-honsha host setup --agent <login>
+node src/cli.ts host setup --agent <login>
 ```
 
+Among those commands is a `gh auth logout` for every gh login but the agent's, yours included. On the kit's
+repository, do what needs your own login on this host before you run it: [the probe](#probe-it), and the
+[ruleset](#the-ruleset-on-the-kits-repository) and the names check's Actions policy if you create them with `gh`.
+
 Then list the names that must never reach a public repository: yours, your clients', any name that no repository
-carries. Write them one per line in `names.txt` in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows,
-`~/.config/honsha` elsewhere). The owner and name of every repository the agent can reach join the list on their own;
-a line `!word` drops one of them that is a common word. Before it pushes to a public repository, `honsha pr` refuses
-without this file, and refuses a change, a branch name or a PR text that holds a name.
+carries. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
+can reach join the list on their own; a line `!word` drops one of them that is a common word. Before it pushes to a
+public repository, `honsha pr` refuses without this file, and refuses a change, a branch name or a PR text that holds
+a name.
 
 ## Use
 
@@ -51,13 +66,18 @@ without this file, and refuses a change, a branch name or a PR text that holds a
   `honsha verify`, `honsha review` and `honsha pr`, then follows CI. You approve and merge.
 - A pull request that `honsha pr` opens requests the review of every account with admin rights on the repository other
   than the agent's: GitHub notifies you, and GitHub Mobile offers you the review. With no such account, it refuses.
-- In sessions, `honsha` is on the Bash tool's path; `honsha help` lists the commands.
+- In sessions, `honsha` is on the Bash tool's path; in a terminal of your own, run it through the shim (Install).
+  `honsha help` lists the commands.
 
 ## The ruleset on the kit's repository
 
 Set it by hand, once, on the kit's repository. Nothing reaches the default branch without your approval of its latest
-commit, and nobody can bypass it. Create it after the first run of `ci.yml` from GitHub Actions on the repository, so
-that GitHub offers GitHub Actions as the check's source.
+commit and both required checks, `verify / verify` and `names`, and nobody can bypass it.
+
+On github.com, GitHub offers GitHub Actions as a check's source only once that check has run on the repository:
+create the ruleset after the first run of `ci.yml`, and add `names` once its workflow has run on a pull request
+([The names check](#the-names-check)). With `gh` no run is needed, because the JSON names the GitHub Actions app. When
+the first run of `ci.yml` failed at startup, no check ran and the run cannot be re-run: create the ruleset with `gh`.
 
 On github.com:
 
@@ -74,11 +94,13 @@ On github.com:
      checked;
    - **Require status checks to pass**: add the check `verify / verify` (type the name, then click the **+** button)
      and set its source to **GitHub Actions**. Leave **Require branches to be up to date before merging** unchecked.
-     GitHub names it after the job `verify` of `ci.yml` and the job `verify` of the workflow it calls.
+     GitHub names it after the job `verify` of `ci.yml` and the job `verify` of the workflow it calls. Once the
+     workflow `names` has run on a pull request, edit the ruleset and add the check `names` the same way.
 6. Click **Create**.
 
 Or the same with `gh`, signed in as yourself. Save this as `ruleset.json`; 15368 is the GitHub Actions app, so a
-status that anyone else posts under that name does not count:
+status that anyone else posts under those names does not count. No pull request can be merged until `names` passes,
+so set up [the names check](#the-names-check) before the first one:
 
 ```json
 {
@@ -105,7 +127,8 @@ status that anyone else posts under that name does not count:
       "parameters": {
         "strict_required_status_checks_policy": false,
         "required_status_checks": [
-          { "context": "verify / verify", "integration_id": 15368 }
+          { "context": "verify / verify", "integration_id": 15368 },
+          { "context": "names", "integration_id": 15368 }
         ]
       }
     }
@@ -121,19 +144,45 @@ gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 
 The workflow `names` scans each pull request for the names, as a backstop to `honsha pr`, with the default branch's
 code. Its list is a secret of an environment that only the default branch can use, so no branch's workflow can read
-it:
+it. It runs on `pull_request_target`, which GitHub blocks on public repositories since 2026-12-02 unless an Actions
+event policy allows it: without one, every run of `names` is a startup failure.
 
 1. **Settings** › **Environments** › **New environment**, named `names`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
-3. In your own terminal, signed in to `gh` as yourself, store your host's list as the environment's secret, and again
-   whenever you add a name (the shim is the one that `honsha host setup` wrote in the host folder):
+3. **Settings** › **Actions** › **Policies**: add an active policy that allows the event `pull_request_target` for the
+   workflow `.github/workflows/names.yml` alone. Runs that a policy blocks show in **Policy insights**, under the same
+   page. Or with `gh`, signed in as yourself: save this as `names-policy.json`, then run the command below it.
 
-```sh
-node <host folder>/bin/honsha.mjs names --list | gh secret set HONSHA_NAMES --env names --repo <org>/honsha
+```json
+{
+  "name": "names: allow pull_request_target",
+  "enforcement": "active",
+  "conditions": { "workflow_path": { "include": [".github/workflows/names.yml"], "exclude": [] } },
+  "rules": [
+    { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }
+  ]
+}
 ```
 
-Without the secret the check fails. It is not a required check: whether a `pull_request_target` check can be one is
-still to be tried.
+```sh
+gh api --method POST repos/<org>/honsha/actions/policies --input names-policy.json
+```
+
+4. After `host setup`, print the host's list through the shim, in a terminal of your own. gh then runs as the agent,
+   so this is the list that `honsha pr` uses on the host. Signed in as you, gh would add your own login, and an
+   organisation named after you would then match in every pull request body, whose first line names the work item.
+
+```sh
+node <host folder>/bin/honsha.mjs names --list
+```
+
+5. Store it as the environment's secret `HONSHA_NAMES` with your own login, which `host setup` has removed from this
+   host: on github.com, in **Settings** › **Environments** › `names`, **Add environment secret**; or from a terminal
+   where `gh` is signed in as you, `gh secret set HONSHA_NAMES --env names --repo <org>/honsha`, which reads the
+   value from its input. Store it again whenever you add a name.
+
+Without the secret the check fails. Its check run `names` comes from GitHub Actions on the pull request's head commit,
+as `verify / verify` does, so the ruleset requires it.
 
 ### Probe it
 
@@ -143,7 +192,7 @@ push dismisses your approval, and that a branch workflow cannot read an environm
 approve and merge its pull request from GitHub Mobile, and prints a checklist.
 
 Run it in a terminal of your own, outside Claude Code: set `GH_TOKEN` to the agent's token in that terminal only, and
-keep your own `gh` login for your steps.
+keep your own `gh` login for your steps. So run it before you sign that login out as `host setup` asks (Install).
 
 ```sh
 node scripts/probe.ts <owner>/<throwaway-repo>
