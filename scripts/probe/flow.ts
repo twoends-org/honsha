@@ -7,7 +7,8 @@
 // 3. The agent pushes again, which runs the probe's workflow: the approval must be dismissed (check dismiss); the
 //    job inside the environment must stop before its steps (check secret); with the required checks passed from
 //    GitHub Actions and no approval, the agent tries to merge (check merge).
-// 4. The person approves and merges from GitHub Mobile (check mobile).
+// 4. The agent requests the person's review, without which GitHub Mobile offers no review action; the person approves
+//    and merges from GitHub Mobile (check mobile).
 import { CliError } from "../../src/lib/errors.ts";
 import { programMessage, type RunResult } from "../../src/lib/exec.ts";
 import { isRecord } from "../../src/lib/json.ts";
@@ -237,6 +238,13 @@ async function finishedJobs(setup: Setup, sha: string, options: Options, io: Io)
 }
 
 async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
+  // Requested here and not when the PR opens: GitHub drops a request once its reviewer submits a review, as the
+  // person did in check status, and the dismissal does not renew it. The agent requests, as `honsha pr` does.
+  const answer = await ghRecord(io, "agent", ["api", "--method", "POST", `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`, "-f", `reviewers[]=${setup.person}`]);
+  const requested = Array.isArray(answer["requested_reviewers"]) ? answer["requested_reviewers"].filter(isRecord) : [];
+  if (!requested.some((user) => user["login"] === setup.person)) {
+    return unknown(`GitHub does not list your review as requested on #${pull.number}, and GitHub Mobile offers no review action without it`);
+  }
   io.say(`\nNow on GitHub Mobile: open pull request #${pull.number} of ${setup.repo} (${pull.url}), approve it, then merge it.`);
   const confirmed = await io.ask("Did you approve and merge it from GitHub Mobile?");
   return mobileOutcome(confirmed, await ghJson(io, "person", ["api", `repos/${setup.repo}/pulls/${pull.number}`]), setup.person);
