@@ -80,6 +80,15 @@ test("the token warns 14 days ahead, fails once expired, and never prints the re
   assert.equal((await checkToken(io({ "gh api --include user": { code: 1 } }).run, NOW)).status, "fail");
 });
 
+test("an unreadable or garbled expiry warns without printing the header's value", async () => {
+  for (const expiry of ["soon", "\u001b[31m2027-03-01 00:00:00 UTC"]) {
+    const unreadable = await checkToken(io({ "gh api --include user": tokenAnswer(expiry) }).run, NOW);
+    assert.equal(unreadable.status, "warn");
+    assert.equal(unreadable.summary, "cannot read the expiry GitHub reports; scopes read:org, repo, workflow");
+    assert.doesNotMatch(JSON.stringify(unreadable), /soon|\\u001b|2027-03-01/);
+  }
+});
+
 test("the token's scopes must be §14's: a missing one fails and an extra one warns, each named", async () => {
   const at = async (scopes: string, expiry = "2027-03-01 00:00:00 UTC") => checkToken(io({ "gh api --include user": tokenAnswer(expiry, scopes) }).run, NOW);
   const exact = await at("workflow, repo, read:org");
@@ -107,6 +116,7 @@ test("the token's scopes must be §14's: a missing one fails and an extra one wa
   assert.equal(none.details.length, 3);
   const garbled = await at("repo, \u001b[31mworkflow");
   assert.equal(garbled.status, "fail");
+  assert.equal(garbled.summary, "cannot read the scopes GitHub reports");
   assert.doesNotMatch(JSON.stringify(garbled), /\\u001b/);
 });
 
@@ -143,8 +153,30 @@ test("the sign-in warns when git's global identity is not the agent's, without p
   // The agent's login with another id in the email is not the agent's identity.
   assert.equal((await signIn({ "gh api user": { stdout: `999\t${AGENT}\n` } })).status, "warn");
   assert.equal((await signIn({ "git config --global --get user.email": { code: 1 } })).status, "warn");
-  await assert.rejects(signIn({ "gh api user": { code: 1 } }), /gh api user gave no account id/);
-  await assert.rejects(signIn({ "gh api user": { stdout: "999\tsomeone\n" } }), /its answer is not the agent's login and id/);
+  const failed = await signIn({ "gh api user": { code: 1, stderr: "HTTP 401: Bad credentials\nmore" } });
+  assert.equal(failed.status, "fail");
+  assert.deepEqual(failed.details, ["gh api user gave no account id for the agent: HTTP 401: Bad credentials"]);
+  const other = await signIn({ "gh api user": { stdout: "999\tsomeone\n" } });
+  assert.equal(other.status, "fail");
+  assert.deepEqual(other.details, ["gh api user gave no account id for the agent: its answer is not the agent's login and id"]);
+  assert.doesNotMatch(JSON.stringify(other), /someone/);
+});
+
+test("the sign-in keeps its other problems when gh cannot confirm the agent's identity, and prints no control character", async () => {
+  const answers: Record<string, Answer> = {
+    "gh auth status": ghStatus([{ login: AGENT, tokenSource: "oauth_token" }, { login: "someone", active: false }]),
+    "git config --global --get-all": { code: 1 },
+    "gh api user": { code: 1, stderr: "\u001b[31merror connecting to api.github.com\u0007" },
+  };
+  const line = await checkSignIn(io(answers).run, AGENT);
+  assert.equal(line.status, "fail");
+  assert.equal(line.summary, `gh is signed in as ${AGENT}`);
+  assert.deepEqual(line.details, [
+    "gh also holds someone: sign it out (§13)",
+    "the agent's token comes from oauth_token, not the OS keyring",
+    "git does not use gh's sign-in: honsha host setup",
+    "gh api user gave no account id for the agent: [31merror connecting to api.github.com",
+  ]);
 });
 
 test("the pinned lint must run here and report a floating promise, as verify runs it", async () => {

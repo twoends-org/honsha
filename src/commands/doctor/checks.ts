@@ -1,6 +1,7 @@
 // doctor's checks of the host (design §4, §13, §14). Each returns one line of the checklist.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
+import { errorMessage } from "../../lib/errors.ts";
 import { programMessage, type RunOptions, type RunResult, type Runner } from "../../lib/exec.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
@@ -67,7 +68,8 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
 
 /**
  * gh and git signed in as the agent only (§13), its token in the OS keyring (§14), git's global identity the agent's.
- * Another identity is not printed: it is most likely the person's.
+ * Another identity is not printed: it is most likely the person's. When gh cannot confirm the agent's account id, the
+ * line fails, and that failure joins its other problems instead of hiding them.
  */
 export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
   const accounts = await ghAccounts(run);
@@ -79,8 +81,12 @@ export async function checkSignIn(run: Runner, agent: string | undefined): Promi
   const problems = accounts.filter((account) => account.login !== agent).map((account) => `gh also holds ${account.login}: sign it out (§13)`);
   if (active.tokenSource !== "keyring") problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
   if (!(await gitUsesGh(run))) problems.push("git does not use gh's sign-in: honsha host setup");
-  if ((await gitIdentity(run, agent)).differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
-  return problems.length > 0 ? check("warn", "sign-in", `gh is signed in as ${agent}`, problems) : check("ok", "sign-in", `gh and git signed in as ${agent}`);
+  // The error's first line, as `guarded` prints it, without control characters: it may quote gh's or git's output.
+  const identity = await gitIdentity(run, agent).catch((error: unknown) => (errorMessage(error).split("\n")[0] ?? "").replace(/\p{Cc}/gu, ""));
+  if (typeof identity === "string") problems.push(identity);
+  else if (identity.differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
+  if (problems.length === 0) return check("ok", "sign-in", `gh and git signed in as ${agent}`);
+  return check(typeof identity === "string" ? "fail" : "warn", "sign-in", `gh is signed in as ${agent}`, problems);
 }
 
 /**
@@ -106,7 +112,8 @@ function checkExpiry(headers: string, now: Date): Check {
   const header = /^github-authentication-token-expiration:[ \t]*(.+)$/im.exec(headers)?.[1];
   if (header === undefined) return check("warn", "token", "GitHub reports no expiry: the agent's token is a classic token that expires within a year");
   const expires = parseExpiry(header);
-  if (Number.isNaN(expires.getTime())) return check("warn", "token", `cannot read the expiry "${header.trim()}"`);
+  // The header's value is not printed: it may carry control characters and has no length cap.
+  if (Number.isNaN(expires.getTime())) return check("warn", "token", "cannot read the expiry GitHub reports");
   const days = Math.floor((expires.getTime() - now.getTime()) / DAY);
   const date = expires.toISOString().slice(0, 10);
   if (days < 0) return check("fail", "token", `expired on ${date}`);
