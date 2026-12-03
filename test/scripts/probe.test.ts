@@ -40,6 +40,7 @@ function fakeGitHub(override: (call: Call) => RunResult | undefined = () => unde
     if (args === "api repos/acme/probe/actions/runs/9/jobs") {
       return ok({ jobs: [...PASSED, { name: "secret", status: "completed", conclusion: "failure", steps: [] }] });
     }
+    if (args === "api --method POST repos/acme/probe/pulls/7/requested_reviewers -f reviewers[]=acme-owner") return ok({ requested_reviewers: [{ login: "acme-owner" }] });
     if (args === "api repos/acme/probe/pulls/7") return ok({ merged: true, merged_by: { login: "acme-owner" } });
     if (args === "push --quiet origin HEAD:refs/heads/main") return failed("remote: error: GH013: Repository rule violations found for refs/heads/main.\n");
     if (args === "rev-parse HEAD") return ok("bbb\n");
@@ -83,6 +84,33 @@ test("each step runs as the right identity, and the secret travels only on stand
   assert.ok(github.calls.every((call) => !call.args.includes(OPTIONS.secret)));
   const pushes = github.calls.filter((call) => call.args.startsWith("push"));
   assert.ok(pushes.every((call) => call.who === "git"));
+});
+
+test("the agent requests the person's review, never its own, after the dismissal and before the step on GitHub Mobile", async () => {
+  const github = fakeGitHub();
+  let toldAt = -1;
+  const say = (text: string): void => {
+    if (text.includes("GitHub Mobile")) toldAt = github.calls.length;
+  };
+  const { results } = await probe(OPTIONS, { ...github.io, say });
+  assert.equal(results.mobile?.verdict, "pass");
+  const requests = github.calls.filter((call) => call.args.includes("/requested_reviewers"));
+  assert.deepEqual(requests, [{ who: "agent", args: "api --method POST repos/acme/probe/pulls/7/requested_reviewers -f reviewers[]=acme-owner" }]);
+  const requested = github.calls.findIndex((call) => call.args.includes("/requested_reviewers"));
+  const last = (args: string): number => github.calls.findLastIndex((call) => call.args === args);
+  // After the approval and the read that found it dismissed: the approval would have spent an earlier request.
+  assert.ok(requested > last("api --method POST repos/acme/probe/pulls/7/reviews -f event=APPROVE -f commit_id=aaa"));
+  assert.ok(requested > last("api repos/acme/probe/pulls/7/reviews"));
+  assert.ok(requested < toldAt);
+});
+
+test("a review request GitHub does not list leaves the mobile check undecided, and the person is not sent there", async () => {
+  const github = fakeGitHub((call) => (call.args.includes("/requested_reviewers") ? ok({ requested_reviewers: [] }) : undefined));
+  const { results } = await probe(OPTIONS, github.io);
+  assert.equal(results.mobile?.verdict, "unknown");
+  assert.match(results.mobile?.detail ?? "", /requested/);
+  assert.ok(github.said.every((text) => !text.includes("GitHub Mobile")));
+  assert.ok(github.calls.every((call) => call.args !== "api repos/acme/probe/pulls/7"));
 });
 
 test("the required check is named as ci.yml names it, by the workflow the probe writes", async () => {
