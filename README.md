@@ -54,7 +54,7 @@ node src/cli.ts host setup --agent <login>
 
 Among those commands is a `gh auth logout` for every gh login but the agent's, yours included. On the kit's
 repository, do what needs your own login on this host before you run it: [the probe](#probe-it), and the
-[ruleset](#the-ruleset-on-the-kits-repository) and the names check's Actions policy if you create them with `gh`.
+[ruleset](#the-ruleset-on-the-kits-repository) if you create it with `gh`.
 
 Then list the names that must never reach a public repository: yours, your clients', any name that no repository
 carries. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
@@ -152,25 +152,10 @@ event policy allows it: without one, every run of `names` is a startup failure.
 
 1. **Settings** › **Environments** › **New environment**, named `names`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
-3. **Settings** › **Actions** › **Policies**: add an active policy that allows the event `pull_request_target` for the
-   workflow `.github/workflows/names.yml` alone. Runs that a policy blocks show in **Policy insights**, under the same
-   page. Or with `gh`, signed in as yourself: save this as `names-policy.json`, then run the command below it.
-
-```json
-{
-  "name": "names: allow pull_request_target",
-  "enforcement": "active",
-  "conditions": { "workflow_path": { "include": [".github/workflows/names.yml"], "exclude": [] } },
-  "rules": [
-    { "type": "restrict_action_events", "parameters": { "allowed_events": ["pull_request_target"] } }
-  ]
-}
-```
-
-```sh
-gh api --method POST repos/<org>/honsha/actions/policies --input names-policy.json
-```
-
+3. **Settings** › **Actions** › **Policies**: create a policy named `names: allow pull_request_target`, with the
+   enforcement status active, that targets the workflow path `.github/workflows/names.yml` alone and, under
+   **Restrict events**, allows the event `pull_request_target` alone. Runs that a policy blocks show in **Policy
+   insights**, under the same page.
 4. After `host setup`, print the host's list through the shim, in a terminal of your own. gh then runs as the agent,
    so this is the list that `honsha pr` uses on the host. Signed in as you, gh would add your own login, and an
    organisation named after you would then match in every pull request body, whose first line names the work item.

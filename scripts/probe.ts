@@ -17,9 +17,9 @@ import { agentEnv, gitEnv, personEnv } from "./probe/identity.ts";
 
 export const USAGE = `usage: node scripts/probe.ts <owner>/<repo>
 
-Run it in a terminal of your own, outside Claude Code, against a throwaway repository whose default branch has
-the kit's ruleset (README.md). Set GH_TOKEN to the agent account's token in that terminal only, without writing
-it into your shell history; your own steps use your own gh login. Close the terminal afterwards.
+Run it in a terminal of your own, outside Claude Code, against a throwaway repository whose default branch has the
+kit's ruleset without the names check (README.md, "Probe it"). Set GH_TOKEN to the agent's token in that terminal
+only, without writing it into your shell history; your own steps use your own gh login. Close the terminal afterwards.
 `;
 
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
