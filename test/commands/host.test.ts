@@ -8,7 +8,7 @@ import { SHIM, shimFile } from "../../src/commands/host/shim.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runSync } from "../../src/lib/exec.ts";
 import { makeTempDir } from "../helpers/repo.ts";
-import { fakeRunner, ghStatus } from "./host-tools/fake.ts";
+import { fakeRunner, ghStatus, type Answer } from "./host-tools/fake.ts";
 
 const AGENT = "acme-agent";
 
@@ -27,11 +27,25 @@ function capture(): { out: (text: string) => void; text: () => string } {
   return { out: (more) => (text += more), text: () => text };
 }
 
-const SIGNED_IN = {
+const EMAIL = `12345+${AGENT}@users.noreply.github.com`;
+
+/** gh signed in as the agent; git without gh's sign-in or an identity (`git config --get` exits 1 when unset). */
+const SIGNED_IN: Record<string, Answer> = {
   "gh auth status": ghStatus([{ login: AGENT }]),
   "git config --global --get-all": { code: 1 },
   "gh auth setup-git": {},
+  "gh api user --jq .id": { stdout: "12345\n" },
+  "git config --global --get": { code: 1 },
+  "git config --global user.name": {},
+  "git config --global user.email": {},
 };
+
+/** git's global identity as `git config --get` prints it. */
+function identity(name: string, email: string): Record<string, Answer> {
+  return { "git config --global --get user.name": { stdout: `${name}\n` }, "git config --global --get user.email": { stdout: `${email}\n` } };
+}
+
+const SET_IDENTITY = [`git config --global user.name ${AGENT}`, `git config --global user.email ${EMAIL}`];
 
 test("the deny rules cover merging, force-push, --no-verify, settings calls and the tokens", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
@@ -77,10 +91,13 @@ test("--dry-run prints the changes and writes nothing", async (t) => {
   assert.match(output.text(), /Bash\(gh pr merge \*\)/);
   assert.match(output.text(), /would write the timers' shim/);
   assert.match(output.text(), /would run gh auth setup-git/);
+  assert.ok(output.text().includes(`would set git's global user.name to ${AGENT} and user.email to ${EMAIL}`), output.text());
   assert.equal(readFileSync(opts.settingsFile, "utf8"), '{ "model": "opus" }\n');
   assert.equal(existsSync(shimFile(opts.hostDir)), false);
   assert.equal(existsSync(path.join(opts.hostDir, "host.json")), false);
+  assert.equal(existsSync(path.join(opts.hostDir, "git-identity.honsha.bak")), false);
   assert.ok(!runner.calls.some((call) => call.startsWith("gh auth setup-git")));
+  assert.ok(!runner.calls.some((call) => SET_IDENTITY.includes(call)));
 });
 
 test("setup writes the rules, the shim and the agent, then has nothing left to change", async (t) => {
@@ -97,14 +114,57 @@ test("setup writes the rules, the shim and the agent, then has nothing left to c
   assert.equal(readFileSync(shimFile(opts.hostDir), "utf8"), SHIM);
   assert.equal(knownAgent(opts.hostDir), AGENT);
   assert.ok(runner.calls.includes("gh auth setup-git --hostname github.com"));
+  for (const call of SET_IDENTITY) assert.ok(runner.calls.includes(call), call);
 
   const before = readFileSync(opts.settingsFile, "utf8");
-  const again = fakeRunner({ ...SIGNED_IN, "git config --global --get-all": { stdout: "\n!gh auth git-credential\n" } });
+  const again = fakeRunner({ ...SIGNED_IN, ...identity(AGENT, EMAIL), "git config --global --get-all": { stdout: "\n!gh auth git-credential\n" } });
   const output = capture();
   assert.equal(await setup({ ...opts, agent: undefined }, again.run, output.out), EXIT.ok);
   assert.match(output.text(), /nothing to change/);
   assert.equal(readFileSync(opts.settingsFile, "utf8"), before);
   assert.ok(!again.calls.some((call) => call.startsWith("gh auth setup-git")));
+  assert.ok(!again.calls.some((call) => SET_IDENTITY.includes(call)));
+});
+
+test("git's identity before the first change is kept once; any other identity is set to the agent's again", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir);
+  const kept = path.join(opts.hostDir, "git-identity.honsha.bak");
+  const first = fakeRunner({ ...SIGNED_IN, ...identity("A Person", "person@example.org") });
+  assert.equal(await setup(opts, first.run, capture().out), EXIT.ok);
+  for (const call of SET_IDENTITY) assert.ok(first.calls.includes(call), call);
+  const previous = { "user.name": "A Person", "user.email": "person@example.org" };
+  assert.deepEqual(JSON.parse(readFileSync(kept, "utf8")), previous);
+
+  // Only the email differs: both values are written again, and the first identity stays the one kept.
+  const later = fakeRunner({ ...SIGNED_IN, ...identity(AGENT, "other@example.org") });
+  const output = capture();
+  assert.equal(await setup(opts, later.run, output.out), EXIT.ok);
+  assert.match(output.text(), /done: set git's global user\.name/);
+  for (const call of SET_IDENTITY) assert.ok(later.calls.includes(call), call);
+  assert.deepEqual(JSON.parse(readFileSync(kept, "utf8")), previous);
+});
+
+test("git's identity is left alone when gh gives no account id, the login is not GitHub's, or git config fails", async (t) => {
+  const dir = makeTempDir(t);
+  const noId = fakeRunner({ ...SIGNED_IN, "gh api user --jq .id": { code: 1, stderr: "HTTP 401: Bad credentials" } });
+  await assert.rejects(setup(options(dir), noId.run, capture().out), /gh api user gave no account id/);
+  const badId = fakeRunner({ ...SIGNED_IN, "gh api user --jq .id": { stdout: "12345 x\n" } });
+  await assert.rejects(setup(options(dir), badId.run, capture().out), /gh api user gave no account id/);
+  const odd = "-x";
+  const badLogin = fakeRunner({ ...SIGNED_IN, "gh auth status": ghStatus([{ login: odd }]) });
+  await assert.rejects(setup(options(dir, { agent: odd }), badLogin.run, capture().out), /not a GitHub login/);
+  assert.ok(!badLogin.calls.some((call) => call.startsWith("gh api user")));
+  const broken = fakeRunner({ ...SIGNED_IN, "git config --global --get": { code: 3, stderr: "fatal: bad config line 1" } });
+  await assert.rejects(setup(options(dir), broken.run, capture().out), /git config --global --get user\.name failed: fatal: bad config line 1/);
+  for (const runner of [noId, badId, badLogin, broken]) assert.ok(!runner.calls.some((call) => SET_IDENTITY.includes(call)));
+  assert.equal(existsSync(path.join(dir, "host", "git-identity.honsha.bak")), false);
+});
+
+test("a failing git config stops setup with git's message", async (t) => {
+  const dir = makeTempDir(t);
+  const runner = fakeRunner({ ...SIGNED_IN, "git config --global user.name": { code: 4, stderr: "error: could not lock config file" } });
+  await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed: error: could not lock config file/);
 });
 
 test("a missing settings file is created", async (t) => {
@@ -133,6 +193,7 @@ test("when gh is signed in as someone else, the person is told what to run and g
   assert.match(output.text(), /gh auth login --hostname github\.com/);
   assert.match(output.text(), /gh auth logout --hostname github\.com --user someone/);
   assert.ok(!runner.calls.some((call) => call.startsWith("gh auth setup-git")));
+  assert.ok(!runner.calls.some((call) => call.startsWith("gh api user") || call.startsWith("git config --global user.")));
 });
 
 test("an agent account that is not the active one is switched to by the person", async (t) => {

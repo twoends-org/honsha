@@ -7,7 +7,7 @@ import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { denyChange, shimChange } from "../host.ts";
 import { shimFile } from "../host/shim.ts";
-import { ghAccounts, gitUsesGh } from "../host/signin.ts";
+import { ghAccounts, gitIdentity, gitUsesGh } from "../host/signin.ts";
 import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
@@ -65,7 +65,10 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
   });
 }
 
-/** gh and git signed in as the agent only (§13), its token in the OS keyring (§14). */
+/**
+ * gh and git signed in as the agent only (§13), its token in the OS keyring (§14), git's global identity the agent's.
+ * Another identity is not printed: it is most likely the person's.
+ */
 export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
   const accounts = await ghAccounts(run);
   const active = accounts.find((account) => account.active);
@@ -76,6 +79,7 @@ export async function checkSignIn(run: Runner, agent: string | undefined): Promi
   const problems = accounts.filter((account) => account.login !== agent).map((account) => `gh also holds ${account.login}: sign it out (§13)`);
   if (active.tokenSource !== "keyring") problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
   if (!(await gitUsesGh(run))) problems.push("git does not use gh's sign-in: honsha host setup");
+  if ((await gitIdentity(run, agent)).differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
   return problems.length > 0 ? check("warn", "sign-in", `gh is signed in as ${agent}`, problems) : check("ok", "sign-in", `gh and git signed in as ${agent}`);
 }
 
