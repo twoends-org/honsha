@@ -172,6 +172,10 @@ node <host folder>/bin/honsha.mjs names --list
 Without the secret the check fails. Its check run `names` comes from GitHub Actions on the pull request's head commit,
 as `verify / verify` does, so the ruleset requires it.
 
+An edit of a pull request's title alone or of its body alone starts a run, on the web or with `gh`; an edit that sends
+the unchanged title along with the body starts none, so `honsha pr` sends the title only when it changed. Pull requests
+from forks get no scan: `names.yml` says why.
+
 ### Probe it
 
 `scripts/probe.ts` confirms on a throwaway repository with the same ruleset that the agent account cannot merge without
