@@ -1,8 +1,8 @@
 // `honsha doctor [--context]`: a short checklist of this host (design §4, §13, §16). Exit 1 when any line fails.
 //
-// Tools, and that the pinned lint runs here; the agent's sign-in and token, the installed plugin against the kit's
-// main, host setup's steps, and once a day (or with --context) a headless session that must receive the context. The
-// hub runs it at start and daily.
+// Tools, and that the pinned lint runs here; the agent's sign-in, git's commit identity, the token's scopes and
+// expiry, the installed plugin against the kit's main, host setup's steps, and once a day (or with --context) a
+// headless session that must receive the context. The hub runs it at start and daily.
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
 import { errorMessage } from "../lib/errors.ts";
@@ -16,7 +16,7 @@ import { TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
 import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
-export const summary = "Checks this host: tools, sign-ins, token scopes and expiry, plugin version; daily, that the context arrives.";
+export const summary = "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version; daily, that the context arrives.";
 
 export interface DoctorOptions {
   /** Run the headless context check even when it passed less than a day ago. */
