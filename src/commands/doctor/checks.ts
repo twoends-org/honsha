@@ -24,6 +24,8 @@ export interface DoctorIo {
 
 export const DAY = 86_400_000;
 const TOKEN_WARN_DAYS = 14;
+// §14's scopes as GitHub lists them: `security_events` is one of `repo`'s, and GitHub drops it from a token's list.
+const TOKEN_SCOPES = ["read:org", "repo", "workflow"];
 // Only the type-aware half of the lint (tsgolint) reports a floating promise.
 const FLOATING = "async function later(): Promise<void> {}\nlater();\n";
 const FINDING = "typescript(no-floating-promises)";
@@ -77,11 +79,26 @@ export async function checkSignIn(run: Runner, agent: string | undefined): Promi
   return problems.length > 0 ? check("warn", "sign-in", `gh is signed in as ${agent}`, problems) : check("ok", "sign-in", `gh and git signed in as ${agent}`);
 }
 
-/** A classic token's expiry is in a response header (§14: warn 14 days ahead). The response body is not read. */
+/**
+ * A classic token's scopes and expiry are in response headers (§14: exactly its scopes; warn 14 days ahead of the
+ * expiry). A missing scope fails, an extra one warns (least privilege). The response body is not read.
+ */
 export async function checkToken(run: Runner, now: Date): Promise<Check> {
   const result = await run("gh", ["api", "--include", "user"], { timeoutMs: 60_000 });
   const headers = result.stdout.split(/\r?\n\r?\n/)[0] ?? "";
   if (result.code !== 0) return check("fail", "token", "gh api user failed: the token does not work");
+  const scopes = (/^x-oauth-scopes:(.*)$/im.exec(headers)?.[1] ?? "").split(",").map((scope) => scope.trim()).filter((scope) => scope !== "");
+  // A scope is printed: anything but a scope's name is refused, so that no control character reaches the terminal.
+  if (scopes.some((scope) => !/^[a-z0-9_:]+$/.test(scope))) return check("fail", "token", "cannot read the scopes GitHub reports");
+  const missing = TOKEN_SCOPES.filter((scope) => !scopes.includes(scope));
+  const extra = scopes.filter((scope) => !TOKEN_SCOPES.includes(scope));
+  const expiry = checkExpiry(headers, now);
+  const status = missing.length > 0 ? "fail" : extra.length > 0 && expiry.status === "ok" ? "warn" : expiry.status;
+  const problems = [...missing.map((scope) => `missing the scope ${scope} (§14)`), ...extra.map((scope) => `the scope ${scope} is not one of §14's`)];
+  return check(status, "token", `${expiry.summary}; scopes ${scopes.length > 0 ? scopes.join(", ") : "none"}`, problems);
+}
+
+function checkExpiry(headers: string, now: Date): Check {
   const header = /^github-authentication-token-expiration:[ \t]*(.+)$/im.exec(headers)?.[1];
   if (header === undefined) return check("warn", "token", "GitHub reports no expiry: the agent's token is a classic token that expires within a year");
   const expires = parseExpiry(header);

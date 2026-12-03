@@ -109,7 +109,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | `pr` | Opens or updates the PR; a PR it opens requests the person's review (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
 | `kit-check` | The kit's own checks: size budgets, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: the files it adds or changes and their paths, commit messages, branch name, PR title and body. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach; in CI, an environment secret. `--list` prints it | O1 |
-| `doctor` | Host, tools, sign-ins, token expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
+| `doctor` | Host, tools, sign-ins, token scopes and expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
 | `host setup` | Idempotent. O1: deny rules in user settings, shim, agent sign-in for `gh` and git. O2: OS timers. O5: the VPS | O1 |
 | `admin <repo>` | Run by the person in their own terminal with their own login. Applies repository settings, ruleset and environments from a declared file | O2 |
 | `project add <repo>` | Profile, baseline of existing findings, CI caller, Dependabot config, registry entry, assessment issue | O2 |
@@ -393,7 +393,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
   - Repository: squash only, branch deleted on merge, environments. These are per repository, so `honsha admin <repo>` applies them from a
     declared file. The person runs it in their own terminal, once per project and again when the file changes.
 - **Agent token.**
-  - A classic token with `repo`, `workflow`, `read:org` and `security_events`. Fine-grained tokens cannot read check results.
+  - A classic token with `repo` (which includes `security_events`), `workflow` and `read:org`. Fine-grained tokens cannot read check results.
   - It expires within a year, and `doctor` warns 14 days ahead.
   - It is kept in the OS keyring of each host.
 - **The person's own GitHub login** never sits on the VPS. For the PC, see §13.

@@ -106,7 +106,7 @@ async function signInSteps(options: SetupOptions, runner: Runner): Promise<{ cha
     .filter((account) => account.login !== agent)
     .map((other) => `gh auth logout --hostname ${GITHUB} --user ${other.login}   (and remove that account's GitHub credential from the OS credential manager)`);
   if (!mine?.ok) {
-    todo.unshift(`gh auth login --hostname ${GITHUB} --git-protocol https   (paste the agent's classic token: repo, workflow, read:org, security_events)`);
+    todo.unshift(`gh auth login --hostname ${GITHUB} --git-protocol https   (paste the agent's classic token: repo, workflow, read:org)`);
   } else if (!mine.active) {
     todo.unshift(`gh auth switch --hostname ${GITHUB} --user ${agent}`);
   } else if (!(await gitUsesGh(runner))) {

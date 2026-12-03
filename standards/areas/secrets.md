@@ -23,7 +23,7 @@
 - The PR lists each new secret by name, environment, scope, expiry and how to rotate it. The person creates it; the PR gives the command (`gh secret set --env`).
 
 ## Host tokens (the kit's own code)
-- The agent's GitHub token stays in the OS keyring, used through `gh` and git. Never written to a file, an env file, settings or an argument. It is a classic token with `repo`, `workflow`, `read:org` and `security_events`, nothing more, expiring within a year.
+- The agent's GitHub token stays in the OS keyring, used through `gh` and git. Never written to a file, an env file, settings or an argument. It is a classic token with `repo` (which includes `security_events`), `workflow` and `read:org`, nothing more, expiring within a year.
 - Only the Telegram channel and the timers read the bot token; the deny rule (PC) or the sandbox (VPS) keeps sessions' tools from its file. A change that moves it, widens who reads it or weakens that rule blocks.
 
 ## Keys and cryptography

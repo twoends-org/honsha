@@ -16,7 +16,7 @@ import { TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
 import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
-export const summary = "Checks this host: tools, sign-ins, token expiry, plugin version; daily, that the context arrives.";
+export const summary = "Checks this host: tools, sign-ins, token scopes and expiry, plugin version; daily, that the context arrives.";
 
 export interface DoctorOptions {
   /** Run the headless context check even when it passed less than a day ago. */

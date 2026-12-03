@@ -35,9 +35,10 @@ function io(answers: Record<string, Answer>, out: string[] = []): DoctorIo & { c
   };
 }
 
-function tokenAnswer(expiry: string | undefined): Answer {
+/** gh's `--include` output: the headers, then the body. */
+function tokenAnswer(expiry: string | undefined, scopes = "read:org, repo, workflow"): Answer {
   const header = expiry === undefined ? "" : `Github-Authentication-Token-Expiration: ${expiry}\r\n`;
-  return { stdout: `HTTP/2.0 200 OK\r\n${header}X-Oauth-Scopes: repo\r\n\r\n{"login":"BODY-LOGIN"}` };
+  return { stdout: `HTTP/2.0 200 OK\r\n${header}X-Oauth-Scopes: ${scopes}\r\n\r\n{"login":"BODY-LOGIN"}` };
 }
 
 /** The plugin installed at user scope from the marketplace "honsha" (GitHub org/kit), recorded in `claudeDir`. */
@@ -77,6 +78,36 @@ test("the token warns 14 days ahead, fails once expired, and never prints the re
   assert.equal(none.status, "warn");
   assert.doesNotMatch(JSON.stringify([far, none]), /BODY-LOGIN/);
   assert.equal((await checkToken(io({ "gh api --include user": { code: 1 } }).run, NOW)).status, "fail");
+});
+
+test("the token's scopes must be §14's: a missing one fails and an extra one warns, each named", async () => {
+  const at = async (scopes: string, expiry = "2027-03-01 00:00:00 UTC") => checkToken(io({ "gh api --include user": tokenAnswer(expiry, scopes) }).run, NOW);
+  const exact = await at("workflow, repo, read:org");
+  assert.equal(exact.status, "ok");
+  assert.equal(exact.summary, "expires on 2027-03-01, in 88 days; scopes workflow, repo, read:org");
+  assert.deepEqual(exact.details, []);
+
+  const missing = await at("read:org, repo");
+  assert.equal(missing.status, "fail");
+  assert.deepEqual(missing.details, ["missing the scope workflow (§14)"]);
+
+  const extra = await at("admin:org, read:org, repo, security_events, workflow");
+  assert.equal(extra.status, "warn");
+  assert.deepEqual(extra.details, ["the scope admin:org is not one of §14's", "the scope security_events is not one of §14's"]);
+
+  const both = await at("admin:org, repo, workflow");
+  assert.equal(both.status, "fail");
+  assert.deepEqual(both.details, ["missing the scope read:org (§14)", "the scope admin:org is not one of §14's"]);
+
+  assert.equal((await at("read:org, repo, workflow, gist", "2026-11-30 00:00:00 UTC")).status, "fail");
+  // No scopes header: no scope at all.
+  const none = await checkToken(io({ "gh api --include user": { stdout: "HTTP/2.0 200 OK\r\n\r\n{}" } }).run, NOW);
+  assert.equal(none.status, "fail");
+  assert.match(none.summary, /; scopes none$/);
+  assert.equal(none.details.length, 3);
+  const garbled = await at("repo, \u001b[31mworkflow");
+  assert.equal(garbled.status, "fail");
+  assert.doesNotMatch(JSON.stringify(garbled), /\\u001b/);
 });
 
 test("the sign-in passes only for the agent, alone, with git using gh", async () => {
