@@ -43,7 +43,8 @@ worktree, and run `honsha pr --body-file <file>`; or pass it on standard input w
 
 ## 6. CI
 
-- In the desktop app, turn on Auto-fix for the pull request.
+- In the desktop app, turn on Auto-fix for the pull request. If the call is refused, ask the person to turn it on in
+  the app; never work around the refusal.
 - Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.

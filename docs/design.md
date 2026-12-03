@@ -110,7 +110,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | `kit-check` | The kit's own checks: size budgets, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: the files it adds or changes and their paths, commit messages, branch name, PR title and body. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach; in CI, an environment secret. `--list` prints it | O1 |
 | `doctor` | Host, tools, sign-ins, git's commit identity, token scopes and expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
-| `host setup` | Idempotent. O1: deny rules in user settings, shim, agent sign-in for `gh` and git, git's global commit identity the agent's. O2: OS timers. O5: the VPS | O1 |
+| `host setup` | Idempotent. O1: deny rules and Auto-fix's allow rule in user settings, shim, agent sign-in for `gh` and git, git's global commit identity the agent's. O2: OS timers. O5: the VPS | O1 |
 | `admin <repo>` | Run by the person in their own terminal with their own login. Applies repository settings, ruleset and environments from a declared file | O2 |
 | `project add <repo>` | Profile, baseline of existing findings, CI caller, Dependabot config, registry entry, assessment issue | O2 |
 | `check` | Daily, on main of every project: vulnerabilities (Dependabot alerts, OSV), expired exceptions, failing CI → issues, deduplicated | O2 |
@@ -198,6 +198,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
      requests as they are. Without such an account no one could approve the PR, so `pr` refuses before it pushes.
    - Above 400 lines the worker splits the work by itself where it can. It asks nobody.
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
+     Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
+     the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
    - Auto-merge and "Merge when ready" are never turned on.
 7. **Merge.** The hub sends a Telegram message: "PR ready", two lines of summary, the risk, the link. Several ready PRs go in one message.
    The person approves and merges in the GitHub app.

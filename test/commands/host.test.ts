@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { knownAgent, run, setup, type SetupOptions } from "../../src/commands/host.ts";
-import { addDenyRules, denyRules, readSettings } from "../../src/commands/host/deny.ts";
+import { addRules, ALLOW_RULES, denyRules, readSettings } from "../../src/commands/host/permissions.ts";
 import { SHIM, shimFile } from "../../src/commands/host/shim.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runSync } from "../../src/lib/exec.ts";
@@ -61,20 +61,27 @@ test("a token file outside the home folder gets an absolute rule", () => {
   assert.match(rule, /^Read\(\/\/([a-z]\/)?srv\/claude\/channels\/telegram\/\.env\)$/);
 });
 
-test("rules are appended once, and the rest of the settings is kept", () => {
+test("the allow rule is Auto-fix's tool alone, named in full", () => {
+  assert.deepEqual(ALLOW_RULES, ["mcp__ccd_pr__set_monitor"]);
+});
+
+test("rules are appended once to their own list, and the rest of the settings is kept", () => {
   const settings: Record<string, unknown> = { model: "opus", permissions: { allow: ["Bash(ls *)"], deny: ["Bash(rm *)", "Bash(gh pr merge *)"] } };
-  const added = addDenyRules(settings, ["Bash(gh pr merge *)", "Bash(gh secret *)"], "settings.json");
+  const added = addRules(settings, "deny", ["Bash(gh pr merge *)", "Bash(gh secret *)"], "settings.json");
   assert.deepEqual(added, ["Bash(gh secret *)"]);
+  assert.deepEqual(addRules(settings, "allow", ["mcp__ccd_pr__set_monitor"], "settings.json"), ["mcp__ccd_pr__set_monitor"]);
   assert.deepEqual(settings, {
     model: "opus",
-    permissions: { allow: ["Bash(ls *)"], deny: ["Bash(rm *)", "Bash(gh pr merge *)", "Bash(gh secret *)"] },
+    permissions: { allow: ["Bash(ls *)", "mcp__ccd_pr__set_monitor"], deny: ["Bash(rm *)", "Bash(gh pr merge *)", "Bash(gh secret *)"] },
   });
-  assert.deepEqual(addDenyRules(settings, ["Bash(gh secret *)"], "settings.json"), []);
+  assert.deepEqual(addRules(settings, "deny", ["Bash(gh secret *)"], "settings.json"), []);
+  assert.deepEqual(addRules(settings, "allow", ["mcp__ccd_pr__set_monitor"], "settings.json"), []);
 });
 
 test("a settings file of an unexpected shape is refused, not rewritten", () => {
-  assert.throws(() => addDenyRules({ permissions: { deny: "Bash(x)" } }, ["Bash(y)"], "s.json"), CliError);
-  assert.throws(() => addDenyRules({ permissions: [] }, ["Bash(y)"], "s.json"), CliError);
+  assert.throws(() => addRules({ permissions: { deny: "Bash(x)" } }, "deny", ["Bash(y)"], "s.json"), CliError);
+  assert.throws(() => addRules({ permissions: { allow: [1] } }, "allow", ["mcp__a__b"], "s.json"), /"permissions\.allow" must be a list of rules/);
+  assert.throws(() => addRules({ permissions: [] }, "deny", ["Bash(y)"], "s.json"), CliError);
 });
 
 test("--dry-run prints the changes and writes nothing", async (t) => {
@@ -87,8 +94,9 @@ test("--dry-run prints the changes and writes nothing", async (t) => {
 
   assert.equal(await setup(opts, runner.run, output.out), EXIT.ok);
   assert.match(output.text(), /nothing is written/);
-  assert.match(output.text(), /would add \d+ deny rules to .*settings\.json/);
-  assert.match(output.text(), /Bash\(gh pr merge \*\)/);
+  assert.match(output.text(), /would add \d+ rules to .*settings\.json/);
+  assert.match(output.text(), /deny Bash\(gh pr merge \*\)/);
+  assert.match(output.text(), /allow mcp__ccd_pr__set_monitor/);
   assert.match(output.text(), /would write the timers' shim/);
   assert.match(output.text(), /would run gh auth setup-git/);
   assert.ok(output.text().includes(`would set git's global user.name to ${AGENT} and user.email to ${EMAIL}`), output.text());
@@ -109,7 +117,7 @@ test("setup writes the rules, the shim and the agent, then has nothing left to c
 
   assert.equal(await setup(opts, runner.run, capture().out), EXIT.ok);
   const deny = ["Bash(rm *)", ...denyRules(path.dirname(opts.settingsFile))];
-  assert.deepEqual(readSettings(opts.settingsFile), { model: "opus", permissions: { deny } });
+  assert.deepEqual(readSettings(opts.settingsFile), { model: "opus", permissions: { deny, allow: ["mcp__ccd_pr__set_monitor"] } });
   assert.ok(existsSync(`${opts.settingsFile}.honsha.bak`));
   assert.equal(readFileSync(shimFile(opts.hostDir), "utf8"), SHIM);
   assert.equal(knownAgent(opts.hostDir), AGENT);
