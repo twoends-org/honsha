@@ -92,7 +92,7 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
     github.calls.map((call) => call.args.join(" ")),
     [
       "repo view org/kit --json visibility",
-      `pr list --repo org/kit --head ${BRANCH} --state open --json number,url`,
+      `pr list --repo org/kit --head ${BRANCH} --state open --json number,url,title`,
       "api user --jq .login",
       ADMINS,
       `pr create --repo org/kit --base main --head ${BRANCH} --title Add a thing --body-file - --reviewer owner-a`,
@@ -146,17 +146,26 @@ test("flags a change to what every session is told or allowed, at any depth for 
 test("updates the open PR of the branch instead of opening another, and leaves its review requests; an issue elsewhere is linked, not closed", async (t) => {
   const { repo } = setup(t, { ...ITEM, repo: "org/home", url: "https://github.com/org/home/issues/7" });
   stamp(repo, {}, true);
-  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12" }] });
+  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" }] });
   await pr(repo.dir, NARRATIVE, github.io);
   assert.deepEqual(
     github.calls.map((call) => call.args.slice(0, 2).join(" ")),
     ["repo view", "pr list", "pr edit"],
   );
-  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --title Add a thing --body-file -");
+  // The unchanged title stays out of the edit: sent with the body, it keeps GitHub from starting the `names` run.
+  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --body-file -");
   const body = bodyOf(github);
   assert.match(body, /^Work item: \[org\/home#7\]\(https:\/\/github\.com\/org\/home\/issues\/7\)\n\n## What changed/);
   assert.doesNotMatch(body, /Closes/);
   assert.equal(github.output(), "honsha pr: updated https://github.com/org/kit/pull/12\n");
+});
+
+test("an update sends the title only when the PR's title differs from the work item's", async (t) => {
+  const { repo } = setup(t);
+  stamp(repo);
+  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12", title: "An older title" }] });
+  assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
+  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --title Add a thing --body-file -");
 });
 
 test("never merges, never turns on auto-merge, never force-pushes", async (t) => {

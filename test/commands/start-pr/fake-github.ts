@@ -18,7 +18,7 @@ export interface FakeState {
   writers?: string[];
   issue?: FakeIssue;
   thumbsUp?: string[];
-  openPrs?: { number: number; url: string }[];
+  openPrs?: { number: number; url: string; title: string }[];
   /** What `gh repo view` says; PRIVATE by default. */
   visibility?: string;
   /** owner/name of every repository the agent can reach. */

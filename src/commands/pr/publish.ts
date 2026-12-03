@@ -24,14 +24,14 @@ export interface PullRequest {
 }
 
 /** What publish does once the branch is pushed: update the branch's open PR, or open one for these reviewers. */
-export type Target = { update: { number: number; url: string } } | { reviewers: string[] };
+export type Target = { update: { number: number; url: string; title: string } } | { reviewers: string[] };
 
 /** Decided before the push, so that a refusal leaves nothing pushed. */
 export async function targetOf(gh: GhRunner, repo: string, branch: string): Promise<Target> {
-  const open = await ghJson(gh, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", "number,url"]);
+  const open = await ghJson(gh, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", "number,url,title"]);
   const existing: unknown = Array.isArray(open) ? open[0] : undefined;
-  if (isRecord(existing) && typeof existing["number"] === "number" && typeof existing["url"] === "string") {
-    return { update: { number: existing["number"], url: existing["url"] } };
+  if (isRecord(existing) && typeof existing["number"] === "number" && typeof existing["url"] === "string" && typeof existing["title"] === "string") {
+    return { update: { number: existing["number"], url: existing["url"], title: existing["title"] } };
   }
   const reviewers = await people(gh, repo);
   if (reviewers.length === 0) {
@@ -54,7 +54,10 @@ export function push(root: string, branch: string): void {
 export async function publish(gh: GhRunner, pull: PullRequest, target: Target): Promise<Published> {
   const { repo, branch, base, title, body } = pull;
   if ("update" in target) {
-    await ghOk(gh, ["pr", "edit", String(target.update.number), "--repo", repo, "--title", title, "--body-file", "-"], body);
+    // An edit that sends the PR's unchanged title along with its body starts no pull_request_target run, so no
+    // `names` run on the new body (docs/decisions.md): the title goes only when it changed.
+    const retitle = title === target.update.title ? [] : ["--title", title];
+    await ghOk(gh, ["pr", "edit", String(target.update.number), "--repo", repo, ...retitle, "--body-file", "-"], body);
     return { url: target.update.url, action: "updated" };
   }
   const create = ["pr", "create", "--repo", repo, "--base", base, "--head", branch, "--title", title, "--body-file", "-", "--reviewer", target.reviewers.join(",")];
