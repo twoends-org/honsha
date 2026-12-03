@@ -1,0 +1,14 @@
+{
+  "name": "honsha",
+  "description": "The Honsha kit's own marketplace: it lists the honsha plugin from this repository's root.",
+  "owner": {
+    "name": "Honsha"
+  },
+  "plugins": [
+    {
+      "name": "honsha",
+      "source": "./",
+      "description": "One workflow for many software projects: standards delivered to every session, and a CLI that verifies, reviews and opens pull requests."
+    }
+  ]
+}

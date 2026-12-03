@@ -1,0 +1,200 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
+import { checkLint, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
+import { setup } from "../../src/commands/host.ts";
+import { shimFile } from "../../src/commands/host/shim.ts";
+import { contextMarker } from "../../src/lib/context.ts";
+import { EXIT } from "../../src/lib/errors.ts";
+import type { InstalledPlugin } from "../../src/lib/kit.ts";
+import { KIT_ROOT } from "../../src/lib/paths.ts";
+import { makeTempDir } from "../helpers/repo.ts";
+import { fakeRunner, ghStatus, type Answer } from "./host-tools/fake.ts";
+
+const AGENT = "acme-agent";
+const NOW = new Date("2026-12-02T10:00:00Z");
+const MAIN = "abcdef1234567890abcdef1234567890abcdef12";
+const CORE = "# Core rules\n\n- A rule.\n\n## Sources\n\n- https://example.org/source\n";
+const MARKER = contextMarker("# Core rules\n\n- A rule.");
+
+const LINTED = "/tmp/x/floating.ts:2:1: error typescript(no-floating-promises): Promises must be awaited\n";
+
+/** Programs answered by command line; pnpm and pnpm dlx as the programs "pnpm" and "dlx". */
+function io(answers: Record<string, Answer>, out: string[] = []): DoctorIo & { calls: string[] } {
+  const runner = fakeRunner({ "pnpm --version": { stdout: "12.25.1\n" }, dlx: { code: 1, stdout: LINTED }, ...answers });
+  return {
+    run: runner.run,
+    pnpm: (args, options) => runner.run("pnpm", args, options),
+    dlx: (args, options) => runner.run("dlx", args, options),
+    now: () => NOW,
+    out: (text) => out.push(text),
+    calls: runner.calls,
+  };
+}
+
+function tokenAnswer(expiry: string | undefined): Answer {
+  const header = expiry === undefined ? "" : `Github-Authentication-Token-Expiration: ${expiry}\r\n`;
+  return { stdout: `HTTP/2.0 200 OK\r\n${header}X-Oauth-Scopes: repo\r\n\r\n{"login":"BODY-LOGIN"}` };
+}
+
+/** The plugin installed at user scope from the marketplace "honsha" (GitHub org/kit), recorded in `claudeDir`. */
+function makePlugin(claudeDir: string): InstalledPlugin {
+  const version = MAIN.slice(0, 12);
+  const plugins = path.join(claudeDir, "plugins");
+  const installPath = path.join(plugins, "cache", "honsha", "honsha", version);
+  mkdirSync(path.join(installPath, "standards"), { recursive: true });
+  writeFileSync(path.join(installPath, "standards", "core.md"), CORE);
+  const install = { scope: "user", installPath, version, installedAt: NOW.toISOString(), lastUpdated: NOW.toISOString(), gitCommitSha: MAIN };
+  writeFileSync(path.join(plugins, "installed_plugins.json"), JSON.stringify({ version: 2, plugins: { "honsha@honsha": [install] } }));
+  const marketplace = { source: { source: "github", repo: "org/kit" }, installLocation: path.join(plugins, "marketplaces", "honsha"), lastUpdated: NOW.toISOString() };
+  writeFileSync(path.join(plugins, "known_marketplaces.json"), JSON.stringify({ honsha: marketplace }));
+  return { id: "honsha@honsha", marketplace: "honsha", version, installPath };
+}
+
+test("node must be 26.13 or later", () => {
+  assert.equal(checkNode("v26.13.0").status, "ok");
+  assert.equal(checkNode("v27.1.0").status, "ok");
+  assert.equal(checkNode("v26.12.9").status, "fail");
+});
+
+test("the token expiry header is read in UTC and with an offset", () => {
+  assert.equal(parseExpiry("2027-02-23 23:00:00 UTC").toISOString(), "2027-02-23T23:00:00.000Z");
+  assert.equal(parseExpiry("2027-02-23 16:00:00 -0700").toISOString(), "2027-02-23T23:00:00.000Z");
+  assert.ok(Number.isNaN(parseExpiry("soon").getTime()));
+});
+
+test("the token warns 14 days ahead, fails once expired, and never prints the response body", async () => {
+  const at = async (expiry: string | undefined) => checkToken(io({ "gh api --include user": tokenAnswer(expiry) }).run, NOW);
+  const far = await at("2027-03-01 00:00:00 UTC");
+  assert.equal(far.status, "ok");
+  assert.match(far.summary, /2027-03-01, in 88 days/);
+  assert.equal((await at("2026-12-12 00:00:00 UTC")).status, "warn");
+  assert.equal((await at("2026-11-30 00:00:00 UTC")).status, "fail");
+  const none = await at(undefined);
+  assert.equal(none.status, "warn");
+  assert.doesNotMatch(JSON.stringify([far, none]), /BODY-LOGIN/);
+  assert.equal((await checkToken(io({ "gh api --include user": { code: 1 } }).run, NOW)).status, "fail");
+});
+
+test("the sign-in passes only for the agent, alone, with git using gh", async () => {
+  const helper = { stdout: "!gh auth git-credential\n" };
+  const signIn = (accounts: Parameters<typeof ghStatus>[0], agent: string | undefined, git: Answer = helper) =>
+    checkSignIn(io({ "gh auth status": ghStatus(accounts), "git config --global --get-all": git }).run, agent);
+
+  assert.equal((await signIn([{ login: AGENT }], AGENT)).status, "ok");
+  assert.equal((await signIn([{ login: "someone" }], AGENT)).status, "fail");
+  assert.equal((await signIn([], AGENT)).status, "fail");
+  assert.equal((await signIn([{ login: AGENT }], undefined)).status, "warn");
+  const extra = await signIn([{ login: AGENT }, { login: "someone", active: false }], AGENT);
+  assert.equal(extra.status, "warn");
+  assert.match(extra.details.join("\n"), /someone/);
+  assert.equal((await signIn([{ login: AGENT, tokenSource: "oauth_token" }], AGENT)).status, "warn");
+  assert.equal((await signIn([{ login: AGENT }], AGENT, { code: 1 })).status, "warn");
+});
+
+test("the pinned lint must run here and report a floating promise, as verify runs it", async () => {
+  const ran = io({});
+  const ok = await checkLint(ran, KIT_ROOT);
+  assert.equal(ok.status, "ok", ok.summary);
+  const call = ran.calls.find((line) => line.startsWith("dlx ")) ?? "";
+  assert.match(call, /--package=oxlint@\S+ --package=oxlint-tsgolint@\S+ oxlint -c \S+oxlintrc\.jsonc .*floating\.ts$/);
+
+  const blocked = { code: 1, stderr: "Error: An Application Control policy has blocked this file.\nat tsgolint.exe" };
+  const refused = await checkLint(io({ dlx: blocked }), KIT_ROOT);
+  assert.equal(refused.status, "fail");
+  assert.match(refused.summary, /did not report typescript\(no-floating-promises\) \(exit 1\)/);
+  assert.match(refused.details.join("\n"), /Application Control policy has blocked this file/);
+  assert.equal((await checkLint(io({ dlx: { code: 0 } }), KIT_ROOT)).status, "fail");
+});
+
+test("the plugin is compared with the main of its marketplace's repository", async (t) => {
+  const claudeDir = makeTempDir(t);
+  const plugin = makePlugin(claudeDir);
+  const answers = (main: string): Record<string, Answer> => ({
+    "git ls-remote https://github.com/org/kit.git refs/heads/main": { stdout: `${main}\trefs/heads/main\n` },
+  });
+  assert.equal((await checkPlugin(io(answers(MAIN)).run, claudeDir, plugin)).status, "ok");
+  const behind = await checkPlugin(io(answers("1".repeat(40))).run, claudeDir, plugin);
+  assert.equal(behind.status, "warn");
+  assert.match(behind.details.join("\n"), /claude plugin update honsha@honsha/);
+  const unreachable = await checkPlugin(io({ "git ls-remote": { code: 128, stderr: "fatal: unable to access" } }).run, claudeDir, plugin);
+  assert.equal(unreachable.status, "warn");
+  assert.match(unreachable.summary, /cannot read the main of https:\/\/github\.com\/org\/kit\.git/);
+  assert.equal((await checkPlugin(io({}).run, claudeDir, undefined)).status, "fail");
+  writeFileSync(path.join(claudeDir, "settings.json"), JSON.stringify({ enabledPlugins: { "honsha@honsha": false } }));
+  assert.equal((await checkPlugin(io({}).run, claudeDir, plugin)).status, "fail");
+});
+
+test("the context check asks a headless session once a day, and fails when the marker is missing", async (t) => {
+  const dir = makeTempDir(t);
+  const plugin = makePlugin(path.join(dir, "claude"));
+  const hostDir = path.join(dir, "host");
+  let input: string | undefined;
+  const answers = (answer: string): Record<string, Answer> => ({
+    "git init --quiet": {},
+    [`claude ${PROBE_ARGS.join(" ")}`]: (options) => {
+      input = options?.input;
+      return { stdout: answer };
+    },
+  });
+
+  const first = io(answers(`${MARKER}\n`));
+  assert.equal((await checkContext(first, plugin, hostDir, false)).status, "ok");
+  assert.match(input ?? "", /honsha-context-/);
+  assert.ok(existsSync(path.join(hostDir, "doctor.json")));
+
+  const later = io(answers("NONE"));
+  assert.equal((await checkContext(later, plugin, hostDir, false)).status, "ok");
+  assert.ok(!later.calls.some((call) => call.startsWith("claude")));
+
+  const forced = await checkContext(io(answers("NONE")), plugin, hostDir, true);
+  assert.equal(forced.status, "fail");
+  assert.match(forced.details.join("\n"), new RegExp(`expected ${MARKER}; it answered: NONE`));
+  assert.equal((await checkContext(io({}), undefined, hostDir, true)).status, "fail");
+});
+
+test("doctor prints the checklist and exits 1 only when a line fails", async (t) => {
+  const dir = makeTempDir(t);
+  const options: DoctorOptions = {
+    forceContext: false,
+    hostDir: path.join(dir, "host"),
+    claudeDir: path.join(dir, "claude"),
+    kitRoot: KIT_ROOT,
+    nodeVersion: "v26.13.0",
+    platform: "linux",
+    arch: "x64",
+  };
+  const answers: Record<string, Answer> = {
+    "git --version": { stdout: "git version 2.53.0\n" },
+    "gh --version": { stdout: "gh version 2.106.0\n" },
+    "claude --version": { stdout: "2.1.332 (Claude Code)\n" },
+    "gh auth status": ghStatus([{ login: AGENT }]),
+    "git config --global --get-all": { stdout: "!gh auth git-credential\n" },
+    "gh auth setup-git": {},
+    "gh api --include user": tokenAnswer("2027-06-01 00:00:00 UTC"),
+    "git ls-remote": { stdout: `${MAIN}\trefs/heads/main\n` },
+    [`${process.execPath} ${shimFile(options.hostDir)} help`]: {},
+    "git init --quiet": {},
+    "claude -p": { stdout: MARKER },
+  };
+  makePlugin(options.claudeDir);
+  const settingsFile = path.join(options.claudeDir, "settings.json");
+  assert.equal(await setup({ dryRun: false, agent: AGENT, settingsFile, hostDir: options.hostDir }, io(answers).run, () => {}), EXIT.ok);
+
+  const out: string[] = [];
+  assert.equal(await doctor(options, io(answers, out)), EXIT.ok, out.join(""));
+  const text = out.join("");
+  for (const line of ["ok    node", "ok    lint", "ok    sign-in", "ok    token", "ok    plugin", "ok    host setup", "ok    context", "note  training"]) {
+    assert.ok(text.includes(line), `${line}\n${text}`);
+  }
+
+  const failing = await doctor(options, io({ ...answers, "gh --version": { code: 1, stderr: "broken" } }, []));
+  assert.equal(failing, EXIT.failed);
+  const missing: string[] = [];
+  const { "claude --version": _claude, ...withoutClaude } = answers;
+  assert.equal(await doctor(options, io(withoutClaude, missing)), EXIT.failed);
+  assert.match(missing.join(""), /fail  claude: program not found/);
+});

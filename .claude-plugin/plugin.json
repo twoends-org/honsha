@@ -1,0 +1,8 @@
+{
+  "name": "honsha",
+  "description": "One workflow for many software projects: standards delivered to every session, and a CLI that verifies, reviews and opens pull requests.",
+  "author": {
+    "name": "Honsha"
+  },
+  "license": "MIT"
+}

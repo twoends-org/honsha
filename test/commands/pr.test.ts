@@ -1,0 +1,279 @@
+import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { test, type TestContext } from "node:test";
+import { pr, run } from "../../src/commands/pr.ts";
+import { composeBody, readNarrative } from "../../src/commands/pr/body.ts";
+import { CliError, EXIT } from "../../src/lib/errors.ts";
+import { runOk, runSync } from "../../src/lib/exec.ts";
+import { originRepo } from "../../src/lib/gh.ts";
+import { stampKey } from "../../src/lib/git.ts";
+import { writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
+import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
+import { fakeGitHub, type FakeState } from "./start-pr/fake-github.ts";
+
+const BRANCH = "item/7-add-a-thing";
+const ITEM: WorkItem = {
+  repo: "org/kit",
+  number: 7,
+  title: "Add a thing",
+  url: "https://github.com/org/kit/issues/7",
+  author: "owner-a",
+  approval: "wrote",
+  intent: "Users can do the thing.",
+  branch: BRANCH,
+  startedAt: "2026-12-02T10:00:00Z",
+};
+const GITHUB: FakeState = { agent: "agent-bot", admins: ["owner-a"] };
+const NARRATIVE = [
+  "## What changed",
+  "Load takes a strict flag.",
+  "## Why",
+  "Callers asked for it.",
+  "## Documentation",
+  "None needed: the flag is internal.",
+  "## Risks",
+  "Low: one caller.",
+  "## Follow-ups",
+  "- [ ] Document the flag in the README.",
+].join("\n\n");
+
+interface Setup {
+  repo: TestRepo;
+  bare: string;
+}
+
+/** A work item's branch with one commit; origin is a GitHub URL whose pushes go to a local bare repository. */
+function setup(t: TestContext, item: WorkItem = ITEM): Setup {
+  const repo = makeRepo(t);
+  const bare = makeTempDir(t);
+  runOk("git", ["init", "--quiet", "--bare", "--initial-branch=main", bare]);
+  repo.git("remote", "add", "origin", "https://github.com/org/kit.git");
+  repo.git("config", "remote.origin.pushurl", bare);
+  repo.git("switch", "--quiet", "--create", BRANCH);
+  writeWorkItem(repo.dir, item);
+  repo.commit({ "src/a.ts": "export const a = 1;\n" });
+  return { repo, bare };
+}
+
+function stamp(repo: TestRepo, review: Partial<ReviewDetail> = {}, reviewOk = true): void {
+  const key = stampKey(repo.dir);
+  const at = "2026-12-02T11:00:00Z";
+  const steps = [
+    { name: "types", ok: true, summary: "no type errors" },
+    { name: "test", ok: true, summary: "12 tests passed" },
+  ];
+  writeStamp(repo.dir, { kind: "verify", key, at, ok: true, detail: { steps } });
+  const detail = { item: "org/kit#7", rounds: 1, areas: ["input"], stacks: ["typescript"], security: false, openPoints: [], followUps: [], ...review };
+  writeStamp(repo.dir, { kind: "review", key, at, ok: reviewOk, detail });
+}
+
+function remoteHead(bare: string): string | undefined {
+  const result = runSync("git", ["rev-parse", "--verify", "--quiet", `refs/heads/${BRANCH}`], { cwd: bare });
+  return result.code === 0 ? result.stdout.trim() : undefined;
+}
+
+test("pushes the branch and opens the PR with the narrative, the verification, the checklists and the follow-ups", async (t) => {
+  const { repo, bare } = setup(t);
+  stamp(repo, { followUps: ["reviewer: [checklist] src/a.ts:1 Name the flag.\n Recommendation: rename it."] });
+  const github = fakeGitHub(GITHUB);
+  assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
+
+  assert.equal(remoteHead(bare), repo.git("rev-parse", "HEAD").trim());
+  assert.equal(repo.git("rev-parse", "--abbrev-ref", "@{upstream}").trim(), `origin/${BRANCH}`);
+  assert.deepEqual(
+    github.calls.map((call) => call.args.join(" ")),
+    [
+      "repo view org/kit --json visibility",
+      `pr list --repo org/kit --head ${BRANCH} --state open --json number,url`,
+      `pr create --repo org/kit --base main --head ${BRANCH} --title Add a thing --body-file -`,
+    ],
+  );
+  const body = github.calls[2]?.input ?? "";
+  assert.ok(body.startsWith("Work item: [org/kit#7](https://github.com/org/kit/issues/7)\nCloses #7\n\n## What changed\n\nLoad takes a strict flag.\n"));
+  const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
+  assert.deepEqual(headings, ["What changed", "Why", "Documentation", "How it was verified", "Checklists applied", "Risks", "Open points for the person", "Follow-ups"]);
+  assert.match(body, /## Documentation\n\nNone needed: the flag is internal\.\n/);
+  assert.match(body, /- `honsha verify` and `honsha review` passed on [0-9a-f]{12}\.\n- types: no type errors\n- test: 12 tests passed\n- review: 1 round, reviewer\./);
+  assert.match(body, /## Checklists applied\n\nAreas: input\. Stacks: typescript\./);
+  assert.match(body, /## Open points for the person\n\nNone\./);
+  assert.ok(body.endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.\n"));
+  assert.equal(github.output(), "honsha pr: opened https://github.com/org/kit/pull/12\n");
+});
+
+test("flags a change under .github/ and a PR above the line budget, and lists the review's open points", async (t) => {
+  const { repo } = setup(t);
+  repo.commit({ ".github/workflows/ci.yml": "on: push\n", "src/big.ts": "x\n".repeat(400) });
+  stamp(repo, { rounds: 2, security: true, openPoints: ["reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=."] });
+  const github = fakeGitHub(GITHUB);
+  await pr(repo.dir, NARRATIVE, github.io);
+
+  const body = github.calls[2]?.input ?? "";
+  assert.match(body, /Closes #7\n\n## Flags\n\n- Changes under `\.github\/`, which can change what CI runs: `\.github\/workflows\/ci\.yml`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
+  assert.match(body, /- review: 2 rounds, reviewer and security reviewer\./);
+  assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\./);
+  assert.match(github.output(), /flagged: Changes under `\.github\/`.*\n {2}flagged: 402 changed lines/);
+});
+
+test("flags a change to what every session is told or allowed, at any depth for the instruction files", async (t) => {
+  const { repo } = setup(t);
+  repo.commit({
+    ".claude/settings.json": "{}\n",
+    "docs/decisions.md": "- 2026-12-03: One decision.\n",
+    "docs/notes.md": "Notes.\n",
+    "packages/web/AGENTS.md": "Rules.\n",
+    "packages/web/CLAUDE.md": "Rules.\n",
+    "src/decisions.md": "Not the log.\n",
+  });
+  stamp(repo);
+  const github = fakeGitHub(GITHUB);
+  await pr(repo.dir, NARRATIVE, github.io);
+
+  const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`.";
+  assert.ok((github.calls[2]?.input ?? "").includes(`## Flags\n\n- ${flag}\n\n## What changed`));
+  assert.ok(github.output().includes(`flagged: ${flag}\n`));
+});
+
+test("updates the open PR of the branch instead of opening another; an issue elsewhere is linked, not closed", async (t) => {
+  const { repo } = setup(t, { ...ITEM, repo: "org/home", url: "https://github.com/org/home/issues/7" });
+  stamp(repo, {}, true);
+  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12" }] });
+  await pr(repo.dir, NARRATIVE, github.io);
+  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --title Add a thing --body-file -");
+  const body = github.calls[2]?.input ?? "";
+  assert.match(body, /^Work item: \[org\/home#7\]\(https:\/\/github\.com\/org\/home\/issues\/7\)\n\n## What changed/);
+  assert.doesNotMatch(body, /Closes/);
+  assert.equal(github.output(), "honsha pr: updated https://github.com/org/kit/pull/12\n");
+});
+
+test("never merges, never turns on auto-merge, never force-pushes", async (t) => {
+  const { repo, bare } = setup(t);
+  stamp(repo);
+  const github = fakeGitHub(GITHUB);
+  await pr(repo.dir, NARRATIVE, github.io);
+  for (const call of github.calls) assert.doesNotMatch(call.args.join(" "), /merge|--auto/);
+
+  // Someone else's commit on the remote branch: the push is refused, and pr does not force it.
+  const other = makeTempDir(t);
+  runOk("git", ["clone", "--quiet", "--branch", BRANCH, bare, other]);
+  runOk("git", ["-c", "user.name=Other", "-c", "user.email=other@example.org", "commit", "--quiet", "--allow-empty", "-m", "other"], { cwd: other });
+  runOk("git", ["push", "--quiet", "origin", BRANCH], { cwd: other });
+  const theirs = remoteHead(bare);
+  repo.commit({ "src/a.ts": "export const a = 2;\n" });
+  stamp(repo);
+  const again = fakeGitHub(GITHUB);
+  await assert.rejects(pr(repo.dir, NARRATIVE, again.io), /git push failed[\s\S]*Never force-push/);
+  assert.equal(remoteHead(bare), theirs);
+  assert.deepEqual(again.calls.map((call) => call.args[0]), ["repo"], "no PR call after a refused push");
+});
+
+test("on a public repository, a personal name or a missing list stops the PR before anything is pushed", async (t) => {
+  const { repo, bare } = setup(t);
+  repo.commit({ "docs/notes.md": "Made for Acme.\n" }, "Add notes\n\nAsked by Widgetco.");
+  stamp(repo);
+  const state: FakeState = { ...GITHUB, visibility: "PUBLIC", repos: ["org/kit", "acme/shop"] };
+  const names = makeTempDir(t);
+  await assert.rejects(pr(repo.dir, NARRATIVE, fakeGitHub(state).io, names), /no names list on this host: the person creates .*names\.txt/);
+
+  writeFileSync(path.join(names, "names.txt"), "Widgetco\n");
+  const github = fakeGitHub(state);
+  await assert.rejects(pr(repo.dir, NARRATIVE, github.io, names), (error) => {
+    assert.ok(error instanceof CliError);
+    assert.match(error.message, /^org\/kit is public, and 2 places hold a personal name \(not printed here\):\n {2}docs\/notes\.md line 1\n {2}commit [0-9a-f]{12} message line 3\n/);
+    assert.doesNotMatch(error.message, /acme|widgetco/i);
+    return true;
+  });
+  assert.equal(remoteHead(bare), undefined);
+  assert.deepEqual(github.calls.map((call) => call.args.slice(0, 2).join(" ")), ["repo view", "api --paginate"]);
+});
+
+test("on a public repository, a change without listed names is pushed; its own owner and name and dropped words do not count", async (t) => {
+  const { repo, bare } = setup(t);
+  repo.commit({ "docs/kit.md": "The org's kit, sold in no shop.\n" });
+  stamp(repo);
+  const names = makeTempDir(t);
+  writeFileSync(path.join(names, "names.txt"), "# The person and clients.\nWidgetco\n!shop\n");
+  const github = fakeGitHub({ ...GITHUB, visibility: "PUBLIC", repos: ["org/kit", "acme/shop"] });
+  assert.equal(await pr(repo.dir, NARRATIVE, github.io, names), EXIT.ok);
+  assert.equal(remoteHead(bare), repo.git("rev-parse", "HEAD").trim());
+});
+
+test("refuses, before pushing anything, without current verify and review stamps or from the wrong place", async (t) => {
+  const { repo, bare } = setup(t);
+  const github = fakeGitHub(GITHUB);
+  const refuses = async (pattern: RegExp, body = NARRATIVE): Promise<void> => {
+    await assert.rejects(pr(repo.dir, body, github.io), (error) => error instanceof CliError && error.code === EXIT.failed && pattern.test(error.message));
+  };
+
+  await refuses(/no passing honsha verify/);
+  stamp(repo, {}, false);
+  await refuses(/no passing honsha review/);
+  stamp(repo);
+  repo.commit({ "src/a.ts": "export const a = 2;\n" });
+  await refuses(/no passing honsha verify/);
+  stamp(repo);
+  writeStamp(repo.dir, { kind: "verify", key: stampKey(repo.dir), at: "2026-12-02T11:00:00Z", ok: true, detail: { steps: [{ name: "types", ok: "yes" }] } });
+  await refuses(/the verify stamp lists no steps/);
+  stamp(repo);
+
+  repo.write({ "pr-body.md": NARRATIVE });
+  await refuses(/uncommitted changes \(a PR body file belongs outside it\):\n\?\? pr-body\.md/);
+  runOk("git", ["clean", "--quiet", "--force"], { cwd: repo.dir });
+
+  await refuses(/the PR body file needs fixing/, "## What changed\n\nSomething.\n");
+  repo.git("switch", "--quiet", "--create", "other");
+  await refuses(/the work item is on item\/7-add-a-thing, but other is checked out/);
+  repo.git("switch", "--quiet", "main");
+  await refuses(/a PR comes from the work item's branch item\/7-add-a-thing, not from main/);
+
+  assert.equal(remoteHead(bare), undefined);
+  assert.deepEqual(github.calls, []);
+  await assert.rejects(pr(makeRepo(t).dir, NARRATIVE, github.io), /no open work item here/);
+  await assert.rejects(run([]), (error) => error instanceof CliError && error.code === EXIT.usage);
+});
+
+test("the PR goes to origin's GitHub repository, read from its URL without showing it", (t) => {
+  const repo = makeRepo(t);
+  repo.git("remote", "add", "origin", "https://github.com/org/kit.git");
+  const repoOf = (url: string): string => {
+    repo.git("remote", "set-url", "origin", url);
+    return originRepo(repo.dir);
+  };
+  assert.equal(repoOf("https://github.com/org/kit.git"), "org/kit");
+  assert.equal(repoOf("https://github.com/org/kit"), "org/kit");
+  assert.equal(repoOf("git@github.com:org/my.kit.git"), "org/my.kit");
+  assert.equal(repoOf("ssh://git@github.com/org/kit.git"), "org/kit");
+  assert.equal(repoOf("https://x-access-token:secret-value@github.com/org/kit.git"), "org/kit");
+  assert.throws(() => repoOf("https://secret-value@example.org/org/kit.git"), (error) => {
+    assert.ok(error instanceof CliError);
+    assert.doesNotMatch(error.message, /secret-value/);
+    return true;
+  });
+});
+
+test("the body file: exactly the five narrative sections, follow-ups one per line", () => {
+  const fails = (text: string, pattern: RegExp): void => {
+    assert.throws(() => readNarrative(text), (error) => error instanceof CliError && pattern.test(error.message));
+  };
+  fails(`# PR\n\n${NARRATIVE}`, /text before the first heading/);
+  fails(`${NARRATIVE}\n\n## How it was verified\n\nby hand`, /"## How it was verified" is written by honsha pr/);
+  fails(`${NARRATIVE}\n\n## Notes\n\nmore`, /unknown section "## Notes"/);
+  fails(`${NARRATIVE}\n\n## Why\n\nagain`, /"## Why" appears twice/);
+  fails(NARRATIVE.replace("Low: one caller.", ""), /"## Risks" is empty/);
+  fails(NARRATIVE.replace("## Why\n\nCallers asked for it.\n\n", ""), /missing "## Why"/);
+  fails(NARRATIVE.replace("## Documentation\n\nNone needed: the flag is internal.\n\n", ""), /missing "## Documentation"/);
+  fails(NARRATIVE.replace("- [ ] Document", "* Document"), /one "- \[ \] <text>" line per follow-up, not: \* Document/);
+  fails(NARRATIVE.replace("- [ ] Document", "- [x] Document"), /not: - \[x\] Document/);
+
+  const fenced = NARRATIVE.replace("Load takes a strict flag.", "Load takes a strict flag:\n\n```md\n## Not a section\n```\n\n### Details\n\nmore");
+  assert.match(readNarrative(fenced).whatChanged, /## Not a section[\s\S]*### Details/);
+  assert.deepEqual(readNarrative(NARRATIVE.replace("- [ ] Document the flag in the README.", "None.")).followUps, []);
+  assert.deepEqual(readNarrative(NARRATIVE.replace(/\n\n/g, "\r\n\r\n")).followUps, ["Document the flag in the README."]);
+});
+
+test("the body ends with the follow-ups for sweep: one line each, without repeats, or None.", () => {
+  const narrative = readNarrative(NARRATIVE);
+  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [], reviewFollowUps: ["Tidy\nthe names.", "Document the flag in the README."] };
+  assert.ok(composeBody(parts).endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] Tidy the names.\n"));
+  assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] }, reviewFollowUps: [] }).endsWith("## Follow-ups\n\nNone.\n"));
+});

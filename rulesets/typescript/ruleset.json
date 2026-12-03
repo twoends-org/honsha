@@ -1,0 +1,18 @@
+{
+  "lint": {
+    "packages": ["oxlint@1.95.0", "oxlint-tsgolint@7.0.2008"],
+    "bin": "oxlint",
+    "args": ["-c", "{config}", "--disable-nested-config", "--deny-warnings", "--no-error-on-unmatched-pattern", "{files}"],
+    "config": "oxlintrc.jsonc"
+  },
+  "required": [
+    { "file": "tsconfig.json", "path": "compilerOptions.strict", "equals": true },
+    { "file": "tsconfig.json", "path": "compilerOptions.noUncheckedIndexedAccess", "equals": true },
+    { "file": "tsconfig.json", "path": "compilerOptions.erasableSyntaxOnly", "equals": true },
+    { "file": "tsconfig.json", "path": "compilerOptions.verbatimModuleSyntax", "equals": true },
+    { "file": "package.json", "path": "type", "equals": "module" },
+    { "file": "pnpm-workspace.yaml", "path": "minimumReleaseAge", "atLeast": 10080 },
+    { "file": "pnpm-workspace.yaml", "path": "minimumReleaseAgeIgnoreMissingTime", "equals": false },
+    { "file": "pnpm-workspace.yaml", "path": "trustPolicy", "equals": "no-downgrade" }
+  ]
+}

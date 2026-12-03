@@ -1,0 +1,116 @@
+import assert from "node:assert/strict";
+import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { kitCheck } from "../../src/commands/kit-check.ts";
+import { checkHooks, countCodeLines } from "../../src/commands/kit-check/checks.ts";
+import { BUDGET } from "../../src/lib/budgets.ts";
+import { CliError, EXIT } from "../../src/lib/errors.ts";
+import { KIT_ROOT } from "../../src/lib/paths.ts";
+import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
+
+const SOURCES = "\n\n## Sources\n\n- https://example.org/source\n";
+const HOOKS = {
+  hooks: {
+    SessionStart: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"] }] }],
+    PreToolUse: [{ matcher: "Edit|Write|NotebookEdit|Bash|PowerShell", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"] }] }],
+  },
+};
+
+function kitFiles(more: Record<string, string> = {}): Record<string, string> {
+  return {
+    ".claude-plugin/plugin.json": '{ "name": "honsha" }\n',
+    "standards/core.md": `# Core rules\n\n- Rule.${SOURCES}`,
+    "standards/areas/secrets.md": `# Secrets\n\n- Item.${SOURCES}`,
+    "standards/stacks/typescript.md": `# TypeScript\n\n- Choice.${SOURCES}`,
+    "standards/hosts/windows.md": `# Windows\n\n- Trap.${SOURCES}`,
+    "hooks/hooks.json": JSON.stringify(HOOKS),
+    "src/cli.ts": "// The entry.\nexport const cli = 1;\n",
+    "src/commands/context.ts": "export const summary = 'c';\n",
+    "src/commands/rules.ts": "export const summary = 'r';\n",
+    ...more,
+  };
+}
+
+function makeKit(t: Parameters<typeof makeRepo>[0], more: Record<string, string> = {}): TestRepo {
+  return makeRepo(t, kitFiles(more));
+}
+
+async function check(kit: TestRepo) {
+  let text = "";
+  const code = await kitCheck(kit.dir, (more) => (text += more));
+  return { code, text };
+}
+
+test("a kit within its budgets and wired passes", async (t) => {
+  const { code, text } = await check(makeKit(t));
+  assert.equal(code, EXIT.ok, text);
+  for (const line of ["ok    budgets: 4 standards", "ok    sources", `ok    code size: 3 of ${BUDGET.kitCodeLines} lines`, "ok    hooks: SessionStart → context, PreToolUse → rules"]) {
+    assert.ok(text.includes(line), `${line}\n${text}`);
+  }
+});
+
+test("an area or a host file over its budget fails", async (t) => {
+  const over = `\n\n${"x".repeat(4001)}${SOURCES}`;
+  const { code, text } = await check(makeKit(t, { "standards/areas/input.md": `# Input${over}`, "standards/hosts/linux.md": `# Linux${over}` }));
+  assert.equal(code, EXIT.failed);
+  assert.match(text, /fail  budgets[^\n]*\n\s+standards\/areas\/input\.md: \d+ chars, budget 4000\n\s+standards\/hosts\/linux\.md: \d+ chars, budget 4000/);
+});
+
+test("a standard without sources, or with sources before another section, fails", async (t) => {
+  const kit = makeKit(t, {
+    "standards/areas/input.md": "# Input\n\n- Item.\n",
+    "standards/stacks/go.md": `# Go${SOURCES}\n## Later\n`,
+    "standards/hosts/macos.md": "# macOS\n\n## Sources\n\n- not a link\n",
+  });
+  const { code, text } = await check(kit);
+  assert.equal(code, EXIT.failed);
+  assert.match(text, /standards\/areas\/input\.md: needs a last "## Sources" section/);
+  assert.match(text, /standards\/stacks\/go\.md: ## Sources must be the last section/);
+  assert.match(text, /standards\/hosts\/macos\.md: needs a last "## Sources" section with at least one URL/);
+});
+
+test("code lines leave out blank and comment lines, and the code of src/ and scripts/ has a budget", async (t) => {
+  assert.equal(countCodeLines("// why\n/**\n * doc\n */\nconst a = 1;\n\n  return a; // trailing\n"), 2);
+  // The fixture kit's own code is 3 lines, so these files put it 3 lines over the budget; the tests are not counted.
+  const more = { "src/big.ts": "x();\n".repeat(BUDGET.kitCodeLines - 1000), "scripts/big.ts": "z();\n".repeat(1000), "test/big.test.ts": "y();\n".repeat(5000) };
+  const { code, text } = await check(makeKit(t, more));
+  assert.equal(code, EXIT.failed);
+  assert.ok(text.includes(`fail  code size: ${BUDGET.kitCodeLines + 3} of ${BUDGET.kitCodeLines} lines in 5 files of src/ and scripts/`), text);
+});
+
+test("a hook that runs a missing command fails", async (t) => {
+  const hooks = { hooks: { Stop: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "nope"] }] }] } };
+  const { code, text } = await check(makeKit(t, { "hooks/hooks.json": JSON.stringify(hooks) }));
+  assert.equal(code, EXIT.failed);
+  assert.match(text, /fail  hooks[^\n]*\n\s+Stop: runs "nope", which is not a file in src\/commands\//);
+  assert.match(text, /SessionStart does not run context\n\s+PreToolUse does not run rules/);
+});
+
+test("the rules hook must match every edit tool and both shells, in either command form", (t) => {
+  const root = makeTempDir(t);
+  const files = Object.keys(kitFiles());
+  const wiring = (...matchers: string[]) => {
+    const rules = matchers.map((matcher) => ({ matcher, hooks: [{ type: "command", command: 'node "${CLAUDE_PLUGIN_ROOT}/src/cli.ts" rules' }] }));
+    mkdirSync(path.join(root, "hooks"), { recursive: true });
+    writeFileSync(path.join(root, "hooks", "hooks.json"), JSON.stringify({ hooks: { ...HOOKS.hooks, PreToolUse: rules } }));
+    return checkHooks(root, files);
+  };
+  const edits = wiring("Edit|Write|NotebookEdit");
+  assert.equal(edits.status, "fail");
+  assert.deepEqual(edits.details, ["PreToolUse → rules does not match Bash, PowerShell"]);
+  assert.equal(wiring("Edit|Write|NotebookEdit", "Bash|PowerShell").status, "ok");
+  assert.equal(wiring("*").status, "ok");
+  assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|PowerShel").details, ["PreToolUse → rules does not match PowerShell"]);
+});
+
+test("the kit's own hooks.json is wired as the design says", () => {
+  const commands = readdirSync(path.join(KIT_ROOT, "src", "commands")).filter((name) => name.endsWith(".ts"));
+  const wiring = checkHooks(KIT_ROOT, ["src/cli.ts", ...commands.map((name) => `src/commands/${name}`)]);
+  assert.equal(wiring.status, "ok", wiring.details.join("\n"));
+});
+
+test("kit-check refuses a repository that is not the kit", async (t) => {
+  const repo = makeRepo(t);
+  await assert.rejects(kitCheck(repo.dir, () => {}), CliError);
+});

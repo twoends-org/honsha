@@ -1,0 +1,55 @@
+# The kit's backstop for personal names (design §15): a name that reached a pull request despite `honsha pr`'s scan
+# on the host, or that someone wrote in the title or body on GitHub.
+#
+# The list is a secret of the environment `names`, whose only deployment branch is the default branch (design §14),
+# so no branch's workflow can read it. pull_request_target runs this file and the code as they are on the default
+# branch, which only approved changes reach; the change is checked out as data, in a folder of its own, and none of
+# its code runs. Pull requests from forks are skipped: their authors do not know the names, and the result of a run
+# would let them test guesses against the list.
+name: names
+
+on:
+  pull_request_target:
+    types: [opened, synchronize, reopened, edited]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: names-${{ github.event.pull_request.number }}
+  cancel-in-progress: true
+
+jobs:
+  names:
+    name: names
+    if: github.event.pull_request.head.repo.full_name == github.repository
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    environment: names
+    steps:
+      - name: Check out the kit's default branch
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: kit
+          persist-credentials: false
+
+      # The whole history: the scan reads the messages of the change's commits.
+      - name: Check out the change, as data
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          path: change
+          fetch-depth: 0
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      # Without the secret, the scan fails rather than pass.
+      - name: Scan the change for names, with the default branch's code
+        working-directory: change
+        env:
+          HONSHA_NAMES: ${{ secrets.HONSHA_NAMES }}
+        run: node ../kit/src/cli.ts names

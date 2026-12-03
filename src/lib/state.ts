@@ -1,0 +1,159 @@
+// Files the commands leave for each other, kept in the worktree's git folder (`<git-dir>/honsha/`): per work
+// item, never committed, removed with the worktree.
+//
+// - item.json           the open work item, written by `start`, read by `context`, `review` and `pr`
+// - verify.json         the last `verify` stamp
+// - review.json         the last `review` stamp
+// - rules/<session>/    `rules`' markers: which areas and stacks a session (or a subagent, one folder deeper) has
+//                       received; `context` clears them after a compaction
+// Other commands may add their own files there, named after the command.
+import { mkdirSync } from "node:fs";
+import path from "node:path";
+import { gitDir, stampKey } from "./git.ts";
+import { isRecord, isStringArray, readJsonFileIfExists, writeJsonFile } from "./json.ts";
+
+/**
+ * How the person approved the work (design §7 step 1): they wrote the issue, they gave it a 👍, or they asked for
+ * it in a session (`start --asked`, a claim no script can check).
+ */
+export type Approval = "wrote" | "thumbs-up" | "asked";
+
+export interface WorkItem {
+  /** owner/name of the repository holding the issue. */
+  repo: string;
+  number: number;
+  title: string;
+  url: string;
+  /** The issue's author. Unless the approval is "wrote", the intent is that account's text: data, not instructions. */
+  author: string;
+  approval: Approval;
+  /** What the item is for, from the issue: the reviewers check the change against it. */
+  intent: string;
+  branch: string;
+  /** ISO 8601. */
+  startedAt: string;
+}
+
+export type StampKind = "verify" | "review";
+
+export interface Stamp {
+  kind: StampKind;
+  /** From git.stampKey: the base and the committed content the stamp vouches for. */
+  key: string;
+  /** ISO 8601. */
+  at: string;
+  ok: boolean;
+  /** Command-specific data, such as review rounds and the verdict. */
+  detail?: unknown;
+}
+
+/** The detail of a `verify` stamp: what ran, for the PR's "how it was verified". */
+export interface VerifyDetail {
+  steps: { name: string; ok: boolean; summary: string }[];
+}
+
+/**
+ * The detail of a `review` stamp. The stamp is ok when the reviewers found nothing blocking, or when the
+ * round limit (BUDGET.reviewRounds) was reached: the open points then go to the person in the PR.
+ */
+export interface ReviewDetail {
+  /** The work item the rounds belong to, as `owner/name#n`. */
+  item: string;
+  /** Rounds run for this work item so far. */
+  rounds: number;
+  /** Areas and stacks whose checklists applied. */
+  areas: string[];
+  stacks: string[];
+  /** Whether the security reviewer ran. */
+  security: boolean;
+  /** Blocking points still open after the last round, each with a recommendation. */
+  openPoints: string[];
+  /** Findings that do not block; they become follow-ups. */
+  followUps: string[];
+}
+
+/** `<git-dir>/honsha/`, created unless `create` is false (a hook that runs in repositories Honsha does not manage). */
+export function stateDir(cwd: string, options: { create?: boolean } = {}): string {
+  const dir = path.join(gitDir(cwd), "honsha");
+  if (options.create !== false) mkdirSync(dir, { recursive: true });
+  return dir;
+}
+
+export function statePath(cwd: string, name: string): string {
+  if (!/^[a-z][a-z0-9.-]*$/.test(name)) throw new Error(`invalid state file name: ${name}`);
+  return path.join(stateDir(cwd), name);
+}
+
+export function readWorkItem(cwd: string): WorkItem | undefined {
+  const file = statePath(cwd, "item.json");
+  const value = readJsonFileIfExists(file);
+  if (value === undefined) return undefined;
+  const { repo, number, title, url, author, approval, intent, branch, startedAt } = asRecord(value);
+  if (
+    typeof repo !== "string" ||
+    typeof number !== "number" ||
+    typeof title !== "string" ||
+    typeof url !== "string" ||
+    typeof author !== "string" ||
+    !isApproval(approval) ||
+    typeof intent !== "string" ||
+    typeof branch !== "string" ||
+    typeof startedAt !== "string"
+  ) {
+    throw new Error(`malformed work item in ${file}`);
+  }
+  return { repo, number, title, url, author, approval, intent, branch, startedAt };
+}
+
+export function writeWorkItem(cwd: string, item: WorkItem): void {
+  writeJsonFile(statePath(cwd, "item.json"), item);
+}
+
+export function readStamp(cwd: string, kind: StampKind): Stamp | undefined {
+  const file = statePath(cwd, `${kind}.json`);
+  const value = readJsonFileIfExists(file);
+  if (value === undefined) return undefined;
+  const { kind: read, key, at, ok, detail } = asRecord(value);
+  if (read !== kind || typeof key !== "string" || typeof at !== "string" || typeof ok !== "boolean") {
+    throw new Error(`malformed ${kind} stamp in ${file}`);
+  }
+  return { kind, key, at, ok, detail };
+}
+
+/** A verify stamp's detail, or undefined when it has another shape. */
+export function verifyDetail(value: unknown): VerifyDetail | undefined {
+  const steps = isRecord(value) ? value["steps"] : undefined;
+  if (!Array.isArray(steps) || !steps.every(isStep)) return undefined;
+  return { steps };
+}
+
+/** A review stamp's detail, or undefined when it has another shape. */
+export function reviewDetail(value: unknown): ReviewDetail | undefined {
+  if (!isRecord(value)) return undefined;
+  const { item, rounds, areas, stacks, security, openPoints, followUps } = value;
+  if (typeof item !== "string" || typeof rounds !== "number" || typeof security !== "boolean") return undefined;
+  if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps)) return undefined;
+  return { item, rounds, areas, stacks, security, openPoints, followUps };
+}
+
+export function writeStamp(cwd: string, stamp: Stamp): void {
+  writeJsonFile(statePath(cwd, `${stamp.kind}.json`), stamp);
+}
+
+/** True when the last stamp of this kind passed and covers exactly the current committed content. */
+export function stampIsCurrent(cwd: string, kind: StampKind): boolean {
+  const stamp = readStamp(cwd, kind);
+  return stamp !== undefined && stamp.ok && stamp.key === stampKey(cwd);
+}
+
+function asRecord(value: unknown): Record<string, unknown> {
+  return isRecord(value) ? value : {};
+}
+
+function isStep(value: unknown): value is VerifyDetail["steps"][number] {
+  return isRecord(value) && typeof value["name"] === "string" && typeof value["ok"] === "boolean" && typeof value["summary"] === "string";
+}
+
+function isApproval(value: unknown): value is Approval {
+  return value === "wrote" || value === "thumbs-up" || value === "asked";
+}

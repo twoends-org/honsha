@@ -1,0 +1,23 @@
+// Size limits that scripts check (design §2 principle 8, §8). One place, so every command uses the same numbers.
+
+export const BUDGET = {
+  /** standards/core.md, delivered at every session start. */
+  coreChars: 6_000,
+  /** The whole SessionStart output: Claude Code's limit for a hook's added context. */
+  contextChars: 10_000,
+  /** Each standards/areas/<area>.md body. */
+  areaChars: 4_000,
+  /** Each standards/stacks/<stack>.md body. */
+  stackChars: 4_000,
+  /** Each standards/hosts/<host>.md body. */
+  hostChars: 4_000,
+  /** A PR above this many changed lines is flagged. */
+  prFlagLines: 400,
+  /** Review rounds before the open points go to the person. */
+  reviewRounds: 2,
+  /**
+   * The kit's code (src/ and scripts/), in lines: O1's quota. Set once when an objective starts, never raised during
+   * it: a change that would exceed it makes room by simplifying, in the same PR (design §20).
+   */
+  kitCodeLines: 3_800,
+} as const;

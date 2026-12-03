@@ -1,0 +1,58 @@
+import assert from "node:assert/strict";
+import path from "node:path";
+import { test } from "node:test";
+import { CliError, EXIT } from "../../src/lib/errors.ts";
+import { run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
+import { KIT_ROOT } from "../../src/lib/paths.ts";
+import { makeTempDir } from "../helpers/repo.ts";
+
+const CLI = path.join(KIT_ROOT, "src", "cli.ts");
+
+test("runSync and run return code and output without a shell", async () => {
+  const sync = runSync(process.execPath, ["-e", "process.stdout.write('a b'); process.exit(3)"]);
+  assert.deepEqual([sync.code, sync.stdout], [3, "a b"]);
+  const echoed = await run(process.execPath, ["-e", "process.stdin.pipe(process.stdout)"], { input: "$HOME & ; |" });
+  assert.equal(echoed.stdout, "$HOME & ; |");
+});
+
+test("arguments reach the program literally", () => {
+  const tricky = ["a b", "\"quoted\"", "$(whoami)", "x&y", "%PATH%"];
+  const result = runOk(process.execPath, ["-e", "process.stdout.write(JSON.stringify(process.argv.slice(1)))", ...tricky]);
+  assert.deepEqual(JSON.parse(result), tricky);
+});
+
+test("a missing program and a failing one give clear errors", async () => {
+  assert.throws(() => runSync("honsha-no-such-program", []), (error: Error) => error instanceof CliError && /not found/.test(error.message));
+  await assert.rejects(run("honsha-no-such-program", []), /not found/);
+  assert.throws(() => runOk(process.execPath, ["-e", "console.error('boom'); process.exit(1)"]), /boom/);
+});
+
+test("a missing working folder is named as such, not as a missing program", async (t) => {
+  const missing = path.join(makeTempDir(t), "gone");
+  const said = (error: unknown): boolean => error instanceof CliError && error.message === `the working folder is missing: ${missing}`;
+  assert.throws(() => runSync(process.execPath, ["-e", ""], { cwd: missing }), said);
+  await assert.rejects(run(process.execPath, ["-e", ""], { cwd: missing }), said);
+});
+
+test("runShell runs a declared command line, and a timeout stops a program", async () => {
+  const shell = await runShell("node -e \"process.stdout.write('ok')\"");
+  assert.equal(shell.stdout, "ok");
+  const slow = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { timeoutMs: 200 });
+  assert.equal(slow.timedOut, true);
+});
+
+test("cli: help lists commands, an unknown command is a usage error", () => {
+  const help = runSync(process.execPath, [CLI, "help"]);
+  assert.equal(help.code, EXIT.ok);
+  assert.match(help.stdout, /usage: honsha <command>/);
+
+  const none = runSync(process.execPath, [CLI]);
+  assert.equal(none.code, EXIT.usage);
+
+  const unknown = runSync(process.execPath, [CLI, "no-such-command"]);
+  assert.equal(unknown.code, EXIT.usage);
+  assert.match(unknown.stderr, /unknown command/);
+
+  const traversal = runSync(process.execPath, [CLI, "../cli"]);
+  assert.equal(traversal.code, EXIT.usage);
+});

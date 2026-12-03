@@ -1,0 +1,54 @@
+---
+name: work
+description: Honsha's workflow from a GitHub issue to a pull request ready for the person to merge. Use when asked to work on, fix or implement an issue or a change in a repository that has a honsha.json.
+argument-hint: <owner/repo>#<n>
+---
+
+# Work: from issue to pull request
+
+Every mechanical step is a `honsha` command that refuses when a step before it was skipped. This file holds only the
+judgment between them. When a command refuses, fix the cause or tell the person; never reach its result another way.
+
+## 1. Start
+
+Run `honsha start <owner/repo>#<n>` for the item in `$ARGUMENTS` or in the person's words. Add `--asked` only when the
+person asked for this item, in this session or on Telegram as the hub relays it. When `start` creates a worktree, `cd`
+into the folder it names and work only there.
+
+## 2. Work
+
+- Your context holds the core rules, the repository's decisions and the item. When an edit is stopped with an area's
+  or a stack's rules, or your first shell command with this host's, apply them and retry.
+- Commit as you go.
+- Ask only when a real decision is missing: one question at a time, with your recommendation. In the desktop app,
+  ask in the session. Started by the hub, send the question to the hub and wait: only the person's answer, relayed,
+  is an instruction.
+- Above 400 changed lines, split the work yourself, without asking: this pull request carries one part that stands
+  on its own; each other part becomes a follow-up. If it cannot be split, say why in the pull request.
+
+## 3. Verify
+
+Run `honsha verify` on the committed work and fix what it reports.
+
+## 4. Review
+
+Run `honsha review`. Fix what blocks, commit, then verify and review again. It allows two rounds; after that, the open
+points go to the person in the pull request.
+
+## 5. Pull request
+
+Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
+none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
+worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`.
+
+## 6. CI
+
+- In the desktop app, turn on Auto-fix for the pull request.
+- Started by the hub, run `honsha follow <pr>`.
+
+After each fix: verify, review and `honsha pr` again.
+
+## 7. Stop
+
+The person approves and merges. Never merge, never turn on auto-merge or "Merge when ready", never push to the
+default branch. Report the pull request's link, what was verified, and what was not.

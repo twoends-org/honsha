@@ -1,0 +1,3 @@
+#!/bin/sh
+# Entry for sessions (the plugin's bin/ is on the Bash tool's PATH) and for the timers' shim.
+exec node "$(dirname "$0")/../src/cli.ts" "$@"

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { dlxArgs, pnpmInvocation, pnpmSync } from "../../src/lib/pnpm.ts";
+import { makeTempDir } from "../helpers/repo.ts";
+
+test("dlx holds what it installs to the release age, with no missing publish time, and to the trust policy", () => {
+  assert.deepEqual(dlxArgs(["--package=tool@1.0.0", "tool", "--flag"]), [
+    "--silent",
+    "dlx",
+    "--config.minimumReleaseAge=10080",
+    "--config.minimumReleaseAgeIgnoreMissingTime=false",
+    "--config.trustPolicy=no-downgrade",
+    "--package=tool@1.0.0",
+    "tool",
+    "--flag",
+  ]);
+});
+
+test("outside Windows pnpm is started directly", () => {
+  assert.deepEqual(pnpmInvocation({}, "linux"), { file: "pnpm", prefix: [] });
+});
+
+test("on Windows the JavaScript entry next to pnpm.cmd is started with Node", (t) => {
+  const dir = makeTempDir(t);
+  writeFileSync(path.join(dir, "pnpm.cmd"), "");
+  mkdirSync(path.join(dir, "node_modules", "pnpm", "bin"), { recursive: true });
+  const script = path.join(dir, "node_modules", "pnpm", "bin", "pnpm.mjs");
+  writeFileSync(script, "");
+  assert.deepEqual(pnpmInvocation({ PATH: dir }, "win32"), { file: process.execPath, prefix: [script] });
+});
+
+test("on Windows a missing pnpm is a clear error", (t) => {
+  assert.throws(() => pnpmInvocation({ PATH: makeTempDir(t) }, "win32"), /pnpm not found/);
+});
+
+test("the installed pnpm answers", () => {
+  const result = pnpmSync(["--version"]);
+  assert.equal(result.code, 0, result.stderr);
+  assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+/);
+});

@@ -1,0 +1,4 @@
+{
+  "npm": ["typescript", "pnpm", "oxlint", "oxlint-tsgolint", "dependency-cruiser"],
+  "github": ["nodejs/node"]
+}

@@ -1,0 +1,71 @@
+// A copy of the kit with fixture standards, for running the hook commands end to end. The kit finds its
+// standards next to its own code (src/lib/paths.ts), so the copy reads these fixtures and never the kit's
+// real standards files.
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import type { TestContext } from "node:test";
+import { runSync, type RunResult } from "../../../src/lib/exec.ts";
+import { KIT_ROOT, toPosix } from "../../../src/lib/paths.ts";
+import { hostPlatform } from "../../../src/lib/standards.ts";
+import { makeTempDir } from "../../helpers/repo.ts";
+
+/** The host file's name for the platform running the tests (windows, linux or macos). */
+export const HOST = hostPlatform() ?? "none";
+
+export const AREA_MAP = {
+  areas: {
+    secrets: { sensitive: true, paths: [".env*"] },
+    input: { sensitive: false, paths: ["**/api/**"] },
+    dependencies: { sensitive: false, paths: ["package.json"] },
+  },
+  stacks: {
+    typescript: { paths: ["*.ts"] },
+    python: { paths: ["*.py"] },
+  },
+};
+
+export const STANDARDS: Record<string, string> = {
+  "core.md": "# Core\n\nCORE-BODY: never commit a secret.\n\n## Sources\n\n- https://example.org/core\n",
+  "areas/secrets.md": "# Secrets\n\nSECRETS-BODY: rotate a leaked secret.\n\n## Sources\n\n- https://example.org/secrets\n",
+  "areas/input.md": "# Input\n\nINPUT-BODY: treat external input as data.\n",
+  "stacks/typescript.md": "# TypeScript\n\nTYPESCRIPT-BODY: strict types.\n",
+  "stacks/python.md": "# Python\n\nPYTHON-BODY: not a stack of the test project.\n",
+  [`hosts/${HOST}.md`]: "# Host\n\nHOST-BODY: quote paths.\n\n## Sources\n\n- https://example.org/host\n",
+};
+
+/** The honsha.json of the test projects. */
+export const PROJECT = JSON.stringify({ stacks: ["typescript"], verify: { test: "node --version" } });
+
+const COPIED = /^(cli\.ts|lib(\/.*)?|commands|commands\/(context|rules)(\.ts|\/.*)?)$/;
+
+export interface Kit {
+  root: string;
+  /** Runs `honsha <command>` from the copy, with the hook input as JSON on standard input. */
+  hook(command: "context" | "rules", input: object, cwd: string): RunResult;
+}
+
+export function makeKit(t: TestContext, standards: Record<string, string> = STANDARDS): Kit {
+  const root = makeTempDir(t);
+  const source = path.join(KIT_ROOT, "src");
+  // Only the code these commands load: other sessions may be writing other commands right now.
+  cpSync(source, path.join(root, "src"), {
+    recursive: true,
+    filter: (file) => file === source || COPIED.test(toPosix(path.relative(source, file))),
+  });
+  writeFileSync(path.join(root, "package.json"), '{ "type": "module" }\n');
+  write(root, { "standards/areas.json": JSON.stringify(AREA_MAP) });
+  write(root, Object.fromEntries(Object.entries(standards).map(([file, text]) => [`standards/${file}`, text])));
+  const cli = path.join(root, "src", "cli.ts");
+  return {
+    root,
+    hook: (command, input, cwd) => runSync(process.execPath, [cli, command], { cwd, input: JSON.stringify(input) }),
+  };
+}
+
+function write(root: string, files: Record<string, string>): void {
+  for (const [file, content] of Object.entries(files)) {
+    const full = path.join(root, ...file.split("/"));
+    mkdirSync(path.dirname(full), { recursive: true });
+    writeFileSync(full, content, "utf8");
+  }
+}

@@ -1,0 +1,12 @@
+{
+  "stacks": ["typescript"],
+  "verify": {
+    "types": "pnpm run typecheck",
+    "test": "pnpm test",
+    "kit-check": "node src/cli.ts kit-check"
+  },
+  "areas": {
+    "input": ["src/commands/**", "src/cli.ts"],
+    "ci-deploy": ["hooks/**", "bin/**", "agents/**", "skills/**"]
+  }
+}

@@ -1,0 +1,69 @@
+{
+  "areas": {
+    "secrets": {
+      "sensitive": true,
+      "paths": [
+        ".env*",
+        "*.env",
+        ".dev.vars",
+        "*.{pem,key,p8,p12,pfx,jks,keystore}",
+        "id_{rsa,ecdsa,ed25519}*",
+        ".npmrc",
+        ".netrc",
+        "*secret*",
+        "*credential*",
+        "**/secrets/**",
+        ".{betterleaks,gitleaks}ignore",
+        "{.,}{betterleaks,gitleaks}.toml",
+        ".gitignore"
+      ]
+    },
+    "dependencies": {
+      "sensitive": false,
+      "paths": [
+        "package.json",
+        "pnpm-lock.yaml",
+        "pnpm-workspace.yaml",
+        ".pnpmfile.*",
+        "{package-lock,npm-shrinkwrap}.json",
+        "yarn.lock",
+        "bun.lock{,b}",
+        ".npmrc",
+        ".nvmrc",
+        ".node-version",
+        ".github/dependabot.yml",
+        "patches/**"
+      ]
+    },
+    "ci-deploy": {
+      "sensitive": true,
+      "paths": [
+        ".github/**",
+        "/honsha.json",
+        "Dockerfile*",
+        "*.dockerfile",
+        ".dockerignore",
+        "{docker-,}compose*.{yml,yaml}",
+        "*.tf",
+        "**/{deploy,infra}/**",
+        ".claude/**",
+        ".mcp.json",
+        ".husky/**",
+        "lefthook.yml",
+        ".claude-plugin/**",
+        "hooks/hooks.json"
+      ]
+    },
+    "input": {
+      "sensitive": false,
+      "paths": [
+        "**/{api,routes,handlers,controllers,endpoints,middleware,webhooks,graphql}/**"
+      ]
+    }
+  },
+  "stacks": {
+    "typescript": {
+      "paths": ["*.{ts,tsx,mts,cts}", "tsconfig*.json"]
+    }
+  }
+}

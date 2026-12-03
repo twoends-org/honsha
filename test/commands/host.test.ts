@@ -1,0 +1,180 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import path from "node:path";
+import { test } from "node:test";
+import { knownAgent, run, setup, type SetupOptions } from "../../src/commands/host.ts";
+import { addDenyRules, denyRules, readSettings } from "../../src/commands/host/deny.ts";
+import { SHIM, shimFile } from "../../src/commands/host/shim.ts";
+import { CliError, EXIT } from "../../src/lib/errors.ts";
+import { runSync } from "../../src/lib/exec.ts";
+import { makeTempDir } from "../helpers/repo.ts";
+import { fakeRunner, ghStatus } from "./host-tools/fake.ts";
+
+const AGENT = "acme-agent";
+
+function options(dir: string, more: Partial<SetupOptions> = {}): SetupOptions {
+  return {
+    dryRun: false,
+    agent: AGENT,
+    settingsFile: path.join(dir, "claude", "settings.json"),
+    hostDir: path.join(dir, "host"),
+    ...more,
+  };
+}
+
+function capture(): { out: (text: string) => void; text: () => string } {
+  let text = "";
+  return { out: (more) => (text += more), text: () => text };
+}
+
+const SIGNED_IN = {
+  "gh auth status": ghStatus([{ login: AGENT }]),
+  "git config --global --get-all": { code: 1 },
+  "gh auth setup-git": {},
+};
+
+test("the deny rules cover merging, force-push, --no-verify, settings calls and the tokens", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  for (const rule of ["Bash(gh pr merge *)", "Bash(git push *--force*)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"]) {
+    assert.ok(rules.includes(rule), rule);
+  }
+  assert.ok(rules.includes("Read(~/.claude/channels/telegram/.env)"));
+});
+
+test("a token file outside the home folder gets an absolute rule", () => {
+  const outside = path.resolve("/srv/claude");
+  const rule = denyRules(outside, path.resolve("/home/u")).at(-1) ?? "";
+  assert.match(rule, /^Read\(\/\/([a-z]\/)?srv\/claude\/channels\/telegram\/\.env\)$/);
+});
+
+test("rules are appended once, and the rest of the settings is kept", () => {
+  const settings: Record<string, unknown> = { model: "opus", permissions: { allow: ["Bash(ls *)"], deny: ["Bash(rm *)", "Bash(gh pr merge *)"] } };
+  const added = addDenyRules(settings, ["Bash(gh pr merge *)", "Bash(gh secret *)"], "settings.json");
+  assert.deepEqual(added, ["Bash(gh secret *)"]);
+  assert.deepEqual(settings, {
+    model: "opus",
+    permissions: { allow: ["Bash(ls *)"], deny: ["Bash(rm *)", "Bash(gh pr merge *)", "Bash(gh secret *)"] },
+  });
+  assert.deepEqual(addDenyRules(settings, ["Bash(gh secret *)"], "settings.json"), []);
+});
+
+test("a settings file of an unexpected shape is refused, not rewritten", () => {
+  assert.throws(() => addDenyRules({ permissions: { deny: "Bash(x)" } }, ["Bash(y)"], "s.json"), CliError);
+  assert.throws(() => addDenyRules({ permissions: [] }, ["Bash(y)"], "s.json"), CliError);
+});
+
+test("--dry-run prints the changes and writes nothing", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir, { dryRun: true });
+  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
+  writeFileSync(opts.settingsFile, '{ "model": "opus" }\n');
+  const runner = fakeRunner(SIGNED_IN);
+  const output = capture();
+
+  assert.equal(await setup(opts, runner.run, output.out), EXIT.ok);
+  assert.match(output.text(), /nothing is written/);
+  assert.match(output.text(), /would add \d+ deny rules to .*settings\.json/);
+  assert.match(output.text(), /Bash\(gh pr merge \*\)/);
+  assert.match(output.text(), /would write the timers' shim/);
+  assert.match(output.text(), /would run gh auth setup-git/);
+  assert.equal(readFileSync(opts.settingsFile, "utf8"), '{ "model": "opus" }\n');
+  assert.equal(existsSync(shimFile(opts.hostDir)), false);
+  assert.equal(existsSync(path.join(opts.hostDir, "host.json")), false);
+  assert.ok(!runner.calls.some((call) => call.startsWith("gh auth setup-git")));
+});
+
+test("setup writes the rules, the shim and the agent, then has nothing left to change", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir);
+  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
+  writeFileSync(opts.settingsFile, JSON.stringify({ model: "opus", permissions: { deny: ["Bash(rm *)"] } }));
+  const runner = fakeRunner(SIGNED_IN);
+
+  assert.equal(await setup(opts, runner.run, capture().out), EXIT.ok);
+  const deny = ["Bash(rm *)", ...denyRules(path.dirname(opts.settingsFile))];
+  assert.deepEqual(readSettings(opts.settingsFile), { model: "opus", permissions: { deny } });
+  assert.ok(existsSync(`${opts.settingsFile}.honsha.bak`));
+  assert.equal(readFileSync(shimFile(opts.hostDir), "utf8"), SHIM);
+  assert.equal(knownAgent(opts.hostDir), AGENT);
+  assert.ok(runner.calls.includes("gh auth setup-git --hostname github.com"));
+
+  const before = readFileSync(opts.settingsFile, "utf8");
+  const again = fakeRunner({ ...SIGNED_IN, "git config --global --get-all": { stdout: "\n!gh auth git-credential\n" } });
+  const output = capture();
+  assert.equal(await setup({ ...opts, agent: undefined }, again.run, output.out), EXIT.ok);
+  assert.match(output.text(), /nothing to change/);
+  assert.equal(readFileSync(opts.settingsFile, "utf8"), before);
+  assert.ok(!again.calls.some((call) => call.startsWith("gh auth setup-git")));
+});
+
+test("a missing settings file is created", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir);
+  assert.equal(await setup(opts, fakeRunner(SIGNED_IN).run, capture().out), EXIT.ok);
+  assert.ok(existsSync(opts.settingsFile));
+  assert.equal(existsSync(`${opts.settingsFile}.honsha.bak`), false);
+});
+
+test("a broken settings file stops setup before anything is written", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir);
+  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
+  writeFileSync(opts.settingsFile, "{ not json");
+  await assert.rejects(setup(opts, fakeRunner(SIGNED_IN).run, capture().out), CliError);
+  assert.equal(readFileSync(opts.settingsFile, "utf8"), "{ not json");
+  assert.equal(existsSync(shimFile(opts.hostDir)), false);
+});
+
+test("when gh is signed in as someone else, the person is told what to run and git is left alone", async (t) => {
+  const dir = makeTempDir(t);
+  const runner = fakeRunner({ ...SIGNED_IN, "gh auth status": ghStatus([{ login: "someone" }]) });
+  const output = capture();
+  assert.equal(await setup(options(dir), runner.run, output.out), EXIT.failed);
+  assert.match(output.text(), /gh auth login --hostname github\.com/);
+  assert.match(output.text(), /gh auth logout --hostname github\.com --user someone/);
+  assert.ok(!runner.calls.some((call) => call.startsWith("gh auth setup-git")));
+});
+
+test("an agent account that is not the active one is switched to by the person", async (t) => {
+  const dir = makeTempDir(t);
+  const status = ghStatus([{ login: "someone", active: true }, { login: AGENT, active: false }]);
+  const output = capture();
+  assert.equal(await setup(options(dir), fakeRunner({ ...SIGNED_IN, "gh auth status": status }).run, output.out), EXIT.failed);
+  assert.match(output.text(), new RegExp(`gh auth switch --hostname github\\.com --user ${AGENT}`));
+});
+
+test("without an agent login, setup asks for one", async (t) => {
+  const dir = makeTempDir(t);
+  const output = capture();
+  assert.equal(await setup(options(dir, { agent: undefined }), fakeRunner(SIGNED_IN).run, output.out), EXIT.failed);
+  assert.match(output.text(), /--agent <the agent's GitHub login>/);
+});
+
+test("the shim runs the CLI of the plugin installed at user scope", async (t) => {
+  const dir = makeTempDir(t);
+  const opts = options(dir);
+  await setup(opts, fakeRunner(SIGNED_IN).run, capture().out);
+  const claude = path.join(dir, "claude");
+  const plugin = path.join(claude, "plugins", "cache", "honsha", "honsha", "abcdef123456");
+  mkdirSync(path.join(plugin, "src"), { recursive: true });
+  writeFileSync(path.join(plugin, "src", "cli.ts"), 'process.stdout.write(`cli:${process.argv.slice(2).join(",")}`);\n');
+  const installed = (scope: string): string =>
+    JSON.stringify({ version: 2, plugins: { "honsha@honsha": [{ scope, installPath: plugin, version: "abcdef123456" }] } });
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: claude };
+  const shim = shimFile(opts.hostDir);
+
+  writeFileSync(path.join(claude, "plugins", "installed_plugins.json"), installed("project"));
+  const missing = runSync(process.execPath, [shim, "check"], { env });
+  assert.equal(missing.code, 1);
+  assert.match(missing.stderr, /not installed at user scope/);
+
+  writeFileSync(path.join(claude, "plugins", "installed_plugins.json"), installed("user"));
+  const found = runSync(process.execPath, [shim, "check", "--all"], { env });
+  assert.equal(found.code, 0, found.stderr);
+  assert.equal(found.stdout, "cli:check,--all");
+});
+
+test("host without the setup sub-command is a usage error", async () => {
+  await assert.rejects(run([]), (error: unknown) => error instanceof CliError && error.code === EXIT.usage);
+  await assert.rejects(run(["setup", "--nope"]), (error: unknown) => error instanceof CliError && error.code === EXIT.usage);
+});

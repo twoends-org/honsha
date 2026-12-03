@@ -1,0 +1,167 @@
+// Running a reviewer: a headless `claude -p` session as the agent in agents/<name>.md, answering against the
+// verdict schema (design §9).
+//
+// The agent is always passed inline (`--agents` with `--agent`), read from the agents/ folder of the kit that
+// runs this command. So the reviewer's prompt matches this kit's pack and schema, in development (plugin not
+// installed) and once installed (where the same file is also the plugin's `honsha:<name>`).
+import { readFileSync } from "node:fs";
+import { CliError } from "../../lib/errors.ts";
+import { programMessage, run, type RunResult } from "../../lib/exec.ts";
+import { isRecord } from "../../lib/json.ts";
+import { kitPath } from "../../lib/paths.ts";
+
+export type AgentName = "reviewer" | "security-reviewer";
+
+/** Runs `claude` with these arguments, the pack on standard input. Injected in tests. */
+export type ClaudeRunner = (args: string[], input: string, cwd: string) => Promise<RunResult>;
+
+/** An agent file: its name, and the definition that `claude --agents` takes. */
+export interface Agent {
+  name: string;
+  definition: { description: string; prompt: string; tools: string[]; model?: string; effort?: string };
+}
+
+const KINDS = ["bug", "hole", "core", "checklist", "other"] as const;
+type Kind = (typeof KINDS)[number];
+/** The only kinds that can block (design §9). */
+export const BLOCKING_KINDS: readonly Kind[] = ["bug", "hole", "core"];
+
+export interface Finding {
+  kind: Kind;
+  blocking: boolean;
+  file: string;
+  line: number;
+  summary: string;
+  recommendation: string;
+}
+
+/** The reviewer's answer. What blocks is decided by the script from it (review.ts), not by the reviewer. */
+export interface Verdict {
+  findings: Finding[];
+  /** One answer for each blast-radius entry, by its number in the pack (from 1). */
+  blastRadius: { entry: number; holds: boolean; why: string }[];
+}
+
+// A schema took 2 turns for a trivial answer; reading the dependents takes many more.
+const MAX_TURNS = 60;
+
+export const runClaude: ClaudeRunner = (args, input, cwd) => run("claude", args, { cwd, input, timeoutMs: 30 * 60_000 });
+
+/** The verdict schema; `entries` is the number of blast-radius entries, each of which needs one answer. */
+export function verdictSchema(entries: number): Record<string, unknown> {
+  const text = { type: "string", minLength: 1 };
+  const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+  const finding = object({
+    kind: { enum: KINDS },
+    blocking: { type: "boolean" },
+    file: { type: "string" },
+    line: { type: "integer", minimum: 0 },
+    summary: text,
+    recommendation: text,
+  });
+  const answer = object({ entry: { type: "integer", minimum: 1, maximum: Math.max(1, entries) }, holds: { type: "boolean" }, why: text });
+  return object({
+    findings: { type: "array", items: finding },
+    blastRadius: { type: "array", minItems: entries, maxItems: entries, items: answer },
+  });
+}
+
+export function readAgent(name: AgentName): Agent {
+  const file = kitPath("agents", `${name}.md`);
+  return parseAgent(readFileSync(file, "utf8"), file);
+}
+
+/** Reads an agent file: a frontmatter of `key: value` lines, then the prompt. */
+export function parseAgent(text: string, source: string): Agent {
+  const match = /^---\n([\s\S]*?)\n---\n([\s\S]*)$/.exec(text.replace(/\r\n/g, "\n"));
+  const field = (key: string) => new RegExp(`^${key}:[ \\t]*(.*\\S)`, "m").exec(match?.[1] ?? "")?.[1];
+  const [name, description, tools, model, effort] = ["name", "description", "tools", "model", "effort"].map(field);
+  if (match === null || name === undefined || description === undefined || tools === undefined) {
+    throw new CliError(`${source}: needs a frontmatter with name, description and tools`);
+  }
+  const optional = { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
+  return { name, definition: { description, prompt: (match[2] ?? "").trim(), tools: tools.split(/\s*,\s*/), ...optional } };
+}
+
+export function claudeArgs(agent: Agent, schema: Record<string, unknown>): string[] {
+  // With --agent, only the agent's tools exist: without StructuredOutput, --json-schema silently yields prose.
+  const tools = [...agent.definition.tools, "StructuredOutput"];
+  return [
+    "-p",
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(schema),
+    "--agents",
+    JSON.stringify({ [agent.name]: { ...agent.definition, tools } }),
+    "--agent",
+    agent.name,
+    // A review is a one-off: it must not show up as a resumable session or start MCP servers.
+    "--no-session-persistence",
+    "--strict-mcp-config",
+    // The answer goes into a PR, in English like the rest of the kit, whatever the user's language setting.
+    "--settings",
+    JSON.stringify({ language: "english" }),
+    "--max-turns",
+    String(MAX_TURNS),
+  ];
+}
+
+/** Asks one reviewer about the pack, whose `entries` are its blast-radius entries. */
+export async function askReviewer(name: AgentName, pack: { text: string; entries: readonly string[] }, cwd: string, runner: ClaudeRunner): Promise<Verdict> {
+  const entries = pack.entries.length;
+  const result = await runner(claudeArgs(readAgent(name), verdictSchema(entries)), pack.text, cwd);
+  return parseVerdict(structuredOutput(result, name), entries, name);
+}
+
+/** The `structured_output` of `claude -p --output-format json`, or an error saying why there is none. */
+export function structuredOutput(result: RunResult, who: string): unknown {
+  if (result.timedOut) throw new CliError(`${who} timed out`);
+  let value: unknown;
+  try {
+    value = JSON.parse(result.stdout);
+  } catch {
+    throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
+  }
+  if (!isRecord(value) || value["is_error"] === true || value["structured_output"] === undefined) {
+    // Only text is quoted: an object in these fields would print as [object Object].
+    const detail = isRecord(value) ? [value["result"], value["subtype"]].find((field) => typeof field === "string") : undefined;
+    throw new CliError(`${who} gave no verdict (exit ${result.code})${detail === undefined ? "" : `: ${detail.slice(0, 500)}`}`);
+  }
+  return value["structured_output"];
+}
+
+/**
+ * Claude Code validates the answer against the schema. The script checks again what decides the outcome, and
+ * what a schema cannot say: one answer for each blast-radius entry.
+ */
+export function parseVerdict(value: unknown, entries: number, who: string): Verdict {
+  if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
+  const answered = new Set(value.blastRadius.map((answer) => answer.entry));
+  for (let entry = 1; entry <= entries; entry++) {
+    if (!answered.has(entry)) throw new CliError(`${who} gave no answer for blast-radius entry ${entry}`);
+  }
+  return value;
+}
+
+function isVerdict(value: unknown): value is Verdict {
+  const findings = isRecord(value) ? value["findings"] : undefined;
+  const answers = isRecord(value) ? value["blastRadius"] : undefined;
+  return Array.isArray(findings) && findings.every(isFinding) && Array.isArray(answers) && answers.every(isAnswer);
+}
+
+function isFinding(value: unknown): value is Finding {
+  return (
+    isRecord(value) &&
+    KINDS.some((kind) => kind === value["kind"]) &&
+    typeof value["blocking"] === "boolean" &&
+    typeof value["file"] === "string" &&
+    Number.isInteger(value["line"]) &&
+    typeof value["summary"] === "string" &&
+    typeof value["recommendation"] === "string"
+  );
+}
+
+function isAnswer(value: unknown): value is Verdict["blastRadius"][number] {
+  return isRecord(value) && Number.isInteger(value["entry"]) && typeof value["holds"] === "boolean" && typeof value["why"] === "string";
+}

@@ -1,0 +1,56 @@
+# The kit's checks for a project, called by the project's own .github/workflows/ci.yml at the kit's main:
+#
+#   jobs:
+#     verify:
+#       uses: <org>/honsha/.github/workflows/verify.yml@main
+#
+# GitHub names the check after the caller's job id and this job's name: the ruleset requires `verify / verify`.
+# It checks out the project with its whole history (the secret scan needs it) and the kit at this workflow's own
+# commit, then runs `honsha verify --ci`, which also fetches the pinned Betterleaks and checks its SHA-256.
+# Third-party actions are pinned to a full commit, with the version in a comment. No secrets are used.
+name: verify
+
+on:
+  workflow_call:
+
+permissions:
+  contents: read
+
+jobs:
+  verify:
+    name: verify
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - name: Check out the project, with its whole history
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          path: project
+          fetch-depth: 0
+          persist-credentials: false
+
+      # job.workflow_* name the file that defines this job, so the kit is the one at the ref the caller chose.
+      - name: Check out the kit at this workflow's own commit
+        uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          repository: ${{ job.workflow_repository }}
+          ref: ${{ job.workflow_sha }}
+          path: kit
+          persist-credentials: false
+
+      - uses: actions/setup-node@949feb2413d6458794dcd2491c4babbbce0c15c1 # v7.1.0
+        with:
+          node-version: 26
+          package-manager-cache: false
+
+      # The exact pnpm of the project's packageManager field.
+      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        with:
+          package_json_file: project/package.json
+
+      # The base is the pull request's target, or the previous tip for a push; verify compares from its merge base.
+      - name: Verify
+        working-directory: project
+        env:
+          BASE: ${{ github.event.pull_request.base.sha || github.event.before }}
+        run: node ../kit/src/cli.ts verify --ci --base "$BASE"

@@ -1,0 +1,134 @@
+// doctor's checks of the host (design §4, §13, §14). Each returns one line of the checklist.
+import { writeFileSync } from "node:fs";
+import path from "node:path";
+import { programMessage, type RunOptions, type RunResult, type Runner } from "../../lib/exec.ts";
+import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
+import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
+import { withTempDir } from "../../lib/paths.ts";
+import { denyChange, shimChange } from "../host.ts";
+import { shimFile } from "../host/shim.ts";
+import { ghAccounts, gitUsesGh } from "../host/signin.ts";
+import { lintArgs } from "../verify/lint.ts";
+import { loadRuleset } from "../verify/ruleset.ts";
+import { BETTERLEAKS } from "../verify/secrets.ts";
+import { check, type Check } from "./checklist.ts";
+
+export interface DoctorIo {
+  run: Runner;
+  pnpm(args: readonly string[], options?: RunOptions): Promise<RunResult>;
+  /** `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
+  dlx(args: readonly string[], options?: RunOptions): Promise<RunResult>;
+  now(): Date;
+  out(text: string): void;
+}
+
+export const DAY = 86_400_000;
+const TOKEN_WARN_DAYS = 14;
+// Only the type-aware half of the lint (tsgolint) reports a floating promise.
+const FLOATING = "async function later(): Promise<void> {}\nlater();\n";
+const FINDING = "typescript(no-floating-promises)";
+
+export function checkNode(version: string): Check {
+  const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);
+  const ok = major > 26 || (major === 26 && minor >= 13);
+  return check(ok ? "ok" : "fail", "node", ok ? version : `${version}: the kit needs Node 26.13 or later`);
+}
+
+export async function checkTool(name: string, running: Promise<RunResult>): Promise<Check> {
+  const result = await running;
+  const first = (result.code === 0 ? result.stdout.trim() : programMessage(result)).split("\n")[0] ?? "";
+  return result.code === 0 ? check("ok", name, first) : check("fail", name, `${name} --version failed: ${first}`);
+}
+
+/** verify downloads Betterleaks itself, pinned per platform: a host without a pin cannot scan for secrets. */
+export function checkBetterleaks(platform: string, arch: string): Check {
+  if (BETTERLEAKS.assets[`${platform}-${arch}`]) return check("ok", "betterleaks", `${BETTERLEAKS.version} pinned for ${platform}-${arch}; verify downloads it`);
+  return check("fail", "betterleaks", `${BETTERLEAKS.version} is not pinned for ${platform}-${arch}: verify cannot scan for secrets here`);
+}
+
+/**
+ * The kit's pinned lint runs here as verify runs it: a host's application control can refuse a native binary, such as
+ * oxlint's binding or tsgolint.exe. A one-file project with a floating promise must get that finding.
+ */
+export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
+  const lint = loadRuleset(kitRoot, "typescript")?.lint;
+  if (!lint) return check("fail", "lint", `no TypeScript lint rule set in ${kitRoot}`);
+  return withTempDir("honsha-doctor-", async (dir) => {
+    const file = path.join(dir, "floating.ts");
+    writeFileSync(file, FLOATING, "utf8");
+    const result = await io.dlx(lintArgs(lint, [file]), { cwd: dir, timeoutMs: 600_000 });
+    if (result.stdout.includes(FINDING)) return check("ok", "lint", `${lint.packages.join(" and ")} run here`);
+    const why = result.timedOut ? "timed out" : `exit ${result.code}`;
+    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${why})`, programMessage(result).split("\n").slice(-10));
+  });
+}
+
+/** gh and git signed in as the agent only (§13), its token in the OS keyring (§14). */
+export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
+  const accounts = await ghAccounts(run);
+  const active = accounts.find((account) => account.active);
+  if (!active) return check("fail", "sign-in", "gh is not signed in to github.com", ["honsha host setup says what to run"]);
+  if (!active.ok) return check("fail", "sign-in", `gh's token for ${active.login} does not work`, ["gh auth status"]);
+  if (agent === undefined) return check("warn", "sign-in", `gh is signed in as ${active.login}; the agent is not known yet`, ["honsha host setup --agent <login>"]);
+  if (active.login !== agent) return check("fail", "sign-in", `gh is signed in as ${active.login}, not the agent ${agent}`, ["honsha host setup"]);
+  const problems = accounts.filter((account) => account.login !== agent).map((account) => `gh also holds ${account.login}: sign it out (§13)`);
+  if (active.tokenSource !== "keyring") problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
+  if (!(await gitUsesGh(run))) problems.push("git does not use gh's sign-in: honsha host setup");
+  return problems.length > 0 ? check("warn", "sign-in", `gh is signed in as ${agent}`, problems) : check("ok", "sign-in", `gh and git signed in as ${agent}`);
+}
+
+/** A classic token's expiry is in a response header (§14: warn 14 days ahead). The response body is not read. */
+export async function checkToken(run: Runner, now: Date): Promise<Check> {
+  const result = await run("gh", ["api", "--include", "user"], { timeoutMs: 60_000 });
+  const headers = result.stdout.split(/\r?\n\r?\n/)[0] ?? "";
+  if (result.code !== 0) return check("fail", "token", "gh api user failed: the token does not work");
+  const header = /^github-authentication-token-expiration:[ \t]*(.+)$/im.exec(headers)?.[1];
+  if (header === undefined) return check("warn", "token", "GitHub reports no expiry: the agent's token is a classic token that expires within a year");
+  const expires = parseExpiry(header);
+  if (Number.isNaN(expires.getTime())) return check("warn", "token", `cannot read the expiry "${header.trim()}"`);
+  const days = Math.floor((expires.getTime() - now.getTime()) / DAY);
+  const date = expires.toISOString().slice(0, 10);
+  if (days < 0) return check("fail", "token", `expired on ${date}`);
+  if (days <= TOKEN_WARN_DAYS) return check("warn", "token", `expires on ${date}, in ${days} days: make a new one and sign gh in again`);
+  return check("ok", "token", `expires on ${date}, in ${days} days`);
+}
+
+/** `2027-02-23 23:00:00 UTC` or `2027-02-23 23:00:00 -0700`. */
+export function parseExpiry(text: string): Date {
+  const match = /^(\d{4}-\d{2}-\d{2}) (\d{2}:\d{2}:\d{2}) (UTC|[+-]\d{4})$/.exec(text.trim());
+  if (!match) return new Date(Number.NaN);
+  const [, date = "", time = "", offset = ""] = match;
+  const zone = offset === "UTC" ? "Z" : `${offset.slice(0, 3)}:${offset.slice(3)}`;
+  return new Date(`${date}T${time}${zone}`);
+}
+
+/** The installed plugin (lib/kit.ts) against the kit's main; Claude Code's user settings say whether it is disabled. */
+export async function checkPlugin(run: Runner, claudeDir: string, plugin: InstalledPlugin | undefined): Promise<Check> {
+  if (!plugin) return check("fail", "plugin", "honsha is not installed at user scope", ["claude plugin marketplace add <org>/honsha", "claude plugin install honsha@honsha --scope user"]);
+  if (disabled(claudeDir, plugin.id)) return check("fail", "plugin", `${plugin.id} is disabled`, [`claude plugin enable ${plugin.id}`]);
+  const comparison = await compareWithMain({ kind: "plugin", plugin }, claudeDir, run);
+  if (comparison.status === "unknown") return check("warn", "plugin", comparison.summary, comparison.details);
+  if (comparison.status === "current") return check("ok", "plugin", `${plugin.id} at ${plugin.version}, the kit's main`);
+  return check("warn", "plugin", `${plugin.id} at ${plugin.version} is behind the kit's main ${comparison.main.slice(0, 12)}`, [comparison.update]);
+}
+
+function disabled(claudeDir: string, id: string): boolean {
+  const settings = readJsonFileIfExists(path.join(claudeDir, "settings.json"));
+  return isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][id] === false;
+}
+
+/** host setup's steps are done, and the shim reaches the installed plugin's CLI. */
+export async function checkHostSetup(run: Runner, settingsFile: string, hostDir: string, pluginInstalled: boolean): Promise<Check> {
+  const pending = [denyChange(settingsFile), shimChange(hostDir)].flatMap((change) => (change ? [(change.says[0] ?? "").replace(/:$/, "")] : []));
+  if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
+  if (!pluginInstalled) return check("ok", "host setup", "deny rules and shim in place");
+  const shim = await run(process.execPath, [shimFile(hostDir), "help"], { timeoutMs: 60_000 });
+  if (shim.code !== 0) return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [programMessage(shim).split("\n")[0] ?? ""]);
+  return check("ok", "host setup", "deny rules in place; the timers' shim runs the plugin's CLI");
+}
+
+export const TRAINING_NOTE: Check = check(
+  "note",
+  "training",
+  "the Claude Code CLI does not expose the model-training choice: check that it is off at https://claude.ai/settings/data-privacy-controls",
+);

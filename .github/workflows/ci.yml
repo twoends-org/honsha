@@ -1,0 +1,22 @@
+# The kit's own CI: the same reusable workflow that every project calls, taken from the same commit, so a change
+# to the kit is verified by the kit it proposes. The kit's honsha.json adds its own checks (`honsha kit-check`) as a
+# step of `verify`. Personal names are checked by `honsha pr` before the push and by the workflow `names`.
+name: ci
+
+on:
+  pull_request:
+  push:
+    branches: [main]
+
+permissions:
+  contents: read
+
+# A newer push to a pull request cancels its older run; each push to main keeps its own.
+concurrency:
+  group: ci-${{ github.event.pull_request.number || github.sha }}
+  cancel-in-progress: true
+
+jobs:
+  # The ruleset requires the check `verify / verify`: this job's id, then the called workflow's job name.
+  verify:
+    uses: ./.github/workflows/verify.yml

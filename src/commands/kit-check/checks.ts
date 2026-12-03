@@ -1,0 +1,123 @@
+// kit-check's checks of the kit's own files: size budgets (design §2 principle 8, §8), each standard's sources,
+// the size of the code (src/ and scripts/), and the hooks' wiring to the CLI (§4).
+import { existsSync, readFileSync } from "node:fs";
+import path from "node:path";
+import { BUDGET } from "../../lib/budgets.ts";
+import { errorMessage } from "../../lib/errors.ts";
+import { runOk } from "../../lib/exec.ts";
+import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
+import { parseStandard, type Standard } from "../../lib/standards.ts";
+import { check, type Check } from "../doctor/checklist.ts";
+
+const LIMITS: [RegExp, number][] = [
+  [/^standards\/core\.md$/, BUDGET.coreChars],
+  [/^standards\/areas\/[^/]+\.md$/, BUDGET.areaChars],
+  [/^standards\/stacks\/[^/]+\.md$/, BUDGET.stackChars],
+  [/^standards\/hosts\/[^/]+\.md$/, BUDGET.hostChars],
+];
+
+// The wiring design §4 requires: the context at session start; the rules before every edit and every shell command.
+const WIRING: { event: string; command: string; tools: string[] }[] = [
+  { event: "SessionStart", command: "context", tools: [] },
+  { event: "PreToolUse", command: "rules", tools: ["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"] },
+];
+
+/** The kit's files that exist: tracked ones and new ones git does not ignore. POSIX, relative to the root. */
+export function kitFiles(root: string): string[] {
+  return runOk("git", ["ls-files", "-z", "--cached", "--others", "--exclude-standard"], { cwd: root })
+    .split("\0")
+    .filter((file) => file !== "" && existsSync(path.join(root, file)));
+}
+
+/** Two lines: the standards' sizes against their budgets, and their `## Sources` sections. */
+export function checkStandards(root: string, files: readonly string[]): Check[] {
+  const over: string[] = [];
+  const unsourced: string[] = [];
+  let measured = 0;
+  for (const file of files.filter((name) => /^standards\/.+\.md$/.test(name))) {
+    let standard: Standard;
+    try {
+      standard = parseStandard(readFileSync(path.join(root, file), "utf8"));
+    } catch (error) {
+      unsourced.push(`${file}: ${errorMessage(error)}`);
+      continue;
+    }
+    if (!standard.sources.some((source) => /^https?:\/\/\S+$/.test(source))) unsourced.push(`${file}: needs a last "## Sources" section with at least one URL`);
+    const limit = LIMITS.find(([pattern]) => pattern.test(file))?.[1];
+    if (limit === undefined) continue;
+    measured += 1;
+    if (standard.body.length > limit) over.push(`${file}: ${standard.body.length} chars, budget ${limit}`);
+  }
+  if (!files.includes("standards/core.md")) over.push("standards/core.md is missing");
+  return [
+    over.length > 0 ? check("fail", "budgets", "standards over their size budget", over) : check("ok", "budgets", `${measured} standards within their size budgets`),
+    unsourced.length > 0 ? check("fail", "sources", "standards without sources", unsourced) : check("ok", "sources", "every standards file lists its sources"),
+  ];
+}
+
+/** Lines that are neither blank nor only a comment: comments say why, and the budget should not discourage them. */
+export function countCodeLines(text: string): number {
+  return text.split("\n").filter((line) => !/^\s*$/.test(line) && !/^\s*(\/\/|\/\*|\*)/.test(line)).length;
+}
+
+export function checkCodeLines(root: string, files: readonly string[]): Check {
+  const sources = files.filter((file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  const total = sources.reduce((sum, file) => sum + countCodeLines(readFileSync(path.join(root, file), "utf8")), 0);
+  const summary = `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ (blank and comment lines not counted)`;
+  return check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary);
+}
+
+interface Hook {
+  event: string;
+  matcher: unknown;
+  /** The honsha command it runs: the word after src/cli.ts. */
+  command: string;
+}
+
+/** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */
+export function checkHooks(root: string, files: readonly string[]): Check {
+  const value = readJsonFileIfExists(path.join(root, "hooks", "hooks.json"));
+  if (!isRecord(value) || !isRecord(value["hooks"])) return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
+  const hooks = cliHooks(value["hooks"]);
+  const problems = hooks
+    .filter((hook) => !files.includes(`src/commands/${hook.command}.ts`))
+    .map((hook) => `${hook.event}: runs "${hook.command}", which is not a file in src/commands/`);
+  if (!files.includes("src/cli.ts")) problems.push("src/cli.ts is missing");
+  for (const { event, command, tools } of WIRING) {
+    const wired = hooks.filter((hook) => hook.event === event && hook.command === command);
+    const missed = tools.filter((tool) => !wired.some((hook) => matches(hook.matcher, tool)));
+    if (wired.length === 0) problems.push(`${event} does not run ${command}`);
+    else if (missed.length > 0) problems.push(`${event} → ${command} does not match ${missed.join(", ")}`);
+  }
+  if (problems.length > 0) return check("fail", "hooks", "the hooks are not wired as the design says", problems);
+  return check("ok", "hooks", hooks.map((hook) => `${hook.event} → ${hook.command}`).join(", "));
+}
+
+/** The command handlers that run src/cli.ts, from `"command": "node", "args": [...]` or a whole command line. */
+function cliHooks(events: Record<string, unknown>): Hook[] {
+  return Object.entries(events).flatMap(([event, groups]) =>
+    records(groups).flatMap((group) =>
+      records(group["hooks"]).flatMap((handler) => {
+        const args: unknown[] = Array.isArray(handler["args"]) ? handler["args"] : [];
+        const words = [handler["command"], ...args].flatMap((word) => (typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : []));
+        const at = words.findIndex((word) => word.endsWith("src/cli.ts"));
+        return handler["type"] === "command" && at !== -1 ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }] : [];
+      }),
+    ),
+  );
+}
+
+function records(value: unknown): Record<string, unknown>[] {
+  return Array.isArray(value) ? value.filter(isRecord) : [];
+}
+
+/** Claude Code's matcher: none, "" or "*" match every tool; otherwise a pattern of tool names such as `Edit|Write`. */
+function matches(matcher: unknown, tool: string): boolean {
+  if (matcher === undefined || matcher === "" || matcher === "*") return true;
+  if (typeof matcher !== "string") return false;
+  try {
+    return new RegExp(`^(?:${matcher})$`).test(tool);
+  } catch {
+    return false;
+  }
+}

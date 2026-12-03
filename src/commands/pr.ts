@@ -1,0 +1,124 @@
+// `honsha pr --body-file <file|->`: pushes the work item's branch and opens or updates its PR (design §4, §7
+// step 6, §14).
+//
+// It refuses unless `verify` and `review` both stamped the committed content as it is now, which needs a clean
+// working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
+// the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change under `.github/`, a
+// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`) and a PR
+// above BUDGET.prFlagLines changed lines are flagged at the top of the body. Before pushing to a public
+// repository it scans the change, the branch name, the title and the body for personal names (lib/names.ts), and
+// refuses on a hit or without a list.
+import { readFileSync } from "node:fs";
+import { BUDGET } from "../lib/budgets.ts";
+import { parseCommandArgs } from "../lib/command.ts";
+import { CliError, EXIT, usageError } from "../lib/errors.ts";
+import { runOk } from "../lib/exec.ts";
+import { isPublicRepo, originRepo, realIO, type GitHubIO } from "../lib/gh.ts";
+import { changedFiles, currentBranch, defaultBranch, diffStat, headCommit, mergeBase, repoRoot } from "../lib/git.ts";
+import { matchAny } from "../lib/glob.ts";
+import { hostNames, scanChange, withoutRepo } from "../lib/names.ts";
+import { hostDir } from "../lib/paths.ts";
+import { readStamp, readWorkItem, reviewDetail, stampIsCurrent, verifyDetail, type ReviewDetail } from "../lib/state.ts";
+import { composeBody, readNarrative } from "./pr/body.ts";
+import { openOrUpdate, push } from "./pr/publish.ts";
+
+export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
+
+/** The decision log that `context` gives every session, the instruction files that agents load, Claude Code's settings. */
+const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
+
+const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
+
+export async function run(args: string[]): Promise<number> {
+  const file = parseCommandArgs({ args, options: { "body-file": { type: "string" } } }, USAGE).values["body-file"];
+  if (file === undefined) throw usageError(`--body-file is required\n${USAGE}`);
+  return pr(process.cwd(), readFileSync(file === "-" ? 0 : file, "utf8"), realIO);
+}
+
+/** `namesDir`: the host folder that holds names.txt. */
+export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: string = hostDir()): Promise<number> {
+  const root = repoRoot(cwd);
+  const item = readWorkItem(root);
+  if (!item) throw new CliError("no open work item here: run `honsha start <repo>#<n>` first");
+  const branch = currentBranch(root);
+  const main = defaultBranch(root);
+  if (branch === undefined || branch === main) throw new CliError(`a PR comes from the work item's branch ${item.branch}, not from ${branch ?? "a detached HEAD"}`);
+  if (branch !== item.branch) throw new CliError(`the work item is on ${item.branch}, but ${branch} is checked out`);
+  const status = runOk("git", ["status", "--porcelain=v1", "--untracked-files=normal"], { cwd: root });
+  if (status.trim() !== "") throw new CliError(`the working tree has uncommitted changes (a PR body file belongs outside it):\n${status.trimEnd()}`);
+  for (const kind of ["verify", "review"] as const) {
+    if (!stampIsCurrent(root, kind)) throw new CliError(`no passing honsha ${kind} for the committed content as it is now: run it first`);
+  }
+
+  const narrative = readNarrative(bodyText);
+  const repo = originRepo(root);
+  const review = reviewOf(root);
+  const base = mergeBase(root);
+  const flags = flagsFor(root, base);
+  const body = composeBody({
+    item,
+    closes: item.repo.toLowerCase() === repo.toLowerCase(),
+    flags,
+    narrative,
+    verified: verifiedLines(root, review),
+    checklists: `Areas: ${listOrNone(review.areas)}. Stacks: ${listOrNone(review.stacks)}.`,
+    openPoints: review.openPoints,
+    reviewFollowUps: review.followUps,
+  });
+
+  if (await isPublicRepo(io.gh, repo)) {
+    const names = withoutRepo(await hostNames(io.gh, namesDir), repo);
+    const { hits } = scanChange(root, base, names, [["branch", branch], ["PR title", item.title], ["PR body", body]]);
+    if (hits.length > 0) {
+      throw new CliError(
+        `${repo} is public, and ${hits.length} places hold a personal name (not printed here):\n  ${hits.join("\n  ")}\n` +
+          "Remove each one (a commit message: reword the commit before it is pushed), then run honsha verify and honsha review again. " +
+          "A hit that is a common word, because a repository is named like one, is the person's to drop with a `!word` line in names.txt.",
+      );
+    }
+  }
+
+  push(root, branch);
+  const published = await openOrUpdate(io.gh, { repo, branch, base: main, title: item.title, body });
+  io.write(`honsha pr: ${published.action} ${published.url}\n${flags.map((flag) => `  flagged: ${flag}\n`).join("")}`);
+  return EXIT.ok;
+}
+
+/**
+ * What the person must look at first: CI changes, changes to what every session in the repository is told or allowed,
+ * and a PR too large to review well.
+ */
+function flagsFor(root: string, base: string): string[] {
+  const flags: string[] = [];
+  const touched = [...new Set(changedFiles(root, base).flatMap((file) => [file.path, file.oldPath ?? ""]).filter((file) => file !== ""))];
+  const quoted = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
+  const ci = touched.filter((file) => file.startsWith(".github/"));
+  if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${quoted(ci)}.`);
+  const told = touched.filter((file) => matchAny(file, SESSION_INSTRUCTIONS));
+  if (told.length > 0) flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
+  const stat = diffStat(root, base);
+  const lines = stat.added + stat.deleted;
+  if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
+  return flags;
+}
+
+/** "How it was verified": the steps of the verify stamp and the review's rounds. */
+function verifiedLines(root: string, review: ReviewDetail): string[] {
+  const steps = verifyDetail(readStamp(root, "verify")?.detail)?.steps ?? [];
+  if (steps.length === 0) throw new CliError("the verify stamp lists no steps: run honsha verify again");
+  return [
+    `\`honsha verify\` and \`honsha review\` passed on ${headCommit(root).slice(0, 12)}.`,
+    ...steps.map((step) => `${step.name}: ${step.ok ? "" : "FAILED, "}${step.summary}`),
+    `review: ${review.rounds} round${review.rounds === 1 ? "" : "s"}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
+  ];
+}
+
+function listOrNone(items: string[]): string {
+  return items.length > 0 ? items.join(", ") : "none";
+}
+
+function reviewOf(root: string): ReviewDetail {
+  const detail = reviewDetail(readStamp(root, "review")?.detail);
+  if (!detail) throw new CliError("the review stamp lacks its detail: run honsha review again");
+  return detail;
+}

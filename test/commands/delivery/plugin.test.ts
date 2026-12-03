@@ -1,0 +1,54 @@
+// The plugin's wiring: the manifest, the marketplace and the two hooks.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { EXIT } from "../../../src/lib/errors.ts";
+import { runSync } from "../../../src/lib/exec.ts";
+import { isRecord, readJsonFile } from "../../../src/lib/json.ts";
+import { kitPath, KIT_ROOT } from "../../../src/lib/paths.ts";
+import { makeTempDir } from "../../helpers/repo.ts";
+
+// Exec form (a program and its arguments, no shell). SessionStart has no matcher, so it runs for startup, resume,
+// clear, compact and fork; PreToolUse runs on file edits and on both shells.
+const CONTEXT = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"], timeout: 30 };
+const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 15 };
+
+test("SessionStart runs `honsha context`, PreToolUse runs `honsha rules` on file edits and shell commands", () => {
+  assert.deepEqual(readJsonFile(kitPath("hooks", "hooks.json")), {
+    hooks: {
+      SessionStart: [{ hooks: [CONTEXT] }],
+      PreToolUse: [{ matcher: "Edit|Write|NotebookEdit|Bash|PowerShell", hooks: [RULES] }],
+    },
+  });
+});
+
+test("both hooks, as wired, exit 0 and stay silent outside a project", (t) => {
+  const folder = makeTempDir(t);
+  for (const [hook, input] of [
+    [CONTEXT, { session_id: "s1", cwd: folder, source: "startup" }],
+    [RULES, { session_id: "s1", cwd: folder, tool_name: "Write", tool_input: { file_path: `${folder}/a.ts` } }],
+    [RULES, { session_id: "s1", cwd: folder, tool_name: "Bash", tool_input: { command: "ls" } }],
+  ] as const) {
+    const argv = hook.args.map((arg) => arg.replace("${CLAUDE_PLUGIN_ROOT}", KIT_ROOT));
+    const result = runSync(process.execPath, argv, { cwd: folder, input: JSON.stringify(input) });
+    assert.deepEqual([result.code, result.stdout, result.stderr], [EXIT.ok, "", ""], JSON.stringify(input));
+  }
+});
+
+test("the plugin is named honsha and has no version, so every merge to main is a version", () => {
+  const manifest = readJsonFile(kitPath(".claude-plugin", "plugin.json"));
+  assert.ok(isRecord(manifest));
+  assert.equal(manifest["name"], "honsha");
+  assert.equal(manifest["version"], undefined);
+  assert.equal(typeof manifest["description"], "string");
+});
+
+test("the repository is its own marketplace, listing the plugin at its root", () => {
+  const marketplace = readJsonFile(kitPath(".claude-plugin", "marketplace.json"));
+  assert.ok(isRecord(marketplace) && isRecord(marketplace["owner"]) && Array.isArray(marketplace["plugins"]));
+  assert.equal(typeof marketplace["name"], "string");
+  assert.equal(typeof marketplace["owner"]["name"], "string");
+  assert.deepEqual(
+    marketplace["plugins"].map((plugin: unknown) => isRecord(plugin) && [plugin["name"], plugin["source"], plugin["version"]]),
+    [["honsha", "./", undefined]],
+  );
+});

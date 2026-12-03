@@ -1,0 +1,6 @@
+# A dependency version must be at least 7 days old (the value is in minutes).
+minimumReleaseAge: 10080
+# A version without a publish time is refused, not let through the 7 days (pnpm's default lets it through).
+minimumReleaseAgeIgnoreMissingTime: false
+# A version published with weaker trust evidence than earlier ones (e.g. without provenance) is refused.
+trustPolicy: no-downgrade
