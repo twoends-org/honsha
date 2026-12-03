@@ -19,4 +19,4 @@ when it no longer fits the context budget. A line leaves once a standard states 
 - 2026-12-03: `HONSHA_NAMES` is the host's list as the agent sees it, as `pr` uses it; the person's login would match the org's name.
 - 2026-12-03: Organisation actions policy: GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA.
 - 2026-12-03: A repository Actions policy allows `pull_request_target` for `names.yml` alone; public repositories block it without one.
-- 2026-12-03: No edit of a pull request's title or body has been seen to start a `names` run (5 with `gh pr edit`, none in policy insights), though GitHub documents `edited` for `pull_request_target`; cause unknown. A push starts one.
+- 2026-12-03: An edit that sends a pull request's unchanged title along with its body starts no `pull_request_target` run, so no `names` run; an edit of the body alone starts one. `pr` sends the title only when it changed.

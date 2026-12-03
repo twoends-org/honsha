@@ -1,6 +1,6 @@
 # The kit's backstop for personal names (design §15): a name that reached a pull request despite `honsha pr`'s scan
-# on the host. GitHub documents `edited` for an edit of the title or body, but no such edit has been seen to start a
-# run here (docs/decisions.md): a name written in the title or body after the last push goes unscanned.
+# on the host, or that someone wrote in the title or body on GitHub. An edit that sends the unchanged title along with
+# the body starts no run (docs/decisions.md), so `honsha pr` sends the title only when it changed.
 #
 # The list is a secret of the environment `names`, whose only deployment branch is the default branch (design §14),
 # so no branch's workflow can read it. pull_request_target runs this file and the code as they are on the default
