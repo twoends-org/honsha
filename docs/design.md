@@ -106,7 +106,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
 | `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the item's intent, whether the repository is public (§9). Runs the reviewers headless with a JSON verdict. Stamps the verdict to the diff and counts rounds. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
-| `pr` | Opens or updates the PR. Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
+| `pr` | Opens or updates the PR; a PR it opens requests the person's review (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
 | `kit-check` | The kit's own checks: size budgets, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: the files it adds or changes and their paths, commit messages, branch name, PR title and body. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach; in CI, an environment secret. `--list` prints it | O1 |
 | `doctor` | Host, tools, sign-ins, token expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
@@ -193,6 +193,9 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 5. **Review.** `honsha review` (§9).
 6. **PR.** `honsha pr`. The PR states what changed, why, which documents it updated (or why none), how it was verified, which
    checklists applied, the risks and the follow-ups.
+   - A PR it opens requests the person's review: each account with admin rights on the repository other than the agent's, as `start`
+     reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. An update leaves the
+     requests as they are. Without such an account no one could approve the PR, so `pr` refuses before it pushes.
    - Above 400 lines the worker splits the work by itself where it can. It asks nobody.
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
    - Auto-merge and "Merge when ready" are never turned on.

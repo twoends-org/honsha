@@ -68,6 +68,7 @@ const api: Handler = (state, args) => {
   if (first === "user") return ok(`${state.agent}\n`);
   if (first === "--paginate" && second.endsWith("/reactions")) return ok((state.thumbsUp ?? []).map((login) => `${login}\n`).join(""));
   if (first === "--paginate" && second.startsWith("user/repos")) return ok((state.repos ?? []).map((name) => `${name}\n`).join(""));
+  if (first === "--paginate" && second.endsWith("/collaborators?affiliation=all&permission=admin")) return ok(state.admins.map((login) => `${login}\n`).join(""));
   const [, encoded] = /^repos\/[^/]+\/[^/]+\/collaborators\/([^/]+)\/permission$/.exec(first) ?? [];
   if (encoded === undefined) return undefined;
   const login = decodeURIComponent(encoded);

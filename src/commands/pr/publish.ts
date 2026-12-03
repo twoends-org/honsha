@@ -1,9 +1,12 @@
 // Getting the branch and its PR onto GitHub. Never a force-push, never the default branch, never a merge or
-// auto-merge (design §7 step 6, §14): the person approves and merges.
+// auto-merge (design §7 step 6, §14): the person approves and merges. A PR it opens requests the person's review
+// (lib/person.ts), which notifies them and gives them the review action on GitHub Mobile; an update leaves the
+// review requests as they are.
 import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
 import { isRecord } from "../../lib/json.ts";
+import { people } from "../../lib/person.ts";
 
 export interface Published {
   url: string;
@@ -20,6 +23,23 @@ export interface PullRequest {
   body: string;
 }
 
+/** What publish does once the branch is pushed: update the branch's open PR, or open one for these reviewers. */
+export type Target = { update: { number: number; url: string } } | { reviewers: string[] };
+
+/** Decided before the push, so that a refusal leaves nothing pushed. */
+export async function targetOf(gh: GhRunner, repo: string, branch: string): Promise<Target> {
+  const open = await ghJson(gh, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", "number,url"]);
+  const existing: unknown = Array.isArray(open) ? open[0] : undefined;
+  if (isRecord(existing) && typeof existing["number"] === "number" && typeof existing["url"] === "string") {
+    return { update: { number: existing["number"], url: existing["url"] } };
+  }
+  const reviewers = await people(gh, repo);
+  if (reviewers.length === 0) {
+    throw new CliError(`no account other than the one gh is signed in as has admin rights on ${repo}, so no one could approve a PR: the person gives the repository an admin first`);
+  }
+  return { reviewers };
+}
+
 /** Pushes the item's branch; `pr` has already refused the default branch. */
 export function push(root: string, branch: string): void {
   const result = runSync("git", ["push", "--set-upstream", "origin", `refs/heads/${branch}:refs/heads/${branch}`], { cwd: root, timeoutMs: 300_000 });
@@ -31,14 +51,13 @@ export function push(root: string, branch: string): void {
   }
 }
 
-export async function openOrUpdate(gh: GhRunner, pull: PullRequest): Promise<Published> {
+export async function publish(gh: GhRunner, pull: PullRequest, target: Target): Promise<Published> {
   const { repo, branch, base, title, body } = pull;
-  const open = await ghJson(gh, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", "number,url"]);
-  const existing: unknown = Array.isArray(open) ? open[0] : undefined;
-  if (isRecord(existing) && typeof existing["number"] === "number" && typeof existing["url"] === "string") {
-    await ghOk(gh, ["pr", "edit", String(existing["number"]), "--repo", repo, "--title", title, "--body-file", "-"], body);
-    return { url: existing["url"], action: "updated" };
+  if ("update" in target) {
+    await ghOk(gh, ["pr", "edit", String(target.update.number), "--repo", repo, "--title", title, "--body-file", "-"], body);
+    return { url: target.update.url, action: "updated" };
   }
-  const out = await ghOk(gh, ["pr", "create", "--repo", repo, "--base", base, "--head", branch, "--title", title, "--body-file", "-"], body);
+  const create = ["pr", "create", "--repo", repo, "--base", base, "--head", branch, "--title", title, "--body-file", "-", "--reviewer", target.reviewers.join(",")];
+  const out = await ghOk(gh, create, body);
   return { url: out.trim().split("\n").at(-1) ?? "", action: "opened" };
 }

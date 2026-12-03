@@ -1,17 +1,15 @@
 // Whether work may start on an issue (design §7 step 1).
 //
-// "The person" is an account with admin rights on the issue's repository, other than the account gh is signed
-// in as. The agent account only ever has write (design §14), and an admin could change the repository's rules
-// anyway, so admin is a line the server already draws. Work may start when such an account wrote the issue or
-// gave it a 👍: only an account can add its own reaction, and GitHub enforces that.
+// Work may start when the person (lib/person.ts) wrote the issue or gave it a 👍: only an account can add its own
+// reaction, and GitHub enforces that.
 //
 // The third case, the person's request in a session or on Telegram, cannot be checked by a script. The session
 // passes `--asked` to `start` only then: a client-side claim, recorded as such; the person's approval of the
 // PR's latest commit stays the gate (design §14).
 import { CliError } from "../../lib/errors.ts";
-import { programMessage } from "../../lib/exec.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
 import { isRecord } from "../../lib/json.ts";
+import { agentLogin, isPerson } from "../../lib/person.ts";
 import type { Approval } from "../../lib/state.ts";
 
 export interface Issue {
@@ -43,9 +41,8 @@ export interface Approved {
 
 /** How the person approved the issue, or undefined when nothing approves it. */
 export async function findApproval(gh: GhRunner, issue: Issue): Promise<Approved | undefined> {
-  const agent = (await ghOk(gh, ["api", "user", "--jq", ".login"])).trim().toLowerCase();
-  if (agent === "") throw new CliError("gh api user: no login in the answer");
-  const counts = async (login: string): Promise<boolean> => login.toLowerCase() !== agent && (await isAdmin(gh, issue.repo, login));
+  const agent = await agentLogin(gh);
+  const counts = (login: string): Promise<boolean> => isPerson(gh, issue.repo, login, agent);
   if (await counts(issue.author)) return { approval: "wrote", basis: `written by ${issue.author}` };
   const reactions = await ghOk(gh, [
     "api",
@@ -59,12 +56,4 @@ export async function findApproval(gh: GhRunner, issue: Issue): Promise<Approved
     if (await counts(login)) return { approval: "thumbs-up", basis: `a 👍 from ${login}` };
   }
   return undefined;
-}
-
-async function isAdmin(gh: GhRunner, repo: string, login: string): Promise<boolean> {
-  const result = await gh(["api", `repos/${repo}/collaborators/${encodeURIComponent(login)}/permission`, "--jq", ".permission"]);
-  if (result.code === 0) return result.stdout.trim() === "admin";
-  // GitHub answers 404 for an account that is not a collaborator: not an admin. Any other failure is not an answer.
-  if (/HTTP 404/.test(result.stderr)) return false;
-  throw new CliError(`gh api: cannot read ${login}'s permission on ${repo}: ${programMessage(result)}`);
 }
