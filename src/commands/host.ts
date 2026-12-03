@@ -61,11 +61,11 @@ export async function setup(options: SetupOptions, runner: Runner, out: (text: s
 /** The deny and allow rules missing from the settings file, or undefined when it has them all. */
 export function rulesChange(settingsFile: string): Change | undefined {
   const settings = readSettings(settingsFile);
-  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile);
-  const allow = addRules(settings, "allow", ALLOW_RULES, settingsFile);
-  if (deny.length + allow.length === 0) return undefined;
+  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map((rule) => `deny ${rule}`);
+  const added = [...deny, ...addRules(settings, "allow", ALLOW_RULES, settingsFile).map((rule) => `allow ${rule}`)];
+  if (added.length === 0) return undefined;
   return {
-    says: [`add ${deny.length + allow.length} rules to ${settingsFile}:`, ...deny.map((rule) => `deny ${rule}`), ...allow.map((rule) => `allow ${rule}`)],
+    says: [`add ${added.length} rule${added.length === 1 ? "" : "s"} to ${settingsFile}:`, ...added],
     apply: () => {
       // The person's own file: one copy of what was there before the first change.
       if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`)) copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);

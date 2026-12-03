@@ -42,6 +42,7 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
 }
 
 // Auto-fix (§7), mostly refused by auto mode's classifier: a matching allow rule decides before it (docs: permission-modes).
+// The tool's schema (desktop app 18.19841) switches only Auto-fix and auto-archive; auto-merge is `set_auto_merge`.
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */
