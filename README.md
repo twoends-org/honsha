@@ -189,7 +189,8 @@ as `verify / verify` does, so the ruleset requires it.
 `scripts/probe.ts` confirms on a throwaway repository with the same ruleset that the agent account cannot merge without
 your approval, cannot push to the default branch, cannot satisfy the required check with its own statuses, that a new
 push dismisses your approval, and that a branch workflow cannot read an environment secret. At the end it asks you to
-approve and merge its pull request from GitHub Mobile, and prints a checklist.
+approve and merge its pull request from GitHub Mobile, and prints a checklist. Leave the check `names` out of that
+repository's ruleset: the probe's workflow reports `verify / verify` alone, so `names` would block the final merge.
 
 Run it in a terminal of your own, outside Claude Code: set `GH_TOKEN` to the agent's token in that terminal only, and
 keep your own `gh` login for your steps. So run it before you sign that login out as `host setup` asks (Install).
