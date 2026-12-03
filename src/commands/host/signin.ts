@@ -45,14 +45,15 @@ export async function gitUsesGh(run: Runner): Promise<boolean> {
 
 /**
  * git's global identity (`have`, "" when unset) against the agent's (`want`): its login, and its noreply address with
- * the id of the account gh is signed in as, which the caller has checked is the agent.
+ * its account id. Refused unless GitHub answers with the agent's login, which also validates `agent` (an input) before
+ * it becomes a `git config` argument: a GitHub login never starts with a hyphen.
  */
 export async function gitIdentity(run: Runner, agent: string): Promise<{ want: Record<string, string>; have: Record<string, string>; differs: boolean }> {
-  // A GitHub login: letters, digits and hyphens, not starting with a hyphen, at most 39 characters.
-  if (!/^[A-Za-z0-9][A-Za-z0-9-]{0,38}$/.test(agent)) throw new CliError("the agent's login is not a GitHub login");
-  const user = await run("gh", ["api", "user", "--jq", ".id"], { timeoutMs: 60_000 });
-  const id = user.stdout.trim();
-  if (user.code !== 0 || !/^\d{1,20}$/.test(id)) throw new CliError(`gh api user gave no account id for ${agent}: ${programMessage(user)}`);
+  const user = await run("gh", ["api", "user", "--jq", "[.id, .login] | @tsv"], { timeoutMs: 60_000 });
+  const [id = "", login] = user.stdout.trim().split("\t");
+  // A successful answer is not quoted, nor is `agent` before it is validated: either may name the person.
+  const why = user.code === 0 ? "its answer is not the agent's login and id" : programMessage(user);
+  if (user.code !== 0 || login !== agent || !/^\d{1,20}$/.test(id)) throw new CliError(`gh api user gave no account id for the agent: ${why}`);
   const want: Record<string, string> = { "user.name": agent, "user.email": `${id}+${agent}@users.noreply.github.com` };
   const have: Record<string, string> = {};
   for (const key of Object.keys(want)) {
