@@ -109,8 +109,8 @@ LICENSE                  MIT, copyright TWO ENDS
 | `pr` | Opens or updates the PR; a PR it opens requests the person's review (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
 | `kit-check` | The kit's own checks: size budgets, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: the files it adds or changes and their paths, commit messages, branch name, PR title and body. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach; in CI, an environment secret. `--list` prints it | O1 |
-| `doctor` | Host, tools, sign-ins, token scopes and expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
-| `host setup` | Idempotent. O1: deny rules in user settings, shim, agent sign-in for `gh` and git. O2: OS timers. O5: the VPS | O1 |
+| `doctor` | Host, tools, sign-ins, git's commit identity, token scopes and expiry, plugin version; once a day a headless session asserts that the context arrived | O1 |
+| `host setup` | Idempotent. O1: deny rules in user settings, shim, agent sign-in for `gh` and git, git's global commit identity the agent's. O2: OS timers. O5: the VPS | O1 |
 | `admin <repo>` | Run by the person in their own terminal with their own login. Applies repository settings, ruleset and environments from a declared file | O2 |
 | `project add <repo>` | Profile, baseline of existing findings, CI caller, Dependabot config, registry entry, assessment issue | O2 |
 | `check` | Daily, on main of every project: vulnerabilities (Dependabot alerts, OSV), expired exceptions, failing CI → issues, deduplicated | O2 |

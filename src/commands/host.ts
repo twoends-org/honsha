@@ -1,9 +1,9 @@
 // `honsha host setup [--dry-run] [--agent <login>]` (design §4, §13, §15).
 //
 // Idempotent: each step looks at the host first and changes only what differs. At O1 it writes the deny rules into
-// Claude Code's user settings, writes the timers' shim, and has git use gh's sign-in once gh is signed in as the
-// agent. A token is never typed by a script, so what remains for the person is printed as commands to run; the
-// exit code is 1 until nothing remains. --dry-run prints the changes and makes none.
+// Claude Code's user settings, writes the timers' shim, and once gh is signed in as the agent, has git use gh's
+// sign-in and commit as the agent. A token is never typed by a script, so what remains for the person is printed as
+// commands to run; the exit code is 1 until nothing remains. --dry-run prints the changes and makes none.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -13,7 +13,7 @@ import { isRecord, readJsonFileIfExists, writeJsonFile } from "../lib/json.ts";
 import { claudeDir, hostDir } from "../lib/paths.ts";
 import { addDenyRules, denyRules, readSettings } from "./host/deny.ts";
 import { SHIM, shimFile } from "./host/shim.ts";
-import { ghAccounts, gitUsesGh, GITHUB } from "./host/signin.ts";
+import { ghAccounts, gitIdentity, gitUsesGh, GITHUB } from "./host/signin.ts";
 
 export const summary = "host setup: deny rules in Claude Code's user settings, the timers' shim, gh and git as the agent.";
 
@@ -118,5 +118,25 @@ async function signInSteps(options: SetupOptions, runner: Runner): Promise<{ cha
       },
     });
   }
+  if (mine?.ok && mine.active) changes.push(...(await identityChanges(options.hostDir, agent, runner)));
   return { changes, todo };
+}
+
+/**
+ * git's global user.name and user.email set to the agent's (§13), so that no commit carries the person's name. The
+ * values before the first change are kept in the host folder, once, as the settings file's are.
+ */
+async function identityChanges(dir: string, agent: string, runner: Runner): Promise<Change[]> {
+  const { want, have, differs } = await gitIdentity(runner, agent);
+  if (!differs) return [];
+  const kept = path.join(dir, "git-identity.honsha.bak");
+  const says = [`set git's global ${Object.entries(want).map(([key, value]) => `${key} to ${value}`).join(" and ")}`, `the previous values are kept in ${kept}`];
+  const apply = async (): Promise<void> => {
+    if (!existsSync(kept)) writeJsonFile(kept, have);
+    for (const [key, value] of Object.entries(want)) {
+      const result = await runner("git", ["config", "--global", key, value]);
+      if (result.code !== 0) throw new CliError(`git config --global ${key} failed: ${programMessage(result)}`);
+    }
+  };
+  return [{ says, apply }];
 }

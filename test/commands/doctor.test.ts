@@ -110,10 +110,17 @@ test("the token's scopes must be §14's: a missing one fails and an extra one wa
   assert.doesNotMatch(JSON.stringify(garbled), /\\u001b/);
 });
 
+/** gh's account id for the agent, and git's global identity the agent's. */
+const AGENT_IDENTITY: Record<string, Answer> = {
+  "gh api user": { stdout: `12345\t${AGENT}\n` },
+  "git config --global --get user.name": { stdout: `${AGENT}\n` },
+  "git config --global --get user.email": { stdout: `12345+${AGENT}@users.noreply.github.com\n` },
+};
+
 test("the sign-in passes only for the agent, alone, with git using gh", async () => {
   const helper = { stdout: "!gh auth git-credential\n" };
   const signIn = (accounts: Parameters<typeof ghStatus>[0], agent: string | undefined, git: Answer = helper) =>
-    checkSignIn(io({ "gh auth status": ghStatus(accounts), "git config --global --get-all": git }).run, agent);
+    checkSignIn(io({ ...AGENT_IDENTITY, "gh auth status": ghStatus(accounts), "git config --global --get-all": git }).run, agent);
 
   assert.equal((await signIn([{ login: AGENT }], AGENT)).status, "ok");
   assert.equal((await signIn([{ login: "someone" }], AGENT)).status, "fail");
@@ -124,6 +131,20 @@ test("the sign-in passes only for the agent, alone, with git using gh", async ()
   assert.match(extra.details.join("\n"), /someone/);
   assert.equal((await signIn([{ login: AGENT, tokenSource: "oauth_token" }], AGENT)).status, "warn");
   assert.equal((await signIn([{ login: AGENT }], AGENT, { code: 1 })).status, "warn");
+});
+
+test("the sign-in warns when git's global identity is not the agent's, without printing it", async () => {
+  const signIn = async (more: Record<string, Answer>) =>
+    checkSignIn(io({ ...AGENT_IDENTITY, "gh auth status": ghStatus([{ login: AGENT }]), "git config --global --get-all": { stdout: "!gh auth git-credential\n" }, ...more }).run, AGENT);
+  const person = await signIn({ "git config --global --get user.name": { stdout: "A Person\n" }, "git config --global --get user.email": { stdout: "person@example.org\n" } });
+  assert.equal(person.status, "warn");
+  assert.deepEqual(person.details, ["git's global user.name and user.email are not the agent's: honsha host setup"]);
+  assert.doesNotMatch(JSON.stringify(person), /A Person|person@example\.org/);
+  // The agent's login with another id in the email is not the agent's identity.
+  assert.equal((await signIn({ "gh api user": { stdout: `999\t${AGENT}\n` } })).status, "warn");
+  assert.equal((await signIn({ "git config --global --get user.email": { code: 1 } })).status, "warn");
+  await assert.rejects(signIn({ "gh api user": { code: 1 } }), /gh api user gave no account id/);
+  await assert.rejects(signIn({ "gh api user": { stdout: "999\tsomeone\n" } }), /its answer is not the agent's login and id/);
 });
 
 test("the pinned lint must run here and report a floating promise, as verify runs it", async () => {
@@ -199,6 +220,7 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
     arch: "x64",
   };
   const answers: Record<string, Answer> = {
+    ...AGENT_IDENTITY,
     "git --version": { stdout: "git version 2.53.0\n" },
     "gh --version": { stdout: "gh version 2.106.0\n" },
     "claude --version": { stdout: "2.1.332 (Claude Code)\n" },
