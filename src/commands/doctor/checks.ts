@@ -68,8 +68,9 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
 
 /**
  * gh and git signed in as the agent only (§13), its token in the OS keyring (§14), git's global identity the agent's.
- * Another identity is not printed: it is most likely the person's. When gh cannot confirm the agent's account id, the
- * line fails, and that failure joins its other problems instead of hiding them.
+ * Another identity is not printed: it is most likely the person's. When gh cannot confirm the agent's account id, or
+ * git's global identity cannot be read, the line fails, and that failure joins its other problems instead of hiding
+ * them.
  */
 export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
   const accounts = await ghAccounts(run);
