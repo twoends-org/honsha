@@ -55,9 +55,9 @@ export async function buildPack(root: string, base: string, item: WorkItem, { re
   const classification = classify([...current, ...removed], loadAreaMap(), loadProjectConfig(root));
   const areas = [...classification.areas.keys()].toSorted();
   const stacks = [...classification.stacks.keys()].toSorted();
-  // Invisible characters leave the diff, the entries and the answers before a fence is measured, since removing one
-  // could join two backtick runs into a fence's end; then the rest of the pack, such as file names, and the pack's head
-  // counts them. The item's title and intent lost theirs in `start`.
+  // Invisible characters leave the item, the diff, the entries and the answers before a fence is measured, since
+  // removing one could join two backtick runs into a fence's end; then the rest of the pack, such as file names, and the
+  // pack's head counts them. `start` removes them from the item already, but not an older kit's `start`.
   let invisible = 0;
   const visible = (text: string): string => {
     const shown = withoutInvisible(text);
@@ -73,10 +73,11 @@ export async function buildPack(root: string, base: string, item: WorkItem, { re
   // registered project's main (design §9) and adds the new failures here as entries.
   const entries = [...graph.entries, ...contractEntries(parseDiff(diff))].map(visible);
   const answers = answered.map(visible);
+  const shown = { ...item, title: visible(item.title), intent: visible(item.intent) };
 
   // The intent whole: `start` refused an issue body longer than GitHub's own limit (start/approval.ts).
   const body = visible([
-    section("Work item", `${item.repo}#${item.number}: ${item.title}\n${item.url}\n\n${intentText(item, Number.POSITIVE_INFINITY)}`),
+    section("Work item", `${item.repo}#${item.number}: ${shown.title}\n${item.url}\n\n${intentText(shown, Number.POSITIVE_INFINITY)}`),
     section("Repository", repository.public ? `${repository.name} is public: no line of the change may name the person, their private projects or their clients.` : `${repository.name} is private.`),
     section("Core", readStandard("core").body),
     section("Areas touched", checklists("area", areas, classification.areas)),
