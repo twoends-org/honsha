@@ -280,6 +280,7 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - After each round the session fixes the findings on the item's own change, not only what blocks. It leaves a finding only when the
     fix would leave the item or needs the person's decision, and answers a finding it does not apply with the reason. A point the review
     lists is answered, never repeated among the session's own follow-ups.
+  - A full round lists the findings that did not block in the round before it again, so that none is lost before the fix round.
   - After the last full round (one that passed, or the second), `review --answers` runs the fix round. The reviewers see only the commits
     since, with the findings answered and the session's reasons, and say for each whether it is fixed or the reason holds. They block only
     on a functional bug, an exploitable hole or a broken core rule in those commits.
