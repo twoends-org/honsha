@@ -26,10 +26,13 @@ const TOKEN_SCOPES = ["read:org", "repo", "workflow"];
 // Only the type-aware half of the lint (tsgolint) reports a floating promise.
 const FLOATING = "async function later(): Promise<void> {}\nlater();\n";
 const FINDING = "typescript(no-floating-promises)";
-// The line of Node's error that names a program the system refused to start, as Windows' application control (Smart
-// App Control) refuses an unsigned one: libuv has no name for that refusal. tsgolint's launcher starts tsgolint.exe
-// with a synchronous spawn, whose error names it: `<ref *1> Error: spawnSync C:\…\tsgolint.exe UNKNOWN`.
-const REFUSED = /^(?:<ref \*\d+> )?Error: spawnSync (.+) UNKNOWN\r?$/m;
+// The lines of Node's error that name a native binary the system refused, as Windows' application control (Smart App
+// Control) refuses an unsigned one. A program it refused to start: tsgolint's launcher starts tsgolint.exe with a
+// synchronous spawn, whose error names it, libuv having no name for that refusal: `<ref *1> Error: spawnSync
+// C:\…\tsgolint.exe UNKNOWN`. A binding it refused to load: Node's ERR_DLOPEN_FAILED, whose message is the system's
+// reason, in the system's language, then the binding's path, `\\?\C:\…\oxlint.win32-x64-msvc.node`. oxlint's loader
+// keeps only that message, as a cause of its `Cannot find native binding`, which Node prints nested: `cause: Error: …`.
+const REFUSED = /^ *(?:<ref \*\d+> |cause: )?Error: (?:spawnSync (.+) UNKNOWN\r?$|(.*)\r*\n *\\\\\?\\(.+\.node)\r?$)/m;
 
 export function checkNode(version: string): Check {
   const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);
@@ -67,16 +70,18 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
     writeFileSync(file, FLOATING, "utf8");
     const result = await io.dlx(lintArgs(lint, [file]), { cwd: dir, timeoutMs: 600_000 });
     if (result.stdout.includes(FINDING)) return check("ok", "lint", `${lint.packages.join(" and ")} run here`);
-    // Node prints that error in a few KB; only the start of the standard error is searched.
-    const refused = REFUSED.exec(result.stderr.slice(0, 65_536))?.[1];
-    // A path too long to quote whole keeps its end, which names the program: a pnpm dlx path can be that long.
+    // Node prints those errors in a few KB; only the start of the standard error is searched.
+    const [, program, reason, binding] = REFUSED.exec(result.stderr.slice(0, 65_536)) ?? [];
+    const refused = program ?? binding;
+    // A path too long to quote whole keeps its end, which names the binary: a pnpm dlx path can be that long.
     const shown = refused !== undefined && refused.length > QUOTED ? `…${refused.slice(1 - QUOTED)}` : refused;
+    // A binding's line quotes the system's reason instead of naming application control: other reasons fail a load too.
     if (shown !== undefined)
       return check(
         "fail",
         "lint",
-        `the system refused to start ${quoted(path.win32.basename(shown))}, ` +
-          `as application control such as Smart App Control does`,
+        `the system refused to ${program === undefined ? "load" : "start"} ${quoted(path.win32.basename(shown))}` +
+          (reason === undefined ? ", as application control such as Smart App Control does" : `: ${quoted(reason)}`),
         [quoted(shown), "Windows hosts run with Smart App Control off: README, Install"],
       );
     return check(
