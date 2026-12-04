@@ -1,12 +1,18 @@
 // Plumbing shared by the hook commands: `context` (SessionStart), `rules` and `monitor` (PreToolUse).
 //
 // Claude Code sends one JSON object on standard input. A field that is missing or of the wrong type reads as
-// absent. An internal error becomes one stderr line and, for `context` and `rules`, exit 0: those hooks must never
-// break a session. `monitor` exits 70 instead, which its `"onFailure": "block"` in hooks.json turns into a refusal.
+// absent. An internal error becomes one stderr line. `context` then exits 0: a session starts even when it fails.
+// `rules` and `monitor` exit 70, which their `"onFailure": "block"` in hooks.json turns into a refusal of the call with
+// that line as its reason (tested on Claude Code 2.1.335): a hook that cannot read or record what it needs to decide
+// denies. So does one that cannot start or times out.
 import { text } from "node:stream/consumers";
 import { EXIT } from "../../lib/errors.ts";
 import { isRecord, parseJson } from "../../lib/json.ts";
 import { quoted } from "../../lib/quoted.ts";
+
+// A refusal's reason, before the error that names what failed. Only the person can type /reload-plugins.
+const REFUSED =
+  "cannot decide, so the call is refused; fix what follows (a kit file: update the plugin, then /reload-plugins)";
 
 export interface HookInput {
   sessionId: string | undefined;
@@ -33,7 +39,7 @@ export async function runHook(name: string, decide: Decide, failure: number = EX
     const output = decide(parseInput(process.stdin.isTTY ? "" : await text(process.stdin)));
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch (error) {
-    warn(`${name}: ${failure === EXIT.ok ? "skipped" : "failed"}`, error);
+    warn(`${name}: ${failure === EXIT.ok ? "skipped" : REFUSED}`, error);
     return failure;
   }
   return EXIT.ok;
@@ -45,7 +51,7 @@ export function deny(reason: string): object {
   return { hookSpecificOutput: decision };
 }
 
-/** One short stderr line: Claude Code shows a hook's stderr only in its debug output. */
+/** One short stderr line: a refusal's reason; Claude Code shows any other hook's stderr only in its debug output. */
 export function warn(what: string, error: unknown): void {
   process.stderr.write(`honsha ${what}: ${quoted(error)}\n`);
 }

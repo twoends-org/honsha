@@ -66,7 +66,7 @@ Out of scope: the person's private life (calendar, email, reminders).
   plugin.json            manifest; no version field, so every merge to main is a version
   marketplace.json       the repository is its own marketplace
 hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`;
-                         PreToolUse(mcp__ccd_pr__set_monitor) → `honsha monitor`, whose failure blocks the call
+                         PreToolUse(mcp__ccd_pr__set_monitor) → `honsha monitor`; a PreToolUse hook's failure blocks the call
 agents/
   hub.md                 the assistant (the session's own agent); no web fetch tool
   reviewer.md            judges a review pack; answers with a JSON verdict (§9)
@@ -103,7 +103,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | Command | Does | From |
 | --- | --- | --- |
 | `context` | Prints the session context: core, the repository's decisions, the open work item. On a compacted session it also re-arms `rules` | O1 |
-| `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes | O1 |
+| `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes. A call reads only the checklists its session has not received yet. When it cannot read or record what it needs to decide (its input, the project's `honsha.json`, the kit's area map or a checklist the kit has, its markers), an internal error exits 70 and hooks.json blocks the call, with what failed and how to fix it as the reason | O1 |
 | `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
@@ -248,6 +248,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 - **First areas.** The kit starts with the areas it touches itself: secrets, dependencies, ci-deploy and input. Auth, web, data and
   personal-data are written when the first project that needs them joins (principle 6).
 - **Mapping.** Path patterns in `areas.json`, plus the project's own paths in `honsha.json`. A file can belong to several areas.
+  Each area and stack in `areas.json` has its file, so `rules` refuses an edit while one cannot be read; a project's own area may have
+  none yet.
 - **Two deliveries.** The rules arrive before writing (the hook) and again at review (the pack built from the diff). Edits made through a
   shell bypass the first delivery, never the second.
 - **Source.** The areas are written by extracting from the second iteration's security material and canon. Nothing is copied: each item

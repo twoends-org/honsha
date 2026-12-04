@@ -12,11 +12,11 @@ import { makeTempDir } from "../../helpers/repo.ts";
 /** The host file's name for the platform running the tests (windows, linux or macos). */
 export const HOST = hostPlatform() ?? "none";
 
+/** As in the kit, each area and stack has its standards file below. */
 export const AREA_MAP = {
   areas: {
     secrets: { sensitive: true, paths: [".env*"] },
     input: { sensitive: false, paths: ["**/api/**"] },
-    dependencies: { sensitive: false, paths: ["package.json"] },
   },
   stacks: {
     typescript: { paths: ["*.ts"] },

@@ -21,9 +21,13 @@ export function markersRoot(cwd: string): string {
   }
 }
 
-/** Records that `key` reached this session (or subagent); false when it already had. */
-export function claim(root: string, sessionId: string, agentId: string | undefined, key: string): boolean {
-  const dir = path.join(root, checkId(sessionId), ...(agentId === undefined ? [] : [checkId(agentId)]));
+/** The folder of a session's markers, or of a subagent's inside it; a marker in it is named by its key. */
+export function sessionDir(root: string, sessionId: string, agentId: string | undefined): string {
+  return path.join(root, checkId(sessionId), ...(agentId === undefined ? [] : [checkId(agentId)]));
+}
+
+/** Records that `key` reached the session (or subagent) of `dir`; false when it already had. */
+export function claim(dir: string, key: string): boolean {
   mkdirSync(dir, { recursive: true });
   try {
     writeFileSync(path.join(dir, key), "", { flag: "wx" });
