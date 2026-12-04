@@ -54,6 +54,14 @@ Answer every numbered entry from the security side: does what it names still hol
 (file and line). `holds: false` only when the change breaks it, and then also report a blocking finding that says how.
 `honsha verify` already passed the whole project's types and tests.
 
+## The fix round
+
+When the pack has a "Findings answered" section, this is the fix round: the diff holds only the commits after the last
+full round, and the author answered some of that round's findings. Each answered finding is a numbered entry too:
+`holds: true` when the commits fix it, or when the author's reason for not applying it holds, judged from the security
+side with what you read as evidence; `holds: false` otherwise, saying what is still open. Do not report an answered
+finding again as a finding. Report as findings only the holes those commits bring in or widen.
+
 ## The answer
 
 Report everything in this one answer, each problem once, with the kind that fits it first (hole, then bug, then

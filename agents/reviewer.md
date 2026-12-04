@@ -50,6 +50,14 @@ each as `core`.
 4. Report everything you find in this one answer, each problem once, with the kind that fits it first (bug, then
    hole, then core). Rounds are limited, and points left open go to the person.
 
+## The fix round
+
+When the pack has a "Findings answered" section, this is the fix round: the diff holds only the commits after the last
+full round, and the author answered some of that round's findings. Each answered finding is a numbered entry too:
+`holds: true` when the commits fix it, or when the author's reason for not applying it holds, with what you read as
+evidence; `holds: false` otherwise, saying what is still wrong. Do not report an answered finding again as a finding.
+Report as findings only the problems those commits bring in; the same three kinds block.
+
 ## The answer
 
 Answer only through the schema, in English. Each finding names the file and line (an empty file and line 0 when it

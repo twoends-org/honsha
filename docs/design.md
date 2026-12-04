@@ -248,7 +248,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - an exploitable hole;
   - the violation of a core rule: each one is a non-negotiable.
 
-  A missed checklist item is reported, and it blocks only when it is one of these three. Everything else becomes a follow-up.
+  A missed checklist item is reported, and it blocks only when it is one of these three. Everything else does not block: the session
+  fixes it in the item when it is on the item's own change (Rounds), and otherwise it becomes a follow-up.
 - **Security reviewer.** It runs as well when the diff touches the sensitive areas: secrets, auth, ci-deploy, data grants and schema, and
   personal data.
 - **Blast radius.** The pack lists what the change can affect beyond its own lines. The reviewer must check each entry and say why it still
@@ -259,7 +260,15 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - `verify` also runs the whole project's types and tests (§6).
 - **Kit changes** reach every project at once (§6). So `review` also runs the candidate kit's `verify` against every project's main, on the
   host, and lists the new failures in the PR.
-- **Rounds.** At most two, counted by the script. After that the open points go to the person in the PR, with a recommendation.
+- **Rounds.** At most two full rounds, counted by the script, then one fix round.
+  - After each round the session fixes the findings on the item's own change, not only what blocks. It leaves a finding only when the
+    fix would leave the item or needs the person's decision, and answers a finding it does not apply with the reason. A point the review
+    lists is answered, never repeated among the session's own follow-ups.
+  - After the last full round (one that passed, or the second), `review --answers` runs the fix round. The reviewers see only the commits
+    since, with the findings answered and the session's reasons, and say for each whether it is fixed or the reason holds. They block only
+    on a functional bug, an exploitable hole or a broken core rule in those commits.
+  - A finding fixed, or whose reason holds, leaves the follow-ups; the PR lists one whose reason holds as not applied, with the reason.
+  - Later commits are carried over unreviewed, and the PR names them. The open points go to the person in the PR, with a recommendation.
 - **What the stamps do.** They catch a skipped step, not a session that lies. The person's approval and CI remain the gates.
 
 ## 10. The assistant (hub)

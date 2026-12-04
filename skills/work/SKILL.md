@@ -32,14 +32,20 @@ Run `honsha verify` on the committed work and fix what it reports.
 
 ## 4. Review
 
-Run `honsha review`. Fix what blocks, commit, then verify and review again. It allows two rounds; after that, the open
-points go to the person in the pull request.
+Run `honsha review`. After each round, fix every finding on this item's own change, not only what blocks; leave one
+only when its fix would leave the item or needs the person's decision. Commit and run `honsha verify`, then:
+
+- after a round that blocked, run `honsha review` again: it allows two full rounds;
+- after a round that passed, or the second, write the answers in a file outside the worktree, one `<n>: fixed` or
+  `<n>: <reason it is not applied>` line per finding by its number in the report, and run
+  `honsha review --answers <file>`: the one fix round. After it, the open points go to the person in the pull request.
 
 ## 5. Pull request
 
 Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
 none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
-worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`.
+worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
+the review's points: never repeat one among your own follow-ups.
 
 ## 6. CI
 
