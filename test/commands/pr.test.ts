@@ -351,6 +351,12 @@ test("--body-file refuses a missing or unreadable file by name", async (t) => {
       error instanceof CliError && error.code === EXIT.failed && error.message.startsWith(`cannot read ${file}: `);
     await assert.rejects(run(["--body-file", file]), named);
   }
+  // The name is quoted as one line, without its control characters.
+  const escaped = (error: unknown): boolean =>
+    error instanceof CliError &&
+    error.message.startsWith(`cannot read ${path.join(dir, "missing[31m.md")}: `) &&
+    !error.message.includes("\u001b");
+  await assert.rejects(run(["--body-file", path.join(dir, "missing\u001b[31m.md")]), escaped);
 });
 
 test("the PR goes to origin's GitHub repository, read from its URL without showing it", (t) => {
