@@ -149,9 +149,10 @@ gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 
 The workflow `names` scans each pull request for the names, as a backstop to `honsha pr`, with the default branch's
 code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds, read as
-UTF-8, UTF-16 or Latin-1), the branch name, the title and the body. Its list is a secret of an environment that only the default branch can use, so
-no branch's workflow can read it. It runs on `pull_request_target`, which GitHub blocks on public repositories since
-2026-12-02 unless an Actions event policy allows it: without one, every run of `names` is a startup failure.
+UTF-8, UTF-16 or Latin-1), the branch name, the title and the body. Its list is a secret of an environment that only
+the default branch can use, so no branch's workflow can read it. It runs on `pull_request_target`, which GitHub
+blocks on public repositories since 2026-12-02 unless an Actions event policy allows it: without one, every run of
+`names` is a startup failure.
 
 1. **Settings** › **Environments** › **New environment**, named `names`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.

@@ -173,7 +173,7 @@ test("what git would hide is read: a file .gitattributes marks as binary, an aut
   assert.equal(scan.commits, 3);
 });
 
-test("a name is found in a file in UTF-16, in either byte order, and in Latin-1", (t) => {
+test("a name is found in a file in UTF-16, in either byte order, and in Latin-1, and in a commit's own Latin-1 bytes", (t) => {
   const repo = makeRepo(t);
   const base = repo.git("rev-parse", "HEAD").trim();
   const files = {
@@ -185,11 +185,17 @@ test("a name is found in a file in UTF-16, in either byte order, and in Latin-1"
   };
   for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
   repo.git("add", "--all");
-  repo.git("commit", "--quiet", "--message", "Encodings");
+  // A commit in Latin-1 with no `encoding` header, which `git commit` would have converted to UTF-8: git log passes
+  // its bytes through.
+  const author = "Zoë Test <test@example.invalid> 1700000000 +0000";
+  const commit = `tree ${repo.git("write-tree").trim()}\nparent ${base}\nauthor ${author}\ncommitter ${author}\n\nEncodings, for Zoë\n`;
+  writeFileSync(path.join(repo.dir, ".git", "commit"), Buffer.from(commit, "latin1"));
+  repo.git("update-ref", "HEAD", repo.git("hash-object", "-t", "commit", "-w", ".git/commit").trim());
   const at = `commit ${short(repo)}`;
 
   const scan = scanChange(repo.dir, base, ["acme", "Zoë", "Wiłbo"], []);
-  assert.deepEqual(scan.hits, [`${at} be.txt line 2`, `${at} latin1.txt line 2`, `${at} le.txt line 2`]);
+  const places = ["author", "committer", "message line 1", "be.txt line 2", "latin1.txt line 2", "le.txt line 2"];
+  assert.deepEqual(scan.hits, places.map((place) => `${at} ${place}`));
 });
 
 test("a commit is read as stored, not as a replace ref shows it; its headers too, but not a signature's Base64", (t) => {

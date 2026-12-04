@@ -129,8 +129,9 @@ export function maskNames(text: string, names: readonly string[]): string {
 const DECODERS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new TextDecoder(label));
 
 /**
- * The bytes of an added line that is not UTF-8 text, read in each encoding, and from its second byte too, since git
- * ends a UTF-16 line within the newline's two bytes. The readings are joined by newlines, which break words.
+ * The bytes of a line that is not UTF-8 text, read in each encoding, from its first byte and from its second: a UTF-16
+ * character may start at either, after a diff's `+` and the second byte of the newline that git ended the line before
+ * at. The readings are joined by newlines, which break words.
  */
 const readings = (bytes: Buffer): string => [bytes, bytes.subarray(1)].flatMap((from) => DECODERS.map((decoder) => decoder.decode(from))).join("\n");
 
@@ -165,17 +166,19 @@ export function scanChange(root: string, base: string, names: readonly string[],
   // Reads a header line, but not the Base64 body of a signature, in the armor block of `gpgsig`, `gpgsig-sha256` or a
   // merged tag: a short name could match there by chance, and no one can edit it out of a commit. The armor's other
   // lines (BEGIN, END, `Comment: …`) are read.
-  const header = (text: string): void => {
+  const header = (text: string, read: string): void => {
     if (!text.startsWith(" ")) field = text.split(" ")[0] ?? "";
     armored = text.includes("-----BEGIN ") || (armored && !text.includes("-----END "));
-    if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(text, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
+    if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(read, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
   };
   const lines = log.split("\n");
   for (const [index, stored] of lines.entries()) {
-    // Each byte is one character of `stored`. Git's own lines are UTF-8; a file's line that holds a NUL, or that is not
-    // UTF-8 and so does not survive being read as UTF-8 and written back, has its readings scanned.
+    // Each byte is one character of `stored`. Git's own lines are UTF-8, and so is a commit's text unless the commit
+    // holds other bytes without naming their encoding. A line that holds a NUL, or that is not UTF-8 and so does not
+    // survive being read as UTF-8 and written back, is scanned in its readings.
     const bytes = Buffer.from(stored, "latin1");
     const text = bytes.toString("utf8");
+    const read = bytes.includes(0) || !Buffer.from(text).equals(bytes) ? readings(bytes) : text;
     if (text.startsWith("commit ")) [commits, at, line, message, armored] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false];
     else if (text.startsWith("diff --git ")) {
       // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
@@ -185,9 +188,9 @@ export function scanChange(root: string, base: string, names: readonly string[],
       [file, line] = [maskNames(raw, names), 0];
       if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
     } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
-    else if (line > 0 && text.startsWith("+")) hit(bytes.includes(0) || !Buffer.from(text).equals(bytes) ? readings(bytes.subarray(1)) : text, `${at} ${file} line ${line++}`);
-    else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
-    else if (line < 0) header(text);
+    else if (line > 0 && text.startsWith("+")) hit(read, `${at} ${file} line ${line++}`);
+    else if (line < 0 && text.startsWith("    ")) hit(read, `${at} message line ${++message}`);
+    else if (line < 0) header(text, read);
   }
   for (const [label, value = ""] of texts) {
     const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
