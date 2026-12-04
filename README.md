@@ -197,9 +197,12 @@ a commit's short SHA with its author, committer, message line, path or file line
    ([Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)),
    and the timeline keeps an old title in its `renamed` event
    ([Issue event types](https://docs.github.com/en/rest/using-the-rest-api/issue-event-types#renamed)). So close the
-   pull request without merging and delete its branch. A session then redoes the work in new commits that hold no
-   name, on a branch GitHub no longer has, so nothing is force-pushed, and `honsha pr` opens a new pull request. The
-   branch and the title come from the issue's title: edit a name out of the issue first.
+   pull request without merging and delete its branch. A session then redoes the work in new commits, rewriting none:
+   it renames its branch, makes the item's branch again from the default branch, takes the files over with
+   `git restore --source=<renamed branch> --staged --worktree -- .`, removes the name and commits. `honsha pr` pushes a
+   branch that GitHub no longer has, so nothing is force-pushed, and opens a new pull request. The branch and the
+   title come from the issue's title: for a name there, edit the issue's title first, and the session runs
+   `honsha start` again from the main checkout, which makes a new worktree, before it takes the files over.
 4. What the closed pull request still shows, only GitHub Support removes, and asking is your call. Support helps only
    with sensitive data whose risk rotating credentials cannot mitigate. The request gives the repository, the pull
    request and the commits' SHAs and says what kind of data it is, never the name or what the commits hold (the same
