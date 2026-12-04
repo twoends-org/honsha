@@ -68,14 +68,7 @@ const issue: Handler = (state, [verb, number = "", , repo = ""]) => {
 const api: Handler = (state, args) => {
   const [first = "", second = ""] = args;
   if (first === "user") return ok(`${state.agent}\n`);
-  if (first === "--paginate" && second.endsWith("/reactions")) return ok((state.thumbsUp ?? []).map((login) => `${login}\n`).join(""));
-  if (first === "--paginate" && second.startsWith("user/repos")) return ok((state.repos ?? []).map((name) => `${name}\n`).join(""));
-  if (first === "--paginate" && second.endsWith("/collaborators?affiliation=all&permission=admin")) return ok(state.admins.map((login) => `${login}\n`).join(""));
-  // What pr's --jq program prints: every review but a comment, as "<login> <state> <commit>" (jq writes null as null).
-  if (first === "--paginate" && /^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(second)) {
-    const verdicts = (state.reviews ?? []).filter((review) => review.state !== "COMMENTED");
-    return ok(verdicts.map(({ login, state: verdict, commit }) => `${login} ${verdict} ${commit ?? "null"}\n`).join(""));
-  }
+  if (first === "--paginate") return paginated(state, second);
   const [, encoded] = /^repos\/[^/]+\/[^/]+\/collaborators\/([^/]+)\/permission$/.exec(first) ?? [];
   if (encoded === undefined) return undefined;
   const login = decodeURIComponent(encoded);
@@ -83,6 +76,17 @@ const api: Handler = (state, args) => {
   if (login === state.agent || (state.writers ?? []).includes(login)) return ok("write\n");
   return { code: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)\n", timedOut: false };
 };
+
+/** gh api --paginate <path> --jq ...: what each command's jq program prints. */
+function paginated(state: FakeState, path: string): RunResult | undefined {
+  if (path.endsWith("/reactions")) return ok((state.thumbsUp ?? []).map((login) => `${login}\n`).join(""));
+  if (path.startsWith("user/repos")) return ok((state.repos ?? []).map((name) => `${name}\n`).join(""));
+  if (path.endsWith("/collaborators?affiliation=all&permission=admin")) return ok(state.admins.map((login) => `${login}\n`).join(""));
+  if (!/^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(path)) return undefined;
+  // pr's program: every review but a comment, as "<login> <state> <commit>" (jq writes null as null).
+  const verdicts = (state.reviews ?? []).filter((review) => review.state !== "COMMENTED");
+  return ok(verdicts.map(({ login, state: verdict, commit }) => `${login} ${verdict} ${commit ?? "null"}\n`).join(""));
+}
 
 const pull: Handler = (state, [verb]) => {
   if (verb === "list") return ok(JSON.stringify(state.openPrs ?? []));

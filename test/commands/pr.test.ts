@@ -207,7 +207,7 @@ test("an update requests the person's review again unless their latest review, c
   repo.commit({ "src/a.ts": "export const a = 2;\n" });
   stamp(repo);
   const head = repo.git("rev-parse", "HEAD").trim();
-  const edit = async (reviews: FakeState["reviews"], admins = ["owner-a", "owner-b"]): Promise<string> => {
+  const edit = async (reviews: NonNullable<FakeState["reviews"]>, admins = ["owner-a", "owner-b"]): Promise<string> => {
     const github = fakeGitHub({ agent: "agent-bot", admins, openPrs: [OPEN_PR], reviews });
     assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
     return editOf(github);
@@ -226,7 +226,7 @@ test("an update requests the person's review again unless their latest review, c
   assert.equal(await edit([{ login: "agent-bot", state: "APPROVED", commit: head }]), requests, "the agent's review is not the person's");
   assert.equal(await edit([]), requests);
   // Without an admin no one could approve the update either: it refuses before pushing.
-  await assert.rejects(edit([], ["agent-bot"]), (error) => error instanceof CliError && /^no account other than the one gh is signed in as has admin rights/.test(error.message));
+  await assert.rejects(edit([], ["agent-bot"]), (error) => error instanceof CliError && error.message.startsWith("no account other than the one gh is signed in as has admin rights"));
 });
 
 test("never merges, never turns on auto-merge, never force-pushes", async (t) => {
