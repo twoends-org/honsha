@@ -296,6 +296,9 @@ test("the kit's repository comes from a GitHub marketplace or a local clone whos
   clone.git("remote", "add", "origin", "https://github.com/org/kit.git");
   assert.equal(repoOf({ source: "directory", path: clone.dir }), "org/kit");
   assert.equal(repoOf({ source: "directory", path: makeTempDir(t) }), undefined, "a folder that is no clone");
+  const inside = path.join(clone.dir, "marketplace");
+  mkdirSync(inside);
+  assert.equal(repoOf({ source: "directory", path: inside }), undefined, "a folder inside a clone is not the clone");
   assert.equal(repoOf({ source: "git", url: "https://gitlab.example.org/org/kit.git" }), undefined);
   assert.equal(repoOf({ source: "github", repo: "org/.." }), undefined);
   assert.equal(repoOf({ source: "git", url: "https://someone@github.com/org/kit.git" }), undefined, "a URL with a user part");

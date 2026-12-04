@@ -89,7 +89,8 @@ function originUrl(root: string): string | undefined {
  */
 export function kitRepo(claudeDir: string, plugin: InstalledPlugin): string | undefined {
   const source = marketplaceUrl(claudeDir, plugin.marketplace) ?? "";
-  const url = existsSync(source) ? (originUrl(source) ?? "") : source;
+  // Only a clone's root has its own `.git`: a folder inside another clone would answer with that clone's origin.
+  const url = existsSync(path.join(source, ".git")) ? (originUrl(source) ?? "") : source;
   return /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9-]+\/\w[\w.-]*?)(?:\.git)?\/?$/.exec(url)?.[1];
 }
 

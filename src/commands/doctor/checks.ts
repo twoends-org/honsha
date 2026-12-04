@@ -147,7 +147,7 @@ function disabled(claudeDir: string, id: string): boolean {
  * the secret's time is read, never its value, and no name is printed.
  */
 export async function checkNames(run: Runner, hostDir: string, repo: string | undefined): Promise<Check> {
-  if (repo === undefined) return check("fail", "names", "the kit's repository on GitHub is unknown: the plugin's marketplace names none");
+  if (repo === undefined) return check("fail", "names", "the kit's repository is unknown: its marketplace is neither on GitHub nor a clone whose origin is");
   const behind = await ciListBehind((args) => run("gh", args, { timeoutMs: 60_000 }), hostDir, repo);
   if (behind === undefined) return check("ok", "names", `HONSHA_NAMES in ${repo} holds this host's list`);
   return check("warn", "names", `HONSHA_NAMES in ${repo} may lack this host's list: ${behind}`, ["print it and store it again: README, The names check"]);
