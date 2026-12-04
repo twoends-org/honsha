@@ -155,9 +155,13 @@ function splitNames(root: string, files: readonly FileDiff[], names: readonly st
   });
 }
 
-/** The added lines that a name covers in `bytes` read in UTF-16, in either byte order, from the first byte and the second. */
+/**
+ * The added lines that a name covers in `bytes` read in UTF-16, in either byte order, from the first byte and from the
+ * second.
+ */
 function coveredLines(bytes: Buffer, added: readonly number[], names: readonly string[]): number[] {
-  // Line n starts after the (n - 1)th 0x0A byte and ends with the nth. `owner`: the added line each byte is in, else 0.
+  // Line n starts after the (n - 1)th 0x0A byte and ends with the nth. `owner`: the added line each byte is in, else
+  // 0.
   const starts = [0];
   for (let at = bytes.indexOf(10); at >= 0; at = bytes.indexOf(10, at + 1)) starts.push(at + 1);
   const owner = new Uint32Array(bytes.length);
