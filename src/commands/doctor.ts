@@ -1,22 +1,23 @@
 // `honsha doctor [--context]`: a short checklist of this host (design §4, §13, §16). Exit 1 when any line fails.
 //
 // Tools, and that the pinned lint runs here; the agent's sign-in, git's commit identity, the token's scopes and
-// expiry, the installed plugin against the kit's main, host setup's steps, and once a day (or with --context) a
-// headless session that must receive the context. The hub runs it at start and daily.
+// expiry, the installed plugin against the kit's main, host setup's steps, whether the kit's CI names list holds this
+// host's, and once a day (or with --context) a headless session that must receive the context. The hub runs it at
+// start and daily.
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
 import { errorMessage } from "../lib/errors.ts";
 import { run as runProgram } from "../lib/exec.ts";
-import { installedPlugin, type InstalledPlugin } from "../lib/kit.ts";
+import { installedPlugin, kitRepo, type InstalledPlugin } from "../lib/kit.ts";
 import { claudeDir, hostDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
 import { check, exitCode, formatCheck, guarded, type Check } from "./doctor/checklist.ts";
-import { checkBetterleaks, checkHostSetup, checkLint, checkNode, checkPlugin, checkSignIn, checkToken, checkTool } from "./doctor/checks.ts";
+import { checkBetterleaks, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, checkTool } from "./doctor/checks.ts";
 import { TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
 import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
-export const summary = "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version; daily, that the context arrives.";
+export const summary = "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, the CI names list; daily, that the context arrives.";
 
 export interface DoctorOptions {
   /** Run the headless context check even when it passed less than a day ago. */
@@ -72,6 +73,7 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
   }
   const settingsFile = path.join(options.claudeDir, "settings.json");
   add(await guarded("host setup", () => checkHostSetup(io.run, settingsFile, options.hostDir, plugin !== undefined)));
+  add(await guarded("names", () => checkNames(io.run, options.hostDir, plugin && kitRepo(options.claudeDir, plugin))));
   add(await guarded("context", () => checkContext(io, plugin, options.hostDir, options.forceContext)));
   add(TRAINING_NOTE);
   return exitCode(checks);

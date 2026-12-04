@@ -1,18 +1,31 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError } from "../../src/lib/errors.ts";
 import { runOk } from "../../src/lib/exec.ts";
 import type { GhRunner } from "../../src/lib/gh.ts";
-import { ciNames, hostNames, maskNames, nameSpans, parseNames, scanChange, withoutRepo } from "../../src/lib/names.ts";
+import { ciListBehind, ciNames, hostNames, maskNames, nameSpans, parseNames, recordPrinted, scanChange, withoutRepo } from "../../src/lib/names.ts";
 import { makeRepo, makeTempDir } from "../helpers/repo.ts";
 
-/** gh as the agent: these repositories are the ones it can reach. */
-function reposGh(repos: string[], calls: string[] = []): GhRunner {
+const REPOS_CALL = "api --paginate user/repos?per_page=100 --jq .[].full_name";
+const SECRET_CALL = "api repos/org/kit/environments/names/secrets/HONSHA_NAMES --jq .updated_at";
+
+/**
+ * gh as the agent Acme-Agent: these repositories are the ones it can reach; GitHub's clock says `now`, and the
+ * secret HONSHA_NAMES of org/kit was last stored at `stored`.
+ */
+function reposGh(repos: string[], calls: string[] = [], { now = "Fri, 04 Dec 2026 10:00:00 GMT", stored = "2026-12-04T09:00:00Z" } = {}): GhRunner {
+  const answers: Record<string, string> = {
+    [REPOS_CALL]: repos.map((repo) => `${repo}\n`).join(""),
+    "api user --jq .login": "Acme-Agent\n",
+    "api --include rate_limit --jq .rate.reset": `HTTP/2.0 200 OK\r\nDate: ${now}\r\n\r\n1796378400\n`,
+    [SECRET_CALL]: `${stored}\n`,
+  };
   return (args) => {
     calls.push(args.join(" "));
-    return Promise.resolve({ code: 0, stdout: repos.map((repo) => `${repo}\n`).join(""), stderr: "", timedOut: false });
+    const stdout = answers[args.join(" ")];
+    return Promise.resolve(stdout === undefined ? { code: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)\n", timedOut: false } : { code: 0, stdout, stderr: "", timedOut: false });
   };
 }
 
@@ -33,8 +46,44 @@ test("the host's list: names.txt plus the owner and name of every repository gh 
   const calls: string[] = [];
   const names = await hostNames(reposGh(["org/kit", "org/shop", "widgetco/portal"], calls), dir);
   assert.deepEqual(names, ["Pat Doe", "widgetco", "org", "kit", "portal"]);
-  assert.deepEqual(calls, ["api --paginate user/repos?per_page=100 --jq .[].full_name"]);
+  assert.deepEqual(calls, [REPOS_CALL, "api user --jq .login"]);
   assert.deepEqual(withoutRepo(names, "Org/Kit"), ["Pat Doe", "widgetco", "portal"]);
+});
+
+test("the host's list never holds the login gh runs as, the agent's: every commit it makes carries it", async (t) => {
+  const dir = makeTempDir(t);
+  writeFileSync(path.join(dir, "names.txt"), "Pat Doe\nacme-agent\n");
+  // The agent's own fork makes its login the owner of a repository it can reach.
+  assert.deepEqual(await hostNames(reposGh(["org/kit", "ACME-AGENT/kit-fork"]), dir), ["Pat Doe", "org", "kit", "kit-fork"]);
+});
+
+test("the CI list is reported behind until the host's list, as printed last, is stored after the print", async (t) => {
+  const dir = makeTempDir(t);
+  writeFileSync(path.join(dir, "names.txt"), "Pat Doe\n");
+  const changed = /this host's list changed since `honsha names --list` last printed it/;
+  const notStored = /the list was printed after HONSHA_NAMES was last stored/;
+  // Never printed on this host.
+  assert.match((await ciListBehind(reposGh(["org/kit"]), dir, "org/kit")) ?? "", changed);
+
+  const printed = await hostNames(reposGh(["org/kit"]), dir);
+  await recordPrinted(reposGh(["org/kit"], [], { now: "Fri, 04 Dec 2026 10:00:00 GMT" }), dir, printed);
+  const record = readFileSync(path.join(dir, "names-printed.json"), "utf8");
+  assert.doesNotMatch(record, /Pat|Doe|kit/i, "the record holds a fingerprint, no name");
+  // GitHub's times on both sides: stored before the print, at the print's second, after it.
+  assert.match((await ciListBehind(reposGh(["org/kit"], [], { stored: "2026-12-04T09:59:59Z" }), dir, "org/kit")) ?? "", notStored);
+  assert.equal(await ciListBehind(reposGh(["org/kit"], [], { stored: "2026-12-04T10:00:00Z" }), dir, "org/kit"), undefined);
+  const calls: string[] = [];
+  assert.equal(await ciListBehind(reposGh(["Org/Kit"], calls, { stored: "2026-12-05T08:00:00Z" }), dir, "org/kit"), undefined, "order and case do not count");
+  assert.deepEqual(calls, [REPOS_CALL, "api user --jq .login", SECRET_CALL]);
+  // No secret, or no readable time, is not a pass.
+  await assert.rejects(ciListBehind(reposGh(["org/kit"]), dir, "org/other"), /Not Found/);
+  assert.match((await ciListBehind(reposGh(["org/kit"], [], { stored: "null" }), dir, "org/kit")) ?? "", notStored);
+  await assert.rejects(recordPrinted(reposGh([], [], { now: "soon" }), dir, printed), /no readable Date header/);
+
+  // A repository the agent can now reach, or a name added to names.txt, changes the list.
+  assert.match((await ciListBehind(reposGh(["org/kit", "widgetco/portal"], [], { stored: "2026-12-05T08:00:00Z" }), dir, "org/kit")) ?? "", changed);
+  writeFileSync(path.join(dir, "names.txt"), "Pat Doe\nWidgetco\n");
+  assert.match((await ciListBehind(reposGh(["org/kit"], [], { stored: "2026-12-05T08:00:00Z" }), dir, "org/kit")) ?? "", changed);
 });
 
 test("in CI the list is HONSHA_NAMES, and an empty one fails closed", () => {

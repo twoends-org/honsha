@@ -119,8 +119,8 @@ export function readStamp(cwd: string, kind: StampKind): Stamp | undefined {
 /** A verify stamp's detail, or undefined when it has another shape. */
 export function verifyDetail(value: unknown): VerifyDetail | undefined {
   const steps = isRecord(value) ? value["steps"] : undefined;
-  if (!Array.isArray(steps) || !steps.every(isStep)) return undefined;
-  return { steps };
+  const step = { name: "string", ok: "boolean", summary: "string" } as const;
+  return Array.isArray(steps) && steps.every((each: unknown) => hasFields(each, step)) ? { steps } : undefined;
 }
 
 /** A review stamp's detail, or undefined when it has another shape. */
@@ -141,10 +141,6 @@ export function writeStamp(cwd: string, stamp: Stamp): void {
 export function stampIsCurrent(cwd: string, kind: StampKind): boolean {
   const stamp = readStamp(cwd, kind);
   return stamp !== undefined && stamp.ok && stamp.key === stampKey(cwd);
-}
-
-function isStep(value: unknown): value is VerifyDetail["steps"][number] {
-  return isRecord(value) && typeof value["name"] === "string" && typeof value["ok"] === "boolean" && typeof value["summary"] === "string";
 }
 
 function isApproval(value: unknown): value is Approval {

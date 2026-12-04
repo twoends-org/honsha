@@ -12,7 +12,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { isDeepStrictEqual } from "node:util";
 import { CliError, EXIT } from "../../lib/errors.ts";
-import { isRecord, isStringArray, readJsonFileIfExists } from "../../lib/json.ts";
+import { hasFields, isRecord, isStringArray, readJsonFileIfExists } from "../../lib/json.ts";
 import { parseExact } from "./deps.ts";
 import { parseJsonc, readTopLevelYaml } from "./settings.ts";
 import { failed, passed, type StepResult } from "./step.ts";
@@ -47,17 +47,9 @@ export function loadRuleset(kitRoot: string, stack: string): Ruleset | undefined
 }
 
 function isLintSpec(value: unknown): value is LintSpec {
-  return (
-    isRecord(value) &&
-    isStringArray(value["packages"]) &&
-    value["packages"].length > 0 &&
-    // Exact versions only: lint must give the same answer on every host and in CI.
-    value["packages"].every((spec) => parseExact(spec) !== undefined) &&
-    typeof value["bin"] === "string" &&
-    isStringArray(value["args"]) &&
-    typeof value["config"] === "string" &&
-    /^[\w.-]+$/.test(value["config"])
-  );
+  if (!hasFields(value, { bin: "string", config: "string" }) || !isStringArray(value["packages"]) || !isStringArray(value["args"])) return false;
+  // Exact versions only: lint must give the same answer on every host and in CI.
+  return value["packages"].length > 0 && value["packages"].every((spec) => parseExact(spec) !== undefined) && /^[\w.-]+$/.test(value.config);
 }
 
 function isRequirement(value: unknown): value is Requirement {

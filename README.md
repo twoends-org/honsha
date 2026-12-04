@@ -59,7 +59,8 @@ repository, do what needs your own login on this host before you run it: [the pr
 
 Then list the names that must never reach a public repository: yours, your clients', any name that no repository
 carries. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
-can reach join the list on their own; a line `!word` drops one of them that is a common word. Before it pushes to a
+can reach join the list on their own; a line `!word` drops one of them that is a common word. The agent's own login
+never joins it: every commit the agent makes carries it, so it would fail every change. Before it pushes to a
 public repository, `honsha pr` refuses without this file, and refuses a change, a branch name or a PR text that holds
 a name.
 
@@ -159,20 +160,29 @@ no branch's workflow can read it. It runs on `pull_request_target`, which GitHub
    **Restrict events**, allows the event `pull_request_target` alone. Runs that a policy blocks show in **Policy
    insights**, under the same page.
 4. After `host setup`, print the host's list through the shim, in a terminal of your own. gh then runs as the agent,
-   so this is the list that `honsha pr` uses on the host. Signed in as you, gh would add your own login, and an
-   organisation named after you would then match in every pull request body, whose first line names the work item.
+   so this is the list that `honsha pr` uses on the host: signed in as you, gh would read the repositories you can
+   reach instead.
 
 ```sh
 node <host folder>/bin/honsha.mjs names --list
 ```
 
 5. Store it as the environment's secret `HONSHA_NAMES` with your own login, which `host setup` has removed from this
-   host: on github.com, in **Settings** › **Environments** › `names`, **Add environment secret**; or from a terminal
+   host: on github.com, in **Settings** › **Environments** › `names`, **Add environment secret**, or from a terminal
    where `gh` is signed in as you, `gh secret set HONSHA_NAMES --env names --repo <org>/honsha`, which reads the
-   value from its input. Store it again whenever you add a name.
+   value from its input. Store the list as printed, and the last one printed.
 
 Without the secret the check fails. Its check run `names` comes from GitHub Actions on the pull request's head commit,
 as `verify / verify` does, so the ruleset requires it.
+
+The host's list changes whenever you edit `names.txt` and whenever the agent gains or loses a repository, such as a new
+client's. Print it and store it again then: until you do, the check misses the new names, or fails on one dropped.
+`honsha doctor` tells you, on its line `names`, without reading the secret's value, which no one can read: `names
+--list` keeps a fingerprint of the list it printed and GitHub's time of the print, in `names-printed.json` in the host
+folder, and doctor reports when the host's list no longer matches that print, or when the secret was last stored
+before it. Nothing reaches a run's log, which anyone can read on a public repository. Doctor cannot tell what you
+stored, so a list other than the last one printed goes unnoticed. It finds the kit's repository through the plugin's
+marketplace, on GitHub or in a local clone whose origin is there; with any other marketplace the line fails.
 
 An edit of a pull request's title alone or of its body alone starts a run, on the web or with `gh`; an edit that sends
 the unchanged title along with the body starts none, so `honsha pr` sends the title only when it changed. Pull requests

@@ -5,6 +5,7 @@ import { errorMessage } from "../../lib/errors.ts";
 import { programMessage, type RunResult, type Runner } from "../../lib/exec.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
+import { ciListBehind } from "../../lib/names.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { rulesChange, shimChange } from "../host.ts";
 import { shimFile } from "../host/shim.ts";
@@ -139,6 +140,17 @@ export async function checkPlugin(run: Runner, claudeDir: string, plugin: Instal
 function disabled(claudeDir: string, id: string): boolean {
   const settings = readJsonFileIfExists(path.join(claudeDir, "settings.json"));
   return isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][id] === false;
+}
+
+/**
+ * HONSHA_NAMES, the list of the kit's `names` workflow, against this host's list (lib/names.ts, ciListBehind): only
+ * the secret's time is read, never its value, and no name is printed.
+ */
+export async function checkNames(run: Runner, hostDir: string, repo: string | undefined): Promise<Check> {
+  if (repo === undefined) return check("fail", "names", "the kit's repository is unknown: its marketplace is neither on GitHub nor a clone whose origin is");
+  const behind = await ciListBehind((args) => run("gh", args, { timeoutMs: 60_000 }), hostDir, repo);
+  if (behind === undefined) return check("ok", "names", `HONSHA_NAMES in ${repo} holds this host's list`);
+  return check("warn", "names", `HONSHA_NAMES in ${repo} may lack this host's list: ${behind}`, ["print it and store it again: README, The names check"]);
 }
 
 /** host setup's steps are done, and the shim reaches the installed plugin's CLI. */

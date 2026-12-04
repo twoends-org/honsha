@@ -9,7 +9,7 @@
 // An area marked sensitive calls for the security reviewer (design §9).
 import { CliError } from "./errors.ts";
 import { matchAny } from "./glob.ts";
-import { isRecord, isStringArray, readJsonFile } from "./json.ts";
+import { hasFields, isRecord, isStringArray, readJsonFile } from "./json.ts";
 import { kitPath } from "./paths.ts";
 import { checkPatterns, type ProjectConfig } from "./project.ts";
 
@@ -48,21 +48,14 @@ export function parseAreaMap(value: unknown, source: string): AreaMap {
   const areas: Record<string, AreaDefinition> = {};
   for (const [name, definition] of Object.entries(value["areas"])) {
     if (!NAME.test(name)) problems.push(`invalid area name "${name}"`);
-    if (!isRecord(definition) || typeof definition["sensitive"] !== "boolean") {
-      problems.push(`area "${name}" needs "sensitive": true or false`);
-      continue;
-    }
-    const paths = checkPaths(definition["paths"], `area "${name}"`, problems);
-    areas[name] = { sensitive: definition["sensitive"], paths };
+    if (!hasFields(definition, { sensitive: "boolean" })) problems.push(`area "${name}" needs "sensitive": true or false`);
+    else areas[name] = { sensitive: definition.sensitive, paths: checkPaths(definition["paths"], `area "${name}"`, problems) };
   }
   const stacks: Record<string, { paths: string[] }> = {};
   for (const [name, definition] of Object.entries(value["stacks"])) {
     if (!NAME.test(name)) problems.push(`invalid stack name "${name}"`);
-    if (!isRecord(definition)) {
-      problems.push(`stack "${name}" must be an object`);
-      continue;
-    }
-    stacks[name] = { paths: checkPaths(definition["paths"], `stack "${name}"`, problems) };
+    if (isRecord(definition)) stacks[name] = { paths: checkPaths(definition["paths"], `stack "${name}"`, problems) };
+    else problems.push(`stack "${name}" must be an object`);
   }
   if (problems.length > 0) throw new CliError(`${source}:\n  - ${problems.join("\n  - ")}`);
   return { areas, stacks };
@@ -83,23 +76,17 @@ export function classify(files: readonly string[], map: AreaMap, project?: Proje
     for (const area of areaNames) {
       const patterns = [...(map.areas[area]?.paths ?? []), ...(project?.areas[area] ?? [])];
       if (matchAny(file, patterns)) {
-        push(areas, area, file);
+        areas.set(area, [...(areas.get(area) ?? []), file]);
         if (map.areas[area]?.sensitive) sensitive = true;
       }
     }
     for (const [stack, definition] of Object.entries(map.stacks)) {
       if (project && !project.stacks.includes(stack)) continue;
-      if (matchAny(file, definition.paths)) push(stacks, stack, file);
+      if (matchAny(file, definition.paths)) stacks.set(stack, [...(stacks.get(stack) ?? []), file]);
     }
     if (sensitive) sensitiveFiles.push(file);
   }
   return { areas, stacks, sensitiveFiles };
-}
-
-function push(map: Map<string, string[]>, key: string, file: string): void {
-  const list = map.get(key);
-  if (list) list.push(file);
-  else map.set(key, [file]);
 }
 
 function checkPaths(paths: unknown, where: string, problems: string[]): string[] {
