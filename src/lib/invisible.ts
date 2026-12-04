@@ -1,5 +1,6 @@
-// Invisible Unicode in outside text (standards/areas/input.md, "Text for models and agents"): a model reads it, a person
-// does not see it, so it can hide instructions inside an issue the person approved, or change how code reads.
+// Invisible Unicode in outside text (standards/areas/input.md, "Text for models and agents"): a model reads it,
+// a person does not see it, so it can hide instructions inside an issue the person approved, or change how code
+// reads.
 //
 // Invisible means Unicode's Default_Ignorable_Code_Point property, as this Node's own Unicode data holds it: the tag
 // characters, the zero-width ones (spaces, joiners, the byte-order mark), the bidi controls, the variation selectors,

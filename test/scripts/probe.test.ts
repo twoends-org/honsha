@@ -86,6 +86,29 @@ test("each step runs as the right identity, and the secret travels only on stand
   assert.ok(pushes.every((call) => call.who === "git"));
 });
 
+test("each write through gh api passes its method, its endpoint and one `-f key=value` per field, in order", async () => {
+  const github = fakeGitHub();
+  const writes: string[][] = [];
+  const gh: Io["gh"] = (who, args, input) => {
+    if (args.includes("--method")) writes.push([who, ...args]);
+    return github.io.gh(who, args, input);
+  };
+  await probe(OPTIONS, { ...github.io, gh });
+  const write = (who: Who, method: string, endpoint: string, ...fields: string[]): string[] =>
+    [who, "api", "--method", method, `repos/acme/probe/${endpoint}`, ...fields.flatMap((field) => ["-f", field])];
+  const body = "body=Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.";
+  assert.deepEqual(writes, [
+    [...write("person", "PUT", "environments/honsha-probe"), "--input", "-"],
+    write("person", "POST", "environments/honsha-probe/deployment-branch-policies", "name=main", "type=branch"),
+    write("agent", "POST", "pulls", "title=Honsha probe 1", "head=honsha-probe-1", "base=main", body),
+    write("agent", "POST", "statuses/aaa", "state=success", "context=verify / verify", "description=Posted by the agent account, not by GitHub Actions"),
+    write("person", "POST", "pulls/7/reviews", "event=APPROVE", "commit_id=aaa"),
+    write("agent", "PUT", "pulls/7/merge", "merge_method=squash", "sha=aaa"),
+    write("agent", "PUT", "pulls/7/merge", "merge_method=squash", "sha=bbb"),
+    write("agent", "POST", "pulls/7/requested_reviewers", "reviewers[]=acme-owner"),
+  ]);
+});
+
 test("the agent requests the person's review, never its own, after the dismissal and before the step on GitHub Mobile", async () => {
   const github = fakeGitHub();
   let toldAt = -1;

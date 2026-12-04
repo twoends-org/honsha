@@ -73,7 +73,11 @@ export function mergeBase(cwd: string, ref: string = baseRef(cwd)): string {
  * Files changed since `base`. By default the committed range base..HEAD; with `workingTree`, everything on
  * disk compared with base, untracked files included.
  */
-export function changedFiles(cwd: string, base: string = mergeBase(cwd), options: { workingTree?: boolean } = {}): ChangedFile[] {
+export function changedFiles(
+  cwd: string,
+  base: string = mergeBase(cwd),
+  options: { workingTree?: boolean } = {},
+): ChangedFile[] {
   const range = options.workingTree ? [base] : [base, "HEAD"];
   const files = parseNameStatus(git(cwd, ["diff", "--name-status", "-z", "-M", ...range]));
   if (options.workingTree) {
@@ -92,7 +96,9 @@ export function diffText(cwd: string, base: string = mergeBase(cwd)): string {
 /** The lines base..HEAD adds and deletes, renames detected; a binary file ("-") counts none. */
 export function changedLineCount(cwd: string, base: string = mergeBase(cwd)): number {
   // Each line's first two fields: the added and deleted counts, "-" for a binary file.
-  const counts = git(cwd, ["diff", "--numstat", "-M", base, "HEAD"]).split("\n").flatMap((line) => line.split("\t").slice(0, 2));
+  const counts = git(cwd, ["diff", "--numstat", "-M", base, "HEAD"])
+    .split("\n")
+    .flatMap((line) => line.split("\t").slice(0, 2));
   return counts.reduce((sum, count) => sum + (/^\d+$/.test(count) ? Number(count) : 0), 0);
 }
 
@@ -115,7 +121,7 @@ function parseNameStatus(output: string): ChangedFile[] {
   const tokens = output.split("\0");
   const files: ChangedFile[] = [];
   // The output ends with a NUL, so the last token is empty.
-  for (let i = 0; i < tokens.length - 1; ) {
+  for (let i = 0; i < tokens.length - 1;) {
     const status = tokens[i]?.charAt(0) ?? "";
     const pair = status === "R" || status === "C";
     const [first = "", second = ""] = tokens.slice(i + 1, i + (pair ? 3 : 2));

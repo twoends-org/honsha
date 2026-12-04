@@ -66,21 +66,39 @@ export function readNarrative(text: string): Narrative {
   }
   const list = found.get(FOLLOW_UPS) ?? "";
   const followUps: string[] = [];
-  for (const line of NONE.test(list) ? [] : list.split("\n").map((raw) => raw.trim()).filter((raw) => raw !== "")) {
+  for (const line of NONE.test(list)
+    ? []
+    : list
+        .split("\n")
+        .map((raw) => raw.trim())
+        .filter((raw) => raw !== "")) {
     const [, followUp] = FOLLOW_UP.exec(line) ?? [];
-    if (followUp === undefined) problems.push(`"## ${FOLLOW_UPS}" takes "None." or one "- [ ] <text>" line per follow-up, not: ${line}`);
+    if (followUp === undefined)
+      problems.push(`"## ${FOLLOW_UPS}" takes "None." or one "- [ ] <text>" line per follow-up, not: ${line}`);
     else followUps.push(followUp.trim());
   }
   if (problems.length > 0) {
-    throw new CliError(`the PR body file needs fixing:\n  - ${problems.join("\n  - ")}\nIts sections are ${NARRATIVE.map((name) => `"## ${name}"`).join(", ")}.`);
+    throw new CliError(
+      `the PR body file needs fixing:\n  - ${problems.join("\n  - ")}\nIts sections ` +
+        `are ${NARRATIVE.map((name) => `"## ${name}"`).join(", ")}.`,
+    );
   }
   const content = (name: string): string => found.get(name) ?? "";
-  return { whatChanged: content("What changed"), why: content("Why"), documentation: content("Documentation"), risks: content("Risks"), followUps };
+  return {
+    whatChanged: content("What changed"),
+    why: content("Why"),
+    documentation: content("Documentation"),
+    risks: content("Risks"),
+    followUps,
+  };
 }
 
 export function composeBody(parts: BodyParts): string {
   const followUps = [...new Set([...parts.narrative.followUps, ...parts.reviewFollowUps].map(oneLine))];
-  const head = [`Work item: [${parts.item.repo}#${parts.item.number}](${parts.item.url})`, ...(parts.closes ? [`Closes #${parts.item.number}`] : [])];
+  const head = [
+    `Work item: [${parts.item.repo}#${parts.item.number}](${parts.item.url})`,
+    ...(parts.closes ? [`Closes #${parts.item.number}`] : []),
+  ];
   const sections = [
     head.join("\n"),
     ...(parts.flags.length > 0 ? [section("Flags", bullets(parts.flags))] : []),
@@ -90,7 +108,10 @@ export function composeBody(parts: BodyParts): string {
     section("How it was verified", bullets(parts.verified)),
     section("Checklists applied", parts.checklists),
     section("Risks", parts.narrative.risks),
-    section("Open points for the person", parts.openPoints.length > 0 ? bullets(parts.openPoints.map(oneLine)) : "None."),
+    section(
+      "Open points for the person",
+      parts.openPoints.length > 0 ? bullets(parts.openPoints.map(oneLine)) : "None.",
+    ),
     ...(parts.notApplied.length > 0 ? [section(NOT_APPLIED, bullets(parts.notApplied.map(oneLine)))] : []),
     section(FOLLOW_UPS, followUps.length > 0 ? followUps.map((text) => `- [ ] ${text}`).join("\n") : "None."),
   ];

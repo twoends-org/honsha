@@ -21,7 +21,11 @@ export function run(): Promise<number> {
     rearm(input);
     const root = projectRoot(input.cwd);
     if (root === undefined) return undefined;
-    const text = buildContext({ core: readStandard("core").body, decisions: readDecisions(root), item: openItem(input.cwd) });
+    const text = buildContext({
+      core: readStandard("core").body,
+      decisions: readDecisions(root),
+      item: openItem(input.cwd),
+    });
     return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
   });
 }
@@ -30,7 +34,8 @@ export function run(): Promise<number> {
 function rearm({ cwd, source, sessionId }: HookInput): void {
   try {
     if (source === "startup") pruneSessions(markersRoot(cwd));
-    else if (sessionId !== undefined && (source === "compact" || source === "clear")) clearSession(markersRoot(cwd), sessionId);
+    else if (sessionId !== undefined && (source === "compact" || source === "clear"))
+      clearSession(markersRoot(cwd), sessionId);
   } catch (error) {
     warn("context", error);
   }

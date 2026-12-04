@@ -17,7 +17,8 @@ export function kitPath(...segments: string[]): string {
  * and, by default, the private names list.
  */
 export function hostDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
-  if (platform === "win32") return path.join(nonEmpty(env["LOCALAPPDATA"]) ?? path.join(os.homedir(), "AppData", "Local"), "honsha");
+  if (platform === "win32")
+    return path.join(nonEmpty(env["LOCALAPPDATA"]) ?? path.join(os.homedir(), "AppData", "Local"), "honsha");
   return path.join(nonEmpty(env["XDG_CONFIG_HOME"]) ?? path.join(os.homedir(), ".config"), "honsha");
 }
 
@@ -33,7 +34,11 @@ export function claudeDir(env: NodeJS.ProcessEnv = process.env): string {
 }
 
 /** Runs `body` in a new folder inside `parent` (the system's temporary folder), and removes the folder afterwards. */
-export async function withTempDir<T>(prefix: string, body: (dir: string) => Promise<T>, parent: string = os.tmpdir()): Promise<T> {
+export async function withTempDir<T>(
+  prefix: string,
+  body: (dir: string) => Promise<T>,
+  parent: string = os.tmpdir(),
+): Promise<T> {
   const dir = mkdtempSync(path.join(parent, prefix));
   try {
     return await body(dir);

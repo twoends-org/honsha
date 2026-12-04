@@ -18,10 +18,25 @@ import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
 import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
-import { readStamp, readWorkItem, reviewDetail, stampIsCurrent, writeStamp, type ReviewDetail, type WorkItem } from "../lib/state.ts";
+import {
+  readStamp,
+  readWorkItem,
+  reviewDetail,
+  stampIsCurrent,
+  writeStamp,
+  type ReviewDetail,
+  type WorkItem,
+} from "../lib/state.ts";
 import { runDependencyCruiser, type GraphRunner } from "./review/graph.ts";
 import { buildPack } from "./review/pack.ts";
-import { askReviewer, BLOCKING_KINDS, runClaude, type AgentName, type ClaudeRunner, type Verdict } from "./review/reviewer.ts";
+import {
+  askReviewer,
+  BLOCKING_KINDS,
+  runClaude,
+  type AgentName,
+  type ClaudeRunner,
+  type Verdict,
+} from "./review/reviewer.ts";
 
 export const summary = "Reviews the committed change with fresh-context reviewers and stamps the verdict.";
 
@@ -48,14 +63,25 @@ const USAGE = "usage: honsha review [--answers <file>]   (- reads standard input
 // standard input that does not end, is refused at once.
 const ANSWERS_BYTES = 64_000;
 const ANSWER =
-  "Fix the findings on this item's own change and commit; run `honsha verify`, then `honsha review --answers <file>` with one `<n>: fixed` or " +
-  "`<n>: <reason it is not applied>` line per finding fixed or not applied. Leave only a finding whose fix would leave the item or needs the person's decision.";
+  "Fix the findings on this item's own change and commit; run `honsha verify`, then " +
+  "`honsha review --answers <file>` with one `<n>: fixed` or " +
+  "`<n>: <reason it is not applied>` line per finding fixed or not applied. " +
+  "Leave only a finding whose fix would leave the item or needs the person's decision.";
 
 export async function run(args: string[]): Promise<number> {
   const file = parseCommandArgs({ args, options: { answers: { type: "string" } } }, USAGE).values.answers;
-  const io: ReviewIO = { claude: runClaude, gh: runGh, graph: runDependencyCruiser, write: (text) => process.stdout.write(text) };
-  const answers = file === undefined ? undefined : await buffer(createReadStream(file, { fd: file === "-" ? 0 : undefined, end: ANSWERS_BYTES }));
-  if (answers !== undefined && answers.length > ANSWERS_BYTES) throw new CliError(`--answers holds more than ${ANSWERS_BYTES} bytes: one short line per finding is enough`);
+  const io: ReviewIO = {
+    claude: runClaude,
+    gh: runGh,
+    graph: runDependencyCruiser,
+    write: (text) => process.stdout.write(text),
+  };
+  const answers =
+    file === undefined
+      ? undefined
+      : await buffer(createReadStream(file, { fd: file === "-" ? 0 : undefined, end: ANSWERS_BYTES }));
+  if (answers !== undefined && answers.length > ANSWERS_BYTES)
+    throw new CliError(`--answers holds more than ${ANSWERS_BYTES} bytes: one short line per finding is enough`);
   return review(process.cwd(), io, answers?.toString("utf8"));
 }
 
@@ -77,12 +103,21 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
       return EXIT.ok;
     }
     // Reviewing the same content again would spend a round for the same answer.
-    throw new CliError(`this content was reviewed and blocked: fix these points and commit first\n  - ${previous.detail.openPoints.join("\n  - ")}`);
+    throw new CliError(
+      `this content was reviewed and blocked: ` +
+        `fix these points and commit first\n  - ${previous.detail.openPoints.join("\n  - ")}`,
+    );
   }
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
   const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
-  if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds)) return carryOver(root, key, previous.detail, io);
-  return runRound(root, item, { key, base: fix?.last.head ?? base, rounds, fix, kept: previous?.detail.followUps ?? [] }, io);
+  if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds))
+    return carryOver(root, key, previous.detail, io);
+  return runRound(
+    root,
+    item,
+    { key, base: fix?.last.head ?? base, rounds, fix, kept: previous?.detail.followUps ?? [] },
+    io,
+  );
 }
 
 /** The last round of this work item, if any. */
@@ -93,15 +128,25 @@ function lastRound(root: string, ref: string): { key: string; ok: boolean; detai
 }
 
 /** Runs a full round, or the fix round when `fix` is given, and stamps its result. */
-async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, kept }: Round, io: ReviewIO): Promise<number> {
+async function runRound(
+  root: string,
+  item: WorkItem,
+  { key, base, rounds, fix, kept }: Round,
+  io: ReviewIO,
+): Promise<number> {
   const repo = originRepo(root);
   const repository = { name: repo, public: await isPublicRepo(io.gh, repo) };
-  const answered = fix ? fix.answered.map(([n, answer]) => `Finding ${n}: ${pointsOf(fix.last)[n - 1] ?? "?"}\nThe author's answer: ${said(answer)}`) : [];
+  const answered = fix
+    ? fix.answered.map(
+        ([n, answer]) => `Finding ${n}: ${pointsOf(fix.last)[n - 1] ?? "?"}\nThe author's answer: ${said(answer)}`,
+      )
+    : [];
   const pack = await buildPack(root, base, item, { repository, runGraph: io.graph, answered });
   const security = pack.sensitiveFiles.length > 0 || fix?.last.security === true;
   const reviewers: AgentName[] = security ? ["reviewer", "security-reviewer"] : ["reviewer"];
   const label = fix ? "the fix round" : `round ${rounds} of ${BUDGET.reviewRounds}`;
-  const hidden = pack.invisible === 0 ? "" : `; ${pack.invisible} invisible characters removed from the pack, which says so`;
+  const hidden =
+    pack.invisible === 0 ? "" : `; ${pack.invisible} invisible characters removed from the pack, which says so`;
   io.write(`honsha review: ${label}, ${reviewers.join(" and ")}, ${pack.entries.length} entries${hidden}\n`);
   const verdicts: Verdicts = [];
   // In sequence, not in parallel: two Claude Code sessions at once weigh on the host's memory.
@@ -110,7 +155,9 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, 
   const blast = pack.entries.length - answered.length;
   const { blocking, followUps } = decide(verdicts, pack.entries.slice(0, blast));
   // A kept follow-up that this round reports again in the same words is listed once, under the new number.
-  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: kept.filter((point) => !followUps.includes(point)), notApplied: [] };
+  const carried = fix
+    ? settle(fix, verdicts, blast)
+    : { openPoints: [], followUps: kept.filter((point) => !followUps.includes(point)), notApplied: [] };
   const final = fix !== undefined || rounds >= BUDGET.reviewRounds;
   const ok = blocking.length === 0 || final;
   const detail: ReviewDetail = {
@@ -135,17 +182,31 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, 
  * full round allowed.
  */
 function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text: string): Fix {
-  if (previous === undefined) throw new CliError("--answers answers the findings of a full round: run `honsha review` first");
+  if (previous === undefined)
+    throw new CliError("--answers answers the findings of a full round: run `honsha review` first");
   const last = previous.detail;
-  if (last.fixRound) throw new CliError("the fix round already ran, one per work item: `honsha review` without --answers carries later commits over");
-  if (!previous.ok) throw new CliError(`round ${last.rounds} blocked: fix its blocking points, commit, and run \`honsha review\` for round ${last.rounds + 1}`);
+  if (last.fixRound)
+    throw new CliError(
+      "the fix round already ran, one per work item: `honsha review` without --answers carries later commits over",
+    );
+  if (!previous.ok)
+    throw new CliError(
+      `round ${last.rounds} blocked: fix its blocking points, commit, ` +
+        `and run \`honsha review\` for round ${last.rounds + 1}`,
+    );
   const count = pointsOf(last).length;
   const answered = new Map<number, string>();
-  for (const line of text.split(/\r?\n/).map((raw) => raw.trim()).filter((raw) => raw !== "")) {
+  for (const line of text
+    .split(/\r?\n/)
+    .map((raw) => raw.trim())
+    .filter((raw) => raw !== "")) {
     const [, number, answer] = /^(\d+): *(\S.*)$/.exec(line) ?? [];
     const n = Number(number);
     if (answer === undefined || n < 1 || n > count || answered.has(n)) {
-      throw new CliError(`--answers takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to ${count}, each once, not: ${line.slice(0, 200)}`);
+      throw new CliError(
+        `--answers takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, ` +
+          `n from 1 to ${count}, each once, not: ${line.slice(0, 200)}`,
+      );
     }
     // "Fixed." is the same answer as "fixed"; any other text is a reason.
     answered.set(n, /^fixed\.?$/i.test(answer) ? "fixed" : answer);
@@ -163,13 +224,16 @@ function decide(verdicts: Verdicts, entries: string[]): { blocking: string[]; fo
     for (const finding of verdict.findings) {
       const where = finding.file === "" ? "" : ` ${finding.file}${finding.line > 0 ? `:${finding.line}` : ""}`;
       const blocks = finding.blocking && BLOCKING_KINDS.includes(finding.kind);
-      (blocks ? blocking : followUps).push(`${who}: [${finding.kind}]${where} ${finding.summary} Recommendation: ${finding.recommendation}`);
+      (blocks ? blocking : followUps).push(
+        `${who}: [${finding.kind}]${where} ${finding.summary} Recommendation: ${finding.recommendation}`,
+      );
       blocked ||= blocks;
     }
     // An entry that no longer holds comes with a blocking finding that explains it; alone, it blocks by itself.
     for (const answer of verdict.entries) {
       const entry = entries[answer.entry - 1];
-      if (!answer.holds && !blocked && entry !== undefined) blocking.push(`${who}: blast radius ${answer.entry} (${entry}) no longer holds: ${answer.why}`);
+      if (!answer.holds && !blocked && entry !== undefined)
+        blocking.push(`${who}: blast radius ${answer.entry} (${entry}) no longer holds: ${answer.why}`);
     }
   }
   return { blocking, followUps };
@@ -179,13 +243,19 @@ function decide(verdicts: Verdicts, entries: string[]): { blocking: string[]; fo
  * The fix round's answers replace the carried points: a finding fixed, or whose reason holds for every reviewer,
  * leaves them; one whose reason holds is listed as not applied. `before` is the number of blast-radius entries.
  */
-function settle({ last, answered }: Fix, verdicts: Verdicts, before: number): Pick<ReviewDetail, "openPoints" | "followUps" | "notApplied"> {
+function settle(
+  { last, answered }: Fix,
+  verdicts: Verdicts,
+  before: number,
+): Pick<ReviewDetail, "openPoints" | "followUps" | "notApplied"> {
   const notApplied: string[] = [];
   const carry = (point: string, n: number): string[] => {
     const i = answered.findIndex(([number]) => number === n);
     const answer = answered[i]?.[1];
     if (answer === undefined) return [point];
-    const refused = verdicts.flatMap(([who, verdict]) => verdict.entries.filter((e) => e.entry === before + i + 1 && !e.holds).map((e) => `${who}: ${e.why}`));
+    const refused = verdicts.flatMap(([who, verdict]) =>
+      verdict.entries.filter((e) => e.entry === before + i + 1 && !e.holds).map((e) => `${who}: ${e.why}`),
+    );
     if (refused.length > 0) return [`${point} The author's answer: ${said(answer)} Fix round: ${refused.join(" ")}`];
     if (answer !== "fixed") notApplied.push(`${point} Not applied: ${answer}`);
     return [];
@@ -203,7 +273,10 @@ function settle({ last, answered }: Fix, verdicts: Verdicts, before: number): Pi
 function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO): number {
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok: true, detail: last });
   const why = last.fixRound ? "the fix round ran" : `the limit of ${BUDGET.reviewRounds} full rounds was reached`;
-  const lines = [`honsha review: the commits after ${last.head.slice(0, 12)} are not reviewed: ${why}.`, ...findings(last)];
+  const lines = [
+    `honsha review: the commits after ${last.head.slice(0, 12)} are not reviewed: ${why}.`,
+    ...findings(last),
+  ];
   io.write([...lines, ...(last.fixRound ? [] : [ANSWER]), ""].join("\n"));
   return EXIT.ok;
 }
@@ -213,14 +286,19 @@ function report(verdicts: Verdicts, entries: string[], detail: ReviewDetail, fin
   const answers = verdicts.flatMap(([who, verdict]) =>
     verdict.entries
       .toSorted((a, b) => a.entry - b.entry)
-      .map((answer) => `${who} on ${answer.entry}. ${entries[answer.entry - 1] ?? "?"}\n    ${answer.holds ? "holds" : "DOES NOT HOLD"}: ${answer.why}`),
+      .map(
+        (answer) =>
+          `${who} on ${answer.entry}. ${entries[answer.entry - 1] ?? "?"}\n    ` +
+          `${answer.holds ? "holds" : "DOES NOT HOLD"}: ${answer.why}`,
+      ),
   );
   const count = detail.openPoints.length;
   const open = count === 0 ? "" : `; its ${count} blocking points go to the person in the PR`;
   const end = detail.fixRound
     ? `the fix round, the last one: stamped${open}.`
     : !final && count > 0
-      ? `block: fix the ${count} blocking points and the other findings on this item's own change, commit, run \`honsha verify\` and \`honsha review\` again.`
+      ? `block: fix the ${count} blocking points and the other findings on this item's own change, commit, ` +
+        `run \`honsha verify\` and \`honsha review\` again.`
       : `${final ? "the last full round" : "pass"}: stamped${open}.${pointsOf(detail).length > 0 ? ` ${ANSWER}` : ""}`;
   const lines = [...list("Entries", answers), ...findings(detail), ...list("Not applied", detail.notApplied)];
   return [...lines, `honsha review: ${end}`, ""].join("\n");
@@ -228,7 +306,10 @@ function report(verdicts: Verdicts, entries: string[], detail: ReviewDetail, fin
 
 /** The open points and follow-ups, numbered as the answers file names them. */
 function findings(detail: ReviewDetail): string[] {
-  return [...list("Blocking", detail.openPoints, 1), ...list("Follow-ups", detail.followUps, detail.openPoints.length + 1)];
+  return [
+    ...list("Blocking", detail.openPoints, 1),
+    ...list("Follow-ups", detail.followUps, detail.openPoints.length + 1),
+  ];
 }
 
 function pointsOf(detail: ReviewDetail): string[] {
@@ -241,5 +322,7 @@ function said(answer: string): string {
 
 /** A titled list, bulleted, or numbered from `from`. */
 function list(title: string, items: string[], from?: number): string[] {
-  return items.length === 0 ? [] : [`${title}:`, ...items.map((item, i) => `  ${from === undefined ? "-" : `${from + i}.`} ${item}`)];
+  return items.length === 0
+    ? []
+    : [`${title}:`, ...items.map((item, i) => `  ${from === undefined ? "-" : `${from + i}.`} ${item}`)];
 }

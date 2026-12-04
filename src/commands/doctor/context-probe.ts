@@ -15,12 +15,26 @@ import { check, quoted, type Check } from "./checklist.ts";
 import { DAY, type DoctorIo } from "./checks.ts";
 
 const PROMPT =
-  "Write down the exact Honsha context marker you received at session start (a string starting with honsha-context-), or NONE.";
+  "Write down the exact Honsha context marker you received at session start (a string starting with " +
+  "honsha-context-), or NONE.";
 // The prompt goes on standard input: `--tools` takes a list and would swallow a prompt after it. The default model,
 // not haiku: on 2026-12-02 haiku answered NONE while the hook's output held the marker.
-export const PROBE_ARGS = ["-p", "--output-format", "text", "--strict-mcp-config", "--no-session-persistence", "--tools", ""];
+export const PROBE_ARGS = [
+  "-p",
+  "--output-format",
+  "text",
+  "--strict-mcp-config",
+  "--no-session-persistence",
+  "--tools",
+  "",
+];
 
-export async function checkContext(io: DoctorIo, plugin: InstalledPlugin | undefined, hostDir: string, force: boolean): Promise<Check> {
+export async function checkContext(
+  io: DoctorIo,
+  plugin: InstalledPlugin | undefined,
+  hostDir: string,
+  force: boolean,
+): Promise<Check> {
   if (!plugin) return check("fail", "context", "not checked: the plugin is not installed");
   const stateFile = path.join(hostDir, "doctor.json");
   const last = lastArrival(stateFile);
@@ -28,11 +42,15 @@ export async function checkContext(io: DoctorIo, plugin: InstalledPlugin | undef
   if (!force && last !== undefined && now.getTime() - last.getTime() < DAY) {
     return check("ok", "context", `arrived ${last.toISOString()}; checked once a day (doctor --context checks now)`);
   }
-  const marker = contextMarker(parseStandard(readFileSync(path.join(plugin.installPath, "standards", "core.md"), "utf8")).body);
+  const marker = contextMarker(
+    parseStandard(readFileSync(path.join(plugin.installPath, "standards", "core.md"), "utf8")).body,
+  );
   const answer = await askHeadless(io);
   if (!answer.includes(marker)) {
     const said = quoted(answer.trim());
-    return check("fail", "context", "a headless session did not receive the context", [`expected ${marker}; it answered: ${said === "" ? "(nothing)" : said}`]);
+    return check("fail", "context", "a headless session did not receive the context", [
+      `expected ${marker}; it answered: ${said === "" ? "(nothing)" : said}`,
+    ]);
   }
   writeJsonFile(stateFile, { contextArrivedAt: now.toISOString() });
   return check("ok", "context", `a headless session received it (${marker})`);

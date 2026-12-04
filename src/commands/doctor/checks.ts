@@ -38,13 +38,20 @@ export function checkNode(version: string): Check {
 
 export async function checkTool(name: string, running: Promise<RunResult>): Promise<Check> {
   const result = await running;
-  return result.code === 0 ? check("ok", name, quoted(result.stdout.trim())) : check("fail", name, `${name} --version failed: ${quoted(programMessage(result))}`);
+  return result.code === 0
+    ? check("ok", name, quoted(result.stdout.trim()))
+    : check("fail", name, `${name} --version failed: ${quoted(programMessage(result))}`);
 }
 
 /** verify downloads Betterleaks itself, pinned per platform: a host without a pin cannot scan for secrets. */
 export function checkBetterleaks(platform: string, arch: string): Check {
-  if (BETTERLEAKS.assets[`${platform}-${arch}`]) return check("ok", "betterleaks", `${BETTERLEAKS.version} pinned for ${platform}-${arch}; verify downloads it`);
-  return check("fail", "betterleaks", `${BETTERLEAKS.version} is not pinned for ${platform}-${arch}: verify cannot scan for secrets here`);
+  if (BETTERLEAKS.assets[`${platform}-${arch}`])
+    return check("ok", "betterleaks", `${BETTERLEAKS.version} pinned for ${platform}-${arch}; verify downloads it`);
+  return check(
+    "fail",
+    "betterleaks",
+    `${BETTERLEAKS.version} is not pinned for ${platform}-${arch}: verify cannot scan for secrets here`,
+  );
 }
 
 /**
@@ -63,8 +70,20 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
     const refused = REFUSED.exec(result.stderr.slice(0, 65_536))?.[1];
     // A path too long to quote whole keeps its end, which names the program: a pnpm dlx path can be that long.
     const shown = refused !== undefined && refused.length > QUOTED ? `…${refused.slice(1 - QUOTED)}` : refused;
-    if (shown !== undefined) return check("fail", "lint", `the system refused to start ${quoted(path.win32.basename(shown))}, as application control such as Smart App Control does`, [quoted(shown), "Windows hosts run with Smart App Control off: README, Install"]);
-    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${result.timedOut ? "timed out" : `exit ${result.code}`})`, programMessage(result).split("\n").slice(-10));
+    if (shown !== undefined)
+      return check(
+        "fail",
+        "lint",
+        `the system refused to start ${quoted(path.win32.basename(shown))}, ` +
+          `as application control such as Smart App Control does`,
+        [quoted(shown), "Windows hosts run with Smart App Control off: README, Install"],
+      );
+    return check(
+      "fail",
+      "lint",
+      `the pinned lint did not report ${FINDING} (${result.timedOut ? "timed out" : `exit ${result.code}`})`,
+      programMessage(result).split("\n").slice(-10),
+    );
   });
 }
 
@@ -77,15 +96,29 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
 export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
   const accounts = await ghAccounts(run);
   const active = accounts.find((account) => account.active);
-  if (!active) return check("fail", "sign-in", "gh is not signed in to github.com", ["honsha host setup says what to run"]);
+  if (!active)
+    return check("fail", "sign-in", "gh is not signed in to github.com", ["honsha host setup says what to run"]);
   if (!active.ok) return check("fail", "sign-in", `gh's token for ${active.login} does not work`, ["gh auth status"]);
-  if (agent === undefined) return check("warn", "sign-in", `gh is signed in as ${active.login}; the agent is not known yet`, ["honsha host setup --agent <login>"]);
-  if (active.login !== agent) return check("fail", "sign-in", `gh is signed in as ${active.login}, not the agent ${agent}`, ["honsha host setup"]);
-  const problems = accounts.filter((account) => account.login !== agent).map((account) => `gh also holds ${account.login}: sign it out (§13)`);
-  if (active.tokenSource !== "keyring") problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
+  if (agent === undefined)
+    return check("warn", "sign-in", `gh is signed in as ${active.login}; the agent is not known yet`, [
+      "honsha host setup --agent <login>",
+    ]);
+  if (active.login !== agent)
+    return check("fail", "sign-in", `gh is signed in as ${active.login}, not the agent ${agent}`, [
+      "honsha host setup",
+    ]);
+  const problems = accounts
+    .filter((account) => account.login !== agent)
+    .map((account) => `gh also holds ${account.login}: sign it out (§13)`);
+  if (active.tokenSource !== "keyring")
+    problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
   if (!(await gitUsesGh(run))) problems.push("git does not use gh's sign-in: honsha host setup");
   const identity = await gitIdentity(run, agent).catch(quoted);
-  if (typeof identity === "string") return check("fail", "sign-in", `gh is signed in as ${agent}, but the agent's identity cannot be confirmed`, [...problems, identity]);
+  if (typeof identity === "string")
+    return check("fail", "sign-in", `gh is signed in as ${agent}, but the agent's identity cannot be confirmed`, [
+      ...problems,
+      identity,
+    ]);
   if (identity.differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
   if (problems.length === 0) return check("ok", "sign-in", `gh and git signed in as ${agent}`);
   return check("warn", "sign-in", `gh is signed in as ${agent}`, problems);
@@ -99,27 +132,45 @@ export async function checkToken(run: Runner, now: Date): Promise<Check> {
   const result = await run("gh", ["api", "--include", "user"], { timeoutMs: 60_000 });
   const headers = result.stdout.split(/\r?\n\r?\n/)[0] ?? "";
   if (result.code !== 0) return check("fail", "token", "gh api user failed: the token does not work");
-  const scopes = (/^x-oauth-scopes:(.*)$/im.exec(headers)?.[1] ?? "").split(",").map((scope) => scope.trim()).filter((scope) => scope !== "");
+  const scopes = (/^x-oauth-scopes:(.*)$/im.exec(headers)?.[1] ?? "")
+    .split(",")
+    .map((scope) => scope.trim())
+    .filter((scope) => scope !== "");
   // A scope is printed: anything but a scope's name is refused, so that no control character reaches the terminal.
-  if (scopes.some((scope) => !/^[a-z0-9_:]+$/.test(scope))) return check("fail", "token", "cannot read the scopes GitHub reports");
+  if (scopes.some((scope) => !/^[a-z0-9_:]+$/.test(scope)))
+    return check("fail", "token", "cannot read the scopes GitHub reports");
   const missing = TOKEN_SCOPES.filter((scope) => !scopes.includes(scope));
   const extra = scopes.filter((scope) => !TOKEN_SCOPES.includes(scope));
   const expiry = checkExpiry(headers, now);
   const status = missing.length > 0 ? "fail" : extra.length > 0 && expiry.status === "ok" ? "warn" : expiry.status;
-  const problems = [...missing.map((scope) => `missing the scope ${scope} (§14)`), ...extra.map((scope) => `the scope ${scope} is not one of §14's`)];
-  return check(status, "token", `${expiry.summary}; scopes ${scopes.length > 0 ? scopes.join(", ") : "none"}`, problems);
+  const problems = [
+    ...missing.map((scope) => `missing the scope ${scope} (§14)`),
+    ...extra.map((scope) => `the scope ${scope} is not one of §14's`),
+  ];
+  return check(
+    status,
+    "token",
+    `${expiry.summary}; scopes ${scopes.length > 0 ? scopes.join(", ") : "none"}`,
+    problems,
+  );
 }
 
 function checkExpiry(headers: string, now: Date): Check {
   const header = /^github-authentication-token-expiration:[ \t]*(.+)$/im.exec(headers)?.[1];
-  if (header === undefined) return check("warn", "token", "GitHub reports no expiry: the agent's token is a classic token that expires within a year");
+  if (header === undefined)
+    return check(
+      "warn",
+      "token",
+      "GitHub reports no expiry: the agent's token is a classic token that expires within a year",
+    );
   const expires = parseExpiry(header);
   // The header's value is not printed: it may carry control characters and has no length cap.
   if (Number.isNaN(expires.getTime())) return check("warn", "token", "cannot read the expiry GitHub reports");
   const days = Math.floor((expires.getTime() - now.getTime()) / DAY);
   const date = expires.toISOString().slice(0, 10);
   if (days < 0) return check("fail", "token", `expired on ${date}`);
-  if (days <= TOKEN_WARN_DAYS) return check("warn", "token", `expires on ${date}, in ${days} days: make a new one and sign gh in again`);
+  if (days <= TOKEN_WARN_DAYS)
+    return check("warn", "token", `expires on ${date}, in ${days} days: make a new one and sign gh in again`);
   return check("ok", "token", `expires on ${date}, in ${days} days`);
 }
 
@@ -134,13 +185,24 @@ export function parseExpiry(text: string): Date {
 
 /** The installed plugin (lib/kit.ts) against the kit's main; Claude Code's user settings say whether it is disabled. */
 export async function checkPlugin(run: Runner, claudeDir: string, plugin: InstalledPlugin | undefined): Promise<Check> {
-  if (!plugin) return check("fail", "plugin", "honsha is not installed at user scope", ["claude plugin marketplace add <org>/honsha", "claude plugin install honsha@honsha --scope user"]);
+  if (!plugin)
+    return check("fail", "plugin", "honsha is not installed at user scope", [
+      "claude plugin marketplace add <org>/honsha",
+      "claude plugin install honsha@honsha --scope user",
+    ]);
   const settings = readJsonFileIfExists(path.join(claudeDir, "settings.json"));
-  if (isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][plugin.id] === false) return check("fail", "plugin", `${plugin.id} is disabled`, [`claude plugin enable ${plugin.id}`]);
+  if (isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][plugin.id] === false)
+    return check("fail", "plugin", `${plugin.id} is disabled`, [`claude plugin enable ${plugin.id}`]);
   const comparison = await compareWithMain({ kind: "plugin", plugin }, claudeDir, run);
   if (comparison.status === "unknown") return check("warn", "plugin", comparison.summary, comparison.details);
-  if (comparison.status === "current") return check("ok", "plugin", `${plugin.id} at ${plugin.version}, the kit's main`);
-  return check("warn", "plugin", `${plugin.id} at ${plugin.version} is behind the kit's main ${comparison.main.slice(0, 12)}`, [comparison.update]);
+  if (comparison.status === "current")
+    return check("ok", "plugin", `${plugin.id} at ${plugin.version}, the kit's main`);
+  return check(
+    "warn",
+    "plugin",
+    `${plugin.id} at ${plugin.version} is behind the kit's main ${comparison.main.slice(0, 12)}`,
+    [comparison.update],
+  );
 }
 
 /**
@@ -148,24 +210,40 @@ export async function checkPlugin(run: Runner, claudeDir: string, plugin: Instal
  * the secret's time is read, never its value, and no name is printed.
  */
 export async function checkNames(run: Runner, hostDir: string, repo: string | undefined): Promise<Check> {
-  if (repo === undefined) return check("fail", "names", "the kit's repository is unknown: its marketplace is neither on GitHub nor a clone whose origin is");
+  if (repo === undefined)
+    return check(
+      "fail",
+      "names",
+      "the kit's repository is unknown: its marketplace is neither on GitHub nor a clone whose origin is",
+    );
   const behind = await ciListBehind((args) => run("gh", args, { timeoutMs: 60_000 }), hostDir, repo);
   if (behind === undefined) return check("ok", "names", `HONSHA_NAMES in ${repo} holds this host's list`);
-  return check("warn", "names", `HONSHA_NAMES in ${repo} may lack this host's list: ${behind}`, ["print it and store it again: README, The names check"]);
+  return check("warn", "names", `HONSHA_NAMES in ${repo} may lack this host's list: ${behind}`, [
+    "print it and store it again: README, The names check",
+  ]);
 }
 
 /** host setup's steps are done, and the shim reaches the installed plugin's CLI. */
-export async function checkHostSetup(run: Runner, settingsFile: string, hostDir: string, pluginInstalled: boolean): Promise<Check> {
-  const pending = [rulesChange(settingsFile), shimChange(hostDir)].flatMap((change) => (change ? [(change.says[0] ?? "").replace(/:$/, "")] : []));
+export async function checkHostSetup(
+  run: Runner,
+  settingsFile: string,
+  hostDir: string,
+  pluginInstalled: boolean,
+): Promise<Check> {
+  const pending = [rulesChange(settingsFile), shimChange(hostDir)].flatMap((change) =>
+    change ? [(change.says[0] ?? "").replace(/:$/, "")] : [],
+  );
   if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
   if (!pluginInstalled) return check("ok", "host setup", "rules and shim in place");
   const shim = await run(process.execPath, [shimFile(hostDir), "help"], { timeoutMs: 60_000 });
-  if (shim.code !== 0) return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [quoted(programMessage(shim))]);
+  if (shim.code !== 0)
+    return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [quoted(programMessage(shim))]);
   return check("ok", "host setup", "rules in place; the timers' shim runs the plugin's CLI");
 }
 
 export const TRAINING_NOTE: Check = check(
   "note",
   "training",
-  "the Claude Code CLI does not expose the model-training choice: check that it is off at https://claude.ai/settings/data-privacy-controls",
+  "the Claude Code CLI does not expose the model-training choice: " +
+    "check that it is off at https://claude.ai/settings/data-privacy-controls",
 );

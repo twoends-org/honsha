@@ -1,5 +1,5 @@
 // kit-check's checks of the kit's own files: size budgets (design §2 principle 8, §8), each standard's sources,
-// the size of the code (src/ and scripts/), and the hooks' wiring to the CLI (§4).
+// the size of the code (src/ and scripts/) and the width of its lines, and the hooks' wiring to the CLI (§4).
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../../lib/budgets.ts";
@@ -42,7 +42,8 @@ export function checkStandards(root: string, files: readonly string[]): Check[] 
       unsourced.push(`${file}: ${errorMessage(error)}`);
       continue;
     }
-    if (!standard.sources.some((source) => /^https?:\/\/\S+$/.test(source))) unsourced.push(`${file}: needs a last "## Sources" section with at least one URL`);
+    if (!standard.sources.some((source) => /^https?:\/\/\S+$/.test(source)))
+      unsourced.push(`${file}: needs a last "## Sources" section with at least one URL`);
     const limit = LIMITS.find(([pattern]) => pattern.test(file))?.[1];
     if (limit === undefined) continue;
     measured += 1;
@@ -50,8 +51,12 @@ export function checkStandards(root: string, files: readonly string[]): Check[] 
   }
   if (!files.includes("standards/core.md")) over.push("standards/core.md is missing");
   return [
-    over.length > 0 ? check("fail", "budgets", "standards over their size budget", over) : check("ok", "budgets", `${measured} standards within their size budgets`),
-    unsourced.length > 0 ? check("fail", "sources", "standards without sources", unsourced) : check("ok", "sources", "every standards file lists its sources"),
+    over.length > 0
+      ? check("fail", "budgets", "standards over their size budget", over)
+      : check("ok", "budgets", `${measured} standards within their size budgets`),
+    unsourced.length > 0
+      ? check("fail", "sources", "standards without sources", unsourced)
+      : check("ok", "sources", "every standards file lists its sources"),
   ];
 }
 
@@ -60,17 +65,40 @@ export function countCodeLines(text: string): number {
   return text.split("\n").filter((line) => !/^\s*$/.test(line) && !/^\s*(\/\/|\/\*|\*)/.test(line)).length;
 }
 
-export function checkCodeLines(root: string, files: readonly string[]): Check {
-  const sources = files.filter((file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"));
-  const total = sources.reduce((sum, file) => sum + countCodeLines(readFileSync(path.join(root, file), "utf8")), 0);
-  const summary = `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ (blank and comment lines not counted)`;
-  return check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary);
+/**
+ * Two lines: the code's size against its budget, and the width of each of its lines. The budget counts lines, so a
+ * line over the width, made by joining lines, would make room without simplifying anything (design §20).
+ */
+export function checkCode(root: string, files: readonly string[]): Check[] {
+  const sources = files.filter(
+    (file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"),
+  );
+  const texts = sources.map((file) => ({ file, text: readFileSync(path.join(root, file), "utf8") }));
+  const total = texts.reduce((sum, { text }) => sum + countCodeLines(text), 0);
+  const summary =
+    `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ ` +
+    `(blank and comment lines not counted)`;
+  // A CRLF ending's \r is not part of the line. Characters are UTF-16 units, so an emoji counts as two.
+  const wide = texts.flatMap(({ file, text }) =>
+    text
+      .split(/\r?\n/)
+      .flatMap((line, at) =>
+        line.length > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${line.length} characters`] : [],
+      ),
+  );
+  return [
+    check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary),
+    wide.length > 0
+      ? check("fail", "line width", `lines over ${BUDGET.kitLineChars} characters in src/ and scripts/`, wide)
+      : check("ok", "line width", `every line of src/ and scripts/ within ${BUDGET.kitLineChars} characters`),
+  ];
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */
 export function checkHooks(root: string, files: readonly string[]): Check {
   const value = readJsonFileIfExists(path.join(root, "hooks", "hooks.json"));
-  if (!isRecord(value) || !isRecord(value["hooks"])) return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
+  if (!isRecord(value) || !isRecord(value["hooks"]))
+    return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
   const hooks = cliHooks(value["hooks"]);
   const problems = hooks
     .filter((hook) => !files.includes(`src/commands/${hook.command}.ts`))
@@ -95,9 +123,13 @@ function cliHooks(events: Record<string, unknown>): { event: string; matcher: un
     records(groups).flatMap((group) =>
       records(group["hooks"]).flatMap((handler) => {
         const args: unknown[] = Array.isArray(handler["args"]) ? handler["args"] : [];
-        const words = [handler["command"], ...args].flatMap((word) => (typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : []));
+        const words = [handler["command"], ...args].flatMap((word) =>
+          typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : [],
+        );
         const at = words.findIndex((word) => word.endsWith("src/cli.ts"));
-        return handler["type"] === "command" && at !== -1 ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }] : [];
+        return handler["type"] === "command" && at !== -1
+          ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }]
+          : [];
       }),
     ),
   );
