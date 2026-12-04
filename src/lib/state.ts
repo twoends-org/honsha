@@ -89,7 +89,7 @@ export interface ReviewDetail {
   /** Findings the author did not apply, each with the reason the fix round upheld. */
   notApplied: string[];
   /**
-   * Findings the session fixed after the fix round, each with the commit that holds the fix: no reviewer saw it, so
+   * Findings the session fixed after the fix round, each with the commits that hold the fix: no reviewer saw it, so
    * they go to the person among the open points, not to the follow-ups.
    */
   lateFixes: string[];

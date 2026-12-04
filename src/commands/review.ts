@@ -14,7 +14,7 @@
 //
 // After the fix round, `--answers` takes only `<n>: fixed` lines, numbered as the last report lists the findings, once
 // the fixes are committed: no reviewer runs, and each finding leaves the follow-ups for the open points, with the
-// commit that holds the fix, as not reviewed. One not fixed stays a follow-up: no reviewer is left to judge a reason.
+// commits that hold the fix, as not reviewed. One not fixed stays a follow-up: no reviewer is left to judge a reason.
 import { createReadStream } from "node:fs";
 import { buffer } from "node:stream/consumers";
 import { BUDGET } from "../lib/budgets.ts";
@@ -275,11 +275,13 @@ function settle(
 
 /**
  * After the fix round no reviewer runs: each finding the session fixed since leaves the open points and follow-ups,
- * and goes to the person with `head`, the commit that holds the fix, as not reviewed.
+ * and goes to the person as not reviewed, with the commits that hold the fix: those after the fix round's, up to
+ * `head`, where the session records it. Which of them made the fix is the session's claim, which no script checks.
  */
 function lateFixes({ last, answered }: Fix, head: string): ReviewDetail {
   if (head === last.head) throw new CliError("no commit since the fix round: commit the fixes first");
-  const fixed = answered.map(([n]) => `Fixed in ${head.slice(0, 12)}, not reviewed: ${pointsOf(last)[n - 1] ?? "?"}`);
+  const range = `${last.head.slice(0, 12)}..${head.slice(0, 12)}`;
+  const fixed = answered.map(([n]) => `Fixed in ${range}, not reviewed: ${pointsOf(last)[n - 1] ?? "?"}`);
   return { ...last, ...settle({ last, answered }, [], 0), lateFixes: [...last.lateFixes, ...fixed] };
 }
 
@@ -296,7 +298,7 @@ function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO):
     ...findings(last),
     ...list("Fixed after the fix round", last.lateFixes),
   ];
-  io.write([...lines, last.fixRound ? FIXED : ANSWER, ""].join("\n"));
+  io.write([...lines, ...(pointsOf(last).length > 0 ? [last.fixRound ? FIXED : ANSWER] : []), ""].join("\n"));
   return EXIT.ok;
 }
 

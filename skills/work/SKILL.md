@@ -45,7 +45,8 @@ only when its fix would leave the item or needs the person's decision. Commit an
   `<n>: <reason it is not applied>` line per finding by its number in the report, and run
   `honsha review --answers <file>`: the one fix round. After it, the open points go to the person in the pull request.
   Fix its findings too; for those you fixed, commit, run `honsha verify` and `honsha review --answers <file>` with one
-  `<n>: fixed` line each: `pr` lists them with the commit, not reviewed. One you leave stays a follow-up.
+  `<n>: fixed` line each: `pr` lists them with the commits that hold the fix, not reviewed. One you leave stays a
+  follow-up.
 
 ## 5. Pull request
 

@@ -268,9 +268,10 @@ test("a finding fixed after the fix round leaves the follow-ups for the person, 
   assert.deepEqual([detail(repo).openPoints, detail(repo).followUps], [[bug], [other]], "numbered 1 and 2");
   const notApplied = detail(repo).notApplied;
   assert.equal(notApplied.length, 1);
+  const range = `${detail(repo).head.slice(0, 12)}..`;
 
   change(repo, { "src/c.ts": "export const c = 4;\n" });
-  const first = repo.git("rev-parse", "HEAD").trim().slice(0, 12);
+  const first = range + repo.git("rev-parse", "HEAD").trim().slice(0, 12);
   assert.equal(await review(repo.dir, fix.deps, "2: fixed\n"), EXIT.ok);
   assert.equal(fix.calls.length, 1, "no reviewer runs");
   assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
@@ -279,14 +280,19 @@ test("a finding fixed after the fix round leaves the follow-ups for the person, 
   assert.deepEqual(after.followUps, [], "a finding recorded as fixed is no follow-up");
   assert.deepEqual(after.notApplied, notApplied);
   assert.deepEqual(after.lateFixes, [`Fixed in ${first}, not reviewed: ${other}`]);
-  assert.match(fix.output.at(-1) ?? "", /Blocking:\n {2}1\. reviewer: \[bug\][^\n]*\nFixed after the fix round:\n {2}- Fixed in [0-9a-f]{12}, not reviewed: reviewer: \[other\]/);
+  assert.match(fix.output.at(-1) ?? "", /Blocking:\n {2}1\. reviewer: \[bug\][^\n]*\nFixed after the fix round:\n {2}- Fixed in [0-9a-f]{12}\.\.[0-9a-f]{12}, not reviewed: reviewer: \[other\]/);
   assert.match(fix.output.at(-1) ?? "", RECORD);
 
-  change(repo, { "src/c.ts": "export const c = 5;\n" });
-  const second = repo.git("rev-parse", "HEAD").trim().slice(0, 12);
-  assert.equal(await review(repo.dir, fix.deps, "1: fixed\n"), EXIT.ok, "what is left is numbered again");
+  // What is left is numbered again; one commit can hold several fixes, recorded one at a time.
+  assert.equal(await review(repo.dir, fix.deps, "1: fixed\n"), EXIT.ok);
   assert.deepEqual(detail(repo).openPoints, []);
-  assert.deepEqual(detail(repo).lateFixes, [`Fixed in ${first}, not reviewed: ${other}`, `Fixed in ${second}, not reviewed: ${bug}`]);
+  assert.deepEqual(detail(repo).lateFixes, [`Fixed in ${first}, not reviewed: ${other}`, `Fixed in ${first}, not reviewed: ${bug}`]);
+  assert.doesNotMatch(fix.output.at(-1) ?? "", /Record a finding/, "nothing is left to record");
+  const recorded = detail(repo);
+
+  change(repo, { "src/c.ts": "export const c = 5;\n" });
+  assert.equal(await review(repo.dir, fix.deps), EXIT.ok);
+  assert.deepEqual(detail(repo), recorded, "later commits carry the record over");
   assert.equal(fix.calls.length, 1);
 });
 

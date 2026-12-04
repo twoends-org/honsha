@@ -131,7 +131,7 @@ test("lists the findings not applied with their reasons, apart from the follow-u
   repo.commit({ "src/a.ts": "export const a = 2;\n" });
   const head = repo.git("rev-parse", "HEAD").trim().slice(0, 12);
   const notApplied = ["reviewer: [other] src/a.ts:1 Pass the flag on. Recommendation: add it. Not applied: the issue\nkeeps it local."];
-  const lateFixes = [`Fixed in ${head}, not reviewed: reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.`];
+  const lateFixes = [`Fixed in ${reviewed.slice(0, 12)}..${head}, not reviewed: reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.`];
   stamp(repo, { rounds: 2, fixRound: true, head: reviewed, notApplied, lateFixes });
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
@@ -139,7 +139,7 @@ test("lists the findings not applied with their reasons, apart from the follow-u
   const body = bodyOf(github);
   assert.match(body, /- review: 2 full rounds and the fix round, reviewer\./);
   const range = `${reviewed.slice(0, 12)}\\.\\.${head}`;
-  assert.match(body, new RegExp(`## Open points for the person\n\n- The commits ${range} were not reviewed: the fix round was the last\\.\n- Fixed in ${head}, not reviewed: reviewer: \\[checklist\\] src/a\\.ts:1 Name the flag\\. Recommendation: rename it\\.\n\n## Findings not applied\n\n`));
+  assert.match(body, new RegExp(`## Open points for the person\n\n- The commits ${range} were not reviewed: the fix round was the last\\.\n- Fixed in ${range}, not reviewed: reviewer: \\[checklist\\] src/a\\.ts:1 Name the flag\\. Recommendation: rename it\\.\n\n## Findings not applied\n\n`));
   assert.match(body, /## Findings not applied\n\n- reviewer: \[other\] src\/a\.ts:1 Pass the flag on\. Recommendation: add it\. Not applied: the issue keeps it local\.\n\n## Follow-ups\n\n- \[ \] Document the flag in the README\.\n$/);
 });
 
