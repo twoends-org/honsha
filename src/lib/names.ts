@@ -147,7 +147,7 @@ function splitNames(root: string, files: readonly FileDiff[], names: readonly st
   const cat = (format: string, ids: readonly string[]): string => runOk("git", ["--no-replace-objects", "cat-file", format], { cwd: root, input: ids.map((id) => `${id}\n`).join(""), timeoutMs: 300_000, encoding: "latin1" });
   const kinds = cat("--batch-check=%(objecttype) %(objectsize)", files.map(({ blob }) => blob)).split("\n");
   const blobs = files.flatMap((file, index) => {
-    const [type, size] = (kinds[index] ?? "").split(" ");
+    const [type, size = "0"] = (kinds[index] ?? "").split(" ");
     if (type === "blob" && Number(size) > MAX_BUFFER / 2) throw new CliError(`${file.place} is ${size} bytes, more than the names scan reads whole (${MAX_BUFFER / 2})`);
     return type === "blob" ? [{ ...file, size: Number(size) }] : [];
   });
