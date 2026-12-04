@@ -124,14 +124,15 @@ test("what git would hide is read: a file .gitattributes marks as binary, an aut
   assert.equal(scan.commits, 3);
 });
 
-test("a commit is read as stored, not as a replace ref shows it; its other headers too, but not its signature", (t) => {
+test("a commit is read as stored, not as a replace ref shows it; its headers too, but not a signature's Base64", (t) => {
   const repo = makeRepo(t);
   const base = repo.git("rev-parse", "HEAD").trim();
   repo.commit({ "docs/a.md": "For Acme.\n" }, "Notes");
   const stored = short(repo);
   const clean = repo.git("commit-tree", `${base}^{tree}`, "-p", base, "-m", "Notes").trim();
   repo.git("replace", "HEAD", clean);
-  // A signed commit whose Base64 holds "xAcmeQ" by chance, and a merged tag whose tagger is named.
+  // Signatures whose Base64 holds "xAcmeQ" by chance are skipped. Read: a merged tag's tagger and message, an armor's
+  // Comment line, and a header named like a signature that is not one.
   const signed = [
     `tree ${repo.git("rev-parse", "HEAD^{tree}").trim()}`,
     `parent ${repo.git("rev-parse", "HEAD").trim()}`,
@@ -142,10 +143,24 @@ test("a commit is read as stored, not as a replace ref shows it; its other heade
     " tag v1",
     " tagger Pat Acme <pat@example.org> 1700000000 +0000",
     " ",
-    " Release",
-    "gpgsig -----BEGIN SSH SIGNATURE-----",
+    " Acme",
+    " -----BEGIN PGP SIGNATURE-----",
+    " ",
+    " iQEzBAABCAAdFiEExAcmeQ",
+    " =AcmeQ",
+    " -----END PGP SIGNATURE-----",
+    "gpgsig -----BEGIN PGP SIGNATURE-----",
+    " Comment: signed for Acme",
+    " ",
+    " wsBcBAABCAAQBQJxAcmeQ",
+    " =AcmeQ",
+    " -----END PGP SIGNATURE-----",
+    "gpgsig-sha256 -----BEGIN SSH SIGNATURE-----",
     " U1NIU0lHxAcmeQAAAA",
     " -----END SSH SIGNATURE-----",
+    "gpgsigx -----BEGIN PGP SIGNATURE-----",
+    " Acme",
+    " -----END PGP SIGNATURE-----",
     "",
     "Signed",
     "",
@@ -154,5 +169,56 @@ test("a commit is read as stored, not as a replace ref shows it; its other heade
   repo.git("update-ref", "HEAD", sha);
 
   const scan = scanChange(repo.dir, base, ["acme"], []);
-  assert.deepEqual(scan.hits, [`commit ${sha.slice(0, 12)} header`, `commit ${stored} docs/a.md line 1`]);
+  const at = `commit ${sha.slice(0, 12)}`;
+  // The tagger, the tag's message, the Comment line, the false signature's line.
+  assert.deepEqual(scan.hits, [`${at} header`, `${at} header`, `${at} header`, `${at} header`, `commit ${stored} docs/a.md line 1`]);
+});
+
+test("the host's git config does not change what the scan reads", (t) => {
+  const repo = makeRepo(t);
+  const base = repo.git("rev-parse", "HEAD").trim();
+  for (const [key, value] of [
+    ["log.showRoot", "false"],
+    ["i18n.logOutputEncoding", "ISO-8859-1"],
+    ["log.abbrevCommit", "true"],
+    ["log.decorate", "full"],
+    ["color.ui", "always"],
+    ["diff.noprefix", "true"],
+    ["diff.interHunkContext", "10"],
+  ]) {
+    repo.git("config", key, value);
+  }
+  repo.commit({ "docs/list.md": "one\ntwo\nthree\nfour\nfive\nsix\nseven\n" }, "List");
+  repo.commit({ "docs/list.md": "one\n2\nthree\nfour\nfive\nsix\nseven\nfor Acme\n" }, "Extend the list");
+  const extended = short(repo);
+  // An unrelated history merged in: its root commit is in the change, and only its own diff holds the file.
+  repo.git("switch", "--quiet", "--orphan", "other");
+  repo.write({ "docs/f.md": "For Acme.\n" });
+  repo.git("add", "--all");
+  repo.git("commit", "--quiet", "--author", "Zoë Example <z@example.org>", "--message", "Asked by Zoë");
+  const rooted = short(repo);
+  repo.git("rm", "--quiet", "docs/f.md");
+  repo.commit({ "docs/g.md": "x\n" }, "Other");
+  repo.git("switch", "--quiet", "main");
+  repo.git("merge", "--quiet", "--allow-unrelated-histories", "--no-edit", "other");
+
+  const scan = scanChange(repo.dir, base, ["acme", "Zoë"], []);
+  const expected = [`commit ${extended} docs/list.md line 8`, `commit ${rooted} author`, `commit ${rooted} message line 1`, `commit ${rooted} docs/f.md line 1`];
+  assert.deepEqual([...scan.hits].sort(), expected.sort());
+  assert.equal(scan.commits, 5);
+});
+
+test("a merge of the default branch is read against its first parent, so what the default branch gained is read too", (t) => {
+  const repo = makeRepo(t);
+  repo.git("switch", "--quiet", "--create", "item");
+  repo.commit({ "docs/item.md": "x\n" }, "Item");
+  repo.git("switch", "--quiet", "main");
+  repo.commit({ "docs/main.md": "For Acme.\n" }, "On main");
+  repo.git("switch", "--quiet", "item");
+  repo.git("merge", "--quiet", "--no-edit", "main");
+  // As `pr` and CI take it: where the branch and the default branch meet, now the default branch's head.
+  const base = repo.git("merge-base", "HEAD", "main").trim();
+
+  const scan = scanChange(repo.dir, base, ["acme"], []);
+  assert.deepEqual(scan.hits, [`commit ${short(repo)} docs/main.md line 1`]);
 });
