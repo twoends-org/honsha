@@ -23,8 +23,8 @@ install at user scope, so every session gets the plugin.
 On Windows, the host runs with Smart App Control off. It refuses programs without a signature, and native binaries
 that `verify` runs have none: oxlint's binding, tsgolint and Betterleaks. The request that oxlint's be signed is open
 ([oxc-project/oxc#27486](https://github.com/oxc-project/oxc/issues/27486)). With it on, no change to TypeScript
-passes `verify`'s lint. When the system refuses to start a program, such as tsgolint.exe, `honsha doctor`'s `lint`
-line names it.
+passes `verify`'s lint. When the system refuses to start a program, such as tsgolint.exe, or to load a binding, such
+as oxlint's, `honsha doctor`'s `lint` line names it; for a binding, with the system's reason.
 
 Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `honsha` and enable auto-update. It is off by
 default for marketplaces other than the official ones. The plugin has no version field, so each commit on main is a
