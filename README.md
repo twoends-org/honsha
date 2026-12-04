@@ -43,12 +43,14 @@ with Node: this first time from a clone of the kit, `node src/cli.ts <command>`;
 `host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
 `node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
 Claude Code's user settings, the desktop app's "Merge when ready" switch (`mcp__ccd_pr__set_auto_merge`) among them,
-and one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept refusing.
-The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup` writes
-that shim, which scheduled tasks run too. Once gh is signed in as the agent
-account, it has git use gh's sign-in, and sets git's global `user.name` and `user.email` to the agent's login and its
-noreply address, `<id>+<login>@users.noreply.github.com`: commits made on this host carry the agent's name, not yours.
-It keeps your previous values once, in `git-identity.honsha.bak` in the host folder, and `honsha doctor` reports a
+and a session's own `git push`: sessions push through `honsha pr`, which scans for personal names first. On Windows
+with Git Bash, Claude Code turns its PowerShell tool off once Bash has deny rules, so that they are not bypassed there.
+It adds one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept
+refusing. The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup`
+writes that shim, which scheduled tasks run too. Once gh is signed in as the agent account, it has git use gh's
+sign-in, and sets git's global `user.name` and `user.email` to the agent's login and its noreply address,
+`<id>+<login>@users.noreply.github.com`: commits made on this host carry the agent's name, not yours. It keeps your
+previous values once, in `git-identity.honsha.bak` in the host folder, and `honsha doctor` reports a
 global identity other than the agent's. What only you can do, such as signing gh in with the agent's token, it prints
 as commands to run. First see what it would change:
 
