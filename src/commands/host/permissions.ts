@@ -48,9 +48,10 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
 
 // Auto-fix (§7), mostly refused by auto mode's classifier: a matching allow rule decides before it (docs:
 // permission-modes). The rule names a server and a tool, so it assumes no MCP server other than the desktop app's
-// is named `ccd_pr`. That the tool switches only Auto-fix and auto-archive is checked by the skill `work` before
-// each call: the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no
-// `ccd_pr`).
+// is named `ccd_pr`. A hook's deny decides even over this rule: the plugin's `monitor` hook refuses a call that
+// carries any parameter but the four that switch only Auto-fix and auto-archive, and every call while it fails
+// (src/commands/monitor.ts). That the tool's schema still says so is checked by the skill `work` before each call:
+// the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no `ccd_pr`).
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */
