@@ -425,7 +425,7 @@ test("an argument is a usage error", async () => {
 
 test("--answers refuses a missing or unreadable file by name", async (t) => {
   const dir = makeTempDir(t);
-  // A missing file, and a folder, which opens but cannot be read.
+  // A missing file, and a folder, which cannot be read as a file.
   for (const file of [path.join(dir, "missing.txt"), dir]) {
     const named = (error: unknown): boolean =>
       error instanceof CliError && error.code === EXIT.failed && error.message.startsWith(`cannot read ${file}: `);
