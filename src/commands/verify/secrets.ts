@@ -1,4 +1,4 @@
-// The secret scan of the change's commits with Betterleaks (decisions: version 1.10.1, pinned by URL and SHA-256).
+// The secret scan of the change's commits with Betterleaks, version 1.10.1, pinned below by URL and SHA-256.
 // verify fetches the binary itself, on the host and in CI alike, into a cache folder outside every repository, so
 // the pin lives in one place.
 //
