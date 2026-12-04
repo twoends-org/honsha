@@ -61,6 +61,12 @@ test("a session's older copy of the plugin hands each command to the installed o
   const installed = installPlugin(claudeDir);
   const older = path.join(path.dirname(installed), "fedcba987654");
   copyKit(older);
+  // An installed version without its CLI (removed, or half-written): the older copy runs itself, as before.
+  assert.equal(installedCli(older, claudeDir), undefined);
+  const itself = await runCopy(older, claudeDir, ["help"]);
+  assert.equal(itself.code, EXIT.ok, itself.stderr);
+  assert.match(itself.stdout, /^usage: honsha <command>/);
+
   const echo = 'import { readFileSync } from "node:fs";\nprocess.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8") }));\nprocess.exitCode = 3;\n';
   mkdirSync(path.join(installed, "src"));
   writeFileSync(path.join(installed, "src", "cli.ts"), echo);

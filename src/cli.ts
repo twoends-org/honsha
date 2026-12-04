@@ -67,6 +67,8 @@ if (import.meta.main) {
   enableCompileCache();
   try {
     // A session keeps the plugin copy it loaded: after an update, that copy hands each command to the installed one.
+    // No timeout of its own: the child is the command itself, which bounds the programs it starts, and Claude Code
+    // bounds a hook. On Windows, ending a hook at its timeout leaves this child running; `rules` and `context` are short.
     const installed = installedCli(KIT_ROOT, claudeDir());
     const handedOver = installed === undefined ? undefined : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true });
     if (handedOver?.error) throw handedOver.error;

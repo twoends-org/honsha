@@ -51,18 +51,18 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
 
 /**
  * The installed plugin's CLI when `root` is another version of it in Claude Code's cache: an older copy that a
- * session loaded before an update, and keeps until /reload-plugins (design §4). Undefined otherwise.
+ * session loaded before an update, and keeps until /reload-plugins (design §4). Undefined otherwise, and when that
+ * CLI is missing: the older copy then runs itself, as before the hand-over, and its `verify` refuses.
  */
 export function installedCli(root: string, claudeDir: string): string | undefined {
   const plugin = installedPlugin(claudeDir);
   if (plugin === undefined || samePath(plugin.installPath, root) || !samePath(path.dirname(path.resolve(plugin.installPath)), path.dirname(root))) return undefined;
-  return path.join(plugin.installPath, "src", "cli.ts");
+  const cli = path.join(plugin.installPath, "src", "cli.ts");
+  return existsSync(cli) ? cli : undefined;
 }
 
 export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner): Promise<Comparison> {
-  if (kit.kind === "plugin" && !COMMIT.test(kit.plugin.version)) {
-    return unknown(`${kit.plugin.id} has the version "${kit.plugin.version}", not a commit: it cannot be compared with main`);
-  }
+  if (kit.kind === "plugin" && !COMMIT.test(kit.plugin.version)) return unknown(`${kit.plugin.id} has the version "${kit.plugin.version}", not a commit: it cannot be compared with main`);
   const url = kit.kind === "clone" ? originUrl(kit.root) : marketplaceUrl(claudeDir, kit.plugin.marketplace);
   if (url === undefined || url.startsWith("-")) {
     return unknown("the kit's repository is unknown", [kit.kind === "clone" ? `${kit.root} has no origin remote` : `the marketplace of ${kit.plugin.id} names no git repository`]);
