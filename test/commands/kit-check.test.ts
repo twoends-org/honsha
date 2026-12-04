@@ -117,12 +117,14 @@ test("the rules hook must match every edit tool and both shells, in either comma
   assert.equal(edits.status, "fail");
   assert.deepEqual(edits.details, ["PreToolUse → rules does not match Bash, PowerShell"]);
   assert.equal(wiring("Edit|Write|NotebookEdit", "Bash|PowerShell").status, "ok");
-  assert.equal(wiring("Edit, Write,NotebookEdit", "Bash | PowerShell").status, "ok", "names separated by commas, with spaces");
+  assert.equal(wiring("Edit,Write,NotebookEdit", "Bash|PowerShell").status, "ok", "names separated by commas");
   assert.equal(wiring("*").status, "ok");
   assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|PowerShel").details, ["PreToolUse → rules does not match PowerShell"]);
-  // A regular expression could match more tools than it names: it matches none here.
-  assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|Power.*").details, ["PreToolUse → rules does not match PowerShell"]);
-  assert.deepEqual(wiring("^(Edit|Write|NotebookEdit|Bash|PowerShell)$").details, ["PreToolUse → rules does not match Edit, PowerShell"]);
+  // A space, or a regular expression, makes a matcher match no tool here.
+  const all = ["PreToolUse → rules does not match Edit, Write, NotebookEdit, Bash, PowerShell"];
+  assert.deepEqual(wiring("Edit, Write, NotebookEdit", "Bash | PowerShell").details, all);
+  assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|Power.*").details, all);
+  assert.deepEqual(wiring("^(Edit|Write|NotebookEdit|Bash|PowerShell)$").details, all);
 });
 
 test("the monitor hook must match Auto-fix's switch by its exact name", (t) => {

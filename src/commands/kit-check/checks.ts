@@ -142,11 +142,12 @@ function records(value: unknown): Record<string, unknown>[] {
 }
 
 /**
- * Claude Code's matcher as the kit writes it: none, "" or "*" match every tool; otherwise exact tool names separated by
- * `|` or `,`, such as `Edit|Write`. Claude Code reads any other character as an unanchored regular expression, which
- * could match more tools than it names: here it matches none, so a hook wired that way fails the check.
+ * Claude Code's matcher as the kit writes it: none, "" or "*" match every tool; otherwise exact tool names of letters,
+ * digits, `_` and `-`, separated by `|` or `,`, such as `Edit|Write`. A matcher with any other character, a space
+ * included, matches no tool here, so a hook wired that way fails the check: Claude Code reads most such characters as
+ * an unanchored regular expression, and its docs do not say whether it trims spaces around a name.
  */
 function matches(matcher: unknown, tool: string): boolean {
   if (matcher === undefined || matcher === "" || matcher === "*") return true;
-  return typeof matcher === "string" && matcher.split(/[|,]/).some((name) => name.trim() === tool);
+  return typeof matcher === "string" && !/[^\w|,-]/.test(matcher) && matcher.split(/[|,]/).includes(tool);
 }

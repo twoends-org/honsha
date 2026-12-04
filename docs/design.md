@@ -221,11 +221,11 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
    - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. A hook's deny decides even
-     over a matching allow rule (Claude Code's docs, and a test on 2.1.335), so the `monitor` hook keeps the rule to Auto-fix: it
-     refuses a call that carries any parameter but the four that switch only Auto-fix and auto-archive, and, with
-     `"onFailure": "block"`, every call while the hook fails. A later version of the tool that could do more is refused once the call
-     uses it. The app gives the tool's schema only to its own sessions, and no script sees it, so the worker also reads it before the
-     call (skill `work`).
+     over a matching allow rule, so the `monitor` hook keeps the rule to Auto-fix: it refuses a call that carries any parameter but
+     the four that switch only Auto-fix and auto-archive, and, with `"onFailure": "block"`, every call while the hook fails (Claude
+     Code's hooks and permissions docs, `onFailure` from 2.1.295; both tested on 2.1.335 against an allow rule, `onFailure` in a
+     plugin's hooks). A later version of the tool that could do more is refused once the call uses it. The app gives the tool's
+     schema only to its own sessions, and no script sees it, so the worker also reads it before the call (skill `work`).
    - A PR behind main cannot merge (§14). Its worker merges main into the branch, never rebasing, and runs `verify`, `review` and `pr`
      again. The person never uses GitHub's **Update branch**, which would make a commit in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
@@ -513,7 +513,7 @@ Each objective leaves a tool that is used from then on.
 
 | | Objective | Done when |
 | --- | --- | --- |
-| **O1** | **The workflow on itself.** Public kit repo with its ruleset (set by the person following the README); agent account; `host setup` minimal; plugin with the two hooks; skill `work`; `context`, `rules`, `start`, `verify`, `review` with the blast radius, `pr`, `kit-check`, `names`, `doctor`; reviewer and security-reviewer agents (the kit's own changes touch the secrets and ci-deploy areas, §9); `verify.yml`; core, the four first areas, the TypeScript stack, the Windows host file; the decision log | An issue of the kit becomes a merged PR through the workflow; `doctor` shows the context arrived; the review ran through `honsha review`; the probe passes on a public repository |
+| **O1** | **The workflow on itself.** Public kit repo with its ruleset (set by the person following the README); agent account; `host setup` minimal; plugin with its hooks; skill `work`; `context`, `rules`, `start`, `verify`, `review` with the blast radius, `pr`, `kit-check`, `names`, `doctor`; reviewer and security-reviewer agents (the kit's own changes touch the secrets and ci-deploy areas, §9); `verify.yml`; core, the four first areas, the TypeScript stack, the Windows host file; the decision log | An issue of the kit becomes a merged PR through the workflow; `doctor` shows the context arrived; the review ran through `honsha review`; the probe passes on a public repository |
 | **O2** | **Home and the first product.** Team plan; organisation ruleset; `admin`; the probe on a private repository; home repo, a project like the others; `project add`, `check`, `sweep`; security fixes without waiting; kit changes run against the product's main; OS timers; the areas and stack that the product needs | A product PR is merged through the workflow; `check` and `sweep` run from the timers |
 | **O3** | **The assistant on the PC.** `hub`, hub agent, skill `intake`, reader, `fetch`, `media`, `notify`, `follow`, `issue --kit`; workers started with `claude --bg` and messages between hub and workers | A forwarded video (≤ 20 MB) becomes an evaluated issue and the verdict arrives on Telegram; a request on Telegram ends in a "PR ready" message |
 | **O4** | **Discovery and freshness.** `discover`, skill `discover`, the digest | The first Monday digest arrives from the timer; one signal has become an issue |
