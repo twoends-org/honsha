@@ -1,9 +1,9 @@
 // `honsha host setup [--dry-run] [--agent <login>]` (design §4, §13, §15).
 //
-// Idempotent: each step looks at the host first and changes only what differs. At O1 it writes the deny rules into
-// Claude Code's user settings, writes the timers' shim, and once gh is signed in as the agent, has git use gh's
-// sign-in and commit as the agent. A token is never typed by a script, so what remains for the person is printed as
-// commands to run; the exit code is 1 until nothing remains. --dry-run prints the changes and makes none.
+// Idempotent: each step looks at the host first and changes only what differs. At O1 it writes the deny rules and
+// Auto-fix's allow rule into Claude Code's user settings, the timers' shim, and once gh is signed in as the agent, has
+// git use gh's sign-in and commit as the agent. A token is never typed by a script: what remains for the person is
+// printed as commands to run, and the exit code is 1 until nothing remains. --dry-run prints the changes, makes none.
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -11,11 +11,11 @@ import { CliError, EXIT, usageError } from "../lib/errors.ts";
 import { programMessage, run as runProgram, type Runner } from "../lib/exec.ts";
 import { isRecord, readJsonFileIfExists, writeJsonFile } from "../lib/json.ts";
 import { claudeDir, hostDir } from "../lib/paths.ts";
-import { addDenyRules, denyRules, readSettings } from "./host/deny.ts";
+import { addRules, ALLOW_RULES, denyRules, readSettings } from "./host/permissions.ts";
 import { SHIM, shimFile } from "./host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh, GITHUB } from "./host/signin.ts";
 
-export const summary = "host setup: deny rules in Claude Code's user settings, the timers' shim, gh and git as the agent.";
+export const summary = "host setup: deny rules and Auto-fix's allow rule in Claude Code's user settings, the timers' shim, gh and git as the agent.";
 
 const USAGE = "usage: honsha host setup [--dry-run] [--agent <login>]";
 
@@ -43,7 +43,7 @@ export async function run(args: string[]): Promise<number> {
 }
 
 export async function setup(options: SetupOptions, runner: Runner, out: (text: string) => void): Promise<number> {
-  const changes = [denyChange(options.settingsFile), shimChange(options.hostDir)].filter((change) => change !== undefined);
+  const changes = [rulesChange(options.settingsFile), shimChange(options.hostDir)].filter((change) => change !== undefined);
   const signIn = await signInSteps(options, runner);
   changes.push(...signIn.changes);
 
@@ -58,13 +58,14 @@ export async function setup(options: SetupOptions, runner: Runner, out: (text: s
   return signIn.todo.length > 0 ? EXIT.failed : EXIT.ok;
 }
 
-/** The deny rules missing from the settings file, or undefined when it has them all. */
-export function denyChange(settingsFile: string): Change | undefined {
+/** The deny and allow rules missing from the settings file, or undefined when it has them all. */
+export function rulesChange(settingsFile: string): Change | undefined {
   const settings = readSettings(settingsFile);
-  const added = addDenyRules(settings, denyRules(path.dirname(settingsFile)), settingsFile);
+  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map((rule) => `deny ${rule}`);
+  const added = [...deny, ...addRules(settings, "allow", ALLOW_RULES, settingsFile).map((rule) => `allow ${rule}`)];
   if (added.length === 0) return undefined;
   return {
-    says: [`add ${added.length} deny rules to ${settingsFile}:`, ...added],
+    says: [`add ${added.length} rule${added.length === 1 ? "" : "s"} to ${settingsFile}:`, ...added],
     apply: () => {
       // The person's own file: one copy of what was there before the first change.
       if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`)) copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);

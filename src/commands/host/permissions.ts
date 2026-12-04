@@ -1,6 +1,6 @@
-// The deny rules `host setup` writes into Claude Code's user settings (design §15: seatbelts). They stop a confused
-// session, not a determined one: Claude Code matches the command text, so `bash -c '...'` or a script gets past
-// them. The boundary is GitHub's ruleset and the agent's rights (§14).
+// The rules `host setup` writes into Claude Code's user settings. The deny rules (design §15: seatbelts) stop a
+// confused session, not a determined one: Claude Code matches the command text, so `bash -c '...'` or a script gets
+// past them. The boundary is GitHub's ruleset and the agent's rights (§14).
 //
 // Syntax (code.claude.com/docs/en/permissions): `*` matches any text, anywhere; a trailing ` *` also matches the
 // bare command when it is the rule's only `*`; deny rules apply to every part of a compound command and past
@@ -13,7 +13,7 @@ import { CliError } from "../../lib/errors.ts";
 import { isRecord, isStringArray, readJsonFile } from "../../lib/json.ts";
 import { toPosix } from "../../lib/paths.ts";
 
-/** The rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
+/** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
 export function denyRules(claudeDir: string, home: string = os.homedir()): string[] {
   return [
     // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included.
@@ -41,6 +41,10 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
   ];
 }
 
+// Auto-fix (§7), mostly refused by auto mode's classifier: a matching allow rule decides before it (docs: permission-modes).
+// The tool's schema (desktop app 18.19841) switches only Auto-fix and auto-archive; auto-merge is `set_auto_merge`.
+export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
+
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */
 export function readSettings(file: string): Record<string, unknown> {
   if (!existsSync(file)) return {};
@@ -49,14 +53,14 @@ export function readSettings(file: string): Record<string, unknown> {
   return value;
 }
 
-/** Appends the rules missing from `permissions.deny`, keeping everything else; returns the ones added. */
-export function addDenyRules(settings: Record<string, unknown>, rules: readonly string[], file: string): string[] {
+/** Appends the rules missing from `permissions.<kind>`, keeping everything else; returns the ones added. */
+export function addRules(settings: Record<string, unknown>, kind: "allow" | "deny", rules: readonly string[], file: string): string[] {
   const permissions = settings["permissions"] ?? {};
   if (!isRecord(permissions)) throw new CliError(`${file}: "permissions" must be an object`);
-  const deny = permissions["deny"] ?? [];
-  if (!isStringArray(deny)) throw new CliError(`${file}: "permissions.deny" must be a list of rules`);
-  const added = rules.filter((rule) => !deny.includes(rule));
-  if (added.length > 0) settings["permissions"] = { ...permissions, deny: [...deny, ...added] };
+  const have = permissions[kind] ?? [];
+  if (!isStringArray(have)) throw new CliError(`${file}: "permissions.${kind}" must be a list of rules`);
+  const added = rules.filter((rule) => !have.includes(rule));
+  if (added.length > 0) settings["permissions"] = { ...permissions, [kind]: [...have, ...added] };
   return added;
 }
 

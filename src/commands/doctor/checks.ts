@@ -6,7 +6,7 @@ import { programMessage, type RunOptions, type RunResult, type Runner } from "..
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
 import { withTempDir } from "../../lib/paths.ts";
-import { denyChange, shimChange } from "../host.ts";
+import { rulesChange, shimChange } from "../host.ts";
 import { shimFile } from "../host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh } from "../host/signin.ts";
 import { lintArgs } from "../verify/lint.ts";
@@ -148,12 +148,12 @@ function disabled(claudeDir: string, id: string): boolean {
 
 /** host setup's steps are done, and the shim reaches the installed plugin's CLI. */
 export async function checkHostSetup(run: Runner, settingsFile: string, hostDir: string, pluginInstalled: boolean): Promise<Check> {
-  const pending = [denyChange(settingsFile), shimChange(hostDir)].flatMap((change) => (change ? [(change.says[0] ?? "").replace(/:$/, "")] : []));
+  const pending = [rulesChange(settingsFile), shimChange(hostDir)].flatMap((change) => (change ? [(change.says[0] ?? "").replace(/:$/, "")] : []));
   if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
-  if (!pluginInstalled) return check("ok", "host setup", "deny rules and shim in place");
+  if (!pluginInstalled) return check("ok", "host setup", "rules and shim in place");
   const shim = await run(process.execPath, [shimFile(hostDir), "help"], { timeoutMs: 60_000 });
   if (shim.code !== 0) return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [programMessage(shim).split("\n")[0] ?? ""]);
-  return check("ok", "host setup", "deny rules in place; the timers' shim runs the plugin's CLI");
+  return check("ok", "host setup", "rules in place; the timers' shim runs the plugin's CLI");
 }
 
 export const TRAINING_NOTE: Check = check(

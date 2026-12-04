@@ -19,3 +19,4 @@ when it no longer fits the context budget. A line leaves once a standard states 
 - 2026-12-03: Organisation actions policy: GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA.
 - 2026-12-03: A repository Actions policy allows `pull_request_target` for `names.yml` alone; public repositories block it without one.
 - 2026-12-03: An edit that sends a pull request's unchanged title along with its body starts no `pull_request_target` run, so no `names` run; an edit of the body alone starts one. `pr` sends the title only when it changed.
+- 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.

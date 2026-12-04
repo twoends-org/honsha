@@ -3,9 +3,10 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
-import { checkLint, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkHostSetup, checkLint, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
-import { setup } from "../../src/commands/host.ts";
+import { setup, shimChange } from "../../src/commands/host.ts";
+import { denyRules } from "../../src/commands/host/permissions.ts";
 import { shimFile } from "../../src/commands/host/shim.ts";
 import { contextMarker } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
@@ -238,6 +239,19 @@ test("the context check asks a headless session once a day, and fails when the m
   assert.equal(forced.status, "fail");
   assert.match(forced.details.join("\n"), new RegExp(`expected ${MARKER}; it answered: NONE`));
   assert.equal((await checkContext(io({}), undefined, hostDir, true)).status, "fail");
+});
+
+test("host setup is not up to date on a host set up before the allow rule, and doctor names what it adds", async (t) => {
+  const dir = makeTempDir(t);
+  const settingsFile = path.join(dir, "claude", "settings.json");
+  const hostDir = path.join(dir, "host");
+  mkdirSync(path.dirname(settingsFile), { recursive: true });
+  writeFileSync(settingsFile, JSON.stringify({ permissions: { deny: denyRules(path.dirname(settingsFile)) } }));
+  await shimChange(hostDir)?.apply();
+
+  const result = await checkHostSetup(io({}).run, settingsFile, hostDir, false);
+  assert.equal(result.status, "warn");
+  assert.deepEqual(result.details, [`add 1 rule to ${settingsFile}`]);
 });
 
 test("doctor prints the checklist and exits 1 only when a line fails", async (t) => {
