@@ -67,13 +67,13 @@ test("a quoted line is the first, cut at 200 UTF-16 units, without control chara
   assert.equal(quoted("😀".repeat(100)), "😀".repeat(100));
   assert.equal(quoted(`x${"😀".repeat(100)}`), `x${"😀".repeat(99)}…`);
   assert.equal(quoted("a\uD800b"), "ab");
-  assert.equal(quoted("a​b‮c\u{E0041}"), "abc (invisible characters removed: 3)");
+  assert.equal(quoted("a\u200Bb\u202Ec\u{E0041}"), "abc (invisible characters removed: 3)");
   assert.equal(quoted(""), "");
 });
 
 test("an error a check throws becomes its fail, quoted", async () => {
   const line = await guarded("plugin", () => {
-    throw new Error(`⁦${"e".repeat(300)}\nat stack`);
+    throw new Error(`\u2066${"e".repeat(300)}\nat stack`);
   });
   assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (invisible characters removed: 1)`));
 });
@@ -189,7 +189,7 @@ test("the sign-in says when gh cannot confirm the agent's identity, keeps its ot
   const answers: Record<string, Answer> = {
     "gh auth status": ghStatus([{ login: AGENT, tokenSource: "oauth_token" }, { login: "someone", active: false }]),
     "git config --global --get-all": { code: 1 },
-    "gh api user": { code: 1, stderr: "\u001b[31merror connecting​ to api.github.com\u0007" },
+    "gh api user": { code: 1, stderr: "\u001b[31merror connecting\u200B to api.github.com\u0007" },
   };
   const line = await checkSignIn(io(answers).run, AGENT);
   assert.equal(line.status, "fail");
@@ -387,7 +387,7 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   assert.match(missing.join(""), /fail  claude: program not found/);
 
   // A program's or a session's output is quoted as an error is: a tool's, the shim's, the headless session's.
-  const dirty = `\u001b[2J‮broken${"!".repeat(300)}`;
+  const dirty = `\u001b[2J\u202Ebroken${"!".repeat(300)}`;
   const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
   const shim = `${process.execPath} ${shimFile(options.hostDir)} help`;
   const quotedOut: string[] = [];
@@ -400,7 +400,7 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   assert.doesNotMatch(printed.replaceAll("\n", ""), /\p{Cc}|\p{Default_Ignorable_Code_Point}/u);
 
   // So is the error that stops the plugin's line: here a folder name holds an invisible character.
-  const odd = path.join(dir, "claude​");
+  const odd = path.join(dir, "claude\u200B");
   mkdirSync(path.join(odd, "plugins"), { recursive: true });
   writeFileSync(path.join(odd, "plugins", "installed_plugins.json"), "{");
   const pluginOut: string[] = [];
