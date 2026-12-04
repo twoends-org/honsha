@@ -9,7 +9,7 @@ import { realIO, type GitHubIO } from "../lib/gh.ts";
 import { repoRoot } from "../lib/git.ts";
 import { readWorkItem, writeWorkItem, type WorkItem } from "../lib/state.ts";
 import { findApproval, readIssue, type Approved, type Issue } from "./start/approval.ts";
-import { choosePlace, type Place } from "./start/place.ts";
+import { choosePlace, itemBranch, type Place } from "./start/place.ts";
 
 export const summary = "Opens a work item from an issue the person approved, on its own branch and worktree.";
 
@@ -69,6 +69,19 @@ export function intentOf(issue: Pick<Issue, "title" | "body" | "url">): string {
   if (body.length <= MAX_INTENT_CHARS) return body;
   const note = `\n[cut: the full text is in ${issue.url}]`;
   return body.slice(0, MAX_INTENT_CHARS - note.length) + note;
+}
+
+/**
+ * The largest item `start` writes for an issue of `repo`, which `verify` measures the session context with (design §8):
+ * GitHub's longest issue title, 256 chars, and so the longest branch; the longest intent; the longest approval wording;
+ * an author at GitHub's longest account name, 39 chars; a 6-digit issue number. GitHub's docs state neither limit:
+ * https://github.com/dead-claudia/github-limits tested them.
+ */
+export function fullSizeItem(repo: string): WorkItem {
+  const number = 999_999;
+  const title = "t".repeat(256);
+  const url = `https://github.com/${repo}/issues/${number}`;
+  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "i".repeat(MAX_INTENT_CHARS), branch: itemBranch(number, title), startedAt: "" };
 }
 
 function report(item: WorkItem, basis: string, place: Place): string {

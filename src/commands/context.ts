@@ -21,7 +21,7 @@ export function run(): Promise<number> {
     rearm(input);
     const root = projectRoot(input.cwd);
     if (root === undefined) return undefined;
-    const { text } = buildContext({ core: readStandard("core").body, decisions: readDecisions(root), item: openItem(input.cwd) });
+    const text = buildContext({ core: readStandard("core").body, decisions: readDecisions(root), item: openItem(input.cwd) });
     return { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
   });
 }

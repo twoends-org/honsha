@@ -11,12 +11,14 @@ import { buildContext, readDecisions } from "../lib/context.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT } from "../lib/errors.ts";
 import { run as runProgram, runShell, type RunResult } from "../lib/exec.ts";
+import { originRepo } from "../lib/gh.ts";
 import { changedFiles, isClean, isRepo, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
 import { cacheDir, claudeDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
 import { loadProjectConfig } from "../lib/project.ts";
 import { parseStandard } from "../lib/standards.ts";
-import { readWorkItem, writeStamp, type VerifyDetail } from "../lib/state.ts";
+import { writeStamp, type VerifyDetail } from "../lib/state.ts";
+import { fullSizeItem } from "./start.ts";
 import { checkDependencies } from "./verify/deps.ts";
 import { checkKit } from "./verify/kit.ts";
 import { runLint } from "./verify/lint.ts";
@@ -109,17 +111,18 @@ async function installDependencies(ctx: Context): Promise<StepResult> {
 
 /**
  * Core, the decision log and the open work item reach every session together, within Claude Code's limit for a
- * hook's context (design §8). Measured on the text `context` itself builds.
+ * hook's context (design §8). Measured on the text `context` itself builds, with the largest item `start` writes
+ * whatever the current item is: the change that grows the log or core is the one that fails, and it makes room.
  */
 function checkContextBudget(ctx: Context): StepResult {
   const core = parseStandard(readFileSync(path.join(ctx.kitRoot, "standards", "core.md"), "utf8")).body;
-  const parts = { core, decisions: readDecisions(ctx.root), item: readWorkItem(ctx.root) };
+  const parts = { core, decisions: readDecisions(ctx.root), item: fullSizeItem(originRepo(ctx.root)) };
   if (parts.decisions === undefined) return passed("decisions", "no docs/decisions.md");
   if ("refused" in parts.decisions) return failed("decisions", parts.decisions.refused, [LINKED_DECISIONS]);
-  const size = buildContext(parts, Number.POSITIVE_INFINITY).text.length;
-  const measured = `the session context is ${size} of ${BUDGET.contextChars} chars${parts.item ? ", work item included" : ""}`;
+  const size = buildContext(parts, Number.POSITIVE_INFINITY).length;
+  const measured = `the session context is ${size} of ${BUDGET.contextChars} chars with a full-size work item: ${BUDGET.contextChars - size} left`;
   if (size <= BUDGET.contextChars) return passed("decisions", measured);
-  return failed("decisions", measured, ["docs/decisions.md no longer fits the session context: merge or retire decisions"]);
+  return failed("decisions", measured, ["docs/decisions.md no longer fits the session context: merge lines, or retire those a standard states or a check enforces"]);
 }
 
 function ran(name: string, commandLine: string, result: RunResult): StepResult {

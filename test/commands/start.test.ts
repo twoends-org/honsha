@@ -2,12 +2,13 @@ import assert from "node:assert/strict";
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
-import { intentOf, run, start } from "../../src/commands/start.ts";
+import { fullSizeItem, intentOf, run, start } from "../../src/commands/start.ts";
 import { itemBranch } from "../../src/commands/start/place.ts";
+import { buildContext } from "../../src/lib/context.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runOk } from "../../src/lib/exec.ts";
 import { currentBranch } from "../../src/lib/git.ts";
-import { readWorkItem } from "../../src/lib/state.ts";
+import { readWorkItem, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 import { fakeGitHub, NOW, type FakeState } from "./start-pr/fake-github.ts";
 
@@ -138,6 +139,16 @@ test("the intent is the issue's body, cut to fit the context, or the title when 
   const long = intentOf({ title: "Title", body: "x".repeat(5_000), url });
   assert.equal(long.length, 1_500);
   assert.ok(long.endsWith(`[cut: the full text is in ${url}]`));
+});
+
+test("the full-size item takes, in the context, at least the room of any item start writes", () => {
+  const full = fullSizeItem("org/kit");
+  assert.equal(full.url, "https://github.com/org/kit/issues/999999");
+  assert.equal(full.title.length, 256);
+  assert.equal(full.intent.length, intentOf({ title: "Title", body: "x".repeat(5_000), url: full.url }).length);
+  assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length);
+  const size = (item: WorkItem): number => buildContext({ core: "CORE", decisions: undefined, item }).length;
+  for (const approval of ["wrote", "thumbs-up", "asked"] as const) assert.ok(size({ ...full, approval }) <= size(full), approval);
 });
 
 test("branch names: item number and a short ASCII slug of the title", () => {
