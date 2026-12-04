@@ -11,6 +11,10 @@
 // number in the round's report. `--answers` runs the one fix round: the reviewers see only the commits since, and
 // judge each answer. A finding fixed, or whose reason holds, leaves the open points and follow-ups; one whose reason
 // holds is listed as not applied. Later commits are carried over unreviewed.
+//
+// After the fix round, `--answers` takes only `<n>: fixed` lines, numbered as the last report lists the findings, once
+// the fixes are committed: no reviewer runs, and each finding leaves the follow-ups for the open points, with the
+// commit that holds the fix, as not reviewed. One not fixed stays a follow-up: no reviewer is left to judge a reason.
 import { createReadStream } from "node:fs";
 import { buffer } from "node:stream/consumers";
 import { BUDGET } from "../lib/budgets.ts";
@@ -50,7 +54,10 @@ export interface ReviewIO {
 
 type Verdicts = [AgentName, Verdict][];
 
-/** The fix round's input: the last full round, and the findings answered, by number, in order. */
+/**
+ * The fix round's input: the last full round, and the findings answered, by number, in order. After the fix round,
+ * the fix round and the findings fixed since.
+ */
 type Fix = { last: ReviewDetail; answered: [number, string][] };
 /**
  * A round to run: a full one from the merge base, or the fix round from the commit the last full round reviewed.
@@ -67,6 +74,7 @@ const ANSWER =
   "`honsha review --answers <file>` with one `<n>: fixed` or " +
   "`<n>: <reason it is not applied>` line per finding fixed or not applied. " +
   "Leave only a finding whose fix would leave the item or needs the person's decision.";
+const FIXED = "Record a finding fixed since with `honsha review --answers <file>`: one `<n>: fixed` line each.";
 
 export async function run(args: string[]): Promise<number> {
   const file = parseCommandArgs({ args, options: { answers: { type: "string" } } }, USAGE).values.answers;
@@ -111,6 +119,7 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
     );
   }
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
+  if (fix?.last.fixRound) return carryOver(root, key, lateFixes(fix, headCommit(root)), io);
   const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
   if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds))
     return carryOver(root, key, previous.detail, io);
@@ -173,6 +182,7 @@ async function runRound(
     openPoints: [...carried.openPoints, ...blocking],
     followUps: [...carried.followUps, ...followUps],
     notApplied: carried.notApplied,
+    lateFixes: [],
   };
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok, detail });
   io.write(report(verdicts, pack.entries, detail, final));
@@ -181,16 +191,12 @@ async function runRound(
 
 /**
  * The answers file, checked: one fix round per work item, after a full round that did not block, or after the last
- * full round allowed.
+ * full round allowed; after the fix round, only findings fixed since.
  */
 function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text: string): Fix {
   if (previous === undefined)
     throw new CliError("--answers answers the findings of a full round: run `honsha review` first");
   const last = previous.detail;
-  if (last.fixRound)
-    throw new CliError(
-      "the fix round already ran, one per work item: `honsha review` without --answers carries later commits over",
-    );
   if (!previous.ok)
     throw new CliError(
       `round ${last.rounds} blocked: fix its blocking points, commit, ` +
@@ -198,11 +204,8 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
     );
   const count = pointsOf(last).length;
   const answered = new Map<number, string>();
-  for (const line of text
-    .split(/\r?\n/)
-    .map((raw) => raw.trim())
-    .filter((raw) => raw !== "")) {
-    const [, number, answer] = /^(\d+): *(\S.*)$/.exec(line) ?? [];
+  for (const line of text.split(/\r?\n/).filter((raw) => raw.trim() !== "")) {
+    const [, number, answer] = /^(\d+): *(\S.*)$/.exec(line.trim()) ?? [];
     const n = Number(number);
     if (answer === undefined || n < 1 || n > count || answered.has(n)) {
       throw new CliError(
@@ -214,6 +217,9 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
     answered.set(n, /^fixed\.?$/i.test(answer) ? "fixed" : answer);
   }
   if (answered.size === 0) throw new CliError("--answers holds no answer");
+  // After the fix round no reviewer is left to judge a reason.
+  if (last.fixRound && [...answered.values()].some((answer) => answer !== "fixed"))
+    throw new CliError('after the fix round only "<n>: fixed" lines: a finding not fixed stays a follow-up');
   return { last, answered: [...answered].toSorted(([a], [b]) => a - b) };
 }
 
@@ -250,7 +256,7 @@ function settle(
   verdicts: Verdicts,
   before: number,
 ): Pick<ReviewDetail, "openPoints" | "followUps" | "notApplied"> {
-  const notApplied: string[] = [];
+  const notApplied = [...last.notApplied];
   const carry = (point: string, n: number): string[] => {
     const i = answered.findIndex(([number]) => number === n);
     const answer = answered[i]?.[1];
@@ -268,9 +274,19 @@ function settle(
 }
 
 /**
+ * After the fix round no reviewer runs: each finding the session fixed since leaves the open points and follow-ups,
+ * and goes to the person with `head`, the commit that holds the fix, as not reviewed.
+ */
+function lateFixes({ last, answered }: Fix, head: string): ReviewDetail {
+  if (head === last.head) throw new CliError("no commit since the fix round: commit the fixes first");
+  const fixed = answered.map(([n]) => `Fixed in ${head.slice(0, 12)}, not reviewed: ${pointsOf(last)[n - 1] ?? "?"}`);
+  return { ...last, ...settle({ last, answered }, [], 0), lateFixes: [...last.lateFixes, ...fixed] };
+}
+
+/**
  * No round is left (the limit of full rounds was reached, or the fix round ran) and the content changed since the
- * last round: no reviewer runs again. The stamp covers the new content with the last round's points; `pr` lists
- * the commits after the reviewed one as not reviewed.
+ * last round: no reviewer runs again. The stamp covers the new content with the last round's points, less the
+ * findings fixed since the fix round (`lateFixes`); `pr` lists the commits after the reviewed one as not reviewed.
  */
 function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO): number {
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok: true, detail: last });
@@ -278,8 +294,9 @@ function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO):
   const lines = [
     `honsha review: the commits after ${last.head.slice(0, 12)} are not reviewed: ${why}.`,
     ...findings(last),
+    ...list("Fixed after the fix round", last.lateFixes),
   ];
-  io.write([...lines, ...(last.fixRound ? [] : [ANSWER]), ""].join("\n"));
+  io.write([...lines, last.fixRound ? FIXED : ANSWER, ""].join("\n"));
   return EXIT.ok;
 }
 
@@ -296,12 +313,13 @@ function report(verdicts: Verdicts, entries: string[], detail: ReviewDetail, fin
   );
   const count = detail.openPoints.length;
   const open = count === 0 ? "" : `; its ${count} blocking points go to the person in the PR`;
+  const next = pointsOf(detail).length > 0 ? ` ${detail.fixRound ? FIXED : ANSWER}` : "";
   const end = detail.fixRound
-    ? `the fix round, the last one: stamped${open}.`
+    ? `the fix round, the last one: stamped${open}.${next}`
     : !final && count > 0
       ? `block: fix the ${count} blocking points and the other findings on this item's own change, commit, ` +
         `run \`honsha verify\` and \`honsha review\` again.`
-      : `${final ? "the last full round" : "pass"}: stamped${open}.${pointsOf(detail).length > 0 ? ` ${ANSWER}` : ""}`;
+      : `${final ? "the last full round" : "pass"}: stamped${open}.${next}`;
   const lines = [...list("Entries", answers), ...findings(detail), ...list("Not applied", detail.notApplied)];
   return [...lines, `honsha review: ${end}`, ""].join("\n");
 }
