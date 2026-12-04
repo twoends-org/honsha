@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
-import { check, guarded, quoted, type Check } from "../../src/commands/doctor/checklist.ts";
+import { check, guarded, type Check } from "../../src/commands/doctor/checklist.ts";
 import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
@@ -57,19 +57,6 @@ function makePlugin(claudeDir: string): InstalledPlugin {
   writeFileSync(path.join(plugins, "known_marketplaces.json"), JSON.stringify({ honsha: marketplace }));
   return { id: "honsha@honsha", marketplace: "honsha", version, installPath };
 }
-
-test("a quoted line is the first, cut at 200 UTF-16 units, without control characters, its invisible characters counted", () => {
-  assert.equal(quoted(new Error("\u001b[31mfirst\u0007\r\nsecond")), "[31mfirst");
-  assert.equal(quoted(`${"x".repeat(200)}\nmore`), "x".repeat(200));
-  assert.equal(quoted("x".repeat(201)), `${"x".repeat(200)}…`);
-  assert.equal(quoted("y".repeat(10_000_000)), `${"y".repeat(200)}…`);
-  // An emoji is two UTF-16 units: a cut between them drops its first half, as a lone surrogate.
-  assert.equal(quoted("😀".repeat(100)), "😀".repeat(100));
-  assert.equal(quoted(`x${"😀".repeat(100)}`), `x${"😀".repeat(99)}…`);
-  assert.equal(quoted("a\uD800b"), "ab");
-  assert.equal(quoted("a\u200Bb\u202Ec\u{E0041}"), "abc (invisible characters removed: 3)");
-  assert.equal(quoted(""), "");
-});
 
 test("an error a check throws becomes its fail, quoted", async () => {
   const line = await guarded("plugin", () => {
@@ -218,6 +205,10 @@ test("the pinned lint must run here and report a floating promise, as verify run
   assert.match(refused.summary, /did not report typescript\(no-floating-promises\) \(exit 1\)/);
   assert.match(refused.details.join("\n"), /Application Control policy has blocked this file/);
   assert.equal((await checkLint(io({ dlx: { code: 0 } }), KIT_ROOT)).status, "fail");
+  // Its last lines are a program's output: each is quoted, capped and without control and invisible characters.
+  const dirty = { code: 1, stderr: `first\n\u{1b}[2J\u{202E}broken${"!".repeat(300)}\r\nlast\r\n` };
+  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  assert.deepEqual((await checkLint(io({ dlx: dirty }), KIT_ROOT)).details, ["first", shown, "last"]);
 });
 
 test("the lint line names a program the system refused to start, which Node's error names only above its last lines", async () => {
