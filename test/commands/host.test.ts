@@ -70,10 +70,10 @@ function matches(rule: string, command: string): boolean {
 
 test("a session's own push is denied, forced or not, while the command that has `honsha pr` push is not", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
-  const pushes = ["git push", "git push origin item/1-x", "git push --force", "git push -f origin x", "git push origin +x"];
+  const pushes = ["git push", "git push origin item/1-x", "git push --force", "git push -f origin x", "git push origin +x", "git -C C:/work/x push", "git -C ../x push -u origin x"];
   for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, command)), command);
   // `pr` pushes through git with no shell: Claude Code sees only the command that runs `pr` (docs: permissions).
-  const allowed = ["honsha pr --body-file -", "honsha pr --body-file C:/notes/body.md", "git status", "git log origin/main..HEAD"];
+  const allowed = ["honsha pr --body-file -", "honsha pr --body-file C:/notes/body.md", "git status", "git log origin/main..HEAD", "git -C C:/work/x status"];
   for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, command)), command);
 });
 
