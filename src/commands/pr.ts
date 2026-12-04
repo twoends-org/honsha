@@ -7,7 +7,8 @@
 // change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`) and a PR
 // above BUDGET.prFlagLines changed lines are flagged at the top of the body. Before pushing to a public
 // repository it scans the change, the branch name, the title and the body for personal names (lib/names.ts), and
-// refuses on a hit or without a list. A PR it opens requests the person's review (pr/publish.ts).
+// refuses on a hit or without a list. A PR it opens requests the person's review, and so does an update unless
+// they approved the commit it pushes (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -113,7 +114,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     }
   }
 
-  const target = await targetOf(io.gh, repo, branch);
+  const target = await targetOf(io.gh, repo, branch, headCommit(root));
   push(root, branch);
   const published = await publish(io.gh, { repo, branch, base: main, title: item.title, body }, target);
   io.write(`honsha pr: ${published.action} ${published.url}\n${flags.map((flag) => `  flagged: ${flag}\n`).join("")}`);

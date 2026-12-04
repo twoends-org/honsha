@@ -1,7 +1,7 @@
 // Who "the person" is on a repository (design §7, §14): an account with admin rights on it, other than the account
 // gh is signed in as. The agent account only ever has write, and an admin could change the repository's rules
 // anyway, so admin is a line the server already draws. `start` lets work begin on an issue such an account wrote or
-// gave a 👍; `pr` requests their review on each PR it opens.
+// gave a 👍; `pr` requests their review on each PR it opens, and again on an update of a commit they did not approve.
 import { CliError } from "./errors.ts";
 import { programMessage } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";

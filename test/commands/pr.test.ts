@@ -96,7 +96,7 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
       `pr list --repo org/kit --head ${BRANCH} --state open --json number,url,title`,
       "api user --jq .login",
       ADMINS,
-      `pr create --repo org/kit --base main --head ${BRANCH} --title Add a thing --body-file - --reviewer owner-a`,
+      `pr create --base main --head ${BRANCH} --title Add a thing --repo org/kit --body-file - --reviewer owner-a`,
     ],
   );
   const body = bodyOf(github);
@@ -160,17 +160,33 @@ test("flags a change to what every session is told or allowed, at any depth for 
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
 });
 
-test("updates the open PR of the branch instead of opening another, and leaves its review requests; an issue elsewhere is linked, not closed", async (t) => {
+const OPEN_PR = { number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" };
+const REVIEWS = 'api --paginate repos/org/kit/pulls/12/reviews --jq .[] | select(.state != "COMMENTED") | "\\(.user.login) \\(.state) \\(.commit_id)"';
+
+/** The arguments of the `gh pr edit` call. */
+function editOf(github: FakeGitHub): string {
+  return github.calls.find((call) => call.args[0] === "pr" && call.args[1] === "edit")?.args.join(" ") ?? "";
+}
+
+test("updates the open PR of the branch instead of opening another; an issue elsewhere is linked, not closed", async (t) => {
   const { repo } = setup(t, { ...ITEM, repo: "org/home", url: "https://github.com/org/home/issues/7" });
   stamp(repo, {}, true);
-  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" }] });
+  const head = repo.git("rev-parse", "HEAD").trim();
+  const github = fakeGitHub({ ...GITHUB, openPrs: [OPEN_PR], reviews: [{ login: "owner-a", state: "APPROVED", commit: head }] });
   await pr(repo.dir, NARRATIVE, github.io);
-  assert.deepEqual(
-    github.calls.map((call) => call.args.slice(0, 2).join(" ")),
-    ["repo view", "pr list", "pr edit"],
-  );
   // The unchanged title stays out of the edit: sent with the body, it keeps GitHub from starting the `names` run.
-  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --body-file -");
+  // The person's approval of the commit pushed stands, so the edit requests no review.
+  assert.deepEqual(
+    github.calls.map((call) => call.args.join(" ")),
+    [
+      "repo view org/kit --json visibility",
+      `pr list --repo org/kit --head ${BRANCH} --state open --json number,url,title`,
+      "api user --jq .login",
+      ADMINS,
+      REVIEWS,
+      "pr edit 12 --repo org/kit --body-file -",
+    ],
+  );
   const body = bodyOf(github);
   assert.match(body, /^Work item: \[org\/home#7\]\(https:\/\/github\.com\/org\/home\/issues\/7\)\n\n## What changed/);
   assert.doesNotMatch(body, /Closes/);
@@ -180,9 +196,37 @@ test("updates the open PR of the branch instead of opening another, and leaves i
 test("an update sends the title only when the PR's title differs from the work item's", async (t) => {
   const { repo } = setup(t);
   stamp(repo);
-  const github = fakeGitHub({ ...GITHUB, openPrs: [{ number: 12, url: "https://github.com/org/kit/pull/12", title: "An older title" }] });
+  const github = fakeGitHub({ ...GITHUB, openPrs: [{ ...OPEN_PR, title: "An older title" }] });
   assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
-  assert.equal(github.calls[2]?.args.join(" "), "pr edit 12 --repo org/kit --title Add a thing --body-file -");
+  assert.equal(editOf(github), "pr edit 12 --title Add a thing --repo org/kit --body-file - --add-reviewer owner-a");
+});
+
+test("an update requests the person's review again unless their latest review, comments aside, approved the commit it pushes", async (t) => {
+  const { repo } = setup(t);
+  const approved = repo.git("rev-parse", "HEAD").trim();
+  repo.commit({ "src/a.ts": "export const a = 2;\n" });
+  stamp(repo);
+  const head = repo.git("rev-parse", "HEAD").trim();
+  const edit = async (reviews: NonNullable<FakeState["reviews"]>, admins = ["owner-a", "owner-b"]): Promise<string> => {
+    const github = fakeGitHub({ agent: "agent-bot", admins, openPrs: [OPEN_PR], reviews });
+    assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
+    return editOf(github);
+  };
+  const requests = "pr edit 12 --repo org/kit --body-file - --add-reviewer owner-a,owner-b";
+  const none = "pr edit 12 --repo org/kit --body-file -";
+
+  // A push dismissed the approval: GitHub ended the request when the review was submitted, so none is left.
+  assert.equal(await edit([{ login: "owner-a", state: "DISMISSED", commit: approved }]), requests);
+  // An approval of an older commit: GitHub may dismiss it after the push, or keep it; the review is requested either way.
+  assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: approved }]), requests);
+  assert.equal(await edit([{ login: "owner-b", state: "APPROVED", commit: head }]), none, "any of the person's accounts");
+  assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: head }, { login: "owner-a", state: "COMMENTED", commit: head }]), none);
+  assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: head }, { login: "owner-b", state: "CHANGES_REQUESTED", commit: head }]), requests);
+  assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: null }]), requests);
+  assert.equal(await edit([{ login: "agent-bot", state: "APPROVED", commit: head }]), requests, "the agent's review is not the person's");
+  assert.equal(await edit([]), requests);
+  // Without an admin no one could approve the update either: it refuses before pushing.
+  await assert.rejects(edit([], ["agent-bot"]), (error) => error instanceof CliError && error.message.startsWith("no account other than the one gh is signed in as has admin rights"));
 });
 
 test("never merges, never turns on auto-merge, never force-pushes", async (t) => {
