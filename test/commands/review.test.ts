@@ -423,6 +423,16 @@ test("an argument is a usage error", async () => {
   await assert.rejects(run(["--fast"]), (error: unknown) => error instanceof CliError && error.code === EXIT.usage);
 });
 
+test("--answers refuses a missing or unreadable file by name", async (t) => {
+  const dir = makeTempDir(t);
+  // A missing file, and a folder, which cannot be read as a file.
+  for (const file of [path.join(dir, "missing.txt"), dir]) {
+    const named = (error: unknown): boolean =>
+      error instanceof CliError && error.code === EXIT.failed && error.message.startsWith(`cannot read ${file}: `);
+    await assert.rejects(run(["--answers", file]), named);
+  }
+});
+
 test("--answers is read no further than its cap, from a file or from standard input that does not end", { timeout: 60_000 }, async (t) => {
   // Outside a repository: answers within the cap get past the reading, to the repository's refusal.
   const dir = makeTempDir(t);

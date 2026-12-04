@@ -15,7 +15,7 @@ import { createReadStream } from "node:fs";
 import { buffer } from "node:stream/consumers";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
-import { CliError, EXIT } from "../lib/errors.ts";
+import { CliError, errorMessage, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
 import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
 import {
@@ -79,7 +79,9 @@ export async function run(args: string[]): Promise<number> {
   const answers =
     file === undefined
       ? undefined
-      : await buffer(createReadStream(file, { fd: file === "-" ? 0 : undefined, end: ANSWERS_BYTES }));
+      : await buffer(createReadStream(file, { fd: file === "-" ? 0 : undefined, end: ANSWERS_BYTES })).catch(
+          (error: unknown) => Promise.reject(new CliError(`cannot read ${file}: ${errorMessage(error)}`)),
+        );
   if (answers !== undefined && answers.length > ANSWERS_BYTES)
     throw new CliError(`--answers holds more than ${ANSWERS_BYTES} bytes: one short line per finding is enough`);
   return review(process.cwd(), io, answers?.toString("utf8"));
