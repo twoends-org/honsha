@@ -32,16 +32,8 @@ export type Runner = (file: string, args: readonly string[], options?: RunOption
 const MAX_BUFFER = 256 * 1024 * 1024;
 
 export function runSync(file: string, args: readonly string[], options: RunOptions = {}): RunResult {
-  const result = spawnSync(file, args, {
-    cwd: options.cwd,
-    env: options.env,
-    input: options.input,
-    timeout: options.timeoutMs,
-    encoding: options.encoding ?? "utf8",
-    maxBuffer: MAX_BUFFER,
-    windowsHide: true,
-    shell: false,
-  });
+  const { cwd, env, input, timeoutMs: timeout, encoding = "utf8" } = options;
+  const result = spawnSync(file, args, { cwd, env, input, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false });
   const timedOut = errnoCode(result.error) === "ETIMEDOUT";
   if (result.error !== undefined && !timedOut) throw startError(file, options, result.error);
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr, timedOut };
@@ -92,6 +84,4 @@ function startError(file: string, options: RunOptions, error: Error): Error {
   return new CliError(`program not found: ${file}`);
 }
 
-function errnoCode(error: Error | undefined): unknown {
-  return error !== undefined && "code" in error ? error.code : undefined;
-}
+const errnoCode = (error: Error | undefined): unknown => (error !== undefined && "code" in error ? error.code : undefined);

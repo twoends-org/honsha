@@ -199,8 +199,8 @@ test("a name is found in a file in UTF-16, in either byte order, and in Latin-1,
 });
 
 test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when a line the change keeps holds a part", (t) => {
-  // Ċ (U+010A) is 0A 01 in little-endian, ਕ (U+0A15) 0A 15 in big-endian: git ends a line after the 0A, inside the
-  // character. The names are invented.
+  // Ċ (U+010A) is 0A 01 and 上 (U+4E0A) 0A 4E in little-endian, ਕ (U+0A15) 0A 15 in big-endian: git ends a line after
+  // the 0A, inside the character. The names are invented.
   const le = (text: string): Buffer => Buffer.from([0xff, 0xfe, ...Buffer.from(text, "utf16le")]);
   const be = (text: string): Buffer => Buffer.from([0xfe, 0xff, ...Buffer.from(text, "utf16le").swap16()]);
   const repo = makeRepo(t);
@@ -210,14 +210,18 @@ test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when
     repo.git("commit", "--quiet", "--message", "UTF-16");
   };
   // le.txt's first name, in its first two lines, stays as it was.
-  commit({ "le.txt": le("Ċelvo\r\nFor Ċxyz.\r\n"), "be.txt": be("For Zuਕxyz.\n") });
+  const kept = { "le.txt": le("Ċelvo\r\nFor Ċxyz.\r\n"), "be.txt": be("For Zuਕxyz.\n"), "cjk-le.txt": le("For Zo上下\nx"), "gurmukhi-be.txt": be("For Zuਕਰਨ.\n") };
+  commit(kept);
   const base = repo.git("rev-parse", "HEAD").trim();
-  // The change keeps the line before each split and changes the one after it; the new files add both.
-  commit({ "le.txt": le("Ċelvo\r\nFor Ċelvo.\r\n"), "be.txt": be("For Zuਕlo.\n"), "new-le.txt": le("x\r\nFor Ċelvo.\r\n"), "new-be.txt": be("x\nFor Zuਕlo.\n") });
+  // The change keeps the line before each split and changes the one after it; the new files add both. The only line
+  // the change adds to cjk-le.txt is 4E 2D 4E ("N-N"), and to gurmukhi-be.txt 32 ("2"): UTF-8 text, with no NUL.
+  const changed = { "le.txt": le("Ċelvo\r\nFor Ċelvo.\r\n"), "be.txt": be("For Zuਕlo.\n"), "cjk-le.txt": le("For Zo上中\nx"), "gurmukhi-be.txt": be("For Zuਕਲਨ.\n") };
+  commit({ ...changed, "new-le.txt": le("x\r\nFor Ċelvo.\r\n"), "new-be.txt": be("x\nFor Zuਕlo.\n") });
   const at = `commit ${short(repo)}`;
 
-  const scan = scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo"], []);
-  assert.deepEqual(scan.hits, ["be.txt line 2", "le.txt line 4", "new-be.txt line 2", "new-le.txt line 2"].map((place) => `${at} ${place}`));
+  const scan = scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo", "Zo上中", "Zuਕਲਨ"], []);
+  const places = ["be.txt line 2", "cjk-le.txt line 2", "gurmukhi-be.txt line 3", "le.txt line 4", "new-be.txt line 2", "new-le.txt line 2"];
+  assert.deepEqual(scan.hits, places.map((place) => `${at} ${place}`));
 });
 
 test("a commit is read as stored, not as a replace ref shows it; its headers too, but not a signature's Base64", (t) => {
