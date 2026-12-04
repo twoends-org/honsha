@@ -79,7 +79,8 @@ a name.
 - Ask a session to work on an issue, or run `/honsha:work <owner/repo>#<n>`. The skill runs `honsha start`, the work,
   `honsha verify`, `honsha review` and `honsha pr`, then follows CI. You approve and merge.
 - A pull request that `honsha pr` opens requests the review of every account with admin rights on the repository other
-  than the agent's: GitHub notifies you, and GitHub Mobile offers you the review. With no such account, it refuses.
+  than the agent's: GitHub notifies you, and GitHub Mobile offers you the review. With no such account, it refuses. An
+  update requests it again, unless your latest review approved the very commit it pushes.
 - In sessions, `honsha` is on the Bash tool's path; in a terminal of your own, run it through the shim (Install).
   `honsha help` lists the commands.
 

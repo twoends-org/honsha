@@ -106,7 +106,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
 | `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its invisible Unicode first, and the pack and `review` say how many characters it lost. Runs the reviewers headless with a JSON verdict. Stamps the verdict to the diff and counts rounds. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
-| `pr` | Opens or updates the PR; a PR it opens requests the person's review (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
+| `pr` | Opens or updates the PR; it requests the person's review, unless their approval of the commit it pushes stands (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
 | `kit-check` | The kit's own checks: size budgets, the code's line width, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: every commit after the base, as pushing publishes it (its author, committer and message, the paths it adds or changes and the lines it adds, binary files included, in UTF-8, UTF-16 or Latin-1), then the branch name, PR title and body. A hit names the commit and the place, never the name. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach, never the agent's own login, which every commit it makes carries; in CI, an environment secret that the person stores by hand. `--list` prints it, and records the print's fingerprint and GitHub's time in the host folder | O1 |
 | `doctor` | Host, tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, whether the CI names list was stored after the host's list was last printed as it is now (the secret's time only, never its value); once a day a headless session asserts that the context arrived | O1 |
@@ -204,8 +204,13 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 6. **PR.** `honsha pr`. The PR states what changed, why, which documents it updated (or why none), how it was verified, which
    checklists applied, the risks and the follow-ups.
    - A PR it opens requests the person's review: each account with admin rights on the repository other than the agent's, as `start`
-     reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. An update leaves the
-     requests as they are. Without such an account no one could approve the PR, so `pr` refuses before it pushes.
+     reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. Without such an
+     account no one could approve the PR, so `pr` refuses before it pushes.
+   - GitHub ends a request once the review is submitted, and under the ruleset (§14) a push needs the person's approval again: a
+     changed diff dismisses it, a changed merge base (a merge of main) blocks the merge until someone approves again, and the latest
+     push must be approved by someone other than its pusher. So an update requests the review again, unless the person's latest
+     review, comments aside, approved the very commit it pushes. GitHub's docs do not say when a push's dismissal shows in the API:
+     `pr` decides from that commit, before the push, and waits for nothing.
    - Above 400 lines the worker splits the work by itself where it can. It asks nobody, except for room under the kit's code budget:
      when making it would take the item past 400 lines, the worker proposes that part to the person first, as an issue (§20).
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.

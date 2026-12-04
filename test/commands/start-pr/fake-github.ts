@@ -19,6 +19,8 @@ export interface FakeState {
   issue?: FakeIssue;
   thumbsUp?: string[];
   openPrs?: { number: number; url: string; title: string }[];
+  /** The reviews of every open PR, oldest first, as GitHub lists them. */
+  reviews?: { login: string; state: "APPROVED" | "CHANGES_REQUESTED" | "COMMENTED" | "DISMISSED"; commit: string | null }[];
   /** What `gh repo view` says; PRIVATE by default. */
   visibility?: string;
   /** owner/name of every repository the agent can reach. */
@@ -69,6 +71,11 @@ const api: Handler = (state, args) => {
   if (first === "--paginate" && second.endsWith("/reactions")) return ok((state.thumbsUp ?? []).map((login) => `${login}\n`).join(""));
   if (first === "--paginate" && second.startsWith("user/repos")) return ok((state.repos ?? []).map((name) => `${name}\n`).join(""));
   if (first === "--paginate" && second.endsWith("/collaborators?affiliation=all&permission=admin")) return ok(state.admins.map((login) => `${login}\n`).join(""));
+  // What pr's --jq program prints: every review but a comment, as "<login> <state> <commit>" (jq writes null as null).
+  if (first === "--paginate" && /^repos\/[^/]+\/[^/]+\/pulls\/\d+\/reviews$/.test(second)) {
+    const verdicts = (state.reviews ?? []).filter((review) => review.state !== "COMMENTED");
+    return ok(verdicts.map(({ login, state: verdict, commit }) => `${login} ${verdict} ${commit ?? "null"}\n`).join(""));
+  }
   const [, encoded] = /^repos\/[^/]+\/[^/]+\/collaborators\/([^/]+)\/permission$/.exec(first) ?? [];
   if (encoded === undefined) return undefined;
   const login = decodeURIComponent(encoded);
