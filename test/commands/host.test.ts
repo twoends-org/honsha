@@ -47,9 +47,10 @@ function identity(name: string, email: string): Record<string, Answer> {
 
 const SET_IDENTITY = [`git config --global user.name ${AGENT}`, `git config --global user.email ${EMAIL}`];
 
-test("the deny rules cover merging, force-push, --no-verify, settings calls and the tokens", () => {
+test("the deny rules cover merging, the app's auto-merge, force-push, --no-verify, settings calls and the tokens", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
-  for (const rule of ["Bash(gh pr merge *)", "Bash(git push *--force*)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"]) {
+  const some = ["Bash(gh pr merge *)", "mcp__ccd_pr__set_auto_merge", "Bash(git push *--force*)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"];
+  for (const rule of some) {
     assert.ok(rules.includes(rule), rule);
   }
   assert.ok(rules.includes("Read(~/.claude/channels/telegram/.env)"));
@@ -96,6 +97,7 @@ test("--dry-run prints the changes and writes nothing", async (t) => {
   assert.match(output.text(), /nothing is written/);
   assert.match(output.text(), /would add \d+ rules to .*settings\.json/);
   assert.match(output.text(), /deny Bash\(gh pr merge \*\)/);
+  assert.match(output.text(), /deny mcp__ccd_pr__set_auto_merge/);
   assert.match(output.text(), /allow mcp__ccd_pr__set_monitor/);
   assert.match(output.text(), /would write the timers' shim/);
   assert.match(output.text(), /would run gh auth setup-git/);
@@ -118,6 +120,8 @@ test("setup writes the rules, the shim and the agent, then has nothing left to c
   assert.equal(await setup(opts, runner.run, capture().out), EXIT.ok);
   const deny = ["Bash(rm *)", ...denyRules(path.dirname(opts.settingsFile))];
   assert.deepEqual(readSettings(opts.settingsFile), { model: "opus", permissions: { deny, allow: ["mcp__ccd_pr__set_monitor"] } });
+  // The app's auto-merge switch is written as denied, beside Auto-fix's allowed one.
+  assert.match(readFileSync(opts.settingsFile, "utf8"), /"deny": \[[^\]]*"mcp__ccd_pr__set_auto_merge"/);
   assert.ok(existsSync(`${opts.settingsFile}.honsha.bak`));
   assert.equal(readFileSync(shimFile(opts.hostDir), "utf8"), SHIM);
   assert.equal(knownAgent(opts.hostDir), AGENT);
