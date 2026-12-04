@@ -127,6 +127,7 @@ test("a passing round stamps the content, counts the round and is not repeated",
     openPoints: [],
     followUps: [],
     notApplied: [],
+    lateFixes: [],
   });
   assert.match(output.join(""), /round 1 of 2, reviewer, 2 entries[\s\S]*holds: read the caller[\s\S]*pass: stamped\.\n$/);
 
@@ -235,23 +236,64 @@ test("a finding not fixed, or whose reason does not hold, stays with the fix rou
     "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix. The author's answer: not applied: c needs no change Fix round: reviewer: c still reads a",
   ]);
   assert.deepEqual(after.notApplied, []);
-  assert.match(refuse.output.join(""), /the fix round, the last one: stamped; its 1 blocking points go to the person in the PR\.\n$/);
+  assert.match(refuse.output.join(""), /the fix round, the last one: stamped; its 1 blocking points go to the person in the PR\. Record a finding fixed since [^\n]*\n$/);
 });
 
-test("a second fix round is refused, and its commits are carried over unreviewed", async (t) => {
+const RECORD = /Record a finding fixed since with `honsha review --answers <file>`: one `<n>: fixed` line each\.\n$/;
+
+test("no round runs after the fix round: its commits are carried over unreviewed, and answers only record fixes", async (t) => {
   const { repo } = await reviewedWithFollowUps(t);
   const fix = io(pass);
   assert.equal(await review(repo.dir, fix.deps, "1: fixed\n"), EXIT.ok);
+  assert.match(fix.output.at(-1) ?? "", /the fix round, the last one: stamped\. Record a finding fixed since/);
   const reviewed = detail(repo);
+  await assert.rejects(review(repo.dir, fix.deps, "1: fixed\n"), /no commit since the fix round: commit the fixes first/);
 
   change(repo, { "src/c.ts": "export const c = 4;\n" });
-  await assert.rejects(review(repo.dir, fix.deps, "2: fixed\n"), /the fix round already ran, one per work item/);
+  await assert.rejects(review(repo.dir, fix.deps, "1: fixed\n2: not in this item\n"), /after the fix round only "<n>: fixed" lines: a finding not fixed stays a follow-up/);
   assert.equal(await review(repo.dir, fix.deps), EXIT.ok);
   assert.equal(fix.calls.length, 1, "no reviewer runs after the fix round");
   assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
   assert.deepEqual(detail(repo), reviewed);
   assert.match(fix.output.at(-1) ?? "", new RegExp(`the commits after ${reviewed.head.slice(0, 12)} are not reviewed: the fix round ran\\.`));
-  assert.doesNotMatch(fix.output.at(-1) ?? "", /--answers/);
+  assert.match(fix.output.at(-1) ?? "", RECORD);
+});
+
+test("a finding fixed after the fix round leaves the follow-ups for the person, with its commit, not reviewed", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  const fix = io((_agent, entries) => ({ findings: [finding("bug", true)], entries: holdAll(entries) }));
+  assert.equal(await review(repo.dir, fix.deps, "1: fixed\n2: not in this item's scope\n"), EXIT.ok);
+  const bug = "reviewer: [bug] src/a.ts:1 bug summary. Recommendation: bug fix.";
+  const other = "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix.";
+  assert.deepEqual([detail(repo).openPoints, detail(repo).followUps], [[bug], [other]], "numbered 1 and 2");
+  const notApplied = detail(repo).notApplied;
+  assert.equal(notApplied.length, 1);
+  const range = `${detail(repo).head.slice(0, 12)}..`;
+
+  change(repo, { "src/c.ts": "export const c = 4;\n" });
+  const first = range + repo.git("rev-parse", "HEAD").trim().slice(0, 12);
+  assert.equal(await review(repo.dir, fix.deps, "2: fixed\n"), EXIT.ok);
+  assert.equal(fix.calls.length, 1, "no reviewer runs");
+  assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
+  const after = detail(repo);
+  assert.deepEqual(after.openPoints, [bug]);
+  assert.deepEqual(after.followUps, [], "a finding recorded as fixed is no follow-up");
+  assert.deepEqual(after.notApplied, notApplied);
+  assert.deepEqual(after.lateFixes, [`Fixed in ${first}, not reviewed: ${other}`]);
+  assert.match(fix.output.at(-1) ?? "", /Blocking:\n {2}1\. reviewer: \[bug\][^\n]*\nFixed after the fix round:\n {2}- Fixed in [0-9a-f]{12}\.\.[0-9a-f]{12}, not reviewed: reviewer: \[other\]/);
+  assert.match(fix.output.at(-1) ?? "", RECORD);
+
+  // What is left is numbered again; one commit can hold several fixes, recorded one at a time.
+  assert.equal(await review(repo.dir, fix.deps, "1: fixed\n"), EXIT.ok);
+  assert.deepEqual(detail(repo).openPoints, []);
+  assert.deepEqual(detail(repo).lateFixes, [`Fixed in ${first}, not reviewed: ${other}`, `Fixed in ${first}, not reviewed: ${bug}`]);
+  assert.doesNotMatch(fix.output.at(-1) ?? "", /Record a finding/, "nothing is left to record");
+  const recorded = detail(repo);
+
+  change(repo, { "src/c.ts": "export const c = 5;\n" });
+  assert.equal(await review(repo.dir, fix.deps), EXIT.ok);
+  assert.deepEqual(detail(repo), recorded, "later commits carry the record over");
+  assert.equal(fix.calls.length, 1);
 });
 
 test("answers name findings of a full round by number, each once", async (t) => {

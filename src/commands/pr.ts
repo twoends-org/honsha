@@ -89,7 +89,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     narrative,
     verified: verifiedLines(root, review),
     checklists: `Areas: ${listOrNone(review.areas)}. Stacks: ${listOrNone(review.stacks)}.`,
-    openPoints: [...review.openPoints, ...unreviewed(root, review)],
+    openPoints: [...review.openPoints, ...unreviewed(root, review), ...review.lateFixes],
     reviewFollowUps: review.followUps,
     notApplied: review.notApplied,
   });

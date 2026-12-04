@@ -88,7 +88,15 @@ export interface ReviewDetail {
   followUps: string[];
   /** Findings the author did not apply, each with the reason the fix round upheld. */
   notApplied: string[];
+  /**
+   * Findings the session fixed after the fix round, each with the commits that hold the fix: no reviewer saw it, so
+   * they go to the person among the open points, not to the follow-ups.
+   */
+  lateFixes: string[];
 }
+
+/** The detail's lists, each checked the same way. */
+const LISTS = ["areas", "stacks", "openPoints", "followUps", "notApplied", "lateFixes"] as const;
 
 /** `<git-dir>/honsha/`, created unless `create` is false (a hook that runs in repositories Honsha does not manage). */
 export function stateDir(cwd: string, options: { create?: boolean } = {}): string {
@@ -147,18 +155,14 @@ export function verifyDetail(value: unknown): VerifyDetail | undefined {
 export function reviewDetail(value: unknown): ReviewDetail | undefined {
   if (!hasFields(value, { item: "string", rounds: "number", fixRound: "boolean", head: "string", security: "boolean" }))
     return undefined;
-  const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied } = value;
-  if (
-    !isStringArray(areas) ||
-    !isStringArray(stacks) ||
-    !isStringArray(openPoints) ||
-    !isStringArray(followUps) ||
-    !isStringArray(notApplied)
-  )
-    return undefined;
   // `head` becomes a git argument for the fix round: only a full commit hash, SHA-1 or SHA-256, never an option.
-  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(head)) return undefined;
-  return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied };
+  if (!hasLists(value, LISTS) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value.head)) return undefined;
+  const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied, lateFixes } = value;
+  return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied, lateFixes };
+}
+
+function hasLists<K extends string>(value: Record<string, unknown>, names: readonly K[]): value is Record<K, string[]> {
+  return names.every((name) => isStringArray(value[name]));
 }
 
 export function writeStamp(cwd: string, stamp: Stamp): void {

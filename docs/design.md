@@ -298,6 +298,9 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
     on a functional bug, an exploitable hole or a broken core rule in those commits.
   - A finding fixed, or whose reason holds, leaves the follow-ups; the PR lists one whose reason holds as not applied, with the reason.
   - Later commits are carried over unreviewed, and the PR names them. The open points go to the person in the PR, with a recommendation.
+  - After the fix round, `review --answers` records the findings the session fixed in later commits, one `<n>: fixed` line each: no
+    reviewer runs, and the PR lists each among the open points, not reviewed, with the commits since the fix round that hold the fix, not
+    among the follow-ups. A finding not fixed stays a follow-up, since no reviewer is left to judge a reason.
 - **What the stamps do.** They catch a skipped step, not a session that lies. The person's approval and CI remain the gates.
 
 ## 10. The assistant (hub)

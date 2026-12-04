@@ -8,8 +8,9 @@
 //   ## Follow-ups
 //
 // `pr` checks it and adds what the scripts know: the work item, the flags, how it was verified, which
-// checklists applied, the review's open points and the findings not applied, each with its reason. The review's
-// other non-blocking findings join the follow-ups.
+// checklists applied, the review's open points and the findings not applied, each with its reason. The open points
+// include the commits no round reviewed and the findings fixed in them, each with those commits. The review's other
+// non-blocking findings join the follow-ups.
 //
 // `## Follow-ups` is a stable format: `sweep` turns it into issues after the merge (design §7 step 8). It is the
 // body's last section and holds either the line "None." or one follow-up per line, each on a single line:
