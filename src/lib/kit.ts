@@ -9,7 +9,7 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { programMessage, runSync, type Runner } from "./exec.ts";
-import { isRecord, readJsonFileIfExists } from "./json.ts";
+import { hasFields, isRecord, readJsonFileIfExists } from "./json.ts";
 
 export interface InstalledPlugin {
   /** `honsha@<marketplace>`. */
@@ -35,9 +35,7 @@ export function installedPlugin(claudeDir: string): InstalledPlugin | undefined 
   for (const [id, installs] of Object.entries(plugins)) {
     if (!id.startsWith(PLUGIN) || !Array.isArray(installs)) continue;
     const install = installs.filter(isRecord).find((entry) => entry["scope"] === "user");
-    const version = install?.["version"];
-    const installPath = install?.["installPath"];
-    if (typeof version === "string" && typeof installPath === "string") return { id, marketplace: id.slice(PLUGIN.length), version, installPath };
+    if (hasFields(install, { version: "string", installPath: "string" })) return { id, marketplace: id.slice(PLUGIN.length), version: install.version, installPath: install.installPath };
   }
   return undefined;
 }

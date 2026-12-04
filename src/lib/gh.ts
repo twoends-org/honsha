@@ -1,7 +1,7 @@
 // Running the GitHub CLI. Commands receive the runner, so tests answer for GitHub and make no real call.
 import { CliError } from "./errors.ts";
 import { programMessage, run, runOk, type RunResult } from "./exec.ts";
-import { isRecord, parseJson } from "./json.ts";
+import { hasFields, parseJson } from "./json.ts";
 
 /** Runs `gh` with these arguments; `input` goes to its standard input. */
 export type GhRunner = (args: readonly string[], input?: string) => Promise<RunResult>;
@@ -47,7 +47,6 @@ export function originRepo(root: string): string {
 /** Whether anyone can read the repository: then no personal name may reach it (lib/names.ts). */
 export async function isPublicRepo(gh: GhRunner, repo: string): Promise<boolean> {
   const value = await ghJson(gh, ["repo", "view", repo, "--json", "visibility"]);
-  const visibility = isRecord(value) ? value["visibility"] : undefined;
-  if (typeof visibility !== "string") throw new CliError(`gh repo view ${repo} did not say the repository's visibility`);
-  return visibility.toUpperCase() === "PUBLIC";
+  if (!hasFields(value, { visibility: "string" })) throw new CliError(`gh repo view ${repo} did not say the repository's visibility`);
+  return value.visibility.toUpperCase() === "PUBLIC";
 }
