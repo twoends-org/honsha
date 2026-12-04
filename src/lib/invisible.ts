@@ -9,6 +9,5 @@ const INVISIBLE = /\p{Default_Ignorable_Code_Point}/gu;
 
 /** `text` without its invisible characters, and how many it held: the caller says so, never removes them silently. */
 export function withoutInvisible(text: string): { text: string; removed: number } {
-  const removed = text.match(INVISIBLE)?.length ?? 0;
-  return { text: removed === 0 ? text : text.replace(INVISIBLE, ""), removed };
+  return { text: text.replace(INVISIBLE, ""), removed: text.match(INVISIBLE)?.length ?? 0 };
 }
