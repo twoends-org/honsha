@@ -73,15 +73,17 @@ export function intentOf(issue: Pick<Issue, "title" | "body" | "url">): string {
 
 /**
  * The largest item `start` writes for an issue of `repo`, which `verify` measures the session context with (design §8):
- * GitHub's longest issue title, 256 chars, and so the longest branch; the longest intent; the longest approval wording;
- * an author at GitHub's longest account name, 39 chars; a 6-digit issue number. GitHub's docs state neither limit:
- * https://github.com/dead-claudia/github-limits tested them.
+ * GitHub's longest issue title, 256 chars, and so the longest branch; the longest intent, holding a Markdown code block,
+ * whose fence makes the intent's own one longer; the longest approval wording; an author at GitHub's longest account
+ * name, 39 chars; a 6-digit issue number. GitHub's docs state neither limit: https://github.com/dead-claudia/github-limits
+ * tested them. Not bounded: a title of characters outside the BMP (two UTF-16 units each, so up to 256 more), a longer
+ * run of backticks in the intent, and the branch of a session that `start` takes as it is.
  */
 export function fullSizeItem(repo: string): WorkItem {
   const number = 999_999;
   const title = "t".repeat(256);
   const url = `https://github.com/${repo}/issues/${number}`;
-  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "i".repeat(MAX_INTENT_CHARS), branch: itemBranch(number, title), startedAt: "" };
+  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "```".padEnd(MAX_INTENT_CHARS, "i"), branch: itemBranch(number, title), startedAt: "" };
 }
 
 function report(item: WorkItem, basis: string, place: Place): string {

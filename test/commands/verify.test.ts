@@ -165,6 +165,13 @@ test("the full-size item is an issue of the GitHub repository that origin names;
   s.repo.git("remote", "set-url", "origin", "https://example.org/acme/app.git");
   assert.equal(await verifyIn(s), EXIT.failed);
   assert.match(s.io.output(), /FAILED +decisions +could not run\n +origin is not a github\.com repository/);
+
+  const noLog = setup(t);
+  noLog.repo.git("remote", "remove", "origin");
+  noLog.repo.git("rm", "--quiet", "docs/decisions.md");
+  noLog.repo.commit({}, "no decision log");
+  assert.equal(await verifyIn(noLog), EXIT.ok, noLog.io.output());
+  assert.match(noLog.io.output(), /^ {2}ok +decisions +no docs\/decisions\.md$/m);
 });
 
 test("a decision log behind a link fails, unread", async (t) => {

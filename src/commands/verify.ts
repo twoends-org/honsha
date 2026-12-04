@@ -115,11 +115,11 @@ async function installDependencies(ctx: Context): Promise<StepResult> {
  * whatever the current item is: the change that grows the log or core is the one that fails, and it makes room.
  */
 function checkContextBudget(ctx: Context): StepResult {
+  const decisions = readDecisions(ctx.root);
+  if (decisions === undefined) return passed("decisions", "no docs/decisions.md");
+  if ("refused" in decisions) return failed("decisions", decisions.refused, [LINKED_DECISIONS]);
   const core = parseStandard(readFileSync(path.join(ctx.kitRoot, "standards", "core.md"), "utf8")).body;
-  const parts = { core, decisions: readDecisions(ctx.root), item: fullSizeItem(originRepo(ctx.root)) };
-  if (parts.decisions === undefined) return passed("decisions", "no docs/decisions.md");
-  if ("refused" in parts.decisions) return failed("decisions", parts.decisions.refused, [LINKED_DECISIONS]);
-  const size = buildContext(parts, Number.POSITIVE_INFINITY).length;
+  const size = buildContext({ core, decisions, item: fullSizeItem(originRepo(ctx.root)) }, Number.POSITIVE_INFINITY).length;
   const measured = `the session context is ${size} of ${BUDGET.contextChars} chars with a full-size work item: ${BUDGET.contextChars - size} left`;
   if (size <= BUDGET.contextChars) return passed("decisions", measured);
   return failed("decisions", measured, ["docs/decisions.md no longer fits the session context: merge lines, or retire those a standard states or a check enforces"]);

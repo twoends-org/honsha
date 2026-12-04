@@ -149,6 +149,8 @@ test("the full-size item takes, in the context, at least the room of any item st
   assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length);
   const size = (item: WorkItem): number => buildContext({ core: "CORE", decisions: undefined, item }).length;
   for (const approval of ["wrote", "thumbs-up", "asked"] as const) assert.ok(size({ ...full, approval }) <= size(full), approval);
+  const withCode = intentOf({ title: "Title", body: `Run:\n\`\`\`\nhonsha verify\n\`\`\`\n${"x".repeat(5_000)}`, url: full.url });
+  assert.ok(size({ ...full, intent: withCode }) <= size(full), "an intent with a Markdown code block");
 });
 
 test("branch names: item number and a short ASCII slug of the title", () => {
