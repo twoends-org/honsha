@@ -121,7 +121,8 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, 
     stacks: [...new Set([...(fix?.last.stacks ?? []), ...pack.stacks])].toSorted(),
     security,
     openPoints: [...carried.openPoints, ...blocking],
-    followUps: [...carried.followUps, ...followUps],
+    // A finding the reviewer reports again in the same words is listed once, under one number.
+    followUps: [...new Set([...carried.followUps, ...followUps])],
     notApplied: carried.notApplied,
   };
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok, detail });

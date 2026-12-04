@@ -154,6 +154,7 @@ test("blocking points fail a round; the last round hands them to the person; lat
   assert.equal(readStamp(repo.dir, "review")?.ok, true);
   assert.equal(detail(repo).rounds, 2);
   assert.equal(detail(repo).openPoints.length, 1);
+  assert.deepEqual(detail(repo).followUps, ["reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix."], "a follow-up reported again in the same words is listed once");
   const round2 = detail(repo);
 
   change(repo, { "src/a.ts": "export const a = 4;\n" });
