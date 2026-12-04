@@ -39,6 +39,8 @@ test("runShell runs a declared command line, and a timeout stops a program", asy
   assert.equal(shell.stdout, "ok");
   const slow = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { timeoutMs: 200 });
   assert.equal(slow.timedOut, true);
+  const quick = await run(process.execPath, ["-e", "process.exitCode = 3"], { timeoutMs: 60_000 });
+  assert.deepEqual([quick.code, quick.timedOut], [3, false]);
 });
 
 test("cli: help lists commands, an unknown command is a usage error", () => {

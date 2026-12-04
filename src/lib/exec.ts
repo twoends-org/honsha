@@ -72,33 +72,21 @@ export function programMessage(result: RunResult): string {
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
   return new Promise((resolve, reject) => {
-    // stdio stays spawn's default: a pipe for each of the three.
+    // stdio stays spawn's default: a pipe for each of the three. Spawn's own `timeout` kills the program, with
+    // `child.kill()`, which nothing else here calls: so `killed` says it timed out.
     const child = spawn(file, args, {
       cwd: options.cwd,
       env: options.env,
+      timeout: options.timeoutMs,
       windowsHide: true,
       shell,
     });
     let stdout = "";
     let stderr = "";
-    let timedOut = false;
     child.stdout.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stdout += chunk));
     child.stderr.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stderr += chunk));
-    const timer =
-      options.timeoutMs === undefined
-        ? undefined
-        : setTimeout(() => {
-            timedOut = true;
-            child.kill();
-          }, options.timeoutMs);
-    child.on("error", (error) => {
-      clearTimeout(timer);
-      reject(startError(file, options, error));
-    });
-    child.on("close", (code) => {
-      clearTimeout(timer);
-      resolve({ code: code ?? -1, stdout, stderr, timedOut });
-    });
+    child.on("error", (error) => reject(startError(file, options, error)));
+    child.on("close", (code) => resolve({ code: code ?? -1, stdout, stderr, timedOut: child.killed }));
     child.stdin.on("error", () => {
       // The program may exit before reading its input; that is not an error here.
     });
