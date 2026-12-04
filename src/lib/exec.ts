@@ -14,6 +14,8 @@ export interface RunOptions {
   input?: string;
   /** Kill the program after this many milliseconds. */
   timeoutMs?: number;
+  /** How both output streams are read; "latin1" keeps each byte as one character, for output that need not be UTF-8. */
+  encoding?: "utf8" | "latin1";
 }
 
 export interface RunResult {
@@ -35,7 +37,7 @@ export function runSync(file: string, args: readonly string[], options: RunOptio
     env: options.env,
     input: options.input,
     timeout: options.timeoutMs,
-    encoding: "utf8",
+    encoding: options.encoding ?? "utf8",
     maxBuffer: MAX_BUFFER,
     windowsHide: true,
     shell: false,
@@ -80,8 +82,8 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
     let stdout = "";
     let stderr = "";
     let timedOut = false;
-    child.stdout.setEncoding("utf8").on("data", (chunk: string) => (stdout += chunk));
-    child.stderr.setEncoding("utf8").on("data", (chunk: string) => (stderr += chunk));
+    child.stdout.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stdout += chunk));
+    child.stderr.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stderr += chunk));
     const timer =
       options.timeoutMs === undefined
         ? undefined

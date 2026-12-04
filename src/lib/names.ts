@@ -8,6 +8,7 @@
 // agent makes carries it, so a list that held it would fail every change. In CI the list is the HONSHA_NAMES
 // variable, from an environment secret that the person stores by hand from `names --list`.
 // The repository under scan never counts its own owner and name: they are public as its address.
+import { isUtf8 } from "node:buffer";
 import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -124,10 +125,25 @@ export function maskNames(text: string, names: readonly string[]): string {
   return out;
 }
 
+// The readings of an added line that is not UTF-8 text. The WHATWG label "latin1" reads windows-1252, whose letters
+// are Latin-1's and more.
+const READINGS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new TextDecoder(label));
+
+/**
+ * An added line, from its bytes, as the text to scan. Git diffs bytes: a line of a UTF-16 file has a NUL beside each
+ * ASCII letter, and a Latin-1 letter is not valid UTF-8. Such a line is read in each encoding, and from its second byte
+ * too, since git ends a UTF-16 line within the newline's two bytes; the readings are joined by newlines, which break
+ * words.
+ */
+function addedText(bytes: Buffer): string {
+  if (isUtf8(bytes) && !bytes.includes(0)) return bytes.toString("utf8");
+  return [bytes, bytes.subarray(1)].flatMap((from) => READINGS.map((reading) => reading.decode(from))).join("\n");
+}
+
 // The push publishes every commit after the base, not only the last state: the commits are read one by one, as git
 // stores them and the push sends them, never as a local replace ref shows them. Raw headers, which no .mailmap
 // rewrites, so the author and committer are what the commit holds; `--text`, so a binary file, or one that
-// .gitattributes marks as binary, is read too. The output does not depend on the host's git config: each option that
+// .gitattributes marks as binary, is read too, and as bytes, so a file in UTF-16 or Latin-1 is read too. The output does not depend on the host's git config: each option that
 // a setting could change is given (`--root` against `log.showRoot`, `--encoding=UTF-8` against
 // `i18n.logOutputEncoding`, the diff's form and colour); `--pretty=raw` prints the full SHA whatever
 // `log.abbrevCommit` says. A merge is read against its first parent: when the item's branch merges the default
@@ -145,7 +161,7 @@ export function scanChange(root: string, base: string, names: readonly string[],
     if (nameSpans(text, names).length > 0) hits.push(place);
   };
   // A run that times out fails, so the scan denies rather than pass.
-  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root, timeoutMs: 300_000 });
+  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root, timeoutMs: 300_000, encoding: "latin1" });
   // `line`: -1 in a commit's header and message, 0 in a file's header, else the number of the next added line.
   // `field`: the header line, or the header a continuation line (one that starts with a space) belongs to.
   // `armored`: inside an armor block, from its BEGIN line to the line before its END line.
@@ -159,7 +175,10 @@ export function scanChange(root: string, base: string, names: readonly string[],
     if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(text, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
   };
   const lines = log.split("\n");
-  for (const [index, text] of lines.entries()) {
+  for (const [index, raw] of lines.entries()) {
+    // Each byte is one character of `raw`: git's own lines are UTF-8, a file's are read by addedText.
+    const bytes = Buffer.from(raw, "latin1");
+    const text = bytes.toString("utf8");
     if (text.startsWith("commit ")) [commits, at, line, message, armored] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false];
     else if (text.startsWith("diff --git ")) {
       // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
@@ -169,7 +188,7 @@ export function scanChange(root: string, base: string, names: readonly string[],
       [file, line] = [maskNames(raw, names), 0];
       if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
     } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
-    else if (line > 0 && text.startsWith("+")) hit(text, `${at} ${file} line ${line++}`);
+    else if (line > 0 && text.startsWith("+")) hit(addedText(bytes.subarray(1)), `${at} ${file} line ${line++}`);
     else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
     else if (line < 0) header(text);
   }
