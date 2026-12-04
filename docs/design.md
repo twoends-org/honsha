@@ -123,6 +123,16 @@ LICENSE                  MIT, copyright TWO ENDS
 | `issue --kit` | Moves the person's feedback to the public kit as an issue after the names scan | O3 |
 | `discover` | Weekly signals (§11) | O4 |
 
+A session keeps the plugin copy it loaded until `/reload-plugins`, which only the person can type; Claude Code keeps
+an old version 14 days after an update. So that an open item is brought up to date after a merge with no step from the
+person, an older copy's CLI hands each command, from the Bash tool and from the hooks alike, to the installed plugin's
+(`installedCli` in `src/lib/kit.ts`): `verify`, `review` and `pr` run the installed kit, and `verify` refuses when that
+kit is behind main. What stays the older copy's: its `bin/honsha` and the hand-over itself; `hooks.json` (which events
+and tools run `context` and `rules`); the skills and agents the session itself loads (the reviewers that `review`
+starts are the installed kit's); and what the session already read: the context printed at its start, until
+compaction runs `context` again, and the checklists `rules` already showed. A copy older than the hand-over has none
+of it: such a session needs `/reload-plugins` once.
+
 ## 5. The home (private repository)
 
 ```
