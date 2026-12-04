@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
-import { run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
+import { MAX_BUFFER, run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { makeTempDir } from "../helpers/repo.ts";
 
@@ -39,8 +39,19 @@ test("runShell runs a declared command line, and a timeout stops a program", asy
   assert.equal(shell.stdout, "ok");
   const slow = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { timeoutMs: 200 });
   assert.equal(slow.timedOut, true);
+  // A program that exits with 0 on the timeout's signal still timed out (POSIX: Windows cannot catch it).
+  const caught = "process.on('SIGTERM', () => process.exit(0)); setTimeout(() => {}, 10000)";
+  assert.equal((await run(process.execPath, ["-e", caught], { timeoutMs: 1000 })).timedOut, true);
   const quick = await run(process.execPath, ["-e", "process.exitCode = 3"], { timeoutMs: 60_000 });
   assert.deepEqual([quick.code, quick.timedOut], [3, false]);
+});
+
+test("run ends a program that writes past the cap, and fails naming the program and the cap", async () => {
+  // Writes without end: the cap ends it; the timeout only keeps a broken cap from hanging the tests.
+  const endless = "const chunk = Buffer.alloc(1 << 20, 97); const write = () => process.stdout.write(chunk, write); write()";
+  const said = `${process.execPath} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`;
+  const capped = run(process.execPath, ["-e", endless], { timeoutMs: 60_000 });
+  await assert.rejects(capped, (error) => error instanceof CliError && error.message === said);
 });
 
 test("cli: help lists commands, an unknown command is a usage error", () => {

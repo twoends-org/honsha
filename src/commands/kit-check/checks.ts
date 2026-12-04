@@ -16,10 +16,12 @@ const LIMITS: [RegExp, number][] = [
   [/^standards\/hosts\/[^/]+\.md$/, BUDGET.hostChars],
 ];
 
-// The wiring design §4 requires: the context at session start; the rules before every edit and every shell command.
+// The wiring design §4 requires: the context at session start; the rules before every edit and every shell command;
+// the check of Auto-fix's switch before each of its calls.
 const WIRING: { event: string; command: string; tools: string[] }[] = [
   { event: "SessionStart", command: "context", tools: [] },
   { event: "PreToolUse", command: "rules", tools: ["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"] },
+  { event: "PreToolUse", command: "monitor", tools: ["mcp__ccd_pr__set_monitor"] },
 ];
 
 /** The kit's files that exist: tracked ones and new ones git does not ignore. POSIX, relative to the root. */
@@ -139,13 +141,13 @@ function records(value: unknown): Record<string, unknown>[] {
   return Array.isArray(value) ? value.filter(isRecord) : [];
 }
 
-/** Claude Code's matcher: none, "" or "*" match every tool; otherwise a pattern of tool names such as `Edit|Write`. */
+/**
+ * Claude Code's matcher as the kit writes it: none, "" or "*" match every tool; otherwise exact tool names of letters,
+ * digits, `_` and `-`, separated by `|` or `,`, such as `Edit|Write`. A matcher with any other character, a space
+ * included, matches no tool here, so a hook wired that way fails the check: Claude Code reads most such characters as
+ * an unanchored regular expression, and its docs do not say whether it trims spaces around a name.
+ */
 function matches(matcher: unknown, tool: string): boolean {
   if (matcher === undefined || matcher === "" || matcher === "*") return true;
-  if (typeof matcher !== "string") return false;
-  try {
-    return new RegExp(`^(?:${matcher})$`).test(tool);
-  } catch {
-    return false;
-  }
+  return typeof matcher === "string" && !/[^\w|,-]/.test(matcher) && matcher.split(/[|,]/).includes(tool);
 }

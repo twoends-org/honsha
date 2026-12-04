@@ -65,7 +65,8 @@ Out of scope: the person's private life (calendar, email, reminders).
 .claude-plugin/
   plugin.json            manifest; no version field, so every merge to main is a version
   marketplace.json       the repository is its own marketplace
-hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`
+hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`;
+                         PreToolUse(mcp__ccd_pr__set_monitor) → `honsha monitor`, whose failure blocks the call
 agents/
   hub.md                 the assistant (the session's own agent); no web fetch tool
   reviewer.md            judges a review pack; answers with a JSON verdict (§9)
@@ -103,6 +104,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | --- | --- | --- |
 | `context` | Prints the session context: core, the repository's decisions, the open work item. On a compacted session it also re-arms `rules` | O1 |
 | `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes | O1 |
+| `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
 | `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its invisible Unicode first, and the pack and `review` say how many characters it lost. Runs the reviewers headless with a JSON verdict, whose every text loses its invisible Unicode before it is checked, shown, stamped or published, and says how many characters it lost. Stamps the verdict to the diff and counts rounds. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
@@ -129,7 +131,7 @@ person, an older copy's CLI hands each command, from the Bash tool and from the 
 (`installedCli` in `src/lib/kit.ts`): `verify`, `review` and `pr` run the installed kit, and `verify` refuses when that
 kit is behind main. The installed copy says when its command starts; when it fails before (a folder half-written by an
 update), the older copy runs the command itself, so a hook still checks the call. What stays the older copy's: its
-`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context` and `rules`); the skills and
+`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context`, `rules` and `monitor`); the skills and
 agents the session itself loads (the reviewers that `review` starts are the installed kit's); and what the session
 already read: the context printed at its start, until compaction runs `context` again, and the checklists `rules`
 already showed. A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
@@ -218,9 +220,12 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
-   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. The app gives the tool's
-     schema only to its own sessions, and no script sees it, so the worker checks before each call that the tool still switches only
-     Auto-fix and auto-archive (skill `work`).
+   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. A hook's deny decides even
+     over a matching allow rule, so the `monitor` hook keeps the rule to Auto-fix: it refuses a call that carries any parameter but
+     the four that switch only Auto-fix and auto-archive, and, with `"onFailure": "block"`, every call while the hook fails (Claude
+     Code's hooks and permissions docs, `onFailure` from 2.1.295; both tested on 2.1.335 against an allow rule, `onFailure` in a
+     plugin's hooks). A later version of the tool that could do more is refused once the call uses it. The app gives the tool's
+     schema only to its own sessions, and no script sees it, so the worker also reads it before the call (skill `work`).
    - A PR behind main cannot merge (§14). Its worker merges main into the branch, never rebasing, and runs `verify`, `review` and `pr`
      again. The person never uses GitHub's **Update branch**, which would make a commit in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
@@ -379,7 +384,8 @@ only when it is on, and a missed run happens at the next start.
 
 - **Setup.** `honsha host setup` installs and configures the host step by step (§4). `honsha doctor` checks it.
 - **Windows: Smart App Control off.** It refuses unsigned programs, and the native binaries `verify` runs (oxlint's binding, tsgolint,
-  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start, such as tsgolint.exe.
+  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start, such as tsgolint.exe, or a binding
+  it refused to load, with the system's reason.
 - **Claude sign-in on the VPS.** It uses `claude setup-token` on the Max plan. That sign-in cannot open Remote Control sessions. Remote
   Control is not part of the design: the person reaches the VPS through Telegram, and through SSH for maintenance.
 - **Parallel workers** are capped (default 2), so that the hub and the person's own use stay within the plan's limits.
@@ -456,7 +462,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | --- | --- |
 | Boundaries: server-side, hold even if a session or the host is compromised | The agent's GitHub identity and the ruleset (§14); secrets scoped to protected environments |
 | Host-side: hold unless the host itself is compromised | The Telegram allowlist; the bot token readable by the channel and not by sessions (sandbox rule on the VPS, deny rule on the PC); the person's sign-ins off the VPS |
-| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, force-push, `--no-verify`, settings calls, the token file); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
+| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, a session's own `git push`, `--no-verify`, settings calls, the token file); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
 
 | Threat | Control |
 | --- | --- |
@@ -470,7 +476,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | Compromised GitHub Action | Third-party actions pinned to a commit; minimal `permissions:` |
 | Telegram account taken over, or a prompt approved from Telegram | Nothing done through the hub can exceed the agent's GitHub rights; 2FA on Telegram |
 | Bot token leak | Host-side protection of the token file; rotation documented |
-| A personal name reaches a public repository | Before the push, `pr` scans every commit of the change (author, committer, message, the paths it adds or changes, the lines it adds), the branch and the PR text, and refuses on a hit or without the list; the list is generated from every repository the agent can reach, plus `names.txt`; the reviewer reports what identifies the person beyond the list; the kit's `names` workflow is a backstop, with a copy of the list whose falling behind `doctor` reports, and a hit there is already public: the session stops and the person follows the README's steps; `issue --kit` scans issues |
+| A personal name reaches a public repository | Sessions push only through `pr`: deny rules refuse their own `git push` and `git -C <dir> push` (a seatbelt: a push written another way gets past them). Before the push, `pr` scans every commit of the change (author, committer, message, the paths it adds or changes, the lines it adds), the branch and the PR text, and refuses on a hit or without the list; the list is generated from every repository the agent can reach, plus `names.txt`; the reviewer reports what identifies the person beyond the list; the kit's `names` workflow is a backstop, with a copy of the list whose falling behind `doctor` reports, and a hit there is already public: the session stops and the person follows the README's steps; `issue --kit` scans issues |
 | The PC hosts both the sessions and the person's sign-ins (until O5) | The mitigations in §13; accepted until O5 |
 
 The tables change only after an incident or when a boundary is added.
@@ -511,7 +517,7 @@ Each objective leaves a tool that is used from then on.
 
 | | Objective | Done when |
 | --- | --- | --- |
-| **O1** | **The workflow on itself.** Public kit repo with its ruleset (set by the person following the README); agent account; `host setup` minimal; plugin with the two hooks; skill `work`; `context`, `rules`, `start`, `verify`, `review` with the blast radius, `pr`, `kit-check`, `names`, `doctor`; reviewer and security-reviewer agents (the kit's own changes touch the secrets and ci-deploy areas, §9); `verify.yml`; core, the four first areas, the TypeScript stack, the Windows host file; the decision log | An issue of the kit becomes a merged PR through the workflow; `doctor` shows the context arrived; the review ran through `honsha review`; the probe passes on a public repository |
+| **O1** | **The workflow on itself.** Public kit repo with its ruleset (set by the person following the README); agent account; `host setup` minimal; plugin with its hooks; skill `work`; `context`, `rules`, `start`, `verify`, `review` with the blast radius, `pr`, `kit-check`, `names`, `doctor`; reviewer and security-reviewer agents (the kit's own changes touch the secrets and ci-deploy areas, §9); `verify.yml`; core, the four first areas, the TypeScript stack, the Windows host file; the decision log | An issue of the kit becomes a merged PR through the workflow; `doctor` shows the context arrived; the review ran through `honsha review`; the probe passes on a public repository |
 | **O2** | **Home and the first product.** Team plan; organisation ruleset; `admin`; the probe on a private repository; home repo, a project like the others; `project add`, `check`, `sweep`; security fixes without waiting; kit changes run against the product's main; OS timers; the areas and stack that the product needs | A product PR is merged through the workflow; `check` and `sweep` run from the timers |
 | **O3** | **The assistant on the PC.** `hub`, hub agent, skill `intake`, reader, `fetch`, `media`, `notify`, `follow`, `issue --kit`; workers started with `claude --bg` and messages between hub and workers | A forwarded video (≤ 20 MB) becomes an evaluated issue and the verdict arrives on Telegram; a request on Telegram ends in a "PR ready" message |
 | **O4** | **Discovery and freshness.** `discover`, skill `discover`, the digest | The first Monday digest arrives from the timer; one signal has become an issue |

@@ -211,9 +211,10 @@ test("the pinned lint must run here and report a floating promise, as verify run
   assert.deepEqual((await checkLint(io({ dlx: dirty }), KIT_ROOT)).details, ["first", shown, "last"]);
 });
 
+// A pnpm dlx path as Node printed it on Windows, for an invented user.
+const cached = (user: string, ...rest: string[]): string => ["C:", "Users", user, "AppData", "Local", "pnpm-cache", "dlx", "0a1b", "node_modules", ...rest].join("\\");
+
 test("the lint line names a program the system refused to start, which Node's error names only above its last lines", async () => {
-  // A pnpm dlx path as Node printed it on Windows, for an invented user.
-  const cached = (user: string, ...rest: string[]): string => ["C:", "Users", user, "AppData", "Local", "pnpm-cache", "dlx", "0a1b", "node_modules", ...rest].join("\\");
   const binary = [".pnpm", "@oxlint-tsgolint+win32-x64@7.0.2008", "node_modules", "@oxlint-tsgolint", "win32-x64", "tsgolint.exe"];
   const stack = ["Object.spawnSync", "spawnSync", "Object.execFileSync", "Object.<anonymous>", "Module._compile", "Object..js", "Module.load"];
   const props = ["errno: -4094,", "code: 'UNKNOWN',", "syscall: 'spawnSync…',", "path: '…',", "spawnargs: [ 'headless' ],", "error: [Circular *1],", "status: null,", "pid: 0"];
@@ -236,6 +237,31 @@ test("the lint line names a program the system refused to start, which Node's er
   assert.match(long.summary, /refused to start tsgolint\.exe,/);
   assert.equal(long.details[0], `…${longer.slice(-199)}`);
   assert.equal(long.details[0]?.length, 200);
+});
+
+test("the lint line names a binding the system refused to load, which oxlint's loader nests in Node's error", async () => {
+  const binding = cached("dev", ".pnpm", "@oxlint+binding-win32-x64-msvc@1.95.0", "node_modules", "@oxlint", "binding-win32-x64-msvc", "oxlint.win32-x64-msvc.node");
+  const loader = cached("dev", ".pnpm", "oxlint@1.95.0", "node_modules", "oxlint", "dist", "bindings.js");
+  const url = `file:///${loader.replaceAll("\\", "/")}`;
+  // Node's error as oxlint 1.95.0's loader threw it on Windows: each load it tried is the cause of the next, nested.
+  const stack = (pad: string): string[] => [`${pad}    at ${url}:402:15`, `${pad}    ... 5 lines matching cause stack trace ...`, `${pad}    at async asyncRunEntryPointWithESMLoader (node:internal/modules/run_main:105:5) {`];
+  const missing = (pad: string, module: string): string[] => [`${pad}cause: Error: Cannot find module '${module}'`, `${pad}Require stack:`, `${pad}- ${loader}`, ...stack(pad)];
+  const top = ["Error: Cannot find native binding. npm has a bug related to optional dependencies", `    at ${url}:469:31`, "    at ModuleJob.run (node:internal/modules/esm/module_job:569:25)"];
+  const close = ["          cause: null", "        }", "      }", "    }", "  }", "}", "", "Node.js v26.13.0"];
+  // Node's ERR_DLOPEN_FAILED gives the system's reason, which ends in CRLF, then the path it loaded, namespaced.
+  const refusal = (reason: string): string[] => [`      cause: Error: ${reason}\r`, `      \\\\?\\${binding}`, ...stack("      ")];
+  const lines = (reason: string): string[] => [`${url}:469`, "", ...top, ...missing("  ", "@oxlint/binding-wasm32-wasi"), ...missing("    ", "./oxlint.wasi.cjs"), ...refusal(reason), ...missing("        ", "./oxlint.win32-x64-msvc.node"), ...close];
+  // The system's reason is in its own language: English, or Italian as on a host set to it.
+  for (const reason of ["An Application Control policy has blocked this file.", "Un criterio di controllo dell'applicazione ha bloccato il file."])
+    for (const eol of ["\n", "\r\n"]) {
+      const refused = await checkLint(io({ dlx: { code: 1, stderr: lines(reason).join(eol) } }), KIT_ROOT);
+      assert.equal(refused.status, "fail");
+      assert.equal(refused.summary, `the system refused to load oxlint.win32-x64-msvc.node: ${reason}`);
+      assert.deepEqual(refused.details, [binding, "Windows hosts run with Smart App Control off: README, Install"]);
+    }
+  // The reason is the system's text: quoted, without control and invisible characters.
+  const dirty = await checkLint(io({ dlx: { code: 1, stderr: lines("\u{1b}[2J\u{202E}blocked").join("\n") } }), KIT_ROOT);
+  assert.equal(dirty.summary, "the system refused to load oxlint.win32-x64-msvc.node: [2Jblocked (invisible characters removed: 1)");
 });
 
 test("the plugin is compared with the main of its marketplace's repository", async (t) => {

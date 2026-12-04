@@ -53,25 +53,28 @@ only when its fix would leave the item or needs the person's decision. Commit an
 Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
 none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
 worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
-the review's points: never repeat one among your own follow-ups.
+the review's points: never repeat one among your own follow-ups. Pushing is `pr`'s step alone: it scans the change for
+personal names first, and `host setup` denies a hand `git push`.
 
 ## 6. CI
 
 - In the desktop app, turn on Auto-fix for the pull request. `host setup` allows `set_monitor` by name, on the word
-  that it cannot merge: first read its schema as the app gives it. Call it only when its parameters are `auto_fix`,
-  `address_comments`, `auto_archive_on_close` and `url`, and its description says they switch only Auto-fix and
-  auto-archive; otherwise propose an issue to look at the allow rule again. When you do not call it, or the call is
-  refused, ask the person to turn Auto-fix on in the app; never work around the refusal.
+  that it cannot merge, and the `monitor` hook refuses a call that carries any parameter but `auto_fix`,
+  `address_comments`, `auto_archive_on_close` and `url`. First read its schema as the app gives it: when it has other
+  parameters, or its description says they do more than switch Auto-fix and auto-archive, do not call it, and propose
+  an issue to look at the allow rule again. When you do not call it, or the call is refused, ask the person to turn
+  Auto-fix on in the app; never work around the refusal.
 - Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.
 
 A pull request merges only when up to date with main: the ruleset requires it. When main moves, merge it into the
-branch, never rebase or force-push, and go on as after a fix. When `honsha verify` finds that main and the branch
-together no longer fit a budget, make room again: in the code as in Work, in the decision log as its header says. The
-person never uses GitHub's **Update branch**, which would make a commit in their name on the public branch. A kit
-update needs no step from the person: `honsha` runs the installed plugin, also in this session. What this session read
-at its start stays as it was until it compacts: read what the merge changed in `docs/decisions.md`.
+branch, never rebase or push it yourself, and go on as after a fix: `honsha pr` pushes the merge. When `honsha verify`
+finds that main and the branch together no longer fit a budget, make room again: in the code as in Work, in the
+decision log as its header says. The person never uses GitHub's **Update branch**, which would make a commit in their
+name on the public branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this
+session. What this session read at its start stays as it was until it compacts: read what the merge changed in
+`docs/decisions.md`.
 
 ## 7. Stop
 

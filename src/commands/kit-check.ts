@@ -21,12 +21,8 @@ export async function run(args: string[]): Promise<number> {
 }
 
 export async function kitCheck(root: string, out: (text: string) => void): Promise<number> {
-  if (
-    !existsSync(path.join(root, ".claude-plugin", "plugin.json")) ||
-    !existsSync(path.join(root, "standards", "core.md"))
-  ) {
+  if (![".claude-plugin/plugin.json", "standards/core.md"].every((file) => existsSync(path.join(root, file))))
     throw new CliError(`${root} is not the kit: kit-check runs in the kit's repository`);
-  }
   out(`honsha kit-check: ${root}\n`);
   const files = kitFiles(root);
   const checks: Check[] = [

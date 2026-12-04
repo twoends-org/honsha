@@ -22,12 +22,15 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
     "Bash(gh api *merge*)",
     "Bash(gh api *Merge*)",
     "mcp__ccd_pr__set_auto_merge",
-    // Force-push, by flag or by a `+` refspec.
-    "Bash(git push *--force*)",
-    "Bash(git push -f *)",
-    "Bash(git push * -f)",
-    "Bash(git push * -f *)",
-    "Bash(git push * +*)",
+    // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
+    // never forces. The rules match the command a session writes, not the push that `pr` has Node run without a
+    // shell (docs: permissions, "What a Bash rule doesn't match"): `git push` and, from another folder, `git -C <dir>
+    // push`; other options before `push` (`-c`, `--git-dir`) get past them. On Windows with Git Bash, Bash deny rules
+    // turn the PowerShell tool off (docs: tools reference); a PowerShell rule would turn it on again, bound by that
+    // rule alone.
+    "Bash(git push *)",
+    "Bash(git -C * push)",
+    "Bash(git -C * push *)",
     "Bash(* --no-verify*)",
     // Settings: the API's explicit methods (its reads need none), and the commands that edit a repository's
     // settings, secrets and variables.
@@ -45,9 +48,10 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
 
 // Auto-fix (§7), mostly refused by auto mode's classifier: a matching allow rule decides before it (docs:
 // permission-modes). The rule names a server and a tool, so it assumes no MCP server other than the desktop app's
-// is named `ccd_pr`. That the tool switches only Auto-fix and auto-archive is checked by the skill `work` before
-// each call: the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no
-// `ccd_pr`).
+// is named `ccd_pr`. A hook's deny decides even over this rule: the plugin's `monitor` hook refuses a call that
+// carries any parameter but the four that switch only Auto-fix and auto-archive, and every call while it fails
+// (src/commands/monitor.ts). That the tool's schema still says so is checked by the skill `work` before each call:
+// the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no `ccd_pr`).
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */
