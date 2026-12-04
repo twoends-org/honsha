@@ -73,19 +73,21 @@ export function programMessage(result: RunResult): string {
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
   const { cwd, env, timeoutMs: timeout, encoding = "utf8" } = options;
   return new Promise((resolve, reject) => {
-    // Past the timeout or MAX_BUFFER bytes on a stream, execFile stops reading and kills the program. Its error then
-    // carries a code: an errno or Node's own code is a string; a program's exit is a number, or null after a signal.
-    // `killed` is set when execFile killed it, and the cap is handled first: so `killed` says it timed out.
+    // Past the timeout or MAX_BUFFER bytes on a stream, execFile stops reading and kills the program, with
+    // `child.kill()`, which nothing else here calls; the cap is handled first: so `killed` says it timed out, also
+    // when the program caught the signal and exited with 0. execFile's error carries a code: an errno or Node's own
+    // code is a string; a program's exit is a number, or null after a signal.
     const settings = { cwd, env, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell };
     const child = execFile(file, args, settings, (error, stdout, stderr) => {
       if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
         reject(new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`));
       else if (typeof error?.code === "string") reject(startError(file, options, error));
-      else resolve({ code: error === null ? 0 : (error.code ?? -1), stdout, stderr, timedOut: error?.killed === true });
+      else resolve({ code: error === null ? 0 : (error.code ?? -1), stdout, stderr, timedOut: child.killed });
     });
-    // stdio stays execFile's default, a pipe for each of the three: `stdin` is never null.
+    // stdio stays execFile's default, a pipe for each of the three: `stdin` is null only if that changes.
+    if (child.stdin === null) throw new Error(`execFile gave ${file} no standard input to write to`);
     // The program may exit before reading its input; that is not an error here.
-    child.stdin?.on("error", () => undefined).end(options.input ?? "");
+    child.stdin.on("error", () => undefined).end(options.input ?? "");
   });
 }
 

@@ -39,6 +39,9 @@ test("runShell runs a declared command line, and a timeout stops a program", asy
   assert.equal(shell.stdout, "ok");
   const slow = await run(process.execPath, ["-e", "setTimeout(() => {}, 10000)"], { timeoutMs: 200 });
   assert.equal(slow.timedOut, true);
+  // A program that exits with 0 on the timeout's signal still timed out (POSIX: Windows cannot catch it).
+  const caught = "process.on('SIGTERM', () => process.exit(0)); setTimeout(() => {}, 10000)";
+  assert.equal((await run(process.execPath, ["-e", caught], { timeoutMs: 1000 })).timedOut, true);
   const quick = await run(process.execPath, ["-e", "process.exitCode = 3"], { timeoutMs: 60_000 });
   assert.deepEqual([quick.code, quick.timedOut], [3, false]);
 });
