@@ -1,6 +1,6 @@
 // The files that depend on the changed ones, from the TypeScript stack's import-graph tool (design §9).
 //
-// dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx` (docs/decisions.md, lib/pnpm.ts): it
+// dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx` (standards/stacks/typescript.md, lib/pnpm.ts): it
 // supports TypeScript ">=2 <7 || >=7.1", and with 7.0 it silently drops tsconfig aliases. The whole graph is
 // read instead of being filtered with `reaches`, because the edges that hide dependents (into built output,
 // to removed files) belong to modules that `reaches` leaves out.
