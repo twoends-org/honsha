@@ -91,12 +91,9 @@ export function diffText(cwd: string, base: string = mergeBase(cwd)): string {
 
 /** The lines base..HEAD adds and deletes, renames detected; a binary file ("-") counts none. */
 export function changedLineCount(cwd: string, base: string = mergeBase(cwd)): number {
-  let lines = 0;
-  for (const line of git(cwd, ["diff", "--numstat", "-M", base, "HEAD"]).split("\n")) {
-    const [added = "", deleted = ""] = line.split("\t");
-    lines += lineCount(added) + lineCount(deleted);
-  }
-  return lines;
+  // Each line of numstat: the lines added, the lines deleted, the path.
+  const counts = git(cwd, ["diff", "--numstat", "-M", base, "HEAD"]).split("\n").flatMap((line) => line.split("\t").slice(0, 2));
+  return counts.reduce((sum, count) => sum + (/^\d+$/.test(count) ? Number(count) : 0), 0);
 }
 
 export function isClean(cwd: string): boolean {
@@ -130,9 +127,4 @@ function parseNameStatus(output: string): ChangedFile[] {
 
 function isStatus(value: string): value is ChangedFile["status"] {
   return /^[AMDRCTU]$/.test(value);
-}
-
-/** numstat's count; binary files show "-". */
-function lineCount(text: string): number {
-  return /^\d+$/.test(text) ? Number(text) : 0;
 }
