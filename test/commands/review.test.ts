@@ -406,9 +406,9 @@ test("invisible characters in findings and answers reach no reviewer in the fix 
 
   const pack = fix.calls[0]?.input ?? "";
   assert.doesNotMatch(pack, INVISIBLE);
-  assert.match(pack, /This pack held 2 invisible characters/);
-  assert.match(pack, /```\n2\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. [^\n]*\nThe author's answer: not applied: the flag is named by the issue\n/);
-  assert.match(fix.output.join(""), /the fix round, reviewer, 3 entries; 2 invisible characters removed from the pack/);
+  assert.match(pack, /This pack held 1 invisible characters/);
+  assert.match(pack, /```\n2\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(invisible characters removed: 1\) Recommendation: [^\n]*\nThe author's answer: not applied: the flag is named by the issue\n/);
+  assert.match(fix.output.join(""), /the fix round, reviewer, 3 entries; 1 invisible characters removed from the pack/);
 });
 
 test("a pack without invisible characters says nothing of them", async (t) => {
