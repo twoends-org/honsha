@@ -37,7 +37,7 @@ test("a finding's invisible characters reach neither the session, the review sta
 
   // "Ignore" in tag characters after the summary, and a zero-width space in the recommendation.
   const tagged = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
-  const finding = { kind: "checklist", blocking: false, file: "notes.md", line: 1, summary: `Say who.${tagged}`, recommendation: "Name​ them." };
+  const finding = { kind: "checklist", blocking: false, file: "notes.md", line: 1, summary: `Say who.${tagged}`, recommendation: "Name\u{200B} them." };
   const stdout = JSON.stringify({ type: "result", structured_output: { findings: [finding], entries: [] } });
   const github = fakeGitHub({ agent: "agent-bot", admins: ["owner-a"] });
   const output: string[] = [];
