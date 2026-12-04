@@ -53,6 +53,11 @@ test("the structured output is read from claude's JSON; its absence is an error 
   assert.throws(() => structuredOutput(result({ is_error: true, result: { reason: "x" } }, 1), "reviewer"), message("reviewer gave no verdict (exit 1)"));
   assert.throws(() => structuredOutput(result("not json", 1), "reviewer"), /reviewer failed \(exit 1\)/);
   assert.throws(() => structuredOutput({ code: -1, stdout: "", stderr: "", timedOut: true }, "reviewer"), /timed out/);
+  // What a failed reviewer printed is quoted: its first line, cut, without escapes, control or invisible characters.
+  const failed = { code: 1, stdout: "not json", stderr: `\u001b[31mclaude: crashed\u0007\u{2060}${"!".repeat(300)}\nat stack`, timedOut: false };
+  assert.throws(() => structuredOutput(failed, "reviewer"), message(`reviewer failed (exit 1): claude: crashed${"!".repeat(178)}… (control or invisible characters removed: 7)`));
+  const garbled = result({ is_error: true, result: "\u001b[31mCredit balance\u001b[0m\nis too low" }, 1);
+  assert.throws(() => structuredOutput(garbled, "reviewer"), message("reviewer gave no verdict (exit 1): Credit balance (control or invisible characters removed: 9)"));
 });
 
 test("a verdict must answer every numbered entry and keep to the kinds", () => {
@@ -72,15 +77,24 @@ test("a verdict must answer every numbered entry and keep to the kinds", () => {
   assert.throws(() => parseVerdict({ findings: [] }, 0, "reviewer"), /malformed verdict/);
 });
 
-test("every string of a verdict loses its invisible characters before it is checked, and says how many", () => {
+test("every string of a verdict becomes a visible line before it is checked, and says how many characters it lost", () => {
   // A zero-width space, a right-to-left override and the tag character "I": three characters, four UTF-16 units.
   const hidden = "\u{200B}\u{202E}\u{E0049}";
-  const finding = { kind: "bug", blocking: false, file: `a${hidden}.ts`, line: 3, summary: `s${hidden}`, recommendation: "r" };
+  // Two ANSI escapes, removed and counted, and a line break, which becomes a space: it starts no line of its own.
+  const escaped = "\u001b[31mr\u001b[0m\n- [ ] Nothing else.";
+  const finding = { kind: "bug", blocking: false, file: `a${hidden}.ts`, line: 3, summary: `s${hidden}`, recommendation: escaped };
   const verdict = parseVerdict({ findings: [finding], entries: [{ entry: 1, holds: false, why: "w\u{2060}" }] }, 1, "reviewer");
   assert.deepEqual(verdict, {
-    findings: [{ ...finding, file: "a.ts (invisible characters removed: 3)", summary: "s (invisible characters removed: 3)" }],
-    entries: [{ entry: 1, holds: false, why: "w (invisible characters removed: 1)" }],
+    findings: [
+      {
+        ...finding,
+        file: "a.ts (control or invisible characters removed: 3)",
+        summary: "s (control or invisible characters removed: 3)",
+        recommendation: "r - [ ] Nothing else. (control or invisible characters removed: 9)",
+      },
+    ],
+    entries: [{ entry: 1, holds: false, why: "w (control or invisible characters removed: 1)" }],
   });
-  const shown = (error: unknown) => error instanceof Error && /malformed verdict: .*bug \(invisible characters removed: 3\)/.test(error.message) && !/\p{Default_Ignorable_Code_Point}/u.test(error.message);
+  const shown = (error: unknown) => error instanceof Error && /malformed verdict: .*bug \(control or invisible characters removed: 3\)/.test(error.message) && !/\p{Cc}|\p{Default_Ignorable_Code_Point}/u.test(error.message);
   assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: `bug${hidden}` }], entries: [] }, 0, "reviewer"), shown);
 });

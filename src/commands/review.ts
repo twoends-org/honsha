@@ -22,6 +22,7 @@ import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, errorMessage, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
 import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
+import { quoted } from "../lib/quoted.ts";
 import {
   readStamp,
   readWorkItem,
@@ -210,7 +211,7 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
     if (answer === undefined || n < 1 || n > count || answered.has(n)) {
       throw new CliError(
         `--answers takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, ` +
-          `n from 1 to ${count}, each once, not: ${line.slice(0, 200)}`,
+          `n from 1 to ${count}, each once, not: ${quoted(line)}`,
       );
     }
     // "Fixed." is the same answer as "fixed"; any other text is a reason.

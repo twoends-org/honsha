@@ -62,7 +62,7 @@ test("an error a check throws becomes its fail, quoted", async () => {
   const line = await guarded("plugin", () => {
     throw new Error(`\u2066${"e".repeat(300)}\nat stack`);
   });
-  assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (invisible characters removed: 1)`));
+  assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (control or invisible characters removed: 1)`));
 });
 
 test("node must be 26.13 or later", () => {
@@ -185,7 +185,7 @@ test("the sign-in says when gh cannot confirm the agent's identity, keeps its ot
     "gh also holds someone: sign it out (§13)",
     "the agent's token comes from oauth_token, not the OS keyring",
     "git does not use gh's sign-in: honsha host setup",
-    "gh api user gave no account id for the agent: [31merror connecting to api.github.com (invisible characters removed: 1)",
+    "gh api user gave no account id for the agent: error connecting to api.github.com (control or invisible characters removed: 7)",
   ]);
   const long = await checkSignIn(io({ ...answers, "gh api user": { code: 1, stderr: "x".repeat(5_000) } }).run, AGENT);
   const said = "gh api user gave no account id for the agent: ";
@@ -207,7 +207,7 @@ test("the pinned lint must run here and report a floating promise, as verify run
   assert.equal((await checkLint(io({ dlx: { code: 0 } }), KIT_ROOT)).status, "fail");
   // Its last lines are a program's output: each is quoted, capped and without control and invisible characters.
   const dirty = { code: 1, stderr: `first\n\u{1b}[2J\u{202E}broken${"!".repeat(300)}\r\nlast\r\n` };
-  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  const shown = `broken${"!".repeat(189)}… (control or invisible characters removed: 5)`;
   assert.deepEqual((await checkLint(io({ dlx: dirty }), KIT_ROOT)).details, ["first", shown, "last"]);
 });
 
@@ -261,7 +261,7 @@ test("the lint line names a binding the system refused to load, which oxlint's l
     }
   // The reason is the system's text: quoted, without control and invisible characters.
   const dirty = await checkLint(io({ dlx: { code: 1, stderr: lines("\u{1b}[2J\u{202E}blocked").join("\n") } }), KIT_ROOT);
-  assert.equal(dirty.summary, "the system refused to load oxlint.win32-x64-msvc.node: [2Jblocked (invisible characters removed: 1)");
+  assert.equal(dirty.summary, "the system refused to load oxlint.win32-x64-msvc.node: blocked (control or invisible characters removed: 5)");
 });
 
 test("the plugin is compared with the main of its marketplace's repository", async (t) => {
@@ -432,7 +432,7 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
 
   // A program's or a session's output is quoted as an error is: a tool's, the shim's, the headless session's.
   const dirty = `\u001b[2J\u202Ebroken${"!".repeat(300)}`;
-  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  const shown = `broken${"!".repeat(189)}… (control or invisible characters removed: 5)`;
   const shim = `${process.execPath} ${shimFile(options.hostDir)} help`;
   const quotedOut: string[] = [];
   const dirtyAnswers = { ...answers, "gh --version": { code: 1, stderr: dirty }, [shim]: { code: 1, stderr: dirty }, "claude -p": { stdout: dirty } };
@@ -449,5 +449,5 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   writeFileSync(path.join(odd, "plugins", "installed_plugins.json"), "{");
   const pluginOut: string[] = [];
   assert.equal(await doctor({ ...options, claudeDir: odd }, io(answers, pluginOut)), EXIT.failed);
-  assert.match(pluginOut.join(""), /\nfail  plugin: .*claude[\\/]plugins[\\/].* \(invisible characters removed: 1\)\n/u);
+  assert.match(pluginOut.join(""), /\nfail  plugin: .*claude[\\/]plugins[\\/].* \(control or invisible characters removed: 1\)\n/u);
 });

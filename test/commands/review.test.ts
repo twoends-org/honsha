@@ -302,6 +302,9 @@ test("answers name findings of a full round by number, each once", async (t) => 
   for (const answers of ["", "4: fixed", "0: fixed", "1 fixed", "1: fixed\n1: no"]) {
     await assert.rejects(review(repo.dir, io(pass).deps, answers), /--answers (takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to 3|holds no answer)/);
   }
+  // The line refused is quoted: cut at 200 UTF-16 units, without its escape and its invisible character, which it counts.
+  const quotedLine = `each once, not: 1 fixed${"x".repeat(188)}… (control or invisible characters removed: 5)`;
+  await assert.rejects(review(repo.dir, io(pass).deps, `\u001b[2J\u202E1 fixed${"x".repeat(300)}\n`), (error: unknown) => error instanceof Error && error.message.endsWith(quotedLine));
   const bare = setup(t);
   await assert.rejects(review(bare.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
 });
@@ -449,7 +452,7 @@ test("invisible characters in findings and answers reach no reviewer in the fix 
   const pack = fix.calls[0]?.input ?? "";
   assert.doesNotMatch(pack, INVISIBLE);
   assert.match(pack, /This pack held 1 invisible characters/);
-  assert.match(pack, /```\n2\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(invisible characters removed: 1\) Recommendation: [^\n]*\nThe author's answer: not applied: the flag is named by the issue\n/);
+  assert.match(pack, /```\n2\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(control or invisible characters removed: 1\) Recommendation: [^\n]*\nThe author's answer: not applied: the flag is named by the issue\n/);
   assert.match(fix.output.join(""), /the fix round, reviewer, 3 entries; 1 invisible characters removed from the pack/);
 });
 

@@ -166,7 +166,7 @@ test("a hook's stderr line quotes the error: its first line, capped, without con
   });
   warn("rules: skipped", new Error(`\u{1b}[2J\u{202E}broken${"!".repeat(300)}\nsecond line`));
   t.mock.restoreAll();
-  assert.deepEqual(written, [`honsha rules: skipped: [2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)\n`]);
+  assert.deepEqual(written, [`honsha rules: skipped: broken${"!".repeat(189)}… (control or invisible characters removed: 5)\n`]);
 });
 
 test("cli: on an internal error the call passes with a stderr note", (t) => {
