@@ -3,6 +3,7 @@ import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError } from "../../src/lib/errors.ts";
+import { runOk } from "../../src/lib/exec.ts";
 import type { GhRunner } from "../../src/lib/gh.ts";
 import { ciNames, hostNames, maskNames, nameSpans, parseNames, scanChange, withoutRepo } from "../../src/lib/names.ts";
 import { makeRepo, makeTempDir } from "../helpers/repo.ts";
@@ -121,4 +122,37 @@ test("what git would hide is read: a file .gitattributes marks as binary, an aut
   const scan = scanChange(repo.dir, base, ["acme"], []);
   assert.deepEqual(scan.hits, [`commit ${merge} docs/side.md line 2`, `commit ${hidden} author`, `commit ${hidden} docs/a.txt line 1`]);
   assert.equal(scan.commits, 3);
+});
+
+test("a commit is read as stored, not as a replace ref shows it; its other headers too, but not its signature", (t) => {
+  const repo = makeRepo(t);
+  const base = repo.git("rev-parse", "HEAD").trim();
+  repo.commit({ "docs/a.md": "For Acme.\n" }, "Notes");
+  const stored = short(repo);
+  const clean = repo.git("commit-tree", `${base}^{tree}`, "-p", base, "-m", "Notes").trim();
+  repo.git("replace", "HEAD", clean);
+  // A signed commit whose Base64 holds "xAcmeQ" by chance, and a merged tag whose tagger is named.
+  const signed = [
+    `tree ${repo.git("rev-parse", "HEAD^{tree}").trim()}`,
+    `parent ${repo.git("rev-parse", "HEAD").trim()}`,
+    "author Test <test@example.invalid> 1700000000 +0000",
+    "committer Test <test@example.invalid> 1700000000 +0000",
+    `mergetag object ${base}`,
+    " type commit",
+    " tag v1",
+    " tagger Pat Acme <pat@example.org> 1700000000 +0000",
+    " ",
+    " Release",
+    "gpgsig -----BEGIN SSH SIGNATURE-----",
+    " U1NIU0lHxAcmeQAAAA",
+    " -----END SSH SIGNATURE-----",
+    "",
+    "Signed",
+    "",
+  ].join("\n");
+  const sha = runOk("git", ["hash-object", "-t", "commit", "-w", "--stdin"], { cwd: repo.dir, input: signed }).trim();
+  repo.git("update-ref", "HEAD", sha);
+
+  const scan = scanChange(repo.dir, base, ["acme"], []);
+  assert.deepEqual(scan.hits, [`commit ${sha.slice(0, 12)} header`, `commit ${stored} docs/a.md line 1`]);
 });

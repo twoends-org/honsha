@@ -84,10 +84,10 @@ export interface ChangeScan {
 }
 
 // The push publishes every commit after the base, not only the last state: the commits are read one by one, as git
-// stores them. Raw headers, which no .mailmap rewrites, so the author and committer are what the commit holds;
-// `--text`, so a binary file, or one that .gitattributes marks as binary, is read too; a merge is read against its
-// first parent.
-const COMMITS = "log --pretty=raw --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
+// stores them and the push sends them, never as a local replace ref shows them. Raw headers, which no .mailmap
+// rewrites, so the author and committer are what the commit holds; `--text`, so a binary file, or one that
+// .gitattributes marks as binary, is read too; a merge is read against its first parent.
+const COMMITS = "--no-replace-objects log --pretty=raw --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
 
 /**
  * Scans the change after `base`, commit by commit: its header (author, committer) and message, the paths it adds or
@@ -98,9 +98,11 @@ export function scanChange(root: string, base: string, names: readonly string[],
   const hit = (text: string, place: string): void => {
     if (nameSpans(text, names).length > 0) hits.push(place);
   };
-  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root });
+  // A run that times out fails, so the scan denies rather than pass.
+  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root, timeoutMs: 300_000 });
   // `line`: -1 in a commit's header and message, 0 in a file's header, else the number of the next added line.
-  let [commits, at, file, line, message] = [0, "", "", -1, 0];
+  // `field`: the header line, or the header a continuation line (one that starts with a space) belongs to.
+  let [commits, at, file, line, message, field] = [0, "", "", -1, 0, ""];
   const lines = log.split("\n");
   for (const [index, text] of lines.entries()) {
     if (text.startsWith("commit ")) [commits, at, line, message] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0];
@@ -114,7 +116,11 @@ export function scanChange(root: string, base: string, names: readonly string[],
     } else if (text.startsWith("@@ ")) line = Number(/\+(\d+)/.exec(text)?.[1]);
     else if (line > 0 && text.startsWith("+")) hit(text, `${at} ${file} line ${line++}`);
     else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
-    else if (line < 0) hit(text, `${at} ${/^(author|committer) /.exec(text)?.[1] ?? "header"}`);
+    else if (line < 0) {
+      if (!text.startsWith(" ")) field = text.split(" ")[0] ?? "";
+      // A signature is Base64, where a short name could match by chance, and no one can edit it out of a commit.
+      if (!field.startsWith("gpgsig")) hit(text, `${at} ${field === "author" || field === "committer" ? field : "header"}`);
+    }
   }
   for (const [label, value = ""] of texts) {
     const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
