@@ -1,7 +1,7 @@
 // `honsha <command> [arguments]`. Each command is src/commands/<command>.ts (see src/lib/command.ts), so adding
 // a command never edits a shared file.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, writeSync } from "node:fs";
+import { closeSync, existsSync, readdirSync, writeSync } from "node:fs";
 import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { isCommand, type Command } from "./lib/command.ts";
@@ -45,12 +45,15 @@ async function help(): Promise<string> {
 
 export async function main(argv: string[]): Promise<number> {
   const [name, ...args] = argv;
-  const command = name === undefined ? undefined : await load(name);
-  const usage = command === undefined ? await help() : "";
+  const asked = name === "help" || name === "--help" || name === "-h";
+  const command = name === undefined || asked ? undefined : await load(name);
+  const usage = name === undefined || asked ? await help() : "";
   // Everything the command needs is loaded: the older copy that handed it over leaves it to this one (lib/kit.ts).
+  // The pipe is closed at once, so that no program the command starts holds it open and keeps that copy waiting.
   if (handedOver) writeSync(3, "started\n");
+  if (handedOver) closeSync(3);
   if (command) return await command.run(args);
-  if (name === "help" || name === "--help" || name === "-h") {
+  if (asked) {
     process.stdout.write(usage);
     return EXIT.ok;
   }
@@ -79,6 +82,7 @@ if (import.meta.main) {
             env: { ...process.env, [HANDED_OVER]: "1" },
             windowsHide: true,
           });
+    if (child?.error) process.stderr.write(`honsha: the hand-over to ${installed} failed: ${child.error.message}\n`);
     process.exitCode =
       (child?.output?.[3]?.length ?? 0) > 0 ? (child?.status ?? EXIT.internal) : await main(process.argv.slice(2));
   } catch (error) {

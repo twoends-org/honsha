@@ -104,6 +104,15 @@ test("an installed copy that fails before its command starts leaves the command,
   assert.match(hook.stdout, /"permissionDecision":"deny".*--- stack typescript \(standards\/stacks\/typescript\.md\)/);
 });
 
+test("an unknown command is refused without loading every command for the help text", async (t) => {
+  const kit = makeTempDir(t);
+  copyKit(kit);
+  writeFileSync(path.join(kit, "src", "commands", "names.ts"), 'throw new Error("loaded");\n');
+  const unknown = await runCopy(kit, makeTempDir(t), ["no-such-command"]);
+  assert.equal(unknown.code, EXIT.usage, unknown.stderr);
+  assert.equal(unknown.stderr, 'honsha: unknown command "no-such-command". Run "honsha help".\n');
+});
+
 test("verify in a session that loaded an older copy passes the kit check at main, and refuses behind it", async (t) => {
   // The kit's repository as the marketplace names it, with the installed version at its main.
   const kitRepo = makeRepo(t);
