@@ -55,7 +55,10 @@ export async function run(args: string[]): Promise<number> {
   return review(process.cwd(), io, answers?.toString("utf8"));
 }
 
-/** `answers`: the text of the answers file, for the fix round. */
+/**
+ * `answers`: the text of the answers file, for the fix round. Its caller bounds it: `run`, the only entry for outside
+ * input, reads it no further than ANSWERS_BYTES.
+ */
 export async function review(cwd: string, io: ReviewIO, answers?: string): Promise<number> {
   const root = repoRoot(cwd);
   const item = readWorkItem(root);
