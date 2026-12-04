@@ -217,7 +217,7 @@ test("an update requests the person's review again unless their latest review, c
 
   // A push dismissed the approval: GitHub ended the request when the review was submitted, so none is left.
   assert.equal(await edit([{ login: "owner-a", state: "DISMISSED", commit: approved }]), requests);
-  // An approval of an older commit: the push changes the diff or the merge base, or is a push no one approved yet.
+  // An approval of an older commit: GitHub may dismiss it after the push, or keep it; the review is requested either way.
   assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: approved }]), requests);
   assert.equal(await edit([{ login: "owner-b", state: "APPROVED", commit: head }]), none, "any of the person's accounts");
   assert.equal(await edit([{ login: "owner-a", state: "APPROVED", commit: head }, { login: "owner-a", state: "COMMENTED", commit: head }]), none);

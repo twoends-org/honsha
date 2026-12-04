@@ -1,7 +1,7 @@
 // Getting the branch and its PR onto GitHub. Never a force-push, never the default branch, never a merge or
 // auto-merge (design §7 step 6, §14): the person approves and merges. A PR it opens requests the person's review
 // (lib/person.ts), which notifies them and gives them the review action on GitHub Mobile. GitHub ends a request once
-// the review is submitted, so an update requests it again unless the person's approval still stands.
+// the review is submitted, so an update requests it again unless the person approved the commit it pushes.
 import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
@@ -25,7 +25,7 @@ export interface PullRequest {
 
 /**
  * What publish does once the branch is pushed: update the branch's open PR, or open one, and request the review of
- * these accounts; of none on an update that the person's approval still covers.
+ * these accounts; of none on an update of a commit the person approved.
  */
 export interface Target {
   update?: { number: number; url: string; title: string };
@@ -33,11 +33,11 @@ export interface Target {
 }
 
 /**
- * Decided before the push, so that a refusal leaves nothing pushed. The person's approval still stands only when
- * their latest review, comments aside, approved `head`, the commit the push publishes: under the ruleset (design
- * §14), a push that changes the PR's diff dismisses the approval, a merge base that changes (a merge of main) blocks
- * the merge until someone approves again, and the latest push must be approved by someone other than its pusher. So
- * nothing waits for GitHub's answer to the push, whose docs do not say when a dismissal shows in the API.
+ * Decided before the push, so that a refusal leaves nothing pushed. The person's approval counts as standing only when
+ * their latest review, comments aside, approved `head`, the commit the push publishes: a push that changed the PR's
+ * diff dismissed it, and GitHub's docs neither say when a dismissal shows in the API nor which merges of main keep an
+ * approval (design §7). After a merge of main that kept it, the request asks again for a review already given, which
+ * costs the person nothing.
  */
 export async function targetOf(gh: GhRunner, repo: string, branch: string, head: string): Promise<Target> {
   const open = await ghJson(gh, [

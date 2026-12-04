@@ -206,11 +206,12 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - A PR it opens requests the person's review: each account with admin rights on the repository other than the agent's, as `start`
      reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. Without such an
      account no one could approve the PR, so `pr` refuses before it pushes.
-   - GitHub ends a request once the review is submitted, and under the ruleset (§14) a push needs the person's approval again: a
-     changed diff dismisses it, a changed merge base (a merge of main) blocks the merge until someone approves again, and the latest
-     push must be approved by someone other than its pusher. So an update requests the review again, unless the person's latest
-     review, comments aside, approved the very commit it pushes. GitHub's docs do not say when a push's dismissal shows in the API:
-     `pr` decides from that commit, before the push, and waits for nothing.
+   - GitHub ends a request once the review is submitted. Under the ruleset (§14), a push that changed the diff dismissed the person's
+     approval (PR #59). GitHub's docs say a changed merge base can block the merge until someone approves again; on this repository a
+     push that only merged main kept the approval (PR #57), and the API then listed it on the new head. The docs do not say when a
+     push's dismissal shows in the API. So an update requests the review again unless the person's latest review, comments aside,
+     approved the very commit it pushes, decided before the push: after a merge of main that kept the approval, this asks again for a
+     review already given, which costs the person nothing.
    - Above 400 lines the worker splits the work by itself where it can. It asks nobody, except for room under the kit's code budget:
      when making it would take the item past 400 lines, the worker proposes that part to the person first, as an issue (§20).
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.

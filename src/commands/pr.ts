@@ -8,7 +8,7 @@
 // above BUDGET.prFlagLines changed lines are flagged at the top of the body. Before pushing to a public
 // repository it scans the change, the branch name, the title and the body for personal names (lib/names.ts), and
 // refuses on a hit or without a list. A PR it opens requests the person's review, and so does an update unless
-// their approval still stands (pr/publish.ts).
+// they approved the commit it pushes (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
