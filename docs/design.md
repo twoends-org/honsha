@@ -65,7 +65,8 @@ Out of scope: the person's private life (calendar, email, reminders).
 .claude-plugin/
   plugin.json            manifest; no version field, so every merge to main is a version
   marketplace.json       the repository is its own marketplace
-hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`
+hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`;
+                         PreToolUse(mcp__ccd_pr__set_monitor) → `honsha monitor`, whose failure blocks the call
 agents/
   hub.md                 the assistant (the session's own agent); no web fetch tool
   reviewer.md            judges a review pack; answers with a JSON verdict (§9)
@@ -103,6 +104,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | --- | --- | --- |
 | `context` | Prints the session context: core, the repository's decisions, the open work item. On a compacted session it also re-arms `rules` | O1 |
 | `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes | O1 |
+| `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
 | `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its invisible Unicode first, and the pack and `review` say how many characters it lost. Runs the reviewers headless with a JSON verdict, whose every text loses its invisible Unicode before it is checked, shown, stamped or published, and says how many characters it lost. Stamps the verdict to the diff and counts rounds. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
@@ -129,7 +131,7 @@ person, an older copy's CLI hands each command, from the Bash tool and from the 
 (`installedCli` in `src/lib/kit.ts`): `verify`, `review` and `pr` run the installed kit, and `verify` refuses when that
 kit is behind main. The installed copy says when its command starts; when it fails before (a folder half-written by an
 update), the older copy runs the command itself, so a hook still checks the call. What stays the older copy's: its
-`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context` and `rules`); the skills and
+`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context`, `rules` and `monitor`); the skills and
 agents the session itself loads (the reviewers that `review` starts are the installed kit's); and what the session
 already read: the context printed at its start, until compaction runs `context` again, and the checklists `rules`
 already showed. A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
@@ -218,9 +220,12 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
-   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. The app gives the tool's
-     schema only to its own sessions, and no script sees it, so the worker checks before each call that the tool still switches only
-     Auto-fix and auto-archive (skill `work`).
+   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. A hook's deny decides even
+     over a matching allow rule (Claude Code's docs, and a test on 2.1.335), so the `monitor` hook keeps the rule to Auto-fix: it
+     refuses a call that carries any parameter but the four that switch only Auto-fix and auto-archive, and, with
+     `"onFailure": "block"`, every call while the hook fails. A later version of the tool that could do more is refused once the call
+     uses it. The app gives the tool's schema only to its own sessions, and no script sees it, so the worker also reads it before the
+     call (skill `work`).
    - A PR behind main cannot merge (§14). Its worker merges main into the branch, never rebasing, and runs `verify`, `review` and `pr`
      again. The person never uses GitHub's **Update branch**, which would make a commit in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.

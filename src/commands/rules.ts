@@ -13,7 +13,7 @@ import path from "node:path";
 import { classify, loadAreaMap } from "../lib/areas.ts";
 import { loadProjectConfig } from "../lib/project.ts";
 import { hostPlatform, readStandard, standardPath } from "../lib/standards.ts";
-import { runHook, type HookInput } from "./rules/hook.ts";
+import { deny, runHook, type HookInput } from "./rules/hook.ts";
 import { locate, projectRoot } from "./rules/locate.ts";
 import { claim, markersRoot } from "./rules/markers.ts";
 
@@ -57,13 +57,7 @@ function decide(input: HookInput): object | undefined {
   const sections = fresh.map(
     (rule) => `--- ${rule.kind} ${rule.name} (standards/${rule.kind}s/${rule.name}.md)\n\n${rule.body}`,
   );
-  return {
-    hookSpecificOutput: {
-      hookEventName: "PreToolUse",
-      permissionDecision: "deny",
-      permissionDecisionReason: [intro, ...sections].join("\n\n"),
-    },
-  };
+  return deny([intro, ...sections].join("\n\n"));
 }
 
 /** An edit gets the areas and stacks of the file, in the file's own project: areas first. */

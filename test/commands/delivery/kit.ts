@@ -36,12 +36,12 @@ export const STANDARDS: Record<string, string> = {
 /** The honsha.json of the test projects. */
 export const PROJECT = JSON.stringify({ stacks: ["typescript"], verify: { test: "node --version" } });
 
-const COPIED = /^(cli\.ts|lib(\/.*)?|commands|commands\/(context|rules)(\.ts|\/.*)?)$/;
+const COPIED = /^(cli\.ts|lib(\/.*)?|commands|commands\/(context|rules|monitor)(\.ts|\/.*)?)$/;
 
 export interface Kit {
   root: string;
   /** Runs `honsha <command>` from the copy, with the hook input as JSON on standard input. */
-  hook(command: "context" | "rules", input: object, cwd: string): RunResult;
+  hook(command: "context" | "rules" | "monitor", input: unknown, cwd: string): RunResult;
 }
 
 export function makeKit(t: TestContext, standards: Record<string, string> = STANDARDS): Kit {

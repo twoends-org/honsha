@@ -23,6 +23,18 @@
             "timeout": 15
           }
         ]
+      },
+      {
+        "matcher": "mcp__ccd_pr__set_monitor",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"],
+            "timeout": 15,
+            "onFailure": "block"
+          }
+        ]
       }
     ]
   }
