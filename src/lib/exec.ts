@@ -3,7 +3,7 @@
 // `run` and `runSync` start an executable directly, without a shell, so arguments are never interpreted.
 // On Windows that works for .exe programs (git, gh, node, claude) but not for .cmd shims such as pnpm or
 // npx: run those through Node directly, or use `runShell` for a command line the project itself declared.
-import { spawn, spawnSync } from "node:child_process";
+import { execFile, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { CliError } from "./errors.ts";
 
@@ -29,7 +29,7 @@ export interface RunResult {
 /** The shape of `run`. Commands receive one, so that tests can answer for the programs. */
 export type Runner = (file: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>;
 
-/** The most output a program may give `runSync` on one stream, in bytes; more fails the run (ENOBUFS). */
+/** The most output a program may give `run` or `runSync` on one stream, in bytes; more ends it and fails the run. */
 export const MAX_BUFFER = 256 * 1024 * 1024;
 
 export function runSync(file: string, args: readonly string[], options: RunOptions = {}): RunResult {
@@ -71,25 +71,21 @@ export function programMessage(result: RunResult): string {
 }
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
+  const { cwd, env, timeoutMs: timeout, encoding = "utf8" } = options;
   return new Promise((resolve, reject) => {
-    // stdio stays spawn's default: a pipe for each of the three. Spawn's own `timeout` kills the program, with
-    // `child.kill()`, which nothing else here calls: so `killed` says it timed out.
-    const child = spawn(file, args, {
-      cwd: options.cwd,
-      env: options.env,
-      timeout: options.timeoutMs,
-      windowsHide: true,
-      shell,
+    // Past the timeout or MAX_BUFFER bytes on a stream, execFile stops reading and kills the program. Its error then
+    // carries a code: an errno or Node's own code is a string; a program's exit is a number, or null after a signal.
+    // `killed` is set when execFile killed it, and the cap is handled first: so `killed` says it timed out.
+    const settings = { cwd, env, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell };
+    const child = execFile(file, args, settings, (error, stdout, stderr) => {
+      if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
+        reject(new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`));
+      else if (typeof error?.code === "string") reject(startError(file, options, error));
+      else resolve({ code: error === null ? 0 : (error.code ?? -1), stdout, stderr, timedOut: error?.killed === true });
     });
-    let stdout = "";
-    let stderr = "";
-    child.stdout.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stdout += chunk));
-    child.stderr.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stderr += chunk));
-    child.on("error", (error) => reject(startError(file, options, error)));
-    child.on("close", (code) => resolve({ code: code ?? -1, stdout, stderr, timedOut: child.killed }));
+    // stdio stays execFile's default, a pipe for each of the three: `stdin` is never null.
     // The program may exit before reading its input; that is not an error here.
-    child.stdin.on("error", () => undefined);
-    child.stdin.end(options.input ?? "");
+    child.stdin?.on("error", () => undefined).end(options.input ?? "");
   });
 }
 
