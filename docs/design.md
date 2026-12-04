@@ -214,6 +214,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. The app gives the tool's
      schema only to its own sessions, and no script sees it, so the worker checks before each call that the tool still switches only
      Auto-fix and auto-archive (skill `work`).
+   - A PR behind main cannot merge (§14). Its worker merges main into the branch, never rebasing, and runs `verify`, `review` and `pr`
+     again. The person never uses GitHub's **Update branch**, which would make a commit in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
 7. **Merge.** The hub sends a Telegram message: "PR ready", two lines of summary, the risk, the link. Several ready PRs go in one message.
    The person approves and merges in the GitHub app.
@@ -278,6 +280,7 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - After each round the session fixes the findings on the item's own change, not only what blocks. It leaves a finding only when the
     fix would leave the item or needs the person's decision, and answers a finding it does not apply with the reason. A point the review
     lists is answered, never repeated among the session's own follow-ups.
+  - A full round lists the findings that did not block in the round before it again, so that none is lost before the fix round.
   - After the last full round (one that passed, or the second), `review --answers` runs the fix round. The reviewers see only the commits
     since, with the findings answered and the session's reasons, and say for each whether it is fixed or the reason holds. They block only
     on a functional bug, an exploitable hole or a broken core rule in those commits.
@@ -407,6 +410,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
   - stale approvals dismissed on new commits;
   - approval of the most recent push required, from someone other than its pusher;
   - the required check `verify`, expected from GitHub Actions only, so that a status posted by the agent does not count;
+  - the branch up to date with the default branch, so that the check ran on the default branch as it is (§7 step 6);
   - force pushes and deletions blocked.
 
   Nothing reaches a default branch unless the person has approved its latest commit. Sessions also never press merge (core rule and deny
