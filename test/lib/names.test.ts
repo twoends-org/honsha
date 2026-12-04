@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError } from "../../src/lib/errors.ts";
-import { runOk } from "../../src/lib/exec.ts";
+import { MAX_BUFFER, runOk } from "../../src/lib/exec.ts";
 import type { GhRunner } from "../../src/lib/gh.ts";
 import { ciListBehind, ciNames, hostNames, maskNames, nameSpans, parseNames, recordPrinted, scanChange, withoutRepo } from "../../src/lib/names.ts";
 import { makeRepo, makeTempDir } from "../helpers/repo.ts";
@@ -225,6 +225,31 @@ test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when
   const scan = scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo", "Zo上中", "Zuਕਲਨ"], []);
   const places = ["be.txt line 2", "cjk-le.txt line 2", "gurmukhi-be.txt line 3", "le.txt line 4", "new-be.txt line 2", "new-le.txt line 2"];
   assert.deepEqual(scan.hits, places.map((place) => `${at} ${place}`));
+});
+
+test("blobs bigger together than the output buffer are read in batches, and a blob over half of it is refused by place", (t) => {
+  const repo = makeRepo(t);
+  const commit = (files: Record<string, Buffer>): string => {
+    for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
+    repo.git("add", "--all");
+    repo.git("commit", "--quiet", "--message", "Big");
+    return repo.git("rev-parse", "HEAD").trim();
+  };
+  // Text in lines of 1 KiB, so that the diff of a big file that gains a line is that line alone.
+  const text = (size: number): Buffer => Buffer.alloc(size, `${"a".repeat(1023)}\n`);
+  const half = MAX_BUFFER / 2;
+  const base = commit({ "a.txt": text(half - 1024), "c.txt": text(half - 1024) });
+  // a.txt and c.txt grow to half the buffer each: one batch could not hold both. The UTF-16 files, which hold a name
+  // git splits, are read after a.txt in the first batch and after c.txt in the second.
+  const le = Buffer.from([0xff, 0xfe, ...Buffer.from("x\r\nFor Ċelvo.\r\n", "utf16le")]);
+  const be = Buffer.from([0xfe, 0xff, ...Buffer.from("x\nFor Zuਕlo.\n", "utf16le").swap16()]);
+  const batched = commit({ "a.txt": text(half), "b-le.txt": le, "c.txt": text(half), "d-be.txt": be });
+  const at = `commit ${short(repo)}`;
+  assert.deepEqual(scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo"], []).hits, [`${at} b-le.txt line 2`, `${at} d-be.txt line 2`]);
+
+  commit({ "c.txt": text(half + 1) });
+  const refused = `commit ${short(repo)} c.txt is ${half + 1} bytes, more than the names scan reads whole (${half})`;
+  assert.throws(() => scanChange(repo.dir, batched, ["Ċelvo"], []), (error) => error instanceof CliError && error.message === refused);
 });
 
 test("a commit is read as stored, not as a replace ref shows it; its headers too, but not a signature's Base64", (t) => {
