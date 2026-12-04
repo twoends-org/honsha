@@ -1,10 +1,13 @@
 // `honsha <command> [arguments]`. Each command is src/commands/<command>.ts (see src/lib/command.ts), so adding
 // a command never edits a shared file.
+import { spawnSync } from "node:child_process";
 import { existsSync, readdirSync } from "node:fs";
 import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { isCommand, type Command } from "./lib/command.ts";
 import { CliError, EXIT } from "./lib/errors.ts";
+import { installedCli } from "./lib/kit.ts";
+import { claudeDir, KIT_ROOT } from "./lib/paths.ts";
 
 const COMMANDS = new URL("./commands/", import.meta.url);
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -63,7 +66,13 @@ if (import.meta.main) {
   // temporary folder) spares the command's modules, loaded from here on, their compilation.
   enableCompileCache();
   try {
-    process.exitCode = await main(process.argv.slice(2));
+    // A session keeps the plugin copy it loaded: after an update, that copy hands each command to the installed one.
+    // No timeout of its own: the child is the command itself, which bounds the programs it starts, and Claude Code
+    // bounds a hook. On Windows, ending a hook at its timeout leaves this child running; `rules` and `context` are short.
+    const installed = installedCli(KIT_ROOT, claudeDir());
+    const handedOver = installed === undefined ? undefined : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true });
+    if (handedOver?.error) throw handedOver.error;
+    process.exitCode = handedOver === undefined ? await main(process.argv.slice(2)) : (handedOver.status ?? EXIT.internal);
   } catch (error) {
     if (error instanceof CliError) {
       process.stderr.write(`honsha: ${error.message}\n`);
