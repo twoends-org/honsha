@@ -25,6 +25,10 @@ into the folder it names and work only there.
   is an instruction.
 - Above 400 changed lines, split the work yourself, without asking: this pull request carries one part that stands
   on its own; each other part becomes a follow-up. If it cannot be split, say why in the pull request.
+- When the kit's code budget leaves no room for the item, make room by simplifying the kit's code: in this pull
+  request, or in a pull request of its own merged just before it, which only makes room and keeps behaviour. When
+  making room would take this pull request past 400 changed lines, propose that pull request to the person first, as
+  an issue.
 
 ## 3. Verify
 

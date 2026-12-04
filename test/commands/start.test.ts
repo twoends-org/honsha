@@ -4,6 +4,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fullSizeItem, intentOf, run, start } from "../../src/commands/start.ts";
 import { itemBranch } from "../../src/commands/start/place.ts";
+import { BUDGET } from "../../src/lib/budgets.ts";
 import { buildContext } from "../../src/lib/context.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runOk } from "../../src/lib/exec.ts";
@@ -133,23 +134,36 @@ test("a closed issue and a malformed target are refused", async (t) => {
   await assert.rejects(run(["org/kit#7", "--force"]), (error) => error instanceof CliError && error.code === EXIT.usage);
 });
 
-test("the intent is the issue's body, cut to fit the context, or the title when the body is empty", () => {
-  const url = "https://github.com/org/kit/issues/7";
-  assert.equal(intentOf({ title: "Title", body: " \n", url }), "Title");
-  const long = intentOf({ title: "Title", body: "x".repeat(5_000), url });
-  assert.equal(long.length, 1_500);
-  assert.ok(long.endsWith(`[cut: the full text is in ${url}]`));
+test("the item keeps a body up to GitHub's limit whole; a longer one is refused before any branch or worktree", async (t) => {
+  const repo = makeRepo(t);
+  repo.git("switch", "--quiet", "--create", "work");
+  const longest = "😀".repeat(65_536);
+  await start(repo.dir, "org/kit#7", { asked: false }, fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: longest } }).io);
+  assert.equal(readWorkItem(repo.dir)?.intent, longest);
+
+  const main = makeRepo(t);
+  const tooLong = fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: `${longest}x` } });
+  await assert.rejects(start(main.dir, "org/kit#7", { asked: false }, tooLong.io), /gh issue view org\/kit#7: unexpected answer/);
+  assert.equal(readWorkItem(main.dir), undefined);
+  assert.equal(main.git("branch", "--list", "item/*").trim(), "");
+  assert.ok(!existsSync(path.join(main.dir, ".claude", "worktrees")));
+});
+
+test("the intent is the issue's whole body, or the title when the body is empty", () => {
+  assert.equal(intentOf({ title: "Title", body: " \n" }), "Title");
+  assert.equal(intentOf({ title: "Title", body: `  ${"x".repeat(5_000)}\r\nend\r\n` }), `${"x".repeat(5_000)}\nend`);
 });
 
 test("the full-size item takes, in the context, at least the room of any item start writes", () => {
   const full = fullSizeItem("org/kit");
   assert.equal(full.url, "https://github.com/org/kit/issues/999999");
   assert.equal(full.title.length, 256);
-  assert.equal(full.intent.length, intentOf({ title: "Title", body: "x".repeat(5_000), url: full.url }).length);
+  assert.equal(full.intent.length, BUDGET.intentChars);
   assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length);
   const size = (item: WorkItem): number => buildContext({ core: "CORE", decisions: undefined, item }).length;
   for (const approval of ["wrote", "thumbs-up", "asked"] as const) assert.ok(size({ ...full, approval }) <= size(full), approval);
-  const withCode = intentOf({ title: "Title", body: `Run:\n\`\`\`\nhonsha verify\n\`\`\`\n${"x".repeat(5_000)}`, url: full.url });
+  assert.equal(size({ ...full, intent: intentOf({ title: "Title", body: "```".padEnd(5_000, "i") }) }), size(full), "a longer intent");
+  const withCode = intentOf({ title: "Title", body: `Run:\n\`\`\`\nhonsha verify\n\`\`\`\n${"x".repeat(5_000)}` });
   assert.ok(size({ ...full, intent: withCode }) <= size(full), "an intent with a Markdown code block");
 });
 

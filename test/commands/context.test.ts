@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { BUDGET } from "../../src/lib/budgets.ts";
 import { buildContext, contextMarker, readDecisions, type ContextParts } from "../../src/lib/context.ts";
 import { claim, markersRoot, pruneSessions } from "../../src/commands/rules/markers.ts";
 import { EXIT } from "../../src/lib/errors.ts";
@@ -57,6 +58,16 @@ test("the intent is the person's own words only when they wrote the issue; other
     assert.match(text, /```\nITEM-INTENT: the widget shows the total\.\n```/);
     assert.doesNotMatch(text, /in the words of the person/);
   }
+});
+
+test("the context holds an intent's first 1,500 chars, ending with the issue's link", () => {
+  const note = `\n[cut: the full text is in ${ITEM.url}]`;
+  const own = buildContext(parts({ item: { ...ITEM, intent: `START${"x".repeat(5_000)}END` } }));
+  assert.ok(own.endsWith(`who wrote the issue:\nSTART${"x".repeat(BUDGET.intentChars - 5 - note.length)}${note}`));
+  const data = buildContext(parts({ item: { ...ITEM, approval: "asked", intent: `START${"x".repeat(5_000)}END` } }));
+  assert.ok(data.endsWith(`${note}\n\`\`\``));
+  assert.doesNotMatch(data, /END/);
+  assert.ok(buildContext(parts({ item: { ...ITEM, intent: "x".repeat(BUDGET.intentChars) } })).endsWith(`:\n${"x".repeat(BUDGET.intentChars)}`), "one that fits");
 });
 
 test("without a decision log or an item, those sections are absent", () => {
