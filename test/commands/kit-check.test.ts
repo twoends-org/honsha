@@ -146,7 +146,12 @@ test("the kit's own hooks.json is wired as the design says", () => {
   assert.equal(wiring.status, "ok", wiring.details.join("\n"));
 });
 
-test("kit-check refuses a repository that is not the kit", async (t) => {
+test("kit-check refuses a repository that is not the kit: it needs both the plugin manifest and core", async (t) => {
   const repo = makeRepo(t);
   await assert.rejects(kitCheck(repo.dir, () => {}), CliError);
+  const files = kitFiles();
+  for (const missing of [".claude-plugin/plugin.json", "standards/core.md"]) {
+    const kit = makeRepo(t, Object.fromEntries(Object.entries(files).filter(([file]) => file !== missing)));
+    await assert.rejects(kitCheck(kit.dir, () => {}), /is not the kit: kit-check runs in the kit's repository/, missing);
+  }
 });
