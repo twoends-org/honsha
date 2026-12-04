@@ -22,7 +22,8 @@ install at user scope, so every session gets the plugin.
 
 Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `honsha` and enable auto-update. It is off by
 default for marketplaces other than the official ones. The plugin has no version field, so each commit on main is a
-new version.
+new version. An open session keeps the version it loaded, but its `honsha` runs the installed one: an update needs no
+`/reload-plugins` (design §4).
 
 Then allow the actions that the kit's workflows use, on the organisation that holds the kit and the projects, before
 the first push: the organisation's **Settings** › **Actions** › **General**, under **Policies**, choose **Allow

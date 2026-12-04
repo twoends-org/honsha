@@ -7,11 +7,7 @@ import { failed, passed, skipped, type Context, type StepResult } from "./step.t
 export async function checkKit(ctx: Context): Promise<StepResult> {
   if (ctx.ci) return skipped("kit", "not compared in CI: the workflow runs the kit at its own commit");
   const kit = runningKit(ctx.kitRoot, ctx.claudeDir);
-  if (!kit) {
-    return failed("kit", "cannot tell which commit of the kit runs", [
-      `${ctx.kitRoot} is neither a git clone of the kit nor the installed plugin's folder: after a plugin update, /reload-plugins or start a new session`,
-    ]);
-  }
+  if (!kit) return failed("kit", "cannot tell which commit of the kit runs", [`${ctx.kitRoot} is neither a git clone of the kit nor the installed plugin's folder`]);
   const comparison = await compareWithMain(kit, ctx.claudeDir, ctx.io.run);
   if (comparison.status === "unknown") return failed("kit", comparison.summary, comparison.details);
   const main = comparison.main.slice(0, 12);

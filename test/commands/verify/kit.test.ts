@@ -1,9 +1,13 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { checkKit } from "../../../src/commands/verify/kit.ts";
 import type { Io } from "../../../src/commands/verify/step.ts";
+import { EXIT } from "../../../src/lib/errors.ts";
+import { run } from "../../../src/lib/exec.ts";
+import { installedCli } from "../../../src/lib/kit.ts";
+import { KIT_ROOT, kitPath } from "../../../src/lib/paths.ts";
 import { makeRepo, makeTempDir } from "../../helpers/repo.ts";
 import { fakeIo, KIT_URL, makeKitFiles, result, testContext, type FakeIo } from "./fixtures.ts";
 
@@ -42,6 +46,54 @@ function pluginContext(t: TestContext, claudeDir: string, kitRoot: string, io: F
   return testContext(t, makeTempDir(t), "HEAD", { kitRoot, claudeDir, io });
 }
 
+/** This kit copied into `dir` as one version of the plugin in Claude Code's cache. */
+function copyKit(dir: string): void {
+  for (const folder of ["src", "standards", "rulesets"]) cpSync(kitPath(folder), path.join(dir, folder), { recursive: true });
+}
+
+/** Runs the CLI of the copy in `kitDir`, as a session that loaded that copy runs `honsha`. */
+function runCopy(kitDir: string, claudeDir: string, args: string[], options: { cwd?: string; input?: string } = {}) {
+  return run(process.execPath, [path.join(kitDir, "src", "cli.ts"), ...args], { ...options, env: { ...process.env, CLAUDE_CONFIG_DIR: claudeDir }, timeoutMs: 120_000 });
+}
+
+test("a session's older copy of the plugin hands each command to the installed one, with its input and exit code", async (t) => {
+  const claudeDir = makeTempDir(t);
+  const installed = installPlugin(claudeDir);
+  const older = path.join(path.dirname(installed), "fedcba987654");
+  copyKit(older);
+  const echo = 'import { readFileSync } from "node:fs";\nprocess.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8") }));\nprocess.exitCode = 3;\n';
+  mkdirSync(path.join(installed, "src"));
+  writeFileSync(path.join(installed, "src", "cli.ts"), echo);
+
+  const ran = await runCopy(older, claudeDir, ["rules", "--flag"], { input: "hook input" });
+  assert.equal(ran.code, 3, ran.stderr);
+  assert.deepEqual(JSON.parse(ran.stdout), { args: ["rules", "--flag"], input: "hook input" });
+  assert.equal(installedCli(older, claudeDir), path.join(installed, "src", "cli.ts"));
+  assert.equal(installedCli(installed, claudeDir), undefined, "the installed copy runs itself");
+  assert.equal(installedCli(KIT_ROOT, claudeDir), undefined, "so does a clone");
+});
+
+test("verify in a session that loaded an older copy passes the kit check at main, and refuses behind it", async (t) => {
+  // The kit's repository as the marketplace names it, with the installed version at its main.
+  const kitRepo = makeRepo(t);
+  const claudeDir = makeTempDir(t);
+  const installed = installPlugin(claudeDir, { version: kitRepo.git("rev-parse", "--short=12", "HEAD").trim(), source: { source: "git", url: kitRepo.dir } });
+  copyKit(installed);
+  const older = path.join(path.dirname(installed), "fedcba987654");
+  copyKit(older);
+  // The ignore file stops the secret scan before it downloads Betterleaks: the other steps are verify.test.ts's.
+  const project = makeRepo(t, { "honsha.json": JSON.stringify({ stacks: ["plain"], verify: {} }), ".betterleaksignore": "" });
+
+  const current = await runCopy(older, claudeDir, ["verify"], { cwd: project.dir });
+  assert.match(current.stdout, /^ {2}ok {6}kit {7}up to date with main [0-9a-f]{12}$/m, current.stdout + current.stderr);
+
+  kitRepo.commit({ "README.md": "a newer main\n" });
+  const behind = await runCopy(older, claudeDir, ["verify"], { cwd: project.dir });
+  assert.equal(behind.code, EXIT.failed);
+  assert.match(behind.stdout, /^ {2}FAILED {2}kit {7}the kit is behind its main [0-9a-f]{12}: update it, then run verify again$/m, behind.stdout);
+  assert.match(behind.stdout, /^ +run `claude plugin update honsha@acme-market`$/m);
+});
+
 test("in CI the kit is not compared: the workflow checks it out at its own commit", async (t) => {
   const outcome = await checkKit(testContext(t, makeTempDir(t), "HEAD", { ci: true }));
   assert.equal(outcome.status, "skipped");
@@ -75,7 +127,7 @@ test("the installed plugin's version is its commit, compared with the main of it
 
   const behind = await checkKit(pluginContext(t, claudeDir, dir, fakeIo(lsRemote("f".repeat(40)))));
   assert.equal(behind.status, "failed");
-  assert.equal(behind.details[0], "run `claude plugin update honsha@acme-market`, then /reload-plugins in the session or start a new one");
+  assert.equal(behind.details[0], "run `claude plugin update honsha@acme-market`");
 
   const github = makeTempDir(t);
   const fromGitHub = fakeIo(lsRemote(MAIN));

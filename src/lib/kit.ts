@@ -49,6 +49,16 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
   return plugin !== undefined && samePath(plugin.installPath, root) ? { kind: "plugin", plugin } : undefined;
 }
 
+/**
+ * The installed plugin's CLI when `root` is another version of it in Claude Code's cache: an older copy that a
+ * session loaded before an update, and keeps until /reload-plugins (design §4). Undefined otherwise.
+ */
+export function installedCli(root: string, claudeDir: string): string | undefined {
+  const plugin = installedPlugin(claudeDir);
+  if (plugin === undefined || samePath(plugin.installPath, root) || !samePath(path.dirname(path.resolve(plugin.installPath)), path.dirname(root))) return undefined;
+  return path.join(plugin.installPath, "src", "cli.ts");
+}
+
 export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner): Promise<Comparison> {
   if (kit.kind === "plugin" && !COMMIT.test(kit.plugin.version)) {
     return unknown(`${kit.plugin.id} has the version "${kit.plugin.version}", not a commit: it cannot be compared with main`);
@@ -63,10 +73,8 @@ export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner):
     const said = withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "";
     return unknown(`cannot read the main of ${withoutCredentials(url)}`, said === "" ? [] : [said]);
   }
-  if (kit.kind === "plugin") {
-    const update = `run \`claude plugin update ${kit.plugin.id}\`, then /reload-plugins in the session or start a new one`;
-    return { status: main.startsWith(kit.plugin.version) ? "current" : "behind", main, update };
-  }
+  // The next `honsha` runs the updated plugin, also in a session that loaded an older copy (installedCli).
+  if (kit.kind === "plugin") return { status: main.startsWith(kit.plugin.version) ? "current" : "behind", main, update: `run \`claude plugin update ${kit.plugin.id}\`` };
   // A clone may be ahead of main (a kit work item), never missing it.
   const known = runSync("git", ["cat-file", "-e", `${main}^{commit}`], { cwd: kit.root }).code === 0;
   const contains = known && runSync("git", ["merge-base", "--is-ancestor", main, "HEAD"], { cwd: kit.root }).code === 0;
@@ -76,8 +84,7 @@ export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner):
 
 function originUrl(root: string): string | undefined {
   const origin = runSync("git", ["remote", "get-url", "origin"], { cwd: root });
-  const url = origin.stdout.trim();
-  return origin.code === 0 && url !== "" ? url : undefined;
+  return origin.code === 0 && origin.stdout.trim() !== "" ? origin.stdout.trim() : undefined;
 }
 
 /**
