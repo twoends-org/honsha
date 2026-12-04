@@ -82,7 +82,7 @@ if (import.meta.main) {
             env: { ...process.env, [HANDED_OVER]: "1" },
             windowsHide: true,
           });
-    if (child?.error) process.stderr.write(`honsha: the hand-over to ${installed} failed: ${child.error.message}\n`);
+    if (child?.error) process.stderr.write(`honsha: the hand-over to the installed copy failed: ${child.error.message}\n`);
     process.exitCode =
       (child?.output?.[3]?.length ?? 0) > 0 ? (child?.status ?? EXIT.internal) : await main(process.argv.slice(2));
   } catch (error) {
