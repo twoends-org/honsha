@@ -23,15 +23,6 @@ export interface AreaMap {
   stacks: Record<string, { paths: string[] }>;
 }
 
-export interface Classification {
-  /** Area name → the given files that belong to it. */
-  areas: Map<string, string[]>;
-  /** Stack name → the given files that belong to it. */
-  stacks: Map<string, string[]>;
-  /** Files in a sensitive area or on a path the project marked sensitive. */
-  sensitiveFiles: string[];
-}
-
 export const AREA_MAP_FILE = kitPath("standards", "areas.json");
 
 const NAME = /^[a-z][a-z0-9-]*$/;
@@ -63,9 +54,11 @@ export function parseAreaMap(value: unknown, source: string): AreaMap {
 
 /**
  * Sorts files (POSIX paths relative to the repository root) into areas and stacks. With a project, its
- * extra area paths and sensitive paths count too, and only its declared stacks are considered.
+ * extra area paths and sensitive paths count too, and only its declared stacks are considered. Returns each area's and
+ * stack's name with the given files that belong to it, and the files in a sensitive area or on a path the project
+ * marked sensitive.
  */
-export function classify(files: readonly string[], map: AreaMap, project?: ProjectConfig): Classification {
+export function classify(files: readonly string[], map: AreaMap, project?: ProjectConfig): { areas: Map<string, string[]>; stacks: Map<string, string[]>; sensitiveFiles: string[] } {
   const areas = new Map<string, string[]>();
   const stacks = new Map<string, string[]>();
   const sensitiveFiles: string[] = [];

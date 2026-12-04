@@ -67,13 +67,6 @@ export function checkCodeLines(root: string, files: readonly string[]): Check {
   return check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary);
 }
 
-interface Hook {
-  event: string;
-  matcher: unknown;
-  /** The honsha command it runs: the word after src/cli.ts. */
-  command: string;
-}
-
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */
 export function checkHooks(root: string, files: readonly string[]): Check {
   const value = readJsonFileIfExists(path.join(root, "hooks", "hooks.json"));
@@ -93,8 +86,11 @@ export function checkHooks(root: string, files: readonly string[]): Check {
   return check("ok", "hooks", hooks.map((hook) => `${hook.event} → ${hook.command}`).join(", "));
 }
 
-/** The command handlers that run src/cli.ts, from `"command": "node", "args": [...]` or a whole command line. */
-function cliHooks(events: Record<string, unknown>): Hook[] {
+/**
+ * The command handlers that run src/cli.ts, from `"command": "node", "args": [...]` or a whole command line; `command`
+ * is the honsha command each runs, the word after src/cli.ts.
+ */
+function cliHooks(events: Record<string, unknown>): { event: string; matcher: unknown; command: string }[] {
   return Object.entries(events).flatMap(([event, groups]) =>
     records(groups).flatMap((group) =>
       records(group["hooks"]).flatMap((handler) => {

@@ -5,7 +5,7 @@
 import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
-import { isRecord } from "../../lib/json.ts";
+import { hasFields } from "../../lib/json.ts";
 import { people } from "../../lib/person.ts";
 
 export interface Published {
@@ -30,9 +30,7 @@ export type Target = { update: { number: number; url: string; title: string } } 
 export async function targetOf(gh: GhRunner, repo: string, branch: string): Promise<Target> {
   const open = await ghJson(gh, ["pr", "list", "--repo", repo, "--head", branch, "--state", "open", "--json", "number,url,title"]);
   const existing: unknown = Array.isArray(open) ? open[0] : undefined;
-  if (isRecord(existing) && typeof existing["number"] === "number" && typeof existing["url"] === "string" && typeof existing["title"] === "string") {
-    return { update: { number: existing["number"], url: existing["url"], title: existing["title"] } };
-  }
+  if (hasFields(existing, { number: "number", url: "string", title: "string" })) return { update: { number: existing.number, url: existing.url, title: existing.title } };
   const reviewers = await people(gh, repo);
   if (reviewers.length === 0) {
     throw new CliError(`no account other than the one gh is signed in as has admin rights on ${repo}, so no one could approve a PR: the person gives the repository an admin first`);
