@@ -6,7 +6,7 @@ import { withoutInvisible } from "../../lib/invisible.ts";
 export type Status = "ok" | "warn" | "fail" | "note";
 
 // The longest line a check quotes, in UTF-16 units.
-const QUOTED = 200;
+export const QUOTED = 200;
 
 export interface Check {
   status: Status;

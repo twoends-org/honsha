@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
-import { check, guarded, quoted } from "../../src/commands/doctor/checklist.ts";
+import { check, guarded, quoted, type Check } from "../../src/commands/doctor/checklist.ts";
 import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
@@ -218,6 +218,33 @@ test("the pinned lint must run here and report a floating promise, as verify run
   assert.match(refused.summary, /did not report typescript\(no-floating-promises\) \(exit 1\)/);
   assert.match(refused.details.join("\n"), /Application Control policy has blocked this file/);
   assert.equal((await checkLint(io({ dlx: { code: 0 } }), KIT_ROOT)).status, "fail");
+});
+
+test("the lint line names a program the system refused to start, which Node's error names only above its last lines", async () => {
+  // A pnpm dlx path as Node printed it on Windows, for an invented user.
+  const cached = (user: string, ...rest: string[]): string => ["C:", "Users", user, "AppData", "Local", "pnpm-cache", "dlx", "0a1b", "node_modules", ...rest].join("\\");
+  const binary = [".pnpm", "@oxlint-tsgolint+win32-x64@7.0.2008", "node_modules", "@oxlint-tsgolint", "win32-x64", "tsgolint.exe"];
+  const stack = ["Object.spawnSync", "spawnSync", "Object.execFileSync", "Object.<anonymous>", "Module._compile", "Object..js", "Module.load"];
+  const props = ["errno: -4094,", "code: 'UNKNOWN',", "syscall: 'spawnSync…',", "path: '…',", "spawnargs: [ 'headless' ],", "error: [Circular *1],", "status: null,", "pid: 0"];
+  const lines = (program: string): string[] => {
+    const error = [`<ref *1> Error: spawnSync ${program} UNKNOWN`, ...stack.map((at) => `    at ${at}`), "    at Module._load {", ...props.map((prop) => `  ${prop}`), "}"];
+    return [`${cached("dev", "oxlint-tsgolint", "bin", "tsgolint.js")}:18`, "    throw e;", "    ^", ...error, "Node.js v26.13.0"];
+  };
+  const said = { code: 1, stdout: 'Error running tsgolint: "exit status: exit code: 1"\n' };
+  const lint = async (program: string, eol: string): Promise<Check> => await checkLint(io({ dlx: { ...said, stderr: lines(program).join(eol) } }), KIT_ROOT);
+  const exe = cached("dev", ...binary);
+  for (const eol of ["\n", "\r\n"]) {
+    const refused = await lint(exe, eol);
+    assert.equal(refused.status, "fail");
+    assert.equal(refused.summary, "the system refused to start tsgolint.exe, as application control such as Smart App Control does");
+    assert.deepEqual(refused.details, [exe, "Windows hosts run with Smart App Control off: README, Install"]);
+  }
+  // A path too long to quote whole keeps its end, with the program's name.
+  const longer = cached("d".repeat(80), ...binary);
+  const long = await lint(longer, "\n");
+  assert.match(long.summary, /refused to start tsgolint\.exe,/);
+  assert.equal(long.details[0], `…${longer.slice(-199)}`);
+  assert.equal(long.details[0]?.length, 200);
 });
 
 test("the plugin is compared with the main of its marketplace's repository", async (t) => {

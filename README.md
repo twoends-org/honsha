@@ -20,6 +20,12 @@ Needs Claude Code, Node 26.13 or later, git and the GitHub CLI (`gh`). In a Clau
 From a shell, the same: `claude plugin marketplace add <org>/honsha`, then `claude plugin install honsha@honsha`. Both
 install at user scope, so every session gets the plugin.
 
+On Windows, the host runs with Smart App Control off. It refuses programs without a signature, and native binaries
+that `verify` runs have none: oxlint's binding, tsgolint and Betterleaks. The request that oxlint's be signed is open
+([oxc-project/oxc#27486](https://github.com/oxc-project/oxc/issues/27486)). With it on, no change to TypeScript
+passes `verify`'s lint. When the system refuses to start a program, such as tsgolint.exe, `honsha doctor`'s `lint`
+line names it.
+
 Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `honsha` and enable auto-update. It is off by
 default for marketplaces other than the official ones. The plugin has no version field, so each commit on main is a
 new version. An open session keeps the version it loaded, but its `honsha` runs the installed one: an update needs no

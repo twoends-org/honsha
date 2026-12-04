@@ -13,7 +13,7 @@ import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
 import type { Io } from "../verify/step.ts";
-import { check, quoted, type Check } from "./checklist.ts";
+import { check, quoted, QUOTED, type Check } from "./checklist.ts";
 
 /** What doctor runs and reads: `dlx` is `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
 export type DoctorIo = Pick<Io, "run" | "pnpm" | "dlx" | "now" | "out">;
@@ -25,6 +25,10 @@ const TOKEN_SCOPES = ["read:org", "repo", "workflow"];
 // Only the type-aware half of the lint (tsgolint) reports a floating promise.
 const FLOATING = "async function later(): Promise<void> {}\nlater();\n";
 const FINDING = "typescript(no-floating-promises)";
+// The line of Node's error that names a program the system refused to start, as Windows' application control (Smart
+// App Control) refuses an unsigned one: libuv has no name for that refusal. tsgolint's launcher starts tsgolint.exe
+// with a synchronous spawn, whose error names it: `<ref *1> Error: spawnSync C:\…\tsgolint.exe UNKNOWN`.
+const REFUSED = /^(?:<ref \*\d+> )?Error: spawnSync (.+) UNKNOWN\r?$/m;
 
 export function checkNode(version: string): Check {
   const [major = 0, minor = 0] = version.replace(/^v/, "").split(".").map(Number);
@@ -55,8 +59,12 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
     writeFileSync(file, FLOATING, "utf8");
     const result = await io.dlx(lintArgs(lint, [file]), { cwd: dir, timeoutMs: 600_000 });
     if (result.stdout.includes(FINDING)) return check("ok", "lint", `${lint.packages.join(" and ")} run here`);
-    const why = result.timedOut ? "timed out" : `exit ${result.code}`;
-    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${why})`, programMessage(result).split("\n").slice(-10));
+    // Node prints that error in a few KB; only the start of the standard error is searched.
+    const refused = REFUSED.exec(result.stderr.slice(0, 65_536))?.[1];
+    // A path too long to quote whole keeps its end, which names the program: a pnpm dlx path can be that long.
+    const shown = refused !== undefined && refused.length > QUOTED ? `…${refused.slice(1 - QUOTED)}` : refused;
+    if (shown !== undefined) return check("fail", "lint", `the system refused to start ${quoted(path.win32.basename(shown))}, as application control such as Smart App Control does`, [quoted(shown), "Windows hosts run with Smart App Control off: README, Install"]);
+    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${result.timedOut ? "timed out" : `exit ${result.code}`})`, programMessage(result).split("\n").slice(-10));
   });
 }
 
@@ -127,16 +135,12 @@ export function parseExpiry(text: string): Date {
 /** The installed plugin (lib/kit.ts) against the kit's main; Claude Code's user settings say whether it is disabled. */
 export async function checkPlugin(run: Runner, claudeDir: string, plugin: InstalledPlugin | undefined): Promise<Check> {
   if (!plugin) return check("fail", "plugin", "honsha is not installed at user scope", ["claude plugin marketplace add <org>/honsha", "claude plugin install honsha@honsha --scope user"]);
-  if (disabled(claudeDir, plugin.id)) return check("fail", "plugin", `${plugin.id} is disabled`, [`claude plugin enable ${plugin.id}`]);
+  const settings = readJsonFileIfExists(path.join(claudeDir, "settings.json"));
+  if (isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][plugin.id] === false) return check("fail", "plugin", `${plugin.id} is disabled`, [`claude plugin enable ${plugin.id}`]);
   const comparison = await compareWithMain({ kind: "plugin", plugin }, claudeDir, run);
   if (comparison.status === "unknown") return check("warn", "plugin", comparison.summary, comparison.details);
   if (comparison.status === "current") return check("ok", "plugin", `${plugin.id} at ${plugin.version}, the kit's main`);
   return check("warn", "plugin", `${plugin.id} at ${plugin.version} is behind the kit's main ${comparison.main.slice(0, 12)}`, [comparison.update]);
-}
-
-function disabled(claudeDir: string, id: string): boolean {
-  const settings = readJsonFileIfExists(path.join(claudeDir, "settings.json"));
-  return isRecord(settings) && isRecord(settings["enabledPlugins"]) && settings["enabledPlugins"][id] === false;
 }
 
 /**
