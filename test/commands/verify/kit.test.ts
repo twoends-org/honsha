@@ -1,14 +1,15 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { checkKit } from "../../../src/commands/verify/kit.ts";
 import type { Io } from "../../../src/commands/verify/step.ts";
 import { EXIT } from "../../../src/lib/errors.ts";
 import { run } from "../../../src/lib/exec.ts";
-import { installedCli } from "../../../src/lib/kit.ts";
+import { HANDED_OVER, installedCli } from "../../../src/lib/kit.ts";
 import { KIT_ROOT, kitPath } from "../../../src/lib/paths.ts";
 import { makeRepo, makeTempDir } from "../../helpers/repo.ts";
+import { PROJECT } from "../delivery/kit.ts";
 import { fakeIo, KIT_URL, makeKitFiles, result, testContext, type FakeIo } from "./fixtures.ts";
 
 const PLUGIN_SHA = "0123456789ab";
@@ -67,7 +68,9 @@ test("a session's older copy of the plugin hands each command to the installed o
   assert.equal(itself.code, EXIT.ok, itself.stderr);
   assert.match(itself.stdout, /^usage: honsha <command>/);
 
-  const echo = 'import { readFileSync } from "node:fs";\nprocess.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8") }));\nprocess.exitCode = 3;\n';
+  // A CLI that says, as the installed one does, that its command started: its exit code stands, and nothing runs again.
+  const started = `if (process.env.${HANDED_OVER} !== undefined) writeSync(3, "started\\n");\n`;
+  const echo = `import { readFileSync, writeSync } from "node:fs";\n${started}process.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8") }));\nprocess.exitCode = 3;\n`;
   mkdirSync(path.join(installed, "src"));
   writeFileSync(path.join(installed, "src", "cli.ts"), echo);
 
@@ -77,6 +80,37 @@ test("a session's older copy of the plugin hands each command to the installed o
   assert.equal(installedCli(older, claudeDir), path.join(installed, "src", "cli.ts"));
   assert.equal(installedCli(installed, claudeDir), undefined, "the installed copy runs itself");
   assert.equal(installedCli(KIT_ROOT, claudeDir), undefined, "so does a clone");
+});
+
+test("an installed copy that fails before its command starts leaves the command, hooks included, to the older copy", async (t) => {
+  const claudeDir = makeTempDir(t);
+  const installed = installPlugin(claudeDir);
+  copyKit(installed);
+  const older = path.join(path.dirname(installed), "fedcba987654");
+  copyKit(older);
+  // Half-written by an update: its CLI is there, a module that the CLI imports is not yet.
+  rmSync(path.join(installed, "src", "lib", "json.ts"));
+
+  const help = await runCopy(older, claudeDir, ["help"]);
+  assert.equal(help.code, EXIT.ok, help.stderr);
+  assert.equal(help.stdout.match(/^usage: honsha /gm)?.length, 1, "printed once, by the older copy");
+  assert.match(help.stderr, /ERR_MODULE_NOT_FOUND/, "the installed copy's own failure stays visible");
+
+  // The PreToolUse hook still checks the call: the older copy's `rules` gets the hook input and stops the first edit.
+  const project = makeRepo(t, { "honsha.json": PROJECT });
+  const input = { session_id: "s1", cwd: project.dir, hook_event_name: "PreToolUse", tool_name: "Edit", tool_input: { file_path: path.join(project.dir, "src", "a.ts") } };
+  const hook = await runCopy(older, claudeDir, ["rules"], { cwd: project.dir, input: JSON.stringify(input) });
+  assert.equal(hook.code, EXIT.ok, hook.stderr);
+  assert.match(hook.stdout, /"permissionDecision":"deny".*--- stack typescript \(standards\/stacks\/typescript\.md\)/);
+});
+
+test("an unknown command is refused without loading every command for the help text", async (t) => {
+  const kit = makeTempDir(t);
+  copyKit(kit);
+  writeFileSync(path.join(kit, "src", "commands", "names.ts"), 'throw new Error("loaded");\n');
+  const unknown = await runCopy(kit, makeTempDir(t), ["no-such-command"]);
+  assert.equal(unknown.code, EXIT.usage, unknown.stderr);
+  assert.equal(unknown.stderr, 'honsha: unknown command "no-such-command". Run "honsha help".\n');
 });
 
 test("verify in a session that loaded an older copy passes the kit check at main, and refuses behind it", async (t) => {
