@@ -16,3 +16,4 @@ a standard states or a check enforces. The design is in `docs/design.md`.
 - 2026-12-03: Actions policies: the organisation's allows GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA; the repository's allows `pull_request_target` for `names.yml` alone, which public repositories block without one.
 - 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.
 - 2026-12-04: A PR merges only when up to date with main; its session merges main in, never Update branch: that commits as the person.
+- 2026-12-04: Smart App Control off on Windows hosts: it blocks `verify`'s unsigned binaries.
