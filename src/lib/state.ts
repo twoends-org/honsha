@@ -54,13 +54,18 @@ export interface VerifyDetail {
 
 /**
  * The detail of a `review` stamp. The stamp is ok when the reviewers found nothing blocking, or when the
- * round limit (BUDGET.reviewRounds) was reached: the open points then go to the person in the PR.
+ * round limit (BUDGET.reviewRounds) was reached, or after the fix round: the open points then go to the person in
+ * the PR.
  */
 export interface ReviewDetail {
   /** The work item the rounds belong to, as `owner/name#n`. */
   item: string;
-  /** Rounds run for this work item so far. */
+  /** Full rounds run for this work item so far. */
   rounds: number;
+  /** Whether the fix round ran: one per work item, after the last full round (design §9). */
+  fixRound: boolean;
+  /** The commit the last round reviewed: the commits after it were not reviewed. */
+  head: string;
   /** Areas and stacks whose checklists applied. */
   areas: string[];
   stacks: string[];
@@ -70,6 +75,8 @@ export interface ReviewDetail {
   openPoints: string[];
   /** Findings that do not block; they become follow-ups. */
   followUps: string[];
+  /** Findings the author did not apply, each with the reason the fix round upheld. */
+  notApplied: string[];
 }
 
 /** `<git-dir>/honsha/`, created unless `create` is false (a hook that runs in repositories Honsha does not manage). */
@@ -130,10 +137,11 @@ export function verifyDetail(value: unknown): VerifyDetail | undefined {
 /** A review stamp's detail, or undefined when it has another shape. */
 export function reviewDetail(value: unknown): ReviewDetail | undefined {
   if (!isRecord(value)) return undefined;
-  const { item, rounds, areas, stacks, security, openPoints, followUps } = value;
+  const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied } = value;
   if (typeof item !== "string" || typeof rounds !== "number" || typeof security !== "boolean") return undefined;
-  if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps)) return undefined;
-  return { item, rounds, areas, stacks, security, openPoints, followUps };
+  if (typeof fixRound !== "boolean" || typeof head !== "string") return undefined;
+  if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps) || !isStringArray(notApplied)) return undefined;
+  return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied };
 }
 
 export function writeStamp(cwd: string, stamp: Stamp): void {

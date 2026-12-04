@@ -1,14 +1,22 @@
-// `honsha review`: builds the review pack for the open work item, runs the reviewers headless with a JSON
-// verdict, counts the rounds and stamps the result to the committed content (design §9).
+// `honsha review [--answers <file|->]`: builds the review pack for the open work item, runs the reviewers headless
+// with a JSON verdict, counts the rounds and stamps the result to the committed content (design §9).
 //
 // Only a functional bug, an exploitable hole or a core violation blocks, and so does a blast-radius entry that
-// no longer holds: the script decides that from the reviewers' answers. After BUDGET.reviewRounds rounds for a
+// no longer holds: the script decides that from the reviewers' answers. After BUDGET.reviewRounds full rounds for a
 // work item, the stamp is ok and the open points go to the person in the PR.
+//
+// After the last full round (one that passed, or the last allowed), the session fixes the findings on the item's own
+// change and answers them in a file: one `<n>: fixed` or `<n>: <reason it is not applied>` line per finding, by its
+// number in the round's report. `--answers` runs the one fix round: the reviewers see only the commits since, and
+// judge each answer. A finding fixed, or whose reason holds, leaves the open points and follow-ups; one whose reason
+// holds is listed as not applied. Later commits are carried over unreviewed.
+import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
-import { CliError, EXIT, usageError } from "../lib/errors.ts";
+import { parseCommandArgs } from "../lib/command.ts";
+import { CliError, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
-import { mergeBase, repoRoot, stampKey } from "../lib/git.ts";
-import { readStamp, readWorkItem, reviewDetail, writeStamp, type ReviewDetail } from "../lib/state.ts";
+import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
+import { readStamp, readWorkItem, reviewDetail, writeStamp, type ReviewDetail, type WorkItem } from "../lib/state.ts";
 import { runDependencyCruiser, type GraphRunner } from "./review/graph.ts";
 import { buildPack } from "./review/pack.ts";
 import { askReviewer, BLOCKING_KINDS, runClaude, type AgentName, type ClaudeRunner, type Verdict } from "./review/reviewer.ts";
@@ -25,23 +33,32 @@ export interface ReviewIO {
 
 type Verdicts = [AgentName, Verdict][];
 
+/** The fix round's input: the last full round, and the findings answered, by number, in order. */
+type Fix = { last: ReviewDetail; answered: [number, string][] };
+/** A round to run: a full one from the merge base, or the fix round from the commit the last full round reviewed. */
+type Round = { key: string; base: string; rounds: number; fix: Fix | undefined };
+
+const USAGE = "usage: honsha review [--answers <file>]   (- reads standard input)";
+const ANSWER =
+  "Fix the findings on this item's own change and commit; run `honsha verify`, then `honsha review --answers <file>` with one `<n>: fixed` or " +
+  "`<n>: <reason it is not applied>` line per finding fixed or not applied. Leave only a finding whose fix would leave the item or needs the person's decision.";
+
 export async function run(args: string[]): Promise<number> {
-  if (args.length > 0) throw usageError(`unexpected arguments: ${args.join(" ")}\nusage: honsha review`);
-  return review(process.cwd(), { claude: runClaude, gh: runGh, graph: runDependencyCruiser, write: (text) => process.stdout.write(text) });
+  const file = parseCommandArgs({ args, options: { answers: { type: "string" } } }, USAGE).values.answers;
+  const io: ReviewIO = { claude: runClaude, gh: runGh, graph: runDependencyCruiser, write: (text) => process.stdout.write(text) };
+  return review(process.cwd(), io, file === undefined ? undefined : readFileSync(file === "-" ? 0 : file, "utf8"));
 }
 
-export async function review(cwd: string, io: ReviewIO): Promise<number> {
+/** `answers`: the text of the answers file, for the fix round. */
+export async function review(cwd: string, io: ReviewIO, answers?: string): Promise<number> {
   const root = repoRoot(cwd);
   const item = readWorkItem(root);
   if (!item) throw new CliError("no open work item here: run `honsha start <repo>#<n>` first");
-  const ref = `${item.repo}#${item.number}`;
   const base = mergeBase(root);
   const key = stampKey(root, base);
-  const stamp = readStamp(root, "review");
-  const last = reviewDetail(stamp?.detail);
-  // The last round of this work item, if any.
-  const previous = stamp && last?.item === ref ? { ...stamp, detail: last } : undefined;
-  if (previous?.key === key) {
+  const previous = lastRound(root, `${item.repo}#${item.number}`);
+  const fix = answers === undefined ? undefined : fixOf(previous, answers);
+  if (previous?.key === key && fix === undefined) {
     if (previous.ok) {
       io.write("honsha review: this content is already reviewed.\n");
       return EXIT.ok;
@@ -51,32 +68,75 @@ export async function review(cwd: string, io: ReviewIO): Promise<number> {
   }
   const verify = readStamp(root, "verify");
   if (!verify?.ok || verify.key !== key) throw new CliError("no passing `honsha verify` for this content: run it first");
-  const rounds = (previous?.detail.rounds ?? 0) + 1;
-  if (previous && rounds > BUDGET.reviewRounds) return carryOver(root, key, previous.detail, io);
+  const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
+  if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds)) return carryOver(root, key, previous.detail, io);
+  return runRound(root, item, { key, base: fix?.last.head ?? base, rounds, fix }, io);
+}
 
+/** The last round of this work item, if any. */
+function lastRound(root: string, ref: string): { key: string; ok: boolean; detail: ReviewDetail } | undefined {
+  const stamp = readStamp(root, "review");
+  const detail = reviewDetail(stamp?.detail);
+  return stamp && detail?.item === ref ? { ...stamp, detail } : undefined;
+}
+
+/** Runs a full round, or the fix round when `fix` is given, and stamps its result. */
+async function runRound(root: string, item: WorkItem, { key, base, rounds, fix }: Round, io: ReviewIO): Promise<number> {
   const repo = originRepo(root);
-  const pack = await buildPack(root, base, item, { repository: { name: repo, public: await isPublicRepo(io.gh, repo) }, runGraph: io.graph });
-  const reviewers: AgentName[] = pack.sensitiveFiles.length > 0 ? ["reviewer", "security-reviewer"] : ["reviewer"];
-  io.write(`honsha review: round ${rounds} of ${BUDGET.reviewRounds}, ${reviewers.join(" and ")}, ${pack.entries.length} blast-radius entries\n`);
+  const repository = { name: repo, public: await isPublicRepo(io.gh, repo) };
+  const answered = fix ? fix.answered.map(([n, answer]) => `Finding ${n}: ${pointsOf(fix.last)[n - 1] ?? "?"}\nThe author's answer: ${said(answer)}`) : [];
+  const pack = await buildPack(root, base, item, { repository, runGraph: io.graph, answered });
+  const security = pack.sensitiveFiles.length > 0 || fix?.last.security === true;
+  const reviewers: AgentName[] = security ? ["reviewer", "security-reviewer"] : ["reviewer"];
+  const label = fix ? "the fix round" : `round ${rounds} of ${BUDGET.reviewRounds}`;
+  io.write(`honsha review: ${label}, ${reviewers.join(" and ")}, ${pack.entries.length} entries\n`);
   const verdicts: Verdicts = [];
   // In sequence, not in parallel: two Claude Code sessions at once weigh on the host's memory.
   for (const reviewer of reviewers) verdicts.push([reviewer, await askReviewer(reviewer, pack, root, io.claude)]);
 
-  const { blocking, followUps } = decide(verdicts, pack.entries);
-  const final = rounds >= BUDGET.reviewRounds;
+  const blast = pack.entries.length - answered.length;
+  const { blocking, followUps } = decide(verdicts, pack.entries.slice(0, blast));
+  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: [], notApplied: [] };
+  const final = fix !== undefined || rounds >= BUDGET.reviewRounds;
   const ok = blocking.length === 0 || final;
   const detail: ReviewDetail = {
-    item: ref,
+    item: `${item.repo}#${item.number}`,
     rounds,
-    areas: pack.areas,
-    stacks: pack.stacks,
-    security: reviewers.includes("security-reviewer"),
-    openPoints: blocking,
-    followUps,
+    fixRound: fix !== undefined,
+    head: headCommit(root),
+    areas: [...new Set([...(fix?.last.areas ?? []), ...pack.areas])].toSorted(),
+    stacks: [...new Set([...(fix?.last.stacks ?? []), ...pack.stacks])].toSorted(),
+    security,
+    openPoints: [...carried.openPoints, ...blocking],
+    followUps: [...carried.followUps, ...followUps],
+    notApplied: carried.notApplied,
   };
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok, detail });
   io.write(report(verdicts, pack.entries, detail, final));
   return ok ? EXIT.ok : EXIT.failed;
+}
+
+/**
+ * The answers file, checked: one fix round per work item, after a full round that did not block, or after the last
+ * full round allowed.
+ */
+function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text: string): Fix {
+  if (previous === undefined) throw new CliError("--answers answers the findings of a full round: run `honsha review` first");
+  const last = previous.detail;
+  if (last.fixRound) throw new CliError("the fix round already ran, one per work item: `honsha review` without --answers carries later commits over");
+  if (!previous.ok) throw new CliError(`round ${last.rounds} blocked: fix its blocking points, commit, and run \`honsha review\` for round ${last.rounds + 1}`);
+  const count = pointsOf(last).length;
+  const answered = new Map<number, string>();
+  for (const line of text.split(/\r?\n/).map((raw) => raw.trim()).filter((raw) => raw !== "")) {
+    const [, number, answer] = /^(\d+): *(\S.*)$/.exec(line) ?? [];
+    const n = Number(number);
+    if (answer === undefined || n < 1 || n > count || answered.has(n)) {
+      throw new CliError(`--answers takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to ${count}, each once, not: ${line.slice(0, 200)}`);
+    }
+    answered.set(n, answer);
+  }
+  if (answered.size === 0) throw new CliError("--answers holds no answer");
+  return { last, answered: [...answered].toSorted(([a], [b]) => a - b) };
 }
 
 /** What blocks and what becomes a follow-up, by the rules of design §9, whatever the reviewers' own judgement. */
@@ -92,43 +152,79 @@ function decide(verdicts: Verdicts, entries: string[]): { blocking: string[]; fo
       blocked ||= blocks;
     }
     // An entry that no longer holds comes with a blocking finding that explains it; alone, it blocks by itself.
-    for (const answer of verdict.blastRadius) {
-      if (!answer.holds && !blocked) blocking.push(`${who}: blast radius ${answer.entry} (${entries[answer.entry - 1] ?? "?"}) no longer holds: ${answer.why}`);
+    for (const answer of verdict.entries) {
+      const entry = entries[answer.entry - 1];
+      if (!answer.holds && !blocked && entry !== undefined) blocking.push(`${who}: blast radius ${answer.entry} (${entry}) no longer holds: ${answer.why}`);
     }
   }
   return { blocking, followUps };
 }
 
 /**
- * The round limit is reached and the content changed since the last round: no reviewer runs again. The stamp
- * covers the new content with the last open points, and says that the latest commits were not reviewed.
+ * The fix round's answers replace the carried points: a finding fixed, or whose reason holds for every reviewer,
+ * leaves them; one whose reason holds is listed as not applied. `before` is the number of blast-radius entries.
+ */
+function settle({ last, answered }: Fix, verdicts: Verdicts, before: number): Pick<ReviewDetail, "openPoints" | "followUps" | "notApplied"> {
+  const notApplied: string[] = [];
+  const carry = (point: string, n: number): string[] => {
+    const i = answered.findIndex(([number]) => number === n);
+    const answer = answered[i]?.[1];
+    if (answer === undefined) return [point];
+    const refused = verdicts.flatMap(([who, verdict]) => verdict.entries.filter((e) => e.entry === before + i + 1 && !e.holds).map((e) => `${who}: ${e.why}`));
+    if (refused.length > 0) return [`${point} The author's answer: ${said(answer)} Fix round: ${refused.join(" ")}`];
+    if (answer !== "fixed") notApplied.push(`${point} Not applied: ${answer}`);
+    return [];
+  };
+  const openPoints = last.openPoints.flatMap((point, i) => carry(point, i + 1));
+  const followUps = last.followUps.flatMap((point, i) => carry(point, last.openPoints.length + i + 1));
+  return { openPoints, followUps, notApplied };
+}
+
+/**
+ * No round is left (the limit of full rounds was reached, or the fix round ran) and the content changed since the
+ * last round: no reviewer runs again. The stamp covers the new content with the last round's points; `pr` lists
+ * the commits after the reviewed one as not reviewed.
  */
 function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO): number {
-  const note = `The commits after review round ${last.rounds} were not reviewed: the limit of ${BUDGET.reviewRounds} rounds was reached.`;
-  const openPoints = [...last.openPoints.filter((point) => point !== note), note];
-  writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok: true, detail: { ...last, openPoints } });
-  io.write([`honsha review: ${note}`, ...bullets("Open points for the PR", openPoints), ""].join("\n"));
+  writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok: true, detail: last });
+  const why = last.fixRound ? "the fix round ran" : `the limit of ${BUDGET.reviewRounds} full rounds was reached`;
+  const lines = [`honsha review: the commits after ${last.head.slice(0, 12)} are not reviewed: ${why}.`, ...findings(last)];
+  io.write([...lines, ...(last.fixRound ? [] : [ANSWER]), ""].join("\n"));
   return EXIT.ok;
 }
 
 /** What the round found, and what happens next. */
 function report(verdicts: Verdicts, entries: string[], detail: ReviewDetail, final: boolean): string {
   const answers = verdicts.flatMap(([who, verdict]) =>
-    verdict.blastRadius
+    verdict.entries
       .toSorted((a, b) => a.entry - b.entry)
       .map((answer) => `${who} on ${answer.entry}. ${entries[answer.entry - 1] ?? "?"}\n    ${answer.holds ? "holds" : "DOES NOT HOLD"}: ${answer.why}`),
   );
   const count = detail.openPoints.length;
-  const end =
-    count === 0
-      ? "pass: stamped."
-      : final
-        ? `the last round still has ${count} blocking points: stamped, and they go to the person in the PR with their recommendations.`
-        : `block: fix the ${count} blocking points, commit, run \`honsha verify\` and \`honsha review\` again.`;
-  const lines = [...bullets("Blast radius", answers), ...bullets("Blocking", detail.openPoints), ...bullets("Follow-ups", detail.followUps)];
+  const open = count === 0 ? "" : `; its ${count} blocking points go to the person in the PR`;
+  const end = detail.fixRound
+    ? `the fix round, the last one: stamped${open}.`
+    : !final && count > 0
+      ? `block: fix the ${count} blocking points and the other findings on this item's own change, commit, run \`honsha verify\` and \`honsha review\` again.`
+      : `${final ? "the last full round" : "pass"}: stamped${open}.${pointsOf(detail).length > 0 ? ` ${ANSWER}` : ""}`;
+  const lines = [...list("Entries", answers), ...findings(detail), ...list("Not applied", detail.notApplied)];
   return [...lines, `honsha review: ${end}`, ""].join("\n");
 }
 
-function bullets(title: string, items: string[]): string[] {
-  return items.length === 0 ? [] : [`${title}:`, ...items.map((item) => `  - ${item}`)];
+/** The open points and follow-ups, numbered as the answers file names them. */
+function findings(detail: ReviewDetail): string[] {
+  return [...list("Blocking", detail.openPoints, 1), ...list("Follow-ups", detail.followUps, detail.openPoints.length + 1)];
+}
+
+function pointsOf(detail: ReviewDetail): string[] {
+  return [...detail.openPoints, ...detail.followUps];
+}
+
+function said(answer: string): string {
+  return answer === "fixed" ? "fixed." : `not applied: ${answer}`;
+}
+
+/** A titled list, bulleted, or numbered from `from`. */
+function list(title: string, items: string[], from?: number): string[] {
+  return items.length === 0 ? [] : [`${title}:`, ...items.map((item, i) => `  ${from === undefined ? "-" : `${from + i}.`} ${item}`)];
 }

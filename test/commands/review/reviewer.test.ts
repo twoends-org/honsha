@@ -38,7 +38,7 @@ test("claude runs headless as the inline agent with the schema", () => {
   });
   const schema: unknown = JSON.parse(args[args.indexOf("--json-schema") + 1] ?? "");
   assert.deepEqual(schema, verdictSchema(3));
-  assert.match(JSON.stringify(schema), /"blastRadius":\{"type":"array","minItems":3,"maxItems":3,/);
+  assert.match(JSON.stringify(schema), /"entries":\{"type":"array","minItems":3,"maxItems":3,/);
   assert.ok(Number(args[args.indexOf("--max-turns") + 1]) > 1);
   assert.ok(args.includes("--no-session-persistence"));
   assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1] ?? ""), { language: "english" });
@@ -55,15 +55,15 @@ test("the structured output is read from claude's JSON; its absence is an error 
   assert.throws(() => structuredOutput({ code: -1, stdout: "", stderr: "", timedOut: true }, "reviewer"), /timed out/);
 });
 
-test("a verdict must answer every blast-radius entry and keep to the kinds", () => {
+test("a verdict must answer every numbered entry and keep to the kinds", () => {
   const finding = { kind: "bug", blocking: true, file: "a.ts", line: 3, summary: "s", recommendation: "r" };
   const answers = [
     { entry: 1, holds: true, why: "w" },
     { entry: 2, holds: true, why: "w" },
   ];
-  assert.equal(parseVerdict({ findings: [finding], blastRadius: answers }, 2, "reviewer").findings.length, 1);
-  assert.throws(() => parseVerdict({ findings: [], blastRadius: [answers[0], answers[0]] }, 2, "reviewer"), /no answer for blast-radius entry 2/);
-  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "style" }], blastRadius: answers }, 2, "reviewer"), /malformed verdict/);
-  assert.throws(() => parseVerdict({ findings: [{ ...finding, line: "3" }], blastRadius: answers }, 2, "reviewer"), /malformed verdict/);
+  assert.equal(parseVerdict({ findings: [finding], entries: answers }, 2, "reviewer").findings.length, 1);
+  assert.throws(() => parseVerdict({ findings: [], entries: [answers[0], answers[0]] }, 2, "reviewer"), /no answer for entry 2/);
+  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "style" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
+  assert.throws(() => parseVerdict({ findings: [{ ...finding, line: "3" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [] }, 0, "reviewer"), /malformed verdict/);
 });

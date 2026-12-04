@@ -62,8 +62,9 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     narrative,
     verified: verifiedLines(root, review),
     checklists: `Areas: ${listOrNone(review.areas)}. Stacks: ${listOrNone(review.stacks)}.`,
-    openPoints: review.openPoints,
+    openPoints: [...review.openPoints, ...unreviewed(root, review)],
     reviewFollowUps: review.followUps,
+    notApplied: review.notApplied,
   });
 
   if (await isPublicRepo(io.gh, repo)) {
@@ -110,8 +111,15 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
   return [
     `\`honsha verify\` and \`honsha review\` passed on ${headCommit(root).slice(0, 12)}.`,
     ...steps.map((step) => `${step.name}: ${step.ok ? "" : "FAILED, "}${step.summary}`),
-    `review: ${review.rounds} round${review.rounds === 1 ? "" : "s"}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
+    `review: ${review.rounds} full round${review.rounds === 1 ? "" : "s"}${review.fixRound ? " and the fix round" : ""}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
   ];
+}
+
+/** The commits after the one the last review round saw: a round limit carried them over, unreviewed. */
+function unreviewed(root: string, review: ReviewDetail): string[] {
+  const head = headCommit(root);
+  if (head === review.head) return [];
+  return [`The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: ${review.fixRound ? "the fix round" : `round ${review.rounds}`} was the last.`];
 }
 
 function listOrNone(items: string[]): string {
