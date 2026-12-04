@@ -125,6 +125,8 @@ export function reviewDetail(value: unknown): ReviewDetail | undefined {
   if (!hasFields(value, { item: "string", rounds: "number", fixRound: "boolean", head: "string", security: "boolean" })) return undefined;
   const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied } = value;
   if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps) || !isStringArray(notApplied)) return undefined;
+  // `head` becomes a git argument for the fix round: only a full commit hash, SHA-1 or SHA-256, never an option.
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(head)) return undefined;
   return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied };
 }
 

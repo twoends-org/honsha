@@ -239,6 +239,14 @@ test("answers name findings of a full round by number, each once", async (t) => 
   await assert.rejects(review(bare.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
 });
 
+test("a stamp whose head is not a commit hash is no round, so it never reaches git", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  const stamp = readStamp(repo.dir, "review");
+  assert.ok(stamp);
+  writeStamp(repo.dir, { ...stamp, detail: { ...detail(repo), head: "--output=x" } });
+  await assert.rejects(review(repo.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
+});
+
 test("answers alone, without a commit, are judged against the reviewed content", async (t) => {
   const repo = setup(t);
   assert.equal(await review(repo.dir, io((_agent, entries) => ({ findings: [finding("other", false)], entries: holdAll(entries) })).deps), EXIT.ok);
