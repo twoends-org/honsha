@@ -135,9 +135,7 @@ export function parseVerdict(value: unknown, entries: number, who: string): Verd
 }
 
 function isVerdict(value: unknown): value is Verdict {
-  const findings = isRecord(value) ? value["findings"] : undefined;
-  const answers = isRecord(value) ? value["entries"] : undefined;
-  return Array.isArray(findings) && findings.every(isFinding) && Array.isArray(answers) && answers.every(isAnswer);
+  return isRecord(value) && Array.isArray(value["findings"]) && value["findings"].every(isFinding) && Array.isArray(value["entries"]) && value["entries"].every(isAnswer);
 }
 
 function isFinding(value: unknown): value is Finding {

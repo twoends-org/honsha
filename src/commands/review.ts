@@ -89,7 +89,8 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix }
   const security = pack.sensitiveFiles.length > 0 || fix?.last.security === true;
   const reviewers: AgentName[] = security ? ["reviewer", "security-reviewer"] : ["reviewer"];
   const label = fix ? "the fix round" : `round ${rounds} of ${BUDGET.reviewRounds}`;
-  io.write(`honsha review: ${label}, ${reviewers.join(" and ")}, ${pack.entries.length} entries\n`);
+  const hidden = pack.invisible === 0 ? "" : `; ${pack.invisible} invisible characters removed from the pack, which says so`;
+  io.write(`honsha review: ${label}, ${reviewers.join(" and ")}, ${pack.entries.length} entries${hidden}\n`);
   const verdicts: Verdicts = [];
   // In sequence, not in parallel: two Claude Code sessions at once weigh on the host's memory.
   for (const reviewer of reviewers) verdicts.push([reviewer, await askReviewer(reviewer, pack, root, io.claude)]);

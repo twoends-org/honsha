@@ -57,7 +57,7 @@ export async function start(cwd: string, target: string, options: { asked: boole
     startedAt: open?.startedAt ?? io.now().toISOString(),
   };
   writeWorkItem(place.dir, item);
-  io.write(`${report(item, approved.basis, place)}\n`);
+  io.write(`${report(item, approved.basis, place, issue.invisible)}\n`);
   return EXIT.ok;
 }
 
@@ -86,8 +86,10 @@ export function fullSizeItem(repo: string): WorkItem {
   return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "```".padEnd(BUDGET.intentChars, "i"), branch: itemBranch(number, title), startedAt: "" };
 }
 
-function report(item: WorkItem, basis: string, place: Place): string {
-  const head = `honsha start: ${item.repo}#${item.number} "${item.title}". Approval: ${basis}.`;
+/** `invisible`: the characters readIssue removed, said so that it is never silent. */
+function report(item: WorkItem, basis: string, place: Place, invisible: number): string {
+  const removed = invisible === 0 ? "" : `\nThe issue held ${invisible} invisible characters (zero-width, bidi, tag or the like), removed from the item: a person does not see them, and they can hide instructions.`;
+  const head = `honsha start: ${item.repo}#${item.number} "${item.title}". Approval: ${basis}.${removed}`;
   if (place.made === "worktree") return `${head}\nNew branch ${item.branch} in a new worktree. Work only there: cd "${place.dir}"`;
   if (place.made === "branch") return `${head}\nNew branch ${item.branch}, in this worktree.`;
   return `${head}\nWorking here, on branch ${item.branch}.`;
