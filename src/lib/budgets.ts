@@ -5,7 +5,7 @@ export const BUDGET = {
   coreChars: 6_000,
   /** The whole SessionStart output: Claude Code's limit for a hook's added context. */
   contextChars: 10_000,
-  /** The item's intent in that output: its start, with the issue's link. The review pack holds more of it. */
+  /** The item's intent in that output: its start, with the issue's link. The review pack holds all of it. */
   intentChars: 1_500,
   /** Each standards/areas/<area>.md body. */
   areaChars: 4_000,

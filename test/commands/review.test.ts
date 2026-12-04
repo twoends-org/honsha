@@ -340,21 +340,14 @@ test("the pack labels an intent that another account wrote as data", async (t) =
   assert.doesNotMatch(pack, /in the words of the person/);
 });
 
-test("the pack holds the issue's whole text past the context's 1,500 chars, and caps it at 65,536", async (t) => {
+test("the pack holds the issue's whole text, past the context's 1,500 chars", async (t) => {
   const repo = setup(t);
-  const whole = `START\n${"x".repeat(5_000)}\nEND of the issue's text`;
-  writeWorkItem(repo.dir, { ...ITEM, intent: intentOf({ title: ITEM.title, body: whole }) });
+  const whole = `START\n${"x".repeat(100_000)}\nEND of the issue's text`;
+  writeWorkItem(repo.dir, { ...ITEM, approval: "asked", intent: intentOf({ title: ITEM.title, body: whole }) });
   const { deps, calls } = io(pass);
   assert.equal(await review(repo.dir, deps), EXIT.ok);
-  assert.ok(calls[0]?.input.includes(`who wrote the issue:\n${whole}\n`));
+  assert.ok(calls[0]?.input.includes(`\n\`\`\`\n${whole}\n\`\`\`\n`));
   assert.doesNotMatch(calls[0]?.input ?? "", /\[cut: the full text is in/);
-
-  const capped = setup(t);
-  writeWorkItem(capped.dir, { ...ITEM, approval: "asked", intent: `${"y".repeat(70_000)}END` });
-  const second = io(pass);
-  assert.equal(await review(capped.dir, second.deps), EXIT.ok);
-  const note = `\n[cut: the full text is in ${ITEM.url}]`;
-  assert.ok(second.calls[0]?.input.includes(`\n${"y".repeat(65_536 - note.length)}${note}\n\`\`\`\n`));
 });
 
 test("an argument is a usage error", async () => {

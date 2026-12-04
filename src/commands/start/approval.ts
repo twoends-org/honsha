@@ -27,7 +27,9 @@ export async function readIssue(gh: GhRunner, repo: string, number: number): Pro
   const value = await ghJson(gh, ["issue", "view", String(number), "--repo", repo, "--json", "title,url,body,author,state"]);
   const { title, url, body, author, state }: Record<string, unknown> = isRecord(value) ? value : {};
   const login = isRecord(author) ? author["login"] : undefined;
-  if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || typeof state !== "string" || typeof login !== "string") {
+  // The item keeps the body whole, and GitHub refuses one longer than 65,536 code points, as
+  // https://github.com/dead-claudia/github-limits tested: at most two UTF-16 units each, so a longer body is refused.
+  if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || body.length > 131_072 || typeof state !== "string" || typeof login !== "string") {
     throw new CliError(`gh issue view ${repo}#${number}: unexpected answer`);
   }
   return { repo, number, title, url, body, author: login, state };

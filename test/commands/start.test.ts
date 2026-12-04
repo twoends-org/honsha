@@ -134,6 +134,21 @@ test("a closed issue and a malformed target are refused", async (t) => {
   await assert.rejects(run(["org/kit#7", "--force"]), (error) => error instanceof CliError && error.code === EXIT.usage);
 });
 
+test("the item keeps a body up to GitHub's limit whole; a longer one is refused before any branch or worktree", async (t) => {
+  const repo = makeRepo(t);
+  repo.git("switch", "--quiet", "--create", "work");
+  const longest = "😀".repeat(65_536);
+  await start(repo.dir, "org/kit#7", { asked: false }, fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: longest } }).io);
+  assert.equal(readWorkItem(repo.dir)?.intent, longest);
+
+  const main = makeRepo(t);
+  const tooLong = fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: `${longest}x` } });
+  await assert.rejects(start(main.dir, "org/kit#7", { asked: false }, tooLong.io), /gh issue view org\/kit#7: unexpected answer/);
+  assert.equal(readWorkItem(main.dir), undefined);
+  assert.equal(main.git("branch", "--list", "item/*").trim(), "");
+  assert.ok(!existsSync(path.join(main.dir, ".claude", "worktrees")));
+});
+
 test("the intent is the issue's whole body, or the title when the body is empty", () => {
   assert.equal(intentOf({ title: "Title", body: " \n" }), "Title");
   assert.equal(intentOf({ title: "Title", body: `  ${"x".repeat(5_000)}\r\nend\r\n` }), `${"x".repeat(5_000)}\nend`);

@@ -62,8 +62,8 @@ export async function start(cwd: string, target: string, options: { asked: boole
 }
 
 /**
- * The issue's whole body, or its title when the body is empty. The review pack and the session's context each hold
- * as much of it as their own limit allows (`intentText`).
+ * The issue's whole body, which `readIssue` bounds, or its title when the body is empty. The review pack holds all of
+ * it; the session's context holds its start (`intentText`).
  */
 export function intentOf(issue: Pick<Issue, "title" | "body">): string {
   const body = issue.body.replace(/\r\n/g, "\n").trim();
