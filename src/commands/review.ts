@@ -109,7 +109,8 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, 
 
   const blast = pack.entries.length - answered.length;
   const { blocking, followUps } = decide(verdicts, pack.entries.slice(0, blast));
-  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: kept, notApplied: [] };
+  // A kept follow-up that this round reports again in the same words is listed once, under the new number.
+  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: kept.filter((point) => !followUps.includes(point)), notApplied: [] };
   const final = fix !== undefined || rounds >= BUDGET.reviewRounds;
   const ok = blocking.length === 0 || final;
   const detail: ReviewDetail = {
@@ -121,8 +122,7 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, 
     stacks: [...new Set([...(fix?.last.stacks ?? []), ...pack.stacks])].toSorted(),
     security,
     openPoints: [...carried.openPoints, ...blocking],
-    // A finding the reviewer reports again in the same words is listed once, under one number.
-    followUps: [...new Set([...carried.followUps, ...followUps])],
+    followUps: [...carried.followUps, ...followUps],
     notApplied: carried.notApplied,
   };
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok, detail });
