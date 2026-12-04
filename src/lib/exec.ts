@@ -29,19 +29,12 @@ export interface RunResult {
 /** The shape of `run`. Commands receive one, so that tests can answer for the programs. */
 export type Runner = (file: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>;
 
-const MAX_BUFFER = 256 * 1024 * 1024;
+/** The most output a program may give `runSync` on one stream, in bytes; more fails the run (ENOBUFS). */
+export const MAX_BUFFER = 256 * 1024 * 1024;
 
 export function runSync(file: string, args: readonly string[], options: RunOptions = {}): RunResult {
-  const result = spawnSync(file, args, {
-    cwd: options.cwd,
-    env: options.env,
-    input: options.input,
-    timeout: options.timeoutMs,
-    encoding: options.encoding ?? "utf8",
-    maxBuffer: MAX_BUFFER,
-    windowsHide: true,
-    shell: false,
-  });
+  const { cwd, env, input, timeoutMs: timeout, encoding = "utf8" } = options;
+  const result = spawnSync(file, args, { cwd, env, input, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false });
   const timedOut = errnoCode(result.error) === "ETIMEDOUT";
   if (result.error !== undefined && !timedOut) throw startError(file, options, result.error);
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr, timedOut };
@@ -50,9 +43,7 @@ export function runSync(file: string, args: readonly string[], options: RunOptio
 export const run: Runner = (file, args, options = {}) => start(file, args, options, false);
 
 /** Runs a command line through the system shell. Only for command lines from trusted configuration. */
-export function runShell(commandLine: string, options: RunOptions = {}): Promise<RunResult> {
-  return start(commandLine, [], options, true);
-}
+export const runShell = (commandLine: string, options: RunOptions = {}): Promise<RunResult> => start(commandLine, [], options, true);
 
 /** Runs a program and returns its standard output; throws with its standard error when it fails. */
 export function runOk(file: string, args: readonly string[], options: RunOptions = {}): string {
@@ -66,30 +57,22 @@ export function runOk(file: string, args: readonly string[], options: RunOptions
 
 /** What a program said: its standard error, else its standard output, trimmed. */
 export function programMessage(result: RunResult): string {
-  const stderr = result.stderr.trim();
-  return stderr === "" ? result.stdout.trim() : stderr;
+  return result.stderr.trim() === "" ? result.stdout.trim() : result.stderr.trim();
 }
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
   return new Promise((resolve, reject) => {
     // stdio stays spawn's default: a pipe for each of the three. Spawn's own `timeout` kills the program, with
     // `child.kill()`, which nothing else here calls: so `killed` says it timed out.
-    const child = spawn(file, args, {
-      cwd: options.cwd,
-      env: options.env,
-      timeout: options.timeoutMs,
-      windowsHide: true,
-      shell,
-    });
+    const child = spawn(file, args, { cwd: options.cwd, env: options.env, timeout: options.timeoutMs, windowsHide: true, shell });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stdout += chunk));
     child.stderr.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stderr += chunk));
     child.on("error", (error) => reject(startError(file, options, error)));
     child.on("close", (code) => resolve({ code: code ?? -1, stdout, stderr, timedOut: child.killed }));
-    child.stdin.on("error", () => {
-      // The program may exit before reading its input; that is not an error here.
-    });
+    // The program may exit before reading its input; that is not an error here.
+    child.stdin.on("error", () => undefined);
     child.stdin.end(options.input ?? "");
   });
 }
@@ -101,6 +84,4 @@ function startError(file: string, options: RunOptions, error: Error): Error {
   return new CliError(`program not found: ${file}`);
 }
 
-function errnoCode(error: Error | undefined): unknown {
-  return error !== undefined && "code" in error ? error.code : undefined;
-}
+const errnoCode = (error: Error | undefined): unknown => (error !== undefined && "code" in error ? error.code : undefined);
