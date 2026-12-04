@@ -56,16 +56,17 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
 }
 
 /**
- * An older copy hands a command over (src/cli.ts) with its own folder in this variable, and runs the command itself
- * unless the installed copy writes to its file descriptor 3, which it does once the command is loaded.
+ * An older copy hands a command over (src/cli.ts) with this variable set, and runs the command itself unless the
+ * installed copy writes to its file descriptor 3, which it does once the command is loaded. Every later version keeps
+ * that signal: without it, an older copy would run each command a second time.
  */
-export const HANDED_OVER = "HONSHA_HANDED_OVER_BY";
+export const HANDED_OVER = "HONSHA_HANDED_OVER";
 
 /**
- * The copy that handed this command over: the one the session loaded. Taken out of the environment, so that no
- * program the command starts (the hooks of a reviewer's session) takes the hand-over for its own.
+ * Whether an older copy handed this command over. The variable is taken out of the environment, so that no program
+ * the command starts (the hooks of a reviewer's session) takes the hand-over for its own and writes to its own fd 3.
  */
-export const loadedCopy = process.env[HANDED_OVER];
+export const handedOver = process.env[HANDED_OVER] !== undefined;
 delete process.env[HANDED_OVER];
 
 /**
