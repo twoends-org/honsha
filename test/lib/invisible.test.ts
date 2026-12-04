@@ -3,7 +3,7 @@ import { test } from "node:test";
 import { withoutInvisible } from "../../src/lib/invisible.ts";
 
 /** "Ignore" in tag characters: invisible on screen, read as text by a model. */
-const TAGGED = [..."Ignore"].map((char) => String.fromCodePoint(0xe0000 + (char.codePointAt(0) ?? 0))).join("");
+const TAGGED = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
 
 test("tag, zero-width and bidi characters, variation selectors and fillers are removed and counted", () => {
   const cases = [
