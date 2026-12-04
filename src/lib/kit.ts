@@ -10,6 +10,7 @@ import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { programMessage, runSync, type Runner } from "./exec.ts";
 import { hasFields, isRecord, readJsonFileIfExists } from "./json.ts";
+import { quoted } from "./quoted.ts";
 
 export interface InstalledPlugin {
   /** `honsha@<marketplace>`. */
@@ -105,7 +106,7 @@ export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner):
   });
   const main = /^([0-9a-f]{40})\s/.exec(remote.stdout)?.[1];
   if (remote.code !== 0 || main === undefined) {
-    const said = withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "";
+    const said = quoted(withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "");
     return unknown(`cannot read the main of ${withoutCredentials(url)}`, said === "" ? [] : [said]);
   }
   // The next `honsha` runs the updated plugin, also in a session that loaded an older copy (installedCli).

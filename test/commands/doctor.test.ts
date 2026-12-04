@@ -165,7 +165,7 @@ test("the sign-in warns when git's global identity is not the agent's, without p
   assert.equal((await signIn({ "git config --global --get user.email": { code: 1 } })).status, "warn");
   const failed = await signIn({ "gh api user": { code: 1, stderr: "HTTP 401: Bad credentials\nmore" } });
   assert.equal(failed.status, "fail");
-  assert.deepEqual(failed.details, ["gh api user gave no account id for the agent: HTTP 401: Bad credentials"]);
+  assert.deepEqual(failed.details, ["gh api user failed (exit 1): HTTP 401: Bad credentials"]);
   const other = await signIn({ "gh api user": { stdout: "999\tsomeone\n" } });
   assert.equal(other.status, "fail");
   assert.deepEqual(other.details, ["gh api user gave no account id for the agent: its answer is not the agent's login and id"]);
@@ -185,10 +185,10 @@ test("the sign-in says when gh cannot confirm the agent's identity, keeps its ot
     "gh also holds someone: sign it out (§13)",
     "the agent's token comes from oauth_token, not the OS keyring",
     "git does not use gh's sign-in: honsha host setup",
-    "gh api user gave no account id for the agent: [31merror connecting to api.github.com (invisible characters removed: 1)",
+    "gh api user failed (exit 1): [31merror connecting to api.github.com (invisible characters removed: 1)",
   ]);
   const long = await checkSignIn(io({ ...answers, "gh api user": { code: 1, stderr: "x".repeat(5_000) } }).run, AGENT);
-  const said = "gh api user gave no account id for the agent: ";
+  const said = "gh api user failed (exit 1): ";
   assert.equal(long.details.at(-1), `${said}${"x".repeat(200 - said.length)}…`);
 });
 

@@ -7,8 +7,8 @@
 import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
-import { CliError, EXIT, usageError } from "../lib/errors.ts";
-import { programMessage, run as runProgram, type Runner } from "../lib/exec.ts";
+import { EXIT, usageError } from "../lib/errors.ts";
+import { failure, run as runProgram, type Runner } from "../lib/exec.ts";
 import { isRecord, readJsonFileIfExists, writeJsonFile } from "../lib/json.ts";
 import { claudeDir, hostDir } from "../lib/paths.ts";
 import { addRules, ALLOW_RULES, denyRules, readSettings } from "./host/permissions.ts";
@@ -141,7 +141,7 @@ async function signInSteps(options: SetupOptions, runner: Runner): Promise<{ cha
       says: [`run gh auth setup-git: git uses ${agent}'s sign-in for ${GITHUB}`],
       apply: async () => {
         const result = await runner("gh", ["auth", "setup-git", "--hostname", GITHUB], { timeoutMs: 60_000 });
-        if (result.code !== 0) throw new CliError(`gh auth setup-git failed: ${programMessage(result)}`);
+        if (result.code !== 0) throw failure("gh auth setup-git", result);
       },
     });
   }
@@ -167,7 +167,7 @@ async function identityChanges(dir: string, agent: string, runner: Runner): Prom
     if (!existsSync(kept)) writeJsonFile(kept, have);
     for (const [key, value] of Object.entries(want)) {
       const result = await runner("git", ["config", "--global", key, value]);
-      if (result.code !== 0) throw new CliError(`git config --global ${key} failed: ${programMessage(result)}`);
+      if (result.code !== 0) throw failure(`git config --global ${key}`, result);
     }
   };
   return [{ says, apply }];

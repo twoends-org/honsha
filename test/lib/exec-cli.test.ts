@@ -2,8 +2,9 @@ import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
-import { MAX_BUFFER, run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
+import { failure, MAX_BUFFER, run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
+import { quoted } from "../../src/lib/quoted.ts";
 import { makeTempDir } from "../helpers/repo.ts";
 
 const CLI = path.join(KIT_ROOT, "src", "cli.ts");
@@ -25,6 +26,17 @@ test("a missing program and a failing one give clear errors", async () => {
   assert.throws(() => runSync("honsha-no-such-program", []), (error: Error) => error instanceof CliError && /not found/.test(error.message));
   await assert.rejects(run("honsha-no-such-program", []), /not found/);
   assert.throws(() => runOk(process.execPath, ["-e", "console.error('boom'); process.exit(1)"]), /boom/);
+});
+
+test("a failing program's error quotes the first line of what it said, without control or invisible characters", () => {
+  const script = "process.stderr.write('\\u001b[31mfatal:\\u200B bad\\u0007 thing\\nsecond line'); process.exit(3)";
+  const said = (error: unknown): boolean =>
+    error instanceof CliError &&
+    error.message === `${process.execPath} -e ${script} failed (exit 3): ${quoted("\u001b[31mfatal:​ bad\u0007 thing")}` &&
+    !/[\p{Cc}\p{Default_Ignorable_Code_Point}]|second line/u.test(error.message);
+  assert.throws(() => runOk(process.execPath, ["-e", script]), said);
+  const silent = failure("tool run", { code: 4, stdout: "\u0007\n", stderr: "", timedOut: false });
+  assert.equal(silent.message, "tool run failed (exit 4)");
 });
 
 test("a missing working folder is named as such, not as a missing program", async (t) => {

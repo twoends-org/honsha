@@ -8,10 +8,11 @@
 // pnpm reads the entry itself, so the same line lets the fix install; the comment is where the advisory lives.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
-import { CliError, errorMessage } from "../../lib/errors.ts";
+import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
 import { isRecord } from "../../lib/json.ts";
 import { RELEASE_AGE_MINUTES } from "../../lib/pnpm.ts";
+import { quoted } from "../../lib/quoted.ts";
 import { readTopLevelYaml } from "./settings.ts";
 import { failed, passed, type Context, type StepResult } from "./step.ts";
 
@@ -92,7 +93,7 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
         notes.push(`exception ${exception.name}@${exception.version} is now older than 7 days: remove it`);
     }
   } catch (error) {
-    problems.push(`cannot check the release ages: ${errorMessage(error)}`);
+    problems.push(`cannot check the release ages: ${quoted(error)}`);
   }
   const summary =
     head === undefined && base.code !== 0 ? `no ${LOCKFILE}` : `${added.length} new or changed package(s)`;
