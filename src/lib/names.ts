@@ -26,21 +26,14 @@ export const NAMES_FILE = "names.txt";
 const PRINTED_FILE = "names-printed.json";
 
 export function parseNames(text: string): { names: string[]; drops: string[] } {
-  const lines = text
-    .split(/\r?\n/)
-    .map((line) => line.trim())
-    .filter((line) => line !== "" && !line.startsWith("#"));
+  const lines = text.split(/\r?\n/).map((line) => line.trim()).filter((line) => line !== "" && !line.startsWith("#"));
   return { names: lines.filter((line) => !line.startsWith("!")), drops: lines.filter((line) => line.startsWith("!")).map((line) => line.slice(1).trim()) };
 }
 
 /** The host's list. Without names.txt there is no list, and the scan refuses rather than pass. */
 export async function hostNames(gh: GhRunner, hostDir: string): Promise<string[]> {
   const file = path.join(hostDir, NAMES_FILE);
-  if (!existsSync(file)) {
-    throw new CliError(
-      `no names list on this host: the person creates ${file}, one name per line: their own, their clients', any name that no repository carries`,
-    );
-  }
+  if (!existsSync(file)) throw new CliError(`no names list on this host: the person creates ${file}, one name per line: their own, their clients', any name that no repository carries`);
   const { names, drops } = parseNames(readFileSync(file, "utf8"));
   const repos = await ghOk(gh, ["api", "--paginate", "user/repos?per_page=100", "--jq", ".[].full_name"]);
   const agent = await agentLogin(gh);
@@ -119,9 +112,7 @@ function wordStart(text: string, at: number): boolean {
 }
 
 export function maskNames(text: string, names: readonly string[]): string {
-  let out = text;
-  for (const [start, end] of nameSpans(text, names)) out = out.slice(0, start) + "*".repeat(end - start) + out.slice(end);
-  return out;
+  return nameSpans(text, names).reduce((out, [start, end]) => out.slice(0, start) + "*".repeat(end - start) + out.slice(end), text);
 }
 
 // The encodings a line that is not UTF-8 text is read in, the two UTF-16 ones last. The WHATWG label "latin1" reads
