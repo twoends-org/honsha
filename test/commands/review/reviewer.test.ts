@@ -71,3 +71,16 @@ test("a verdict must answer every numbered entry and keep to the kinds", () => {
   assert.throws(() => parseVerdict({ findings: [{ ...finding, line: "3" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [] }, 0, "reviewer"), /malformed verdict/);
 });
+
+test("every string of a verdict loses its invisible characters before it is checked, and says how many", () => {
+  // A zero-width space, a right-to-left override and the tag character "I": three characters, four UTF-16 units.
+  const hidden = "\u{200B}\u{202E}\u{E0049}";
+  const finding = { kind: "bug", blocking: false, file: `a${hidden}.ts`, line: 3, summary: `s${hidden}`, recommendation: "r" };
+  const verdict = parseVerdict({ findings: [finding], entries: [{ entry: 1, holds: false, why: "w\u{2060}" }] }, 1, "reviewer");
+  assert.deepEqual(verdict, {
+    findings: [{ ...finding, file: "a.ts (invisible characters removed: 3)", summary: "s (invisible characters removed: 3)" }],
+    entries: [{ entry: 1, holds: false, why: "w (invisible characters removed: 1)" }],
+  });
+  const shown = (error: unknown) => error instanceof Error && /malformed verdict: .*bug \(invisible characters removed: 3\)/.test(error.message) && !/\p{Default_Ignorable_Code_Point}/u.test(error.message);
+  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: `bug${hidden}` }], entries: [] }, 0, "reviewer"), shown);
+});

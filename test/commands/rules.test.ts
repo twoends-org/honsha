@@ -3,6 +3,7 @@ import { randomUUID } from "node:crypto";
 import { rmdirSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
+import { warn } from "../../src/commands/rules/hook.ts";
 import { claim, clearSession, markersRoot } from "../../src/commands/rules/markers.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import type { RunResult } from "../../src/lib/exec.ts";
@@ -155,6 +156,17 @@ test("cli: the file's own project decides, whatever the session's folder", (t) =
   const input = { session_id: session, cwd: folder, tool_name: "Edit", tool_input: { file_path: path.join(project.dir, "src", "a.ts") } };
   assert.match(kit.hook("rules", input, folder).stdout, /TYPESCRIPT-BODY/);
   assert.equal(kit.hook("rules", input, folder).stdout, "");
+});
+
+test("a hook's stderr line quotes the error: its first line, capped, without control and invisible characters", (t) => {
+  const written: string[] = [];
+  t.mock.method(process.stderr, "write", (chunk: string) => {
+    written.push(chunk);
+    return true;
+  });
+  warn("rules: skipped", new Error(`\u{1b}[2J\u{202E}broken${"!".repeat(300)}\nsecond line`));
+  t.mock.restoreAll();
+  assert.deepEqual(written, [`honsha rules: skipped: [2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)\n`]);
 });
 
 test("cli: on an internal error the call passes with a stderr note", (t) => {

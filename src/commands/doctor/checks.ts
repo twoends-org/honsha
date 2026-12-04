@@ -6,6 +6,7 @@ import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
 import { ciListBehind } from "../../lib/names.ts";
 import { withTempDir } from "../../lib/paths.ts";
+import { quoted, QUOTED } from "../../lib/quoted.ts";
 import { rulesChange, shimChange } from "../host.ts";
 import { shimFile } from "../host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh } from "../host/signin.ts";
@@ -13,7 +14,7 @@ import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
 import type { Io } from "../verify/step.ts";
-import { check, quoted, QUOTED, type Check } from "./checklist.ts";
+import { check, type Check } from "./checklist.ts";
 
 /** What doctor runs and reads: `dlx` is `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
 export type DoctorIo = Pick<Io, "run" | "pnpm" | "dlx" | "now" | "out">;
@@ -82,7 +83,7 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
       "fail",
       "lint",
       `the pinned lint did not report ${FINDING} (${result.timedOut ? "timed out" : `exit ${result.code}`})`,
-      programMessage(result).split("\n").slice(-10),
+      programMessage(result).split("\n").slice(-10).map(quoted),
     );
   });
 }

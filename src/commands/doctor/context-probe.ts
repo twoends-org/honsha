@@ -10,8 +10,9 @@ import { contextMarker } from "../../lib/context.ts";
 import { isRecord, readJsonFileIfExists, writeJsonFile } from "../../lib/json.ts";
 import type { InstalledPlugin } from "../../lib/kit.ts";
 import { withTempDir } from "../../lib/paths.ts";
+import { quoted } from "../../lib/quoted.ts";
 import { parseStandard } from "../../lib/standards.ts";
-import { check, quoted, type Check } from "./checklist.ts";
+import { check, type Check } from "./checklist.ts";
 import { DAY, type DoctorIo } from "./checks.ts";
 
 const PROMPT =
