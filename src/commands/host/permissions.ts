@@ -16,10 +16,12 @@ import { toPosix } from "../../lib/paths.ts";
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
 export function denyRules(claudeDir: string, home: string = os.homedir()): string[] {
   return [
-    // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included.
+    // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included, and the
+    // desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "Bash(gh pr merge *)",
     "Bash(gh api *merge*)",
     "Bash(gh api *Merge*)",
+    "mcp__ccd_pr__set_auto_merge",
     // Force-push, by flag or by a `+` refspec.
     "Bash(git push *--force*)",
     "Bash(git push -f *)",
@@ -42,7 +44,9 @@ export function denyRules(claudeDir: string, home: string = os.homedir()): strin
 }
 
 // Auto-fix (§7), mostly refused by auto mode's classifier: a matching allow rule decides before it (docs: permission-modes).
-// The tool's schema (desktop app 18.19841) switches only Auto-fix and auto-archive; auto-merge is `set_auto_merge`.
+// The rule names a server and a tool, so it assumes no MCP server other than the desktop app's is named `ccd_pr`. That
+// the tool switches only Auto-fix and auto-archive is checked by the skill `work` before each call: the app gives its
+// schema to its own sessions alone, and no script sees it (`claude mcp list` has no `ccd_pr`).
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */

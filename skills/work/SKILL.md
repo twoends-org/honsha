@@ -53,8 +53,11 @@ the review's points: never repeat one among your own follow-ups.
 
 ## 6. CI
 
-- In the desktop app, turn on Auto-fix for the pull request. If the call is refused, ask the person to turn it on in
-  the app; never work around the refusal.
+- In the desktop app, turn on Auto-fix for the pull request. `host setup` allows `set_monitor` by name, on the word
+  that it cannot merge: first read its schema as the app gives it. Call it only when its parameters are `auto_fix`,
+  `address_comments`, `auto_archive_on_close` and `url`, and its description says they switch only Auto-fix and
+  auto-archive; otherwise propose an issue to look at the allow rule again. When you do not call it, or the call is
+  refused, ask the person to turn Auto-fix on in the app; never work around the refusal.
 - Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.

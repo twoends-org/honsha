@@ -201,7 +201,10 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
-   - Auto-merge and "Merge when ready" are never turned on.
+   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. The app gives the tool's
+     schema only to its own sessions, and no script sees it, so the worker checks before each call that the tool still switches only
+     Auto-fix and auto-archive (skill `work`).
+   - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
 7. **Merge.** The hub sends a Telegram message: "PR ready", two lines of summary, the risk, the link. Several ready PRs go in one message.
    The person approves and merges in the GitHub app.
 8. **Close.** `honsha sweep` turns the PR's follow-ups into issues and removes the worktree and branch, whether or not a session is still
