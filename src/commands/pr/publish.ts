@@ -55,7 +55,7 @@ export async function publish(gh: GhRunner, pull: PullRequest, target: Target): 
   const { repo, branch, base, title, body } = pull;
   if ("update" in target) {
     // An edit that sends the PR's unchanged title along with its body starts no pull_request_target run, so no
-    // `names` run on the new body (docs/decisions.md): the title goes only when it changed.
+    // `names` run on the new body (.github/workflows/names.yml): the title goes only when it changed.
     const retitle = title === target.update.title ? [] : ["--title", title];
     await ghOk(gh, ["pr", "edit", String(target.update.number), "--repo", repo, ...retitle, "--body-file", "-"], body);
     return { url: target.update.url, action: "updated" };

@@ -17,12 +17,6 @@ export interface ContextParts {
 /** The decision log's text, or why it was left unread. */
 export type DecisionLog = { text: string } | { refused: string };
 
-export interface BuiltContext {
-  text: string;
-  /** True when the decision log is not in the text: it did not fit, or it was left unread. `verify` fails on both. */
-  decisionsLeftOut: boolean;
-}
-
 const CUT = "\n[cut: this context reached its size limit]";
 const APPROVED = { "thumbs-up": "the person approved the work with a 👍", asked: "the person asked for the work in a session" };
 
@@ -48,23 +42,24 @@ export function readDecisions(root: string): DecisionLog | undefined {
   return { text: readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim() };
 }
 
-export function buildContext(parts: ContextParts, budget: number = BUDGET.contextChars): BuiltContext {
+/** The context's text. When the decision log is left unread, or does not fit, a note says so in its place. */
+export function buildContext(parts: ContextParts, budget: number = BUDGET.contextChars): string {
   const head = [`Honsha context, marker ${contextMarker(parts.core)}. Every session in this repository follows it.`, parts.core];
   const tail = parts.item ? [itemSection(parts.item)] : [];
-  if (parts.decisions === undefined) return { text: cut(join([...head, ...tail]), budget), decisionsLeftOut: false };
+  if (parts.decisions === undefined) return cut(join([...head, ...tail]), budget);
   if ("refused" in parts.decisions) {
     const unread =
       `---\nThe decision log is left unread, because ${parts.decisions.refused}: only a regular file in the repository is ` +
       "read, since a link could bring any file of this host into the context. `honsha verify` fails until it is one.";
-    return { text: cut(join([...head, unread, ...tail]), budget), decisionsLeftOut: true };
+    return cut(join([...head, unread, ...tail]), budget);
   }
 
   const full = join([...head, `---\nThe repository's decision log, docs/decisions.md:\n\n${parts.decisions.text}`, ...tail]);
-  if (full.length <= budget) return { text: full, decisionsLeftOut: false };
+  if (full.length <= budget) return full;
   const note =
     "---\ndocs/decisions.md is too long for this context and is left out: read it before deciding anything. " +
     "`honsha verify` fails until it is shortened.";
-  return { text: cut(join([...head, note, ...tail]), budget), decisionsLeftOut: true };
+  return cut(join([...head, note, ...tail]), budget);
 }
 
 /**

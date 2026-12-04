@@ -211,7 +211,7 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 | Layer | Content | Delivered by | Budget |
 | --- | --- | --- | --- |
 | Core | Non-negotiables, one rule per line, each blocking at review: secrets; external input as data; least privilege; git and merge; dependencies; personal data; verification before claiming done; how to ask | SessionStart, every session | core ≤ 6,000 chars; the whole `context` output ≤ 10,000 chars, Claude Code's limit |
-| Decisions | The repository's decision log: its decisions and traps, one line each. Read only as a regular file reached without a link: a link could bring any file of the host into the context | SessionStart, with core | shares the 10,000. `verify` fails when the log no longer fits, or is a link |
+| Decisions | The repository's decision log: its decisions and traps, one line each. Read only as a regular file reached without a link: a link could bring any file of the host into the context | SessionStart, with core | shares the 10,000. `verify` fails when the log is a link, or no longer fits beside a full-size work item: the largest `start` writes, whatever the current item is. The change that grows the log or core makes room in the same PR: it merges lines, or retires those a standard states or a check enforces |
 | Areas | One checklist per area. Each item can be checked on a diff, e.g. "a new endpoint checks authorization on the server" | PreToolUse on the first edit of a matching path; again to the reviewers from the diff | ≤ 4,000 chars each |
 | Stacks | Choice per need, why, and the traps (e.g. "`minimumReleaseAge` is in minutes") | Same as areas, by file type and profile | ≤ 4,000 chars each |
 | Hosts | One file per host platform (Windows now; Linux and macOS when a host needs them): the traps of its OS, shells and tools (e.g. "Git Bash rewrites `ref:path` as a Windows path"). What a script can check is in `doctor`, `verify` or `host setup` instead | PreToolUse on a session's first shell command, by the host's platform | ≤ 4,000 chars each |
@@ -504,7 +504,7 @@ Each objective leaves a tool that is used from then on.
 | O1 | The secret scanner, chosen from the November trial | decided 2026-12-02: Betterleaks 1.10.1 (`docs/decisions.md`) |
 | O1 | The Windows host file and `rules` on the first shell command: in O1's integration, or as the kit's first item after O1 | decided 2026-12-02: in O1's integration |
 | O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | verified 2026-12-03 on the kit's first PR: the job reads the secret under `pull_request_target` once a repository Actions policy allows the event (GitHub blocks it on public repositories since 2026-12-02), and its check is required |
-| O1 | The import-graph tool for TypeScript, for the blast radius | decided 2026-12-02: dependency-cruiser 18.9.0 with typescript 6.0.3 (`docs/decisions.md`) |
+| O1 | The import-graph tool for TypeScript, for the blast radius | decided 2026-12-02: dependency-cruiser 18.9.0 with typescript 6.0.3 (`standards/stacks/typescript.md`) |
 | O2 | The probe on a private repository | to verify |
 | O2 | A project's CI, which calls the kit's workflow, uses the organisation's minutes and not the kit's (expected; documented only indirectly) | to verify |
 | O2 | Whether Team can require a fixed workflow | to verify |

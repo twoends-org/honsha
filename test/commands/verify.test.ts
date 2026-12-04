@@ -1,14 +1,18 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
+import { fullSizeItem } from "../../src/commands/start.ts";
 import { run as runCommand, verify } from "../../src/commands/verify.ts";
 import { BETTERLEAKS } from "../../src/commands/verify/secrets.ts";
 import type { Io } from "../../src/commands/verify/step.ts";
+import { BUDGET } from "../../src/lib/budgets.ts";
+import { buildContext } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import { run, runShell } from "../../src/lib/exec.ts";
 import { repoRoot } from "../../src/lib/git.ts";
-import { stampIsCurrent, writeWorkItem } from "../../src/lib/state.ts";
+import { parseStandard } from "../../src/lib/standards.ts";
+import { stampIsCurrent, writeWorkItem, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 import { daysAgo, fakeIo, KIT_URL, lockfile, makeKitFiles, registry, result, type Call, type FakeIo } from "./verify/fixtures.ts";
 
@@ -46,6 +50,7 @@ function setup(t: TestContext, options: { verify?: Record<string, string>; io?: 
     "docs/decisions.md": "# Decisions\n\n- 2026-12-02: One decision.\n",
     "pnpm-lock.yaml": lockfile(["kept@1.0.0"]),
   });
+  repo.git("remote", "add", "origin", "https://github.com/acme/app.git");
   repo.git("checkout", "--quiet", "-b", "work");
   repo.commit({ "src/a.ts": "export const a = 1;\n" });
 
@@ -81,6 +86,7 @@ test("a passing verify on a clean tree lints the changed files and writes the st
   for (const step of ["kit", "configs", "deps", "secrets", "decisions", "lint", "check"]) {
     assert.match(s.io.output(), new RegExp(`^  ok +${step} `, "m"), step);
   }
+  assert.match(s.io.output(), /^ {2}ok +decisions +the session context is \d+ of 10000 chars with a full-size work item: \d+ left$/m);
 });
 
 test("a failing project command fails verify and leaves no stamp", async (t) => {
@@ -128,26 +134,44 @@ test("uncommitted changes pass without a stamp", async (t) => {
   assert.equal(calls(s.io, "dlx")[0]?.includes(path.join(repoRoot(s.repo.dir), "src", "b.ts")), true, "lint sees what is on disk");
 });
 
-test("a decision log that no longer fits the context fails, the work item counted", async (t) => {
+test("a decision log that fits beside the current, short item but not beside a full-size one fails", async (t) => {
   const s = setup(t);
-  s.repo.commit({ "docs/decisions.md": `# Decisions\n\n${"- 2026-12-02: A decision that takes room.\n".repeat(300)}` });
-  assert.equal(await verifyIn(s), EXIT.failed);
-  assert.match(s.io.output(), /FAILED +decisions +the session context is 1\d{4} of 10000 chars\n/);
-
-  const small = setup(t);
-  writeWorkItem(small.repo.dir, {
+  const item: WorkItem = {
     repo: "acme/app",
     number: 7,
     title: "An item",
-    url: "https://example.org/acme/app/issues/7",
+    url: "https://github.com/acme/app/issues/7",
     author: "owner-a",
     approval: "wrote",
-    intent: "x".repeat(10_000),
+    intent: "A short intent.",
     branch: "work",
     startedAt: "2026-12-02T00:00:00Z",
-  });
-  assert.equal(await verifyIn(small), EXIT.failed);
-  assert.match(small.io.output(), /FAILED +decisions +the session context is 1\d{4} of 10000 chars, work item included\n/);
+  };
+  writeWorkItem(s.repo.dir, item);
+  const core = parseStandard(readFileSync(path.join(s.kit, "standards", "core.md"), "utf8")).body;
+  const size = (log: string, beside: WorkItem): number => buildContext({ core, decisions: { text: log }, item: beside }, Number.POSITIVE_INFINITY).length;
+  const head = "# Decisions\n\n- 2026-12-02: A";
+  const log = head + "x".repeat(BUDGET.contextChars - size(head, item));
+  assert.equal(size(log, item), BUDGET.contextChars, "the log fits beside the current item");
+  assert.ok(size(log, fullSizeItem("acme/app")) > BUDGET.contextChars);
+
+  s.repo.commit({ "docs/decisions.md": `${log}\n` });
+  assert.equal(await verifyIn(s), EXIT.failed);
+  assert.match(s.io.output(), /FAILED +decisions +the session context is 1\d{4} of 10000 chars with a full-size work item: -\d+ left\n +docs\/decisions\.md no longer fits/);
+});
+
+test("the full-size item is an issue of the GitHub repository that origin names; another origin fails the check", async (t) => {
+  const s = setup(t);
+  s.repo.git("remote", "set-url", "origin", "https://example.org/acme/app.git");
+  assert.equal(await verifyIn(s), EXIT.failed);
+  assert.match(s.io.output(), /FAILED +decisions +could not run\n +origin is not a github\.com repository/);
+
+  const noLog = setup(t);
+  noLog.repo.git("remote", "remove", "origin");
+  noLog.repo.git("rm", "--quiet", "docs/decisions.md");
+  noLog.repo.commit({}, "no decision log");
+  assert.equal(await verifyIn(noLog), EXIT.ok, noLog.io.output());
+  assert.match(noLog.io.output(), /^ {2}ok +decisions +no docs\/decisions\.md$/m);
 });
 
 test("a decision log behind a link fails, unread", async (t) => {
