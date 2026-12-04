@@ -8,6 +8,7 @@
 // PR's latest commit stays the gate (design §14).
 import { CliError } from "../../lib/errors.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
+import { withoutInvisible } from "../../lib/invisible.ts";
 import { isRecord } from "../../lib/json.ts";
 import { agentLogin, isPerson } from "../../lib/person.ts";
 import type { Approval } from "../../lib/state.ts";
@@ -21,6 +22,8 @@ export interface Issue {
   author: string;
   /** OPEN or CLOSED, as gh reports it. */
   state: string;
+  /** The invisible characters removed from the title and the body (lib/invisible.ts). */
+  invisible: number;
 }
 
 export async function readIssue(gh: GhRunner, repo: string, number: number): Promise<Issue> {
@@ -32,7 +35,9 @@ export async function readIssue(gh: GhRunner, repo: string, number: number): Pro
   if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || body.length > 131_072 || typeof state !== "string" || typeof login !== "string") {
     throw new CliError(`gh issue view ${repo}#${number}: unexpected answer`);
   }
-  return { repo, number, title, url, body, author: login, state };
+  // Removed where the issue enters: the item, the session's context and the review pack never hold them.
+  const [shownTitle, shownBody] = [withoutInvisible(title), withoutInvisible(body)];
+  return { repo, number, title: shownTitle.text, url, body: shownBody.text, author: login, state, invisible: shownTitle.removed + shownBody.removed };
 }
 
 export interface Approved {
