@@ -101,7 +101,6 @@ function problem(root: string, requirement: Requirement): string | undefined {
       ? isDeepStrictEqual(actual, requirement.equals)
       : typeof actual === "number" && actual >= requirement.atLeast;
   if (ok) return undefined;
-  return (
-    `${file}: ${dotPath} must be ${want} ` + `(${actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`})`
-  );
+  const found = actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`;
+  return `${file}: ${dotPath} must be ${want} (${found})`;
 }
