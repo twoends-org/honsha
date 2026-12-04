@@ -1,5 +1,6 @@
-// `honsha names [--list]`: scans the change in the repository it runs in for personal names (lib/names.ts): the
-// files it adds or changes and their paths, its commit messages, the branch name and, in CI, the PR's title and body.
+// `honsha names [--list]`: scans the change in the repository it runs in for personal names (lib/names.ts): each of
+// its commits (author, committer, message, the paths it adds or changes and the lines it adds), the branch name and,
+// in CI, the PR's title and body.
 //
 // `honsha pr` runs the same scan before it pushes to a public repository. The kit's workflow `names` runs this
 // command as a backstop, with the default branch's code and the change as data; there the list, the PR and the
@@ -51,7 +52,7 @@ export async function names(cwd: string, env: NodeJS.ProcessEnv, io: GitHubIO, n
     io.write(`honsha names: ${scan.hits.length} places hold a personal name (not printed here):\n  ${scan.hits.join("\n  ")}\n`);
     return EXIT.failed;
   }
-  io.write(`honsha names: no listed name in ${scan.files} files, ${scan.commits} commit messages, the branch name${pr ? " or the PR" : ""}\n`);
+  io.write(`honsha names: no listed name in ${scan.commits} commits, the branch name${pr ? " or the PR" : ""}\n`);
   return EXIT.ok;
 }
 

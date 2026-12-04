@@ -227,7 +227,7 @@ test("on a public repository, a personal name or a missing list stops the PR bef
   const github = fakeGitHub(state);
   await assert.rejects(pr(repo.dir, NARRATIVE, github.io, names), (error) => {
     assert.ok(error instanceof CliError);
-    assert.match(error.message, /^org\/kit is public, and 2 places hold a personal name \(not printed here\):\n {2}docs\/notes\.md line 1\n {2}commit [0-9a-f]{12} message line 3\n/);
+    assert.match(error.message, /^org\/kit is public, and 2 places hold a personal name \(not printed here\):\n {2}commit [0-9a-f]{12} message line 3\n {2}commit [0-9a-f]{12} docs\/notes\.md line 1\n/);
     assert.doesNotMatch(error.message, /acme|widgetco/i);
     return true;
   });

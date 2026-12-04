@@ -9,8 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
-import { runSync } from "./exec.ts";
-import { changedFiles } from "./git.ts";
+import { runOk } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";
 
 export const NAMES_FILE = "names.txt";
@@ -81,39 +80,45 @@ export function maskNames(text: string, names: readonly string[]): string {
 export interface ChangeScan {
   /** Where a name occurs, masked. */
   hits: string[];
-  files: number;
   commits: number;
 }
 
+// The push publishes every commit after the base, not only the last state: the commits are read one by one, as git
+// stores them. Raw headers, which no .mailmap rewrites, so the author and committer are what the commit holds;
+// `--text`, so a binary file, or one that .gitattributes marks as binary, is read too; a merge is read against its
+// first parent.
+const COMMITS = "log --pretty=raw --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
+
 /**
- * Scans the change after `base`: the paths and contents of the files it adds or changes, its commit messages, and
- * `texts` (the branch name, the PR's title and body), each a [label, text] pair.
+ * Scans the change after `base`, commit by commit: its header (author, committer) and message, the paths it adds or
+ * changes and the lines it adds. Then `texts` (the branch name, the PR's title and body), each a [label, text] pair.
  */
 export function scanChange(root: string, base: string, names: readonly string[], texts: readonly [string, string | undefined][]): ChangeScan {
   const hits: string[] = [];
-  const scan = (label: string, text: string): void => {
-    text.split(/\r?\n/).forEach((line, index, lines) => {
-      if (nameSpans(line, names).length > 0) hits.push(lines.length > 1 ? `${label} line ${index + 1}` : label);
-    });
+  const hit = (text: string, place: string): void => {
+    if (nameSpans(text, names).length > 0) hits.push(place);
   };
-  const files = changedFiles(root, base)
-    .filter(({ status }) => status !== "D")
-    .map((file) => file.path);
-  for (const file of files) {
-    const label = maskNames(file, names);
-    if (label !== file) hits.push(`path ${label}`);
-    const bytes = readFileSync(path.join(root, file));
-    if (!bytes.includes(0)) scan(label, bytes.toString("utf8"));
+  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root });
+  // `line`: -1 in a commit's header and message, 0 in a file's header, else the number of the next added line.
+  let [commits, at, file, line, message] = [0, "", "", -1, 0];
+  const lines = log.split("\n");
+  for (const [index, text] of lines.entries()) {
+    if (text.startsWith("commit ")) [commits, at, line, message] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0];
+    else if (text.startsWith("diff --git ")) {
+      // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
+      // its next line says, is not published again.
+      const both = text.slice("diff --git ".length);
+      const raw = both.slice((both.length + 1) / 2);
+      [file, line] = [maskNames(raw, names), 0];
+      if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
+    } else if (text.startsWith("@@ ")) line = Number(/\+(\d+)/.exec(text)?.[1]);
+    else if (line > 0 && text.startsWith("+")) hit(text, `${at} ${file} line ${line++}`);
+    else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
+    else if (line < 0) hit(text, `${at} ${/^(author|committer) /.exec(text)?.[1] ?? "header"}`);
   }
-  const log = runSync("git", ["log", "--format=%H%x1f%B%x1e", `${base}..HEAD`], { cwd: root });
-  if (log.code !== 0) throw new CliError(`cannot read the change's commits after ${base}: ${log.stderr.trim()}`);
-  const commits = log.stdout.split("\x1e").filter((record) => record.trim() !== "");
-  for (const record of commits) {
-    const [sha = "", message = ""] = record.replace(/^\s+/, "").split("\x1f");
-    scan(`commit ${sha.slice(0, 12)} message`, message.trim());
+  for (const [label, value = ""] of texts) {
+    const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
+    value.split(/\r?\n/).forEach((text, index, all) => hit(text, all.length > 1 ? `${place} line ${index + 1}` : place));
   }
-  for (const [label, text] of texts) {
-    if (text !== undefined && text !== "") scan(label === "branch" ? `branch ${maskNames(text, names)}` : label, text);
-  }
-  return { hits, files: files.length, commits: commits.length };
+  return { hits, commits };
 }
