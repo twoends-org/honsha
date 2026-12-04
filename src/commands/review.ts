@@ -104,8 +104,8 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
     }
     // Reviewing the same content again would spend a round for the same answer.
     throw new CliError(
-      `this content was reviewed and blocked: fix these points and commit first\n  - ` +
-        `${previous.detail.openPoints.join("\n  - ")}`,
+      `this content was reviewed and blocked: ` +
+        `fix these points and commit first\n  - ${previous.detail.openPoints.join("\n  - ")}`,
     );
   }
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");

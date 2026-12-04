@@ -125,8 +125,9 @@ export async function buildPack(
         ? [
             section(
               "Findings answered",
-              `${FIX_ROUND}\n` +
-                `${fenced(answers.map((finding, i) => `${entries.length + i + 1}. ${finding}`).join("\n"))}`,
+              `${FIX_ROUND}\n${fenced(
+                answers.map((finding, i) => `${entries.length + i + 1}. ${finding}`).join("\n")
+              )}`,
             ),
           ]
         : []),

@@ -121,8 +121,8 @@ export function blastFromGraph(
   );
   if (directFiles.length > LISTED) {
     entries.push(
-      `[dependents] ${directFiles.length - LISTED} more files import the changed files: ` +
-        `${list(directFiles.slice(LISTED))}`,
+      `[dependents] ${directFiles.length - LISTED} more files import ` +
+        `the changed files: ${list(directFiles.slice(LISTED))}`,
     );
   }
   if (indirect.length > 0)

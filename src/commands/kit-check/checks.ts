@@ -78,12 +78,11 @@ export function checkCode(root: string, files: readonly string[]): Check[] {
   const summary =
     `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ ` +
     `(blank and comment lines not counted)`;
-  // In characters, not UTF-16 units; a CRLF ending's \r is not part of the line.
+  // A CRLF ending's \r is not part of the line. Characters are UTF-16 units, so an emoji counts as two.
   const wide = texts.flatMap(({ file, text }) =>
-    text.split(/\r?\n/).flatMap((line, at) => {
-      const width = [...line].length;
-      return width > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${width} characters`] : [];
-    }),
+    text.split(/\r?\n/).flatMap((line, at) =>
+      line.length > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${line.length} characters`] : [],
+    ),
   );
   return [
     check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary),
