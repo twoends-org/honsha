@@ -13,7 +13,7 @@ import { createHash } from "node:crypto";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
-import { runOk } from "./exec.ts";
+import { MAX_BUFFER, runOk } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";
 import { isRecord, readJsonFileIfExists } from "./json.ts";
 import { agentLogin } from "./person.ts";
@@ -107,9 +107,8 @@ export function nameSpans(text: string, names: readonly string[]): [number, numb
 }
 
 function wordStart(text: string, at: number): boolean {
-  const before = text[at - 1];
-  if (before === undefined || !/[\p{L}\p{N}]/u.test(before)) return true;
-  return /\p{Ll}/u.test(before) && /\p{Lu}/u.test(text[at] ?? "");
+  const before = text[at - 1] ?? " ";
+  return !/[\p{L}\p{N}]/u.test(before) || (/\p{Ll}/u.test(before) && /\p{Lu}/u.test(text[at] ?? ""));
 }
 
 export function maskNames(text: string, names: readonly string[]): string {
@@ -139,19 +138,32 @@ type FileDiff = { place: string; blob: string; added: number[] };
  * first added line the name covers. Git ends a line at each 0x0A byte, also one inside a UTF-16 character (U+010A in
  * little-endian, U+0A00 to U+0AFF in big-endian, many CJK characters): a name that holds one is cut between two
  * lines, one of which the change may keep, and the piece of a line between two such bytes may hold no NUL and read as
- * UTF-8 text. So the file, not its added lines, says whether it is read whole.
+ * UTF-8 text. So the file, not its added lines, says whether it is read whole. Bytes that are UTF-8 text are read as
+ * UTF-8 only, as a line's are: a UTF-16 file without a byte order mark whose bytes happen to be UTF-8 text, such as a
+ * line of CJK characters with no newline, is not read in UTF-16.
  */
 function splitNames(root: string, files: readonly FileDiff[], names: readonly string[]): string[] {
-  // One process reads the blobs as stored, like the log: each as "<id> blob <size>\n<bytes>\n", or "<id> missing\n"
-  // for the commit of a submodule, which the repository need not hold.
-  const out = runOk("git", ["--no-replace-objects", "cat-file", "--batch"], { cwd: root, input: files.map(({ blob }) => `${blob}\n`).join(""), timeoutMs: 300_000, encoding: "latin1" });
-  let next = 0;
-  return files.flatMap(({ place, added }) => {
-    const end = out.indexOf("\n", next);
-    const [, type, size = "0"] = out.slice(next, end).split(" ");
-    const bytes = Buffer.from(out.slice(end + 1, end + 1 + Number(size)), "latin1");
-    next = type === "missing" ? end + 1 : end + 2 + Number(size);
-    return type === "blob" && !isText(bytes) ? coveredLines(bytes, added, names).map((line) => `${place} line ${line}`) : [];
+  // Blobs are read as stored, like the log. A submodule's commit, which the repository need not hold, is "missing".
+  const cat = (format: string, ids: readonly string[]): string => runOk("git", ["--no-replace-objects", "cat-file", format], { cwd: root, input: ids.map((id) => `${id}\n`).join(""), timeoutMs: 300_000, encoding: "latin1" });
+  const kinds = cat("--batch-check=%(objecttype) %(objectsize)", files.map(({ blob }) => blob)).split("\n");
+  const blobs = files.flatMap((file, index) => {
+    const [type, size] = (kinds[index] ?? "").split(" ");
+    if (type === "blob" && Number(size) > MAX_BUFFER / 2) throw new CliError(`${file.place} is ${size} bytes, more than the names scan reads whole (${MAX_BUFFER / 2})`);
+    return type === "blob" ? [{ ...file, size: Number(size) }] : [];
+  });
+  // Blobs are read in batches, by the quarter of runOk's output buffer their running total ends in: a batch holds at
+  // most a quarter and one blob of at most a half, and stays under the buffer.
+  let end = 0;
+  return [...Map.groupBy(blobs, ({ size }) => Math.floor((end += size) / (MAX_BUFFER / 4))).values()].flatMap((batch) => {
+    const out = cat("--batch", batch.map(({ blob }) => blob));
+    let next = 0;
+    return batch.flatMap(({ place, added, size }) => {
+      // "<id> blob <size>\n<bytes>\n"
+      const start = out.indexOf("\n", next) + 1;
+      next = start + size + 1;
+      const bytes = Buffer.from(out.slice(start, start + size), "latin1");
+      return isText(bytes) ? [] : coveredLines(bytes, added, names).map((line) => `${place} line ${line}`);
+    });
   });
 }
 

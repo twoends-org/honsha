@@ -204,9 +204,10 @@ test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when
   const le = (text: string): Buffer => Buffer.from([0xff, 0xfe, ...Buffer.from(text, "utf16le")]);
   const be = (text: string): Buffer => Buffer.from([0xfe, 0xff, ...Buffer.from(text, "utf16le").swap16()]);
   const repo = makeRepo(t);
-  const commit = (files: Record<string, Buffer>): void => {
+  const commit = (files: Record<string, Buffer>, more: string[] = []): void => {
     for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
     repo.git("add", "--all");
+    if (more.length > 0) repo.git(...more);
     repo.git("commit", "--quiet", "--message", "UTF-16");
   };
   // le.txt's first name, in its first two lines, stays as it was.
@@ -216,7 +217,9 @@ test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when
   // The change keeps the line before each split and changes the one after it; the new files add both. The only line
   // the change adds to cjk-le.txt is 4E 2D 4E ("N-N"), and to gurmukhi-be.txt 32 ("2"): UTF-8 text, with no NUL.
   const changed = { "le.txt": le("Ċelvo\r\nFor Ċelvo.\r\n"), "be.txt": be("For Zuਕlo.\n"), "cjk-le.txt": le("For Zo上中\nx"), "gurmukhi-be.txt": be("For Zuਕਲਨ.\n") };
-  commit({ ...changed, "new-le.txt": le("x\r\nFor Ċelvo.\r\n"), "new-be.txt": be("x\nFor Zuਕlo.\n") });
+  // A submodule's commit, which the repository does not hold, has no blob to read.
+  const submodule = ["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`];
+  commit({ ...changed, "new-le.txt": le("x\r\nFor Ċelvo.\r\n"), "new-be.txt": be("x\nFor Zuਕlo.\n") }, submodule);
   const at = `commit ${short(repo)}`;
 
   const scan = scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo", "Zo上中", "Zuਕਲਨ"], []);

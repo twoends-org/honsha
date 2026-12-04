@@ -29,7 +29,8 @@ export interface RunResult {
 /** The shape of `run`. Commands receive one, so that tests can answer for the programs. */
 export type Runner = (file: string, args: readonly string[], options?: RunOptions) => Promise<RunResult>;
 
-const MAX_BUFFER = 256 * 1024 * 1024;
+/** The most output a program may give `runSync` on one stream, in bytes; more fails the run (ENOBUFS). */
+export const MAX_BUFFER = 256 * 1024 * 1024;
 
 export function runSync(file: string, args: readonly string[], options: RunOptions = {}): RunResult {
   const { cwd, env, input, timeoutMs: timeout, encoding = "utf8" } = options;
@@ -56,8 +57,7 @@ export function runOk(file: string, args: readonly string[], options: RunOptions
 
 /** What a program said: its standard error, else its standard output, trimmed. */
 export function programMessage(result: RunResult): string {
-  const stderr = result.stderr.trim();
-  return stderr === "" ? result.stdout.trim() : stderr;
+  return result.stderr.trim() === "" ? result.stdout.trim() : result.stderr.trim();
 }
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {

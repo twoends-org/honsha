@@ -30,12 +30,7 @@ export async function run(args: string[]): Promise<number> {
   return names(process.cwd(), process.env, realIO, hostDir());
 }
 
-interface PullRequest {
-  title: string | undefined;
-  body: string | undefined;
-  branch: string | undefined;
-  base: string;
-}
+type PullRequest = { title: string | undefined; body: string | undefined; branch: string | undefined; base: string };
 
 export async function names(cwd: string, env: NodeJS.ProcessEnv, io: GitHubIO, namesDir: string): Promise<number> {
   const root = repoRoot(cwd);
@@ -70,6 +65,4 @@ function eventPullRequest(env: NodeJS.ProcessEnv): PullRequest {
   return { title: text(pr["title"]), body: text(pr["body"]), branch: text(head["ref"]), base };
 }
 
-function text(value: unknown): string | undefined {
-  return typeof value === "string" ? value : undefined;
-}
+const text = (value: unknown): string | undefined => (typeof value === "string" ? value : undefined);
