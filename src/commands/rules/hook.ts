@@ -4,7 +4,7 @@
 // absent, and any internal error becomes one stderr line and exit 0: a hook must never break a session.
 import { text } from "node:stream/consumers";
 import { errorMessage, EXIT } from "../../lib/errors.ts";
-import { isRecord } from "../../lib/json.ts";
+import { isRecord, parseJson } from "../../lib/json.ts";
 
 export interface HookInput {
   sessionId: string | undefined;
@@ -37,12 +37,7 @@ export function warn(what: string, error: unknown): void {
 }
 
 function parseInput(json: string): HookInput {
-  let value: unknown;
-  try {
-    value = JSON.parse(json);
-  } catch {
-    value = undefined;
-  }
+  const value = parseJson(json);
   const input = isRecord(value) ? value : {};
   const tool = isRecord(input["tool_input"]) ? input["tool_input"] : {};
   return {

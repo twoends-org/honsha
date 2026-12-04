@@ -1,7 +1,7 @@
 // Running the GitHub CLI. Commands receive the runner, so tests answer for GitHub and make no real call.
 import { CliError } from "./errors.ts";
 import { programMessage, run, runOk, type RunResult } from "./exec.ts";
-import { isRecord } from "./json.ts";
+import { isRecord, parseJson } from "./json.ts";
 
 /** Runs `gh` with these arguments; `input` goes to its standard input. */
 export type GhRunner = (args: readonly string[], input?: string) => Promise<RunResult>;
@@ -28,12 +28,9 @@ export async function ghOk(gh: GhRunner, args: readonly string[], input?: string
 }
 
 export async function ghJson(gh: GhRunner, args: readonly string[]): Promise<unknown> {
-  const text = await ghOk(gh, args);
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new CliError(`gh ${args.slice(0, 2).join(" ")} did not answer with JSON`);
-  }
+  const value = parseJson(await ghOk(gh, args));
+  if (value === undefined) throw new CliError(`gh ${args.slice(0, 2).join(" ")} did not answer with JSON`);
+  return value;
 }
 
 const GITHUB_REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;

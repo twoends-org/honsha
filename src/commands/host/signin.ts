@@ -2,7 +2,7 @@
 // gives commits. `host setup` plans from these, `doctor` checks them.
 import { CliError } from "../../lib/errors.ts";
 import { programMessage, type Runner } from "../../lib/exec.ts";
-import { isRecord } from "../../lib/json.ts";
+import { isRecord, parseJson } from "../../lib/json.ts";
 
 export interface GhAccount {
   login: string;
@@ -18,12 +18,7 @@ export const GITHUB = "github.com";
 /** The accounts gh knows for github.com; empty when gh is signed in to none. */
 export async function ghAccounts(run: Runner): Promise<GhAccount[]> {
   const result = await run("gh", ["auth", "status", "--json", "hosts", "--hostname", GITHUB], { timeoutMs: 60_000 });
-  let value: unknown;
-  try {
-    value = JSON.parse(result.stdout);
-  } catch {
-    return [];
-  }
+  const value = parseJson(result.stdout);
   const list = isRecord(value) && isRecord(value["hosts"]) ? value["hosts"][GITHUB] : undefined;
   return (Array.isArray(list) ? list : []).filter(isRecord).map((entry) => ({
     login: text(entry["login"]),

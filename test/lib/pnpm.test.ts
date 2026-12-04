@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { dlxArgs, pnpmInvocation, pnpmSync } from "../../src/lib/pnpm.ts";
+import { dlxArgs, pnpm, pnpmInvocation } from "../../src/lib/pnpm.ts";
 import { makeTempDir } from "../helpers/repo.ts";
 
 test("dlx holds what it installs to the release age, with no missing publish time, and to the trust policy", () => {
@@ -35,8 +35,8 @@ test("on Windows a missing pnpm is a clear error", (t) => {
   assert.throws(() => pnpmInvocation({ PATH: makeTempDir(t) }, "win32"), /pnpm not found/);
 });
 
-test("the installed pnpm answers", () => {
-  const result = pnpmSync(["--version"]);
+test("the installed pnpm answers", async () => {
+  const result = await pnpm(["--version"]);
   assert.equal(result.code, 0, result.stderr);
   assert.match(result.stdout.trim(), /^\d+\.\d+\.\d+/);
 });

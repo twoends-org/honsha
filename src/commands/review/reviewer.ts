@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
-import { isRecord } from "../../lib/json.ts";
+import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { kitPath } from "../../lib/paths.ts";
 
 export type AgentName = "reviewer" | "security-reviewer";
@@ -120,12 +120,8 @@ export async function askReviewer(name: AgentName, pack: { text: string; entries
 /** The `structured_output` of `claude -p --output-format json`, or an error saying why there is none. */
 export function structuredOutput(result: RunResult, who: string): unknown {
   if (result.timedOut) throw new CliError(`${who} timed out`);
-  let value: unknown;
-  try {
-    value = JSON.parse(result.stdout);
-  } catch {
-    throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
-  }
+  const value = parseJson(result.stdout);
+  if (value === undefined) throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
   if (!isRecord(value) || value["is_error"] === true || value["structured_output"] === undefined) {
     // Only text is quoted: an object in these fields would print as [object Object].
     const detail = isRecord(value) ? [value["result"], value["subtype"]].find((field) => typeof field === "string") : undefined;
@@ -154,15 +150,8 @@ function isVerdict(value: unknown): value is Verdict {
 }
 
 function isFinding(value: unknown): value is Finding {
-  return (
-    isRecord(value) &&
-    KINDS.some((kind) => kind === value["kind"]) &&
-    typeof value["blocking"] === "boolean" &&
-    typeof value["file"] === "string" &&
-    Number.isInteger(value["line"]) &&
-    typeof value["summary"] === "string" &&
-    typeof value["recommendation"] === "string"
-  );
+  const fields = { blocking: "boolean", file: "string", summary: "string", recommendation: "string" } as const;
+  return hasFields(value, fields) && KINDS.some((kind) => kind === value["kind"]) && Number.isInteger(value["line"]);
 }
 
 function isAnswer(value: unknown): value is Verdict["entries"][number] {

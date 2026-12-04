@@ -2,7 +2,7 @@
 import { writeFileSync } from "node:fs";
 import path from "node:path";
 import { errorMessage } from "../../lib/errors.ts";
-import { programMessage, type RunOptions, type RunResult, type Runner } from "../../lib/exec.ts";
+import { programMessage, type RunResult, type Runner } from "../../lib/exec.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
 import { withTempDir } from "../../lib/paths.ts";
@@ -12,16 +12,11 @@ import { ghAccounts, gitIdentity, gitUsesGh } from "../host/signin.ts";
 import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
+import type { Io } from "../verify/step.ts";
 import { check, type Check } from "./checklist.ts";
 
-export interface DoctorIo {
-  run: Runner;
-  pnpm(args: readonly string[], options?: RunOptions): Promise<RunResult>;
-  /** `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
-  dlx(args: readonly string[], options?: RunOptions): Promise<RunResult>;
-  now(): Date;
-  out(text: string): void;
-}
+/** What doctor runs and reads: `dlx` is `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
+export type DoctorIo = Pick<Io, "run" | "pnpm" | "dlx" | "now" | "out">;
 
 export const DAY = 86_400_000;
 const TOKEN_WARN_DAYS = 14;

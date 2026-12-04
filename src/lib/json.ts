@@ -31,8 +31,24 @@ export function writeJsonFile(file: string, data: unknown): void {
   renameSync(temp, file);
 }
 
+/** The value of a JSON text, or undefined when the text is not JSON (JSON.parse never returns undefined). */
+export function parseJson(text: string): unknown {
+  try {
+    return JSON.parse(text) as unknown;
+  } catch {
+    return undefined;
+  }
+}
+
 export function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
+}
+
+type Types = { string: string; number: number; boolean: boolean };
+
+/** Whether `value` is an object whose `fields` have these `typeof` types; its other fields are not checked. */
+export function hasFields<const S extends Record<string, keyof Types>>(value: unknown, fields: S): value is Record<string, unknown> & { [K in keyof S]: Types[S[K]] } {
+  return isRecord(value) && Object.entries(fields).every(([key, type]) => typeof value[key] === type);
 }
 
 export function isStringArray(value: unknown): value is string[] {
