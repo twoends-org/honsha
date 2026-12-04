@@ -5,7 +5,7 @@ import { withoutInvisible } from "../../lib/invisible.ts";
 
 export type Status = "ok" | "warn" | "fail" | "note";
 
-// The longest line a check quotes, in code points.
+// The longest line a check quotes, in UTF-16 units.
 const QUOTED = 200;
 
 export interface Check {
@@ -30,15 +30,15 @@ export async function guarded(name: string, body: () => Check | Promise<Check>):
 
 /**
  * An error, or a program's or a model's message, as a line of the checklist quotes it (standards/areas/input.md, output
- * and limits): its first line without control characters, cut at 200 code points with "…", and without invisible
+ * and limits): its first line cut at 200 UTF-16 units with "…", without control characters, and without invisible
  * characters (lib/invisible.ts), which it counts. It may quote gh's, git's or a session's output.
  */
 export function quoted(error: unknown): string {
-  // A code point is one or two UTF-16 units: the first 401 units tell whether a line holds more than 200.
-  const chars = [...(errorMessage(error).slice(0, 2 * QUOTED + 1).split("\n")[0] ?? "")];
-  const shown = withoutInvisible(chars.slice(0, QUOTED).join("").replace(/\p{Cc}/gu, ""));
+  const [line = ""] = errorMessage(error).split("\n", 1);
+  // A cut between an emoji's two units leaves a lone surrogate (Cs), removed with the control characters (Cc).
+  const shown = withoutInvisible(line.slice(0, QUOTED).replace(/[\p{Cc}\p{Cs}]/gu, ""));
   const removed = shown.removed === 0 ? "" : ` (invisible characters removed: ${shown.removed})`;
-  return `${shown.text}${chars.length > QUOTED ? "…" : ""}${removed}`;
+  return `${shown.text}${line.length > QUOTED ? "…" : ""}${removed}`;
 }
 
 export function formatCheck(item: Check): string {

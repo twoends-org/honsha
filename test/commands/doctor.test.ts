@@ -58,15 +58,15 @@ function makePlugin(claudeDir: string): InstalledPlugin {
   return { id: "honsha@honsha", marketplace: "honsha", version, installPath };
 }
 
-test("a quoted line is the first, without control characters, cut at 200 code points, its invisible characters counted", () => {
+test("a quoted line is the first, cut at 200 UTF-16 units, without control characters, its invisible characters counted", () => {
   assert.equal(quoted(new Error("\u001b[31mfirst\u0007\r\nsecond")), "[31mfirst");
   assert.equal(quoted(`${"x".repeat(200)}\nmore`), "x".repeat(200));
   assert.equal(quoted("x".repeat(201)), `${"x".repeat(200)}…`);
-  // An emoji is two UTF-16 units, one code point: never cut in half.
-  assert.equal(quoted("😀".repeat(200)), "😀".repeat(200));
-  assert.equal(quoted(`${"😀".repeat(200)}\nmore`), "😀".repeat(200));
-  assert.equal(quoted(`x${"😀".repeat(200)}`), `x${"😀".repeat(199)}…`);
   assert.equal(quoted("y".repeat(10_000_000)), `${"y".repeat(200)}…`);
+  // An emoji is two UTF-16 units: a cut between them drops its first half, as a lone surrogate.
+  assert.equal(quoted("😀".repeat(100)), "😀".repeat(100));
+  assert.equal(quoted(`x${"😀".repeat(100)}`), `x${"😀".repeat(99)}…`);
+  assert.equal(quoted("a\uD800b"), "ab");
   assert.equal(quoted("a​b‮c\u{E0041}"), "abc (invisible characters removed: 3)");
   assert.equal(quoted(""), "");
 });
