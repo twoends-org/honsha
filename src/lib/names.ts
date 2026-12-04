@@ -124,9 +124,10 @@ export function maskNames(text: string, names: readonly string[]): string {
   return out;
 }
 
-// The encodings a line that is not UTF-8 text is read in. The WHATWG label "latin1" reads windows-1252, whose letters
-// are Latin-1's and more.
-const DECODERS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new TextDecoder(label));
+// The encodings a line that is not UTF-8 text is read in, the two UTF-16 ones last. The WHATWG label "latin1" reads
+// windows-1252, whose letters are Latin-1's and more. A byte order mark is kept, as a character, so that each UTF-16
+// unit of a reading stays two bytes (splitNames).
+const DECODERS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new TextDecoder(label, { ignoreBOM: true }));
 
 /**
  * The bytes of a line that is not UTF-8 text, read in each encoding, from its first byte and from its second: a UTF-16
@@ -135,6 +136,25 @@ const DECODERS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new 
  */
 const readings = (bytes: Buffer): string => [bytes, bytes.subarray(1)].flatMap((from) => DECODERS.map((decoder) => decoder.decode(from))).join("\n");
 
+/**
+ * The added lines of a file that a name covers when the file, its blob `blob`, is read whole in UTF-16, in either byte
+ * order, from its first byte and from its second. Git ends a line at each 0x0A byte, also one inside a UTF-16
+ * character (U+010A in little-endian, U+0A00 to U+0AFF in big-endian, many CJK characters): a name that holds one is
+ * cut between two lines, and one of them may be a line the change keeps. `added` holds the file's added lines, each
+ * with whether it is not UTF-8 text: a file without such a line is not read.
+ */
+function splitNames(root: string, blob: string, added: readonly (readonly [number, boolean])[], names: readonly string[]): number[] {
+  if (!added.some(([, other]) => other)) return [];
+  // Read as stored, like the log: a replace ref can replace a blob too.
+  const bytes = Buffer.from(runOk("git", ["--no-replace-objects", "cat-file", "blob", blob], { cwd: root, timeoutMs: 300_000, encoding: "latin1" }), "latin1");
+  // Line n starts at starts[n - 1] and ends where line n + 1 starts, its 0x0A byte included.
+  const starts = [0];
+  for (let at = bytes.indexOf(10); at >= 0; at = bytes.indexOf(10, at + 1)) starts.push(at + 1);
+  const covered = (from: number, to: number): number | undefined => added.find(([line]) => (starts[line - 1] ?? Infinity) < to && (starts[line] ?? Infinity) > from)?.[0];
+  const texts = DECODERS.slice(2).flatMap((decoder) => [0, 1].map((from) => [from, decoder.decode(bytes.subarray(from))] as const));
+  return texts.flatMap(([from, text]) => nameSpans(text, names).map(([start, end]) => covered(from + 2 * start, from + 2 * end))).filter((line) => line !== undefined);
+}
+
 // The push publishes every commit after the base, not only the last state: the commits are read one by one, as git
 // stores them and the push sends them, never as a local replace ref shows them. Raw headers, which no .mailmap
 // rewrites, so the author and committer are what the commit holds; `--text`, so a binary file, or one that
@@ -142,14 +162,14 @@ const readings = (bytes: Buffer): string => [bytes, bytes.subarray(1)].flatMap((
 // a line of a UTF-16 file has a NUL beside each ASCII letter, and a Latin-1 letter is not valid UTF-8. The output
 // does not depend on the host's git config: each option that a setting could change is given (`--root` against
 // `log.showRoot`, `--encoding=UTF-8` against `i18n.logOutputEncoding`, the diff's form and colour); `--pretty=raw`
-// prints the full SHA whatever `log.abbrevCommit` says. A merge is read against its first parent: when the item's
-// branch merges the default branch, the scan reads what the default branch gained meanwhile too, which is public
-// already.
-const COMMITS = "--no-replace-objects log --pretty=raw --root --encoding=UTF-8 --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
+// prints the full SHA whatever `log.abbrevCommit` says, and `--full-index` a file's blob ids in full. A merge is read
+// against its first parent: when the item's branch merges the default branch, the scan reads what the default branch
+// gained meanwhile too, which is public already.
+const COMMITS = "--no-replace-objects log --pretty=raw --root --encoding=UTF-8 --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --full-index --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
 
 /**
  * Scans the change after `base`, commit by commit: its header (author, committer) and message, the paths it adds or
- * changes and the lines it adds. Then `texts` (the branch name, the PR's title and body), each a [label, text] pair.
+ * changes and the lines it adds, with the names git split in a file that is not UTF-8 text (splitNames). Then `texts` (the branch name, the PR's title and body), each a [label, text] pair.
  * Returns where a name occurs (`hits`, each place masked) and how many commits were read.
  */
 export function scanChange(root: string, base: string, names: readonly string[], texts: readonly [string, string | undefined][]): { hits: string[]; commits: number } {
@@ -162,7 +182,8 @@ export function scanChange(root: string, base: string, names: readonly string[],
   // `line`: -1 in a commit's header and message, 0 in a file's header, else the number of the next added line.
   // `field`: the header line, or the header a continuation line (one that starts with a space) belongs to.
   // `armored`: inside an armor block, from its BEGIN line to the line before its END line.
-  let [commits, at, file, line, message, field, armored] = [0, "", "", -1, 0, "", false];
+  // `blob` and `added`: a file's blob after the commit, and the lines its diff adds, each with whether it is not UTF-8.
+  let [commits, at, file, line, message, field, armored, blob, added] = [0, "", "", -1, 0, "", false, "", [] as [number, boolean][]];
   // Reads a header line, but not the Base64 body of a signature, in the armor block of `gpgsig`, `gpgsig-sha256` or a
   // merged tag: a short name could match there by chance, and no one can edit it out of a commit. The armor's other
   // lines (BEGIN, END, `Comment: …`) are read.
@@ -170,6 +191,11 @@ export function scanChange(root: string, base: string, names: readonly string[],
     if (!text.startsWith(" ")) field = text.split(" ")[0] ?? "";
     armored = text.includes("-----BEGIN ") || (armored && !text.includes("-----END "));
     if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(read, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
+  };
+  // At a file's end: the names git split, each at the first added line it covers, unless a hit names that line already.
+  const split = (): void => {
+    const places = splitNames(root, blob, added, names).map((covered) => `${at} ${file} line ${covered}`);
+    hits.push(...new Set(places.filter((place) => !hits.includes(place))));
   };
   const lines = log.split("\n");
   for (const [index, stored] of lines.entries()) {
@@ -179,19 +205,25 @@ export function scanChange(root: string, base: string, names: readonly string[],
     const bytes = Buffer.from(stored, "latin1");
     const text = bytes.toString("utf8");
     const read = bytes.includes(0) || !Buffer.from(text).equals(bytes) ? readings(bytes) : text;
-    if (text.startsWith("commit ")) [commits, at, line, message, armored] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false];
+    if (/^(commit|diff --git) /.test(text)) split();
+    if (text.startsWith("commit ")) [commits, at, line, message, armored, added] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false, []];
     else if (text.startsWith("diff --git ")) {
       // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
       // its next line says, is not published again.
       const both = text.slice("diff --git ".length);
       const raw = both.slice((both.length + 1) / 2);
-      [file, line] = [maskNames(raw, names), 0];
+      [file, line, added] = [maskNames(raw, names), 0, []];
       if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
     } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
-    else if (line > 0 && text.startsWith("+")) hit(read, `${at} ${file} line ${line++}`);
-    else if (line < 0 && text.startsWith("    ")) hit(read, `${at} message line ${++message}`);
+    else if (line > 0 && text.startsWith("+")) {
+      added.push([line, read !== text]);
+      hit(read, `${at} ${file} line ${line++}`);
+    } else if (line < 0 && text.startsWith("    ")) hit(read, `${at} message line ${++message}`);
     else if (line < 0) header(text, read);
+    // In a file's header: "index <old blob>..<new blob>", then its mode unless the header gave it.
+    else if (text.startsWith("index ")) blob = text.replace(/^index \w+\.\.(\w+).*$/, "$1");
   }
+  split();
   for (const [label, value = ""] of texts) {
     const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
     value.split(/\r?\n/).forEach((text, index, all) => hit(text, all.length > 1 ? `${place} line ${index + 1}` : place));
