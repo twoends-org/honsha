@@ -70,12 +70,12 @@ export function programMessage(result: RunResult): string {
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
   return new Promise((resolve, reject) => {
+    // stdio stays spawn's default: a pipe for each of the three.
     const child = spawn(file, args, {
       cwd: options.cwd,
       env: options.env,
       windowsHide: true,
       shell,
-      stdio: ["pipe", "pipe", "pipe"],
     });
     let stdout = "";
     let stderr = "";

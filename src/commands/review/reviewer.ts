@@ -89,24 +89,14 @@ export function parseAgent(text: string, source: string): Agent {
 export function claudeArgs(agent: Agent, schema: Record<string, unknown>): string[] {
   // With --agent, only the agent's tools exist: without StructuredOutput, --json-schema silently yields prose.
   const tools = [...agent.definition.tools, "StructuredOutput"];
+  // Each option with its value, as scripts/probe/flow.ts writes gh's.
   return [
-    "-p",
-    "--output-format",
-    "json",
-    "--json-schema",
-    JSON.stringify(schema),
-    "--agents",
-    JSON.stringify({ [agent.name]: { ...agent.definition, tools } }),
-    "--agent",
-    agent.name,
+    "-p", "--output-format", "json", "--json-schema", JSON.stringify(schema),
+    "--agents", JSON.stringify({ [agent.name]: { ...agent.definition, tools } }), "--agent", agent.name,
     // A review is a one-off: it must not show up as a resumable session or start MCP servers.
-    "--no-session-persistence",
-    "--strict-mcp-config",
+    "--no-session-persistence", "--strict-mcp-config",
     // The answer goes into a PR, in English like the rest of the kit, whatever the user's language setting.
-    "--settings",
-    JSON.stringify({ language: "english" }),
-    "--max-turns",
-    String(MAX_TURNS),
+    "--settings", JSON.stringify({ language: "english" }), "--max-turns", String(MAX_TURNS),
   ];
 }
 

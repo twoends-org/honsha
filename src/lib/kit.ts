@@ -82,6 +82,14 @@ function originUrl(root: string): string | undefined {
   return origin.code === 0 && url !== "" ? url : undefined;
 }
 
+/**
+ * The kit's repository on GitHub, `owner/name`, from the plugin's marketplace; undefined when it is not on GitHub. It
+ * becomes part of an API path: GitHub's own characters only, and no `.` or `..` segment.
+ */
+export function kitRepo(claudeDir: string, plugin: InstalledPlugin): string | undefined {
+  return /^https:\/\/github\.com\/([A-Za-z0-9-]+\/\w[\w.-]*?)\.git$/.exec(marketplaceUrl(claudeDir, plugin.marketplace) ?? "")?.[1];
+}
+
 /** The git repository a marketplace comes from: GitHub's `repo`, or a git `url` or local `path`. */
 function marketplaceUrl(claudeDir: string, name: string): string | undefined {
   const value = readJsonFileIfExists(path.join(claudeDir, "plugins", "known_marketplaces.json"));

@@ -3,14 +3,15 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
-import { checkHostSetup, checkLint, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
 import { denyRules } from "../../src/commands/host/permissions.ts";
 import { shimFile } from "../../src/commands/host/shim.ts";
 import { contextMarker } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
-import type { InstalledPlugin } from "../../src/lib/kit.ts";
+import { kitRepo, type InstalledPlugin } from "../../src/lib/kit.ts";
+import { hostNames, recordPrinted } from "../../src/lib/names.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { makeTempDir } from "../helpers/repo.ts";
 import { fakeRunner, ghStatus, type Answer } from "./host-tools/fake.ts";
@@ -241,6 +242,46 @@ test("the context check asks a headless session once a day, and fails when the m
   assert.equal((await checkContext(io({}), undefined, hostDir, true)).status, "fail");
 });
 
+/** What the names line asks GitHub: the host's list, and when HONSHA_NAMES of org/kit was stored. */
+function namesAnswers(stored: string, repos = "org/kit\nwidgetco/portal\n"): Record<string, Answer> {
+  return {
+    "gh api --paginate user/repos?per_page=100 --jq .[].full_name": { stdout: repos },
+    "gh api user --jq .login": { stdout: `${AGENT}\n` },
+    "gh api --include rate_limit --jq .rate.reset": { stdout: "HTTP/2.0 200 OK\r\nDate: Wed, 02 Dec 2026 10:00:00 GMT\r\n\r\n0\n" },
+    "gh api repos/org/kit/environments/names/secrets/HONSHA_NAMES --jq .updated_at": { stdout: `${stored}\n` },
+  };
+}
+
+/** names.txt in `hostDir`, and the list printed at 10:00 on GitHub's clock, as `names --list` records it. */
+async function printList(hostDir: string): Promise<void> {
+  mkdirSync(hostDir, { recursive: true });
+  writeFileSync(path.join(hostDir, "names.txt"), "Pat Doe\n");
+  const gh = (args: readonly string[]) => io(namesAnswers("")).run("gh", args);
+  await recordPrinted(gh, hostDir, await hostNames(gh, hostDir));
+}
+
+test("the names line reports a CI list stored before the host's list was printed, and prints no name", async (t) => {
+  const dir = makeTempDir(t);
+  const plugin = makePlugin(path.join(dir, "claude"));
+  const hostDir = path.join(dir, "host");
+  await printList(hostDir);
+  const repo = kitRepo(path.join(dir, "claude"), plugin);
+  assert.equal(repo, "org/kit");
+
+  const current = await checkNames(io(namesAnswers("2026-12-02T10:05:00Z")).run, hostDir, repo);
+  assert.equal(current.status, "ok", current.summary);
+  const behind = await checkNames(io(namesAnswers("2026-12-01T18:00:00Z")).run, hostDir, repo);
+  assert.equal(behind.status, "warn");
+  assert.match(behind.summary, /HONSHA_NAMES in org\/kit may lack this host's list: the list was printed after HONSHA_NAMES was last stored/);
+  assert.match(behind.details.join("\n"), /README, The names check/);
+  const grown = await checkNames(io(namesAnswers("2026-12-02T10:05:00Z", "org/kit\nwidgetco/portal\nacme/shop\n")).run, hostDir, repo);
+  assert.equal(grown.status, "warn");
+  assert.match(grown.summary, /this host's list changed since `honsha names --list` last printed it/);
+  assert.doesNotMatch(JSON.stringify([current, behind, grown]), /Pat|Doe|widgetco|portal|acme|shop/i);
+
+  assert.equal((await checkNames(io({}).run, hostDir, undefined)).status, "fail");
+});
+
 test("host setup is not up to date on a host set up before the allow rule, and doctor names what it adds", async (t) => {
   const dir = makeTempDir(t);
   const settingsFile = path.join(dir, "claude", "settings.json");
@@ -278,15 +319,17 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
     [`${process.execPath} ${shimFile(options.hostDir)} help`]: {},
     "git init --quiet": {},
     "claude -p": { stdout: MARKER },
+    ...namesAnswers("2026-12-02T10:05:00Z"),
   };
   makePlugin(options.claudeDir);
+  await printList(options.hostDir);
   const settingsFile = path.join(options.claudeDir, "settings.json");
   assert.equal(await setup({ dryRun: false, agent: AGENT, settingsFile, hostDir: options.hostDir }, io(answers).run, () => {}), EXIT.ok);
 
   const out: string[] = [];
   assert.equal(await doctor(options, io(answers, out)), EXIT.ok, out.join(""));
   const text = out.join("");
-  for (const line of ["ok    node", "ok    lint", "ok    sign-in", "ok    token", "ok    plugin", "ok    host setup", "ok    context", "note  training"]) {
+  for (const line of ["ok    node", "ok    lint", "ok    sign-in", "ok    token", "ok    plugin", "ok    host setup", "ok    names", "ok    context", "note  training"]) {
     assert.ok(text.includes(line), `${line}\n${text}`);
   }
 

@@ -47,3 +47,18 @@ test("on a host: the host's list, the change since the merge base, the branch; a
   assert.equal(await names(repo.dir, {}, again.io, dir), EXIT.failed);
   assert.match(again.output(), /1 places hold a personal name \(not printed here\):\n {2}commit [0-9a-f]{12} path docs\/\*{6}\.md\n/);
 });
+
+test("on a host: the agent's commits pass while it owns a repository, since its login is not a name", async (t) => {
+  const repo = makeRepo(t);
+  repo.git("remote", "add", "origin", "https://github.com/org/kit.git");
+  repo.git("update-ref", "refs/remotes/origin/main", "HEAD");
+  repo.git("switch", "--quiet", "--create", "item/4-tidy");
+  repo.git("config", "user.name", "agent-bot");
+  repo.git("config", "user.email", "agent-bot@users.noreply.example.org");
+  repo.commit({ "docs/kit.md": "About the kit.\n" }, "Tidy the kit's docs");
+  const dir = makeTempDir(t);
+  writeFileSync(path.join(dir, "names.txt"), "Widgetco\n");
+
+  const github = fakeGitHub({ agent: "agent-bot", admins: [], repos: ["org/kit", "agent-bot/kit-fork"] });
+  assert.equal(await names(repo.dir, {}, github.io, dir), EXIT.ok, github.output());
+});

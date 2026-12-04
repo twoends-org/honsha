@@ -249,7 +249,7 @@ test("on a public repository, a personal name or a missing list stops the PR bef
     return true;
   });
   assert.equal(remoteHead(bare), undefined);
-  assert.deepEqual(github.calls.map((call) => call.args.slice(0, 2).join(" ")), ["repo view", "api --paginate"]);
+  assert.deepEqual(github.calls.map((call) => call.args.slice(0, 2).join(" ")), ["repo view", "api --paginate", "api user"]);
 });
 
 test("on a public repository, a change without listed names is pushed; its own owner and name and dropped words do not count", async (t) => {

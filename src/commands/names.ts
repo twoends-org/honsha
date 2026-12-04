@@ -5,13 +5,14 @@
 // `honsha pr` runs the same scan before it pushes to a public repository. The kit's workflow `names` runs this
 // command as a backstop, with the default branch's code and the change as data; there the list, the PR and the
 // commits' base come from the environment and the event. `--list` prints the host's list, for the person to store as
-// that workflow's environment secret.
+// that workflow's environment secret, and records the print in the host folder: `doctor` then reports when the
+// stored list is behind the host's (lib/names.ts, ciListBehind).
 import { CliError, EXIT } from "../lib/errors.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { currentBranch, mergeBase, repoRoot } from "../lib/git.ts";
 import { originRepo, realIO, type GitHubIO } from "../lib/gh.ts";
 import { isRecord, readJsonFileIfExists } from "../lib/json.ts";
-import { ciNames, hostNames, scanChange, withoutRepo } from "../lib/names.ts";
+import { ciNames, hostNames, recordPrinted, scanChange, withoutRepo } from "../lib/names.ts";
 import { hostDir } from "../lib/paths.ts";
 
 export const summary = "Scans the change for personal names; --list prints this host's list of names.";
@@ -21,7 +22,9 @@ const USAGE = "usage: honsha names [--list]";
 export async function run(args: string[]): Promise<number> {
   const { values } = parseCommandArgs({ args, options: { list: { type: "boolean" } } }, USAGE);
   if (values.list === true) {
-    realIO.write(`${(await hostNames(realIO.gh, hostDir())).join("\n")}\n`);
+    const list = await hostNames(realIO.gh, hostDir());
+    await recordPrinted(realIO.gh, hostDir(), list);
+    realIO.write(`${list.join("\n")}\n`);
     return EXIT.ok;
   }
   return names(process.cwd(), process.env, realIO, hostDir());

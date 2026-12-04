@@ -4,15 +4,22 @@
 // On a host the list is generated, so that a project is covered as soon as it exists: the owner and the name of every
 // repository the signed-in gh account can reach, plus names.txt in the host folder for the names that no repository
 // carries (the person, clients). names.txt holds one name per line; blank and `#` lines are ignored; `!word` drops a
-// generated name that is a common word. In CI the list is the HONSHA_NAMES variable, from an environment secret.
+// generated name that is a common word. The login gh runs as, the agent's, is never in the list: every commit the
+// agent makes carries it, so a list that held it would fail every change. In CI the list is the HONSHA_NAMES
+// variable, from an environment secret that the person stores by hand from `names --list`.
 // The repository under scan never counts its own owner and name: they are public as its address.
-import { existsSync, readFileSync } from "node:fs";
+import { createHash } from "node:crypto";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
 import { runOk } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";
+import { isRecord, readJsonFileIfExists } from "./json.ts";
+import { agentLogin } from "./person.ts";
 
 export const NAMES_FILE = "names.txt";
+/** What `names --list` last printed, as a fingerprint, and when: in the host folder, beside names.txt. */
+const PRINTED_FILE = "names-printed.json";
 
 export function parseNames(text: string): { names: string[]; drops: string[] } {
   const lines = text
@@ -32,9 +39,43 @@ export async function hostNames(gh: GhRunner, hostDir: string): Promise<string[]
   }
   const { names, drops } = parseNames(readFileSync(file, "utf8"));
   const repos = await ghOk(gh, ["api", "--paginate", "user/repos?per_page=100", "--jq", ".[].full_name"]);
+  const agent = await agentLogin(gh);
   const dropped = new Set(drops.map((name) => name.toLowerCase()));
   const generated = repos.split(/\s+/).flatMap((repo) => repo.split("/")).filter((name) => name !== "" && !dropped.has(name.toLowerCase()));
-  return [...new Set([...names, ...generated])];
+  return [...new Set([...names, ...generated])].filter((name) => name.toLowerCase() !== agent);
+}
+
+/** What the scan matches, whatever the order or the case. */
+function fingerprint(names: readonly string[]): string {
+  return createHash("sha256").update([...new Set(names.map((name) => name.toLowerCase()))].toSorted().join("\n")).digest("hex");
+}
+
+/**
+ * `names --list` records the list before it prints it, for ciListBehind: its fingerprint, and GitHub's time (the Date
+ * header of an answer), which the secret's time is compared with. A call to the rate limit's endpoint does not count
+ * against the rate limit.
+ */
+export async function recordPrinted(gh: GhRunner, hostDir: string, names: readonly string[]): Promise<void> {
+  const headers = await ghOk(gh, ["api", "--include", "rate_limit", "--jq", ".rate.reset"]);
+  const at = new Date((/^date:(.*)$/im.exec(headers)?.[1] ?? "").trim());
+  if (Number.isNaN(at.getTime())) throw new CliError("GitHub's answer has no readable Date header: the list's print cannot be recorded");
+  writeFileSync(path.join(hostDir, PRINTED_FILE), `${JSON.stringify({ fingerprint: fingerprint(names), at: at.toISOString() })}\n`);
+}
+
+/**
+ * Why HONSHA_NAMES, the CI list stored in `repo`, may not be the host's list; undefined when it is. The secret's value
+ * cannot be read, and the run logs of a public repository are public, so CI shows nothing of the list: the host
+ * compares two of GitHub's times. The secret holds the host's list when the list `--list` last printed is the host's
+ * list now, and the secret was stored after that print. Storing anything else than the last print is not detected.
+ */
+export async function ciListBehind(gh: GhRunner, hostDir: string, repo: string): Promise<string | undefined> {
+  const printed = readJsonFileIfExists(path.join(hostDir, PRINTED_FILE));
+  if (!isRecord(printed) || printed["fingerprint"] !== fingerprint(await hostNames(gh, hostDir))) {
+    return "this host's list changed since `honsha names --list` last printed it";
+  }
+  const stored = await ghOk(gh, ["api", `repos/${repo}/environments/names/secrets/HONSHA_NAMES`, "--jq", ".updated_at"]);
+  // An unreadable time compares as false, and so reports.
+  return Date.parse(stored.trim()) >= Date.parse(String(printed["at"])) ? undefined : "the list was printed after HONSHA_NAMES was last stored";
 }
 
 /** The list in CI, from the environment secret. An empty one fails: the scan must not pass by being skipped. */
