@@ -48,12 +48,18 @@ export interface Verdict {
 // A schema took 2 turns for a trivial answer; reading the dependents takes many more.
 const MAX_TURNS = 60;
 
-export const runClaude: ClaudeRunner = (args, input, cwd) => run("claude", args, { cwd, input, timeoutMs: 30 * 60_000 });
+export const runClaude: ClaudeRunner = (args, input, cwd) =>
+  run("claude", args, { cwd, input, timeoutMs: 30 * 60_000 });
 
 /** The verdict schema; `entries` is the number of the pack's numbered entries, each of which needs one answer. */
 export function verdictSchema(entries: number): Record<string, unknown> {
   const text = { type: "string", minLength: 1 };
-  const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
+  const object = (properties: Record<string, unknown>) => ({
+    type: "object",
+    additionalProperties: false,
+    required: Object.keys(properties),
+    properties,
+  });
   const finding = object({
     kind: { enum: KINDS },
     blocking: { type: "boolean" },
@@ -62,7 +68,11 @@ export function verdictSchema(entries: number): Record<string, unknown> {
     summary: text,
     recommendation: text,
   });
-  const answer = object({ entry: { type: "integer", minimum: 1, maximum: Math.max(1, entries) }, holds: { type: "boolean" }, why: text });
+  const answer = object({
+    entry: { type: "integer", minimum: 1, maximum: Math.max(1, entries) },
+    holds: { type: "boolean" },
+    why: text,
+  });
   return object({
     findings: { type: "array", items: finding },
     entries: { type: "array", minItems: entries, maxItems: entries, items: answer },
@@ -83,7 +93,10 @@ export function parseAgent(text: string, source: string): Agent {
     throw new CliError(`${source}: needs a frontmatter with name, description and tools`);
   }
   const optional = { ...(model === undefined ? {} : { model }), ...(effort === undefined ? {} : { effort }) };
-  return { name, definition: { description, prompt: (match[2] ?? "").trim(), tools: tools.split(/\s*,\s*/), ...optional } };
+  return {
+    name,
+    definition: { description, prompt: (match[2] ?? "").trim(), tools: tools.split(/\s*,\s*/), ...optional },
+  };
 }
 
 export function claudeArgs(agent: Agent, schema: Record<string, unknown>): string[] {
@@ -101,7 +114,12 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
 }
 
 /** Asks one reviewer about the pack, whose `entries` are its numbered entries. */
-export async function askReviewer(name: AgentName, pack: { text: string; entries: readonly string[] }, cwd: string, runner: ClaudeRunner): Promise<Verdict> {
+export async function askReviewer(
+  name: AgentName,
+  pack: { text: string; entries: readonly string[] },
+  cwd: string,
+  runner: ClaudeRunner,
+): Promise<Verdict> {
   const entries = pack.entries.length;
   const result = await runner(claudeArgs(readAgent(name), verdictSchema(entries)), pack.text, cwd);
   return parseVerdict(structuredOutput(result, name), entries, name);
@@ -111,11 +129,16 @@ export async function askReviewer(name: AgentName, pack: { text: string; entries
 export function structuredOutput(result: RunResult, who: string): unknown {
   if (result.timedOut) throw new CliError(`${who} timed out`);
   const value = parseJson(result.stdout);
-  if (value === undefined) throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
+  if (value === undefined)
+    throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
   if (!isRecord(value) || value["is_error"] === true || value["structured_output"] === undefined) {
     // Only text is quoted: an object in these fields would print as [object Object].
-    const detail = isRecord(value) ? [value["result"], value["subtype"]].find((field) => typeof field === "string") : undefined;
-    throw new CliError(`${who} gave no verdict (exit ${result.code})${detail === undefined ? "" : `: ${detail.slice(0, 500)}`}`);
+    const detail = isRecord(value)
+      ? [value["result"], value["subtype"]].find((field) => typeof field === "string")
+      : undefined;
+    throw new CliError(
+      `${who} gave no verdict (exit ${result.code})${detail === undefined ? "" : `: ${detail.slice(0, 500)}`}`,
+    );
   }
   return value["structured_output"];
 }
@@ -126,14 +149,21 @@ export function structuredOutput(result: RunResult, who: string): unknown {
  */
 export function parseVerdict(value: unknown, entries: number, who: string): Verdict {
   if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
-  if (value.entries.some(({ entry }) => entry < 1 || entry > entries)) throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
-  const missing = Array.from({ length: entries }, (_, i) => i + 1).find((entry) => !value.entries.some((answer) => answer.entry === entry));
+  if (value.entries.some(({ entry }) => entry < 1 || entry > entries))
+    throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
+  const missing = Array.from({ length: entries }, (_, i) => i + 1).find(
+    (entry) => !value.entries.some((answer) => answer.entry === entry),
+  );
   if (missing !== undefined) throw new CliError(`${who} gave no answer for entry ${missing}`);
   return value;
 }
 
 function isVerdict(value: unknown): value is Verdict {
-  return isRecord(value) && Array.isArray(value["findings"]) && value["findings"].every(isFinding) && Array.isArray(value["entries"]) && value["entries"].every(isAnswer);
+  return isRecord(value) &&
+    Array.isArray(value["findings"]) &&
+    value["findings"].every(isFinding) &&
+    Array.isArray(value["entries"]) &&
+    value["entries"].every(isAnswer);
 }
 
 function isFinding(value: unknown): value is Finding {
@@ -142,5 +172,8 @@ function isFinding(value: unknown): value is Finding {
 }
 
 function isAnswer(value: unknown): value is Verdict["entries"][number] {
-  return isRecord(value) && Number.isInteger(value["entry"]) && typeof value["holds"] === "boolean" && typeof value["why"] === "string";
+  return isRecord(value) &&
+    Number.isInteger(value["entry"]) &&
+    typeof value["holds"] === "boolean" &&
+    typeof value["why"] === "string";
 }

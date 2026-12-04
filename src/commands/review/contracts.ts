@@ -26,12 +26,27 @@ const CODE = "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const RULES: Rule[] = [
   { what: "exports", files: [CODE], lines: /^(?:export\b|module\.exports\b|exports\.\w)/ },
   { what: "routes", files: [`**/{routes,api,handlers,webhooks}/**/${CODE}`, "route.{js,mjs,ts,tsx}"] },
-  { what: "routes", files: [CODE], lines: /\b(?:app|router|server|routes?)\s*\.\s*(?:get|post|put|patch|delete|all|use|route)\s*\(/ },
-  { what: "database schema or migrations", files: ["**/migrations/**", "**/drizzle/**", "*.{sql,prisma}", "schema.{ts,js}"] },
+  {
+    what: "routes",
+    files: [CODE],
+    lines: /\b(?:app|router|server|routes?)\s*\.\s*(?:get|post|put|patch|delete|all|use|route)\s*\(/,
+  },
+  {
+    what: "database schema or migrations",
+    files: ["**/migrations/**", "**/drizzle/**", "*.{sql,prisma}", "schema.{ts,js}"],
+  },
   { what: "environment variables", lines: /\bprocess\.env\b|\bimport\.meta\.env\b/ },
   { what: "environment variables", files: [".env*", "*.env"], lines: /^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/ },
-  { what: "command options", files: [CODE], lines: /\.option\(\s*["'`]-|^["']?[a-z][\w-]*["']?\s*:\s*\{\s*type:\s*["'](?:boolean|string)["']/ },
-  { what: "package interface", files: ["package.json"], lines: /"(?:exports|imports|bin|main|module|types)"\s*:|"\.\// },
+  {
+    what: "command options",
+    files: [CODE],
+    lines: /\.option\(\s*["'`]-|^["']?[a-z][\w-]*["']?\s*:\s*\{\s*type:\s*["'](?:boolean|string)["']/,
+  },
+  {
+    what: "package interface",
+    files: ["package.json"],
+    lines: /"(?:exports|imports|bin|main|module|types)"\s*:|"\.\//,
+  },
   {
     what: "configuration",
     files: ["*.{json,jsonc,yaml,yml,toml,ini}", ".npmrc", "*.config.{js,mjs,cjs,ts,mts,cts}"],
@@ -83,7 +98,8 @@ export function contractEntries(files: FileDiff[]): string[] {
 function changedLines({ added, removed }: FileDiff): string[] {
   const before = new Set(removed.map((line) => line.trim()));
   const after = new Set(added.map((line) => line.trim()));
-  const only = (lines: Set<string>, other: Set<string>, sign: string) => [...lines].filter((line) => !other.has(line)).map((line) => `${sign} ${line}`);
+  const only = (lines: Set<string>, other: Set<string>, sign: string) =>
+    [...lines].filter((line) => !other.has(line)).map((line) => `${sign} ${line}`);
   return [...only(before, after, "-"), ...only(after, before, "+")];
 }
 

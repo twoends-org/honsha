@@ -25,10 +25,17 @@ only, without writing it into your shell history; your own steps use your own gh
 const REPO = /^[A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+$/;
 
 /** The repository, after the checks that keep both credentials out of any Claude session. */
-export function checkStart(args: readonly string[], env: NodeJS.ProcessEnv, interactive: boolean): { repo: string; token: string } {
+export function checkStart(
+  args: readonly string[],
+  env: NodeJS.ProcessEnv,
+  interactive: boolean,
+): { repo: string; token: string } {
   if (args.length !== 1 || !REPO.test(args[0] ?? "")) throw usageError(USAGE);
   // Claude Code sets CLAUDECODE in the commands it runs.
-  if ((env["CLAUDECODE"] ?? "") !== "") throw new CliError("run the probe in a terminal of your own, outside Claude Code: it handles the agent's token and your login");
+  if ((env["CLAUDECODE"] ?? "") !== "")
+    throw new CliError(
+      "run the probe in a terminal of your own, outside Claude Code: it handles the agent's token and your login",
+    );
   if (!interactive) throw new CliError("the probe asks you questions: run it in an interactive terminal");
   const token = env["GH_TOKEN"]?.trim() ?? "";
   if (token === "") throw new CliError("set GH_TOKEN to the agent account's token in this terminal first");
@@ -40,7 +47,12 @@ function realIo(token: string, clone: string, ask: (question: string) => Promise
   const asPerson = personEnv(process.env);
   const forGit = gitEnv(process.env, token);
   return {
-    gh: (who, args, input) => run("gh", args, { env: who === "agent" ? asAgent : asPerson, timeoutMs: 120_000, ...(input === undefined ? {} : { input }) }),
+    gh: (who, args, input) =>
+      run("gh", args, {
+        env: who === "agent" ? asAgent : asPerson,
+        timeoutMs: 120_000,
+        ...(input === undefined ? {} : { input }),
+      }),
     git: (args) => run("git", args, { cwd: clone, env: forGit, timeoutMs: 300_000 }),
     write: (file, content) => {
       const full = path.join(clone, ...file.split("/"));
@@ -67,7 +79,10 @@ async function main(args: string[]): Promise<number> {
   try {
     return await withTempDir("honsha-probe-", async (clone) => {
       const { setup, results } = await probe(options, realIo(token, clone, (question) => lines.question(question)));
-      const checklist = formatChecklist(`\nHonsha probe of ${setup.repo} (${setup.visibility}), agent ${setup.agent}, person ${setup.person}:`, results);
+      const checklist = formatChecklist(
+        `\nHonsha probe of ${setup.repo} (${setup.visibility}), agent ${setup.agent}, person ${setup.person}:`,
+        results,
+      );
       process.stdout.write(`${checklist.text}Close this terminal: it holds the agent's token.\n`);
       return checklist.ok ? EXIT.ok : EXIT.failed;
     });

@@ -68,17 +68,24 @@ if (import.meta.main) {
   try {
     // A session keeps the plugin copy it loaded: after an update, that copy hands each command to the installed one.
     // No timeout of its own: the child is the command itself, which bounds the programs it starts, and Claude Code
-    // bounds a hook. On Windows, ending a hook at its timeout leaves this child running; `rules` and `context` are short.
+    // bounds a hook. On Windows, ending a hook at its timeout leaves this child running; `rules` and `context` are
+    // short.
     const installed = installedCli(KIT_ROOT, claudeDir());
-    const handedOver = installed === undefined ? undefined : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true });
+    const handedOver =
+      installed === undefined
+        ? undefined
+        : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true });
     if (handedOver?.error) throw handedOver.error;
-    process.exitCode = handedOver === undefined ? await main(process.argv.slice(2)) : (handedOver.status ?? EXIT.internal);
+    process.exitCode =
+      handedOver === undefined ? await main(process.argv.slice(2)) : (handedOver.status ?? EXIT.internal);
   } catch (error) {
     if (error instanceof CliError) {
       process.stderr.write(`honsha: ${error.message}\n`);
       process.exitCode = error.code;
     } else {
-      process.stderr.write(`honsha: internal error\n${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`);
+      process.stderr.write(
+        `honsha: internal error\n${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
+      );
       process.exitCode = EXIT.internal;
     }
   }

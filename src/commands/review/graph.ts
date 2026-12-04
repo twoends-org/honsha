@@ -1,8 +1,8 @@
 // The files that depend on the changed ones, from the TypeScript stack's import-graph tool (design §9).
 //
-// dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx` (standards/stacks/typescript.md, lib/pnpm.ts): it
-// supports TypeScript ">=2 <7 || >=7.1", and with 7.0 it silently drops tsconfig aliases. The whole graph is
-// read instead of being filtered with `reaches`, because the edges that hide dependents (into built output,
+// dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx` (standards/stacks/typescript.md,
+// lib/pnpm.ts): it supports TypeScript ">=2 <7 || >=7.1", and with 7.0 it silently drops tsconfig aliases. The whole
+// graph is read instead of being filtered with `reaches`, because the edges that hide dependents (into built output,
 // to removed files) belong to modules that `reaches` leaves out.
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
@@ -32,7 +32,8 @@ const TOOL = ["--package=dependency-cruiser@18.9.0", "--package=typescript@6.0.3
 const BUILT = /^((?:.*?\/)?)(?:dist|build)\//;
 const LISTED = 40;
 
-export const runDependencyCruiser: GraphRunner = (cwd, args) => pnpmDlx([...TOOL, "depcruise", ...args], { cwd, timeoutMs: 10 * 60_000 });
+export const runDependencyCruiser: GraphRunner = (cwd, args) =>
+  pnpmDlx([...TOOL, "depcruise", ...args], { cwd, timeoutMs: 10 * 60_000 });
 
 export function configText(hasTsConfig: boolean): string {
   const options = {
@@ -52,7 +53,12 @@ export function configText(hasTsConfig: boolean): string {
  * The blast radius from the import graph. `changed` are the paths the change leaves in place, `removed` the
  * paths it deletes or renames away; all POSIX, relative to `root`.
  */
-export async function graphBlast(root: string, changed: string[], removed: string[], runner: GraphRunner): Promise<GraphBlast> {
+export async function graphBlast(
+  root: string,
+  changed: string[],
+  removed: string[],
+  runner: GraphRunner,
+): Promise<GraphBlast> {
   const result = await withTempDir("honsha-graph-", async (dir) => {
     const config = path.join(dir, "dependency-cruiser.cjs");
     writeFileSync(config, configText(existsSync(path.join(root, "tsconfig.json"))), "utf8");
@@ -60,13 +66,20 @@ export async function graphBlast(root: string, changed: string[], removed: strin
   });
   const modules = parseGraph(result);
   if (typeof modules !== "string") return blastFromGraph(modules, changed, removed);
-  return { entries: [`[dependents] the import graph could not be built (${modules}): find the importers of the changed files with Grep`], notes: [] };
+  return {
+    entries: [
+      `[dependents] the import graph could not be built (${modules}): ` +
+        `find the importers of the changed files with Grep`,
+    ],
+    notes: [],
+  };
 }
 
 /** The modules of dependency-cruiser's output, or why there are none. */
 function parseGraph(result: RunResult): Module[] | string {
   if (result.timedOut) return "dependency-cruiser timed out";
-  if (result.code !== 0) return `dependency-cruiser exit ${result.code}: ${programMessage(result).split("\n").at(-1)?.slice(0, 300) ?? ""}`;
+  if (result.code !== 0)
+    return `dependency-cruiser exit ${result.code}: ${programMessage(result).split("\n").at(-1)?.slice(0, 300) ?? ""}`;
   const value = parseJson(result.stdout);
   const modules = isRecord(value) ? value["modules"] : undefined;
   return Array.isArray(modules) && modules.every(isModule) ? modules : "dependency-cruiser printed no module list";
@@ -78,7 +91,11 @@ function isModule(value: unknown): value is Module {
   return Array.isArray(dependencies) && dependencies.every((dependency: unknown) => hasFields(dependency, fields));
 }
 
-export function blastFromGraph(modules: Module[], changed: readonly string[], removed: readonly string[]): GraphBlast {
+export function blastFromGraph(
+  modules: Module[],
+  changed: readonly string[],
+  removed: readonly string[],
+): GraphBlast {
   const { importers, hidden, unresolved } = readEdges(modules, changed, removed);
   const isChanged = new Set(changed);
   const direct = new Map<string, Set<string>>();
@@ -99,14 +116,27 @@ export function blastFromGraph(modules: Module[], changed: readonly string[], re
 
   const directFiles = [...direct.keys()].toSorted();
   const indirect = queue.slice(direct.size).toSorted();
-  const entries = directFiles.slice(0, LISTED).map((file) => `[dependent] ${file} imports ${[...(direct.get(file) ?? [])].join(", ")}`);
+  const entries = directFiles.slice(0, LISTED).map(
+    (file) => `[dependent] ${file} imports ${[...(direct.get(file) ?? [])].join(", ")}`,
+  );
   if (directFiles.length > LISTED) {
-    entries.push(`[dependents] ${directFiles.length - LISTED} more files import the changed files: ${list(directFiles.slice(LISTED))}`);
+    entries.push(
+      `[dependents] ${directFiles.length - LISTED} more files import the changed files: ` +
+        `${list(directFiles.slice(LISTED))}`,
+    );
   }
-  if (indirect.length > 0) entries.push(`[dependents] ${indirect.length} files depend on the changed files through the ones above: ${list(indirect)}`);
+  if (indirect.length > 0)
+    entries.push(
+      `[dependents] ${indirect.length} files depend on the changed files through the ones above: ${list(indirect)}`,
+    );
   entries.push(...hidden);
   const notes =
-    unresolved === 0 ? [] : [`${unresolved} imports of packages or aliases could not be resolved (are dependencies installed?): dependents through them are not traced.`];
+    unresolved === 0
+      ? []
+      : [
+          `${unresolved} imports of packages or aliases could not be resolved (are dependencies installed?): ` +
+            `dependents through them are not traced.`,
+        ];
   return { entries, notes };
 }
 
@@ -125,7 +155,10 @@ function readEdges(modules: Module[], changed: readonly string[], removed: reado
         importers.set(resolved, [...(importers.get(resolved) ?? []), source]);
         const owner = BUILT.exec(resolved)?.[1];
         if (owner !== undefined && changed.some((file) => file.startsWith(owner))) {
-          hidden.add(`[dependent] ${source} imports ${module}, which resolves to built output (${resolved}): its use of the changed sources is not traced`);
+          hidden.add(
+            `[dependent] ${source} imports ${module}, which resolves to built output (${resolved}): ` +
+              `its use of the changed sources is not traced`,
+          );
         }
       } else if (!module.startsWith(".")) {
         unresolved += 1;
@@ -142,5 +175,7 @@ function stem(file: string): string {
 }
 
 function list(files: string[]): string {
-  return files.length > LISTED ? `${files.slice(0, LISTED).join(", ")} and ${files.length - LISTED} more` : files.join(", ");
+  return files.length > LISTED
+    ? `${files.slice(0, LISTED).join(", ")} and ${files.length - LISTED} more`
+    : files.join(", ");
 }

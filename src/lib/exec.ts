@@ -34,7 +34,16 @@ export const MAX_BUFFER = 256 * 1024 * 1024;
 
 export function runSync(file: string, args: readonly string[], options: RunOptions = {}): RunResult {
   const { cwd, env, input, timeoutMs: timeout, encoding = "utf8" } = options;
-  const result = spawnSync(file, args, { cwd, env, input, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell: false });
+  const result = spawnSync(file, args, {
+    cwd,
+    env,
+    input,
+    timeout,
+    encoding,
+    maxBuffer: MAX_BUFFER,
+    windowsHide: true,
+    shell: false,
+  });
   const timedOut = errnoCode(result.error) === "ETIMEDOUT";
   if (result.error !== undefined && !timedOut) throw startError(file, options, result.error);
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr, timedOut };
@@ -43,7 +52,8 @@ export function runSync(file: string, args: readonly string[], options: RunOptio
 export const run: Runner = (file, args, options = {}) => start(file, args, options, false);
 
 /** Runs a command line through the system shell. Only for command lines from trusted configuration. */
-export const runShell = (commandLine: string, options: RunOptions = {}): Promise<RunResult> => start(commandLine, [], options, true);
+export const runShell = (commandLine: string, options: RunOptions = {}): Promise<RunResult> =>
+  start(commandLine, [], options, true);
 
 /** Runs a program and returns its standard output; throws with its standard error when it fails. */
 export function runOk(file: string, args: readonly string[], options: RunOptions = {}): string {
@@ -64,7 +74,13 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
   return new Promise((resolve, reject) => {
     // stdio stays spawn's default: a pipe for each of the three. Spawn's own `timeout` kills the program, with
     // `child.kill()`, which nothing else here calls: so `killed` says it timed out.
-    const child = spawn(file, args, { cwd: options.cwd, env: options.env, timeout: options.timeoutMs, windowsHide: true, shell });
+    const child = spawn(file, args, {
+      cwd: options.cwd,
+      env: options.env,
+      timeout: options.timeoutMs,
+      windowsHide: true,
+      shell,
+    });
     let stdout = "";
     let stderr = "";
     child.stdout.setEncoding(options.encoding ?? "utf8").on("data", (chunk: string) => (stdout += chunk));
@@ -80,8 +96,10 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
 /** Node reports a missing working folder like a missing program: ENOENT. */
 function startError(file: string, options: RunOptions, error: Error): Error {
   if (errnoCode(error) !== "ENOENT") return error;
-  if (options.cwd !== undefined && !existsSync(options.cwd)) return new CliError(`the working folder is missing: ${options.cwd}`);
+  if (options.cwd !== undefined && !existsSync(options.cwd))
+    return new CliError(`the working folder is missing: ${options.cwd}`);
   return new CliError(`program not found: ${file}`);
 }
 
-const errnoCode = (error: Error | undefined): unknown => (error !== undefined && "code" in error ? error.code : undefined);
+const errnoCode = (error: Error | undefined): unknown =>
+  (error !== undefined && "code" in error ? error.code : undefined);

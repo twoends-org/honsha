@@ -39,8 +39,13 @@ export function parseAreaMap(value: unknown, source: string): AreaMap {
   const areas: Record<string, AreaDefinition> = {};
   for (const [name, definition] of Object.entries(value["areas"])) {
     if (!NAME.test(name)) problems.push(`invalid area name "${name}"`);
-    if (!hasFields(definition, { sensitive: "boolean" })) problems.push(`area "${name}" needs "sensitive": true or false`);
-    else areas[name] = { sensitive: definition.sensitive, paths: checkPaths(definition["paths"], `area "${name}"`, problems) };
+    if (!hasFields(definition, { sensitive: "boolean" }))
+      problems.push(`area "${name}" needs "sensitive": true or false`);
+    else
+      areas[name] = {
+        sensitive: definition.sensitive,
+        paths: checkPaths(definition["paths"], `area "${name}"`, problems),
+      };
   }
   const stacks: Record<string, { paths: string[] }> = {};
   for (const [name, definition] of Object.entries(value["stacks"])) {
@@ -58,7 +63,11 @@ export function parseAreaMap(value: unknown, source: string): AreaMap {
  * stack's name with the given files that belong to it, and the files in a sensitive area or on a path the project
  * marked sensitive.
  */
-export function classify(files: readonly string[], map: AreaMap, project?: ProjectConfig): { areas: Map<string, string[]>; stacks: Map<string, string[]>; sensitiveFiles: string[] } {
+export function classify(
+  files: readonly string[],
+  map: AreaMap,
+  project?: ProjectConfig,
+): { areas: Map<string, string[]>; stacks: Map<string, string[]>; sensitiveFiles: string[] } {
   const areas = new Map<string, string[]>();
   const stacks = new Map<string, string[]>();
   const sensitiveFiles: string[] = [];

@@ -21,12 +21,19 @@ export async function run(args: string[]): Promise<number> {
 }
 
 export async function kitCheck(root: string, out: (text: string) => void): Promise<number> {
-  if (!existsSync(path.join(root, ".claude-plugin", "plugin.json")) || !existsSync(path.join(root, "standards", "core.md"))) {
+  if (
+    !existsSync(path.join(root, ".claude-plugin", "plugin.json")) ||
+    !existsSync(path.join(root, "standards", "core.md"))
+  ) {
     throw new CliError(`${root} is not the kit: kit-check runs in the kit's repository`);
   }
   out(`honsha kit-check: ${root}\n`);
   const files = kitFiles(root);
-  const checks: Check[] = [...checkStandards(root, files), checkCodeLines(root, files), await guarded("hooks", () => checkHooks(root, files))];
+  const checks: Check[] = [
+    ...checkStandards(root, files),
+    checkCodeLines(root, files),
+    await guarded("hooks", () => checkHooks(root, files)),
+  ];
   for (const item of checks) out(formatCheck(item));
   return exitCode(checks);
 }

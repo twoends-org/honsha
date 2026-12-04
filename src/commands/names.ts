@@ -47,7 +47,10 @@ export async function names(cwd: string, env: NodeJS.ProcessEnv, io: GitHubIO, n
   // The event's base is the base branch's head when the event fired: the change starts where the two meet.
   const scan = scanChange(root, pr ? mergeBase(root, pr.base) : mergeBase(root), list, texts);
   if (scan.hits.length > 0) {
-    io.write(`honsha names: ${scan.hits.length} places hold a personal name (not printed here):\n  ${scan.hits.join("\n  ")}\n`);
+    io.write(
+      `honsha names: ${scan.hits.length} places hold a personal name ` +
+        `(not printed here):\n  ${scan.hits.join("\n  ")}\n`,
+    );
     return EXIT.failed;
   }
   io.write(`honsha names: no listed name in ${scan.commits} commits, the branch name${pr ? " or the PR" : ""}\n`);
@@ -61,7 +64,8 @@ function eventPullRequest(env: NodeJS.ProcessEnv): PullRequest {
   const pr = isRecord(event) ? event["pull_request"] : undefined;
   const head = isRecord(pr) && isRecord(pr["head"]) ? pr["head"] : {};
   const base = isRecord(pr) && isRecord(pr["base"]) ? pr["base"]["sha"] : undefined;
-  if (!isRecord(pr) || typeof base !== "string") throw new CliError("in CI, names runs on a pull request event (GITHUB_EVENT_PATH)");
+  if (!isRecord(pr) || typeof base !== "string")
+    throw new CliError("in CI, names runs on a pull request event (GITHUB_EVENT_PATH)");
   return { title: text(pr["title"]), body: text(pr["body"]), branch: text(head["ref"]), base };
 }
 

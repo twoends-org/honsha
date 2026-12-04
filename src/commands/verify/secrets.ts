@@ -18,7 +18,10 @@ const VERSION = "1.10.1";
 const RELEASE = `https://github.com/betterleaks/betterleaks/releases/download/v${VERSION}`;
 
 /** Per `<platform>-<arch>`: the release archive, its SHA-256, and the executable's name at the archive's root. */
-export const BETTERLEAKS: { version: string; assets: Record<string, { url: string; sha256: string; binary: string }> } = {
+export const BETTERLEAKS: {
+  version: string;
+  assets: Record<string, { url: string; sha256: string; binary: string }>
+} = {
   version: VERSION,
   assets: {
     "linux-x64": {
@@ -37,7 +40,14 @@ export const BETTERLEAKS: { version: string; assets: Record<string, { url: strin
 const IGNORE_FILES = [".betterleaksignore", ".gitleaksignore"];
 const CONFIG_VARIABLES = ["BETTERLEAKS_CONFIG", "GITLEAKS_CONFIG", "BETTERLEAKS_CONFIG_TOML", "GITLEAKS_CONFIG_TOML"];
 const FINDINGS_EXIT = 3;
-const SCAN_OPTIONS = ["--no-banner", "--no-color", "--redact", "--ignore-gitleaks-allow", `--exit-code=${FINDINGS_EXIT}`, "--report-format=json"];
+const SCAN_OPTIONS = [
+  "--no-banner",
+  "--no-color",
+  "--redact",
+  "--ignore-gitleaks-allow",
+  `--exit-code=${FINDINGS_EXIT}`,
+  "--report-format=json",
+];
 const LOG_OPTIONS = "--full-history --text --no-renames --diff-filter=uxdb --diff-merges=first-parent";
 
 /** The path of the pinned Betterleaks binary, downloaded, checked and extracted on first use. */
@@ -61,7 +71,10 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
     const archive = path.join(temp, path.basename(new URL(asset.url).pathname));
     writeFileSync(archive, bytes);
     // Windows' own tar reads zip archives; the GNU tar that Git Bash may put first on PATH does not.
-    const tar = process.platform === "win32" ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe") : "tar";
+    const tar =
+      process.platform === "win32"
+        ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
+        : "tar";
     const result = await ctx.io.run(tar, ["-xf", archive, "-C", temp, asset.binary]);
     if (result.code !== 0) throw new CliError(`cannot extract ${archive}: ${programMessage(result)}`);
     chmodSync(path.join(temp, asset.binary), 0o755);
@@ -74,7 +87,9 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
 export async function scanSecrets(ctx: Context): Promise<StepResult> {
   const shallow = runOk("git", ["rev-parse", "--is-shallow-repository"], { cwd: ctx.root }).trim() === "true";
   const problems = [
-    ...(shallow ? ["the clone is shallow: the scan needs the whole history (actions/checkout with fetch-depth: 0)"] : []),
+    ...(shallow
+      ? ["the clone is shallow: the scan needs the whole history (actions/checkout with fetch-depth: 0)"]
+      : []),
     ...IGNORE_FILES.filter((file) => existsSync(path.join(ctx.root, file))).map(
       (file) => `remove ${file}: a change must not be able to silence the secret scan`,
     ),
@@ -83,22 +98,41 @@ export async function scanSecrets(ctx: Context): Promise<StepResult> {
   const binary = await ensureBetterleaks(ctx);
   const commits = runOk("git", ["rev-list", "--count", `${ctx.base}..HEAD`], { cwd: ctx.root }).trim();
   // Windows matches variable names in any case.
-  const env = Object.fromEntries(Object.entries(process.env).filter(([name]) => !CONFIG_VARIABLES.includes(name.toUpperCase())));
+  const env = Object.fromEntries(
+    Object.entries(process.env).filter(([name]) => !CONFIG_VARIABLES.includes(name.toUpperCase())),
+  );
   return withTempDir("honsha-secrets-", async (temp) => {
     const report = path.join(temp, "report.json");
     const emptyIgnoreDir = path.join(temp, "ignore");
     mkdirSync(emptyIgnoreDir);
-    const args = ["git", ".", ...SCAN_OPTIONS, `--gitleaks-ignore-path=${emptyIgnoreDir}`, `--report-path=${report}`, `--log-opts=${LOG_OPTIONS} ${ctx.base}..HEAD`];
+    const args = [
+      "git",
+      ".",
+      ...SCAN_OPTIONS,
+      `--gitleaks-ignore-path=${emptyIgnoreDir}`,
+      `--report-path=${report}`,
+      `--log-opts=${LOG_OPTIONS} ${ctx.base}..HEAD`,
+    ];
     const result = await ctx.io.run(binary, args, { cwd: ctx.root, env, timeoutMs: 600_000 });
     if (result.code === 0) return passed("secrets", `no secrets in ${commits} commit(s)`);
-    if (result.code !== FINDINGS_EXIT) return failed("secrets", `Betterleaks failed (exit ${result.code}): the scan is incomplete`, lastLines(result, 20));
+    if (result.code !== FINDINGS_EXIT)
+      return failed(
+        "secrets",
+        `Betterleaks failed (exit ${result.code}): the scan is incomplete`,
+        lastLines(result, 20),
+      );
     // Where each finding is, never its value (the scan runs with --redact as well).
     const findings: unknown = JSON.parse(readFileSync(report, "utf8"));
     if (!Array.isArray(findings)) throw new CliError(`unexpected Betterleaks report in ${report}`);
     const places = findings.map((finding: Record<string, unknown>) => {
       const commit = typeof finding["Commit"] === "string" ? finding["Commit"].slice(0, 12) : "?";
-      return `${String(finding["File"])}:${String(finding["StartLine"])} ${String(finding["RuleID"])} (commit ${commit})`;
+      return `${String(finding["File"])}:${String(finding["StartLine"])} ` +
+        `${String(finding["RuleID"])} (commit ${commit})`;
     });
-    return failed("secrets", `${places.length} secret(s) found: revoke each one, then remove it from the history`, places);
+    return failed(
+      "secrets",
+      `${places.length} secret(s) found: revoke each one, then remove it from the history`,
+      places,
+    );
   });
 }

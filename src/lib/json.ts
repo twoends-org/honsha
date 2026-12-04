@@ -15,7 +15,11 @@ export function readJsonFile(file: string): unknown {
   } catch (error) {
     // The parser's message can quote the text, and a broken settings file may hold a token: only the place is said.
     const [, line, column] = /\(line (\d+) column (\d+)\)/.exec(errorMessage(error)) ?? [];
-    throw new CliError(`${file} is not valid JSON${line === undefined || column === undefined ? "" : ` (line ${line}, column ${column})`}`);
+    throw new CliError(
+      `${file} is not valid JSON${
+        line === undefined || column === undefined ? "" : ` (line ${line}, column ${column})`
+      }`,
+    );
   }
 }
 
@@ -47,7 +51,10 @@ export function isRecord(value: unknown): value is Record<string, unknown> {
 type Types = { string: string; number: number; boolean: boolean };
 
 /** Whether `value` is an object whose `fields` have these `typeof` types; its other fields are not checked. */
-export function hasFields<const S extends Record<string, keyof Types>>(value: unknown, fields: S): value is Record<string, unknown> & { [K in keyof S]: Types[S[K]] } {
+export function hasFields<const S extends Record<string, keyof Types>>(
+  value: unknown,
+  fields: S,
+): value is Record<string, unknown> & { [K in keyof S]: Types[S[K]] } {
   return isRecord(value) && Object.entries(fields).every(([key, type]) => typeof value[key] === type);
 }
 

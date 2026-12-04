@@ -14,17 +14,35 @@ import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT, usageError } from "../lib/errors.ts";
 import { runOk } from "../lib/exec.ts";
 import { isPublicRepo, originRepo, realIO, type GitHubIO } from "../lib/gh.ts";
-import { changedFiles, changedLineCount, currentBranch, defaultBranch, headCommit, mergeBase, repoRoot } from "../lib/git.ts";
+import {
+  changedFiles,
+  changedLineCount,
+  currentBranch,
+  defaultBranch,
+  headCommit,
+  mergeBase,
+  repoRoot,
+} from "../lib/git.ts";
 import { matchAny } from "../lib/glob.ts";
 import { hostNames, scanChange, withoutRepo } from "../lib/names.ts";
 import { hostDir } from "../lib/paths.ts";
-import { readStamp, readWorkItem, reviewDetail, stampIsCurrent, verifyDetail, type ReviewDetail } from "../lib/state.ts";
+import {
+  readStamp,
+  readWorkItem,
+  reviewDetail,
+  stampIsCurrent,
+  verifyDetail,
+  type ReviewDetail,
+} from "../lib/state.ts";
 import { composeBody, readNarrative } from "./pr/body.ts";
 import { publish, push, targetOf } from "./pr/publish.ts";
 
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
-/** The decision log that `context` gives every session, the instruction files that agents load, Claude Code's settings. */
+/**
+ * The decision log that `context` gives every session, the instruction files that agents load, Claude Code's
+ * settings.
+ */
 const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
@@ -42,12 +60,19 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
   if (!item) throw new CliError("no open work item here: run `honsha start <repo>#<n>` first");
   const branch = currentBranch(root);
   const main = defaultBranch(root);
-  if (branch === undefined || branch === main) throw new CliError(`a PR comes from the work item's branch ${item.branch}, not from ${branch ?? "a detached HEAD"}`);
+  if (branch === undefined || branch === main)
+    throw new CliError(
+      `a PR comes from the work item's branch ${item.branch}, not from ${branch ?? "a detached HEAD"}`,
+    );
   if (branch !== item.branch) throw new CliError(`the work item is on ${item.branch}, but ${branch} is checked out`);
   const status = runOk("git", ["status", "--porcelain=v1", "--untracked-files=normal"], { cwd: root });
-  if (status.trim() !== "") throw new CliError(`the working tree has uncommitted changes (a PR body file belongs outside it):\n${status.trimEnd()}`);
+  if (status.trim() !== "")
+    throw new CliError(
+      `the working tree has uncommitted changes (a PR body file belongs outside it):\n${status.trimEnd()}`,
+    );
   for (const kind of ["verify", "review"] as const) {
-    if (!stampIsCurrent(root, kind)) throw new CliError(`no passing honsha ${kind} for the committed content as it is now: run it first`);
+    if (!stampIsCurrent(root, kind))
+      throw new CliError(`no passing honsha ${kind} for the committed content as it is now: run it first`);
   }
 
   const narrative = readNarrative(bodyText);
@@ -73,9 +98,13 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     const { hits } = scanChange(root, base, names, [["branch", branch], ["PR title", item.title], ["PR body", body]]);
     if (hits.length > 0) {
       throw new CliError(
-        `${repo} is public, and ${hits.length} places hold a personal name (not printed here):\n  ${hits.join("\n  ")}\n` +
-          "Remove each one: a hit in a commit stays in the branch's history until the commits not yet pushed are rewritten; one in a pushed commit is public, so stop and tell the person (README, The names check). Then run honsha verify and honsha review again. " +
-          "A hit that is a common word, because a repository is named like one, is the person's to drop with a `!word` line in names.txt.",
+        `${repo} is public, and ${hits.length} places hold a personal name ` +
+          `(not printed here):\n  ${hits.join("\n  ")}\n` +
+          "Remove each one: a hit in a commit stays in the branch's history until the commits not yet pushed " +
+          "are rewritten; one in a pushed commit is public, so stop and tell the person (README, The names check). " +
+          "Then run honsha verify and honsha review again. " +
+          "A hit that is a common word, because a repository is named like one, " +
+          "is the person's to drop with a `!word` line in names.txt.",
       );
     }
   }
@@ -93,12 +122,19 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];
-  const touched = [...new Set(changedFiles(root, base).flatMap((file) => [file.path, file.oldPath ?? ""]).filter((file) => file !== ""))];
+  const touched = [
+    ...new Set(
+      changedFiles(root, base)
+        .flatMap((file) => [file.path, file.oldPath ?? ""])
+        .filter((file) => file !== ""),
+    ),
+  ];
   const quoted = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
   const ci = touched.filter((file) => file.startsWith(".github/"));
   if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${quoted(ci)}.`);
   const told = touched.filter((file) => matchAny(file, SESSION_INSTRUCTIONS));
-  if (told.length > 0) flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
+  if (told.length > 0)
+    flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
   const lines = changedLineCount(root, base);
   if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
   return flags;
@@ -111,7 +147,9 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
   return [
     `\`honsha verify\` and \`honsha review\` passed on ${headCommit(root).slice(0, 12)}.`,
     ...steps.map((step) => `${step.name}: ${step.ok ? "" : "FAILED, "}${step.summary}`),
-    `review: ${review.rounds} full round${review.rounds === 1 ? "" : "s"}${review.fixRound ? " and the fix round" : ""}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
+    `review: ${review.rounds} full ` +
+      `round${review.rounds === 1 ? "" : "s"}${review.fixRound ? " and the fix round" : ""}, ` +
+      `${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
   ];
 }
 
@@ -119,7 +157,10 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
 function unreviewed(root: string, review: ReviewDetail): string[] {
   const head = headCommit(root);
   if (head === review.head) return [];
-  return [`The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: ${review.fixRound ? "the fix round" : `round ${review.rounds}`} was the last.`];
+  return [
+    `The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: ` +
+      `${review.fixRound ? "the fix round" : `round ${review.rounds}`} was the last.`,
+  ];
 }
 
 function listOrNone(items: string[]): string {

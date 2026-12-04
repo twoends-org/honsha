@@ -11,11 +11,25 @@ import { installedPlugin, kitRepo, type InstalledPlugin } from "../lib/kit.ts";
 import { claudeDir, hostDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
 import { check, exitCode, formatCheck, guarded, quoted, type Check } from "./doctor/checklist.ts";
-import { checkBetterleaks, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, checkTool, TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
+import {
+  checkBetterleaks,
+  checkHostSetup,
+  checkLint,
+  checkNames,
+  checkNode,
+  checkPlugin,
+  checkSignIn,
+  checkToken,
+  checkTool,
+  TRAINING_NOTE,
+  type DoctorIo,
+} from "./doctor/checks.ts";
 import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
-export const summary = "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, the CI names list; daily, that the context arrives.";
+export const summary =
+  "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, " +
+  "the CI names list; daily, that the context arrives.";
 
 export interface DoctorOptions {
   /** Run the headless context check even when it passed less than a day ago. */
@@ -34,7 +48,10 @@ export interface DoctorOptions {
 const TOOLS = ["git", "gh", "claude"];
 
 export async function run(args: string[]): Promise<number> {
-  const { values } = parseCommandArgs({ args, options: { context: { type: "boolean" } } }, "usage: honsha doctor [--context]");
+  const { values } = parseCommandArgs(
+    { args, options: { context: { type: "boolean" } } },
+    "usage: honsha doctor [--context]",
+  );
   const options: DoctorOptions = {
     forceContext: values.context ?? false,
     hostDir: hostDir(),
@@ -44,7 +61,13 @@ export async function run(args: string[]): Promise<number> {
     platform: process.platform,
     arch: process.arch,
   };
-  const io: DoctorIo = { run: runProgram, pnpm, dlx: pnpmDlx, now: () => new Date(), out: (text) => process.stdout.write(text) };
+  const io: DoctorIo = {
+    run: runProgram,
+    pnpm,
+    dlx: pnpmDlx,
+    now: () => new Date(),
+    out: (text) => process.stdout.write(text),
+  };
   return await doctor(options, io);
 }
 
@@ -56,7 +79,8 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
   };
   io.out(`honsha doctor: ${options.platform}-${options.arch}\n`);
   add(checkNode(options.nodeVersion));
-  for (const name of TOOLS) add(await guarded(name, () => checkTool(name, io.run(name, ["--version"], { timeoutMs: 60_000 }))));
+  for (const name of TOOLS)
+    add(await guarded(name, () => checkTool(name, io.run(name, ["--version"], { timeoutMs: 60_000 }))));
   add(await guarded("pnpm", () => checkTool("pnpm", io.pnpm(["--version"], { timeoutMs: 60_000 }))));
   add(checkBetterleaks(options.platform, options.arch));
   add(await guarded("lint", () => checkLint(io, options.kitRoot)));

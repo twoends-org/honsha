@@ -17,7 +17,9 @@ import { runHook, type HookInput } from "./rules/hook.ts";
 import { locate, projectRoot } from "./rules/locate.ts";
 import { claim, markersRoot } from "./rules/markers.ts";
 
-export const summary = "PreToolUse hook: stops a session's first edit in an area or stack, and its first shell command, once with their rules.";
+export const summary =
+  "PreToolUse hook: stops a session's first edit in an area or stack, and its first shell command, " +
+  "once with their rules.";
 
 const SHELLS = new Set(["Bash", "PowerShell"]);
 
@@ -52,9 +54,15 @@ function decide(input: HookInput): object | undefined {
   const intro =
     `Honsha stopped this ${call.what} once, so that you read the rules below first. ` +
     "Check it against them, then retry it: the retry passes. They hold for the rest of this session.";
-  const sections = fresh.map((rule) => `--- ${rule.kind} ${rule.name} (standards/${rule.kind}s/${rule.name}.md)\n\n${rule.body}`);
+  const sections = fresh.map(
+    (rule) => `--- ${rule.kind} ${rule.name} (standards/${rule.kind}s/${rule.name}.md)\n\n${rule.body}`,
+  );
   return {
-    hookSpecificOutput: { hookEventName: "PreToolUse", permissionDecision: "deny", permissionDecisionReason: [intro, ...sections].join("\n\n") },
+    hookSpecificOutput: {
+      hookEventName: "PreToolUse",
+      permissionDecision: "deny",
+      permissionDecisionReason: [intro, ...sections].join("\n\n"),
+    },
   };
 }
 
@@ -65,7 +73,10 @@ function editCall(input: HookInput): Call | undefined {
   const project = located === undefined ? undefined : loadProjectConfig(located.root);
   if (located === undefined || project === undefined) return undefined;
   const { areas, stacks } = classify([located.file], loadAreaMap(), project);
-  return { what: `edit of ${located.file}`, rules: [...standards("area", areas.keys()), ...standards("stack", stacks.keys())] };
+  return {
+    what: `edit of ${located.file}`,
+    rules: [...standards("area", areas.keys()), ...standards("stack", stacks.keys())],
+  };
 }
 
 /** A shell command gets the host file of this platform, when the session works in a project. */
@@ -76,5 +87,7 @@ function shellCall(cwd: string): Call | undefined {
 }
 
 function standards(kind: Kind, names: Iterable<string>): Rule[] {
-  return [...names].filter((name) => existsSync(standardPath(kind, name))).map((name) => ({ kind, name, body: readStandard(kind, name).body }));
+  return [...names]
+    .filter((name) => existsSync(standardPath(kind, name)))
+    .map((name) => ({ kind, name, body: readStandard(kind, name).body }));
 }

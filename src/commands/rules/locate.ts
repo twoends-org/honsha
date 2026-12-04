@@ -5,7 +5,10 @@ import { runSync } from "../../lib/exec.ts";
 import { toPosix } from "../../lib/paths.ts";
 import { PROJECT_FILE } from "../../lib/project.ts";
 
-/** The root of the project holding `dir`, or undefined when `dir` is in no repository or the repository has no honsha.json. */
+/**
+ * The root of the project holding `dir`, or undefined when `dir` is in no repository or the repository has no
+ * honsha.json.
+ */
 export function projectRoot(dir: string): string | undefined {
   const result = runSync("git", ["rev-parse", "--show-toplevel"], { cwd: dir });
   if (result.code !== 0) return undefined;

@@ -27,17 +27,44 @@ export interface Issue {
 }
 
 export async function readIssue(gh: GhRunner, repo: string, number: number): Promise<Issue> {
-  const value = await ghJson(gh, ["issue", "view", String(number), "--repo", repo, "--json", "title,url,body,author,state"]);
+  const value = await ghJson(gh, [
+    "issue",
+    "view",
+    String(number),
+    "--repo",
+    repo,
+    "--json",
+    "title,url,body,author,state",
+  ]);
   const { title, url, body, author, state }: Record<string, unknown> = isRecord(value) ? value : {};
   const login = isRecord(author) ? author["login"] : undefined;
-  if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || typeof state !== "string" || typeof login !== "string") {
+  if (
+    typeof title !== "string" ||
+    typeof url !== "string" ||
+    typeof body !== "string" ||
+    typeof state !== "string" ||
+    typeof login !== "string"
+  ) {
     throw new CliError(`gh issue view ${repo}#${number}: unexpected answer`);
   }
   // The item keeps the body whole, as its intent: one longer than GitHub allowed when the kit measured it is refused.
-  if (body.length > MAX_INTENT_CHARS) throw new CliError(`${repo}#${number}: the body is longer than ${MAX_INTENT_CHARS} UTF-16 units, above GitHub's own limit for an issue: shorten it`);
+  if (body.length > MAX_INTENT_CHARS)
+    throw new CliError(
+      `${repo}#${number}: the body is longer than ${MAX_INTENT_CHARS} UTF-16 units, ` +
+        `above GitHub's own limit for an issue: shorten it`,
+    );
   // Removed where the issue enters: the item, the session's context and the review pack never hold them.
   const [shownTitle, shownBody] = [withoutInvisible(title), withoutInvisible(body)];
-  return { repo, number, title: shownTitle.text, url, body: shownBody.text, author: login, state, invisible: shownTitle.removed + shownBody.removed };
+  return {
+    repo,
+    number,
+    title: shownTitle.text,
+    url,
+    body: shownBody.text,
+    author: login,
+    state,
+    invisible: shownTitle.removed + shownBody.removed,
+  };
 }
 
 export interface Approved {

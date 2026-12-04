@@ -26,14 +26,21 @@ export async function runLint(ctx: Context, rulesets: Ruleset[], changed: string
       }
       const result = await ctx.io.dlx(lintArgs(lint, files), { cwd, timeoutMs: 600_000 });
       ok &&= result.code === 0;
-      details.push(...(result.code === 0 ? [`${stack}: ${files.length} file(s) clean`] : [`${stack}: ${lint.bin} exited ${result.code}`, ...lastLines(result, 60)]));
+      details.push(
+        ...(result.code === 0
+          ? [`${stack}: ${files.length} file(s) clean`]
+          : [`${stack}: ${lint.bin} exited ${result.code}`, ...lastLines(result, 60)]),
+      );
     }
   });
   if (details.length === 0) return passed("lint", "no rule set with lint for these stacks");
   return ok ? passed("lint", details.join("; ")) : failed("lint", "lint found problems", details);
 }
 
-/** The arguments of `pnpm dlx` (lib/pnpm.ts) for the pinned lint: packages, tool, its arguments with the config and files. */
+/**
+ * The arguments of `pnpm dlx` (lib/pnpm.ts) for the pinned lint: packages, tool, its arguments with the config and
+ * files.
+ */
 export function lintArgs(spec: LintSpec, files: string[]): string[] {
   const args = spec.args.flatMap((arg) => (arg === "{files}" ? files : [arg.replaceAll("{config}", spec.config)]));
   return [...spec.packages.map((name) => `--package=${name}`), spec.bin, ...args];

@@ -43,18 +43,26 @@ export async function gitUsesGh(run: Runner): Promise<boolean> {
  * its account id. Refused unless GitHub answers with the agent's login, which also validates `agent` (an input) before
  * it becomes a `git config` argument: a GitHub login never starts with a hyphen.
  */
-export async function gitIdentity(run: Runner, agent: string): Promise<{ want: Record<string, string>; have: Record<string, string>; differs: boolean }> {
+export async function gitIdentity(
+  run: Runner,
+  agent: string,
+): Promise<{ want: Record<string, string>; have: Record<string, string>; differs: boolean }> {
   const user = await run("gh", ["api", "user", "--jq", "[.id, .login] | @tsv"], { timeoutMs: 60_000 });
   const [id = "", login] = user.stdout.trim().split("\t");
   // A successful answer is not quoted, nor is `agent` before it is validated: either may name the person.
   const why = user.code === 0 ? "its answer is not the agent's login and id" : programMessage(user);
-  if (user.code !== 0 || login !== agent || !/^\d{1,20}$/.test(id)) throw new CliError(`gh api user gave no account id for the agent: ${why}`);
-  const want: Record<string, string> = { "user.name": agent, "user.email": `${id}+${agent}@users.noreply.github.com` };
+  if (user.code !== 0 || login !== agent || !/^\d{1,20}$/.test(id))
+    throw new CliError(`gh api user gave no account id for the agent: ${why}`);
+  const want: Record<string, string> = {
+    "user.name": agent,
+    "user.email": `${id}+${agent}@users.noreply.github.com`,
+  };
   const have: Record<string, string> = {};
   for (const key of Object.keys(want)) {
     const result = await run("git", ["config", "--global", "--get", key]);
     // Exit 1: the key is not set.
-    if (result.code !== 0 && result.code !== 1) throw new CliError(`git config --global --get ${key} failed: ${programMessage(result)}`);
+    if (result.code !== 0 && result.code !== 1)
+      throw new CliError(`git config --global --get ${key} failed: ${programMessage(result)}`);
     have[key] = result.stdout.trim();
   }
   return { want, have, differs: Object.entries(want).some(([key, value]) => have[key] !== value) };

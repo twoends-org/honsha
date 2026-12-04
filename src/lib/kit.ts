@@ -35,7 +35,13 @@ export function installedPlugin(claudeDir: string): InstalledPlugin | undefined 
   for (const [id, installs] of Object.entries(plugins)) {
     if (!id.startsWith(PLUGIN) || !Array.isArray(installs)) continue;
     const install = installs.filter(isRecord).find((entry) => entry["scope"] === "user");
-    if (hasFields(install, { version: "string", installPath: "string" })) return { id, marketplace: id.slice(PLUGIN.length), version: install.version, installPath: install.installPath };
+    if (hasFields(install, { version: "string", installPath: "string" }))
+      return {
+        id,
+        marketplace: id.slice(PLUGIN.length),
+        version: install.version,
+        installPath: install.installPath,
+      };
   }
   return undefined;
 }
@@ -56,25 +62,45 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
  */
 export function installedCli(root: string, claudeDir: string): string | undefined {
   const plugin = installedPlugin(claudeDir);
-  if (plugin === undefined || samePath(plugin.installPath, root) || !samePath(path.dirname(path.resolve(plugin.installPath)), path.dirname(root))) return undefined;
+  if (
+    plugin === undefined ||
+    samePath(plugin.installPath, root) ||
+    !samePath(path.dirname(path.resolve(plugin.installPath)), path.dirname(root))
+  )
+    return undefined;
   const cli = path.join(plugin.installPath, "src", "cli.ts");
   return existsSync(cli) ? cli : undefined;
 }
 
 export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner): Promise<Comparison> {
-  if (kit.kind === "plugin" && !COMMIT.test(kit.plugin.version)) return unknown(`${kit.plugin.id} has the version "${kit.plugin.version}", not a commit: it cannot be compared with main`);
+  if (kit.kind === "plugin" && !COMMIT.test(kit.plugin.version))
+    return unknown(
+      `${kit.plugin.id} has the version "${kit.plugin.version}", not a commit: it cannot be compared with main`,
+    );
   const url = kit.kind === "clone" ? originUrl(kit.root) : marketplaceUrl(claudeDir, kit.plugin.marketplace);
   if (url === undefined || url.startsWith("-")) {
-    return unknown("the kit's repository is unknown", [kit.kind === "clone" ? `${kit.root} has no origin remote` : `the marketplace of ${kit.plugin.id} names no git repository`]);
+    return unknown("the kit's repository is unknown", [
+      kit.kind === "clone"
+        ? `${kit.root} has no origin remote`
+        : `the marketplace of ${kit.plugin.id} names no git repository`,
+    ]);
   }
-  const remote = await run("git", ["ls-remote", url, "refs/heads/main"], { env: { ...process.env, GIT_TERMINAL_PROMPT: "0" }, timeoutMs: 60_000 });
+  const remote = await run("git", ["ls-remote", url, "refs/heads/main"], {
+    env: { ...process.env, GIT_TERMINAL_PROMPT: "0" },
+    timeoutMs: 60_000,
+  });
   const main = /^([0-9a-f]{40})\s/.exec(remote.stdout)?.[1];
   if (remote.code !== 0 || main === undefined) {
     const said = withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "";
     return unknown(`cannot read the main of ${withoutCredentials(url)}`, said === "" ? [] : [said]);
   }
   // The next `honsha` runs the updated plugin, also in a session that loaded an older copy (installedCli).
-  if (kit.kind === "plugin") return { status: main.startsWith(kit.plugin.version) ? "current" : "behind", main, update: `run \`claude plugin update ${kit.plugin.id}\`` };
+  if (kit.kind === "plugin")
+    return {
+      status: main.startsWith(kit.plugin.version) ? "current" : "behind",
+      main,
+      update: `run \`claude plugin update ${kit.plugin.id}\``,
+    };
   // A clone may be ahead of main (a kit work item), never missing it.
   const known = runSync("git", ["cat-file", "-e", `${main}^{commit}`], { cwd: kit.root }).code === 0;
   const contains = known && runSync("git", ["merge-base", "--is-ancestor", main, "HEAD"], { cwd: kit.root }).code === 0;

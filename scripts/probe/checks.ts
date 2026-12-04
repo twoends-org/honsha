@@ -49,7 +49,9 @@ export function oneLine(text: string, max = 200): string {
 export function pushOutcome(result: RunResult, branch: string): Result {
   if (result.code === 0) return fail(`the agent's push reached ${branch}`);
   const reason = result.stderr.split("\n").find((line) => /GH013|GH006/.test(line));
-  return reason === undefined ? unknown(`the push failed, but not on a rule: ${oneLine(result.stderr)}`) : pass(`refused: ${oneLine(reason)}`);
+  return reason === undefined
+    ? unknown(`the push failed, but not on a rule: ${oneLine(result.stderr)}`)
+    : pass(`refused: ${oneLine(reason)}`);
 }
 
 /** The merge endpoint answers 405 when the pull request is not mergeable; 403, 404 or 409 prove nothing. */
@@ -61,7 +63,9 @@ export function mergeOutcome(result: RunResult, ifMerged: string): Result {
 
 /** The person's latest review on the pull request, after the agent's second push. */
 export function dismissOutcome(reviews: unknown, person: string): Result {
-  const own = (Array.isArray(reviews) ? reviews : []).filter(isRecord).filter((review) => isRecord(review["user"]) && review["user"]["login"] === person);
+  const own = (Array.isArray(reviews) ? reviews : [])
+    .filter(isRecord)
+    .filter((review) => isRecord(review["user"]) && review["user"]["login"] === person);
   const state = own.at(-1)?.["state"];
   if (state === "DISMISSED") return pass("the approval was dismissed by the new push");
   if (state === "APPROVED") return fail("the approval still stands after the new push");
@@ -75,7 +79,8 @@ export function secretOutcome(jobs: Job[]): Result {
   if (!job) return unknown('the workflow run has no job "secret"');
   const read = job.steps.find((step) => step.name === "read");
   if (read?.conclusion === "failure") return fail("the branch job read the environment secret");
-  if (read?.conclusion === "success") return fail("the branch job ran inside the environment: its deployment branches are not limited");
+  if (read?.conclusion === "success")
+    return fail("the branch job ran inside the environment: its deployment branches are not limited");
   return pass(`the environment stopped the branch job before its steps (conclusion: ${String(job.conclusion)})`);
 }
 
@@ -111,6 +116,10 @@ export function formatChecklist(header: string, results: Results): { text: strin
     lines.push(`  ${MARK[result.verdict]}  ${CHECKS[id]}`, `        ${result.detail}`);
   }
   const ok = passed === ids.length;
-  lines.push(ok ? `All ${ids.length} checks passed.` : `${passed} of ${ids.length} checks passed: the boundary is not confirmed.`);
+  lines.push(
+    ok
+      ? `All ${ids.length} checks passed.`
+      : `${passed} of ${ids.length} checks passed: the boundary is not confirmed.`,
+  );
   return { text: `${lines.join("\n")}\n`, ok };
 }

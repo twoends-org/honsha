@@ -42,7 +42,8 @@ export function checkStandards(root: string, files: readonly string[]): Check[] 
       unsourced.push(`${file}: ${errorMessage(error)}`);
       continue;
     }
-    if (!standard.sources.some((source) => /^https?:\/\/\S+$/.test(source))) unsourced.push(`${file}: needs a last "## Sources" section with at least one URL`);
+    if (!standard.sources.some((source) => /^https?:\/\/\S+$/.test(source)))
+      unsourced.push(`${file}: needs a last "## Sources" section with at least one URL`);
     const limit = LIMITS.find(([pattern]) => pattern.test(file))?.[1];
     if (limit === undefined) continue;
     measured += 1;
@@ -50,8 +51,12 @@ export function checkStandards(root: string, files: readonly string[]): Check[] 
   }
   if (!files.includes("standards/core.md")) over.push("standards/core.md is missing");
   return [
-    over.length > 0 ? check("fail", "budgets", "standards over their size budget", over) : check("ok", "budgets", `${measured} standards within their size budgets`),
-    unsourced.length > 0 ? check("fail", "sources", "standards without sources", unsourced) : check("ok", "sources", "every standards file lists its sources"),
+    over.length > 0
+      ? check("fail", "budgets", "standards over their size budget", over)
+      : check("ok", "budgets", `${measured} standards within their size budgets`),
+    unsourced.length > 0
+      ? check("fail", "sources", "standards without sources", unsourced)
+      : check("ok", "sources", "every standards file lists its sources"),
   ];
 }
 
@@ -61,16 +66,21 @@ export function countCodeLines(text: string): number {
 }
 
 export function checkCodeLines(root: string, files: readonly string[]): Check {
-  const sources = files.filter((file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"));
+  const sources = files.filter(
+    (file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"),
+  );
   const total = sources.reduce((sum, file) => sum + countCodeLines(readFileSync(path.join(root, file), "utf8")), 0);
-  const summary = `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ (blank and comment lines not counted)`;
+  const summary =
+    `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ ` +
+    `(blank and comment lines not counted)`;
   return check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary);
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */
 export function checkHooks(root: string, files: readonly string[]): Check {
   const value = readJsonFileIfExists(path.join(root, "hooks", "hooks.json"));
-  if (!isRecord(value) || !isRecord(value["hooks"])) return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
+  if (!isRecord(value) || !isRecord(value["hooks"]))
+    return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
   const hooks = cliHooks(value["hooks"]);
   const problems = hooks
     .filter((hook) => !files.includes(`src/commands/${hook.command}.ts`))
@@ -95,9 +105,13 @@ function cliHooks(events: Record<string, unknown>): { event: string; matcher: un
     records(groups).flatMap((group) =>
       records(group["hooks"]).flatMap((handler) => {
         const args: unknown[] = Array.isArray(handler["args"]) ? handler["args"] : [];
-        const words = [handler["command"], ...args].flatMap((word) => (typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : []));
+        const words = [handler["command"], ...args].flatMap((word) =>
+          (typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : []),
+        );
         const at = words.findIndex((word) => word.endsWith("src/cli.ts"));
-        return handler["type"] === "command" && at !== -1 ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }] : [];
+        return handler["type"] === "command" && at !== -1
+          ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }]
+          : [];
       }),
     ),
   );

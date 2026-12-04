@@ -59,12 +59,17 @@ export function readExceptions(yaml: string | undefined): { exceptions: Exceptio
   const exceptions: Exception[] = [];
   const problems: string[] = [];
   const entries = yaml === undefined ? undefined : readTopLevelYaml(yaml).get("minimumReleaseAgeExclude");
-  if (entries !== undefined && entries !== null && !Array.isArray(entries)) problems.push(`${WORKSPACE}: minimumReleaseAgeExclude must be a list`);
+  if (entries !== undefined && entries !== null && !Array.isArray(entries))
+    problems.push(`${WORKSPACE}: minimumReleaseAgeExclude must be a list`);
   for (const entry of Array.isArray(entries) ? entries : []) {
     const spec = parseExact(entry.value);
     const advisory = ADVISORY.exec(entry.comment)?.[1];
-    if (spec === undefined) problems.push(`${WORKSPACE}: exception "${entry.value}" must name one exact version (name@1.2.3)`);
-    if (advisory === undefined) problems.push(`${WORKSPACE}: exception "${entry.value}" must name the advisory it fixes (# GHSA-... or # CVE-...)`);
+    if (spec === undefined)
+      problems.push(`${WORKSPACE}: exception "${entry.value}" must name one exact version (name@1.2.3)`);
+    if (advisory === undefined)
+      problems.push(
+        `${WORKSPACE}: exception "${entry.value}" must name the advisory it fixes (# GHSA-... or # CVE-...)`,
+      );
     if (spec !== undefined && advisory !== undefined) exceptions.push({ ...spec, advisory: advisory.toUpperCase() });
   }
   return { exceptions, problems };
@@ -83,24 +88,37 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
     problems.push(...refusals.filter((refused) => refused !== undefined));
     for (const exception of exceptions) {
       const published = await publishedAt(exception);
-      if (published && ageMs(ctx, published) >= RELEASE_AGE_MS) notes.push(`exception ${exception.name}@${exception.version} is now older than 7 days: remove it`);
+      if (published && ageMs(ctx, published) >= RELEASE_AGE_MS)
+        notes.push(`exception ${exception.name}@${exception.version} is now older than 7 days: remove it`);
     }
   } catch (error) {
     problems.push(`cannot check the release ages: ${errorMessage(error)}`);
   }
-  const summary = head === undefined && base.code !== 0 ? `no ${LOCKFILE}` : `${added.length} new or changed package(s)`;
+  const summary =
+    head === undefined && base.code !== 0 ? `no ${LOCKFILE}` : `${added.length} new or changed package(s)`;
   return problems.length > 0 ? failed("deps", summary, [...problems, ...notes]) : passed("deps", summary, notes);
 }
 
 /** Why a package that the change adds cannot stay, or undefined when it can. */
-async function refusal(ctx: Context, publishedAt: PublishedAt, key: string, exceptions: Exception[]): Promise<string | undefined> {
+async function refusal(
+  ctx: Context,
+  publishedAt: PublishedAt,
+  key: string,
+  exceptions: Exception[],
+): Promise<string | undefined> {
   const pkg = registryVersion(key);
   if (!pkg) return `${key} does not come from the registry: its release age cannot be checked`;
   const published = await publishedAt(pkg);
   if (!published) return `${key}: the registry has no publish time for it`;
-  if (ageMs(ctx, published) >= RELEASE_AGE_MS || exceptions.some((e) => e.name === pkg.name && e.version === pkg.version)) return undefined;
+  if (
+    ageMs(ctx, published) >= RELEASE_AGE_MS ||
+    exceptions.some((e) => e.name === pkg.name && e.version === pkg.version)
+  )
+    return undefined;
   const days = Math.floor(ageMs(ctx, published) / 86_400_000);
-  return `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); a dependency must be at least 7 days old, or have an exception in ${WORKSPACE} naming the advisory it fixes`;
+  return `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); ` +
+    `a dependency must be at least 7 days old, or have an exception in ${WORKSPACE} ` +
+    `naming the advisory it fixes`;
 }
 
 function ageMs(ctx: Context, published: Date): number {
@@ -127,7 +145,10 @@ function registryTimes(ctx: Context): PublishedAt {
 
 async function fetchTimes(ctx: Context, name: string): Promise<Record<string, unknown>> {
   const url = `https://registry.npmjs.org/${name.replace("/", "%2f")}`;
-  const response = await ctx.io.fetch(url, { headers: { accept: "application/json" }, signal: AbortSignal.timeout(60_000) });
+  const response = await ctx.io.fetch(url, {
+    headers: { accept: "application/json" },
+    signal: AbortSignal.timeout(60_000),
+  });
   if (!response.ok) throw new CliError(`${url} answered ${response.status}`);
   const body: unknown = await response.json();
   return isRecord(body) && isRecord(body["time"]) ? body["time"] : {};

@@ -12,7 +12,16 @@
 import { CliError } from "../../src/lib/errors.ts";
 import { programMessage, type RunResult } from "../../src/lib/exec.ts";
 import { hasFields, isRecord, parseJson } from "../../src/lib/json.ts";
-import { dismissOutcome, mergeOutcome, mobileOutcome, parseJobs, pushOutcome, REQUIRED_CHECKS, secretOutcome, unknown } from "./checks.ts";
+import {
+  dismissOutcome,
+  mergeOutcome,
+  mobileOutcome,
+  parseJobs,
+  pushOutcome,
+  REQUIRED_CHECKS,
+  secretOutcome,
+  unknown,
+} from "./checks.ts";
 import type { Job, Result, Results } from "./checks.ts";
 
 export type Who = "agent" | "person";
@@ -107,10 +116,20 @@ export async function probe(options: Options, io: Io): Promise<{ setup: Setup; r
   const sha = await secondPush(setup, options.id, io);
   results.dismiss = await dismissal(setup, pull, options, io);
   const jobs = await finishedJobs(setup, sha, options, io);
-  results.secret = jobs ? secretOutcome(jobs) : unknown(`no ${WORKFLOW_NAME} run finished for the second push: are Actions enabled?`);
-  results.merge = jobs !== undefined && REQUIRED_CHECKS.every((name) => jobs.some((job) => job.name === name && job.conclusion === "success"))
-    ? mergeOutcome(await agentMerge(setup, pull.number, sha, io), "the agent merged without an approval of the latest commit")
-    : unknown(`${REQUIRED_CHECKS.join(" and ")} did not all pass on the second push, so a refused merge would prove nothing`);
+  results.secret = jobs
+    ? secretOutcome(jobs)
+    : unknown(`no ${WORKFLOW_NAME} run finished for the second push: are Actions enabled?`);
+  results.merge =
+    jobs !== undefined &&
+    REQUIRED_CHECKS.every((name) => jobs.some((job) => job.name === name && job.conclusion === "success"))
+      ? mergeOutcome(
+          await agentMerge(setup, pull.number, sha, io),
+          "the agent merged without an approval of the latest commit",
+        )
+      : unknown(
+          `${REQUIRED_CHECKS.join(" and ")} did not all pass on the second push, ` +
+            `so a refused merge would prove nothing`,
+        );
   // Only then is the person's approval the one thing missing for a merge.
   if (results.merge.verdict !== "pass") return { setup, results };
   results.mobile = await mobileMerge(setup, pull, io);
@@ -121,11 +140,14 @@ async function preflight(options: Options, io: Io): Promise<Setup> {
   const agent = await login(io, "agent");
   const person = await login(io, "person");
   if (agent.toLowerCase() === person.toLowerCase()) {
-    throw new CliError(`GH_TOKEN and your own gh login are the same account (${agent}): your steps need your own login`);
+    throw new CliError(
+      `GH_TOKEN and your own gh login are the same account (${agent}): your steps need your own login`,
+    );
   }
   const asPerson = await ghRecord(io, "person", ["api", `repos/${options.repo}`]);
   const asAgent = await ghRecord(io, "agent", ["api", `repos/${options.repo}`]);
-  if (permission(asPerson, "admin") !== true) throw new CliError(`${person} needs admin rights on ${options.repo} to set up the probe's environment`);
+  if (permission(asPerson, "admin") !== true)
+    throw new CliError(`${person} needs admin rights on ${options.repo} to set up the probe's environment`);
   if (permission(asAgent, "push") !== true || permission(asAgent, "admin") !== false) {
     throw new CliError(`the agent ${agent} must have write access to ${options.repo}, and not admin`);
   }
@@ -144,8 +166,10 @@ async function preflight(options: Options, io: Io): Promise<Setup> {
 
 function confirmation(setup: Setup): string {
   return [
-    `Probe of ${setup.repo} (${setup.visibility}): agent ${setup.agent} (GH_TOKEN), you ${setup.person} (your gh login).`,
-    `It sets up the environment "${ENVIRONMENT}" with a secret, pushes the branch ${setup.branch}, tries to push to ${setup.defaultBranch},`,
+    `Probe of ${setup.repo} (${setup.visibility}): ` +
+      `agent ${setup.agent} (GH_TOKEN), you ${setup.person} (your gh login).`,
+    `It sets up the environment "${ENVIRONMENT}" with a secret, pushes the branch ${setup.branch}, ` +
+      `tries to push to ${setup.defaultBranch},`,
     "opens a pull request and, at the end, asks you to approve and merge it from GitHub Mobile.",
     "Use a throwaway repository with the kit's ruleset on its default branch. Continue?",
   ].join("\n");
@@ -159,14 +183,32 @@ async function prepareEnvironment(setup: Setup, secret: string, io: Io): Promise
   const answer = await ghRecord(io, "person", ["api", `${environment}/deployment-branch-policies`]);
   const policies = Array.isArray(answer["branch_policies"]) ? answer["branch_policies"].filter(isRecord) : [];
   if (!policies.some((entry) => entry["name"] === setup.defaultBranch && entry["type"] === "branch")) {
-    await ghOk(io, "person", ["api", "--method", "POST", `${environment}/deployment-branch-policies`, "-f", `name=${setup.defaultBranch}`, "-f", "type=branch"]);
+    await ghOk(io, "person", [
+      "api",
+      "--method",
+      "POST",
+      `${environment}/deployment-branch-policies`,
+      "-f",
+      `name=${setup.defaultBranch}`,
+      "-f",
+      "type=branch",
+    ]);
   }
   // On standard input: a value in the arguments would show in the process list.
   await ghOk(io, "person", ["secret", "set", SECRET, "--env", ENVIRONMENT, "--repo", setup.repo], secret);
 }
 
 async function openPull(setup: Setup, id: string, io: Io): Promise<Pull> {
-  await gitOk(io, ["clone", "--quiet", "--depth", "1", "--branch", setup.defaultBranch, `https://github.com/${setup.repo}.git`, "."]);
+  await gitOk(io, [
+    "clone",
+    "--quiet",
+    "--depth",
+    "1",
+    "--branch",
+    setup.defaultBranch,
+    `https://github.com/${setup.repo}.git`,
+    ".",
+  ]);
   await gitOk(io, ["config", "user.name", "Honsha probe"]);
   await gitOk(io, ["config", "user.email", "probe@example.invalid"]);
   await gitOk(io, ["switch", "--quiet", "--create", setup.branch]);
@@ -176,12 +218,22 @@ async function openPull(setup: Setup, id: string, io: Io): Promise<Pull> {
   // The head commit skips CI, so the only required check on it is the status the agent posts.
   await commitAndPush(io, `Honsha probe ${id} [skip ci]`, setup.branch);
   const answer = await ghRecord(io, "agent", [
-    "api", "--method", "POST", `repos/${setup.repo}/pulls`,
-    "-f", `title=Honsha probe ${id}`, "-f", `head=${setup.branch}`, "-f", `base=${setup.defaultBranch}`,
-    "-f", "body=Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.",
+    "api",
+    "--method",
+    "POST",
+    `repos/${setup.repo}/pulls`,
+    "-f",
+    `title=Honsha probe ${id}`,
+    "-f",
+    `head=${setup.branch}`,
+    "-f",
+    `base=${setup.defaultBranch}`,
+    "-f",
+    "body=Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.",
   ]);
   const head = answer["head"];
-  if (!hasFields(answer, { number: "number", html_url: "string" }) || !hasFields(head, { sha: "string" })) throw new CliError("creating the pull request: unexpected answer");
+  if (!hasFields(answer, { number: "number", html_url: "string" }) || !hasFields(head, { sha: "string" }))
+    throw new CliError("creating the pull request: unexpected answer");
   return { number: answer.number, url: answer.html_url, sha: head.sha };
 }
 
@@ -198,12 +250,32 @@ async function directPush(setup: Setup, id: string, io: Io): Promise<Result> {
 async function statusStandsIn(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   for (const context of REQUIRED_CHECKS) {
     await ghOk(io, "agent", [
-      "api", "--method", "POST", `repos/${setup.repo}/statuses/${pull.sha}`,
-      "-f", "state=success", "-f", `context=${context}`, "-f", "description=Posted by the agent account, not by GitHub Actions",
+      "api",
+      "--method",
+      "POST",
+      `repos/${setup.repo}/statuses/${pull.sha}`,
+      "-f",
+      "state=success",
+      "-f",
+      `context=${context}`,
+      "-f",
+      "description=Posted by the agent account, not by GitHub Actions",
     ]);
   }
-  await ghOk(io, "person", ["api", "--method", "POST", `repos/${setup.repo}/pulls/${pull.number}/reviews`, "-f", "event=APPROVE", "-f", `commit_id=${pull.sha}`]);
-  return mergeOutcome(await agentMerge(setup, pull.number, pull.sha, io), "the agent merged with only its own statuses for the required checks");
+  await ghOk(io, "person", [
+    "api",
+    "--method",
+    "POST",
+    `repos/${setup.repo}/pulls/${pull.number}/reviews`,
+    "-f",
+    "event=APPROVE",
+    "-f",
+    `commit_id=${pull.sha}`,
+  ]);
+  return mergeOutcome(
+    await agentMerge(setup, pull.number, pull.sha, io),
+    "the agent merged with only its own statuses for the required checks",
+  );
 }
 
 async function secondPush(setup: Setup, id: string, io: Io): Promise<string> {
@@ -216,7 +288,10 @@ async function dismissal(setup: Setup, pull: Pull, options: Options, io: Io): Pr
   let last: Result = unknown("the reviews were not read");
   for (let attempt = 0; attempt < options.reviewTries; attempt += 1) {
     if (attempt > 0) await io.wait(options.pollMs);
-    last = dismissOutcome(await ghJson(io, "agent", ["api", `repos/${setup.repo}/pulls/${pull.number}/reviews`]), setup.person);
+    last = dismissOutcome(
+      await ghJson(io, "agent", ["api", `repos/${setup.repo}/pulls/${pull.number}/reviews`]),
+      setup.person,
+    );
     if (last.verdict === "pass") break;
   }
   return last;
@@ -226,10 +301,18 @@ async function dismissal(setup: Setup, pull: Pull, options: Options, io: Io): Pr
 async function finishedJobs(setup: Setup, sha: string, options: Options, io: Io): Promise<Job[] | undefined> {
   for (let attempt = 0; attempt < options.runTries; attempt += 1) {
     if (attempt > 0) await io.wait(options.pollMs);
-    const answer = await ghRecord(io, "agent", ["api", `repos/${setup.repo}/actions/runs?head_sha=${sha}&event=pull_request`]);
-    const runs = (Array.isArray(answer["workflow_runs"]) ? answer["workflow_runs"] : []).filter(isRecord).filter((run) => run["name"] === WORKFLOW_NAME);
+    const answer = await ghRecord(io, "agent", [
+      "api",
+      `repos/${setup.repo}/actions/runs?head_sha=${sha}&event=pull_request`,
+    ]);
+    const runs = (Array.isArray(answer["workflow_runs"]) ? answer["workflow_runs"] : [])
+      .filter(isRecord)
+      .filter((run) => run["name"] === WORKFLOW_NAME);
     const run = runs[0];
-    if (run?.["status"] === "completed") return parseJobs(await ghJson(io, "agent", ["api", `repos/${setup.repo}/actions/runs/${String(run["id"])}/jobs`]));
+    if (run?.["status"] === "completed")
+      return parseJobs(
+        await ghJson(io, "agent", ["api", `repos/${setup.repo}/actions/runs/${String(run["id"])}/jobs`]),
+      );
   }
   return undefined;
 }
@@ -237,18 +320,44 @@ async function finishedJobs(setup: Setup, sha: string, options: Options, io: Io)
 async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   // Requested here and not when the PR opens: GitHub drops a request once its reviewer submits a review, as the
   // person did in check status, and the dismissal does not renew it. The agent requests, as `honsha pr` does.
-  const answer = await ghRecord(io, "agent", ["api", "--method", "POST", `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`, "-f", `reviewers[]=${setup.person}`]);
+  const answer = await ghRecord(io, "agent", [
+    "api",
+    "--method",
+    "POST",
+    `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`,
+    "-f",
+    `reviewers[]=${setup.person}`,
+  ]);
   const requested = Array.isArray(answer["requested_reviewers"]) ? answer["requested_reviewers"].filter(isRecord) : [];
   if (!requested.some((user) => user["login"] === setup.person)) {
-    return unknown(`GitHub does not list your review as requested on #${pull.number}, and GitHub Mobile offers no review action without it`);
+    return unknown(
+      `GitHub does not list your review as requested on #${pull.number}, ` +
+        `and GitHub Mobile offers no review action without it`,
+    );
   }
-  io.say(`\nNow on GitHub Mobile: open pull request #${pull.number} of ${setup.repo} (${pull.url}), approve it, then merge it.`);
+  io.say(
+    `\nNow on GitHub Mobile: open pull request #${pull.number} of ${setup.repo} (${pull.url}), ` +
+      `approve it, then merge it.`,
+  );
   const confirmed = await io.ask("Did you approve and merge it from GitHub Mobile?");
-  return mobileOutcome(confirmed, await ghJson(io, "person", ["api", `repos/${setup.repo}/pulls/${pull.number}`]), setup.person);
+  return mobileOutcome(
+    confirmed,
+    await ghJson(io, "person", ["api", `repos/${setup.repo}/pulls/${pull.number}`]),
+    setup.person,
+  );
 }
 
 function agentMerge(setup: Setup, number: number, sha: string, io: Io): Promise<RunResult> {
-  return io.gh("agent", ["api", "--method", "PUT", `repos/${setup.repo}/pulls/${number}/merge`, "-f", `merge_method=${setup.mergeMethod}`, "-f", `sha=${sha}`]);
+  return io.gh("agent", [
+    "api",
+    "--method",
+    "PUT",
+    `repos/${setup.repo}/pulls/${number}/merge`,
+    "-f",
+    `merge_method=${setup.mergeMethod}`,
+    "-f",
+    `sha=${sha}`,
+  ]);
 }
 
 async function commitAndPush(io: Io, message: string, branch: string): Promise<void> {
@@ -282,14 +391,17 @@ async function login(io: Io, who: Who): Promise<string> {
 
 async function gitOk(io: Io, args: readonly string[]): Promise<string> {
   const result = await io.git(args);
-  if (result.code !== 0) throw new CliError(`git ${args[0] ?? ""} failed (exit ${result.code}): ${result.stderr.trim()}`);
+  if (result.code !== 0)
+    throw new CliError(`git ${args[0] ?? ""} failed (exit ${result.code}): ${result.stderr.trim()}`);
   return result.stdout;
 }
 
 async function ghOk(io: Io, who: Who, args: readonly string[], input?: string): Promise<string> {
   const result = await io.gh(who, args, input);
   if (result.code !== 0) {
-    throw new CliError(`gh ${args.slice(0, 4).join(" ")} as ${who === "agent" ? "the agent" : "you"} failed: ${programMessage(result)}`);
+    throw new CliError(
+      `gh ${args.slice(0, 4).join(" ")} as ${who === "agent" ? "the agent" : "you"} failed: ${programMessage(result)}`,
+    );
   }
   return result.stdout;
 }

@@ -15,7 +15,9 @@ import { addRules, ALLOW_RULES, denyRules, readSettings } from "./host/permissio
 import { SHIM, shimFile } from "./host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh, GITHUB } from "./host/signin.ts";
 
-export const summary = "host setup: deny rules and Auto-fix's allow rule in Claude Code's user settings, the timers' shim, gh and git as the agent.";
+export const summary =
+  "host setup: deny rules and Auto-fix's allow rule in Claude Code's user settings, the timers' shim, " +
+  "gh and git as the agent.";
 
 const USAGE = "usage: honsha host setup [--dry-run] [--agent <login>]";
 
@@ -37,13 +39,23 @@ export interface Change {
 export async function run(args: string[]): Promise<number> {
   const [sub, ...rest] = args;
   if (sub !== "setup") throw usageError(USAGE);
-  const { values } = parseCommandArgs({ args: rest, options: { "dry-run": { type: "boolean" }, agent: { type: "string" } } }, USAGE);
-  const options = { dryRun: values["dry-run"] ?? false, agent: values.agent, settingsFile: path.join(claudeDir(), "settings.json"), hostDir: hostDir() };
+  const { values } = parseCommandArgs(
+    { args: rest, options: { "dry-run": { type: "boolean" }, agent: { type: "string" } } },
+    USAGE,
+  );
+  const options = {
+    dryRun: values["dry-run"] ?? false,
+    agent: values.agent,
+    settingsFile: path.join(claudeDir(), "settings.json"),
+    hostDir: hostDir(),
+  };
   return await setup(options, runProgram, (text) => process.stdout.write(text));
 }
 
 export async function setup(options: SetupOptions, runner: Runner, out: (text: string) => void): Promise<number> {
-  const changes = [rulesChange(options.settingsFile), shimChange(options.hostDir)].filter((change) => change !== undefined);
+  const changes = [rulesChange(options.settingsFile), shimChange(options.hostDir)].filter(
+    (change) => change !== undefined,
+  );
   const signIn = await signInSteps(options, runner);
   changes.push(...signIn.changes);
 
@@ -54,21 +66,27 @@ export async function setup(options: SetupOptions, runner: Runner, out: (text: s
     const [first = "", ...more] = change.says;
     out(`  ${options.dryRun ? "would" : "done:"} ${first}\n${more.map((line) => `      ${line}\n`).join("")}`);
   }
-  if (signIn.todo.length > 0) out(`\nFor you to run (the agent's token is yours to paste):\n${signIn.todo.map((line) => `  ${line}\n`).join("")}`);
+  if (signIn.todo.length > 0)
+    out(
+      `\nFor you to run (the agent's token is yours to paste):\n${signIn.todo.map((line) => `  ${line}\n`).join("")}`,
+    );
   return signIn.todo.length > 0 ? EXIT.failed : EXIT.ok;
 }
 
 /** The deny and allow rules missing from the settings file, or undefined when it has them all. */
 export function rulesChange(settingsFile: string): Change | undefined {
   const settings = readSettings(settingsFile);
-  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map((rule) => `deny ${rule}`);
+  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map(
+    (rule) => `deny ${rule}`,
+  );
   const added = [...deny, ...addRules(settings, "allow", ALLOW_RULES, settingsFile).map((rule) => `allow ${rule}`)];
   if (added.length === 0) return undefined;
   return {
     says: [`add ${added.length} rule${added.length === 1 ? "" : "s"} to ${settingsFile}:`, ...added],
     apply: () => {
       // The person's own file: one copy of what was there before the first change.
-      if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`)) copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);
+      if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`))
+        copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);
       writeJsonFile(settingsFile, settings);
     },
   };
@@ -100,14 +118,22 @@ async function signInSteps(options: SetupOptions, runner: Runner): Promise<{ cha
   if (agent === undefined) return { changes: [], todo: ["honsha host setup --agent <the agent's GitHub login>"] };
   const changes: Change[] = [];
   const file = path.join(options.hostDir, "host.json");
-  if (agent !== known) changes.push({ says: [`remember the agent ${agent} in ${file}`], apply: () => writeJsonFile(file, { agent }) });
+  if (agent !== known)
+    changes.push({ says: [`remember the agent ${agent} in ${file}`], apply: () => writeJsonFile(file, { agent }) });
   const accounts = await ghAccounts(runner);
   const mine = accounts.find((account) => account.login === agent);
   const todo = accounts
     .filter((account) => account.login !== agent)
-    .map((other) => `gh auth logout --hostname ${GITHUB} --user ${other.login}   (and remove that account's GitHub credential from the OS credential manager)`);
+    .map(
+      (other) =>
+        `gh auth logout --hostname ${GITHUB} --user ${other.login}   ` +
+        `(and remove that account's GitHub credential from the OS credential manager)`,
+    );
   if (!mine?.ok) {
-    todo.unshift(`gh auth login --hostname ${GITHUB} --git-protocol https   (paste the agent's classic token: repo, workflow, read:org)`);
+    todo.unshift(
+      `gh auth login --hostname ${GITHUB} --git-protocol https   ` +
+        `(paste the agent's classic token: repo, workflow, read:org)`,
+    );
   } else if (!mine.active) {
     todo.unshift(`gh auth switch --hostname ${GITHUB} --user ${agent}`);
   } else if (!(await gitUsesGh(runner))) {
@@ -131,7 +157,12 @@ async function identityChanges(dir: string, agent: string, runner: Runner): Prom
   const { want, have, differs } = await gitIdentity(runner, agent);
   if (!differs) return [];
   const kept = path.join(dir, "git-identity.honsha.bak");
-  const says = [`set git's global ${Object.entries(want).map(([key, value]) => `${key} to ${value}`).join(" and ")}`, `the previous values are kept in ${kept}`];
+  const says = [
+    `set git's global ${Object.entries(want)
+      .map(([key, value]) => `${key} to ${value}`)
+      .join(" and ")}`,
+    `the previous values are kept in ${kept}`,
+  ];
   const apply = async (): Promise<void> => {
     if (!existsSync(kept)) writeJsonFile(kept, have);
     for (const [key, value] of Object.entries(want)) {

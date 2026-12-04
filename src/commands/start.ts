@@ -14,11 +14,16 @@ import { choosePlace, itemBranch, type Place } from "./start/place.ts";
 
 export const summary = "Opens a work item from an issue the person approved, on its own branch and worktree.";
 
-const USAGE = "usage: honsha start <owner/repo>#<n> [--asked]\n  --asked  only when the person asked for this item in this session or through the hub";
+const USAGE =
+  "usage: honsha start <owner/repo>#<n> [--asked]\n  --asked  only when the person asked for this item in " +
+  "this session or through the hub";
 const TARGET = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*)$/;
 
 export async function run(args: string[]): Promise<number> {
-  const parsed = parseCommandArgs({ args, options: { asked: { type: "boolean", default: false } }, allowPositionals: true }, USAGE);
+  const parsed = parseCommandArgs(
+    { args, options: { asked: { type: "boolean", default: false } }, allowPositionals: true },
+    USAGE,
+  );
   const [target, ...more] = parsed.positionals;
   if (target === undefined || more.length > 0) throw usageError(`one issue expected\n${USAGE}`);
   return start(process.cwd(), target, { asked: parsed.values.asked }, realIO);
@@ -35,16 +40,22 @@ export async function start(cwd: string, target: string, options: { asked: boole
   }
 
   const issue = await readIssue(io.gh, repo, number);
-  if (issue.state !== "OPEN") throw new CliError(`${target} is ${issue.state.toLowerCase()}: work starts only on an open issue`);
-  const approved: Approved | undefined = options.asked ? { approval: "asked", basis: "the person's request in a session (--asked)" } : await findApproval(io.gh, issue);
+  if (issue.state !== "OPEN")
+    throw new CliError(`${target} is ${issue.state.toLowerCase()}: work starts only on an open issue`);
+  const approved: Approved | undefined = options.asked
+    ? { approval: "asked", basis: "the person's request in a session (--asked)" }
+    : await findApproval(io.gh, issue);
   if (approved === undefined) {
     throw new CliError(
-      `${target} is not approved for work: ${issue.author} wrote it, and no account with admin rights on ${repo} other than gh's own wrote it or gave it a 👍.\n` +
+      `${target} is not approved for work: ${issue.author} wrote it, and no account with admin rights on ${repo} ` +
+        `other than gh's own wrote it or gave it a 👍.\n` +
         "Work starts on an issue the person wrote or gave a 👍, or on the person's own request: ask them.",
     );
   }
 
-  const place: Place = open ? { dir: root, branch: open.branch, made: "nothing" } : choosePlace(root, number, issue.title);
+  const place: Place = open
+    ? { dir: root, branch: open.branch, made: "nothing" }
+    : choosePlace(root, number, issue.title);
   const item: WorkItem = {
     repo,
     number,
@@ -83,14 +94,29 @@ export function fullSizeItem(repo: string): WorkItem {
   const number = 999_999;
   const title = "t".repeat(256);
   const url = `https://github.com/${repo}/issues/${number}`;
-  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "```".padEnd(BUDGET.intentChars, "i"), branch: itemBranch(number, title), startedAt: "" };
+  return {
+    repo,
+    number,
+    title,
+    url,
+    author: "a".repeat(39),
+    approval: "asked",
+    intent: "```".padEnd(BUDGET.intentChars, "i"),
+    branch: itemBranch(number, title),
+    startedAt: "",
+  };
 }
 
 /** `invisible`: the characters readIssue removed, said so that it is never silent. */
 function report(item: WorkItem, basis: string, place: Place, invisible: number): string {
-  const removed = invisible === 0 ? "" : `\nThe issue held ${invisible} invisible characters (zero-width, bidi, tag or the like), removed from the item: a person does not see them, and they can hide instructions.`;
+  const removed =
+    invisible === 0
+      ? ""
+      : `\nThe issue held ${invisible} invisible characters (zero-width, bidi, tag or the like), ` +
+        `removed from the item: a person does not see them, and they can hide instructions.`;
   const head = `honsha start: ${item.repo}#${item.number} "${item.title}". Approval: ${basis}.${removed}`;
-  if (place.made === "worktree") return `${head}\nNew branch ${item.branch} in a new worktree. Work only there: cd "${place.dir}"`;
+  if (place.made === "worktree")
+    return `${head}\nNew branch ${item.branch} in a new worktree. Work only there: cd "${place.dir}"`;
   if (place.made === "branch") return `${head}\nNew branch ${item.branch}, in this worktree.`;
   return `${head}\nWorking here, on branch ${item.branch}.`;
 }

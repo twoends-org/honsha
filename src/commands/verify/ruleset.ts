@@ -43,13 +43,23 @@ export function loadRuleset(kitRoot: string, stack: string): Ruleset | undefined
   if ((lint === undefined || isLintSpec(lint)) && Array.isArray(required) && required.every(isRequirement)) {
     return { stack, lint: lint && { ...lint, config: path.join(path.dirname(file), lint.config) }, required };
   }
-  throw new CliError(`${file} is not a valid rule set: see the format in src/commands/verify/ruleset.ts`, EXIT.internal);
+  throw new CliError(
+    `${file} is not a valid rule set: see the format in src/commands/verify/ruleset.ts`,
+    EXIT.internal,
+  );
 }
 
 function isLintSpec(value: unknown): value is LintSpec {
-  if (!hasFields(value, { bin: "string", config: "string" }) || !isStringArray(value["packages"]) || !isStringArray(value["args"])) return false;
+  if (
+    !hasFields(value, { bin: "string", config: "string" }) ||
+    !isStringArray(value["packages"]) ||
+    !isStringArray(value["args"])
+  )
+    return false;
   // Exact versions only: lint must give the same answer on every host and in CI.
-  return value["packages"].length > 0 && value["packages"].every((spec) => parseExact(spec) !== undefined) && /^[\w.-]+$/.test(value.config);
+  return value["packages"].length > 0 &&
+    value["packages"].every((spec) => parseExact(spec) !== undefined) &&
+    /^[\w.-]+$/.test(value.config);
 }
 
 function isRequirement(value: unknown): value is Requirement {
@@ -65,7 +75,10 @@ export function checkConfigs(root: string, rulesets: Ruleset[]): StepResult {
   const required = rulesets.flatMap((ruleset) => ruleset.required);
   const problems = required.flatMap((requirement) => problem(root, requirement) ?? []);
   if (problems.length > 0) return failed("configs", `${problems.length} required setting(s) missing`, problems);
-  return passed("configs", required.length === 0 ? "no required settings" : `${required.length} required settings present`);
+  return passed(
+    "configs",
+    required.length === 0 ? "no required settings" : `${required.length} required settings present`,
+  );
 }
 
 function problem(root: string, requirement: Requirement): string | undefined {
@@ -81,7 +94,11 @@ function problem(root: string, requirement: Requirement): string | undefined {
     return `${file} cannot be read or parsed`;
   }
   for (const key of dotPath.split(".")) actual = isRecord(actual) ? actual[key] : undefined;
-  const ok = "equals" in requirement ? isDeepStrictEqual(actual, requirement.equals) : typeof actual === "number" && actual >= requirement.atLeast;
+  const ok =
+    "equals" in requirement
+      ? isDeepStrictEqual(actual, requirement.equals)
+      : typeof actual === "number" && actual >= requirement.atLeast;
   if (ok) return undefined;
-  return `${file}: ${dotPath} must be ${want} (${actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`})`;
+  return `${file}: ${dotPath} must be ${want} ` +
+    `(${actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`})`;
 }

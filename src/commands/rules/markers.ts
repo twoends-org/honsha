@@ -23,7 +23,8 @@ export function markersRoot(cwd: string): string {
 
 /** Records that `key` reached this session (or subagent); false when it already had. */
 export function claim(root: string, sessionId: string, agentId: string | undefined, key: string): boolean {
-  const dir = agentId === undefined ? sessionDir(root, sessionId) : path.join(sessionDir(root, sessionId), checkId(agentId));
+  const dir =
+    agentId === undefined ? sessionDir(root, sessionId) : path.join(sessionDir(root, sessionId), checkId(agentId));
   mkdirSync(dir, { recursive: true });
   try {
     writeFileSync(path.join(dir, key), "", { flag: "wx" });
@@ -34,7 +35,10 @@ export function claim(root: string, sessionId: string, agentId: string | undefin
   }
 }
 
-/** Forgets what this session received, so that each area's next edit, and the next shell command, get their rules again. */
+/**
+ * Forgets what this session received, so that each area's next edit, and the next shell command, get their rules
+ * again.
+ */
 export function clearSession(root: string, sessionId: string): void {
   rmSync(sessionDir(root, sessionId), { recursive: true, force: true });
 }

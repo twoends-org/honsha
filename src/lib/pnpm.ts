@@ -22,7 +22,10 @@ const DLX_SETTINGS = [
   "--config.trustPolicy=no-downgrade",
 ];
 
-export function pnpmInvocation(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): Invocation {
+export function pnpmInvocation(
+  env: NodeJS.ProcessEnv = process.env,
+  platform: NodeJS.Platform = process.platform,
+): Invocation {
   if (platform !== "win32") return { file: "pnpm", prefix: [] };
   const execPath = env["npm_execpath"];
   if (execPath !== undefined && /pnpm\.[cm]?js$/.test(execPath) && existsSync(execPath)) {

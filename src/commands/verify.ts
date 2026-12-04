@@ -2,8 +2,9 @@
 //
 // In order: the kit is not behind its main (host only; a stale kit makes every other answer wrong, so it stops
 // here); the settings the kit's rule sets require; the dependency diff; the secret scan of the change's commits;
-// the decision log, a regular file within the context budget; then, only when the dependency check passed, the install (CI only), lint on
-// the changed files and the project's own verify commands. A pass with a clean working tree is stamped.
+// the decision log, a regular file within the context budget; then, only when the dependency check passed, the
+// install (CI only), lint on the changed files and the project's own verify commands. A pass with a clean working
+// tree is stamped.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../lib/budgets.ts";
@@ -28,7 +29,9 @@ import { failed, lastLines, passed, skipped, type Context, type Io, type StepRes
 
 export const summary = "Runs the project's checks, the same on the host and in CI (--ci); stamps a clean pass.";
 
-const LINKED_DECISIONS = "docs/decisions.md must be a regular file in the repository: a link could bring any file of the host into every session's context";
+const LINKED_DECISIONS =
+  "docs/decisions.md must be a regular file in the repository: " +
+  "a link could bring any file of the host into every session's context";
 
 export interface VerifyOptions {
   cwd: string;
@@ -41,8 +44,19 @@ export interface VerifyOptions {
 }
 
 export async function run(args: string[]): Promise<number> {
-  const { values } = parseCommandArgs({ args, options: { ci: { type: "boolean" }, base: { type: "string" } } }, "usage: honsha verify [--ci] [--base <ref>]");
-  const io: Io = { run: runProgram, pnpm, dlx: pnpmDlx, shell: runShell, fetch, now: () => new Date(), out: (text) => process.stdout.write(text) };
+  const { values } = parseCommandArgs(
+    { args, options: { ci: { type: "boolean" }, base: { type: "string" } } },
+    "usage: honsha verify [--ci] [--base <ref>]",
+  );
+  const io: Io = {
+    run: runProgram,
+    pnpm,
+    dlx: pnpmDlx,
+    shell: runShell,
+    fetch,
+    now: () => new Date(),
+    out: (text) => process.stdout.write(text),
+  };
   return await verify({ cwd: process.cwd(), ci: values.ci ?? false, base: values.base }, io);
 }
 
@@ -103,10 +117,17 @@ function makeContext(options: VerifyOptions, io: Io): Context {
   };
 }
 
-/** In CI nothing is installed yet. It happens after the dependency check, so a package it refuses never reaches the runner. */
+/**
+ * In CI nothing is installed yet. It happens after the dependency check, so a package it refuses never reaches the
+ * runner.
+ */
 async function installDependencies(ctx: Context): Promise<StepResult> {
   if (!existsSync(path.join(ctx.root, "pnpm-lock.yaml"))) return passed("install", "no pnpm-lock.yaml");
-  return ran("install", "pnpm install --frozen-lockfile", await ctx.io.pnpm(["install", "--frozen-lockfile"], { cwd: ctx.root, timeoutMs: 900_000 }));
+  return ran(
+    "install",
+    "pnpm install --frozen-lockfile",
+    await ctx.io.pnpm(["install", "--frozen-lockfile"], { cwd: ctx.root, timeoutMs: 900_000 }),
+  );
 }
 
 /**
@@ -119,14 +140,24 @@ function checkContextBudget(ctx: Context): StepResult {
   if (decisions === undefined) return passed("decisions", "no docs/decisions.md");
   if ("refused" in decisions) return failed("decisions", decisions.refused, [LINKED_DECISIONS]);
   const core = parseStandard(readFileSync(path.join(ctx.kitRoot, "standards", "core.md"), "utf8")).body;
-  const size = buildContext({ core, decisions, item: fullSizeItem(originRepo(ctx.root)) }, Number.POSITIVE_INFINITY).length;
-  const measured = `the session context is ${size} of ${BUDGET.contextChars} chars with a full-size work item: ${BUDGET.contextChars - size} left`;
+  const size = buildContext(
+    { core, decisions, item: fullSizeItem(originRepo(ctx.root)) },
+    Number.POSITIVE_INFINITY,
+  ).length;
+  const measured =
+    `the session context is ${size} of ${BUDGET.contextChars} chars ` +
+    `with a full-size work item: ${BUDGET.contextChars - size} left`;
   if (size <= BUDGET.contextChars) return passed("decisions", measured);
-  return failed("decisions", measured, ["docs/decisions.md no longer fits the session context: merge lines, or retire those a standard states or a check enforces"]);
+  return failed("decisions", measured, [
+    "docs/decisions.md no longer fits the session context: merge lines, " +
+      "or retire those a standard states or a check enforces",
+  ]);
 }
 
 function ran(name: string, commandLine: string, result: RunResult): StepResult {
-  return result.code === 0 ? passed(name, commandLine) : failed(name, `${commandLine} exited ${result.code}`, lastLines(result));
+  return result.code === 0
+    ? passed(name, commandLine)
+    : failed(name, `${commandLine} exited ${result.code}`, lastLines(result));
 }
 
 function finish(ctx: Context, results: StepResult[]): number {
@@ -138,8 +169,16 @@ function finish(ctx: Context, results: StepResult[]): number {
   if (ctx.ci) {
     ctx.io.out("verify passed\n");
   } else if (isClean(ctx.root)) {
-    const detail: VerifyDetail = { steps: results.map((result) => ({ name: result.name, ok: true, summary: result.summary })) };
-    writeStamp(ctx.root, { kind: "verify", key: stampKey(ctx.root, ctx.base), at: ctx.io.now().toISOString(), ok: true, detail });
+    const detail: VerifyDetail = {
+      steps: results.map((result) => ({ name: result.name, ok: true, summary: result.summary })),
+    };
+    writeStamp(ctx.root, {
+      kind: "verify",
+      key: stampKey(ctx.root, ctx.base),
+      at: ctx.io.now().toISOString(),
+      ok: true,
+      detail,
+    });
     ctx.io.out("verify passed; stamp written\n");
   } else {
     ctx.io.out("verify passed; no stamp: the working tree has uncommitted changes\n");
@@ -149,5 +188,8 @@ function finish(ctx: Context, results: StepResult[]): number {
 
 function formatStep(result: StepResult): string {
   const label = result.status === "failed" ? "FAILED" : result.status;
-  return `${[`  ${label.padEnd(8)}${result.name.padEnd(10)}${result.summary}`, ...result.details.map((detail) => `            ${detail}`)].join("\n")}\n`;
+  return `${[
+    `  ${label.padEnd(8)}${result.name.padEnd(10)}${result.summary}`,
+    ...result.details.map((detail) => `            ${detail}`)
+  ].join("\n")}\n`;
 }

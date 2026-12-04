@@ -16,14 +16,16 @@ export interface GitHubIO {
 // A stalled network call must not hold a session forever.
 const TIMEOUT_MS = 120_000;
 
-export const runGh: GhRunner = (args, input) => run("gh", args, input === undefined ? { timeoutMs: TIMEOUT_MS } : { input, timeoutMs: TIMEOUT_MS });
+export const runGh: GhRunner = (args, input) =>
+  run("gh", args, input === undefined ? { timeoutMs: TIMEOUT_MS } : { input, timeoutMs: TIMEOUT_MS });
 
 export const realIO: GitHubIO = { gh: runGh, write: (text) => process.stdout.write(text), now: () => new Date() };
 
 /** gh's standard output; throws with gh's own message when it fails. */
 export async function ghOk(gh: GhRunner, args: readonly string[], input?: string): Promise<string> {
   const result = await gh(args, input);
-  if (result.code !== 0) throw new CliError(`gh ${args.slice(0, 2).join(" ")} failed (exit ${result.code}): ${programMessage(result)}`);
+  if (result.code !== 0)
+    throw new CliError(`gh ${args.slice(0, 2).join(" ")} failed (exit ${result.code}): ${programMessage(result)}`);
   return result.stdout;
 }
 
@@ -33,7 +35,8 @@ export async function ghJson(gh: GhRunner, args: readonly string[]): Promise<unk
   return value;
 }
 
-const GITHUB_REMOTE = /^(?:https:\/\/(?:[^@/]+@)?github\.com\/|git@github\.com:|ssh:\/\/git@github\.com\/)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
+const GITHUB_REMOTE =
+  /^(?:(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@)github\.com\/|git@github\.com:)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 /** owner/name of the GitHub repository that origin points to. */
 export function originRepo(root: string): string {
@@ -47,6 +50,7 @@ export function originRepo(root: string): string {
 /** Whether anyone can read the repository: then no personal name may reach it (lib/names.ts). */
 export async function isPublicRepo(gh: GhRunner, repo: string): Promise<boolean> {
   const value = await ghJson(gh, ["repo", "view", repo, "--json", "visibility"]);
-  if (!hasFields(value, { visibility: "string" })) throw new CliError(`gh repo view ${repo} did not say the repository's visibility`);
+  if (!hasFields(value, { visibility: "string" }))
+    throw new CliError(`gh repo view ${repo} did not say the repository's visibility`);
   return value.visibility.toUpperCase() === "PUBLIC";
 }
