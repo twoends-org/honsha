@@ -154,6 +154,21 @@ test("the intent is the issue's whole body, or the title when the body is empty"
   assert.equal(intentOf({ title: "Title", body: `  ${"x".repeat(5_000)}\r\nend\r\n` }), `${"x".repeat(5_000)}\nend`);
 });
 
+test("invisible characters in the issue reach neither the item nor the session's context, and start says so", async (t) => {
+  const repo = makeRepo(t);
+  repo.git("switch", "--quiet", "--create", "work");
+  // A zero-width space, a bidi override and "Ign" in tag characters.
+  const issue = { ...ISSUE, title: "Add a​ thing", body: "Users can do the thing.‮\u{E0049}\u{E0067}\u{E006E}\r\n" };
+  const github = fakeGitHub({ ...GITHUB, issue });
+  await start(repo.dir, "org/kit#7", { asked: false }, github.io);
+  const item = readWorkItem(repo.dir);
+  assert.ok(item);
+  assert.equal(item.title, "Add a thing");
+  assert.equal(item.intent, "Users can do the thing.");
+  assert.doesNotMatch(buildContext({ core: "CORE", decisions: undefined, item }), /\p{Default_Ignorable_Code_Point}/u);
+  assert.match(github.output(), /Approval: written by owner-a\.\nThe issue held 5 invisible characters \(zero-width, bidi, tag or the like\), removed from the item: [^\n]*\nWorking here/);
+});
+
 test("the full-size item takes, in the context, at least the room of any item start writes", () => {
   const full = fullSizeItem("org/kit");
   assert.equal(full.url, "https://github.com/org/kit/issues/999999");

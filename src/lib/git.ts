@@ -91,7 +91,7 @@ export function diffText(cwd: string, base: string = mergeBase(cwd)): string {
 
 /** The lines base..HEAD adds and deletes, renames detected; a binary file ("-") counts none. */
 export function changedLineCount(cwd: string, base: string = mergeBase(cwd)): number {
-  // Each line of numstat: the lines added, the lines deleted, the path.
+  // Each line's first two fields: the added and deleted counts, "-" for a binary file.
   const counts = git(cwd, ["diff", "--numstat", "-M", base, "HEAD"]).split("\n").flatMap((line) => line.split("\t").slice(0, 2));
   return counts.reduce((sum, count) => sum + (/^\d+$/.test(count) ? Number(count) : 0), 0);
 }
