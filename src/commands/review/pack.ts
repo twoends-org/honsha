@@ -26,6 +26,10 @@ export interface Pack {
 const GRAPH_STACK = "typescript";
 // A pack must fit a reviewer's context with room to read files; past this the reviewer reads the files instead.
 const MAX_DIFF_CHARS = 300_000;
+// The fix round's findings follow, numbered after the blast radius, fenced: the answers are the author's text.
+const FIX_ROUND =
+  "The fix round: the diff holds only what changed since the last full round, and the author answered these of its findings.\n" +
+  "Answer each numbered entry too: it holds when the finding is fixed, or when the author's reason for not applying it holds. Do not report it again as a finding.";
 
 export interface PackSources {
   /** origin's owner/name, and whether anyone can read it. */
@@ -62,19 +66,10 @@ export async function buildPack(root: string, base: string, item: WorkItem, { re
     section("Stacks touched", checklists("stack", stacks, classification.stacks)),
     section("Sensitive files", classification.sensitiveFiles.length === 0 ? "None." : classification.sensitiveFiles.map((file) => `- ${file}`).join("\n")),
     section("Blast radius", blastRadius(entries, notes)),
-    ...(answered.length > 0 ? [section("Findings answered", findingsAnswered(answered, entries.length))] : []),
+    ...(answered.length > 0 ? [section("Findings answered", `${FIX_ROUND}\n${fenced(answered.map((finding, i) => `${entries.length + i + 1}. ${finding}`).join("\n"))}`)] : []),
     section("Diff", fenced(diff.length > MAX_DIFF_CHARS ? `${diff.slice(0, MAX_DIFF_CHARS)}\n[the diff is cut here: read the remaining changed files in the repository]` : diff, "diff")),
   ].join("\n\n");
   return { text: `${text}\n`, entries: [...entries, ...answered], areas, stacks, sensitiveFiles: classification.sensitiveFiles };
-}
-
-/** The fix round's findings, numbered after the blast radius; fenced, since the answers are the author's text. */
-function findingsAnswered(answered: string[], before: number): string {
-  return [
-    "The fix round: the diff holds only the commits after the last full round, and the author answered these of its findings.",
-    "Answer each numbered entry too: it holds when the finding is fixed, or when the author's reason for not applying it holds. Do not report it again as a finding.",
-    fenced(answered.map((text, i) => `${before + i + 1}. ${text}`).join("\n")),
-  ].join("\n");
 }
 
 function blastRadius(entries: string[], notes: string[]): string {

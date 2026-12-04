@@ -125,6 +125,7 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
   const last = previous.detail;
   if (last.fixRound) throw new CliError("the fix round already ran, one per work item: `honsha review` without --answers carries later commits over");
   if (!previous.ok) throw new CliError(`round ${last.rounds} blocked: fix its blocking points, commit, and run \`honsha review\` for round ${last.rounds + 1}`);
+  if (text.length > 64_000) throw new CliError("--answers holds more than 64,000 characters: one short line per finding is enough");
   const count = pointsOf(last).length;
   const answered = new Map<number, string>();
   for (const line of text.split(/\r?\n/).map((raw) => raw.trim()).filter((raw) => raw !== "")) {
@@ -133,7 +134,8 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
     if (answer === undefined || n < 1 || n > count || answered.has(n)) {
       throw new CliError(`--answers takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to ${count}, each once, not: ${line.slice(0, 200)}`);
     }
-    answered.set(n, answer);
+    // "Fixed." is the same answer as "fixed"; any other text is a reason.
+    answered.set(n, /^fixed\.?$/i.test(answer) ? "fixed" : answer);
   }
   if (answered.size === 0) throw new CliError("--answers holds no answer");
   return { last, answered: [...answered].toSorted(([a], [b]) => a - b) };

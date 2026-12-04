@@ -190,7 +190,7 @@ test("the fix round sees only the commits after the last full round, with the fi
 
 test("a finding fixed, or whose reason holds, leaves the follow-ups; the reason is listed as not applied", async (t) => {
   const { repo } = await reviewedWithFollowUps(t);
-  assert.equal(await review(repo.dir, io(pass).deps, "3: fixed\n1: the flag is named by the issue\n"), EXIT.ok);
+  assert.equal(await review(repo.dir, io(pass).deps, "3: Fixed.\n1: the flag is named by the issue\n"), EXIT.ok);
   assert.deepEqual(detail(repo).followUps, ["reviewer: [checklist] src/a.ts:1 checklist summary. Recommendation: checklist fix."]);
   assert.deepEqual(detail(repo).notApplied, ["reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix. Not applied: the flag is named by the issue"]);
 });
@@ -234,6 +234,7 @@ test("answers name findings of a full round by number, each once", async (t) => 
   for (const answers of ["", "4: fixed", "0: fixed", "1 fixed", "1: fixed\n1: no"]) {
     await assert.rejects(review(repo.dir, io(pass).deps, answers), /--answers (takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to 3|holds no answer)/);
   }
+  await assert.rejects(review(repo.dir, io(pass).deps, `1: ${"x".repeat(64_000)}`), /--answers holds more than 64,000 characters/);
   const bare = setup(t);
   await assert.rejects(review(bare.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
 });
