@@ -13,7 +13,10 @@ const SOURCES = "\n\n## Sources\n\n- https://example.org/source\n";
 const HOOKS = {
   hooks: {
     SessionStart: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"] }] }],
-    PreToolUse: [{ matcher: "Edit|Write|NotebookEdit|Bash|PowerShell", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"] }] }],
+    PreToolUse: [
+      { matcher: "Edit|Write|NotebookEdit|Bash|PowerShell", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"] }] },
+      { matcher: "mcp__ccd_pr__set_monitor", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"] }] },
+    ],
   },
 };
 
@@ -28,6 +31,7 @@ function kitFiles(more: Record<string, string> = {}): Record<string, string> {
     "src/cli.ts": "// The entry.\nexport const cli = 1;\n",
     "src/commands/context.ts": "export const summary = 'c';\n",
     "src/commands/rules.ts": "export const summary = 'r';\n",
+    "src/commands/monitor.ts": "export const summary = 'm';\n",
     ...more,
   };
 }
@@ -45,7 +49,7 @@ async function check(kit: TestRepo) {
 test("a kit within its budgets and wired passes", async (t) => {
   const { code, text } = await check(makeKit(t));
   assert.equal(code, EXIT.ok, text);
-  for (const line of ["ok    budgets: 4 standards", "ok    sources", `ok    code size: 3 of ${BUDGET.kitCodeLines} lines`, "ok    hooks: SessionStart → context, PreToolUse → rules"]) {
+  for (const line of ["ok    budgets: 4 standards", "ok    sources", `ok    code size: 4 of ${BUDGET.kitCodeLines} lines`, "ok    hooks: SessionStart → context, PreToolUse → rules, PreToolUse → monitor\n"]) {
     assert.ok(text.includes(line), `${line}\n${text}`);
   }
 });
@@ -72,11 +76,11 @@ test("a standard without sources, or with sources before another section, fails"
 
 test("code lines leave out blank and comment lines, and the code of src/ and scripts/ has a budget", async (t) => {
   assert.equal(countCodeLines("// why\n/**\n * doc\n */\nconst a = 1;\n\n  return a; // trailing\n"), 2);
-  // The fixture kit's own code is 3 lines, so these files put it 3 lines over the budget; the tests are not counted.
+  // The fixture kit's own code is 4 lines, so these files put it 4 lines over the budget; the tests are not counted.
   const more = { "src/big.ts": "x();\n".repeat(BUDGET.kitCodeLines - 1000), "scripts/big.ts": "z();\n".repeat(1000), "test/big.test.ts": "y();\n".repeat(5000) };
   const { code, text } = await check(makeKit(t, more));
   assert.equal(code, EXIT.failed);
-  assert.ok(text.includes(`fail  code size: ${BUDGET.kitCodeLines + 3} of ${BUDGET.kitCodeLines} lines in 5 files of src/ and scripts/`), text);
+  assert.ok(text.includes(`fail  code size: ${BUDGET.kitCodeLines + 4} of ${BUDGET.kitCodeLines} lines in 6 files of src/ and scripts/`), text);
 });
 
 test("a line of src/ or scripts/ over 120 characters fails, named by file and line; one of 120 passes", async (t) => {
@@ -96,7 +100,7 @@ test("a hook that runs a missing command fails", async (t) => {
   const { code, text } = await check(makeKit(t, { "hooks/hooks.json": JSON.stringify(hooks) }));
   assert.equal(code, EXIT.failed);
   assert.match(text, /fail  hooks[^\n]*\n\s+Stop: runs "nope", which is not a file in src\/commands\//);
-  assert.match(text, /SessionStart does not run context\n\s+PreToolUse does not run rules/);
+  assert.match(text, /SessionStart does not run context\n\s+PreToolUse does not run rules\n\s+PreToolUse does not run monitor/);
 });
 
 test("the rules hook must match every edit tool and both shells, in either command form", (t) => {
@@ -104,16 +108,38 @@ test("the rules hook must match every edit tool and both shells, in either comma
   const files = Object.keys(kitFiles());
   const wiring = (...matchers: string[]) => {
     const rules = matchers.map((matcher) => ({ matcher, hooks: [{ type: "command", command: 'node "${CLAUDE_PLUGIN_ROOT}/src/cli.ts" rules' }] }));
+    const monitor = HOOKS.hooks.PreToolUse.slice(1);
     mkdirSync(path.join(root, "hooks"), { recursive: true });
-    writeFileSync(path.join(root, "hooks", "hooks.json"), JSON.stringify({ hooks: { ...HOOKS.hooks, PreToolUse: rules } }));
+    writeFileSync(path.join(root, "hooks", "hooks.json"), JSON.stringify({ hooks: { ...HOOKS.hooks, PreToolUse: [...rules, ...monitor] } }));
     return checkHooks(root, files);
   };
   const edits = wiring("Edit|Write|NotebookEdit");
   assert.equal(edits.status, "fail");
   assert.deepEqual(edits.details, ["PreToolUse → rules does not match Bash, PowerShell"]);
   assert.equal(wiring("Edit|Write|NotebookEdit", "Bash|PowerShell").status, "ok");
+  assert.equal(wiring("Edit,Write,NotebookEdit", "Bash|PowerShell").status, "ok", "names separated by commas");
   assert.equal(wiring("*").status, "ok");
   assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|PowerShel").details, ["PreToolUse → rules does not match PowerShell"]);
+  // A space, or a regular expression, makes a matcher match no tool here.
+  const all = ["PreToolUse → rules does not match Edit, Write, NotebookEdit, Bash, PowerShell"];
+  assert.deepEqual(wiring("Edit, Write, NotebookEdit", "Bash | PowerShell").details, all);
+  assert.deepEqual(wiring("Edit|Write|NotebookEdit|Bash|Power.*").details, all);
+  assert.deepEqual(wiring("^(Edit|Write|NotebookEdit|Bash|PowerShell)$").details, all);
+});
+
+test("the monitor hook must match Auto-fix's switch by its exact name", (t) => {
+  const root = makeTempDir(t);
+  const files = Object.keys(kitFiles());
+  const wiring = (matcher: string) => {
+    const [rules] = HOOKS.hooks.PreToolUse;
+    const monitor = { matcher, hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"] }] };
+    mkdirSync(path.join(root, "hooks"), { recursive: true });
+    writeFileSync(path.join(root, "hooks", "hooks.json"), JSON.stringify({ hooks: { ...HOOKS.hooks, PreToolUse: [rules, monitor] } }));
+    return checkHooks(root, files);
+  };
+  assert.equal(wiring("mcp__ccd_pr__set_monitor").status, "ok");
+  assert.deepEqual(wiring("mcp__ccd_pr__.*").details, ["PreToolUse → monitor does not match mcp__ccd_pr__set_monitor"]);
+  assert.deepEqual(wiring("mcp__ccd_pr__set_monitors").details, ["PreToolUse → monitor does not match mcp__ccd_pr__set_monitor"]);
 });
 
 test("the kit's own hooks.json is wired as the design says", () => {
@@ -122,7 +148,12 @@ test("the kit's own hooks.json is wired as the design says", () => {
   assert.equal(wiring.status, "ok", wiring.details.join("\n"));
 });
 
-test("kit-check refuses a repository that is not the kit", async (t) => {
+test("kit-check refuses a repository that is not the kit: it needs both the plugin manifest and core", async (t) => {
   const repo = makeRepo(t);
   await assert.rejects(kitCheck(repo.dir, () => {}), CliError);
+  const files = kitFiles();
+  for (const missing of [".claude-plugin/plugin.json", "standards/core.md"]) {
+    const kit = makeRepo(t, Object.fromEntries(Object.entries(files).filter(([file]) => file !== missing)));
+    await assert.rejects(kitCheck(kit.dir, () => {}), /is not the kit: kit-check runs in the kit's repository/, missing);
+  }
 });
