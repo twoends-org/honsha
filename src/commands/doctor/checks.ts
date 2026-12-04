@@ -13,7 +13,7 @@ import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
 import type { Io } from "../verify/step.ts";
-import { check, quoted, type Check } from "./checklist.ts";
+import { check, quoted, QUOTED, type Check } from "./checklist.ts";
 
 /** What doctor runs and reads: `dlx` is `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
 export type DoctorIo = Pick<Io, "run" | "pnpm" | "dlx" | "now" | "out">;
@@ -61,9 +61,10 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
     if (result.stdout.includes(FINDING)) return check("ok", "lint", `${lint.packages.join(" and ")} run here`);
     // Node prints that error in a few KB; only the start of the standard error is searched.
     const refused = REFUSED.exec(result.stderr.slice(0, 65_536))?.[1];
-    if (refused !== undefined) return check("fail", "lint", `the system refused to start ${quoted(path.win32.basename(refused))}, as application control such as Smart App Control does`, [quoted(refused), "Windows hosts run with Smart App Control off: README, Install"]);
-    const why = result.timedOut ? "timed out" : `exit ${result.code}`;
-    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${why})`, programMessage(result).split("\n").slice(-10));
+    // A path too long to quote whole keeps its end, which names the program: a pnpm dlx path can be that long.
+    const shown = refused !== undefined && refused.length > QUOTED ? `…${refused.slice(1 - QUOTED)}` : refused;
+    if (shown !== undefined) return check("fail", "lint", `the system refused to start ${quoted(path.win32.basename(shown))}, as application control such as Smart App Control does`, [quoted(shown), "Windows hosts run with Smart App Control off: README, Install"]);
+    return check("fail", "lint", `the pinned lint did not report ${FINDING} (${result.timedOut ? "timed out" : `exit ${result.code}`})`, programMessage(result).split("\n").slice(-10));
   });
 }
 

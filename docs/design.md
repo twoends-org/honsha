@@ -366,7 +366,7 @@ only when it is on, and a missed run happens at the next start.
 
 - **Setup.** `honsha host setup` installs and configures the host step by step (§4). `honsha doctor` checks it.
 - **Windows: Smart App Control off.** It refuses unsigned programs, and the native binaries `verify` runs (oxlint's binding, tsgolint,
-  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start.
+  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start, such as tsgolint.exe.
 - **Claude sign-in on the VPS.** It uses `claude setup-token` on the Max plan. That sign-in cannot open Remote Control sessions. Remote
   Control is not part of the design: the person reaches the VPS through Telegram, and through SSH for maintenance.
 - **Parallel workers** are capped (default 2), so that the hub and the person's own use stay within the plan's limits.
