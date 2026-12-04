@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
+import { check, guarded, quoted } from "../../src/commands/doctor/checklist.ts";
 import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
@@ -56,6 +57,26 @@ function makePlugin(claudeDir: string): InstalledPlugin {
   writeFileSync(path.join(plugins, "known_marketplaces.json"), JSON.stringify({ honsha: marketplace }));
   return { id: "honsha@honsha", marketplace: "honsha", version, installPath };
 }
+
+test("a quoted line is the first, without control characters, cut at 200 code points, its invisible characters counted", () => {
+  assert.equal(quoted(new Error("\u001b[31mfirst\u0007\r\nsecond")), "[31mfirst");
+  assert.equal(quoted(`${"x".repeat(200)}\nmore`), "x".repeat(200));
+  assert.equal(quoted("x".repeat(201)), `${"x".repeat(200)}…`);
+  // An emoji is two UTF-16 units, one code point: never cut in half.
+  assert.equal(quoted("😀".repeat(200)), "😀".repeat(200));
+  assert.equal(quoted(`${"😀".repeat(200)}\nmore`), "😀".repeat(200));
+  assert.equal(quoted(`x${"😀".repeat(200)}`), `x${"😀".repeat(199)}…`);
+  assert.equal(quoted("y".repeat(10_000_000)), `${"y".repeat(200)}…`);
+  assert.equal(quoted("a​b‮c\u{E0041}"), "abc (invisible characters removed: 3)");
+  assert.equal(quoted(""), "");
+});
+
+test("an error a check throws becomes its fail, quoted", async () => {
+  const line = await guarded("plugin", () => {
+    throw new Error(`⁦${"e".repeat(300)}\nat stack`);
+  });
+  assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (invisible characters removed: 1)`));
+});
 
 test("node must be 26.13 or later", () => {
   assert.equal(checkNode("v26.13.0").status, "ok");
@@ -164,21 +185,24 @@ test("the sign-in warns when git's global identity is not the agent's, without p
   assert.doesNotMatch(JSON.stringify(other), /someone/);
 });
 
-test("the sign-in keeps its other problems when gh cannot confirm the agent's identity, and prints no control character", async () => {
+test("the sign-in says when gh cannot confirm the agent's identity, keeps its other problems, and quotes the error", async () => {
   const answers: Record<string, Answer> = {
     "gh auth status": ghStatus([{ login: AGENT, tokenSource: "oauth_token" }, { login: "someone", active: false }]),
     "git config --global --get-all": { code: 1 },
-    "gh api user": { code: 1, stderr: "\u001b[31merror connecting to api.github.com\u0007" },
+    "gh api user": { code: 1, stderr: "\u001b[31merror connecting​ to api.github.com\u0007" },
   };
   const line = await checkSignIn(io(answers).run, AGENT);
   assert.equal(line.status, "fail");
-  assert.equal(line.summary, `gh is signed in as ${AGENT}`);
+  assert.equal(line.summary, `gh is signed in as ${AGENT}, but the agent's identity cannot be confirmed`);
   assert.deepEqual(line.details, [
     "gh also holds someone: sign it out (§13)",
     "the agent's token comes from oauth_token, not the OS keyring",
     "git does not use gh's sign-in: honsha host setup",
-    "gh api user gave no account id for the agent: [31merror connecting to api.github.com",
+    "gh api user gave no account id for the agent: [31merror connecting to api.github.com (invisible characters removed: 1)",
   ]);
+  const long = await checkSignIn(io({ ...answers, "gh api user": { code: 1, stderr: "x".repeat(5_000) } }).run, AGENT);
+  const said = "gh api user gave no account id for the agent: ";
+  assert.equal(long.details.at(-1), `${said}${"x".repeat(200 - said.length)}…`);
 });
 
 test("the pinned lint must run here and report a floating promise, as verify runs it", async () => {
@@ -361,4 +385,25 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   const { "claude --version": _claude, ...withoutClaude } = answers;
   assert.equal(await doctor(options, io(withoutClaude, missing)), EXIT.failed);
   assert.match(missing.join(""), /fail  claude: program not found/);
+
+  // A program's or a session's output is quoted as an error is: a tool's, the shim's, the headless session's.
+  const dirty = `\u001b[2J‮broken${"!".repeat(300)}`;
+  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  const shim = `${process.execPath} ${shimFile(options.hostDir)} help`;
+  const quotedOut: string[] = [];
+  const dirtyAnswers = { ...answers, "gh --version": { code: 1, stderr: dirty }, [shim]: { code: 1, stderr: dirty }, "claude -p": { stdout: dirty } };
+  assert.equal(await doctor({ ...options, forceContext: true }, io(dirtyAnswers, quotedOut)), EXIT.failed);
+  const printed = quotedOut.join("");
+  for (const line of [`fail  gh: gh --version failed: ${shown}\n`, `fail  host setup: the timers' shim cannot run the plugin's CLI\n        ${shown}\n`, `; it answered: ${shown}\n`]) {
+    assert.ok(printed.includes(line), `${line}\n${printed}`);
+  }
+  assert.doesNotMatch(printed.replaceAll("\n", ""), /\p{Cc}|\p{Default_Ignorable_Code_Point}/u);
+
+  // So is the error that stops the plugin's line: here a folder name holds an invisible character.
+  const odd = path.join(dir, "claude​");
+  mkdirSync(path.join(odd, "plugins"), { recursive: true });
+  writeFileSync(path.join(odd, "plugins", "installed_plugins.json"), "{");
+  const pluginOut: string[] = [];
+  assert.equal(await doctor({ ...options, claudeDir: odd }, io(answers, pluginOut)), EXIT.failed);
+  assert.match(pluginOut.join(""), /\nfail  plugin: .*claude[\\/]plugins[\\/].* \(invisible characters removed: 1\)\n/u);
 });

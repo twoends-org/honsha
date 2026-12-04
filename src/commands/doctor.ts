@@ -6,14 +6,12 @@
 // start and daily.
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
-import { errorMessage } from "../lib/errors.ts";
 import { run as runProgram } from "../lib/exec.ts";
 import { installedPlugin, kitRepo, type InstalledPlugin } from "../lib/kit.ts";
 import { claudeDir, hostDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
-import { check, exitCode, formatCheck, guarded, type Check } from "./doctor/checklist.ts";
-import { checkBetterleaks, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, checkTool } from "./doctor/checks.ts";
-import { TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
+import { check, exitCode, formatCheck, guarded, quoted, type Check } from "./doctor/checklist.ts";
+import { checkBetterleaks, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, checkTool, TRAINING_NOTE, type DoctorIo } from "./doctor/checks.ts";
 import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
@@ -69,7 +67,7 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
     plugin = installedPlugin(options.claudeDir);
     add(await guarded("plugin", () => checkPlugin(io.run, options.claudeDir, plugin)));
   } catch (error) {
-    add(check("fail", "plugin", errorMessage(error)));
+    add(check("fail", "plugin", quoted(error)));
   }
   const settingsFile = path.join(options.claudeDir, "settings.json");
   add(await guarded("host setup", () => checkHostSetup(io.run, settingsFile, options.hostDir, plugin !== undefined)));

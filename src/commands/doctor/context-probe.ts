@@ -11,7 +11,7 @@ import { isRecord, readJsonFileIfExists, writeJsonFile } from "../../lib/json.ts
 import type { InstalledPlugin } from "../../lib/kit.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { parseStandard } from "../../lib/standards.ts";
-import { check, type Check } from "./checklist.ts";
+import { check, quoted, type Check } from "./checklist.ts";
 import { DAY, type DoctorIo } from "./checks.ts";
 
 const PROMPT =
@@ -31,7 +31,7 @@ export async function checkContext(io: DoctorIo, plugin: InstalledPlugin | undef
   const marker = contextMarker(parseStandard(readFileSync(path.join(plugin.installPath, "standards", "core.md"), "utf8")).body);
   const answer = await askHeadless(io);
   if (!answer.includes(marker)) {
-    const said = answer.trim().split("\n")[0]?.slice(0, 200) ?? "";
+    const said = quoted(answer.trim());
     return check("fail", "context", "a headless session did not receive the context", [`expected ${marker}; it answered: ${said === "" ? "(nothing)" : said}`]);
   }
   writeJsonFile(stateFile, { contextArrivedAt: now.toISOString() });

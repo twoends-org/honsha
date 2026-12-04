@@ -1,7 +1,6 @@
 // doctor's checks of the host (design §4, §13, §14). Each returns one line of the checklist.
 import { writeFileSync } from "node:fs";
 import path from "node:path";
-import { errorMessage } from "../../lib/errors.ts";
 import { programMessage, type RunResult, type Runner } from "../../lib/exec.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
@@ -14,7 +13,7 @@ import { lintArgs } from "../verify/lint.ts";
 import { loadRuleset } from "../verify/ruleset.ts";
 import { BETTERLEAKS } from "../verify/secrets.ts";
 import type { Io } from "../verify/step.ts";
-import { check, type Check } from "./checklist.ts";
+import { check, quoted, type Check } from "./checklist.ts";
 
 /** What doctor runs and reads: `dlx` is `pnpm dlx` held to the kit's release age (lib/pnpm.ts). */
 export type DoctorIo = Pick<Io, "run" | "pnpm" | "dlx" | "now" | "out">;
@@ -35,8 +34,7 @@ export function checkNode(version: string): Check {
 
 export async function checkTool(name: string, running: Promise<RunResult>): Promise<Check> {
   const result = await running;
-  const first = (result.code === 0 ? result.stdout.trim() : programMessage(result)).split("\n")[0] ?? "";
-  return result.code === 0 ? check("ok", name, first) : check("fail", name, `${name} --version failed: ${first}`);
+  return result.code === 0 ? check("ok", name, quoted(result.stdout.trim())) : check("fail", name, `${name} --version failed: ${quoted(programMessage(result))}`);
 }
 
 /** verify downloads Betterleaks itself, pinned per platform: a host without a pin cannot scan for secrets. */
@@ -65,8 +63,8 @@ export async function checkLint(io: DoctorIo, kitRoot: string): Promise<Check> {
 /**
  * gh and git signed in as the agent only (§13), its token in the OS keyring (§14), git's global identity the agent's.
  * Another identity is not printed: it is most likely the person's. When gh cannot confirm the agent's account id, or
- * git's global identity cannot be read, the line fails, and that failure joins its other problems instead of hiding
- * them.
+ * git's global identity cannot be read, the line fails and its summary says so; the error, quoted, joins its other
+ * problems instead of hiding them.
  */
 export async function checkSignIn(run: Runner, agent: string | undefined): Promise<Check> {
   const accounts = await ghAccounts(run);
@@ -78,12 +76,11 @@ export async function checkSignIn(run: Runner, agent: string | undefined): Promi
   const problems = accounts.filter((account) => account.login !== agent).map((account) => `gh also holds ${account.login}: sign it out (§13)`);
   if (active.tokenSource !== "keyring") problems.push(`the agent's token comes from ${active.tokenSource}, not the OS keyring`);
   if (!(await gitUsesGh(run))) problems.push("git does not use gh's sign-in: honsha host setup");
-  // The error's first line, as `guarded` prints it, without control characters: it may quote gh's or git's output.
-  const identity = await gitIdentity(run, agent).catch((error: unknown) => (errorMessage(error).split("\n")[0] ?? "").replace(/\p{Cc}/gu, ""));
-  if (typeof identity === "string") problems.push(identity);
-  else if (identity.differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
+  const identity = await gitIdentity(run, agent).catch(quoted);
+  if (typeof identity === "string") return check("fail", "sign-in", `gh is signed in as ${agent}, but the agent's identity cannot be confirmed`, [...problems, identity]);
+  if (identity.differs) problems.push("git's global user.name and user.email are not the agent's: honsha host setup");
   if (problems.length === 0) return check("ok", "sign-in", `gh and git signed in as ${agent}`);
-  return check(typeof identity === "string" ? "fail" : "warn", "sign-in", `gh is signed in as ${agent}`, problems);
+  return check("warn", "sign-in", `gh is signed in as ${agent}`, problems);
 }
 
 /**
@@ -159,7 +156,7 @@ export async function checkHostSetup(run: Runner, settingsFile: string, hostDir:
   if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
   if (!pluginInstalled) return check("ok", "host setup", "rules and shim in place");
   const shim = await run(process.execPath, [shimFile(hostDir), "help"], { timeoutMs: 60_000 });
-  if (shim.code !== 0) return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [programMessage(shim).split("\n")[0] ?? ""]);
+  if (shim.code !== 0) return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [quoted(programMessage(shim))]);
   return check("ok", "host setup", "rules in place; the timers' shim runs the plugin's CLI");
 }
 
