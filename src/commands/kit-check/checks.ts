@@ -1,5 +1,5 @@
 // kit-check's checks of the kit's own files: size budgets (design §2 principle 8, §8), each standard's sources,
-// the size of the code (src/ and scripts/), and the hooks' wiring to the CLI (§4).
+// the size of the code (src/ and scripts/) and the width of its lines, and the hooks' wiring to the CLI (§4).
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../../lib/budgets.ts";
@@ -65,15 +65,32 @@ export function countCodeLines(text: string): number {
   return text.split("\n").filter((line) => !/^\s*$/.test(line) && !/^\s*(\/\/|\/\*|\*)/.test(line)).length;
 }
 
-export function checkCodeLines(root: string, files: readonly string[]): Check {
+/**
+ * Two lines: the code's size against its budget, and the width of each of its lines. The budget counts lines, so a
+ * line over the width, made by joining lines, would make room without simplifying anything (design §20).
+ */
+export function checkCode(root: string, files: readonly string[]): Check[] {
   const sources = files.filter(
     (file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"),
   );
-  const total = sources.reduce((sum, file) => sum + countCodeLines(readFileSync(path.join(root, file), "utf8")), 0);
+  const texts = sources.map((file) => ({ file, text: readFileSync(path.join(root, file), "utf8") }));
+  const total = texts.reduce((sum, { text }) => sum + countCodeLines(text), 0);
   const summary =
     `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ ` +
     `(blank and comment lines not counted)`;
-  return check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary);
+  // In characters, not UTF-16 units; a CRLF ending's \r is not part of the line.
+  const wide = texts.flatMap(({ file, text }) =>
+    text.split(/\r?\n/).flatMap((line, at) => {
+      const width = [...line].length;
+      return width > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${width} characters`] : [];
+    }),
+  );
+  return [
+    check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary),
+    wide.length > 0
+      ? check("fail", "line width", `lines over ${BUDGET.kitLineChars} characters in src/ and scripts/`, wide)
+      : check("ok", "line width", `every line of src/ and scripts/ within ${BUDGET.kitLineChars} characters`),
+  ];
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */

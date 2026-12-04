@@ -79,6 +79,18 @@ test("code lines leave out blank and comment lines, and the code of src/ and scr
   assert.ok(text.includes(`fail  code size: ${BUDGET.kitCodeLines + 3} of ${BUDGET.kitCodeLines} lines in 5 files of src/ and scripts/`), text);
 });
 
+test("a line of src/ or scripts/ over 120 characters fails, named by file and line; one of 120 passes", async (t) => {
+  // A CRLF ending's \r is not counted, nor are the tests' lines.
+  const fits = await check(makeKit(t, { "scripts/fits.ts": `// ${"x".repeat(117)}\r\nf();\r\n` }));
+  assert.equal(fits.code, EXIT.ok, fits.text);
+  assert.ok(fits.text.includes("ok    line width: every line of src/ and scripts/ within 120 characters"), fits.text);
+  const more = { "src/wide.ts": `f();\n${"x".repeat(121)}\n`, "test/wide.test.ts": `${"y".repeat(200)}\n` };
+  const over = await check(makeKit(t, more));
+  assert.equal(over.code, EXIT.failed);
+  assert.match(over.text, /fail  line width: lines over 120 characters in src\/ and scripts\/\n +src\/wide\.ts:2: 121 characters\n/);
+  assert.ok(!over.text.includes("test/wide.test.ts"), over.text);
+});
+
 test("a hook that runs a missing command fails", async (t) => {
   const hooks = { hooks: { Stop: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "nope"] }] }] } };
   const { code, text } = await check(makeKit(t, { "hooks/hooks.json": JSON.stringify(hooks) }));

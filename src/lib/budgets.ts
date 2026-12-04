@@ -23,4 +23,6 @@ export const BUDGET = {
    * before it, which only makes room and keeps behaviour (design §20).
    */
   kitCodeLines: 3_800,
+  /** Each line of that code, in characters: kitCodeLines counts lines, so joining them must not make room. */
+  kitLineChars: 120,
 } as const;
