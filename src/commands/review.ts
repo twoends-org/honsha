@@ -196,9 +196,10 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
     );
   const count = pointsOf(last).length;
   const answered = new Map<number, string>();
-  for (const line of text.split(/\r?\n/).map((raw) => raw.trim()).filter(
-    (raw) => raw !== "",
-  )) {
+  for (const line of text
+    .split(/\r?\n/)
+    .map((raw) => raw.trim())
+    .filter((raw) => raw !== "")) {
     const [, number, answer] = /^(\d+): *(\S.*)$/.exec(line) ?? [];
     const n = Number(number);
     if (answer === undefined || n < 1 || n > count || answered.has(n)) {

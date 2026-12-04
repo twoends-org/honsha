@@ -80,6 +80,6 @@ function pathRule(file: string, home: string): string {
   if (relative !== "" && !relative.startsWith("..") && !path.isAbsolute(relative)) return `~/${toPosix(relative)}`;
   return `/${toPosix(path.resolve(file)).replace(
     /^([A-Za-z]):/,
-    (_match, drive: string) => `/${drive.toLowerCase()}`
+    (_match, drive: string) => `/${drive.toLowerCase()}`,
   )}`;
 }

@@ -102,4 +102,4 @@ function startError(file: string, options: RunOptions, error: Error): Error {
 }
 
 const errnoCode = (error: Error | undefined): unknown =>
-  (error !== undefined && "code" in error ? error.code : undefined);
+  error !== undefined && "code" in error ? error.code : undefined;

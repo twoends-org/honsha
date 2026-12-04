@@ -99,8 +99,10 @@ export function fenced(text: string, info = ""): string {
 }
 
 function itemSection(item: WorkItem): string {
-  return `---\nThe open work item: ${item.repo}#${item.number} "${item.title}" (${item.url}), ` +
-    `on branch ${item.branch}.\n\n${intentText(item, BUDGET.intentChars)}`;
+  return (
+    `---\nThe open work item: ${item.repo}#${item.number} "${item.title}" (${item.url}), ` +
+    `on branch ${item.branch}.\n\n${intentText(item, BUDGET.intentChars)}`
+  );
 }
 
 function join(sections: string[]): string {

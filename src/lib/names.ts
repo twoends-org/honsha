@@ -27,7 +27,8 @@ export const NAMES_FILE = "names.txt";
 const PRINTED_FILE = "names-printed.json";
 
 export function parseNames(text: string): { names: string[]; drops: string[] } {
-  const lines = text.split(/\r?\n/)
+  const lines = text
+    .split(/\r?\n/)
     .map((line) => line.trim())
     .filter((line) => line !== "" && !line.startsWith("#"));
   return {
@@ -48,7 +49,8 @@ export async function hostNames(gh: GhRunner, hostDir: string): Promise<string[]
   const repos = await ghOk(gh, ["api", "--paginate", "user/repos?per_page=100", "--jq", ".[].full_name"]);
   const agent = await agentLogin(gh);
   const dropped = new Set(drops.map((name) => name.toLowerCase()));
-  const generated = repos.split(/\s+/)
+  const generated = repos
+    .split(/\s+/)
     .flatMap((repo) => repo.split("/"))
     .filter((name) => name !== "" && !dropped.has(name.toLowerCase()));
   return [...new Set([...names, ...generated])].filter((name) => name.toLowerCase() !== agent);
@@ -195,19 +197,22 @@ function splitNames(root: string, files: readonly FileDiff[], names: readonly st
   // Blobs are read in batches, by the quarter of runOk's output buffer their running total ends in: a batch holds at
   // most a quarter and one blob of at most a half, and stays under the buffer.
   let end = 0;
-  return [
-    ...Map.groupBy(blobs, ({ size }) => Math.floor((end += size) / (MAX_BUFFER / 4))).values(),
-  ].flatMap((batch) => {
-    const out = cat("--batch", batch.map(({ blob }) => blob));
-    let next = 0;
-    return batch.flatMap(({ place, added, size }) => {
-      // "<id> blob <size>\n<bytes>\n"
-      const start = out.indexOf("\n", next) + 1;
-      next = start + size + 1;
-      const bytes = Buffer.from(out.slice(start, start + size), "latin1");
-      return isText(bytes) ? [] : coveredLines(bytes, added, names).map((line) => `${place} line ${line}`);
-    });
-  });
+  return [...Map.groupBy(blobs, ({ size }) => Math.floor((end += size) / (MAX_BUFFER / 4))).values()].flatMap(
+    (batch) => {
+      const out = cat(
+        "--batch",
+        batch.map(({ blob }) => blob),
+      );
+      let next = 0;
+      return batch.flatMap(({ place, added, size }) => {
+        // "<id> blob <size>\n<bytes>\n"
+        const start = out.indexOf("\n", next) + 1;
+        next = start + size + 1;
+        const bytes = Buffer.from(out.slice(start, start + size), "latin1");
+        return isText(bytes) ? [] : coveredLines(bytes, added, names).map((line) => `${place} line ${line}`);
+      });
+    },
+  );
 }
 
 /**
@@ -228,7 +233,8 @@ function coveredLines(bytes: Buffer, added: readonly number[], names: readonly s
       ),
     ),
   );
-  return spans.map(([from, to]) => owner.subarray(from, to).find((line) => line > 0))
+  return spans
+    .map(([from, to]) => owner.subarray(from, to).find((line) => line > 0))
     .filter((line) => line !== undefined);
 }
 
@@ -321,14 +327,18 @@ export function scanChange(
   }
   // A split name that a line's own reading found already is not reported twice.
   for (const place of new Set(
-    splitNames(root, files.filter(({ added }) => added.length > 0), names),
+    splitNames(
+      root,
+      files.filter(({ added }) => added.length > 0),
+      names,
+    ),
   ).difference(new Set(hits)))
     hits.push(place);
   for (const [label, value = ""] of texts) {
     const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
-    value.split(/\r?\n/).forEach((text, index, all) =>
-      hit(text, all.length > 1 ? `${place} line ${index + 1}` : place),
-    );
+    value
+      .split(/\r?\n/)
+      .forEach((text, index, all) => hit(text, all.length > 1 ? `${place} line ${index + 1}` : place));
   }
   return { hits, commits };
 }

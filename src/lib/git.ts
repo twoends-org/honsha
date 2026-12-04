@@ -121,7 +121,7 @@ function parseNameStatus(output: string): ChangedFile[] {
   const tokens = output.split("\0");
   const files: ChangedFile[] = [];
   // The output ends with a NUL, so the last token is empty.
-  for (let i = 0; i < tokens.length - 1; ) {
+  for (let i = 0; i < tokens.length - 1;) {
     const status = tokens[i]?.charAt(0) ?? "";
     const pair = status === "R" || status === "C";
     const [first = "", second = ""] = tokens.slice(i + 1, i + (pair ? 3 : 2));

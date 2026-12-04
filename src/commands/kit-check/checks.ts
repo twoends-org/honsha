@@ -80,9 +80,11 @@ export function checkCode(root: string, files: readonly string[]): Check[] {
     `(blank and comment lines not counted)`;
   // A CRLF ending's \r is not part of the line. Characters are UTF-16 units, so an emoji counts as two.
   const wide = texts.flatMap(({ file, text }) =>
-    text.split(/\r?\n/).flatMap((line, at) =>
-      line.length > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${line.length} characters`] : [],
-    ),
+    text
+      .split(/\r?\n/)
+      .flatMap((line, at) =>
+        line.length > BUDGET.kitLineChars ? [`${file}:${at + 1}: ${line.length} characters`] : [],
+      ),
   );
   return [
     check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary),
@@ -122,7 +124,7 @@ function cliHooks(events: Record<string, unknown>): { event: string; matcher: un
       records(group["hooks"]).flatMap((handler) => {
         const args: unknown[] = Array.isArray(handler["args"]) ? handler["args"] : [];
         const words = [handler["command"], ...args].flatMap((word) =>
-          (typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : []),
+          typeof word === "string" ? word.replace(/["']/g, "").split(/\s+/) : [],
         );
         const at = words.findIndex((word) => word.endsWith("src/cli.ts"));
         return handler["type"] === "command" && at !== -1

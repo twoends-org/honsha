@@ -85,7 +85,12 @@ export async function findApproval(gh: GhRunner, issue: Issue): Promise<Approved
     "--jq",
     '.[] | select(.content == "+1") | .user.login',
   ]);
-  const thumbsUp = new Set(reactions.split("\n").map((line) => line.trim()).filter((line) => line !== ""));
+  const thumbsUp = new Set(
+    reactions
+      .split("\n")
+      .map((line) => line.trim())
+      .filter((line) => line !== ""),
+  );
   for (const login of thumbsUp) {
     if (await counts(login)) return { approval: "thumbs-up", basis: `a 👍 from ${login}` };
   }

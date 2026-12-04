@@ -66,7 +66,12 @@ export function readNarrative(text: string): Narrative {
   }
   const list = found.get(FOLLOW_UPS) ?? "";
   const followUps: string[] = [];
-  for (const line of NONE.test(list) ? [] : list.split("\n").map((raw) => raw.trim()).filter((raw) => raw !== "")) {
+  for (const line of NONE.test(list)
+    ? []
+    : list
+        .split("\n")
+        .map((raw) => raw.trim())
+        .filter((raw) => raw !== "")) {
     const [, followUp] = FOLLOW_UP.exec(line) ?? [];
     if (followUp === undefined)
       problems.push(`"## ${FOLLOW_UPS}" takes "None." or one "- [ ] <text>" line per follow-up, not: ${line}`);

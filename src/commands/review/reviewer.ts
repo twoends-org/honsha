@@ -104,12 +104,23 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
   const tools = [...agent.definition.tools, "StructuredOutput"];
   // Each option with its value, as scripts/probe/flow.ts writes gh's.
   return [
-    "-p", "--output-format", "json", "--json-schema", JSON.stringify(schema),
-    "--agents", JSON.stringify({ [agent.name]: { ...agent.definition, tools } }), "--agent", agent.name,
+    "-p",
+    "--output-format",
+    "json",
+    "--json-schema",
+    JSON.stringify(schema),
+    "--agents",
+    JSON.stringify({ [agent.name]: { ...agent.definition, tools } }),
+    "--agent",
+    agent.name,
     // A review is a one-off: it must not show up as a resumable session or start MCP servers.
-    "--no-session-persistence", "--strict-mcp-config",
+    "--no-session-persistence",
+    "--strict-mcp-config",
     // The answer goes into a PR, in English like the rest of the kit, whatever the user's language setting.
-    "--settings", JSON.stringify({ language: "english" }), "--max-turns", String(MAX_TURNS),
+    "--settings",
+    JSON.stringify({ language: "english" }),
+    "--max-turns",
+    String(MAX_TURNS),
   ];
 }
 
@@ -159,11 +170,13 @@ export function parseVerdict(value: unknown, entries: number, who: string): Verd
 }
 
 function isVerdict(value: unknown): value is Verdict {
-  return isRecord(value) &&
+  return (
+    isRecord(value) &&
     Array.isArray(value["findings"]) &&
     value["findings"].every(isFinding) &&
     Array.isArray(value["entries"]) &&
-    value["entries"].every(isAnswer);
+    value["entries"].every(isAnswer)
+  );
 }
 
 function isFinding(value: unknown): value is Finding {
@@ -172,8 +185,10 @@ function isFinding(value: unknown): value is Finding {
 }
 
 function isAnswer(value: unknown): value is Verdict["entries"][number] {
-  return isRecord(value) &&
+  return (
+    isRecord(value) &&
     Number.isInteger(value["entry"]) &&
     typeof value["holds"] === "boolean" &&
-    typeof value["why"] === "string";
+    typeof value["why"] === "string"
+  );
 }

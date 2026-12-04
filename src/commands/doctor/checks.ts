@@ -184,11 +184,7 @@ export function parseExpiry(text: string): Date {
 }
 
 /** The installed plugin (lib/kit.ts) against the kit's main; Claude Code's user settings say whether it is disabled. */
-export async function checkPlugin(
-  run: Runner,
-  claudeDir: string,
-  plugin: InstalledPlugin | undefined,
-): Promise<Check> {
+export async function checkPlugin(run: Runner, claudeDir: string, plugin: InstalledPlugin | undefined): Promise<Check> {
   if (!plugin)
     return check("fail", "plugin", "honsha is not installed at user scope", [
       "claude plugin marketplace add <org>/honsha",
@@ -235,7 +231,7 @@ export async function checkHostSetup(
   pluginInstalled: boolean,
 ): Promise<Check> {
   const pending = [rulesChange(settingsFile), shimChange(hostDir)].flatMap((change) =>
-    (change ? [(change.says[0] ?? "").replace(/:$/, "")] : []),
+    change ? [(change.says[0] ?? "").replace(/:$/, "")] : [],
   );
   if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
   if (!pluginInstalled) return check("ok", "host setup", "rules and shim in place");

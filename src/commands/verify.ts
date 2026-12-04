@@ -88,7 +88,13 @@ export async function verify(options: VerifyOptions, io: Io): Promise<number> {
       await step("rest", () => skipped("rest", "lint and the project's commands not run: the dependency check failed"));
     } else if (!ctx.ci || (await step("install", () => installDependencies(ctx)))) {
       const changed = changedFiles(ctx.root, ctx.base, { workingTree: true }).filter((file) => file.status !== "D");
-      await step("lint", () => runLint(ctx, rulesets, changed.map((file) => file.path)));
+      await step("lint", () =>
+        runLint(
+          ctx,
+          rulesets,
+          changed.map((file) => file.path),
+        ),
+      );
       // The project's own commands, from its reviewed honsha.json.
       for (const [name, commandLine] of Object.entries(ctx.project.verify)) {
         await step(name, async () => ran(name, commandLine, await io.shell(commandLine, { cwd: ctx.root })));
@@ -190,6 +196,6 @@ function formatStep(result: StepResult): string {
   const label = result.status === "failed" ? "FAILED" : result.status;
   return `${[
     `  ${label.padEnd(8)}${result.name.padEnd(10)}${result.summary}`,
-    ...result.details.map((detail) => `            ${detail}`)
+    ...result.details.map((detail) => `            ${detail}`),
   ].join("\n")}\n`;
 }

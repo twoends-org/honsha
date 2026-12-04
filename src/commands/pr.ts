@@ -95,7 +95,11 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
 
   if (await isPublicRepo(io.gh, repo)) {
     const names = withoutRepo(await hostNames(io.gh, namesDir), repo);
-    const { hits } = scanChange(root, base, names, [["branch", branch], ["PR title", item.title], ["PR body", body]]);
+    const { hits } = scanChange(root, base, names, [
+      ["branch", branch],
+      ["PR title", item.title],
+      ["PR body", body],
+    ]);
     if (hits.length > 0) {
       throw new CliError(
         `${repo} is public, and ${hits.length} places hold a personal name ` +

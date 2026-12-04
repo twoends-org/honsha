@@ -116,9 +116,11 @@ async function refusal(
   )
     return undefined;
   const days = Math.floor(ageMs(ctx, published) / 86_400_000);
-  return `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); ` +
+  return (
+    `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); ` +
     `a dependency must be at least 7 days old, or have an exception in ${WORKSPACE} ` +
-    `naming the advisory it fixes`;
+    `naming the advisory it fixes`
+  );
 }
 
 function ageMs(ctx: Context, published: Date): number {

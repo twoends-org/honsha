@@ -78,7 +78,10 @@ async function main(args: string[]): Promise<number> {
   const lines = createInterface({ input: process.stdin, output: process.stdout });
   try {
     return await withTempDir("honsha-probe-", async (clone) => {
-      const { setup, results } = await probe(options, realIo(token, clone, (question) => lines.question(question)));
+      const { setup, results } = await probe(
+        options,
+        realIo(token, clone, (question) => lines.question(question)),
+      );
       const checklist = formatChecklist(
         `\nHonsha probe of ${setup.repo} (${setup.visibility}), agent ${setup.agent}, person ${setup.person}:`,
         results,

@@ -66,7 +66,7 @@ export async function buildPack(
     throw new CliError("nothing to review: no committed change since the base");
   const current = changes.filter(({ status }) => status !== "D").map(({ path }) => path);
   const removed = changes.flatMap(({ status, path, oldPath }) =>
-    (status === "D" ? [path] : status === "R" && oldPath !== undefined ? [oldPath] : []),
+    status === "D" ? [path] : status === "R" && oldPath !== undefined ? [oldPath] : [],
   );
   const classification = classify([...current, ...removed], loadAreaMap(), loadProjectConfig(root));
   const areas = [...classification.areas.keys()].toSorted();
@@ -126,7 +126,7 @@ export async function buildPack(
             section(
               "Findings answered",
               `${FIX_ROUND}\n${fenced(
-                answers.map((finding, i) => `${entries.length + i + 1}. ${finding}`).join("\n")
+                answers.map((finding, i) => `${entries.length + i + 1}. ${finding}`).join("\n"),
               )}`,
             ),
           ]
@@ -136,7 +136,7 @@ export async function buildPack(
         fenced(
           diff.length > MAX_DIFF_CHARS
             ? `${diff.slice(0, MAX_DIFF_CHARS)}\n[the diff is cut here: ` +
-              `read the remaining changed files in the repository]`
+                `read the remaining changed files in the repository]`
             : diff,
           "diff",
         ),

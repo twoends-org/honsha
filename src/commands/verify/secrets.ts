@@ -20,7 +20,7 @@ const RELEASE = `https://github.com/betterleaks/betterleaks/releases/download/v$
 /** Per `<platform>-<arch>`: the release archive, its SHA-256, and the executable's name at the archive's root. */
 export const BETTERLEAKS: {
   version: string;
-  assets: Record<string, { url: string; sha256: string; binary: string }>
+  assets: Record<string, { url: string; sha256: string; binary: string }>;
 } = {
   version: VERSION,
   assets: {
@@ -67,20 +67,24 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
 
   mkdirSync(ctx.cacheDir, { recursive: true });
   // In the cache folder, so that the binary is renamed into place within one volume.
-  await withTempDir("download-", async (temp) => {
-    const archive = path.join(temp, path.basename(new URL(asset.url).pathname));
-    writeFileSync(archive, bytes);
-    // Windows' own tar reads zip archives; the GNU tar that Git Bash may put first on PATH does not.
-    const tar =
-      process.platform === "win32"
-        ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
-        : "tar";
-    const result = await ctx.io.run(tar, ["-xf", archive, "-C", temp, asset.binary]);
-    if (result.code !== 0) throw new CliError(`cannot extract ${archive}: ${programMessage(result)}`);
-    chmodSync(path.join(temp, asset.binary), 0o755);
-    mkdirSync(dir, { recursive: true });
-    renameSync(path.join(temp, asset.binary), binary);
-  }, ctx.cacheDir);
+  await withTempDir(
+    "download-",
+    async (temp) => {
+      const archive = path.join(temp, path.basename(new URL(asset.url).pathname));
+      writeFileSync(archive, bytes);
+      // Windows' own tar reads zip archives; the GNU tar that Git Bash may put first on PATH does not.
+      const tar =
+        process.platform === "win32"
+          ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
+          : "tar";
+      const result = await ctx.io.run(tar, ["-xf", archive, "-C", temp, asset.binary]);
+      if (result.code !== 0) throw new CliError(`cannot extract ${archive}: ${programMessage(result)}`);
+      chmodSync(path.join(temp, asset.binary), 0o755);
+      mkdirSync(dir, { recursive: true });
+      renameSync(path.join(temp, asset.binary), binary);
+    },
+    ctx.cacheDir,
+  );
   return binary;
 }
 
@@ -126,8 +130,10 @@ export async function scanSecrets(ctx: Context): Promise<StepResult> {
     if (!Array.isArray(findings)) throw new CliError(`unexpected Betterleaks report in ${report}`);
     const places = findings.map((finding: Record<string, unknown>) => {
       const commit = typeof finding["Commit"] === "string" ? finding["Commit"].slice(0, 12) : "?";
-      return `${String(finding["File"])}:${String(finding["StartLine"])} ` +
-        `${String(finding["RuleID"])} (commit ${commit})`;
+      return (
+        `${String(finding["File"])}:${String(finding["StartLine"])} ` +
+        `${String(finding["RuleID"])} (commit ${commit})`
+      );
     });
     return failed(
       "secrets",

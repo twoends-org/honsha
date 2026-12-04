@@ -57,9 +57,11 @@ function isLintSpec(value: unknown): value is LintSpec {
   )
     return false;
   // Exact versions only: lint must give the same answer on every host and in CI.
-  return value["packages"].length > 0 &&
+  return (
+    value["packages"].length > 0 &&
     value["packages"].every((spec) => parseExact(spec) !== undefined) &&
-    /^[\w.-]+$/.test(value.config);
+    /^[\w.-]+$/.test(value.config)
+  );
 }
 
 function isRequirement(value: unknown): value is Requirement {
@@ -99,6 +101,7 @@ function problem(root: string, requirement: Requirement): string | undefined {
       ? isDeepStrictEqual(actual, requirement.equals)
       : typeof actual === "number" && actual >= requirement.atLeast;
   if (ok) return undefined;
-  return `${file}: ${dotPath} must be ${want} ` +
-    `(${actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`})`;
+  return (
+    `${file}: ${dotPath} must be ${want} ` + `(${actual === undefined ? "not set" : `found ${JSON.stringify(actual)}`})`
+  );
 }

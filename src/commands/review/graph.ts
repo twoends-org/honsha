@@ -91,11 +91,7 @@ function isModule(value: unknown): value is Module {
   return Array.isArray(dependencies) && dependencies.every((dependency: unknown) => hasFields(dependency, fields));
 }
 
-export function blastFromGraph(
-  modules: Module[],
-  changed: readonly string[],
-  removed: readonly string[],
-): GraphBlast {
+export function blastFromGraph(modules: Module[], changed: readonly string[], removed: readonly string[]): GraphBlast {
   const { importers, hidden, unresolved } = readEdges(modules, changed, removed);
   const isChanged = new Set(changed);
   const direct = new Map<string, Set<string>>();
@@ -116,9 +112,9 @@ export function blastFromGraph(
 
   const directFiles = [...direct.keys()].toSorted();
   const indirect = queue.slice(direct.size).toSorted();
-  const entries = directFiles.slice(0, LISTED).map(
-    (file) => `[dependent] ${file} imports ${[...(direct.get(file) ?? [])].join(", ")}`,
-  );
+  const entries = directFiles
+    .slice(0, LISTED)
+    .map((file) => `[dependent] ${file} imports ${[...(direct.get(file) ?? [])].join(", ")}`);
   if (directFiles.length > LISTED) {
     entries.push(
       `[dependents] ${directFiles.length - LISTED} more files import ` +
