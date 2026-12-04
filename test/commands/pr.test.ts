@@ -64,7 +64,8 @@ function stamp(repo: TestRepo, review: Partial<ReviewDetail> = {}, reviewOk = tr
     { name: "test", ok: true, summary: "12 tests passed" },
   ];
   writeStamp(repo.dir, { kind: "verify", key, at, ok: true, detail: { steps } });
-  const detail = { item: "org/kit#7", rounds: 1, areas: ["input"], stacks: ["typescript"], security: false, openPoints: [], followUps: [], ...review };
+  const head = repo.git("rev-parse", "HEAD").trim();
+  const detail = { item: "org/kit#7", rounds: 1, fixRound: false, head, areas: ["input"], stacks: ["typescript"], security: false, openPoints: [], followUps: [], notApplied: [], ...review };
   writeStamp(repo.dir, { kind: "review", key, at, ok: reviewOk, detail });
 }
 
@@ -103,7 +104,7 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   assert.deepEqual(headings, ["What changed", "Why", "Documentation", "How it was verified", "Checklists applied", "Risks", "Open points for the person", "Follow-ups"]);
   assert.match(body, /## Documentation\n\nNone needed: the flag is internal\.\n/);
-  assert.match(body, /- `honsha verify` and `honsha review` passed on [0-9a-f]{12}\.\n- types: no type errors\n- test: 12 tests passed\n- review: 1 round, reviewer\./);
+  assert.match(body, /- `honsha verify` and `honsha review` passed on [0-9a-f]{12}\.\n- types: no type errors\n- test: 12 tests passed\n- review: 1 full round, reviewer\./);
   assert.match(body, /## Checklists applied\n\nAreas: input\. Stacks: typescript\./);
   assert.match(body, /## Open points for the person\n\nNone\./);
   assert.ok(body.endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.\n"));
@@ -119,9 +120,25 @@ test("flags a change under .github/ and a PR above the line budget, and lists th
 
   const body = bodyOf(github);
   assert.match(body, /Closes #7\n\n## Flags\n\n- Changes under `\.github\/`, which can change what CI runs: `\.github\/workflows\/ci\.yml`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
-  assert.match(body, /- review: 2 rounds, reviewer and security reviewer\./);
-  assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\./);
+  assert.match(body, /- review: 2 full rounds, reviewer and security reviewer\./);
+  assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\.\n\n## Follow-ups/);
   assert.match(github.output(), /flagged: Changes under `\.github\/`.*\n {2}flagged: 402 changed lines/);
+});
+
+test("lists the findings not applied with their reasons, apart from the follow-ups, and the commits no round reviewed", async (t) => {
+  const { repo } = setup(t);
+  const reviewed = repo.git("rev-parse", "HEAD").trim();
+  repo.commit({ "src/a.ts": "export const a = 2;\n" });
+  const notApplied = ["reviewer: [other] src/a.ts:1 Pass the flag on. Recommendation: add it. Not applied: the issue\nkeeps it local."];
+  stamp(repo, { rounds: 2, fixRound: true, head: reviewed, notApplied });
+  const github = fakeGitHub(GITHUB);
+  await pr(repo.dir, NARRATIVE, github.io);
+
+  const body = bodyOf(github);
+  assert.match(body, /- review: 2 full rounds and the fix round, reviewer\./);
+  const range = `${reviewed.slice(0, 12)}\\.\\.${repo.git("rev-parse", "HEAD").trim().slice(0, 12)}`;
+  assert.match(body, new RegExp(`## Open points for the person\n\n- The commits ${range} were not reviewed: the fix round was the last\\.\n\n## Findings not applied\n\n`));
+  assert.match(body, /## Findings not applied\n\n- reviewer: \[other\] src\/a\.ts:1 Pass the flag on\. Recommendation: add it\. Not applied: the issue keeps it local\.\n\n## Follow-ups\n\n- \[ \] Document the flag in the README\.\n$/);
 });
 
 test("flags a change to what every session is told or allowed, at any depth for the instruction files", async (t) => {
@@ -305,6 +322,7 @@ test("the body file: exactly the five narrative sections, follow-ups one per lin
   };
   fails(`# PR\n\n${NARRATIVE}`, /text before the first heading/);
   fails(`${NARRATIVE}\n\n## How it was verified\n\nby hand`, /"## How it was verified" is written by honsha pr/);
+  fails(`${NARRATIVE}\n\n## Findings not applied\n\n- one`, /"## Findings not applied" is written by honsha pr/);
   fails(`${NARRATIVE}\n\n## Notes\n\nmore`, /unknown section "## Notes"/);
   fails(`${NARRATIVE}\n\n## Why\n\nagain`, /"## Why" appears twice/);
   fails(NARRATIVE.replace("Low: one caller.", ""), /"## Risks" is empty/);
@@ -321,7 +339,7 @@ test("the body file: exactly the five narrative sections, follow-ups one per lin
 
 test("the body ends with the follow-ups for sweep: one line each, without repeats, or None.", () => {
   const narrative = readNarrative(NARRATIVE);
-  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [], reviewFollowUps: ["Tidy\nthe names.", "Document the flag in the README."] };
+  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [], reviewFollowUps: ["Tidy\nthe names.", "Document the flag in the README."], notApplied: [] };
   assert.ok(composeBody(parts).endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] Tidy the names.\n"));
   assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] }, reviewFollowUps: [] }).endsWith("## Follow-ups\n\nNone.\n"));
 });

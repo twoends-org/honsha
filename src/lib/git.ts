@@ -13,12 +13,6 @@ export interface ChangedFile {
   oldPath?: string;
 }
 
-export interface DiffStat {
-  files: number;
-  added: number;
-  deleted: number;
-}
-
 function git(cwd: string, args: string[]): string {
   return runOk("git", args, { cwd });
 }
@@ -43,10 +37,6 @@ export function gitDir(cwd: string): string {
 
 export function headCommit(cwd: string): string {
   return git(cwd, ["rev-parse", "HEAD"]).trim();
-}
-
-export function headTree(cwd: string): string {
-  return git(cwd, ["rev-parse", "HEAD^{tree}"]).trim();
 }
 
 /** The checked-out branch, or undefined on a detached HEAD. */
@@ -99,17 +89,14 @@ export function diffText(cwd: string, base: string = mergeBase(cwd)): string {
   return git(cwd, ["diff", "--no-color", "--no-ext-diff", "-M", base, "HEAD"]);
 }
 
-export function diffStat(cwd: string, base: string = mergeBase(cwd)): DiffStat {
-  const stat: DiffStat = { files: 0, added: 0, deleted: 0 };
+/** The lines base..HEAD adds and deletes, renames detected; a binary file ("-") counts none. */
+export function changedLineCount(cwd: string, base: string = mergeBase(cwd)): number {
+  let lines = 0;
   for (const line of git(cwd, ["diff", "--numstat", "-M", base, "HEAD"]).split("\n")) {
-    const [added, deleted] = line.split("\t");
-    if (added === undefined || deleted === undefined) continue;
-    stat.files += 1;
-    // Binary files show "-": they count as a file, not as lines.
-    stat.added += lineCount(added);
-    stat.deleted += lineCount(deleted);
+    const [added = "", deleted = ""] = line.split("\t");
+    lines += lineCount(added) + lineCount(deleted);
   }
-  return stat;
+  return lines;
 }
 
 export function isClean(cwd: string): boolean {
@@ -122,7 +109,8 @@ export function isClean(cwd: string): boolean {
  */
 export function stampKey(cwd: string, base: string = mergeBase(cwd)): string {
   if (!isClean(cwd)) throw new CliError("the working tree has uncommitted changes: commit them first");
-  return createHash("sha256").update(`${base}\n${headTree(cwd)}`).digest("hex");
+  const tree = git(cwd, ["rev-parse", "HEAD^{tree}"]).trim();
+  return createHash("sha256").update(`${base}\n${tree}`).digest("hex");
 }
 
 /** `--name-status -z`: a status, then one path, or two (old, new) for a rename or a copy. */

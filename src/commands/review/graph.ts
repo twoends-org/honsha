@@ -7,7 +7,7 @@
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { programMessage, type RunResult } from "../../lib/exec.ts";
-import { isRecord } from "../../lib/json.ts";
+import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { pnpmDlx } from "../../lib/pnpm.ts";
 
@@ -67,28 +67,15 @@ export async function graphBlast(root: string, changed: string[], removed: strin
 function parseGraph(result: RunResult): Module[] | string {
   if (result.timedOut) return "dependency-cruiser timed out";
   if (result.code !== 0) return `dependency-cruiser exit ${result.code}: ${programMessage(result).split("\n").at(-1)?.slice(0, 300) ?? ""}`;
-  let value: unknown;
-  try {
-    value = JSON.parse(result.stdout);
-  } catch {
-    // Reported below.
-  }
+  const value = parseJson(result.stdout);
   const modules = isRecord(value) ? value["modules"] : undefined;
   return Array.isArray(modules) && modules.every(isModule) ? modules : "dependency-cruiser printed no module list";
 }
 
 function isModule(value: unknown): value is Module {
-  const dependencies = isRecord(value) && typeof value["source"] === "string" ? value["dependencies"] : undefined;
-  return (
-    Array.isArray(dependencies) &&
-    dependencies.every(
-      (dependency: unknown) =>
-        isRecord(dependency) &&
-        typeof dependency["module"] === "string" &&
-        typeof dependency["resolved"] === "string" &&
-        typeof dependency["couldNotResolve"] === "boolean",
-    )
-  );
+  const dependencies = hasFields(value, { source: "string" }) ? value["dependencies"] : undefined;
+  const fields = { module: "string", resolved: "string", couldNotResolve: "boolean" } as const;
+  return Array.isArray(dependencies) && dependencies.every((dependency: unknown) => hasFields(dependency, fields));
 }
 
 export function blastFromGraph(modules: Module[], changed: readonly string[], removed: readonly string[]): GraphBlast {

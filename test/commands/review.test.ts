@@ -22,7 +22,7 @@ const ITEM: WorkItem = {
 
 type Answer = (agent: string, entries: number) => unknown;
 
-const pass: Answer = (_agent, entries) => ({ findings: [], blastRadius: holdAll(entries) });
+const pass: Answer = (_agent, entries) => ({ findings: [], entries: holdAll(entries) });
 
 function holdAll(entries: number) {
   return Array.from({ length: entries }, (_, i) => ({ entry: i + 1, holds: true, why: "read the caller" }));
@@ -77,11 +77,11 @@ function io(answer: Answer, visibility = "PRIVATE") {
   return { deps, calls, output };
 }
 
-/** The number of blast-radius answers the verdict schema asks for. */
+/** The number of answers to numbered entries that the verdict schema asks for. */
 function entriesAsked(args: string[]): number {
   const schema: unknown = JSON.parse(args[args.indexOf("--json-schema") + 1] ?? "");
   const properties = isRecord(schema) ? schema["properties"] : undefined;
-  const radius = isRecord(properties) ? properties["blastRadius"] : undefined;
+  const radius = isRecord(properties) ? properties["entries"] : undefined;
   const count = isRecord(radius) ? radius["minItems"] : undefined;
   assert.ok(typeof count === "number");
   return count;
@@ -111,8 +111,19 @@ test("a passing round stamps the content, counts the round and is not repeated",
   const stamp = readStamp(repo.dir, "review");
   assert.equal(stamp?.ok, true);
   assert.equal(stamp?.key, stampKey(repo.dir));
-  assert.deepEqual(stamp?.detail, { item: "org/kit#7", rounds: 1, areas: [], stacks: ["typescript"], security: false, openPoints: [], followUps: [] });
-  assert.match(output.join(""), /round 1 of 2, reviewer, 2 blast-radius entries[\s\S]*holds: read the caller[\s\S]*pass: stamped\./);
+  assert.deepEqual(stamp?.detail, {
+    item: "org/kit#7",
+    rounds: 1,
+    fixRound: false,
+    head: repo.git("rev-parse", "HEAD").trim(),
+    areas: [],
+    stacks: ["typescript"],
+    security: false,
+    openPoints: [],
+    followUps: [],
+    notApplied: [],
+  });
+  assert.match(output.join(""), /round 1 of 2, reviewer, 2 entries[\s\S]*holds: read the caller[\s\S]*pass: stamped\.\n$/);
 
   assert.equal(await review(repo.dir, deps), EXIT.ok);
   assert.equal(calls.length, 1, "the same content is not reviewed twice");
@@ -120,22 +131,25 @@ test("a passing round stamps the content, counts the round and is not repeated",
 
 test("blocking points fail a round; the last round hands them to the person; later commits are not reviewed", async (t) => {
   const repo = setup(t);
-  const { deps, calls } = io((_agent, entries) => ({
+  const { deps, calls, output } = io((_agent, entries) => ({
     findings: [finding("bug", true), finding("other", false)],
-    blastRadius: holdAll(entries),
+    entries: holdAll(entries),
   }));
 
   assert.equal(await review(repo.dir, deps), EXIT.failed);
   assert.equal(readStamp(repo.dir, "review")?.ok, false);
   assert.deepEqual(detail(repo).openPoints, ["reviewer: [bug] src/a.ts:1 bug summary. Recommendation: bug fix."]);
   assert.deepEqual(detail(repo).followUps, ["reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix."]);
+  assert.match(output.join(""), /Blocking:\n {2}1\. reviewer: \[bug\][^\n]*\nFollow-ups:\n {2}2\. reviewer: \[other\][\s\S]*block: fix the 1 blocking points and the other findings/);
   await assert.rejects(review(repo.dir, deps), /reviewed and blocked: fix these points and commit first/);
 
   change(repo, { "src/a.ts": "export const a = 3;\n" });
+  await assert.rejects(review(repo.dir, deps, "1: fixed\n"), /round 1 blocked: fix its blocking points, commit, and run `honsha review` for round 2/);
   assert.equal(await review(repo.dir, deps), EXIT.ok);
   assert.equal(readStamp(repo.dir, "review")?.ok, true);
   assert.equal(detail(repo).rounds, 2);
   assert.equal(detail(repo).openPoints.length, 1);
+  const round2 = detail(repo);
 
   change(repo, { "src/a.ts": "export const a = 4;\n" });
   assert.equal(await review(repo.dir, deps), EXIT.ok);
@@ -143,12 +157,109 @@ test("blocking points fail a round; the last round hands them to the person; lat
   const stamp = readStamp(repo.dir, "review");
   assert.equal(stamp?.ok, true);
   assert.equal(stamp?.key, stampKey(repo.dir));
-  assert.match(detail(repo).openPoints.at(-1) ?? "", /commits after review round 2 were not reviewed/);
+  assert.deepEqual(detail(repo), round2, "the points are carried over as they were");
+  assert.match(output.at(-1) ?? "", new RegExp(`^honsha review: the commits after ${round2.head.slice(0, 12)} are not reviewed: the limit of 2 full rounds was reached\\.\n`));
+  assert.match(output.at(-1) ?? "", /review --answers <file>/, "the fix round is still open");
+});
+
+/** A repository whose round 1 passed with three follow-ups, numbered 1 to 3, and a commit after it. */
+async function reviewedWithFollowUps(t: TestContext) {
+  const repo = setup(t);
+  const round1 = io((_agent, entries) => ({ findings: [finding("other", false), finding("checklist", false), finding("other", false)], entries: holdAll(entries) }));
+  assert.equal(await review(repo.dir, round1.deps), EXIT.ok);
+  const head = repo.git("rev-parse", "HEAD").trim();
+  change(repo, { "src/c.ts": "export const c = 3;\n" });
+  return { repo, head, round1 };
+}
+
+test("the fix round sees only the commits after the last full round, with the findings answered", async (t) => {
+  const { repo, head } = await reviewedWithFollowUps(t);
+  const fix = io(pass);
+  assert.equal(await review(repo.dir, fix.deps, "3: fixed\n\n1: the flag is named by the issue\n"), EXIT.ok);
+
+  const pack = fix.calls[0]?.input ?? "";
+  assert.match(pack, /## Diff\n\n```diff\n[^`]*\+export const c = 3;\n[^`]*```\n$/);
+  assert.doesNotMatch(pack, /export const a = 2/, "the commits the full round reviewed are left out");
+  assert.match(pack, /## Findings answered\n\nThe fix round: [^\n]*\n[^\n]*\n```\n2\. Finding 1: reviewer: \[other\] [^\n]*\nThe author's answer: not applied: the flag is named by the issue\n3\. Finding 3: [^\n]*\nThe author's answer: fixed\.\n```/);
+  assert.match(fix.output.join(""), /the fix round, reviewer, 3 entries/);
+  const after = detail(repo);
+  assert.equal(after.fixRound, true);
+  assert.equal(after.rounds, 1, "the fix round is not a full round");
+  assert.notEqual(after.head, head);
+});
+
+test("a finding fixed, or whose reason holds, leaves the follow-ups; the reason is listed as not applied", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  assert.equal(await review(repo.dir, io(pass).deps, "3: Fixed.\n1: the flag is named by the issue\n"), EXIT.ok);
+  assert.deepEqual(detail(repo).followUps, ["reviewer: [checklist] src/a.ts:1 checklist summary. Recommendation: checklist fix."]);
+  assert.deepEqual(detail(repo).notApplied, ["reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix. Not applied: the flag is named by the issue"]);
+});
+
+test("a finding not fixed, or whose reason does not hold, stays with the fix round's answer; new findings join", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  const refuse = io((agent, entries) => ({
+    findings: agent === "reviewer" ? [finding("bug", true)] : [],
+    entries: holdAll(entries).map((answer) => (answer.entry === entries ? { ...answer, holds: false, why: "c still reads a" } : answer)),
+  }));
+  assert.equal(await review(repo.dir, refuse.deps, "2: fixed\n3: c needs no change\n"), EXIT.ok, "the fix round is the last: its blocking points go to the person");
+  const after = detail(repo);
+  assert.deepEqual(after.openPoints, ["reviewer: [bug] src/a.ts:1 bug summary. Recommendation: bug fix."]);
+  assert.deepEqual(after.followUps, [
+    "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix.",
+    "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix. The author's answer: not applied: c needs no change Fix round: reviewer: c still reads a",
+  ]);
+  assert.deepEqual(after.notApplied, []);
+  assert.match(refuse.output.join(""), /the fix round, the last one: stamped; its 1 blocking points go to the person in the PR\.\n$/);
+});
+
+test("a second fix round is refused, and its commits are carried over unreviewed", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  const fix = io(pass);
+  assert.equal(await review(repo.dir, fix.deps, "1: fixed\n"), EXIT.ok);
+  const reviewed = detail(repo);
+
+  change(repo, { "src/c.ts": "export const c = 4;\n" });
+  await assert.rejects(review(repo.dir, fix.deps, "2: fixed\n"), /the fix round already ran, one per work item/);
+  assert.equal(await review(repo.dir, fix.deps), EXIT.ok);
+  assert.equal(fix.calls.length, 1, "no reviewer runs after the fix round");
+  assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
+  assert.deepEqual(detail(repo), reviewed);
+  assert.match(fix.output.at(-1) ?? "", new RegExp(`the commits after ${reviewed.head.slice(0, 12)} are not reviewed: the fix round ran\\.`));
+  assert.doesNotMatch(fix.output.at(-1) ?? "", /--answers/);
+});
+
+test("answers name findings of a full round by number, each once", async (t) => {
+  const { repo, round1 } = await reviewedWithFollowUps(t);
+  assert.match(round1.output.join(""), /Follow-ups:\n {2}1\. [^\n]*\n {2}2\. [^\n]*\n {2}3\. [^\n]*\nhonsha review: pass: stamped\. Fix the findings on this item's own change/);
+  for (const answers of ["", "4: fixed", "0: fixed", "1 fixed", "1: fixed\n1: no"]) {
+    await assert.rejects(review(repo.dir, io(pass).deps, answers), /--answers (takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to 3|holds no answer)/);
+  }
+  await assert.rejects(review(repo.dir, io(pass).deps, `1: ${"x".repeat(64_000)}`), /--answers holds more than 64,000 characters/);
+  const bare = setup(t);
+  await assert.rejects(review(bare.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
+});
+
+test("a stamp whose head is not a commit hash is no round, so it never reaches git", async (t) => {
+  const { repo } = await reviewedWithFollowUps(t);
+  const stamp = readStamp(repo.dir, "review");
+  assert.ok(stamp);
+  writeStamp(repo.dir, { ...stamp, detail: { ...detail(repo), head: "--output=x" } });
+  await assert.rejects(review(repo.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
+});
+
+test("answers alone, without a commit, are judged against the reviewed content", async (t) => {
+  const repo = setup(t);
+  assert.equal(await review(repo.dir, io((_agent, entries) => ({ findings: [finding("other", false)], entries: holdAll(entries) })).deps), EXIT.ok);
+  const fix = io(pass);
+  assert.equal(await review(repo.dir, fix.deps, "1: not in this item's scope"), EXIT.ok);
+  assert.match(fix.calls[0]?.input ?? "", /## Diff\n\n```diff\n\n```\n$/);
+  assert.deepEqual(detail(repo).followUps, []);
+  assert.equal(detail(repo).notApplied.length, 1);
 });
 
 test("only bugs, holes and core violations block, and so does an entry that no longer holds", async (t) => {
   const demoted = setup(t);
-  const checklist = io((_agent, entries) => ({ findings: [finding("checklist", true)], blastRadius: holdAll(entries) }));
+  const checklist = io((_agent, entries) => ({ findings: [finding("checklist", true)], entries: holdAll(entries) }));
   assert.equal(await review(demoted.dir, checklist.deps), EXIT.ok);
   assert.deepEqual(detail(demoted).openPoints, []);
   assert.equal(detail(demoted).followUps.length, 1);
@@ -156,7 +267,7 @@ test("only bugs, holes and core violations block, and so does an entry that no l
   const broken = setup(t);
   const entry = io((_agent, entries) => ({
     findings: [],
-    blastRadius: holdAll(entries).map((answer) => (answer.entry === 1 ? { ...answer, holds: false, why: "b reads a as a flag" } : answer)),
+    entries: holdAll(entries).map((answer) => (answer.entry === 1 ? { ...answer, holds: false, why: "b reads a as a flag" } : answer)),
   }));
   assert.equal(await review(broken.dir, entry.deps), EXIT.failed);
   assert.deepEqual(detail(broken).openPoints, [
@@ -166,7 +277,7 @@ test("only bugs, holes and core violations block, and so does an entry that no l
   const explained = setup(t);
   const both = io((_agent, entries) => ({
     findings: [finding("bug", true)],
-    blastRadius: holdAll(entries).map((answer) => ({ ...answer, holds: false })),
+    entries: holdAll(entries).map((answer) => ({ ...answer, holds: false })),
   }));
   assert.equal(await review(explained.dir, both.deps), EXIT.failed);
   assert.deepEqual(detail(explained).openPoints, ["reviewer: [bug] src/a.ts:1 bug summary. Recommendation: bug fix."], "one problem, one open point");
@@ -192,8 +303,8 @@ test("the pack tells the reviewers when the repository is public", async (t) => 
 
 test("a malformed answer stops without a stamp, so the round is not spent", async (t) => {
   const repo = setup(t);
-  const { deps } = io(() => ({ findings: [], blastRadius: [] }));
-  await assert.rejects(review(repo.dir, deps), /no answer for blast-radius entry 1/);
+  const { deps } = io(() => ({ findings: [], entries: [] }));
+  await assert.rejects(review(repo.dir, deps), /no answer for entry 1/);
   assert.equal(readStamp(repo.dir, "review"), undefined);
 });
 

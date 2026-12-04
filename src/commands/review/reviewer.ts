@@ -7,7 +7,7 @@
 import { readFileSync } from "node:fs";
 import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
-import { isRecord } from "../../lib/json.ts";
+import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { kitPath } from "../../lib/paths.ts";
 
 export type AgentName = "reviewer" | "security-reviewer";
@@ -38,8 +38,11 @@ export interface Finding {
 /** The reviewer's answer. What blocks is decided by the script from it (review.ts), not by the reviewer. */
 export interface Verdict {
   findings: Finding[];
-  /** One answer for each blast-radius entry, by its number in the pack (from 1). */
-  blastRadius: { entry: number; holds: boolean; why: string }[];
+  /**
+   * One answer for each numbered entry of the pack, by its number (from 1): a blast-radius entry still holds, or, in
+   * the fix round, an answered finding is fixed or the author's reason for not applying it holds.
+   */
+  entries: { entry: number; holds: boolean; why: string }[];
 }
 
 // A schema took 2 turns for a trivial answer; reading the dependents takes many more.
@@ -47,7 +50,7 @@ const MAX_TURNS = 60;
 
 export const runClaude: ClaudeRunner = (args, input, cwd) => run("claude", args, { cwd, input, timeoutMs: 30 * 60_000 });
 
-/** The verdict schema; `entries` is the number of blast-radius entries, each of which needs one answer. */
+/** The verdict schema; `entries` is the number of the pack's numbered entries, each of which needs one answer. */
 export function verdictSchema(entries: number): Record<string, unknown> {
   const text = { type: "string", minLength: 1 };
   const object = (properties: Record<string, unknown>) => ({ type: "object", additionalProperties: false, required: Object.keys(properties), properties });
@@ -62,7 +65,7 @@ export function verdictSchema(entries: number): Record<string, unknown> {
   const answer = object({ entry: { type: "integer", minimum: 1, maximum: Math.max(1, entries) }, holds: { type: "boolean" }, why: text });
   return object({
     findings: { type: "array", items: finding },
-    blastRadius: { type: "array", minItems: entries, maxItems: entries, items: answer },
+    entries: { type: "array", minItems: entries, maxItems: entries, items: answer },
   });
 }
 
@@ -107,7 +110,7 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
   ];
 }
 
-/** Asks one reviewer about the pack, whose `entries` are its blast-radius entries. */
+/** Asks one reviewer about the pack, whose `entries` are its numbered entries. */
 export async function askReviewer(name: AgentName, pack: { text: string; entries: readonly string[] }, cwd: string, runner: ClaudeRunner): Promise<Verdict> {
   const entries = pack.entries.length;
   const result = await runner(claudeArgs(readAgent(name), verdictSchema(entries)), pack.text, cwd);
@@ -117,12 +120,8 @@ export async function askReviewer(name: AgentName, pack: { text: string; entries
 /** The `structured_output` of `claude -p --output-format json`, or an error saying why there is none. */
 export function structuredOutput(result: RunResult, who: string): unknown {
   if (result.timedOut) throw new CliError(`${who} timed out`);
-  let value: unknown;
-  try {
-    value = JSON.parse(result.stdout);
-  } catch {
-    throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
-  }
+  const value = parseJson(result.stdout);
+  if (value === undefined) throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
   if (!isRecord(value) || value["is_error"] === true || value["structured_output"] === undefined) {
     // Only text is quoted: an object in these fields would print as [object Object].
     const detail = isRecord(value) ? [value["result"], value["subtype"]].find((field) => typeof field === "string") : undefined;
@@ -133,35 +132,29 @@ export function structuredOutput(result: RunResult, who: string): unknown {
 
 /**
  * Claude Code validates the answer against the schema. The script checks again what decides the outcome, and
- * what a schema cannot say: one answer for each blast-radius entry.
+ * what a schema cannot say: one answer for each numbered entry, and none for an entry the pack does not number.
  */
 export function parseVerdict(value: unknown, entries: number, who: string): Verdict {
   if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
-  const answered = new Set(value.blastRadius.map((answer) => answer.entry));
+  if (value.entries.some(({ entry }) => entry < 1 || entry > entries)) throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
+  const answered = new Set(value.entries.map((answer) => answer.entry));
   for (let entry = 1; entry <= entries; entry++) {
-    if (!answered.has(entry)) throw new CliError(`${who} gave no answer for blast-radius entry ${entry}`);
+    if (!answered.has(entry)) throw new CliError(`${who} gave no answer for entry ${entry}`);
   }
   return value;
 }
 
 function isVerdict(value: unknown): value is Verdict {
   const findings = isRecord(value) ? value["findings"] : undefined;
-  const answers = isRecord(value) ? value["blastRadius"] : undefined;
+  const answers = isRecord(value) ? value["entries"] : undefined;
   return Array.isArray(findings) && findings.every(isFinding) && Array.isArray(answers) && answers.every(isAnswer);
 }
 
 function isFinding(value: unknown): value is Finding {
-  return (
-    isRecord(value) &&
-    KINDS.some((kind) => kind === value["kind"]) &&
-    typeof value["blocking"] === "boolean" &&
-    typeof value["file"] === "string" &&
-    Number.isInteger(value["line"]) &&
-    typeof value["summary"] === "string" &&
-    typeof value["recommendation"] === "string"
-  );
+  const fields = { blocking: "boolean", file: "string", summary: "string", recommendation: "string" } as const;
+  return hasFields(value, fields) && KINDS.some((kind) => kind === value["kind"]) && Number.isInteger(value["line"]);
 }
 
-function isAnswer(value: unknown): value is Verdict["blastRadius"][number] {
+function isAnswer(value: unknown): value is Verdict["entries"][number] {
   return isRecord(value) && Number.isInteger(value["entry"]) && typeof value["holds"] === "boolean" && typeof value["why"] === "string";
 }

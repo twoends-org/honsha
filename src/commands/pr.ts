@@ -14,7 +14,7 @@ import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT, usageError } from "../lib/errors.ts";
 import { runOk } from "../lib/exec.ts";
 import { isPublicRepo, originRepo, realIO, type GitHubIO } from "../lib/gh.ts";
-import { changedFiles, currentBranch, defaultBranch, diffStat, headCommit, mergeBase, repoRoot } from "../lib/git.ts";
+import { changedFiles, changedLineCount, currentBranch, defaultBranch, headCommit, mergeBase, repoRoot } from "../lib/git.ts";
 import { matchAny } from "../lib/glob.ts";
 import { hostNames, scanChange, withoutRepo } from "../lib/names.ts";
 import { hostDir } from "../lib/paths.ts";
@@ -52,7 +52,8 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
 
   const narrative = readNarrative(bodyText);
   const repo = originRepo(root);
-  const review = reviewOf(root);
+  const review = reviewDetail(readStamp(root, "review")?.detail);
+  if (!review) throw new CliError("the review stamp lacks its detail: run honsha review again");
   const base = mergeBase(root);
   const flags = flagsFor(root, base);
   const body = composeBody({
@@ -62,8 +63,9 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     narrative,
     verified: verifiedLines(root, review),
     checklists: `Areas: ${listOrNone(review.areas)}. Stacks: ${listOrNone(review.stacks)}.`,
-    openPoints: review.openPoints,
+    openPoints: [...review.openPoints, ...unreviewed(root, review)],
     reviewFollowUps: review.followUps,
+    notApplied: review.notApplied,
   });
 
   if (await isPublicRepo(io.gh, repo)) {
@@ -97,8 +99,7 @@ function flagsFor(root: string, base: string): string[] {
   if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${quoted(ci)}.`);
   const told = touched.filter((file) => matchAny(file, SESSION_INSTRUCTIONS));
   if (told.length > 0) flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
-  const stat = diffStat(root, base);
-  const lines = stat.added + stat.deleted;
+  const lines = changedLineCount(root, base);
   if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
   return flags;
 }
@@ -110,16 +111,17 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
   return [
     `\`honsha verify\` and \`honsha review\` passed on ${headCommit(root).slice(0, 12)}.`,
     ...steps.map((step) => `${step.name}: ${step.ok ? "" : "FAILED, "}${step.summary}`),
-    `review: ${review.rounds} round${review.rounds === 1 ? "" : "s"}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
+    `review: ${review.rounds} full round${review.rounds === 1 ? "" : "s"}${review.fixRound ? " and the fix round" : ""}, ${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
   ];
+}
+
+/** The commits after the one the last review round saw: a round limit carried them over, unreviewed. */
+function unreviewed(root: string, review: ReviewDetail): string[] {
+  const head = headCommit(root);
+  if (head === review.head) return [];
+  return [`The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: ${review.fixRound ? "the fix round" : `round ${review.rounds}`} was the last.`];
 }
 
 function listOrNone(items: string[]): string {
   return items.length > 0 ? items.join(", ") : "none";
-}
-
-function reviewOf(root: string): ReviewDetail {
-  const detail = reviewDetail(readStamp(root, "review")?.detail);
-  if (!detail) throw new CliError("the review stamp lacks its detail: run honsha review again");
-  return detail;
 }

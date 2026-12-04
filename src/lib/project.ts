@@ -62,7 +62,8 @@ export function parseProjectConfig(value: unknown, source: string): ProjectConfi
   return { stacks, verify, areas, sensitive };
 }
 
-function checkPatterns(patterns: unknown, where: string, problems: string[]): string[] {
+/** The patterns, each checked by glob.ts; a problem with each is added to `problems`. */
+export function checkPatterns(patterns: unknown, where: string, problems: string[]): string[] {
   if (!isStringArray(patterns)) {
     problems.push(`"${where}" must be a list of path patterns`);
     return [];

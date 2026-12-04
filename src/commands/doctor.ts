@@ -31,11 +31,8 @@ export interface DoctorOptions {
   arch: string;
 }
 
-const TOOLS: [string, string[]][] = [
-  ["git", ["--version"]],
-  ["gh", ["--version"]],
-  ["claude", ["--version"]],
-];
+// Each answers `--version`.
+const TOOLS = ["git", "gh", "claude"];
 
 export async function run(args: string[]): Promise<number> {
   const { values } = parseCommandArgs({ args, options: { context: { type: "boolean" } } }, "usage: honsha doctor [--context]");
@@ -60,7 +57,7 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
   };
   io.out(`honsha doctor: ${options.platform}-${options.arch}\n`);
   add(checkNode(options.nodeVersion));
-  for (const [name, args] of TOOLS) add(await guarded(name, () => checkTool(name, io.run(name, args, { timeoutMs: 60_000 }))));
+  for (const name of TOOLS) add(await guarded(name, () => checkTool(name, io.run(name, ["--version"], { timeoutMs: 60_000 }))));
   add(await guarded("pnpm", () => checkTool("pnpm", io.pnpm(["--version"], { timeoutMs: 60_000 }))));
   add(checkBetterleaks(options.platform, options.arch));
   add(await guarded("lint", () => checkLint(io, options.kitRoot)));

@@ -3,7 +3,7 @@
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
-import { run, runSync, type RunOptions, type RunResult } from "./exec.ts";
+import { run, type RunOptions, type RunResult } from "./exec.ts";
 
 export interface Invocation {
   file: string;
@@ -45,11 +45,6 @@ export function pnpmInvocation(env: NodeJS.ProcessEnv = process.env, platform: N
 export function pnpm(args: readonly string[], options: RunOptions = {}): Promise<RunResult> {
   const { file, prefix } = pnpmInvocation(options.env ?? process.env);
   return run(file, [...prefix, ...args], options);
-}
-
-export function pnpmSync(args: readonly string[], options: RunOptions = {}): RunResult {
-  const { file, prefix } = pnpmInvocation(options.env ?? process.env);
-  return runSync(file, [...prefix, ...args], options);
 }
 
 /** The arguments of `pnpm dlx` with the kit's settings; --silent hides the install's progress, not a refusal. */

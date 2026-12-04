@@ -7,11 +7,11 @@
 // }
 // A project adds its own area paths and sensitive paths in honsha.json. Patterns follow src/lib/glob.ts.
 // An area marked sensitive calls for the security reviewer (design §9).
-import { CliError, errorMessage } from "./errors.ts";
-import { globToRegExp, matchAny } from "./glob.ts";
+import { CliError } from "./errors.ts";
+import { matchAny } from "./glob.ts";
 import { isRecord, isStringArray, readJsonFile } from "./json.ts";
 import { kitPath } from "./paths.ts";
-import type { ProjectConfig } from "./project.ts";
+import { checkPatterns, type ProjectConfig } from "./project.ts";
 
 export interface AreaDefinition {
   sensitive: boolean;
@@ -103,16 +103,7 @@ function push(map: Map<string, string[]>, key: string, file: string): void {
 }
 
 function checkPaths(paths: unknown, where: string, problems: string[]): string[] {
-  if (!isStringArray(paths) || paths.length === 0) {
-    problems.push(`${where} needs a non-empty "paths" list`);
-    return [];
-  }
-  for (const pattern of paths) {
-    try {
-      globToRegExp(pattern);
-    } catch (error) {
-      problems.push(`${where}: ${errorMessage(error)}`);
-    }
-  }
-  return paths;
+  if (isStringArray(paths) && paths.length > 0) return checkPatterns(paths, where, problems);
+  problems.push(`${where} needs a non-empty "paths" list`);
+  return [];
 }

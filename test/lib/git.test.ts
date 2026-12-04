@@ -3,9 +3,9 @@ import { existsSync } from "node:fs";
 import { test } from "node:test";
 import {
   changedFiles,
+  changedLineCount,
   currentBranch,
   defaultBranch,
-  diffStat,
   diffText,
   isClean,
   isRepo,
@@ -39,7 +39,7 @@ test("changed files, diff and stat cover the committed range; working tree on re
   );
   assert.ok(changedFiles(repo.dir, base, { workingTree: true }).some((file) => file.status === "?" && file.path === "untracked.ts"));
   assert.match(diffText(repo.dir, base), /\+two/);
-  assert.deepEqual(diffStat(repo.dir, base), { files: 3, added: 2, deleted: 0 });
+  assert.equal(changedLineCount(repo.dir, base), 2, "two added lines; the rename adds none");
 });
 
 test("a stamp key needs a clean tree and changes with the content", (t) => {

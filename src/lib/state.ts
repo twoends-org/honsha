@@ -10,7 +10,7 @@
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { gitDir, stampKey } from "./git.ts";
-import { isRecord, isStringArray, readJsonFileIfExists, writeJsonFile } from "./json.ts";
+import { hasFields, isRecord, isStringArray, readJsonFileIfExists, writeJsonFile } from "./json.ts";
 
 /**
  * How the person approved the work (design §7 step 1): they wrote the issue, they gave it a 👍, or they asked for
@@ -54,13 +54,18 @@ export interface VerifyDetail {
 
 /**
  * The detail of a `review` stamp. The stamp is ok when the reviewers found nothing blocking, or when the
- * round limit (BUDGET.reviewRounds) was reached: the open points then go to the person in the PR.
+ * round limit (BUDGET.reviewRounds) was reached, or after the fix round: the open points then go to the person in
+ * the PR.
  */
 export interface ReviewDetail {
   /** The work item the rounds belong to, as `owner/name#n`. */
   item: string;
-  /** Rounds run for this work item so far. */
+  /** Full rounds run for this work item so far. */
   rounds: number;
+  /** Whether the fix round ran: one per work item, after the last full round (design §9). */
+  fixRound: boolean;
+  /** The commit the last round reviewed: the commits after it were not reviewed. */
+  head: string;
   /** Areas and stacks whose checklists applied. */
   areas: string[];
   stacks: string[];
@@ -70,6 +75,8 @@ export interface ReviewDetail {
   openPoints: string[];
   /** Findings that do not block; they become follow-ups. */
   followUps: string[];
+  /** Findings the author did not apply, each with the reason the fix round upheld. */
+  notApplied: string[];
 }
 
 /** `<git-dir>/honsha/`, created unless `create` is false (a hook that runs in repositories Honsha does not manage). */
@@ -88,21 +95,10 @@ export function readWorkItem(cwd: string): WorkItem | undefined {
   const file = statePath(cwd, "item.json");
   const value = readJsonFileIfExists(file);
   if (value === undefined) return undefined;
-  const { repo, number, title, url, author, approval, intent, branch, startedAt } = asRecord(value);
-  if (
-    typeof repo !== "string" ||
-    typeof number !== "number" ||
-    typeof title !== "string" ||
-    typeof url !== "string" ||
-    typeof author !== "string" ||
-    !isApproval(approval) ||
-    typeof intent !== "string" ||
-    typeof branch !== "string" ||
-    typeof startedAt !== "string"
-  ) {
-    throw new Error(`malformed work item in ${file}`);
-  }
-  return { repo, number, title, url, author, approval, intent, branch, startedAt };
+  const fields = { repo: "string", number: "number", title: "string", url: "string", author: "string", intent: "string", branch: "string", startedAt: "string" } as const;
+  if (!hasFields(value, fields) || !isApproval(value["approval"])) throw new Error(`malformed work item in ${file}`);
+  const { repo, number, title, url, author, intent, branch, startedAt } = value;
+  return { repo, number, title, url, author, approval: value["approval"], intent, branch, startedAt };
 }
 
 export function writeWorkItem(cwd: string, item: WorkItem): void {
@@ -113,11 +109,8 @@ export function readStamp(cwd: string, kind: StampKind): Stamp | undefined {
   const file = statePath(cwd, `${kind}.json`);
   const value = readJsonFileIfExists(file);
   if (value === undefined) return undefined;
-  const { kind: read, key, at, ok, detail } = asRecord(value);
-  if (read !== kind || typeof key !== "string" || typeof at !== "string" || typeof ok !== "boolean") {
-    throw new Error(`malformed ${kind} stamp in ${file}`);
-  }
-  return { kind, key, at, ok, detail };
+  if (!hasFields(value, { key: "string", at: "string", ok: "boolean" }) || value["kind"] !== kind) throw new Error(`malformed ${kind} stamp in ${file}`);
+  return { kind, key: value.key, at: value.at, ok: value.ok, detail: value["detail"] };
 }
 
 /** A verify stamp's detail, or undefined when it has another shape. */
@@ -129,11 +122,12 @@ export function verifyDetail(value: unknown): VerifyDetail | undefined {
 
 /** A review stamp's detail, or undefined when it has another shape. */
 export function reviewDetail(value: unknown): ReviewDetail | undefined {
-  if (!isRecord(value)) return undefined;
-  const { item, rounds, areas, stacks, security, openPoints, followUps } = value;
-  if (typeof item !== "string" || typeof rounds !== "number" || typeof security !== "boolean") return undefined;
-  if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps)) return undefined;
-  return { item, rounds, areas, stacks, security, openPoints, followUps };
+  if (!hasFields(value, { item: "string", rounds: "number", fixRound: "boolean", head: "string", security: "boolean" })) return undefined;
+  const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied } = value;
+  if (!isStringArray(areas) || !isStringArray(stacks) || !isStringArray(openPoints) || !isStringArray(followUps) || !isStringArray(notApplied)) return undefined;
+  // `head` becomes a git argument for the fix round: only a full commit hash, SHA-1 or SHA-256, never an option.
+  if (!/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(head)) return undefined;
+  return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied };
 }
 
 export function writeStamp(cwd: string, stamp: Stamp): void {
@@ -144,10 +138,6 @@ export function writeStamp(cwd: string, stamp: Stamp): void {
 export function stampIsCurrent(cwd: string, kind: StampKind): boolean {
   const stamp = readStamp(cwd, kind);
   return stamp !== undefined && stamp.ok && stamp.key === stampKey(cwd);
-}
-
-function asRecord(value: unknown): Record<string, unknown> {
-  return isRecord(value) ? value : {};
 }
 
 function isStep(value: unknown): value is VerifyDetail["steps"][number] {

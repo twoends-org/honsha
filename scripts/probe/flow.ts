@@ -11,7 +11,7 @@
 //    and merges from GitHub Mobile (check mobile).
 import { CliError } from "../../src/lib/errors.ts";
 import { programMessage, type RunResult } from "../../src/lib/exec.ts";
-import { isRecord } from "../../src/lib/json.ts";
+import { hasFields, isRecord, parseJson } from "../../src/lib/json.ts";
 import { dismissOutcome, mergeOutcome, mobileOutcome, parseJobs, pushOutcome, REQUIRED_CHECKS, secretOutcome, unknown } from "./checks.ts";
 import type { Job, Result, Results } from "./checks.ts";
 
@@ -181,11 +181,8 @@ async function openPull(setup: Setup, id: string, io: Io): Promise<Pull> {
     "-f", "body=Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.",
   ]);
   const head = answer["head"];
-  const sha = isRecord(head) ? head["sha"] : undefined;
-  if (typeof answer["number"] !== "number" || typeof answer["html_url"] !== "string" || typeof sha !== "string") {
-    throw new CliError("creating the pull request: unexpected answer");
-  }
-  return { number: answer["number"], url: answer["html_url"], sha };
+  if (!hasFields(answer, { number: "number", html_url: "string" }) || !hasFields(head, { sha: "string" })) throw new CliError("creating the pull request: unexpected answer");
+  return { number: answer.number, url: answer.html_url, sha: head.sha };
 }
 
 async function directPush(setup: Setup, id: string, io: Io): Promise<Result> {
@@ -298,12 +295,9 @@ async function ghOk(io: Io, who: Who, args: readonly string[], input?: string): 
 }
 
 async function ghJson(io: Io, who: Who, args: readonly string[]): Promise<unknown> {
-  const text = await ghOk(io, who, args);
-  try {
-    return JSON.parse(text) as unknown;
-  } catch {
-    throw new CliError(`gh ${args.slice(0, 2).join(" ")}: not JSON`);
-  }
+  const value = parseJson(await ghOk(io, who, args));
+  if (value === undefined) throw new CliError(`gh ${args.slice(0, 2).join(" ")}: not JSON`);
+  return value;
 }
 
 async function ghRecord(io: Io, who: Who, args: readonly string[]): Promise<Record<string, unknown>> {
