@@ -10,13 +10,14 @@
 // number in the round's report. `--answers` runs the one fix round: the reviewers see only the commits since, and
 // judge each answer. A finding fixed, or whose reason holds, leaves the open points and follow-ups; one whose reason
 // holds is listed as not applied. Later commits are carried over unreviewed.
-import { readFileSync } from "node:fs";
+import { createReadStream } from "node:fs";
+import { buffer } from "node:stream/consumers";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
 import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
-import { readStamp, readWorkItem, reviewDetail, writeStamp, type ReviewDetail, type WorkItem } from "../lib/state.ts";
+import { readStamp, readWorkItem, reviewDetail, stampIsCurrent, writeStamp, type ReviewDetail, type WorkItem } from "../lib/state.ts";
 import { runDependencyCruiser, type GraphRunner } from "./review/graph.ts";
 import { buildPack } from "./review/pack.ts";
 import { askReviewer, BLOCKING_KINDS, runClaude, type AgentName, type ClaudeRunner, type Verdict } from "./review/reviewer.ts";
@@ -39,6 +40,9 @@ type Fix = { last: ReviewDetail; answered: [number, string][] };
 type Round = { key: string; base: string; rounds: number; fix: Fix | undefined };
 
 const USAGE = "usage: honsha review [--answers <file>]   (- reads standard input)";
+// One short line per finding is enough. The answers are read up to one byte past it, never whole: a longer file, or
+// standard input that does not end, is refused at once.
+const ANSWERS_BYTES = 64_000;
 const ANSWER =
   "Fix the findings on this item's own change and commit; run `honsha verify`, then `honsha review --answers <file>` with one `<n>: fixed` or " +
   "`<n>: <reason it is not applied>` line per finding fixed or not applied. Leave only a finding whose fix would leave the item or needs the person's decision.";
@@ -46,7 +50,9 @@ const ANSWER =
 export async function run(args: string[]): Promise<number> {
   const file = parseCommandArgs({ args, options: { answers: { type: "string" } } }, USAGE).values.answers;
   const io: ReviewIO = { claude: runClaude, gh: runGh, graph: runDependencyCruiser, write: (text) => process.stdout.write(text) };
-  return review(process.cwd(), io, file === undefined ? undefined : readFileSync(file === "-" ? 0 : file, "utf8"));
+  const answers = file === undefined ? undefined : await buffer(createReadStream(file, { fd: file === "-" ? 0 : undefined, end: ANSWERS_BYTES }));
+  if (answers !== undefined && answers.length > ANSWERS_BYTES) throw new CliError(`--answers holds more than ${ANSWERS_BYTES} bytes: one short line per finding is enough`);
+  return review(process.cwd(), io, answers?.toString("utf8"));
 }
 
 /** `answers`: the text of the answers file, for the fix round. */
@@ -66,8 +72,7 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
     // Reviewing the same content again would spend a round for the same answer.
     throw new CliError(`this content was reviewed and blocked: fix these points and commit first\n  - ${previous.detail.openPoints.join("\n  - ")}`);
   }
-  const verify = readStamp(root, "verify");
-  if (!verify?.ok || verify.key !== key) throw new CliError("no passing `honsha verify` for this content: run it first");
+  if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
   const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
   if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds)) return carryOver(root, key, previous.detail, io);
   return runRound(root, item, { key, base: fix?.last.head ?? base, rounds, fix }, io);
@@ -126,7 +131,6 @@ function fixOf(previous: { ok: boolean; detail: ReviewDetail } | undefined, text
   const last = previous.detail;
   if (last.fixRound) throw new CliError("the fix round already ran, one per work item: `honsha review` without --answers carries later commits over");
   if (!previous.ok) throw new CliError(`round ${last.rounds} blocked: fix its blocking points, commit, and run \`honsha review\` for round ${last.rounds + 1}`);
-  if (text.length > 64_000) throw new CliError("--answers holds more than 64,000 characters: one short line per finding is enough");
   const count = pointsOf(last).length;
   const answered = new Map<number, string>();
   for (const line of text.split(/\r?\n/).map((raw) => raw.trim()).filter((raw) => raw !== "")) {

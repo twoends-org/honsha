@@ -127,10 +127,8 @@ export function structuredOutput(result: RunResult, who: string): unknown {
 export function parseVerdict(value: unknown, entries: number, who: string): Verdict {
   if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
   if (value.entries.some(({ entry }) => entry < 1 || entry > entries)) throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
-  const answered = new Set(value.entries.map((answer) => answer.entry));
-  for (let entry = 1; entry <= entries; entry++) {
-    if (!answered.has(entry)) throw new CliError(`${who} gave no answer for entry ${entry}`);
-  }
+  const missing = Array.from({ length: entries }, (_, i) => i + 1).find((entry) => !value.entries.some((answer) => answer.entry === entry));
+  if (missing !== undefined) throw new CliError(`${who} gave no answer for entry ${missing}`);
   return value;
 }
 

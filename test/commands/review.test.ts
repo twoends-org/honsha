@@ -1,4 +1,7 @@
 import assert from "node:assert/strict";
+import { spawn } from "node:child_process";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { review, run, type ReviewIO } from "../../src/commands/review.ts";
 import { intentOf } from "../../src/commands/start.ts";
@@ -6,8 +9,9 @@ import type { ClaudeRunner } from "../../src/commands/review/reviewer.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { stampKey } from "../../src/lib/git.ts";
 import { isRecord } from "../../src/lib/json.ts";
+import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { readStamp, reviewDetail, writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
-import { makeRepo, type TestRepo } from "../helpers/repo.ts";
+import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 
 const ITEM: WorkItem = {
   repo: "org/kit",
@@ -235,7 +239,6 @@ test("answers name findings of a full round by number, each once", async (t) => 
   for (const answers of ["", "4: fixed", "0: fixed", "1 fixed", "1: fixed\n1: no"]) {
     await assert.rejects(review(repo.dir, io(pass).deps, answers), /--answers (takes one "<n>: fixed" or "<n>: <reason it is not applied>" line per finding, n from 1 to 3|holds no answer)/);
   }
-  await assert.rejects(review(repo.dir, io(pass).deps, `1: ${"x".repeat(64_000)}`), /--answers holds more than 64,000 characters/);
   const bare = setup(t);
   await assert.rejects(review(bare.dir, io(pass).deps, "1: fixed"), /--answers answers the findings of a full round: run `honsha review` first/);
 });
@@ -397,4 +400,28 @@ test("a pack without invisible characters says nothing of them", async (t) => {
 
 test("an argument is a usage error", async () => {
   await assert.rejects(run(["--fast"]), (error: unknown) => error instanceof CliError && error.code === EXIT.usage);
+});
+
+test("--answers is read no further than its cap, from a file or from standard input that does not end", { timeout: 60_000 }, async (t) => {
+  // Outside a repository: answers within the cap get past the reading, to the repository's refusal.
+  const dir = makeTempDir(t);
+  const cli = (args: string[], input: string, end: boolean): Promise<{ code: number | null; stderr: string }> =>
+    new Promise((resolve) => {
+      const child = spawn(process.execPath, [path.join(KIT_ROOT, "src", "cli.ts"), "review", ...args], { cwd: dir });
+      t.after(() => child.kill());
+      let stderr = "";
+      child.stderr.on("data", (chunk: Buffer) => (stderr += chunk.toString()));
+      child.on("close", (code) => resolve({ code, stderr }));
+      if (end) child.stdin.end(input);
+      else child.stdin.write(input);
+    });
+  const cap = 64_000;
+  const refused = { code: EXIT.failed, stderr: `honsha: --answers holds more than ${cap} bytes: one short line per finding is enough\n` };
+  const file = path.join(dir, "answers.txt");
+  writeFileSync(file, `1: ${"x".repeat(cap - 3)}`);
+  assert.match((await cli(["--answers", file], "", true)).stderr, /^honsha: git rev-parse --show-toplevel failed/);
+  writeFileSync(file, `1: ${"x".repeat(cap - 2)}`);
+  assert.deepEqual(await cli(["--answers", file], "", true), refused);
+  // Standard input left open: reading it whole would wait for an end that never comes.
+  assert.deepEqual(await cli(["--answers", "-"], "x".repeat(cap + 1), false), refused);
 });

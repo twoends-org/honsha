@@ -12,7 +12,7 @@ import {
   mergeBase,
   stampKey,
 } from "../../src/lib/git.ts";
-import { readStamp, readWorkItem, stampIsCurrent, stateDir, writeStamp, writeWorkItem, type WorkItem } from "../../src/lib/state.ts";
+import { MAX_INTENT_CHARS, readStamp, readWorkItem, stampIsCurrent, stateDir, writeStamp, writeWorkItem, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir } from "../helpers/repo.ts";
 
 test("branch queries", (t) => {
@@ -93,4 +93,23 @@ test("work item and stamps are stored per worktree and checked against the conte
   repo.commit({ "a.ts": "2\n" });
   assert.equal(stampIsCurrent(repo.dir, "verify"), false);
   assert.equal(isClean(repo.dir), true, "state files must not appear in the working tree");
+});
+
+test("a work item whose intent is longer than start keeps is refused where it is read", (t) => {
+  const repo = makeRepo(t);
+  const item: WorkItem = {
+    repo: "org/kit",
+    number: 7,
+    title: "Add a thing",
+    url: "https://github.com/org/kit/issues/7",
+    author: "owner-a",
+    approval: "thumbs-up",
+    intent: "😀".repeat(MAX_INTENT_CHARS / 2),
+    branch: "item-1",
+    startedAt: "2026-12-02T10:00:00Z",
+  };
+  writeWorkItem(repo.dir, item);
+  assert.deepEqual(readWorkItem(repo.dir), item, "the longest intent start writes");
+  writeWorkItem(repo.dir, { ...item, intent: `${item.intent}x` });
+  assert.throws(() => readWorkItem(repo.dir), /^Error: malformed work item in .*item\.json$/);
 });
