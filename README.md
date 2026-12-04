@@ -147,7 +147,8 @@ gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 ### The names check
 
 The workflow `names` scans each pull request for the names, as a backstop to `honsha pr`, with the default branch's
-code. Its list is a secret of an environment that only the default branch can use, so no branch's workflow can read
+code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds), the
+branch name, the title and the body. Its list is a secret of an environment that only the default branch can use, so no branch's workflow can read
 it. It runs on `pull_request_target`, which GitHub blocks on public repositories since 2026-12-02 unless an Actions
 event policy allows it: without one, every run of `names` is a startup failure.
 
@@ -176,6 +177,33 @@ as `verify / verify` does, so the ruleset requires it.
 An edit of a pull request's title alone or of its body alone starts a run, on the web or with `gh`; an edit that sends
 the unchanged title along with the body starts none, so `honsha pr` sends the title only when it changed. Pull requests
 from forks get no scan: `names.yml` says why.
+
+#### When `names` finds a name
+
+A red `names` means the name is public already: the push published the branch and every commit on it, and the pull
+request shows its title and body. The check only keeps the name out of the default branch, and every step after it is
+yours, since sessions never force-push or rewrite pushed history. The check's log names each place, never the name:
+a commit's short SHA with its author, committer, message line, path or file line, or the branch, the title or the body.
+
+1. The session pushes nothing more, stops and tells you at once, as for a leaked secret.
+2. A name in the body: edit it out, then delete each older revision that holds it. Click **edited** at the top of the
+   body, choose the revision, then **Options** › **Delete revision from history** and **OK**. Who edited and when stay
+   visible; the content goes. Until then anyone who can read the repository can open it. A pull request's body has
+   the same edit history as a comment
+   ([Tracking changes in a comment](https://docs.github.com/en/communities/moderating-comments-and-conversations/tracking-changes-in-a-comment)).
+3. A name in a commit, the branch name or the title stays on the pull request whatever is pushed later. Squashing at
+   merge keeps it out of the default branch only: the old commits stay reachable through every pull request that
+   references them, by their SHA, and in any fork made meanwhile
+   ([Removing sensitive data from a repository](https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/removing-sensitive-data-from-a-repository)),
+   and the timeline keeps an old title in its `renamed` event
+   ([Issue event types](https://docs.github.com/en/rest/using-the-rest-api/issue-event-types#renamed)). So close the
+   pull request without merging and delete its branch. A session then redoes the work in new commits that hold no
+   name, on a branch GitHub no longer has, so nothing is force-pushed, and `honsha pr` opens a new pull request. The
+   branch and the title come from the issue's title: edit a name out of the issue first.
+4. What the closed pull request still shows, only GitHub Support removes, and asking is your call. Support helps only
+   with sensitive data whose risk rotating credentials cannot mitigate. The request gives the repository, the pull
+   request and the commits' SHAs and says what kind of data it is, never the name or what the commits hold (the same
+   page, "Fully removing the data from GitHub").
 
 ### Probe it
 
