@@ -12,7 +12,7 @@
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
-import { CliError, EXIT, usageError } from "../lib/errors.ts";
+import { CliError, errorMessage, EXIT, usageError } from "../lib/errors.ts";
 import { runOk } from "../lib/exec.ts";
 import { isPublicRepo, originRepo, realIO, type GitHubIO } from "../lib/gh.ts";
 import {
@@ -51,7 +51,13 @@ const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
 export async function run(args: string[]): Promise<number> {
   const file = parseCommandArgs({ args, options: { "body-file": { type: "string" } } }, USAGE).values["body-file"];
   if (file === undefined) throw usageError(`--body-file is required\n${USAGE}`);
-  return pr(process.cwd(), readFileSync(file === "-" ? 0 : file, "utf8"), realIO);
+  let bodyText: string;
+  try {
+    bodyText = readFileSync(file === "-" ? 0 : file, "utf8");
+  } catch (error) {
+    throw new CliError(`cannot read ${file}: ${errorMessage(error)}`);
+  }
+  return pr(process.cwd(), bodyText, realIO);
 }
 
 /** `namesDir`: the host folder that holds names.txt. */
@@ -127,13 +133,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];
-  const touched = [
-    ...new Set(
-      changedFiles(root, base)
-        .flatMap((file) => [file.path, file.oldPath ?? ""])
-        .filter((file) => file !== ""),
-    ),
-  ];
+  const touched = [...new Set(changedFiles(root, base).flatMap((file) => [file.path, file.oldPath ?? file.path]))];
   const quoted = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
   const ci = touched.filter((file) => file.startsWith(".github/"));
   if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${quoted(ci)}.`);
