@@ -181,7 +181,8 @@ client's. Print it and store it again then: until you do, the check misses the n
 --list` keeps a fingerprint of the list it printed and GitHub's time of the print, in `names-printed.json` in the host
 folder, and doctor reports when the host's list no longer matches that print, or when the secret was last stored
 before it. Nothing reaches a run's log, which anyone can read on a public repository. Doctor cannot tell what you
-stored, so a list other than the last one printed goes unnoticed.
+stored, so a list other than the last one printed goes unnoticed. It finds the kit's repository through the plugin's
+marketplace, on GitHub or in a local clone whose origin is there; with any other marketplace the line fails.
 
 An edit of a pull request's title alone or of its body alone starts a run, on the web or with `gh`; an edit that sends
 the unchanged title along with the body starts none, so `honsha pr` sends the title only when it changed. Pull requests

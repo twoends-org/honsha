@@ -18,7 +18,11 @@ import { isRecord, readJsonFileIfExists } from "./json.ts";
 import { agentLogin } from "./person.ts";
 
 export const NAMES_FILE = "names.txt";
-/** What `names --list` last printed, as a fingerprint, and when: in the host folder, beside names.txt. */
+/**
+ * What `names --list` last printed, as a fingerprint, and when: in the host folder, beside names.txt. Like names.txt,
+ * it is trusted host state: whoever can write there could empty the list itself, which hiding doctor's report is less
+ * than.
+ */
 const PRINTED_FILE = "names-printed.json";
 
 export function parseNames(text: string): { names: string[]; drops: string[] } {
@@ -73,6 +77,8 @@ export async function ciListBehind(gh: GhRunner, hostDir: string, repo: string):
   if (!isRecord(printed) || printed["fingerprint"] !== fingerprint(await hostNames(gh, hostDir))) {
     return "this host's list changed since `honsha names --list` last printed it";
   }
+  // GitHub returns a secret's name and times, never its value, to a collaborator with the `repo` scope (REST docs, "Get
+  // an environment secret"); the agent's write access suffices (run as the agent on the kit, 2026-12-04).
   const stored = await ghOk(gh, ["api", `repos/${repo}/environments/names/secrets/HONSHA_NAMES`, "--jq", ".updated_at"]);
   // An unreadable time compares as false, and so reports.
   return Date.parse(stored.trim()) >= Date.parse(String(printed["at"])) ? undefined : "the list was printed after HONSHA_NAMES was last stored";

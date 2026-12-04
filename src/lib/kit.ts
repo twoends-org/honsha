@@ -6,7 +6,7 @@
 // commit, shortened to 12 characters, as its version, so each merge to main is a version. The kit's repository is
 // the plugin's marketplace source (known_marketplaces.json beside it), or the clone's origin remote; its main comes
 // from `git ls-remote`. Both files are Claude Code's own and may change shape: `doctor` reads them every day.
-import { realpathSync } from "node:fs";
+import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { programMessage, runSync, type Runner } from "./exec.ts";
 import { isRecord, readJsonFileIfExists } from "./json.ts";
@@ -83,11 +83,14 @@ function originUrl(root: string): string | undefined {
 }
 
 /**
- * The kit's repository on GitHub, `owner/name`, from the plugin's marketplace; undefined when it is not on GitHub. It
- * becomes part of an API path: GitHub's own characters only, and no `.` or `..` segment.
+ * The kit's repository on GitHub, `owner/name`, from the plugin's marketplace: GitHub's `repo`, a GitHub URL, or a
+ * local clone whose origin is one; undefined otherwise. It becomes part of an API path: GitHub's own characters only,
+ * and no `.` or `..` segment. A URL that carries credentials is not read.
  */
 export function kitRepo(claudeDir: string, plugin: InstalledPlugin): string | undefined {
-  return /^https:\/\/github\.com\/([A-Za-z0-9-]+\/\w[\w.-]*?)\.git$/.exec(marketplaceUrl(claudeDir, plugin.marketplace) ?? "")?.[1];
+  const source = marketplaceUrl(claudeDir, plugin.marketplace) ?? "";
+  const url = existsSync(source) ? (originUrl(source) ?? "") : source;
+  return /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9-]+\/\w[\w.-]*?)(?:\.git)?\/?$/.exec(url)?.[1];
 }
 
 /** The git repository a marketplace comes from: GitHub's `repo`, or a git `url` or local `path`. */

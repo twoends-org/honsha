@@ -13,7 +13,7 @@ import { EXIT } from "../../src/lib/errors.ts";
 import { kitRepo, type InstalledPlugin } from "../../src/lib/kit.ts";
 import { hostNames, recordPrinted } from "../../src/lib/names.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
-import { makeTempDir } from "../helpers/repo.ts";
+import { makeRepo, makeTempDir } from "../helpers/repo.ts";
 import { fakeRunner, ghStatus, type Answer } from "./host-tools/fake.ts";
 
 const AGENT = "acme-agent";
@@ -280,6 +280,25 @@ test("the names line reports a CI list stored before the host's list was printed
   assert.doesNotMatch(JSON.stringify([current, behind, grown]), /Pat|Doe|widgetco|portal|acme|shop/i);
 
   assert.equal((await checkNames(io({}).run, hostDir, undefined)).status, "fail");
+});
+
+test("the kit's repository comes from a GitHub marketplace or a local clone whose origin is on GitHub, and is a strict owner/name", (t) => {
+  const claudeDir = makeTempDir(t);
+  const plugin = makePlugin(claudeDir);
+  const repoOf = (source: Record<string, string>): string | undefined => {
+    writeFileSync(path.join(claudeDir, "plugins", "known_marketplaces.json"), JSON.stringify({ honsha: { source } }));
+    return kitRepo(claudeDir, plugin);
+  };
+  assert.equal(repoOf({ source: "github", repo: "org/kit" }), "org/kit");
+  assert.equal(repoOf({ source: "git", url: "https://github.com/org/kit" }), "org/kit");
+  assert.equal(repoOf({ source: "git", url: "git@github.com:org/kit.git" }), "org/kit");
+  const clone = makeRepo(t);
+  clone.git("remote", "add", "origin", "https://github.com/org/kit.git");
+  assert.equal(repoOf({ source: "directory", path: clone.dir }), "org/kit");
+  assert.equal(repoOf({ source: "directory", path: makeTempDir(t) }), undefined, "a folder that is no clone");
+  assert.equal(repoOf({ source: "git", url: "https://gitlab.example.org/org/kit.git" }), undefined);
+  assert.equal(repoOf({ source: "github", repo: "org/.." }), undefined);
+  assert.equal(repoOf({ source: "git", url: "https://someone@github.com/org/kit.git" }), undefined, "a URL with a user part");
 });
 
 test("host setup is not up to date on a host set up before the allow rule, and doctor names what it adds", async (t) => {
