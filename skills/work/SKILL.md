@@ -63,11 +63,11 @@ the review's points: never repeat one among your own follow-ups.
 After each fix: verify, review and `honsha pr` again.
 
 A pull request merges only when up to date with main: the ruleset requires it. When main moves, merge it into the
-branch, never rebase or force-push, and go on as after a fix; when `honsha verify` finds that a budget no longer fits
-main and the branch together, make room again as in Work. The person never uses GitHub's **Update branch**, which
-would make a commit in their name on the public branch. A kit update needs no step from the person: `honsha` runs the
-installed plugin, also in this session. What this session read at its start stays as it
-was until it compacts: read what the merge changed in `docs/decisions.md`.
+branch, never rebase or force-push, and go on as after a fix. When `honsha verify` finds that main and the branch
+together no longer fit a budget, make room again: in the code as in Work, in the decision log as its header says. The
+person never uses GitHub's **Update branch**, which would make a commit in their name on the public branch. A kit
+update needs no step from the person: `honsha` runs the installed plugin, also in this session. What this session read
+at its start stays as it was until it compacts: read what the merge changed in `docs/decisions.md`.
 
 ## 7. Stop
 

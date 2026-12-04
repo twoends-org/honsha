@@ -1,4 +1,5 @@
-// The shape of a command module. Each command lives in src/commands/<name>.ts and exports these two names:
+// The shape of a command module. Its helpers live in src/commands/<name>/: `honsha help` fails on a file in
+// src/commands/ that is not a command. Each command lives in src/commands/<name>.ts and exports these two names:
 //
 //   export const summary = "One line for `honsha help`.";
 //   export async function run(args: string[]): Promise<number> { ... return EXIT.ok; }
