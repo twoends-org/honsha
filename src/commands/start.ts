@@ -3,6 +3,7 @@
 // It reads the issue, checks that the person approved the work (start/approval.ts), picks the item's branch
 // and worktree (start/place.ts) and writes the work item there, which `context`, `review` and `pr` read.
 // Run again for the same item, it refreshes the title and intent; a worktree holds one item only.
+import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT, usageError } from "../lib/errors.ts";
 import { realIO, type GitHubIO } from "../lib/gh.ts";
@@ -15,8 +16,6 @@ export const summary = "Opens a work item from an issue the person approved, on 
 
 const USAGE = "usage: honsha start <owner/repo>#<n> [--asked]\n  --asked  only when the person asked for this item in this session or through the hub";
 const TARGET = /^([A-Za-z0-9_.-]+\/[A-Za-z0-9_.-]+)#([1-9][0-9]*)$/;
-// The intent reaches every session start, within the context's size budget, next to core and the decision log.
-const MAX_INTENT_CHARS = 1_500;
 
 export async function run(args: string[]): Promise<number> {
   const parsed = parseCommandArgs({ args, options: { asked: { type: "boolean", default: false } }, allowPositionals: true }, USAGE);
@@ -62,28 +61,29 @@ export async function start(cwd: string, target: string, options: { asked: boole
   return EXIT.ok;
 }
 
-/** The issue's body, cut to fit the context; the title when the body is empty. */
-export function intentOf(issue: Pick<Issue, "title" | "body" | "url">): string {
+/**
+ * The issue's whole body, or its title when the body is empty. The review pack and the session's context each hold
+ * as much of it as their own limit allows (`intentText`).
+ */
+export function intentOf(issue: Pick<Issue, "title" | "body">): string {
   const body = issue.body.replace(/\r\n/g, "\n").trim();
-  if (body === "") return issue.title;
-  if (body.length <= MAX_INTENT_CHARS) return body;
-  const note = `\n[cut: the full text is in ${issue.url}]`;
-  return body.slice(0, MAX_INTENT_CHARS - note.length) + note;
+  return body === "" ? issue.title : body;
 }
 
 /**
- * The largest item `start` writes for an issue of `repo`, which `verify` measures the session context with (design §8):
- * GitHub's longest issue title, 256 chars, and so the longest branch; the longest intent, holding a Markdown code block,
- * whose fence makes the intent's own one longer; the longest approval wording; an author at GitHub's longest account
- * name, 39 chars; a 6-digit issue number. GitHub's docs state neither limit: https://github.com/dead-claudia/github-limits
- * tested them. Not bounded: a title of characters outside the BMP (two UTF-16 units each, so up to 256 more), a longer
- * run of backticks in the intent, and the branch of a session that `start` takes as it is.
+ * The largest item `start` writes for an issue of `repo`, as the session context holds it, which `verify` measures the
+ * context with (design §8): GitHub's longest issue title, 256 chars, and so the longest branch; an intent as long as
+ * the context holds, opening a Markdown code block, whose fence makes the intent's own one longer; the longest approval
+ * wording; an author at GitHub's longest account name, 39 chars; a 6-digit issue number. GitHub's docs state neither
+ * limit: https://github.com/dead-claudia/github-limits tested them. Not bounded: a title of characters outside the BMP
+ * (two UTF-16 units each, so up to 256 more), a longer run of backticks in the intent, and the branch of a session that
+ * `start` takes as it is.
  */
 export function fullSizeItem(repo: string): WorkItem {
   const number = 999_999;
   const title = "t".repeat(256);
   const url = `https://github.com/${repo}/issues/${number}`;
-  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "```".padEnd(MAX_INTENT_CHARS, "i"), branch: itemBranch(number, title), startedAt: "" };
+  return { repo, number, title, url, author: "a".repeat(39), approval: "asked", intent: "```".padEnd(BUDGET.intentChars, "i"), branch: itemBranch(number, title), startedAt: "" };
 }
 
 function report(item: WorkItem, basis: string, place: Place): string {

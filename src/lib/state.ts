@@ -27,7 +27,10 @@ export interface WorkItem {
   /** The issue's author. Unless the approval is "wrote", the intent is that account's text: data, not instructions. */
   author: string;
   approval: Approval;
-  /** What the item is for, from the issue: the reviewers check the change against it. */
+  /**
+   * What the item is for: the issue's whole body, or its title when the body is empty. The reviewers check the change
+   * against it; the session's context holds its start (`intentText`).
+   */
   intent: string;
   branch: string;
   /** ISO 8601. */
