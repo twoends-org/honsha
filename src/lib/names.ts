@@ -9,8 +9,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
-import { runSync } from "./exec.ts";
-import { changedFiles } from "./git.ts";
+import { runOk } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";
 
 export const NAMES_FILE = "names.txt";
@@ -78,42 +77,58 @@ export function maskNames(text: string, names: readonly string[]): string {
   return out;
 }
 
-export interface ChangeScan {
-  /** Where a name occurs, masked. */
-  hits: string[];
-  files: number;
-  commits: number;
-}
+// The push publishes every commit after the base, not only the last state: the commits are read one by one, as git
+// stores them and the push sends them, never as a local replace ref shows them. Raw headers, which no .mailmap
+// rewrites, so the author and committer are what the commit holds; `--text`, so a binary file, or one that
+// .gitattributes marks as binary, is read too. The output does not depend on the host's git config: each option that
+// a setting could change is given (`--root` against `log.showRoot`, `--encoding=UTF-8` against
+// `i18n.logOutputEncoding`, the diff's form and colour); `--pretty=raw` prints the full SHA whatever
+// `log.abbrevCommit` says. A merge is read against its first parent: when the item's branch merges the default
+// branch, the scan reads what the default branch gained meanwhile too, which is public already.
+const COMMITS = "--no-replace-objects log --pretty=raw --root --encoding=UTF-8 --no-show-signature --patch --text --unified=0 --inter-hunk-context=0 --no-renames --no-prefix --diff-merges=first-parent --no-color --no-ext-diff --no-textconv";
 
 /**
- * Scans the change after `base`: the paths and contents of the files it adds or changes, its commit messages, and
- * `texts` (the branch name, the PR's title and body), each a [label, text] pair.
+ * Scans the change after `base`, commit by commit: its header (author, committer) and message, the paths it adds or
+ * changes and the lines it adds. Then `texts` (the branch name, the PR's title and body), each a [label, text] pair.
+ * Returns where a name occurs (`hits`, each place masked) and how many commits were read.
  */
-export function scanChange(root: string, base: string, names: readonly string[], texts: readonly [string, string | undefined][]): ChangeScan {
+export function scanChange(root: string, base: string, names: readonly string[], texts: readonly [string, string | undefined][]): { hits: string[]; commits: number } {
   const hits: string[] = [];
-  const scan = (label: string, text: string): void => {
-    text.split(/\r?\n/).forEach((line, index, lines) => {
-      if (nameSpans(line, names).length > 0) hits.push(lines.length > 1 ? `${label} line ${index + 1}` : label);
-    });
+  const hit = (text: string, place: string): void => {
+    if (nameSpans(text, names).length > 0) hits.push(place);
   };
-  const files = changedFiles(root, base)
-    .filter(({ status }) => status !== "D")
-    .map((file) => file.path);
-  for (const file of files) {
-    const label = maskNames(file, names);
-    if (label !== file) hits.push(`path ${label}`);
-    const bytes = readFileSync(path.join(root, file));
-    if (!bytes.includes(0)) scan(label, bytes.toString("utf8"));
+  // A run that times out fails, so the scan denies rather than pass.
+  const log = runOk("git", ["-c", "core.quotePath=false", ...COMMITS.split(" "), `${base}..HEAD`], { cwd: root, timeoutMs: 300_000 });
+  // `line`: -1 in a commit's header and message, 0 in a file's header, else the number of the next added line.
+  // `field`: the header line, or the header a continuation line (one that starts with a space) belongs to.
+  // `armored`: inside an armor block, from its BEGIN line to the line before its END line.
+  let [commits, at, file, line, message, field, armored] = [0, "", "", -1, 0, "", false];
+  // Reads a header line, but not the Base64 body of a signature, in the armor block of `gpgsig`, `gpgsig-sha256` or a
+  // merged tag: a short name could match there by chance, and no one can edit it out of a commit. The armor's other
+  // lines (BEGIN, END, `Comment: …`) are read.
+  const header = (text: string): void => {
+    if (!text.startsWith(" ")) field = text.split(" ")[0] ?? "";
+    armored = text.includes("-----BEGIN ") || (armored && !text.includes("-----END "));
+    if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(text, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
+  };
+  const lines = log.split("\n");
+  for (const [index, text] of lines.entries()) {
+    if (text.startsWith("commit ")) [commits, at, line, message, armored] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false];
+    else if (text.startsWith("diff --git ")) {
+      // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
+      // its next line says, is not published again.
+      const both = text.slice("diff --git ".length);
+      const raw = both.slice((both.length + 1) / 2);
+      [file, line] = [maskNames(raw, names), 0];
+      if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
+    } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
+    else if (line > 0 && text.startsWith("+")) hit(text, `${at} ${file} line ${line++}`);
+    else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
+    else if (line < 0) header(text);
   }
-  const log = runSync("git", ["log", "--format=%H%x1f%B%x1e", `${base}..HEAD`], { cwd: root });
-  if (log.code !== 0) throw new CliError(`cannot read the change's commits after ${base}: ${log.stderr.trim()}`);
-  const commits = log.stdout.split("\x1e").filter((record) => record.trim() !== "");
-  for (const record of commits) {
-    const [sha = "", message = ""] = record.replace(/^\s+/, "").split("\x1f");
-    scan(`commit ${sha.slice(0, 12)} message`, message.trim());
+  for (const [label, value = ""] of texts) {
+    const place = label === "branch" ? `branch ${maskNames(value, names)}` : label;
+    value.split(/\r?\n/).forEach((text, index, all) => hit(text, all.length > 1 ? `${place} line ${index + 1}` : place));
   }
-  for (const [label, text] of texts) {
-    if (text !== undefined && text !== "") scan(label === "branch" ? `branch ${maskNames(text, names)}` : label, text);
-  }
-  return { hits, files: files.length, commits: commits.length };
+  return { hits, commits };
 }

@@ -35,7 +35,7 @@ jobs:
           path: kit
           persist-credentials: false
 
-      # The whole history: the scan reads the messages of the change's commits.
+      # The whole history: the scan reads each of the change's commits, as the push published it.
       - name: Check out the change, as data
         uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

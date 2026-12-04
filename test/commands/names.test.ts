@@ -40,10 +40,10 @@ test("on a host: the host's list, the change since the merge base, the branch; a
 
   const github = fakeGitHub({ agent: "agent-bot", admins: [], repos: ["org/kit", "acme/portal"] });
   assert.equal(await names(repo.dir, {}, github.io, dir), EXIT.ok);
-  assert.equal(github.output(), "honsha names: no listed name in 1 files, 1 commit messages, the branch name\n");
+  assert.equal(github.output(), "honsha names: no listed name in 1 commits, the branch name\n");
 
   repo.commit({ "docs/portal.md": "x\n" });
   const again = fakeGitHub({ agent: "agent-bot", admins: [], repos: ["org/kit", "acme/portal"] });
   assert.equal(await names(repo.dir, {}, again.io, dir), EXIT.failed);
-  assert.match(again.output(), /1 places hold a personal name \(not printed here\):\n {2}path docs\/\*{6}\.md\n/);
+  assert.match(again.output(), /1 places hold a personal name \(not printed here\):\n {2}commit [0-9a-f]{12} path docs\/\*{6}\.md\n/);
 });

@@ -72,7 +72,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     if (hits.length > 0) {
       throw new CliError(
         `${repo} is public, and ${hits.length} places hold a personal name (not printed here):\n  ${hits.join("\n  ")}\n` +
-          "Remove each one (a commit message: reword the commit before it is pushed), then run honsha verify and honsha review again. " +
+          "Remove each one: a hit in a commit stays in the branch's history until the commits not yet pushed are rewritten; one in a pushed commit is public, so stop and tell the person (README, The names check). Then run honsha verify and honsha review again. " +
           "A hit that is a common word, because a repository is named like one, is the person's to drop with a `!word` line in names.txt.",
       );
     }
