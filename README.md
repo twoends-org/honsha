@@ -148,10 +148,11 @@ gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 ### The names check
 
 The workflow `names` scans each pull request for the names, as a backstop to `honsha pr`, with the default branch's
-code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds), the
-branch name, the title and the body. Its list is a secret of an environment that only the default branch can use, so
-no branch's workflow can read it. It runs on `pull_request_target`, which GitHub blocks on public repositories since
-2026-12-02 unless an Actions event policy allows it: without one, every run of `names` is a startup failure.
+code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds, read as
+UTF-8, UTF-16 or Latin-1), the branch name, the title and the body. Its list is a secret of an environment that only
+the default branch can use, so no branch's workflow can read it. It runs on `pull_request_target`, which GitHub
+blocks on public repositories since 2026-12-02 unless an Actions event policy allows it: without one, every run of
+`names` is a startup failure.
 
 1. **Settings** › **Environments** › **New environment**, named `names`.
 2. Under **Deployment branches and tags**, choose **Selected branches and tags** and add the rule `main`.
@@ -167,10 +168,9 @@ no branch's workflow can read it. It runs on `pull_request_target`, which GitHub
 node <host folder>/bin/honsha.mjs names --list
 ```
 
-5. Store it as the environment's secret `HONSHA_NAMES` with your own login, which `host setup` has removed from this
-   host: on github.com, in **Settings** › **Environments** › `names`, **Add environment secret**, or from a terminal
-   where `gh` is signed in as you, `gh secret set HONSHA_NAMES --env names --repo <org>/honsha`, which reads the
-   value from its input. Store the list as printed, and the last one printed.
+5. Store it as the environment's secret `HONSHA_NAMES` with your own login, on github.com, since `host setup` has
+   removed it from this host: **Settings** › **Environments** › `names`, **Add environment secret**. Store the list
+   as printed, and the last one printed.
 
 Without the secret the check fails. Its check run `names` comes from GitHub Actions on the pull request's head commit,
 as `verify / verify` does, so the ruleset requires it.
