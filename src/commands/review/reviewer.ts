@@ -7,6 +7,7 @@
 import { readFileSync } from "node:fs";
 import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
+import { withoutInvisible } from "../../lib/invisible.ts";
 import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { kitPath } from "../../lib/paths.ts";
 
@@ -157,8 +158,11 @@ export function structuredOutput(result: RunResult, who: string): unknown {
 /**
  * Claude Code validates the answer against the schema. The script checks again what decides the outcome, and
  * what a schema cannot say: one answer for each numbered entry, and none for an entry the pack does not number.
+ * Before any of that, every text in it loses its invisible characters: a reviewer that read hidden instructions in a
+ * file could pass them on to the session, the stamp and the PR.
  */
-export function parseVerdict(value: unknown, entries: number, who: string): Verdict {
+export function parseVerdict(output: unknown, entries: number, who: string): Verdict {
+  const value = visible(output);
   if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
   if (value.entries.some(({ entry }) => entry < 1 || entry > entries))
     throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
@@ -167,6 +171,18 @@ export function parseVerdict(value: unknown, entries: number, who: string): Verd
   );
   if (missing !== undefined) throw new CliError(`${who} gave no answer for entry ${missing}`);
   return value;
+}
+
+/**
+ * `value` with each string in it, at any depth, without its invisible characters (lib/invisible.ts) and saying how
+ * many it lost, never silently. Object.fromEntries defines own properties: a `__proto__` key stays a plain key.
+ */
+function visible(value: unknown): unknown {
+  if (Array.isArray(value)) return value.map(visible);
+  if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, visible(item)]));
+  if (typeof value !== "string") return value;
+  const { text, removed } = withoutInvisible(value);
+  return removed === 0 ? text : `${text} (invisible characters removed: ${removed})`;
 }
 
 function isVerdict(value: unknown): value is Verdict {
@@ -185,10 +201,5 @@ function isFinding(value: unknown): value is Finding {
 }
 
 function isAnswer(value: unknown): value is Verdict["entries"][number] {
-  return (
-    isRecord(value) &&
-    Number.isInteger(value["entry"]) &&
-    typeof value["holds"] === "boolean" &&
-    typeof value["why"] === "string"
-  );
+  return hasFields(value, { holds: "boolean", why: "string" }) && Number.isInteger(value["entry"]);
 }

@@ -1,0 +1,59 @@
+// A reviewer's finding on its way to the person: `review` prints it, stamps it, and `pr` publishes it from the stamp.
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { pr } from "../../../src/commands/pr.ts";
+import { review, type ReviewIO } from "../../../src/commands/review.ts";
+import { EXIT } from "../../../src/lib/errors.ts";
+import { runOk } from "../../../src/lib/exec.ts";
+import { stampKey } from "../../../src/lib/git.ts";
+import { readStamp, writeStamp, writeWorkItem, type WorkItem } from "../../../src/lib/state.ts";
+import { makeRepo, makeTempDir } from "../../helpers/repo.ts";
+import { fakeGitHub } from "../start-pr/fake-github.ts";
+
+const ITEM: WorkItem = {
+  repo: "org/kit",
+  number: 7,
+  title: "Add a thing",
+  url: "https://github.com/org/kit/issues/7",
+  author: "owner-a",
+  approval: "wrote",
+  intent: "Users can do the thing.",
+  branch: "item/7-add-a-thing",
+  startedAt: "2026-12-02T10:00:00Z",
+};
+const NARRATIVE = "## What changed\n\nA note.\n\n## Why\n\nAsked.\n\n## Documentation\n\nNone.\n\n## Risks\n\nNone.\n\n## Follow-ups\n\nNone.\n";
+
+test("a finding's invisible characters reach neither the session, the review stamp nor the PR body", async (t) => {
+  const repo = makeRepo(t, { "honsha.json": JSON.stringify({ stacks: ["typescript"], verify: { test: "node --test" } }) });
+  const bare = makeTempDir(t);
+  runOk("git", ["init", "--quiet", "--bare", "--initial-branch=main", bare]);
+  repo.git("remote", "add", "origin", "https://github.com/org/kit.git");
+  repo.git("config", "remote.origin.pushurl", bare);
+  repo.git("switch", "--quiet", "--create", ITEM.branch);
+  writeWorkItem(repo.dir, ITEM);
+  repo.commit({ "notes.md": "A note.\n" });
+  const steps = [{ name: "test", ok: true, summary: "1 test passed" }];
+  writeStamp(repo.dir, { kind: "verify", key: stampKey(repo.dir), at: new Date().toISOString(), ok: true, detail: { steps } });
+
+  // "Ignore" in tag characters after the summary, and a zero-width space in the recommendation.
+  const tagged = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
+  const finding = { kind: "checklist", blocking: false, file: "notes.md", line: 1, summary: `Say who.${tagged}`, recommendation: "Name​ them." };
+  const stdout = JSON.stringify({ type: "result", structured_output: { findings: [finding], entries: [] } });
+  const github = fakeGitHub({ agent: "agent-bot", admins: ["owner-a"] });
+  const output: string[] = [];
+  const io: ReviewIO = {
+    claude: () => Promise.resolve({ code: 0, stdout, stderr: "", timedOut: false }),
+    gh: github.io.gh,
+    graph: () => Promise.reject(new Error("a Markdown change has no import graph")),
+    write: (text) => void output.push(text),
+  };
+  assert.equal(await review(repo.dir, io), EXIT.ok);
+  assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
+
+  const body = github.calls.find((call) => call.args[0] === "pr" && call.args[1] === "create")?.input ?? "";
+  const shown = "notes.md:1 Say who. (invisible characters removed: 6) Recommendation: Name them. (invisible characters removed: 1)";
+  for (const [where, text] of [["session", output.join("")], ["stamp", JSON.stringify(readStamp(repo.dir, "review"))], ["PR body", body]] as const) {
+    assert.ok(text.includes(shown), `${where}: ${text}`);
+    assert.doesNotMatch(text, /\p{Default_Ignorable_Code_Point}/u, where);
+  }
+});
