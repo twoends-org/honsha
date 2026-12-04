@@ -17,4 +17,4 @@ a standard states or a check enforces. The design is in `docs/design.md`.
 - 2026-12-03: Organisation actions policy: GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA.
 - 2026-12-03: A repository Actions policy allows `pull_request_target` for `names.yml` alone; public repositories block it without one.
 - 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.
-- 2026-12-04: Windows hosts run with Smart App Control off: it refuses the unsigned native binaries `verify` runs (README, Install).
+- 2026-12-04: Windows hosts run with Smart App Control off, which refuses `verify`'s unsigned native binaries.
