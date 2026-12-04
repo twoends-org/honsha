@@ -113,13 +113,13 @@ export function scanChange(root: string, base: string, names: readonly string[],
       const raw = both.slice((both.length + 1) / 2);
       [file, line] = [maskNames(raw, names), 0];
       if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
-    } else if (text.startsWith("@@ ")) line = Number(/\+(\d+)/.exec(text)?.[1]);
+    } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
     else if (line > 0 && text.startsWith("+")) hit(text, `${at} ${file} line ${line++}`);
     else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
     else if (line < 0) {
       if (!text.startsWith(" ")) field = text.split(" ")[0] ?? "";
       // A signature is Base64, where a short name could match by chance, and no one can edit it out of a commit.
-      if (!field.startsWith("gpgsig")) hit(text, `${at} ${field === "author" || field === "committer" ? field : "header"}`);
+      if (!field.startsWith("gpgsig")) hit(text, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
     }
   }
   for (const [label, value = ""] of texts) {
