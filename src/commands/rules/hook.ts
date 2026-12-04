@@ -3,8 +3,9 @@
 // Claude Code sends one JSON object on standard input. A field that is missing or of the wrong type reads as
 // absent, and any internal error becomes one stderr line and exit 0: a hook must never break a session.
 import { text } from "node:stream/consumers";
-import { errorMessage, EXIT } from "../../lib/errors.ts";
+import { EXIT } from "../../lib/errors.ts";
 import { isRecord, parseJson } from "../../lib/json.ts";
+import { quoted } from "../../lib/quoted.ts";
 
 export interface HookInput {
   sessionId: string | undefined;
@@ -33,7 +34,7 @@ export async function runHook(name: string, body: (input: HookInput) => object |
 
 /** One short stderr line: Claude Code shows a hook's stderr only in its debug output. */
 export function warn(what: string, error: unknown): void {
-  process.stderr.write(`honsha ${what}: ${(errorMessage(error).split("\n")[0] ?? "").slice(0, 200)}\n`);
+  process.stderr.write(`honsha ${what}: ${quoted(error)}\n`);
 }
 
 function parseInput(json: string): HookInput {
