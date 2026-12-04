@@ -10,7 +10,7 @@ import { run as runProgram } from "../lib/exec.ts";
 import { installedPlugin, kitRepo, type InstalledPlugin } from "../lib/kit.ts";
 import { claudeDir, hostDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
-import { check, exitCode, formatCheck, guarded, quoted, type Check } from "./doctor/checklist.ts";
+import { exitCode, formatCheck, guarded, type Check } from "./doctor/checklist.ts";
 import {
   checkBetterleaks,
   checkHostSetup,
@@ -87,12 +87,12 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
   add(await guarded("sign-in", () => checkSignIn(io.run, knownAgent(options.hostDir))));
   add(await guarded("token", () => checkToken(io.run, io.now())));
   let plugin: InstalledPlugin | undefined;
-  try {
-    plugin = installedPlugin(options.claudeDir);
-    add(await guarded("plugin", () => checkPlugin(io.run, options.claudeDir, plugin)));
-  } catch (error) {
-    add(check("fail", "plugin", quoted(error)));
-  }
+  add(
+    await guarded("plugin", () => {
+      plugin = installedPlugin(options.claudeDir);
+      return checkPlugin(io.run, options.claudeDir, plugin);
+    }),
+  );
   const settingsFile = path.join(options.claudeDir, "settings.json");
   add(await guarded("host setup", () => checkHostSetup(io.run, settingsFile, options.hostDir, plugin !== undefined)));
   add(await guarded("names", () => checkNames(io.run, options.hostDir, plugin && kitRepo(options.claudeDir, plugin))));

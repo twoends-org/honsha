@@ -1,12 +1,9 @@
 // The ok / warn / fail checklist that `doctor` and `kit-check` print. Only a fail changes the exit code: a warn is
 // something to fix soon, a note something the person checks by hand.
-import { errorMessage, EXIT } from "../../lib/errors.ts";
-import { withoutInvisible } from "../../lib/invisible.ts";
+import { EXIT } from "../../lib/errors.ts";
+import { quoted } from "../../lib/quoted.ts";
 
 export type Status = "ok" | "warn" | "fail" | "note";
-
-// The longest line a check quotes, in UTF-16 units.
-export const QUOTED = 200;
 
 export interface Check {
   status: Status;
@@ -26,19 +23,6 @@ export async function guarded(name: string, body: () => Check | Promise<Check>):
   } catch (error) {
     return check("fail", name, quoted(error));
   }
-}
-
-/**
- * An error, or a program's or a model's message, as a line of the checklist quotes it (standards/areas/input.md, output
- * and limits): its first line cut at 200 UTF-16 units with "…", without control characters, and without invisible
- * characters (lib/invisible.ts), which it counts. It may quote gh's, git's or a session's output.
- */
-export function quoted(error: unknown): string {
-  const [line = ""] = errorMessage(error).split("\n", 1);
-  // A cut between an emoji's two units leaves a lone surrogate (Cs), removed with the control characters (Cc).
-  const shown = withoutInvisible(line.slice(0, QUOTED).replace(/[\p{Cc}\p{Cs}]/gu, ""));
-  const removed = shown.removed === 0 ? "" : ` (invisible characters removed: ${shown.removed})`;
-  return `${shown.text}${line.length > QUOTED ? "…" : ""}${removed}`;
 }
 
 export function formatCheck(item: Check): string {
