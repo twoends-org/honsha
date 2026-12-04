@@ -177,17 +177,16 @@ test("a commit is read as stored, not as a replace ref shows it; its headers too
 test("the host's git config does not change what the scan reads", (t) => {
   const repo = makeRepo(t);
   const base = repo.git("rev-parse", "HEAD").trim();
-  for (const [key, value] of [
-    ["log.showRoot", "false"],
-    ["i18n.logOutputEncoding", "ISO-8859-1"],
-    ["log.abbrevCommit", "true"],
-    ["log.decorate", "full"],
-    ["color.ui", "always"],
-    ["diff.noprefix", "true"],
-    ["diff.interHunkContext", "10"],
-  ]) {
-    repo.git("config", key, value);
-  }
+  const config = {
+    "log.showRoot": "false",
+    "i18n.logOutputEncoding": "ISO-8859-1",
+    "log.abbrevCommit": "true",
+    "log.decorate": "full",
+    "color.ui": "always",
+    "diff.noprefix": "true",
+    "diff.interHunkContext": "10",
+  };
+  for (const [key, value] of Object.entries(config)) repo.git("config", key, value);
   repo.commit({ "docs/list.md": "one\ntwo\nthree\nfour\nfive\nsix\nseven\n" }, "List");
   repo.commit({ "docs/list.md": "one\n2\nthree\nfour\nfive\nsix\nseven\nfor Acme\n" }, "Extend the list");
   const extended = short(repo);
@@ -204,7 +203,7 @@ test("the host's git config does not change what the scan reads", (t) => {
 
   const scan = scanChange(repo.dir, base, ["acme", "Zoë"], []);
   const expected = [`commit ${extended} docs/list.md line 8`, `commit ${rooted} author`, `commit ${rooted} message line 1`, `commit ${rooted} docs/f.md line 1`];
-  assert.deepEqual([...scan.hits].sort(), expected.sort());
+  assert.deepEqual(scan.hits.toSorted(), expected.toSorted());
   assert.equal(scan.commits, 5);
 });
 
