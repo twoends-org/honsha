@@ -177,9 +177,10 @@ test("a name is found in a file in UTF-16, in either byte order, and in Latin-1"
   const repo = makeRepo(t);
   const base = repo.git("rev-parse", "HEAD").trim();
   const files = {
-    // A UTF-16 file's lines after the first start or end with one byte of the newline before or after them.
-    "le.txt": Buffer.from("﻿x\r\nFor Acme.\r\n", "utf16le"),
-    "be.txt": Buffer.from("﻿x\nFor Wiłbo.\n", "utf16le").swap16(),
+    // The UTF-16 files start with their byte order mark; their lines after the first start or end with one byte of the
+    // newline before or after them.
+    "le.txt": Buffer.from([0xff, 0xfe, ...Buffer.from("x\r\nFor Acme.\r\n", "utf16le")]),
+    "be.txt": Buffer.from([0xfe, 0xff, ...Buffer.from("x\nFor Wiłbo.\n", "utf16le").swap16()]),
     "latin1.txt": Buffer.from("x\nFor Zoë.\n", "latin1"),
   };
   for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);

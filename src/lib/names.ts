@@ -171,10 +171,11 @@ export function scanChange(root: string, base: string, names: readonly string[],
     if (!(armored && ["gpgsig", "gpgsig-sha256", "mergetag"].includes(field) && /^ [A-Za-z0-9+/=]+$/.test(text))) hit(text, `${at} ${["author", "committer"].includes(field) ? field : "header"}`);
   };
   const lines = log.split("\n");
-  for (const [index, raw] of lines.entries()) {
-    // Each byte is one character of `raw`. Git's own lines are UTF-8; a file's line with a NUL or a byte that is not
-    // UTF-8 (read as U+FFFD) has its readings scanned.
-    const text = Buffer.from(raw, "latin1").toString("utf8");
+  for (const [index, stored] of lines.entries()) {
+    // Each byte is one character of `stored`. Git's own lines are UTF-8; a file's line that holds a NUL, or that is not
+    // UTF-8 and so does not survive being read as UTF-8 and written back, has its readings scanned.
+    const bytes = Buffer.from(stored, "latin1");
+    const text = bytes.toString("utf8");
     if (text.startsWith("commit ")) [commits, at, line, message, armored] = [commits + 1, `commit ${text.slice(7, 19)}`, -1, 0, false];
     else if (text.startsWith("diff --git ")) {
       // Without renames and prefixes the line holds the path twice: "diff --git <path> <path>". A deleted path, which
@@ -184,7 +185,7 @@ export function scanChange(root: string, base: string, names: readonly string[],
       [file, line] = [maskNames(raw, names), 0];
       if (file !== raw && lines[index + 1]?.startsWith("deleted file mode ") !== true) hits.push(`${at} path ${file}`);
     } else if (text.startsWith("@@ ")) line = Number.parseInt(text.slice(text.indexOf(" +") + 2), 10);
-    else if (line > 0 && text.startsWith("+")) hit(/[\0�]/.test(text) ? readings(Buffer.from(raw.slice(1), "latin1")) : text, `${at} ${file} line ${line++}`);
+    else if (line > 0 && text.startsWith("+")) hit(bytes.includes(0) || !Buffer.from(text).equals(bytes) ? readings(bytes.subarray(1)) : text, `${at} ${file} line ${line++}`);
     else if (line < 0 && text.startsWith("    ")) hit(text, `${at} message line ${++message}`);
     else if (line < 0) header(text);
   }
