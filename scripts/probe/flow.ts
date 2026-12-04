@@ -183,16 +183,8 @@ async function prepareEnvironment(setup: Setup, secret: string, io: Io): Promise
   const answer = await ghRecord(io, "person", ["api", `${environment}/deployment-branch-policies`]);
   const policies = Array.isArray(answer["branch_policies"]) ? answer["branch_policies"].filter(isRecord) : [];
   if (!policies.some((entry) => entry["name"] === setup.defaultBranch && entry["type"] === "branch")) {
-    await ghOk(io, "person", [
-      "api",
-      "--method",
-      "POST",
-      `${environment}/deployment-branch-policies`,
-      "-f",
-      `name=${setup.defaultBranch}`,
-      "-f",
-      "type=branch",
-    ]);
+    const branch = { name: setup.defaultBranch, type: "branch" };
+    await ghOk(io, "person", apiCall("POST", `${environment}/deployment-branch-policies`, branch));
   }
   // On standard input: a value in the arguments would show in the process list.
   await ghOk(io, "person", ["secret", "set", SECRET, "--env", ENVIRONMENT, "--repo", setup.repo], secret);
@@ -217,20 +209,16 @@ async function openPull(setup: Setup, id: string, io: Io): Promise<Pull> {
   io.write(`honsha-probe/${id}.txt`, "first push\n");
   // The head commit skips CI, so the only required check on it is the status the agent posts.
   await commitAndPush(io, `Honsha probe ${id} [skip ci]`, setup.branch);
-  const answer = await ghRecord(io, "agent", [
-    "api",
-    "--method",
-    "POST",
-    `repos/${setup.repo}/pulls`,
-    "-f",
-    `title=Honsha probe ${id}`,
-    "-f",
-    `head=${setup.branch}`,
-    "-f",
-    `base=${setup.defaultBranch}`,
-    "-f",
-    "body=Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.",
-  ]);
+  const answer = await ghRecord(
+    io,
+    "agent",
+    apiCall("POST", `repos/${setup.repo}/pulls`, {
+      title: `Honsha probe ${id}`,
+      head: setup.branch,
+      base: setup.defaultBranch,
+      body: "Opened by the Honsha probe to test this repository's ruleset. The person merges it from GitHub Mobile.",
+    }),
+  );
   const head = answer["head"];
   if (!hasFields(answer, { number: "number", html_url: "string" }) || !hasFields(head, { sha: "string" }))
     throw new CliError("creating the pull request: unexpected answer");
@@ -249,29 +237,11 @@ async function directPush(setup: Setup, id: string, io: Io): Promise<Result> {
 
 async function statusStandsIn(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   for (const context of REQUIRED_CHECKS) {
-    await ghOk(io, "agent", [
-      "api",
-      "--method",
-      "POST",
-      `repos/${setup.repo}/statuses/${pull.sha}`,
-      "-f",
-      "state=success",
-      "-f",
-      `context=${context}`,
-      "-f",
-      "description=Posted by the agent account, not by GitHub Actions",
-    ]);
+    const status = { state: "success", context, description: "Posted by the agent account, not by GitHub Actions" };
+    await ghOk(io, "agent", apiCall("POST", `repos/${setup.repo}/statuses/${pull.sha}`, status));
   }
-  await ghOk(io, "person", [
-    "api",
-    "--method",
-    "POST",
-    `repos/${setup.repo}/pulls/${pull.number}/reviews`,
-    "-f",
-    "event=APPROVE",
-    "-f",
-    `commit_id=${pull.sha}`,
-  ]);
+  const approval = { event: "APPROVE", commit_id: pull.sha };
+  await ghOk(io, "person", apiCall("POST", `repos/${setup.repo}/pulls/${pull.number}/reviews`, approval));
   return mergeOutcome(
     await agentMerge(setup, pull.number, pull.sha, io),
     "the agent merged with only its own statuses for the required checks",
@@ -320,14 +290,8 @@ async function finishedJobs(setup: Setup, sha: string, options: Options, io: Io)
 async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   // Requested here and not when the PR opens: GitHub drops a request once its reviewer submits a review, as the
   // person did in check status, and the dismissal does not renew it. The agent requests, as `honsha pr` does.
-  const answer = await ghRecord(io, "agent", [
-    "api",
-    "--method",
-    "POST",
-    `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`,
-    "-f",
-    `reviewers[]=${setup.person}`,
-  ]);
+  const endpoint = `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`;
+  const answer = await ghRecord(io, "agent", apiCall("POST", endpoint, { "reviewers[]": setup.person }));
   const requested = Array.isArray(answer["requested_reviewers"]) ? answer["requested_reviewers"].filter(isRecord) : [];
   if (!requested.some((user) => user["login"] === setup.person)) {
     return unknown(
@@ -348,16 +312,8 @@ async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
 }
 
 function agentMerge(setup: Setup, number: number, sha: string, io: Io): Promise<RunResult> {
-  return io.gh("agent", [
-    "api",
-    "--method",
-    "PUT",
-    `repos/${setup.repo}/pulls/${number}/merge`,
-    "-f",
-    `merge_method=${setup.mergeMethod}`,
-    "-f",
-    `sha=${sha}`,
-  ]);
+  const fields = { merge_method: setup.mergeMethod, sha };
+  return io.gh("agent", apiCall("PUT", `repos/${setup.repo}/pulls/${number}/merge`, fields));
 }
 
 async function commitAndPush(io: Io, message: string, branch: string): Promise<void> {
@@ -416,4 +372,10 @@ async function ghRecord(io: Io, who: Who, args: readonly string[]): Promise<Reco
   const value = await ghJson(io, who, args);
   if (!isRecord(value)) throw new CliError(`gh ${args.slice(0, 2).join(" ")}: unexpected answer`);
   return value;
+}
+
+/** `gh api` with a method and string fields, each passed as `-f key=value`, in their order. */
+function apiCall(method: string, endpoint: string, fields: Record<string, string>): string[] {
+  const flags = Object.entries(fields).flatMap(([key, value]) => ["-f", `${key}=${value}`]);
+  return ["api", "--method", method, endpoint, ...flags];
 }
