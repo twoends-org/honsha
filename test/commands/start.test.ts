@@ -9,7 +9,7 @@ import { buildContext } from "../../src/lib/context.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runOk } from "../../src/lib/exec.ts";
 import { currentBranch } from "../../src/lib/git.ts";
-import { readWorkItem, type WorkItem } from "../../src/lib/state.ts";
+import { MAX_INTENT_CHARS, readWorkItem, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 import { fakeGitHub, NOW, type FakeState } from "./start-pr/fake-github.ts";
 
@@ -134,16 +134,18 @@ test("a closed issue and a malformed target are refused", async (t) => {
   await assert.rejects(run(["org/kit#7", "--force"]), (error) => error instanceof CliError && error.code === EXIT.usage);
 });
 
-test("the item keeps a body up to GitHub's limit whole; a longer one is refused before any branch or worktree", async (t) => {
+test("the item keeps a body up to GitHub's limit whole; a longer one is refused, as such, before any branch or worktree", async (t) => {
   const repo = makeRepo(t);
   repo.git("switch", "--quiet", "--create", "work");
   const longest = "😀".repeat(65_536);
+  assert.equal(longest.length, MAX_INTENT_CHARS);
   await start(repo.dir, "org/kit#7", { asked: false }, fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: longest } }).io);
   assert.equal(readWorkItem(repo.dir)?.intent, longest);
 
   const main = makeRepo(t);
   const tooLong = fakeGitHub({ ...GITHUB, issue: { ...ISSUE, body: `${longest}x` } });
-  await assert.rejects(start(main.dir, "org/kit#7", { asked: false }, tooLong.io), /gh issue view org\/kit#7: unexpected answer/);
+  const refusal = /^org\/kit#7: the body is longer than 131072 UTF-16 units, above GitHub's own limit for an issue: shorten it$/;
+  await assert.rejects(start(main.dir, "org/kit#7", { asked: false }, tooLong.io), (error) => error instanceof CliError && refusal.test(error.message));
   assert.equal(readWorkItem(main.dir), undefined);
   assert.equal(main.git("branch", "--list", "item/*").trim(), "");
   assert.ok(!existsSync(path.join(main.dir, ".claude", "worktrees")));

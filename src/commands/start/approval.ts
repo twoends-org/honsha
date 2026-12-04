@@ -11,7 +11,7 @@ import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
 import { withoutInvisible } from "../../lib/invisible.ts";
 import { isRecord } from "../../lib/json.ts";
 import { agentLogin, isPerson } from "../../lib/person.ts";
-import type { Approval } from "../../lib/state.ts";
+import { MAX_INTENT_CHARS, type Approval } from "../../lib/state.ts";
 
 export interface Issue {
   repo: string;
@@ -30,11 +30,11 @@ export async function readIssue(gh: GhRunner, repo: string, number: number): Pro
   const value = await ghJson(gh, ["issue", "view", String(number), "--repo", repo, "--json", "title,url,body,author,state"]);
   const { title, url, body, author, state }: Record<string, unknown> = isRecord(value) ? value : {};
   const login = isRecord(author) ? author["login"] : undefined;
-  // The item keeps the body whole, and GitHub refuses one longer than 65,536 code points, as
-  // https://github.com/dead-claudia/github-limits tested: at most two UTF-16 units each, so a longer body is refused.
-  if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || body.length > 131_072 || typeof state !== "string" || typeof login !== "string") {
+  if (typeof title !== "string" || typeof url !== "string" || typeof body !== "string" || typeof state !== "string" || typeof login !== "string") {
     throw new CliError(`gh issue view ${repo}#${number}: unexpected answer`);
   }
+  // The item keeps the body whole, as its intent: one longer than GitHub allowed when the kit measured it is refused.
+  if (body.length > MAX_INTENT_CHARS) throw new CliError(`${repo}#${number}: the body is longer than ${MAX_INTENT_CHARS} UTF-16 units, above GitHub's own limit for an issue: shorten it`);
   // Removed where the issue enters: the item, the session's context and the review pack never hold them.
   const [shownTitle, shownBody] = [withoutInvisible(title), withoutInvisible(body)];
   return { repo, number, title: shownTitle.text, url, body: shownBody.text, author: login, state, invisible: shownTitle.removed + shownBody.removed };

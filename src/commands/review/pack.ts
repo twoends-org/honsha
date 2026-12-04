@@ -75,7 +75,8 @@ export async function buildPack(root: string, base: string, item: WorkItem, { re
   const answers = answered.map(visible);
   const shown = { ...item, title: visible(item.title), intent: visible(item.intent) };
 
-  // The intent whole: `start` refused an issue body longer than GitHub's own limit (start/approval.ts).
+  // The intent whole: `start` refused an issue body longer than GitHub's own limit, and `readWorkItem` an item holding a
+  // longer intent (MAX_INTENT_CHARS in lib/state.ts).
   const body = visible([
     section("Work item", `${item.repo}#${item.number}: ${shown.title}\n${item.url}\n\n${intentText(shown, Number.POSITIVE_INFINITY)}`),
     section("Repository", repository.public ? `${repository.name} is public: no line of the change may name the person, their private projects or their clients.` : `${repository.name} is private.`),

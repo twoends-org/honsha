@@ -18,6 +18,13 @@ import { hasFields, isRecord, isStringArray, readJsonFileIfExists, writeJsonFile
  */
 export type Approval = "wrote" | "thumbs-up" | "asked";
 
+/**
+ * The longest intent a work item holds, in UTF-16 units. The item keeps an issue's body whole, and GitHub refuses one
+ * longer than 65,536 code points, as https://github.com/dead-claudia/github-limits tested: at most two units each. So
+ * `start` refuses a longer body (start/approval.ts), and `readWorkItem` an item that holds a longer intent all the same.
+ */
+export const MAX_INTENT_CHARS = 131_072;
+
 export interface WorkItem {
   /** owner/name of the repository holding the issue. */
   repo: string;
@@ -28,8 +35,8 @@ export interface WorkItem {
   author: string;
   approval: Approval;
   /**
-   * What the item is for: the issue's whole body, or its title when the body is empty. The reviewers check the change
-   * against it; the session's context holds its start (`intentText`).
+   * What the item is for: the issue's whole body, or its title when the body is empty, at most MAX_INTENT_CHARS. The
+   * reviewers check the change against it; the session's context holds its start (`intentText`).
    */
   intent: string;
   branch: string;
@@ -99,7 +106,8 @@ export function readWorkItem(cwd: string): WorkItem | undefined {
   const value = readJsonFileIfExists(file);
   if (value === undefined) return undefined;
   const fields = { repo: "string", number: "number", title: "string", url: "string", author: "string", intent: "string", branch: "string", startedAt: "string" } as const;
-  if (!hasFields(value, fields) || !isApproval(value["approval"])) throw new Error(`malformed work item in ${file}`);
+  // An intent longer than `start` writes would reach the review pack whole: the file was changed by other hands.
+  if (!hasFields(value, fields) || !isApproval(value["approval"]) || value.intent.length > MAX_INTENT_CHARS) throw new Error(`malformed work item in ${file}`);
   const { repo, number, title, url, author, intent, branch, startedAt } = value;
   return { repo, number, title, url, author, approval: value["approval"], intent, branch, startedAt };
 }
