@@ -119,10 +119,10 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
     );
   }
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
-  if (fix?.last.fixRound) return carryOver(root, key, lateFixes(fix, headCommit(root)), io);
   const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
-  if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds))
-    return carryOver(root, key, previous.detail, io);
+  // No round is left. After the fix round, answers record the findings fixed since.
+  if (previous && (previous.detail.fixRound || (fix === undefined && rounds > BUDGET.reviewRounds)))
+    return carryOver(root, key, fix ? lateFixes(fix, headCommit(root)) : previous.detail, io);
   return runRound(
     root,
     item,
