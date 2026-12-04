@@ -3,7 +3,8 @@
 //
 // Only a functional bug, an exploitable hole or a core violation blocks, and so does a blast-radius entry that
 // no longer holds: the script decides that from the reviewers' answers. After BUDGET.reviewRounds full rounds for a
-// work item, the stamp is ok and the open points go to the person in the PR.
+// work item, the stamp is ok and the open points go to the person in the PR. A full round lists the follow-ups of the
+// one before it again, so that none is lost before the fix round answers them.
 //
 // After the last full round (one that passed, or the last allowed), the session fixes the findings on the item's own
 // change and answers them in a file: one `<n>: fixed` or `<n>: <reason it is not applied>` line per finding, by its
@@ -36,8 +37,11 @@ type Verdicts = [AgentName, Verdict][];
 
 /** The fix round's input: the last full round, and the findings answered, by number, in order. */
 type Fix = { last: ReviewDetail; answered: [number, string][] };
-/** A round to run: a full one from the merge base, or the fix round from the commit the last full round reviewed. */
-type Round = { key: string; base: string; rounds: number; fix: Fix | undefined };
+/**
+ * A round to run: a full one from the merge base, or the fix round from the commit the last full round reviewed.
+ * `kept`: the last full round's follow-ups, if any. A full round lists them again, so that the fix round answers them.
+ */
+type Round = { key: string; base: string; rounds: number; fix: Fix | undefined; kept: string[] };
 
 const USAGE = "usage: honsha review [--answers <file>]   (- reads standard input)";
 // One short line per finding is enough. The answers are read up to one byte past it, never whole: a longer file, or
@@ -78,7 +82,7 @@ export async function review(cwd: string, io: ReviewIO, answers?: string): Promi
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
   const rounds = (previous?.detail.rounds ?? 0) + (fix === undefined ? 1 : 0);
   if (previous && fix === undefined && (previous.detail.fixRound || rounds > BUDGET.reviewRounds)) return carryOver(root, key, previous.detail, io);
-  return runRound(root, item, { key, base: fix?.last.head ?? base, rounds, fix }, io);
+  return runRound(root, item, { key, base: fix?.last.head ?? base, rounds, fix, kept: previous?.detail.followUps ?? [] }, io);
 }
 
 /** The last round of this work item, if any. */
@@ -89,7 +93,7 @@ function lastRound(root: string, ref: string): { key: string; ok: boolean; detai
 }
 
 /** Runs a full round, or the fix round when `fix` is given, and stamps its result. */
-async function runRound(root: string, item: WorkItem, { key, base, rounds, fix }: Round, io: ReviewIO): Promise<number> {
+async function runRound(root: string, item: WorkItem, { key, base, rounds, fix, kept }: Round, io: ReviewIO): Promise<number> {
   const repo = originRepo(root);
   const repository = { name: repo, public: await isPublicRepo(io.gh, repo) };
   const answered = fix ? fix.answered.map(([n, answer]) => `Finding ${n}: ${pointsOf(fix.last)[n - 1] ?? "?"}\nThe author's answer: ${said(answer)}`) : [];
@@ -105,7 +109,7 @@ async function runRound(root: string, item: WorkItem, { key, base, rounds, fix }
 
   const blast = pack.entries.length - answered.length;
   const { blocking, followUps } = decide(verdicts, pack.entries.slice(0, blast));
-  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: [], notApplied: [] };
+  const carried = fix ? settle(fix, verdicts, blast) : { openPoints: [], followUps: kept, notApplied: [] };
   const final = fix !== undefined || rounds >= BUDGET.reviewRounds;
   const ok = blocking.length === 0 || final;
   const detail: ReviewDetail = {

@@ -167,6 +167,26 @@ test("blocking points fail a round; the last round hands them to the person; lat
   assert.match(output.at(-1) ?? "", /review --answers <file>/, "the fix round is still open");
 });
 
+test("a blocked round's follow-ups are listed again by the next full round, and the fix round answers them", async (t) => {
+  const repo = setup(t);
+  const round1 = io((_agent, entries) => ({ findings: [finding("bug", true), finding("checklist", false)], entries: holdAll(entries) }));
+  assert.equal(await review(repo.dir, round1.deps), EXIT.failed);
+
+  change(repo, { "src/a.ts": "export const a = 3;\n" });
+  const round2 = io((_agent, entries) => ({ findings: [finding("other", false)], entries: holdAll(entries) }));
+  assert.equal(await review(repo.dir, round2.deps), EXIT.ok);
+  assert.deepEqual(detail(repo).openPoints, []);
+  assert.deepEqual(detail(repo).followUps, [
+    "reviewer: [checklist] src/a.ts:1 checklist summary. Recommendation: checklist fix.",
+    "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix.",
+  ]);
+  assert.match(round2.output.join(""), /Follow-ups:\n {2}1\. reviewer: \[checklist\][^\n]*\n {2}2\. reviewer: \[other\][^\n]*\nhonsha review: the last full round: stamped\. Fix the findings/);
+
+  change(repo, { "src/c.ts": "export const c = 3;\n" });
+  assert.equal(await review(repo.dir, io(pass).deps, "1: fixed\n2: fixed\n"), EXIT.ok);
+  assert.deepEqual(detail(repo).followUps, [], "the fix round answers the blocked round's follow-up too");
+});
+
 /** A repository whose round 1 passed with three follow-ups, numbered 1 to 3, and a commit after it. */
 async function reviewedWithFollowUps(t: TestContext) {
   const repo = setup(t);
