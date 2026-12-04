@@ -80,7 +80,8 @@ a name.
 ## The ruleset on the kit's repository
 
 Set it by hand, once, on the kit's repository. Nothing reaches the default branch without your approval of its latest
-commit and both required checks, `verify / verify` and `names`, and nobody can bypass it.
+commit and both required checks, `verify / verify` and `names`, passed on a branch up to date with it, and nobody can
+bypass it.
 
 On github.com, GitHub offers GitHub Actions as a check's source only once that check has run on the repository:
 create the ruleset after the first run of `ci.yml`, and add `names` once its workflow has run on a pull request
@@ -101,9 +102,11 @@ On github.com:
      approvals when new commits are pushed** checked, and **Require approval of the most recent reviewable push**
      checked;
    - **Require status checks to pass**: add the check `verify / verify` (type the name, then click the **+** button)
-     and set its source to **GitHub Actions**. Leave **Require branches to be up to date before merging** unchecked.
-     GitHub names it after the job `verify` of `ci.yml` and the job `verify` of the workflow it calls. Once the
-     workflow `names` has run on a pull request, edit the ruleset and add the check `names` the same way.
+     and set its source to **GitHub Actions**. GitHub names it after the job `verify` of `ci.yml` and the job `verify`
+     of the workflow it calls. Once the workflow `names` has run on a pull request, edit the ruleset and add the check
+     `names` the same way. Check **Require branches to be up to date before merging**, so that the checks ran on main
+     as it is: two pull requests that pass alone can together break main, or take it over a budget that `verify` then
+     fails on every later item.
 6. Click **Create**.
 
 Or the same with `gh`, signed in as yourself. Save this as `ruleset.json`; 15368 is the GitHub Actions app, so a
@@ -133,7 +136,7 @@ so set up [the names check](#the-names-check) before the first one:
     {
       "type": "required_status_checks",
       "parameters": {
-        "strict_required_status_checks_policy": false,
+        "strict_required_status_checks_policy": true,
         "required_status_checks": [
           { "context": "verify / verify", "integration_id": 15368 },
           { "context": "names", "integration_id": 15368 }
@@ -147,6 +150,11 @@ so set up [the names check](#the-names-check) before the first one:
 ```sh
 gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 ```
+
+When a pull request merges, the open ones fall behind main and can no longer merge. Each one's session brings it up to
+date: it merges main into its branch, never rebasing, then runs `honsha verify`, `honsha review` and `honsha pr`, which
+pushes. That push dismisses an approval you gave: approve it again. Never click **Update branch**: it would make a
+commit in your name on the pull request's public branch.
 
 ### The names check
 
