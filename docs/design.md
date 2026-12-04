@@ -127,11 +127,12 @@ A session keeps the plugin copy it loaded until `/reload-plugins`, which only th
 an old version 14 days after an update. So that an open item is brought up to date after a merge with no step from the
 person, an older copy's CLI hands each command, from the Bash tool and from the hooks alike, to the installed plugin's
 (`installedCli` in `src/lib/kit.ts`): `verify`, `review` and `pr` run the installed kit, and `verify` refuses when that
-kit is behind main. What stays the older copy's: its `bin/honsha` and the hand-over itself; `hooks.json` (which events
-and tools run `context` and `rules`); the skills and agents the session itself loads (the reviewers that `review`
-starts are the installed kit's); and what the session already read: the context printed at its start, until
-compaction runs `context` again, and the checklists `rules` already showed. A copy older than the hand-over has none
-of it: such a session needs `/reload-plugins` once.
+kit is behind main. The installed copy says when its command starts; when it fails before (a folder half-written by an
+update), the older copy runs the command itself, so a hook still checks the call. What stays the older copy's: its
+`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context` and `rules`); the skills and
+agents the session itself loads (the reviewers that `review` starts are the installed kit's); and what the session
+already read: the context printed at its start, until compaction runs `context` again, and the checklists `rules`
+already showed. A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
 
 ## 5. The home (private repository)
 

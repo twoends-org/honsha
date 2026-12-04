@@ -56,6 +56,19 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
 }
 
 /**
+ * An older copy hands a command over (src/cli.ts) with its own folder in this variable, and runs the command itself
+ * unless the installed copy writes to its file descriptor 3, which it does once the command is loaded.
+ */
+export const HANDED_OVER = "HONSHA_HANDED_OVER_BY";
+
+/**
+ * The copy that handed this command over: the one the session loaded. Taken out of the environment, so that no
+ * program the command starts (the hooks of a reviewer's session) takes the hand-over for its own.
+ */
+export const loadedCopy = process.env[HANDED_OVER];
+delete process.env[HANDED_OVER];
+
+/**
  * The installed plugin's CLI when `root` is another version of it in Claude Code's cache: an older copy that a
  * session loaded before an update, and keeps until /reload-plugins (design §4). Undefined otherwise, and when that
  * CLI is missing: the older copy then runs itself, as before the hand-over, and its `verify` refuses.

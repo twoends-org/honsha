@@ -1,12 +1,12 @@
 // `honsha <command> [arguments]`. Each command is src/commands/<command>.ts (see src/lib/command.ts), so adding
 // a command never edits a shared file.
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync } from "node:fs";
+import { existsSync, readdirSync, writeSync } from "node:fs";
 import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { isCommand, type Command } from "./lib/command.ts";
 import { CliError, EXIT } from "./lib/errors.ts";
-import { installedCli } from "./lib/kit.ts";
+import { HANDED_OVER, installedCli, loadedCopy } from "./lib/kit.ts";
 import { claudeDir, KIT_ROOT } from "./lib/paths.ts";
 
 const COMMANDS = new URL("./commands/", import.meta.url);
@@ -45,20 +45,17 @@ async function help(): Promise<string> {
 
 export async function main(argv: string[]): Promise<number> {
   const [name, ...args] = argv;
-  if (name === undefined) {
-    process.stderr.write(await help());
-    return EXIT.usage;
-  }
+  const command = name === undefined ? undefined : await load(name);
+  const usage = command === undefined ? await help() : "";
+  // Everything the command needs is loaded: the older copy that handed it over leaves it to this one (lib/kit.ts).
+  if (loadedCopy !== undefined) writeSync(3, "started\n");
+  if (command) return await command.run(args);
   if (name === "help" || name === "--help" || name === "-h") {
-    process.stdout.write(await help());
+    process.stdout.write(usage);
     return EXIT.ok;
   }
-  const command = await load(name);
-  if (!command) {
-    process.stderr.write(`honsha: unknown command "${name}". Run "honsha help".\n`);
-    return EXIT.usage;
-  }
-  return await command.run(args);
+  process.stderr.write(name === undefined ? usage : `honsha: unknown command "${name}". Run "honsha help".\n`);
+  return EXIT.usage;
 }
 
 if (import.meta.main) {
@@ -67,6 +64,9 @@ if (import.meta.main) {
   enableCompileCache();
   try {
     // A session keeps the plugin copy it loaded: after an update, that copy hands each command to the installed one.
+    // When the installed copy fails before its command starts (it cannot start, or a module is missing from a folder
+    // half-written by an update), it never writes to the pipe on its file descriptor 3, and this copy runs the
+    // command itself, as when the installed CLI is missing: no hook goes unchecked for a broken hand-over.
     // No timeout of its own: the child is the command itself, which bounds the programs it starts, and Claude Code
     // bounds a hook. On Windows, ending a hook at its timeout leaves this child running; `rules` and `context` are
     // short.
@@ -74,10 +74,15 @@ if (import.meta.main) {
     const handedOver =
       installed === undefined
         ? undefined
-        : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], { stdio: "inherit", windowsHide: true });
-    if (handedOver?.error) throw handedOver.error;
+        : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], {
+            stdio: ["inherit", "inherit", "inherit", "pipe"],
+            env: { ...process.env, [HANDED_OVER]: KIT_ROOT },
+            windowsHide: true,
+          });
     process.exitCode =
-      handedOver === undefined ? await main(process.argv.slice(2)) : (handedOver.status ?? EXIT.internal);
+      (handedOver?.output?.[3]?.length ?? 0) > 0
+        ? (handedOver?.status ?? EXIT.internal)
+        : await main(process.argv.slice(2));
   } catch (error) {
     if (error instanceof CliError) {
       process.stderr.write(`honsha: ${error.message}\n`);
