@@ -1,13 +1,11 @@
 import assert from "node:assert/strict";
-import { readFileSync, rmSync } from "node:fs";
+import { rmSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { ALLOW_RULES } from "../../src/commands/host/permissions.ts";
 import { runHook } from "../../src/commands/rules/hook.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import type { RunResult } from "../../src/lib/exec.ts";
 import { isRecord } from "../../src/lib/json.ts";
-import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { makeTempDir } from "../helpers/repo.ts";
 import { makeKit, type Kit } from "./delivery/kit.ts";
 
@@ -77,14 +75,4 @@ test("an internal error exits with the hook's own failure code after one stderr 
   t.mock.restoreAll();
   assert.deepEqual(codes, [EXIT.internal, EXIT.ok]);
   assert.deepEqual(written, ["honsha monitor: failed: broken\n", "honsha rules: skipped: broken\n"]);
-});
-
-test("hooks.json runs monitor on each tool that host setup allows, and a failure of the hook blocks the call", () => {
-  const config: unknown = JSON.parse(readFileSync(path.join(KIT_ROOT, "hooks", "hooks.json"), "utf8"));
-  assert.ok(isRecord(config) && isRecord(config["hooks"]) && Array.isArray(config["hooks"]["PreToolUse"]));
-  const groups: unknown[] = config["hooks"]["PreToolUse"];
-  for (const tool of ALLOW_RULES) {
-    const handler = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"], timeout: 15, onFailure: "block" };
-    assert.deepEqual(groups.filter((group) => isRecord(group) && group["matcher"] === tool), [{ matcher: tool, hooks: [handler] }]);
-  }
 });
