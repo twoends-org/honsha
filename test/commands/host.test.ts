@@ -47,13 +47,34 @@ function identity(name: string, email: string): Record<string, Answer> {
 
 const SET_IDENTITY = [`git config --global user.name ${AGENT}`, `git config --global user.email ${EMAIL}`];
 
-test("the deny rules cover merging, the app's auto-merge, force-push, --no-verify, settings calls and the tokens", () => {
+test("the deny rules cover merging, the app's auto-merge, pushing, --no-verify, settings calls and the tokens", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
-  const some = ["Bash(gh pr merge *)", "mcp__ccd_pr__set_auto_merge", "Bash(git push *--force*)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"];
+  const some = ["Bash(gh pr merge *)", "mcp__ccd_pr__set_auto_merge", "Bash(git push *)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"];
   for (const rule of some) {
     assert.ok(rules.includes(rule), rule);
   }
   assert.ok(rules.includes("Read(~/.claude/channels/telegram/.env)"));
+});
+
+/**
+ * Whether a Bash rule matches a command as Claude Code's docs say (permissions, "Wildcard patterns"): `*` is any text,
+ * and a trailing ` *` that is the rule's only `*` also matches the bare command.
+ */
+function matches(rule: string, command: string): boolean {
+  const pattern = /^Bash\((.*)\)$/.exec(rule)?.[1];
+  if (pattern === undefined) return false;
+  const regex = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
+  const bare = pattern.endsWith(" *") && pattern.indexOf("*") === pattern.length - 1;
+  return new RegExp(`^${regex}$`).test(command) || (bare && command === pattern.slice(0, -2));
+}
+
+test("a session's own push is denied, forced or not, while the command that has `honsha pr` push is not", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  const pushes = ["git push", "git push origin item/1-x", "git push --force", "git push -f origin x", "git push origin +x", "git -C C:/work/x push", "git -C ../x push -u origin x"];
+  for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, command)), command);
+  // `pr` pushes through git with no shell: Claude Code sees only the command that runs `pr` (docs: permissions).
+  const allowed = ["honsha pr --body-file -", "honsha pr --body-file C:/notes/body.md", "git status", "git log origin/main..HEAD", "git -C C:/work/x status"];
+  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, command)), command);
 });
 
 test("a token file outside the home folder gets an absolute rule", () => {

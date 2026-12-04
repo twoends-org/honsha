@@ -381,7 +381,8 @@ only when it is on, and a missed run happens at the next start.
 
 - **Setup.** `honsha host setup` installs and configures the host step by step (§4). `honsha doctor` checks it.
 - **Windows: Smart App Control off.** It refuses unsigned programs, and the native binaries `verify` runs (oxlint's binding, tsgolint,
-  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start, such as tsgolint.exe.
+  Betterleaks) are unsigned. `doctor`'s `lint` line names a program the system refused to start, such as tsgolint.exe, or a binding
+  it refused to load, with the system's reason.
 - **Claude sign-in on the VPS.** It uses `claude setup-token` on the Max plan. That sign-in cannot open Remote Control sessions. Remote
   Control is not part of the design: the person reaches the VPS through Telegram, and through SSH for maintenance.
 - **Parallel workers** are capped (default 2), so that the hub and the person's own use stay within the plan's limits.
@@ -458,7 +459,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | --- | --- |
 | Boundaries: server-side, hold even if a session or the host is compromised | The agent's GitHub identity and the ruleset (§14); secrets scoped to protected environments |
 | Host-side: hold unless the host itself is compromised | The Telegram allowlist; the bot token readable by the channel and not by sessions (sandbox rule on the VPS, deny rule on the PC); the person's sign-ins off the VPS |
-| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, force-push, `--no-verify`, settings calls, the token file); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
+| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, a session's own `git push`, `--no-verify`, settings calls, the token file); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
 
 | Threat | Control |
 | --- | --- |
@@ -472,7 +473,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | Compromised GitHub Action | Third-party actions pinned to a commit; minimal `permissions:` |
 | Telegram account taken over, or a prompt approved from Telegram | Nothing done through the hub can exceed the agent's GitHub rights; 2FA on Telegram |
 | Bot token leak | Host-side protection of the token file; rotation documented |
-| A personal name reaches a public repository | Before the push, `pr` scans every commit of the change (author, committer, message, the paths it adds or changes, the lines it adds), the branch and the PR text, and refuses on a hit or without the list; the list is generated from every repository the agent can reach, plus `names.txt`; the reviewer reports what identifies the person beyond the list; the kit's `names` workflow is a backstop, with a copy of the list whose falling behind `doctor` reports, and a hit there is already public: the session stops and the person follows the README's steps; `issue --kit` scans issues |
+| A personal name reaches a public repository | Sessions push only through `pr`: deny rules refuse their own `git push` and `git -C <dir> push` (a seatbelt: a push written another way gets past them). Before the push, `pr` scans every commit of the change (author, committer, message, the paths it adds or changes, the lines it adds), the branch and the PR text, and refuses on a hit or without the list; the list is generated from every repository the agent can reach, plus `names.txt`; the reviewer reports what identifies the person beyond the list; the kit's `names` workflow is a backstop, with a copy of the list whose falling behind `doctor` reports, and a hit there is already public: the session stops and the person follows the README's steps; `issue --kit` scans issues |
 | The PC hosts both the sessions and the person's sign-ins (until O5) | The mitigations in §13; accepted until O5 |
 
 The tables change only after an incident or when a boundary is added.
