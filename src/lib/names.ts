@@ -124,8 +124,8 @@ export function maskNames(text: string, names: readonly string[]): string {
   return out;
 }
 
-// The encodings a text file may be in. The WHATWG label "latin1" reads windows-1252, whose letters are Latin-1's and
-// more.
+// The encodings a line that is not UTF-8 text is read in. The WHATWG label "latin1" reads windows-1252, whose letters
+// are Latin-1's and more.
 const DECODERS = ["utf-8", "latin1", "utf-16le", "utf-16be"].map((label) => new TextDecoder(label));
 
 /**
