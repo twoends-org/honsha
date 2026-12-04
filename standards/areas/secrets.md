@@ -20,7 +20,7 @@
 ## Where secrets live
 - In CI, only as secrets of a GitHub environment whose deployment branches are "Selected branches and tags" with the default branch alone. The job names that environment and runs only on the default branch. Never a repository or organisation secret: any pushed branch's workflow can read those.
 - OIDC federation instead of a static key wherever the provider offers it. Otherwise the narrowest scope (one environment, read-only where enough) and an expiry.
-- The PR lists each new secret by name, environment, scope, expiry and how to rotate it. The person creates it; the PR gives the command (`gh secret set --env`).
+- The PR lists each new secret by name, environment, scope, expiry and how to rotate it. The person creates it on github.com, as the host's gh is the agent's: the PR gives the path, **Settings** › **Environments** › the environment › **Add environment secret**.
 
 ## Host tokens (the kit's own code)
 - The agent's GitHub token stays in the OS keyring, used through `gh` and git. Never written to a file, an env file, settings or an argument. It is a classic token with `repo` (which includes `security_events`), `workflow` and `read:org`, nothing more, expiring within a year.
@@ -38,6 +38,7 @@
 - https://cheatsheetseries.owasp.org/cheatsheets/Cryptographic_Storage_Cheat_Sheet.html OWASP: authenticated encryption, secure random values
 - https://github.com/betterleaks/betterleaks Betterleaks, the secret scanner `verify` runs
 - https://docs.github.com/en/actions/reference/workflows-and-actions/deployments-and-environments GitHub: deployment branches, environment secrets
+- https://docs.github.com/en/actions/how-tos/write-workflows/choose-what-workflows-do/use-secrets GitHub: creating a secret for an environment on the web
 - https://docs.github.com/en/actions/reference/security/secure-use GitHub Actions: secrets in workflows and logs, OIDC instead of long-lived secrets
 - https://docs.github.com/en/authentication/keeping-your-account-and-data-secure/managing-your-personal-access-tokens GitHub: classic token scopes and expiry
 - https://pnpm.io/settings pnpm: what `.npmrc` may hold
