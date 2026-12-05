@@ -113,19 +113,33 @@ export async function checkLayout(root: string, files: readonly string[], dlx: t
   const sources = files.filter(isKitCode);
   // Prettier names each file relative to its working folder: both in long form, without 8.3 short names (`NAME~1`).
   const base = realpathSync.native(root);
-  const args = [...PRETTIER, "--list-different", ...sources.map((file) => path.join(base, file))];
-  const { cwd, result } = await withTempDir("honsha-layout-", async (dir) => {
+  const changed = await withTempDir("honsha-layout-", async (dir) => {
     const cwd = realpathSync.native(dir);
-    return { cwd, result: await dlx(args, { cwd, timeoutMs: 600_000 }) };
+    const named: string[] = [];
+    for (const batch of batches(sources.map((file) => path.join(base, file)))) {
+      const result = await dlx([...PRETTIER, "--list-different", ...batch], { cwd, timeoutMs: 600_000 });
+      // Exit 1 lists the files that differ, one path per line; any other failure is Prettier's own error.
+      const lines = result.stdout.split(/\r?\n/).filter((line) => line !== "");
+      if (result.code !== 0 && (result.code !== 1 || lines.length === 0)) throw failure("prettier", result);
+      named.push(...lines.map((line) => visibleLine(toPosix(path.relative(base, path.resolve(cwd, line))))));
+    }
+    return named;
   });
-  if (result.code === 0)
+  if (changed.length === 0)
     return check("ok", "layout", `${sources.length} files of src/ and scripts/ as Prettier 3.10.1 prints them at 120`);
-  // Exit 1 lists the files that differ, one path per line; any other failure is Prettier's own error.
-  const changed = result.stdout.split(/\r?\n/).filter((line) => line !== "");
-  if (result.code !== 1 || changed.length === 0) throw failure("prettier", result);
-  const named = changed.map((line) => visibleLine(toPosix(path.relative(base, path.resolve(cwd, line)))));
   const fix = `pnpm dlx ${PRETTIER.join(" ")} --write <file>`;
-  return check("fail", "layout", `files Prettier would lay out otherwise; fix each with ${fix}`, named);
+  return check("fail", "layout", `files Prettier would lay out otherwise; fix each with ${fix}`, changed);
+}
+
+/** Files in batches of at most 6,000 chars: on Windows pnpm runs Prettier through cmd.exe, which takes 8,191. */
+export function batches(files: readonly string[]): string[][] {
+  const all: string[][] = [];
+  for (const file of files) {
+    const last = all.at(-1);
+    if (last !== undefined && [...last, file].join(" ").length <= 6_000) last.push(file);
+    else all.push([file]);
+  }
+  return all;
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */
