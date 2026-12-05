@@ -8,7 +8,7 @@ export const BUDGET = {
    * own, even when several hooks run for the same event (docs: hooks; two probed on 2.1.335, design §8).
    */
   contextChars: 10_000,
-  /** The item's intent in the repository's string: its start, with the issue's link. The review pack holds all of it. */
+  /** The item's intent in the repository's string: its start, with the issue's link. The review pack has it all. */
   intentChars: 1_500,
   /** Each standards/areas/<area>.md body. */
   areaChars: 4_000,

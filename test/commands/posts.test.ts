@@ -32,7 +32,7 @@ function setup(t: TestContext, publicRepos = ["acme/kit"]) {
   const repo = makeRepo(t);
   repo.git("remote", "add", "origin", "https://github.com/acme/kit.git");
   const { gh, calls } = fakeGh(publicRepos);
-  const check = (command: string) => checkPost(command, repo.dir, repo.dir, gh, names);
+  const check = (command: string) => checkPost(command, { cwd: repo.dir, root: repo.dir }, { gh, namesDir: names });
   return { dir: repo.dir, calls, check };
 }
 

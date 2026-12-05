@@ -4,9 +4,9 @@
 // honsha.json at its root) neither prints a context: the plugin runs in every session on the host, and a repository
 // Honsha does not manage keeps its own rules.
 //
-// Without --repo, in every session, it first writes the kit's rules missing from Claude Code's user settings (host/permissions.ts),
-// and tells the person what it wrote, or why it could not. At a session's start it also prunes the kit's download
-// cache, telling the person only when it could not.
+// Without --repo, in every session, it first writes the kit's rules missing from Claude Code's user settings
+// (host/permissions.ts), and tells the person what it wrote, or why it could not. At a session's start it also prunes
+// the kit's download cache, telling the person only when it could not.
 //
 // It also re-arms `rules`: after a compaction or a /clear the earlier rules are gone from the conversation,
 // so this session's markers are cleared and each area's next edit, and the next shell command, get their rules
@@ -29,12 +29,17 @@ export const summary =
   "SessionStart hook: gives the session core; with --repo, the repository's decisions and the open work item.";
 
 export function run(args: string[]): Promise<number> {
-  const { values } = parseCommandArgs({ args, options: { repo: { type: "boolean" } } }, "usage: honsha context [--repo]");
+  const { values } = parseCommandArgs(
+    { args, options: { repo: { type: "boolean" } } },
+    "usage: honsha context [--repo]",
+  );
   if (values.repo === true)
     return runHook("context", (input) => {
       const root = projectRoot(input.cwd);
       const text = root === undefined ? "" : repoContext({ decisions: readDecisions(root), item: openItem(input.cwd) });
-      return text === "" ? undefined : { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
+      return text === ""
+        ? undefined
+        : { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
     });
   return runHook("context", (input) => {
     rearm(input);

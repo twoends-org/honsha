@@ -46,7 +46,7 @@ async function decide(input: HookInput): Promise<object | undefined> {
   const command = input.toolInput?.["command"];
   const root = projectRoot(input.cwd);
   return typeof command === "string" && root !== undefined
-    ? await checkPost(command, input.cwd, root, runGh, hostDir())
+    ? await checkPost(command, { cwd: input.cwd, root }, { gh: runGh, namesDir: hostDir() })
     : undefined;
 }
 

@@ -10,8 +10,10 @@ import { isPublicRepo, originRepo, type GhRunner } from "../../lib/gh.ts";
 import { hostNames, nameSpans, withoutRepo } from "../../lib/names.ts";
 import { deny } from "./hook.ts";
 
-const POST =
-  /\bgh\s+(?:(?:issue|pr)\s+(?:create|comment|edit|review|close|reopen)\b|api\b.*\s(?:-f|-F|--field|--raw-field|--input)\b)/s;
+// A gh command that writes to an issue or a PR, or an API call that sends fields.
+const WRITES = String.raw`(?:issue|pr)\s+(?:create|comment|edit|review|close|reopen)\b`;
+const SENDS = String.raw`api\b.*\s(?:-f|-F|--field|--raw-field|--input)\b`;
+const POST = new RegExp(String.raw`\bgh\s+(?:${WRITES}|${SENDS})`, "s");
 // The value after a flag that names a file: a body file, the API's input, or a field `key=@file`.
 const FILE_FLAG = /\s(?:--body-file|--input|-F|--field)(?:\s+|=)("[^"]*"|'[^']*'|\S+)/g;
 const REPO_FLAG = /\s(?:-R|--repo)(?:\s+|=)["']?(?:(?:https:\/\/)?github\.com\/)?([\w.-]+\/[\w.-]+)/g;
@@ -20,13 +22,14 @@ const API_REPO = /\brepos\/([\w.-]+\/[\w.-]+)/g;
 const QUOTED_HEREDOC = /<<-?\s*(['"])\w+\1[\s\S]*$/;
 const CANNOT_SEE = "Honsha scans a post for personal names, and cannot see a text from";
 
-/** The refusal of a post that names someone, or undefined; `root` is the project the session works in. */
+/**
+ * The refusal of a post that names someone, or undefined. `root` is the project the session works in; `namesDir` the
+ * host folder that holds names.txt.
+ */
 export async function checkPost(
   command: string,
-  cwd: string,
-  root: string,
-  gh: GhRunner,
-  namesDir: string,
+  { cwd, root }: { cwd: string; root: string },
+  { gh, namesDir }: { gh: GhRunner; namesDir: string },
 ): Promise<object | undefined> {
   if (!POST.test(command)) return undefined;
   if (/\$\(|<\(/.test(command.replace(QUOTED_HEREDOC, "")))

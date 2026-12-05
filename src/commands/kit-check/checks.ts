@@ -31,10 +31,16 @@ const WIRING: { event: string; command: string; tools: string[] }[] = [
 ];
 
 // Node runs the kit with no runtime dependency, and the kit starts programs through src/lib/exec.ts, without a shell
-// but for the command lines a project declares (§4). Two other files start a program themselves: cli.ts hands a command
-// over through a pipe on a fourth file descriptor, which exec.ts does not offer; host/shim.ts is the text of a script
-// that runs outside the kit, so it cannot import exec.ts.
-const RUNTIME_FIELDS = ["dependencies", "optionalDependencies", "peerDependencies", "bundleDependencies", "bundledDependencies"];
+// but for the command lines a project declares (§4). Two other files start a program themselves: cli.ts hands a
+// command over through a pipe on a fourth file descriptor, which exec.ts does not offer; host/shim.ts is the text of a
+// script that runs outside the kit, so it cannot import exec.ts.
+const RUNTIME_FIELDS = [
+  "dependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "bundleDependencies",
+  "bundledDependencies",
+];
 const STARTS_PROGRAMS = ["src/lib/exec.ts", "src/cli.ts", "src/commands/host/shim.ts"];
 
 /** The kit's files that exist: tracked ones and new ones git does not ignore. POSIX, relative to the root. */
@@ -124,7 +130,9 @@ export function checkRuntime(root: string, files: readonly string[]): Check[] {
     : ["package.json is missing, or not an object"];
   const spawning = files
     .filter((file) => isKitCode(file) && !STARTS_PROGRAMS.includes(file))
-    .filter((file) => /["'](?:node:)?child_process["']|shell:\s*true/.test(readFileSync(path.join(root, file), "utf8")));
+    .filter((file) =>
+      /["'](?:node:)?child_process["']|shell:\s*true/.test(readFileSync(path.join(root, file), "utf8")),
+    );
   return [
     fields.length > 0
       ? check("fail", "dependencies", "the kit has runtime dependencies: Node runs it with none", fields)
