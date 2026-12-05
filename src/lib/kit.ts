@@ -64,10 +64,14 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
 export const HANDED_OVER = "HONSHA_HANDED_OVER";
 
 /**
- * Whether an older copy handed this command over. The variable is taken out of the environment, so that no program
- * the command starts (the hooks of a reviewer's session) takes the hand-over for its own and writes to its own fd 3.
+ * Whether an older copy handed this command over, and that copy's folder, which it sets as the variable's value
+ * (copies before 2026-12-05 set "1"): the one the session loaded. The variable is taken out of the environment, so
+ * that no program the command starts (the hooks of a reviewer's session) takes the hand-over for its own and writes
+ * to its own fd 3.
  */
-export const handedOver = process.env[HANDED_OVER] !== undefined;
+const handOver = process.env[HANDED_OVER];
+export const handedOver = handOver !== undefined;
+export const loadedCopy = handOver !== undefined && path.isAbsolute(handOver) ? handOver : undefined;
 delete process.env[HANDED_OVER];
 
 /**

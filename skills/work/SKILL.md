@@ -67,7 +67,8 @@ branch, never rebase or push it yourself, and go on as after a fix: `honsha pr` 
 finds that main and the branch together no longer fit the session context, make room again in the decision log, as its
 header says. The person never uses GitHub's **Update branch**, which would make a commit in their name on the public
 branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this session. What
-this session read at its start stays as it was until it compacts: read what the merge changed in `docs/decisions.md`.
+this session read at its start stays as it was until it compacts: `honsha verify` names a standard or the decision log
+that changed since; read it again.
 
 ## 7. Stop
 

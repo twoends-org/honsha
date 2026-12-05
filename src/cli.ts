@@ -79,7 +79,7 @@ if (import.meta.main) {
         ? undefined
         : spawnSync(process.execPath, [installed, ...process.argv.slice(2)], {
             stdio: ["inherit", "inherit", "inherit", "pipe"],
-            env: { ...process.env, [HANDED_OVER]: "1" },
+            env: { ...process.env, [HANDED_OVER]: KIT_ROOT },
             windowsHide: true,
           });
     if (child?.error) process.stderr.write(`honsha: the hand-over failed: ${child.error.message}\n`);
