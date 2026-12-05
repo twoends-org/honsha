@@ -7,7 +7,7 @@
 // --unsafe-auto-load-config, which is never passed, and the config environment variables are removed. A shallow
 // clone would scan part of the range without saying so, so it fails.
 import { createHash } from "node:crypto";
-import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
 import { failure, runOk } from "../../lib/exec.ts";
@@ -58,7 +58,11 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
   if (!asset) throw new CliError(`Betterleaks ${pin.version} is not pinned for ${platform}`);
   const dir = path.join(ctx.cacheDir, `betterleaks-${pin.version}`);
   const binary = path.join(dir, asset.binary);
-  if (existsSync(binary)) return binary;
+  if (existsSync(binary)) {
+    // The use the cache's pruning goes by (lib/cache.ts).
+    utimesSync(dir, ctx.io.now(), ctx.io.now());
+    return binary;
+  }
 
   const response = await ctx.io.fetch(asset.url, { signal: AbortSignal.timeout(300_000) });
   if (!response.ok) throw new CliError(`cannot download ${asset.url}: ${response.status}`);

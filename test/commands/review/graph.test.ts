@@ -3,6 +3,7 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { RunResult } from "../../../src/lib/exec.ts";
+import { cacheDir } from "../../../src/lib/paths.ts";
 import { blastFromGraph, configText, graphBlast, runDependencyCruiser, type GraphRunner } from "../../../src/commands/review/graph.ts";
 import { makeTempDir } from "../../helpers/repo.ts";
 
@@ -95,6 +96,8 @@ test("the real runner pins both packages, through pnpm dlx with the kit's settin
     "--config.minimumReleaseAge=10080",
     "--config.minimumReleaseAgeIgnoreMissingTime=false",
     "--config.trustPolicy=no-downgrade",
+    "--config.dlx-cache-max-age=1440",
+    `--config.cache-dir=${path.join(cacheDir(), "pnpm")}`,
     "--package=dependency-cruiser@18.9.0",
     "--package=typescript@6.0.3",
     "depcruise",

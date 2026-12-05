@@ -22,9 +22,11 @@ export function hostDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.P
   return path.join(nonEmpty(env["XDG_CONFIG_HOME"]) ?? path.join(os.homedir(), ".config"), "honsha");
 }
 
-/** The folder for downloaded tools, outside every repository: the user's cache (on Windows, inside hostDir). */
-export function cacheDir(env: NodeJS.ProcessEnv = process.env, platform: NodeJS.Platform = process.platform): string {
-  if (platform === "win32") return path.join(hostDir(env, platform), "cache");
+/**
+ * The folder for downloaded tools, outside every repository: the user's cache, on Windows too, never %LOCALAPPDATA%,
+ * which the Claude desktop app's container redirects (lib/pnpm.ts).
+ */
+export function cacheDir(env: NodeJS.ProcessEnv = process.env): string {
   return path.join(nonEmpty(env["XDG_CACHE_HOME"]) ?? path.join(os.homedir(), ".cache"), "honsha");
 }
 

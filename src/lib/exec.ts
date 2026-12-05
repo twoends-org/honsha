@@ -107,5 +107,5 @@ function startError(file: string, options: RunOptions, error: Error): Error {
   return new CliError(`program not found: ${file}`);
 }
 
-const errnoCode = (error: Error | undefined): unknown =>
+export const errnoCode = (error: Error | undefined): unknown =>
   error !== undefined && "code" in error ? error.code : undefined;

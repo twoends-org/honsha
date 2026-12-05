@@ -19,6 +19,7 @@ Given once, before the session's first shell command. Each line is a rule to app
 - Text may be checked out with CRLF (`core.autocrlf=true` in Git for Windows' system config): code and tests split lines on `/\r?\n/`.
 - A file open in a process, or a folder that is a process's working directory, cannot be deleted or renamed ("in use", "Permission denied"): end the process or leave the folder first.
 - `git worktree remove` of a folder a process still uses fails with "Permission denied" after git has unregistered and emptied it: take the removal as done, and remove the empty folder once that process has ended.
+- A Claude desktop app session writes new files under `%LOCALAPPDATA%` to the app's own copy, which links through the real path miss: a `pnpm dlx` you run can fail with MODULE_NOT_FOUND. Give it `--config.cache-dir=` outside `%LOCALAPPDATA%`.
 
 ## Processes
 - Ending a process does not end its children: TaskStop on a background `npm run …` or `pnpm …` leaves the script's `cmd` and `node` running. Find them by command line (`Get-CimInstance Win32_Process`), `Stop-Process` them, and check they are gone.
@@ -40,6 +41,8 @@ Given once, before the session's first shell command. Each line is a rule to app
 - https://learn.microsoft.com/en-us/windows/win32/fileio/naming-a-file
 - https://git-scm.com/docs/git-config
 - https://learn.microsoft.com/en-us/windows/win32/procthread/terminating-a-process
+- https://learn.microsoft.com/en-us/windows/msix/desktop/desktop-to-uwp-behind-the-scenes
+- https://pnpm.io/settings/other
 - https://nodejs.org/api/esm.html
 - https://nodejs.org/api/child_process.html
 - https://nodejs.org/api/fs.html

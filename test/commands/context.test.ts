@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { BUDGET } from "../../src/lib/budgets.ts";
@@ -226,6 +226,38 @@ test("cli: a settings file context cannot read is left as it is, the person is t
   assert.ok(isRecord(output) && isRecord(output["hookSpecificOutput"]));
   assert.match(String(output["systemMessage"]), /^honsha: the kit's rules could not be written to .+settings\.json, so sessions may lack some: /);
   assert.equal(readFileSync(settingsFile, "utf8"), "{ not json");
+});
+
+test("cli: at a session's start context prunes the download cache and the former Windows one; a failure is the person's to read", (t) => {
+  const kit = makeKit(t);
+  rulesChange(path.join(kit.claudeDir, "settings.json"))?.apply();
+  const cache = path.join(kit.root, "cache", "honsha");
+  const unused = path.join(cache, "betterleaks-0.0.1");
+  const former = path.join(kit.root, "local", "honsha", "cache");
+  for (const dir of [unused, former]) mkdirSync(dir, { recursive: true });
+  const longAgo = (Date.now() - 30 * 24 * 60 * 60_000) / 1000;
+  utimesSync(unused, longAgo, longAgo);
+  const repo = makeRepo(t, { "honsha.json": PROJECT });
+  const hook = (source: string) => kit.hook("context", { session_id: "s1", cwd: repo.dir, source }, repo.dir);
+
+  assert.equal(hook("resume").code, EXIT.ok);
+  assert.equal(existsSync(unused), true, "only a start prunes");
+  const started = hook("startup");
+  assert.deepEqual([started.code, started.stderr], [EXIT.ok, ""]);
+  const quiet: unknown = JSON.parse(started.stdout);
+  assert.ok(isRecord(quiet) && quiet["systemMessage"] === undefined && isRecord(quiet["hookSpecificOutput"]));
+  assert.equal(existsSync(unused), false);
+  assert.equal(existsSync(former), process.platform !== "win32");
+
+  // A cache that is a file cannot be listed: the person is told, and the context still arrives.
+  rmSync(cache, { recursive: true });
+  writeFileSync(cache, "");
+  const failed = hook("startup");
+  assert.equal(failed.code, EXIT.ok);
+  assert.match(failed.stderr, /^honsha context: .+\n$/);
+  const output: unknown = JSON.parse(failed.stdout);
+  assert.ok(isRecord(output) && isRecord(output["hookSpecificOutput"]));
+  assert.match(String(output["systemMessage"]), /^honsha: the kit's download cache could not be pruned: /);
 });
 
 test("cli: compact and clear re-arm this session's rules, resume keeps them", (t) => {

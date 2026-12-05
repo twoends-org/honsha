@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { createHash, generateKeyPairSync } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { BETTERLEAKS, ensureBetterleaks, scanSecrets } from "../../../src/commands/verify/secrets.ts";
@@ -56,8 +56,12 @@ test("the pinned archive is downloaded, checked against its SHA-256 and extracte
   assert.equal(binary, path.join(ctx.cacheDir, "betterleaks-0.0.1", BINARY));
   assert.equal(readFileSync(binary, "utf8"), "fake binary");
 
+  // Each use touches the folder, which the cache's pruning goes by (lib/cache.ts).
+  const folder = path.dirname(binary);
+  utimesSync(folder, 1_000_000, 1_000_000);
   await ensureBetterleaks(ctx, pin);
   assert.equal(io.calls.filter((call) => call.kind === "fetch").length, 1, "the second call uses the cache");
+  assert.ok(Math.abs(statSync(folder).mtimeMs - ctx.io.now().getTime()) < 1_000, "the second call touches the folder");
 });
 
 test("an archive with another hash is refused and nothing is cached", async (t) => {
