@@ -6,12 +6,13 @@
 //     - left-pad@1.3.1 # GHSA-xxxx-xxxx-xxxx
 //
 // pnpm reads the entry itself, so the same line lets the fix install; the comment is where the advisory lives.
+// Every dependency a tracked package.json lists is pinned to one exact version.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
-import { runSync } from "../../lib/exec.ts";
+import { runOk, runSync } from "../../lib/exec.ts";
 import { visibleLine } from "../../lib/invisible.ts";
-import { isRecord } from "../../lib/json.ts";
+import { isRecord, readJsonFile } from "../../lib/json.ts";
 import { RELEASE_AGE_MINUTES } from "../../lib/pnpm.ts";
 import { quoted } from "../../lib/quoted.ts";
 import { readTopLevelYaml } from "./settings.ts";
@@ -83,6 +84,7 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   const before = lockfilePackages(base.code === 0 ? base.stdout : "");
   const added = [...lockfilePackages(head ?? "")].filter((key) => !before.has(key)).toSorted();
   const { exceptions, problems } = readExceptions(readIfExists(path.join(ctx.root, WORKSPACE)));
+  problems.push(...loosePins(ctx.root));
   const notes: string[] = [];
   const publishedAt = registryTimes(ctx);
   try {
@@ -101,6 +103,22 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   // A lockfile key and a workspace entry are the change's text: each problem shows as a visible line.
   const shown = problems.map(visibleLine);
   return problems.length > 0 ? failed("deps", summary, [...shown, ...notes]) : passed("deps", summary, notes);
+}
+
+/** Each dependency of a tracked package.json whose version is not one exact version (core: every version pinned). */
+function loosePins(root: string): string[] {
+  const files = runOk("git", ["ls-files", "-z"], { cwd: root })
+    .split("\0")
+    .filter((file) => path.posix.basename(file) === "package.json");
+  return files.flatMap((file) => {
+    const manifest = readJsonFile(path.join(root, file));
+    return ["dependencies", "devDependencies", "optionalDependencies"].flatMap((field) => {
+      const listed = isRecord(manifest) ? manifest[field] : undefined;
+      return Object.entries(isRecord(listed) ? listed : {})
+        .filter(([, version]) => typeof version !== "string" || !VERSION.test(version))
+        .map(([name, version]) => `${file}: ${field} ${name} is ${JSON.stringify(version)}, not one exact version`);
+    });
+  });
 }
 
 /** Why a package that the change adds cannot stay, or undefined when it can. */
