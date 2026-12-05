@@ -61,7 +61,7 @@ function realIo(token: string, clone: string, ask: (question: string) => Promise
     },
     ask: async (question) => /^y(es)?$/i.test((await ask(`${question} [y/N] `)).trim()),
     say: (text) => process.stdout.write(`${text}\n`),
-    wait: (ms) => new Promise((resolve) => setTimeout(resolve, ms)),
+    wait: () => new Promise((resolve) => setTimeout(resolve, 10_000)),
   };
 }
 
@@ -71,7 +71,6 @@ async function main(args: string[]): Promise<number> {
     repo,
     id: new Date().toISOString().replace(/\D/g, "").slice(0, 14),
     secret: randomBytes(24).toString("hex"),
-    pollMs: 10_000,
     runTries: 90,
     reviewTries: 6,
   };
