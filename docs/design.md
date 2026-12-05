@@ -121,7 +121,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | `hub` | Starts the hub session with its channel, agent and permission mode | O3 |
 | `fetch <url>` | Fetches a link into a file: no JavaScript, size cap. It is the hub's only way to the web | O3 |
 | `media <file>` | Video → keyframes and transcript; voice → transcript (local whisper) | O3 |
-| `follow <pr>` | Waits for CI; on a failure, resumes the worker with the failing log | O3 |
+| `follow <pr>` | Waits for CI; on a failure, resumes the worker with the failing log. When the PR falls behind main, as each merge leaves the other open PRs, resumes the worker to merge main, run `verify` and `review`, and push through `pr` (skill `work`): never a rebase, a force-push or **Update branch** | O3 |
 | `notify <text>` | Sends a Telegram message through the Bot API, for timers outside the hub | O3 |
 | `issue --kit` | Moves the person's feedback to the public kit as an issue after the names scan | O3 |
 | `discover` | Weekly signals (§11) | O4 |
@@ -221,16 +221,21 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
+   - Auto-fix needs the PR bound to the session first (`bind_pr`), which asks for the person's approval: in auto mode the app judges
+     it from the conversation, and refused it on PRs #81–#84. `host setup` writes no allow rule for it, which would answer that
+     approval in the person's place. When the app refuses, the worker says so in its report and asks the person only when no session
+     started it; it never works around the refusal.
    - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. A hook's deny decides even
      over a matching allow rule, so the `monitor` hook keeps the rule to Auto-fix: it refuses a call that carries any parameter but
      the four that switch only Auto-fix and auto-archive, one whose switches are not `true` or `false` or whose `url` is not a pull
      request of the session's own repository (`https://github.com/<owner>/<repo>/pull/<n>`, matched whole, the names in any case;
-     the person's decision, #89), and, with `"onFailure": "block"`, every call while the hook fails (Claude
-     Code's hooks and permissions docs, `onFailure` from 2.1.295, which `doctor` requires; both tested on 2.1.335 against an allow rule, `onFailure` in a
-     plugin's hooks). A later version of the tool that could do more is refused once the call uses it. The app gives the tool's
+     the person's decision, #89), and, with `"onFailure": "block"`, every call while the hook fails (Claude Code's hooks and
+     permissions docs, `onFailure` from 2.1.295, which `doctor` requires; both tested on 2.1.335 against an allow rule, `onFailure`
+     in a plugin's hooks). A later version of the tool that could do more is refused once the call uses it. The app gives the tool's
      schema only to its own sessions, and no script sees it, so the worker also reads it before the call (skill `work`).
-   - A PR behind main cannot merge (§14). Its worker merges main into the branch, never rebasing, and runs `verify`, `review` and `pr`
-     again. The person never uses GitHub's **Update branch**, which would make a commit in their name on a public branch.
+   - A PR behind main cannot merge (§14). Its worker, resumed by `follow` when the hub started it, merges main into the branch, never
+     rebasing, and runs `verify`, `review` and `pr` again. The person never uses GitHub's **Update branch**, which would make a commit
+     in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
 7. **Merge.** The hub sends a Telegram message: "PR ready", two lines of summary, the risk, the link. Several ready PRs go in one message.
    The person approves and merges in the GitHub app.

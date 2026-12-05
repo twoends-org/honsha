@@ -58,6 +58,8 @@ change for personal names first, and `host setup` denies a hand `git push`.
   parameters, or its description says they do more than switch Auto-fix and auto-archive, do not call it, and propose
   an issue to look at the allow rule again. When you do not call it, or the call is refused, ask the person to turn
   Auto-fix on in the app; never work around the refusal.
+- Auto-fix needs the pull request bound to this session first (`bind_pr`). When the app refuses that, say so in your
+  report, and ask the person only when no session started this one; never work around the refusal.
 - Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.
