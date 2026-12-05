@@ -15,12 +15,11 @@ export const BUDGET = {
   hostChars: 4_000,
   /** A PR above this many changed lines is flagged. */
   prFlagLines: 400,
-  /** Review rounds before the open points go to the person. */
-  reviewRounds: 2,
+  /** Review rounds before what is left goes to the person: provisional, until the rounds the work takes are known. */
+  reviewRounds: 100,
   /**
-   * The kit's code (src/ and scripts/), in lines laid out as Prettier prints them at kitLineChars: O1's quota. Set
-   * once when an objective starts, never raised during it: a change that would exceed it makes room by simplifying,
-   * in the same PR or in a PR of its own merged just before it, which only makes room and keeps behaviour (design §20).
+   * The kit's code (src/ and scripts/), in lines laid out as Prettier prints them at kitLineChars: O1's quota, set once
+   * when an objective starts. A signal, not a wall: past it `kit-check` warns and `pr` flags the growth (design §20).
    */
   kitCodeLines: 4_901,
   /** Each line of that code, in characters: kitCodeLines counts lines, so joining them must not make room. */

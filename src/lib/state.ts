@@ -64,17 +64,14 @@ export interface VerifyDetail {
 }
 
 /**
- * The detail of a `review` stamp. The stamp is ok when the reviewers found nothing blocking, or when the
- * round limit (BUDGET.reviewRounds) was reached, or after the fix round: the open points then go to the person in
- * the PR.
+ * The detail of a `review` stamp. The stamp is ok when the last round found nothing but points for the person, or
+ * when it was the last round allowed (BUDGET.reviewRounds): what is left then goes to the person in the PR.
  */
 export interface ReviewDetail {
   /** The work item the rounds belong to, as `owner/name#n`. */
   item: string;
-  /** Full rounds run for this work item so far. */
+  /** Rounds run for this work item so far. */
   rounds: number;
-  /** Whether the fix round ran: one per work item, after the last full round (design §9). */
-  fixRound: boolean;
   /** The commit the last round reviewed: the commits after it were not reviewed. */
   head: string;
   /** Areas and stacks whose checklists applied. */
@@ -82,21 +79,14 @@ export interface ReviewDetail {
   stacks: string[];
   /** Whether the security reviewer ran. */
   security: boolean;
-  /** Blocking points still open after the last round, each with a recommendation. */
-  openPoints: string[];
-  /** Findings that do not block; they become follow-ups. */
-  followUps: string[];
-  /** Findings the author did not apply, each with the reason the fix round upheld. */
-  notApplied: string[];
-  /**
-   * Findings the session fixed after the fix round, each with the commits that hold the fix: no reviewer saw it, so
-   * they go to the person among the open points, not to the follow-ups.
-   */
-  lateFixes: string[];
+  /** The last round's findings, each with a recommendation: the session fixes or answers each before the next. */
+  findings: string[];
+  /** Points that need the person's decision: they go to the person in the PR, and the next round judges them again. */
+  decisions: string[];
 }
 
 /** The detail's lists, each checked the same way. */
-const LISTS = ["areas", "stacks", "openPoints", "followUps", "notApplied", "lateFixes"] as const;
+const LISTS = ["areas", "stacks", "findings", "decisions"] as const;
 
 /** `<git-dir>/honsha/`, created unless `create` is false (a hook that runs in repositories Honsha does not manage). */
 export function stateDir(cwd: string, options: { create?: boolean } = {}): string {
@@ -153,12 +143,11 @@ export function verifyDetail(value: unknown): VerifyDetail | undefined {
 
 /** A review stamp's detail, or undefined when it has another shape. */
 export function reviewDetail(value: unknown): ReviewDetail | undefined {
-  if (!hasFields(value, { item: "string", rounds: "number", fixRound: "boolean", head: "string", security: "boolean" }))
-    return undefined;
-  // `head` becomes a git argument for the fix round: only a full commit hash, SHA-1 or SHA-256, never an option.
+  if (!hasFields(value, { item: "string", rounds: "number", head: "string", security: "boolean" })) return undefined;
+  // `head` becomes a git argument for the next round's pack: only a full commit hash, SHA-1 or SHA-256, no option.
   if (!hasLists(value, LISTS) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value.head)) return undefined;
-  const { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied, lateFixes } = value;
-  return { item, rounds, fixRound, head, areas, stacks, security, openPoints, followUps, notApplied, lateFixes };
+  const { item, rounds, head, areas, stacks, security, findings, decisions } = value;
+  return { item, rounds, head, areas, stacks, security, findings, decisions };
 }
 
 function hasLists<K extends string>(value: Record<string, unknown>, names: readonly K[]): value is Record<K, string[]> {

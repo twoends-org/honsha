@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { kitCheck } from "../../src/commands/kit-check.ts";
-import { checkHooks, countCodeLines } from "../../src/commands/kit-check/checks.ts";
+import { checkHooks, isCodeLine } from "../../src/commands/kit-check/checks.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
@@ -74,13 +74,13 @@ test("a standard without sources, or with sources before another section, fails"
   assert.match(text, /standards\/hosts\/macos\.md: needs a last "## Sources" section with at least one URL/);
 });
 
-test("code lines leave out blank and comment lines, and the code of src/ and scripts/ has a budget", async (t) => {
-  assert.equal(countCodeLines("// why\n/**\n * doc\n */\nconst a = 1;\n\n  return a; // trailing\n"), 2);
+test("code lines leave out blank and comment lines, and the code of src/ and scripts/ past its budget warns", async (t) => {
+  assert.equal("// why\n/**\n * doc\n */\nconst a = 1;\n\n  return a; // trailing\n".split("\n").filter(isCodeLine).length, 2);
   // The fixture kit's own code is 4 lines, so these files put it 4 lines over the budget; the tests are not counted.
   const more = { "src/big.ts": "x();\n".repeat(BUDGET.kitCodeLines - 1000), "scripts/big.ts": "z();\n".repeat(1000), "test/big.test.ts": "y();\n".repeat(5000) };
   const { code, text } = await check(makeKit(t, more));
-  assert.equal(code, EXIT.failed);
-  assert.ok(text.includes(`fail  code size: ${BUDGET.kitCodeLines + 4} of ${BUDGET.kitCodeLines} lines in 6 files of src/ and scripts/`), text);
+  assert.equal(code, EXIT.ok, "a signal, not a wall: `pr` flags the growth");
+  assert.ok(text.includes(`warn  code size: ${BUDGET.kitCodeLines + 4} of ${BUDGET.kitCodeLines} lines in 6 files of src/ and scripts/`), text);
 });
 
 test("a line of src/ or scripts/ over 120 characters fails, named by file and line; one of 120 passes", async (t) => {

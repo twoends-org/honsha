@@ -8,9 +8,8 @@
 //   ## Follow-ups
 //
 // `pr` checks it and adds what the scripts know: the work item, the flags, how it was verified, which
-// checklists applied, the review's open points and the findings not applied, each with its reason. The open points
-// include the commits no round reviewed and the findings fixed in them, each with those commits. The review's other
-// non-blocking findings join the follow-ups.
+// checklists applied, and the open points: the findings the last review round left, the points for the person's
+// decision, and the commits no round reviewed. No review finding becomes a follow-up.
 //
 // `## Follow-ups` is a stable format: `sweep` turns it into issues after the merge (design §7 step 8). It is the
 // body's last section and holds either the line "None." or one follow-up per line, each on a single line:
@@ -38,15 +37,11 @@ export interface BodyParts {
   verified: string[];
   checklists: string;
   openPoints: string[];
-  reviewFollowUps: string[];
-  /** Findings the session did not apply, with the reason the fix round upheld. */
-  notApplied: string[];
 }
 
 const FOLLOW_UPS = "Follow-ups";
 const NARRATIVE = ["What changed", "Why", "Documentation", "Risks", FOLLOW_UPS];
-const NOT_APPLIED = "Findings not applied";
-const GENERATED = ["Flags", "How it was verified", "Checklists applied", "Open points for the person", NOT_APPLIED];
+const GENERATED = ["Flags", "How it was verified", "Checklists applied", "Open points for the person"];
 const FOLLOW_UP = /^- \[ \] +(\S.*)$/;
 const NONE = /^none\.?$/i;
 
@@ -95,7 +90,7 @@ export function readNarrative(text: string): Narrative {
 }
 
 export function composeBody(parts: BodyParts): string {
-  const followUps = [...new Set([...parts.narrative.followUps, ...parts.reviewFollowUps].map(oneLine))];
+  const followUps = [...new Set(parts.narrative.followUps.map(oneLine))];
   const head = [
     `Work item: [${parts.item.repo}#${parts.item.number}](${parts.item.url})`,
     ...(parts.closes ? [`Closes #${parts.item.number}`] : []),
@@ -113,7 +108,6 @@ export function composeBody(parts: BodyParts): string {
       "Open points for the person",
       parts.openPoints.length > 0 ? bullets(parts.openPoints.map(oneLine)) : "None.",
     ),
-    ...(parts.notApplied.length > 0 ? [section(NOT_APPLIED, bullets(parts.notApplied.map(oneLine)))] : []),
     section(FOLLOW_UPS, followUps.length > 0 ? followUps.map((text) => `- [ ] ${text}`).join("\n") : "None."),
   ];
   return `${sections.join("\n\n")}\n`;

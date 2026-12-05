@@ -47,5 +47,5 @@ test("the reviewer agent finds an obvious bug and answers through the schema", {
   const detail = reviewDetail(readStamp(repo.dir, "review")?.detail);
   assert.ok(detail, "a review stamp with its detail");
   assert.equal(detail.rounds, 1);
-  assert.ok(detail.openPoints.some((point) => /\[bug\]|no longer holds/.test(point)), detail.openPoints.join("\n"));
+  assert.ok(detail.findings.some((point) => /\[bug\]|no longer holds/.test(point)), detail.findings.join("\n"));
 });

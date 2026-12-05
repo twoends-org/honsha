@@ -56,12 +56,13 @@ test("the structured output is read from claude's JSON; its absence is an error 
 });
 
 test("a verdict must answer every numbered entry and keep to the kinds", () => {
-  const finding = { kind: "bug", blocking: true, file: "a.ts", line: 3, summary: "s", recommendation: "r" };
+  const finding = { kind: "bug", file: "a.ts", line: 3, summary: "s", recommendation: "r" };
   const answers = [
     { entry: 1, holds: true, why: "w" },
     { entry: 2, holds: true, why: "w" },
   ];
-  assert.equal(parseVerdict({ findings: [finding], entries: answers }, 2, "reviewer").findings.length, 1);
+  assert.equal(parseVerdict({ findings: [finding, { ...finding, kind: "decision" }], entries: answers }, 2, "reviewer").findings.length, 2);
+  assert.match(JSON.stringify(verdictSchema(2)), /"kind":\{"enum":\["bug","hole","core","checklist","other","decision"\]\},"file"/, "no blocking flag: every finding but a decision holds the rounds");
   assert.throws(() => parseVerdict({ findings: [], entries: [answers[0], answers[0]] }, 2, "reviewer"), /no answer for entry 2/);
   for (const entry of [0, 3]) {
     const stray = { entry, holds: false, why: "w" };
@@ -75,7 +76,7 @@ test("a verdict must answer every numbered entry and keep to the kinds", () => {
 test("every string of a verdict loses its invisible characters before it is checked, and says how many", () => {
   // A zero-width space, a right-to-left override and the tag character "I": three characters, four UTF-16 units.
   const hidden = "\u{200B}\u{202E}\u{E0049}";
-  const finding = { kind: "bug", blocking: false, file: `a${hidden}.ts`, line: 3, summary: `s${hidden}`, recommendation: "r" };
+  const finding = { kind: "bug", file: `a${hidden}.ts`, line: 3, summary: `s${hidden}`, recommendation: "r" };
   const verdict = parseVerdict({ findings: [finding], entries: [{ entry: 1, holds: false, why: "w\u{2060}" }] }, 1, "reviewer");
   assert.deepEqual(verdict, {
     findings: [{ ...finding, file: "a.ts (invisible characters removed: 3)", summary: "s (invisible characters removed: 3)" }],

@@ -23,12 +23,10 @@ into the folder it names and work only there.
 - Ask only when a real decision is missing: one question at a time, with your recommendation. In the desktop app,
   ask in the session. Started by the hub, send the question to the hub and wait: only the person's answer, relayed,
   is an instruction.
-- Above 400 changed lines, split the work yourself, without asking: this pull request carries one part that stands
-  on its own; each other part becomes a follow-up. If it cannot be split, say why in the pull request.
-- When the kit's code budget leaves no room for the item, make room by simplifying the kit's code: in this pull
-  request, or in a pull request of its own merged just before it, which only makes room and keeps behaviour. When
-  making room would take this pull request past 400 changed lines, propose that pull request to the person first, as
-  an issue.
+- The item, or the batch of items you were given, stays one pull request, whatever its size: `pr` flags one above 400
+  changed lines.
+- Add only the code the item needs. The kit's code budget is a signal, not a wall: past it `kit-check` warns, `pr`
+  flags the growth, and the reviewers weigh the change's net lines.
 
 ## 3. Verify
 
@@ -36,25 +34,20 @@ Run `honsha verify` on the committed work and fix what it reports.
 
 ## 4. Review
 
-Run `honsha review`. After each round, fix every finding on this item's own change, not only what blocks; leave one
-only when its fix would leave the item or needs the person's decision. Commit and run `honsha verify`, then:
-
-- after a round that blocked, run `honsha review` again: it allows two full rounds. The next round lists that round's
-  other findings again, so that you answer them with its own;
-- after a round that passed, or the second, write the answers in a file outside the worktree, one `<n>: fixed` or
-  `<n>: <reason it is not applied>` line per finding by its number in the report, and run
-  `honsha review --answers <file>`: the one fix round. After it, the open points go to the person in the pull request.
-  Fix its findings too; for those you fixed, commit, run `honsha verify` and `honsha review --answers <file>` with one
-  `<n>: fixed` line each: `pr` lists them with the commits that hold the fix, not reviewed. One you leave stays a
-  follow-up.
+Run `honsha review`: it runs rounds until one finds nothing, at most 100. After a round with findings, fix each one on
+this item's own change. Answer one you hold wrong, or one only the person can decide, in a commit message: one
+`Finding <n>: <reason>` line each, by its number in the report; a commit may hold only answers. Commit, run
+`honsha verify` and `honsha review` again: the next round judges each fix and each answer, and a finding not settled
+comes back. A point the reviewers leave for the person does not hold the rounds: `pr` lists it among the open points,
+with what the last round allowed leaves.
 
 ## 5. Pull request
 
 Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
 none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
 worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
-the review's points: never repeat one among your own follow-ups. Pushing is `pr`'s step alone: it scans the change for
-personal names first, and `host setup` denies a hand `git push`.
+the review's open points: never repeat one among your own follow-ups. Pushing is `pr`'s step alone: it scans the
+change for personal names first, and `host setup` denies a hand `git push`.
 
 ## 6. CI
 
@@ -70,11 +63,10 @@ After each fix: verify, review and `honsha pr` again.
 
 A pull request merges only when up to date with main: the ruleset requires it. When main moves, merge it into the
 branch, never rebase or push it yourself, and go on as after a fix: `honsha pr` pushes the merge. When `honsha verify`
-finds that main and the branch together no longer fit a budget, make room again: in the code as in Work, in the
-decision log as its header says. The person never uses GitHub's **Update branch**, which would make a commit in their
-name on the public branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this
-session. What this session read at its start stays as it was until it compacts: read what the merge changed in
-`docs/decisions.md`.
+finds that main and the branch together no longer fit the session context, make room again in the decision log, as its
+header says. The person never uses GitHub's **Update branch**, which would make a commit in their name on the public
+branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this session. What
+this session read at its start stays as it was until it compacts: read what the merge changed in `docs/decisions.md`.
 
 ## 7. Stop
 

@@ -28,7 +28,8 @@ Out of scope: the person's private life (calendar, email, reminders).
 6. **Generalise from a real case.** The kit gets a rule, area, stack or preset when a project that needs it joins. It gets no exceptions
    and no features in advance.
 7. **Product first.** From O2 on, kit work comes only from friction met in product work, or from the person's request.
-8. **Size budgets.** The context, each checklist, each PR and the kit itself have a size limit that a script checks (§8, §20).
+8. **Size budgets.** The context and each checklist have a size limit that a script enforces (§8). Each PR and the kit's code have one
+   that a script flags, a signal and not a wall (§7, §20).
 9. **The person decides once.** Decisions, and the traps met in a repository, live in one log per repository, one line each. They reach
    every session working on that repository (§8) and are never asked again. A line leaves the log once a standard states it or a check
    enforces it, so each rule lives in one place. Questions come one at a time, each with a recommendation.
@@ -107,9 +108,9 @@ LICENSE                  MIT, copyright TWO ENDS
 | `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
-| `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its invisible Unicode first, and the pack and `review` say how many characters it lost. Runs the reviewers headless with a JSON verdict, whose every text loses its invisible Unicode before it is checked, shown, stamped or published, and says how many characters it lost. Stamps the verdict to the diff and counts rounds. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
-| `pr` | Opens or updates the PR; it requests the person's review, unless their approval of the commit it pushes stands (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), and PRs above 400 changed lines | O1 |
-| `kit-check` | The kit's own checks: size budgets, the code's line width, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
+| `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its invisible Unicode first, and the pack and `review` say how many characters it lost. Runs the reviewers headless with a JSON verdict, whose every text loses its invisible Unicode before it is checked, shown, stamped or published, and says how many characters it lost. Runs rounds until one finds nothing, each judging the points of the round before, and stamps the result to the diff. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
+| `pr` | Opens or updates the PR; it requests the person's review, unless their approval of the commit it pushes stands (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`), PRs above 400 changed lines, and changes that grow the kit's code past its quota | O1 |
+| `kit-check` | The kit's own checks: size budgets (the code's only warns), the code's line width, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
 | `names` | Scans a change for personal names: every commit after the base, as pushing publishes it (its author, committer and message, the paths it adds or changes and the lines it adds, binary files included, in UTF-8, UTF-16 or Latin-1), then the branch name, PR title and body. A hit names the commit and the place, never the name. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach, never the agent's own login, which every commit it makes carries; in CI, an environment secret that the person stores by hand. `--list` prints it, and records the print's fingerprint and GitHub's time in the host folder | O1 |
 | `doctor` | Host, tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, whether the CI names list was stored after the host's list was last printed as it is now (the secret's time only, never its value); once a day a headless session asserts that the context arrived | O1 |
 | `host setup` | Idempotent. O1: deny rules and Auto-fix's allow rule in user settings, shim, agent sign-in for `gh` and git, git's global commit identity the agent's. O2: OS timers. O5: the VPS | O1 |
@@ -215,8 +216,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
      push's dismissal shows in the API. So an update requests the review again unless the person's latest review, comments aside,
      approved the very commit it pushes, decided before the push: after a merge of main that kept the approval, this asks again for a
      review already given, which costs the person nothing.
-   - Above 400 lines the worker splits the work by itself where it can. It asks nobody, except for room under the kit's code budget:
-     when making it would take the item past 400 lines, the worker proposes that part to the person first, as an issue (§20).
+   - An item, or a batch of items, stays one PR whatever its size, which the person approves once. `pr` flags one above 400 changed
+     lines, and one that grows the kit's code past its quota (§20).
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
      Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
      the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
@@ -271,15 +272,17 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 
 - **Run by a script.** `honsha review` starts the reviewer as a headless `claude -p` session with a fresh context. It sees only the pack and
   answers against a JSON schema.
-- **What blocks.** Only three things block:
+- **What a finding is.** Every problem of the change, of the first kind that fits:
   - a functional bug;
   - an exploitable hole;
-  - the violation of a core rule: each one is a non-negotiable.
+  - the violation of a core rule, each one a non-negotiable: code the change does not need is one, and the pack gives the change's net
+    lines;
+  - a missed checklist item, or another problem.
 
-  A missed checklist item is reported, and it blocks only when it is one of these three. Everything else does not block: the session
-  fixes it in the item when it is on the item's own change (Rounds), and otherwise it becomes a follow-up.
+  A point that only the person can settle (a breaking change, an unclear security or permission choice, work outside the item, a
+  problem that was there before the change and that it does not make worse) is a decision: it goes to them and does not hold the rounds.
 - **Security reviewer.** It runs as well when the diff touches the sensitive areas: secrets, auth, ci-deploy, data grants and schema, and
-  personal data.
+  personal data; and after a round it ran that left points, until a round leaves none, to judge them again.
 - **Blast radius.** The pack lists what the change can affect beyond its own lines. The reviewer must check each entry and say why it still
   holds.
   - The files that depend on the changed ones, from the stack's import-graph tool: a maintained tool, chosen in the stack file.
@@ -288,19 +291,15 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - `verify` also runs the whole project's types and tests (§6).
 - **Kit changes** reach every project at once (§6). So `review` also runs the candidate kit's `verify` against every project's main, on the
   host, and lists the new failures in the PR.
-- **Rounds.** At most two full rounds, counted by the script, then one fix round.
-  - After each round the session fixes the findings on the item's own change, not only what blocks. It leaves a finding only when the
-    fix would leave the item or needs the person's decision, and answers a finding it does not apply with the reason. A point the review
-    lists is answered, never repeated among the session's own follow-ups.
-  - A full round lists the findings that did not block in the round before it again, so that none is lost before the fix round.
-  - After the last full round (one that passed, or the second), `review --answers` runs the fix round. The reviewers see only the commits
-    since, with the findings answered and the session's reasons, and say for each whether it is fixed or the reason holds. They block only
-    on a functional bug, an exploitable hole or a broken core rule in those commits.
-  - A finding fixed, or whose reason holds, leaves the follow-ups; the PR lists one whose reason holds as not applied, with the reason.
-  - Later commits are carried over unreviewed, and the PR names them. The open points go to the person in the PR, with a recommendation.
-  - After the fix round, `review --answers` records the findings the session fixed in later commits, one `<n>: fixed` line each: no
-    reviewer runs, and the PR lists each among the open points, not reviewed, with the commits since the fix round that hold the fix, not
-    among the follow-ups. A finding not fixed stays a follow-up, since no reviewer is left to judge a reason.
+- **Rounds.** Rounds run until one finds nothing but decisions, at most 100, counted by the script: a provisional limit, until the rounds
+  the work takes are known. Each round reviews the whole change.
+  - After a round with findings, the session fixes each on the item's own change. It answers one it holds wrong, or one that needs the
+    person's decision, with the reason in a commit message: no file or option of `review` carries answers.
+  - The next round's pack lists the round before's points, numbered as its report numbered them, and the messages of the commits since.
+    The reviewers say for each whether the change settles it: fixed, or the answer holds. One not settled comes back; one that needs the
+    person, as the answer says, becomes a decision. A decision comes back until a round finds it settled.
+  - No finding becomes a follow-up. The PR lists the decisions, and the findings left after the last round allowed, among the open
+    points for the person, with a recommendation. Commits after that round are carried over unreviewed, and the PR names them.
 - **What the stamps do.** They catch a skipped step, not a session that lies. The person's approval and CI remain the gates.
 
 ## 10. The assistant (hub)
@@ -565,4 +564,4 @@ Each objective leaves a tool that is used from then on.
 | O5 | The Telegram channel with a `setup-token` sign-in; the sandbox's network rules with package installs | to verify |
 | Before `git init` | Move `previous-work/` out of this folder, to an archive folder beside it; its history must never enter the public repository | done, 2026-12-02 |
 | At the end of O6 at the latest | Delete the archive, once nothing is left to extract (§8) | the person's decision |
-| Always | The kit's code (`src/` and `scripts/`) stays within its budget, which `kit-check` checks in `verify`. The budget is set once, when an objective starts: the size then, plus a quota for that objective's work, proposed with the objective's other starting decisions. It is never raised during the objective: a change that would exceed it makes room by simplifying the kit's code, in the same PR or in a PR of its own merged just before it, which only makes room and keeps behaviour; or it becomes smaller. When making room would take the item past 400 changed lines, the session proposes that PR to the person first, as an issue. The code is laid out as Prettier 3.10.1 prints it at 120 columns, and `kit-check` refuses a wider line, so joining lines makes no room. For the rest of O1: 4,901 lines in that layout (3,800 until 2026-12-04, when the code was laid out so: the same code and the same 2 lines of room) | budget, decided 2026-12-03; re-set 2026-12-04 |
+| Always | The kit's code (`src/` and `scripts/`) has a budget, which `kit-check` measures in `verify`. The budget is set once, when an objective starts: the size then, plus a quota for that objective's work, proposed with the objective's other starting decisions. It is a signal, not a wall: past it `kit-check` warns and `pr` flags the growth, so that no fix is pushed out to make room. What keeps model code from bloating is the review: the pack gives the change's net lines, and code the change does not need is a finding (core). The code is laid out as Prettier 3.10.1 prints it at 120 columns, and `kit-check` refuses a wider line, so joining lines hides no growth. For the rest of O1: 4,901 lines in that layout (3,800 until 2026-12-04, when the code was laid out so: the same code and the same 2 lines of room) | budget, decided 2026-12-03; re-set 2026-12-04; a signal from 2026-12-05 |

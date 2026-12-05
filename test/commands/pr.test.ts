@@ -4,6 +4,7 @@ import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { pr, run } from "../../src/commands/pr.ts";
 import { composeBody, readNarrative } from "../../src/commands/pr/body.ts";
+import { BUDGET } from "../../src/lib/budgets.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runOk, runSync } from "../../src/lib/exec.ts";
 import { originRepo } from "../../src/lib/gh.ts";
@@ -65,7 +66,7 @@ function stamp(repo: TestRepo, review: Partial<ReviewDetail> = {}, reviewOk = tr
   ];
   writeStamp(repo.dir, { kind: "verify", key, at, ok: true, detail: { steps } });
   const head = repo.git("rev-parse", "HEAD").trim();
-  const detail = { item: "org/kit#7", rounds: 1, fixRound: false, head, areas: ["input"], stacks: ["typescript"], security: false, openPoints: [], followUps: [], notApplied: [], lateFixes: [], ...review };
+  const detail = { item: "org/kit#7", rounds: 1, head, areas: ["input"], stacks: ["typescript"], security: false, findings: [], decisions: [], ...review };
   writeStamp(repo.dir, { kind: "review", key, at, ok: reviewOk, detail });
 }
 
@@ -83,7 +84,7 @@ function remoteHead(bare: string): string | undefined {
 
 test("pushes the branch and opens the PR with the narrative, the verification, the checklists and the follow-ups", async (t) => {
   const { repo, bare } = setup(t);
-  stamp(repo, { followUps: ["reviewer: [checklist] src/a.ts:1 Name the flag.\n Recommendation: rename it."] });
+  stamp(repo);
   const github = fakeGitHub(GITHUB);
   assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
 
@@ -104,43 +105,73 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
   const headings = [...body.matchAll(/^## (.+)$/gm)].map((match) => match[1]);
   assert.deepEqual(headings, ["What changed", "Why", "Documentation", "How it was verified", "Checklists applied", "Risks", "Open points for the person", "Follow-ups"]);
   assert.match(body, /## Documentation\n\nNone needed: the flag is internal\.\n/);
-  assert.match(body, /- `honsha verify` and `honsha review` passed on [0-9a-f]{12}\.\n- types: no type errors\n- test: 12 tests passed\n- review: 1 full round, reviewer\./);
+  assert.match(body, /- `honsha verify` and `honsha review` passed on [0-9a-f]{12}\.\n- types: no type errors\n- test: 12 tests passed\n- review: 1 round, reviewer\./);
   assert.match(body, /## Checklists applied\n\nAreas: input\. Stacks: typescript\./);
   assert.match(body, /## Open points for the person\n\nNone\./);
-  assert.ok(body.endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.\n"));
+  assert.ok(body.endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n"), "no review finding becomes a follow-up");
   assert.equal(github.output(), "honsha pr: opened https://github.com/org/kit/pull/12\n");
 });
 
 test("flags a change under .github/ and a PR above the line budget, and lists the review's open points", async (t) => {
   const { repo } = setup(t);
   repo.commit({ ".github/workflows/ci.yml": "on: push\n", "src/big.ts": "x\n".repeat(400) });
-  stamp(repo, { rounds: 2, security: true, openPoints: ["reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=."] });
+  stamp(repo, { rounds: 2, security: true, findings: ["reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=."] });
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
   const body = bodyOf(github);
   assert.match(body, /Closes #7\n\n## Flags\n\n- Changes under `\.github\/`, which can change what CI runs: `\.github\/workflows\/ci\.yml`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
-  assert.match(body, /- review: 2 full rounds, reviewer and security reviewer\./);
+  assert.match(body, /- review: 2 rounds, reviewer and security reviewer\./);
   assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\.\n\n## Follow-ups/);
   assert.match(github.output(), /flagged: Changes under `\.github\/`.*\n {2}flagged: 402 changed lines/);
 });
 
-test("lists the findings not applied with their reasons, apart from the follow-ups, the commits no round reviewed and the fixes in them", async (t) => {
+test("lists the findings the last round left, the points for the person and the commits no round reviewed", async (t) => {
   const { repo } = setup(t);
   const reviewed = repo.git("rev-parse", "HEAD").trim();
   repo.commit({ "src/a.ts": "export const a = 2;\n" });
   const head = repo.git("rev-parse", "HEAD").trim().slice(0, 12);
-  const notApplied = ["reviewer: [other] src/a.ts:1 Pass the flag on. Recommendation: add it. Not applied: the issue\nkeeps it local."];
-  const lateFixes = [`Fixed in ${reviewed.slice(0, 12)}..${head}, not reviewed: reviewer: [checklist] src/a.ts:1 Name the flag. Recommendation: rename it.`];
-  stamp(repo, { rounds: 2, fixRound: true, head: reviewed, notApplied, lateFixes });
+  const findings = ["reviewer: [bug] src/a.ts:1 Off by one.\n Recommendation: use <=."];
+  const decisions = ["reviewer: [decision] src/a.ts:1 Name the flag. Recommendation: ask the person."];
+  stamp(repo, { rounds: 100, head: reviewed, findings, decisions });
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
   const body = bodyOf(github);
-  assert.match(body, /- review: 2 full rounds and the fix round, reviewer\./);
-  const range = `${reviewed.slice(0, 12)}\\.\\.${head}`;
-  assert.match(body, new RegExp(`## Open points for the person\n\n- The commits ${range} were not reviewed: the fix round was the last\\.\n- Fixed in ${range}, not reviewed: reviewer: \\[checklist\\] src/a\\.ts:1 Name the flag\\. Recommendation: rename it\\.\n\n## Findings not applied\n\n`));
-  assert.match(body, /## Findings not applied\n\n- reviewer: \[other\] src\/a\.ts:1 Pass the flag on\. Recommendation: add it\. Not applied: the issue keeps it local\.\n\n## Follow-ups\n\n- \[ \] Document the flag in the README\.\n$/);
+  assert.match(body, /- review: 100 rounds, reviewer\./);
+  const open = [
+    "## Open points for the person\n",
+    "- reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=.",
+    "- reviewer: [decision] src/a.ts:1 Name the flag. Recommendation: ask the person.",
+    `- The commits ${reviewed.slice(0, 12)}..${head} were not reviewed: round 100 was the last.`,
+    "\n## Follow-ups\n",
+    "- [ ] Document the flag in the README.\n",
+  ].join("\n");
+  assert.ok(body.endsWith(open), body);
+});
+
+/** The kit's own files that make a repository the kit (kit-check.ts, isKit). */
+const KIT = { ".claude-plugin/plugin.json": "{}\n", "standards/core.md": "# Core\n" };
+
+test("flags a change that grows the kit's code past its quota, of which kit-check only warns", async (t) => {
+  const big = { "src/big.ts": `// Why it is big.\n${"x();\n".repeat(BUDGET.kitCodeLines)}`, "test/big.test.ts": "y();\n".repeat(10) };
+  const total = BUDGET.kitCodeLines + 1;
+  const flag = `The kit's code grows by ${total} lines, past its quota: ${total} of ${BUDGET.kitCodeLines} lines in 2 files of src/ and scripts/ (blank and comment lines not counted).`;
+  const kit = setup(t);
+  kit.repo.commit({ ...KIT, ...big });
+  stamp(kit.repo);
+  const github = fakeGitHub(GITHUB);
+  await pr(kit.repo.dir, NARRATIVE, github.io);
+  assert.ok(bodyOf(github).includes(`\n- ${flag}\n`), bodyOf(github));
+  assert.ok(github.output().includes(`flagged: ${flag}\n`));
+
+  // The same code in a repository that is not the kit has no quota.
+  const project = setup(t);
+  project.repo.commit(big);
+  stamp(project.repo);
+  const other = fakeGitHub(GITHUB);
+  await pr(project.repo.dir, NARRATIVE, other.io);
+  assert.doesNotMatch(bodyOf(other), /quota/);
 });
 
 test("flags a change to what every session is told or allowed, at any depth for the instruction files", async (t) => {
@@ -368,7 +399,7 @@ test("the body file: exactly the five narrative sections, follow-ups one per lin
   };
   fails(`# PR\n\n${NARRATIVE}`, /text before the first heading/);
   fails(`${NARRATIVE}\n\n## How it was verified\n\nby hand`, /"## How it was verified" is written by honsha pr/);
-  fails(`${NARRATIVE}\n\n## Findings not applied\n\n- one`, /"## Findings not applied" is written by honsha pr/);
+  fails(`${NARRATIVE}\n\n## Open points for the person\n\n- one`, /"## Open points for the person" is written by honsha pr/);
   fails(`${NARRATIVE}\n\n## Notes\n\nmore`, /unknown section "## Notes"/);
   fails(`${NARRATIVE}\n\n## Why\n\nagain`, /"## Why" appears twice/);
   fails(NARRATIVE.replace("Low: one caller.", ""), /"## Risks" is empty/);
@@ -383,9 +414,10 @@ test("the body file: exactly the five narrative sections, follow-ups one per lin
   assert.deepEqual(readNarrative(NARRATIVE.replace(/\n\n/g, "\r\n\r\n")).followUps, ["Document the flag in the README."]);
 });
 
-test("the body ends with the follow-ups for sweep: one line each, without repeats, or None.", () => {
+test("the body ends with the session's follow-ups for sweep: one line each, without repeats, or None.", () => {
   const narrative = readNarrative(NARRATIVE);
-  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [], reviewFollowUps: ["Tidy\nthe names.", "Document the flag in the README."], notApplied: [] };
+  const followUps = [...narrative.followUps, "Tidy\nthe names.", "Document the flag in the README."];
+  const parts = { item: ITEM, closes: true, flags: [], narrative: { ...narrative, followUps }, verified: ["ok"], checklists: "none", openPoints: [] };
   assert.ok(composeBody(parts).endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] Tidy the names.\n"));
-  assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] }, reviewFollowUps: [] }).endsWith("## Follow-ups\n\nNone.\n"));
+  assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] } }).endsWith("## Follow-ups\n\nNone.\n"));
 });

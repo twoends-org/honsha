@@ -11,9 +11,8 @@ a standard states or a check enforces. The design is in `docs/design.md`.
 - 2026-12-02: Path patterns use `src/lib/glob.ts`: `**` matches dot folders; a pattern without a slash matches at any depth.
 - 2026-12-02: `doctor`'s context probe runs on the default model: haiku answered NONE while the hook's output held the marker.
 - 2026-12-03: Installed from its own folder (a local marketplace), the kit is copied with `node_modules`, whose pnpm links fail on Windows (EPERM): install with `node_modules` moved aside. The copy is a snapshot: a change reaches sessions after a reinstall.
-- 2026-12-03: `HONSHA_NAMES` is the host's list as the agent sees it, as `pr` uses it.
 - 2026-12-03: Actions policies: the organisation's allows GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA; the repository's allows `pull_request_target` for `names.yml` alone, which public repositories block without one.
 - 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.
-- 2026-12-04: A PR merges only when up to date with main; its session merges main in, never Update branch: that commits as the person.
-- 2026-12-04: Smart App Control off on Windows hosts: it blocks `verify`'s unsigned binaries.
-- 2026-12-04: Code as Prettier prints it at 120 columns: no room from layout. Budget 4,901.
+- 2026-12-05: `review` runs rounds until one finds nothing, at most 100 for now: no finding becomes a follow-up.
+- 2026-12-05: Batched work stays one PR, whatever its size.
+- 2026-12-05: Code as Prettier prints it at 120 columns; its budget is a signal: `kit-check` warns past it, `pr` flags the growth.
