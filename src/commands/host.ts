@@ -1,23 +1,21 @@
-// `honsha host setup [--dry-run] [--agent <login>]` (design §4, §13, §15).
+// `honsha host setup [--dry-run] [--agent <login>]` (design §4, §13).
 //
-// Idempotent: each step looks at the host first and changes only what differs. At O1 it writes the deny rules and
-// Auto-fix's allow rule into Claude Code's user settings, the timers' shim, and once gh is signed in as the agent, has
-// git use gh's sign-in and commit as the agent. A token is never typed by a script: what remains for the person is
-// printed as commands to run, and the exit code is 1 until nothing remains. --dry-run prints the changes, makes none.
-import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+// The first install's trust, the person's to give: at O1 the timers' shim, and once gh is signed in as the agent, git
+// using gh's sign-in and committing as the agent. The kit's rules are not here: each session's start writes them
+// (host/permissions.ts). Idempotent: each step looks at the host first and changes only what differs. A token is never
+// typed by a script: what remains for the person is printed as commands to run, and the exit code is 1 until nothing
+// remains. --dry-run prints the changes, makes none.
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
 import { EXIT, usageError } from "../lib/errors.ts";
 import { failure, run as runProgram, type Runner } from "../lib/exec.ts";
 import { isRecord, readJsonFileIfExists, writeJsonFile } from "../lib/json.ts";
-import { claudeDir, hostDir } from "../lib/paths.ts";
-import { addRules, ALLOW_RULES, denyRules, readSettings } from "./host/permissions.ts";
+import { hostDir } from "../lib/paths.ts";
 import { SHIM, shimFile } from "./host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh, GITHUB } from "./host/signin.ts";
 
-export const summary =
-  "host setup: deny rules and Auto-fix's allow rule in Claude Code's user settings, the timers' shim, " +
-  "gh and git as the agent.";
+export const summary = "host setup: the timers' shim, gh and git as the agent.";
 
 const USAGE = "usage: honsha host setup [--dry-run] [--agent <login>]";
 
@@ -25,8 +23,6 @@ export interface SetupOptions {
   dryRun: boolean;
   /** The agent's GitHub login; remembered in the host folder once given. */
   agent: string | undefined;
-  /** Claude Code's user settings file; the Telegram token is looked for beside it. */
-  settingsFile: string;
   hostDir: string;
 }
 
@@ -43,19 +39,12 @@ export async function run(args: string[]): Promise<number> {
     { args: rest, options: { "dry-run": { type: "boolean" }, agent: { type: "string" } } },
     USAGE,
   );
-  const options = {
-    dryRun: values["dry-run"] ?? false,
-    agent: values.agent,
-    settingsFile: path.join(claudeDir(), "settings.json"),
-    hostDir: hostDir(),
-  };
+  const options = { dryRun: values["dry-run"] ?? false, agent: values.agent, hostDir: hostDir() };
   return await setup(options, runProgram, (text) => process.stdout.write(text));
 }
 
 export async function setup(options: SetupOptions, runner: Runner, out: (text: string) => void): Promise<number> {
-  const changes = [rulesChange(options.settingsFile), shimChange(options.hostDir)].filter(
-    (change) => change !== undefined,
-  );
+  const changes = [shimChange(options.hostDir)].filter((change) => change !== undefined);
   const signIn = await signInSteps(options, runner);
   changes.push(...signIn.changes);
 
@@ -71,25 +60,6 @@ export async function setup(options: SetupOptions, runner: Runner, out: (text: s
       `\nFor you to run (the agent's token is yours to paste):\n${signIn.todo.map((line) => `  ${line}\n`).join("")}`,
     );
   return signIn.todo.length > 0 ? EXIT.failed : EXIT.ok;
-}
-
-/** The deny and allow rules missing from the settings file, or undefined when it has them all. */
-export function rulesChange(settingsFile: string): Change | undefined {
-  const settings = readSettings(settingsFile);
-  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map(
-    (rule) => `deny ${rule}`,
-  );
-  const added = [...deny, ...addRules(settings, "allow", ALLOW_RULES, settingsFile).map((rule) => `allow ${rule}`)];
-  if (added.length === 0) return undefined;
-  return {
-    says: [`add ${added.length} rule${added.length === 1 ? "" : "s"} to ${settingsFile}:`, ...added],
-    apply: () => {
-      // The person's own file: one copy of what was there before the first change.
-      if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`))
-        copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);
-      writeJsonFile(settingsFile, settings);
-    },
-  };
 }
 
 /** The shim, when it is missing or differs from this kit's. */

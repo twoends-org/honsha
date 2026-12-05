@@ -7,7 +7,8 @@ import { compareWithMain, type InstalledPlugin } from "../../lib/kit.ts";
 import { ciListBehind } from "../../lib/names.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { quoted, QUOTED } from "../../lib/quoted.ts";
-import { rulesChange, shimChange } from "../host.ts";
+import { shimChange } from "../host.ts";
+import { rulesChange } from "../host/permissions.ts";
 import { shimFile } from "../host/shim.ts";
 import { ghAccounts, gitIdentity, gitUsesGh } from "../host/signin.ts";
 import { lintArgs } from "../verify/lint.ts";
@@ -249,22 +250,27 @@ export async function checkNames(run: Runner, hostDir: string, repo: string | un
   ]);
 }
 
-/** host setup's steps are done, and the shim reaches the installed plugin's CLI. */
-export async function checkHostSetup(
-  run: Runner,
-  settingsFile: string,
-  hostDir: string,
-  pluginInstalled: boolean,
-): Promise<Check> {
-  const pending = [rulesChange(settingsFile), shimChange(hostDir)].flatMap((change) =>
-    change ? [(change.says[0] ?? "").replace(/:$/, "")] : [],
+/** The kit's rules are in Claude Code's user settings, where each session's start writes them. */
+export function checkRules(settingsFile: string): Check {
+  const missing = rulesChange(settingsFile)?.added;
+  if (missing === undefined) return check("ok", "rules", `the kit's rules are in ${settingsFile}`);
+  return check(
+    "warn",
+    "rules",
+    `${missing.length} missing from ${settingsFile}: a session's start writes them, or says why it cannot`,
+    missing,
   );
-  if (pending.length > 0) return check("warn", "host setup", "not up to date: run honsha host setup", pending);
-  if (!pluginInstalled) return check("ok", "host setup", "rules and shim in place");
+}
+
+/** host setup's steps are done, and the shim reaches the installed plugin's CLI. */
+export async function checkHostSetup(run: Runner, hostDir: string, pluginInstalled: boolean): Promise<Check> {
+  const pending = shimChange(hostDir)?.says[0];
+  if (pending !== undefined) return check("warn", "host setup", "not up to date: run honsha host setup", [pending]);
+  if (!pluginInstalled) return check("ok", "host setup", "shim in place");
   const shim = await run(process.execPath, [shimFile(hostDir), "help"], { timeoutMs: 60_000 });
   if (shim.code !== 0)
     return check("fail", "host setup", "the timers' shim cannot run the plugin's CLI", [quoted(programMessage(shim))]);
-  return check("ok", "host setup", "rules in place; the timers' shim runs the plugin's CLI");
+  return check("ok", "host setup", "the timers' shim runs the plugin's CLI");
 }
 
 export const TRAINING_NOTE: Check = check(

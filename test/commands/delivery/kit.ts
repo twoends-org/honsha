@@ -36,10 +36,12 @@ export const STANDARDS: Record<string, string> = {
 /** The honsha.json of the test projects. */
 export const PROJECT = JSON.stringify({ stacks: ["typescript"], verify: { test: "node --version" } });
 
-const COPIED = /^(cli\.ts|lib(\/.*)?|commands|commands\/(context|rules|monitor)(\.ts|\/.*)?)$/;
+const COPIED = /^(cli\.ts|lib(\/.*)?|commands|commands\/(context|rules|monitor)(\.ts|\/.*)?|commands\/host(\/permissions\.ts)?)$/;
 
 export interface Kit {
   root: string;
+  /** The Claude Code user folder the hooks see (CLAUDE_CONFIG_DIR), where `context` writes the kit's rules. */
+  claudeDir: string;
   /** Runs `honsha <command>` from the copy, with the hook input as JSON on standard input. */
   hook(command: "context" | "rules" | "monitor", input: unknown, cwd: string): RunResult;
 }
@@ -56,9 +58,12 @@ export function makeKit(t: TestContext, standards: Record<string, string> = STAN
   write(root, { "standards/areas.json": JSON.stringify(AREA_MAP) });
   write(root, Object.fromEntries(Object.entries(standards).map(([file, text]) => [`standards/${file}`, text])));
   const cli = path.join(root, "src", "cli.ts");
+  const claudeDir = path.join(root, "claude");
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeDir };
   return {
     root,
-    hook: (command, input, cwd) => runSync(process.execPath, [cli, command], { cwd, input: JSON.stringify(input) }),
+    claudeDir,
+    hook: (command, input, cwd) => runSync(process.execPath, [cli, command], { cwd, env, input: JSON.stringify(input) }),
   };
 }
 

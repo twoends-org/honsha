@@ -1,9 +1,9 @@
 // `honsha doctor [--context]`: a short checklist of this host (design §4, §13, §16). Exit 1 when any line fails.
 //
 // Tools, and that the pinned lint runs here; the agent's sign-in, git's commit identity, the token's scopes and
-// expiry, the installed plugin against the kit's main, host setup's steps, whether the kit's CI names list holds this
-// host's, and once a day (or with --context) a headless session that must receive the context. The hub runs it at
-// start and daily.
+// expiry, the installed plugin against the kit's main, the kit's rules in Claude Code's user settings, host setup's
+// steps, whether the kit's CI names list holds this host's, and once a day (or with --context) a headless session that
+// must receive the context. The hub runs it at start and daily.
 import path from "node:path";
 import { parseCommandArgs } from "../lib/command.ts";
 import { run as runProgram } from "../lib/exec.ts";
@@ -18,6 +18,7 @@ import {
   checkNames,
   checkNode,
   checkPlugin,
+  checkRules,
   checkSignIn,
   checkToken,
   checkTool,
@@ -28,7 +29,7 @@ import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
 export const summary =
-  "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, " +
+  "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, the kit's rules, " +
   "the CI names list; daily, that the context arrives.";
 
 export interface DoctorOptions {
@@ -93,8 +94,8 @@ export async function doctor(options: DoctorOptions, io: DoctorIo): Promise<numb
       return checkPlugin(io.run, options.claudeDir, plugin);
     }),
   );
-  const settingsFile = path.join(options.claudeDir, "settings.json");
-  add(await guarded("host setup", () => checkHostSetup(io.run, settingsFile, options.hostDir, plugin !== undefined)));
+  add(await guarded("rules", () => checkRules(path.join(options.claudeDir, "settings.json"))));
+  add(await guarded("host setup", () => checkHostSetup(io.run, options.hostDir, plugin !== undefined)));
   add(await guarded("names", () => checkNames(io.run, options.hostDir, plugin && kitRepo(options.claudeDir, plugin))));
   add(await guarded("context", () => checkContext(io, plugin, options.hostDir, options.forceContext)));
   add(TRAINING_NOTE);

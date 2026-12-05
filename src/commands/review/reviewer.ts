@@ -122,7 +122,7 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
     "--setting-sources",
     "",
     // Flag settings still load. The user's auto memory of the folder does too unless turned off here, and it can hold
-    // personal notes that a finding would publish. The user's deny rules went with their settings: `host setup`'s
+    // personal notes that a finding would publish. The user's deny rules went with their settings: the kit's
     // come back here, since the reviewer reads untrusted text and its Read tool reaches outside the worktree.
     "--settings",
     JSON.stringify({ autoMemoryEnabled: false, permissions: { deny: denyRules(claudeDir()) } }),

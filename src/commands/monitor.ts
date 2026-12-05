@@ -1,7 +1,7 @@
 // `honsha monitor`: the PreToolUse hook on the desktop app's `set_monitor`, Auto-fix's switch (design §7 step 6).
 //
-// `host setup` allows that tool by name, so auto mode's classifier never sees the call. A hook's deny decides even
-// over a matching allow rule (docs: permissions, "Extend permissions with hooks"), so this hook keeps the rule to the
+// The kit's rules allow that tool by name (host/permissions.ts), so auto mode's classifier never sees the call. A
+// hook's deny decides even over a matching allow rule (docs: permissions, "Extend permissions with hooks"), so this hook keeps the rule to the
 // four parameters that switch only Auto-fix and auto-archive, with their values: a call that carries any other, whose
 // switches are not booleans, whose url is not a pull request of the session's own repository (its origin), or whose
 // parameters cannot be read, is refused. So is every call while the hook fails, also when it cannot read the origin
