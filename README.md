@@ -162,8 +162,9 @@ gh api --method POST repos/<org>/honsha/rulesets --input ruleset.json
 
 When a pull request merges, the open ones fall behind main and can no longer merge. Each one's session brings it up to
 date: it merges main into its branch, never rebasing, then runs `honsha verify`, `honsha review` and `honsha pr`, which
-pushes. That push dismisses an approval you gave: approve it again. Never click **Update branch**: it would make a
-commit in your name on the pull request's public branch.
+pushes. A push that only merges main keeps an approval you gave, as the probe found on 2026-12-05; one that changes
+the diff dismisses it: approve it again. Never click **Update branch**: it would make a commit in your name on the
+pull request's public branch.
 
 ### The names check
 

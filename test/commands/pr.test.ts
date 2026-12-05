@@ -133,17 +133,17 @@ test("lists the findings the last round left, the points for the person and the 
   const head = repo.git("rev-parse", "HEAD").trim().slice(0, 12);
   const findings = ["reviewer: [bug] src/a.ts:1 Off by one.\n Recommendation: use <=."];
   const decisions = ["reviewer: [decision] src/a.ts:1 Name the flag. Recommendation: ask the person."];
-  stamp(repo, { rounds: 100, head: reviewed, findings, decisions });
+  stamp(repo, { rounds: BUDGET.reviewRounds, head: reviewed, findings, decisions });
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
   const body = bodyOf(github);
-  assert.match(body, /- review: 100 rounds, reviewer\./);
+  assert.match(body, new RegExp(`- review: ${BUDGET.reviewRounds} rounds, reviewer\\.`));
   const open = [
     "## Open points for the person\n",
     "- reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=.",
     "- reviewer: [decision] src/a.ts:1 Name the flag. Recommendation: ask the person.",
-    `- The commits ${reviewed.slice(0, 12)}..${head} were not reviewed: round 100 was the last.`,
+    `- The commits ${reviewed.slice(0, 12)}..${head} were not reviewed: round ${BUDGET.reviewRounds} was the last.`,
     "\n## Follow-ups\n",
     "- [ ] Document the flag in the README.\n",
   ].join("\n");

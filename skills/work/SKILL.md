@@ -34,7 +34,7 @@ Run `honsha verify` on the committed work and fix what it reports.
 
 ## 4. Review
 
-Run `honsha review`: it runs rounds until one finds nothing, at most 100. After a round with findings, fix each one on
+Run `honsha review`: it runs rounds until one finds nothing, at most 10. After a round with findings, fix each one on
 this item's own change. Answer one you hold wrong, or one only the person can decide, in a commit message: one
 `Finding <n>: <reason>` line each, by its number in the report; a commit may hold only answers. Commit, run
 `honsha verify` and `honsha review` again: the next round judges each fix and each answer, and a finding not settled

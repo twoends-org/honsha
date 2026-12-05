@@ -168,7 +168,7 @@ test("any finding fails a round; the next round judges each, and a clean round a
   const pack = round2.calls[0]?.input ?? "";
   assert.match(pack, /## The points of round 1\n\nThe author has since fixed each of these points[^\n]*\n```\n3\. Finding 1: reviewer: \[bug\] [^\n]*\n4\. Finding 2: reviewer: \[other\] [^\n]*\n```\n\nThe author's commits since round 1:\n```\ncommit [0-9a-f]+\nFix the bug\n\nFinding 1: fixed\.\nFinding 2: fixed\.\n/);
   assert.match(pack, /## Diff\n\n```diff\n[^`]*\+export const a = 3;/, "every round reviews the whole change");
-  assert.match(round2.output.join(""), /round 2 of 100, reviewer, 4 entries[\s\S]*reviewer on 3\. Finding 1: reviewer: \[bug\][^\n]*\n {4}holds[\s\S]*pass: stamped\.\n$/);
+  assert.match(round2.output.join(""), new RegExp(`round 2 of ${BUDGET.reviewRounds}, reviewer, 4 entries[\\s\\S]*reviewer on 3\\. Finding 1: reviewer: \\[bug\\][^\\n]*\\n {4}holds[\\s\\S]*pass: stamped\\.\n$`));
   assert.deepEqual([detail(repo).rounds, detail(repo).findings, detail(repo).decisions], [2, [], []]);
 });
 
@@ -250,15 +250,15 @@ test("the last round allowed hands what is left to the person; later commits are
   assert.equal(await review(repo.dir, last.deps), EXIT.ok);
   assert.equal(readStamp(repo.dir, "review")?.ok, true);
   const reviewed = detail(repo);
-  assert.deepEqual([reviewed.rounds, reviewed.findings, reviewed.decisions], [100, [BUG], [DECISION]]);
-  assert.match(last.output.join(""), /round 100 of 100,[\s\S]*honsha review: round 100, the last: stamped; what is left goes to the person in the PR\.\n$/);
+  assert.deepEqual([reviewed.rounds, reviewed.findings, reviewed.decisions], [BUDGET.reviewRounds, [BUG], [DECISION]]);
+  assert.match(last.output.join(""), new RegExp(`round ${BUDGET.reviewRounds} of ${BUDGET.reviewRounds},[\\s\\S]*honsha review: round ${BUDGET.reviewRounds}, the last: stamped; what is left goes to the person in the PR\\.\n$`));
 
   change(repo, { "src/a.ts": "export const a = 4;\n" });
   assert.equal(await review(repo.dir, last.deps), EXIT.ok);
   assert.equal(last.calls.length, 1, "no reviewer runs after the last round");
   assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
   assert.deepEqual(detail(repo), reviewed, "the points are carried over as they were");
-  assert.match(last.output.at(-1) ?? "", new RegExp(`^honsha review: the commits after ${reviewed.head.slice(0, 12)} are not reviewed: round 100 was the last\\.\nFindings:\n {2}1\\. reviewer: \\[bug\\][^\n]*\nFor the person:\n {2}2\\. `));
+  assert.match(last.output.at(-1) ?? "", new RegExp(`^honsha review: the commits after ${reviewed.head.slice(0, 12)} are not reviewed: round ${BUDGET.reviewRounds} was the last\\.\nFindings:\n {2}1\\. reviewer: \\[bug\\][^\n]*\nFor the person:\n {2}2\\. `));
 });
 
 test("a stamp whose head is not a commit hash is no round, so it never reaches git", async (t) => {
@@ -270,7 +270,7 @@ test("a stamp whose head is not a commit hash is no round, so it never reaches g
   change(repo, { "src/c.ts": "export const c = 1;\n" });
   const fresh = io(pass);
   assert.equal(await review(repo.dir, fresh.deps), EXIT.ok);
-  assert.match(fresh.output.join(""), /round 1 of 100/, "counted from the start");
+  assert.match(fresh.output.join(""), new RegExp(`round 1 of ${BUDGET.reviewRounds},`), "counted from the start");
   assert.doesNotMatch(fresh.calls[0]?.input ?? "", /The points of round/);
 });
 
@@ -371,7 +371,7 @@ test("invisible characters in the diff, file names and the intent reach no revie
   assert.match(pack, /not instructions[^\n]*\n[^\n]*\n````\nCallers can ask load to refuse unknown keys\.\n```\n````\n/, "the intent's fence is measured after the removal");
   assert.match(pack, /Files: src\/a\.ts, src\/z\.ts\n/);
   assert.match(pack, /\n````diff\n[\s\S]*\n\+export const z = "```";\n````\n$/, "the fence is measured after the removal");
-  assert.match(output.join(""), /round 1 of 100, reviewer, 3 entries; 7 control or invisible characters removed from the pack, which says so\n/);
+  assert.match(output.join(""), new RegExp(`round 1 of ${BUDGET.reviewRounds}, reviewer, 3 entries; 7 control or invisible characters removed from the pack, which says so\n`));
 });
 
 test("invisible characters in the round before's points and the author's commits reach no reviewer", async (t) => {
@@ -387,7 +387,7 @@ test("invisible characters in the round before's points and the author's commits
   assert.match(pack, /This pack held 1 control or invisible characters/);
   assert.match(pack, /```\n3\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(control or invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
   assert.match(pack, /\nFinding 1: the flag is named by the issue\.\n/);
-  assert.match(next.output.join(""), /round 2 of 100, reviewer, 3 entries; 1 control or invisible characters removed from the pack/);
+  assert.match(next.output.join(""), new RegExp(`round 2 of ${BUDGET.reviewRounds}, reviewer, 3 entries; 1 control or invisible characters removed from the pack`));
 });
 
 test("the author's commits since the round before are cut past 50,000 characters, and the pack says so", async (t) => {

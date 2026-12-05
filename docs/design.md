@@ -212,11 +212,10 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
      reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. Without such an
      account no one could approve the PR, so `pr` refuses before it pushes.
    - GitHub ends a request once the review is submitted. Under the ruleset (§14), a push that changed the diff dismissed the person's
-     approval (PR #59). GitHub's docs say a changed merge base can block the merge until someone approves again; on this repository a
-     push that only merged main kept the approval (PR #57), and the API then listed it on the new head. The docs do not say when a
-     push's dismissal shows in the API. So an update requests the review again unless the person's latest review, comments aside,
-     approved the very commit it pushes, decided before the push: after a merge of main that kept the approval, this asks again for a
-     review already given, which costs the person nothing.
+     approval (PR #59). A push that only merged the default branch kept it: on 2026-12-05 the probe (§14) found the person's latest
+     review still an approval and the PR able to merge. GitHub's docs do not say when a push's dismissal shows in the API. So an update
+     requests the review again unless the person's latest review, comments aside, approved the very commit it pushes, decided before the
+     push: after a merge of main that kept the approval, this asks again for a review already given, which costs the person nothing.
    - An item, or a batch of items, stays one PR whatever its size, which the person approves once. `pr` flags one above 400 changed
      lines, and one that grows the kit's code past its quota (§20).
    - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
@@ -302,8 +301,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - `verify` also runs the whole project's types and tests (§6).
 - **Kit changes** reach every project at once (§6). So `review` also runs the candidate kit's `verify` against every project's main, on the
   host, and lists the new failures in the PR.
-- **Rounds.** Rounds run until one finds nothing but decisions, at most 100, counted by the script: a provisional limit, until the rounds
-  the work takes are known. Each round reviews the whole change.
+- **Rounds.** Rounds run until one finds nothing but decisions, at most 10, counted by the script: a provisional limit, until the rounds
+  the work takes are known. Each round costs tokens, and the first batched PRs settled in 1 to 3. Each round reviews the whole change.
   - After a round with findings, the session fixes each on the item's own change. It answers one it holds wrong, or one that needs the
     person's decision, with the reason in a commit message: no file or option of `review` carries answers.
   - A round that found something does not run again on the same commit, unless the item's issue changed since (`start`, run
@@ -559,7 +558,7 @@ Each objective leaves a tool that is used from then on.
 | --- | --- | --- |
 | O1 | Stopping the first edit with the rules (deny once, then retry) works in the desktop app and the CLI | verified 2026-12-02 in both |
 | O1 | The `context` output stays within 10,000 characters. Above it, Claude Code saves the text to a file and the session sees only a 2 KB preview (verified 2026-12-02) | verified 2026-12-03: 7,159 characters in the kit, 5,264 in a project |
-| O1 | The probe on a public repository | verified 2026-12-03: every check passed on a throwaway public repository; its checks `request` and `update` (§14), added since, to verify: the person runs the probe again, and §7 follows the result |
+| O1 | The probe on a public repository | verified 2026-12-05: all 8 checks passed on a throwaway public repository, `request` and `update` (§14) included; §7 follows the result |
 | O1 | The secret scanner, chosen from the November trial | decided 2026-12-02: Betterleaks 1.10.1 (`src/commands/verify/secrets.ts`) |
 | O1 | The Windows host file and `rules` on the first shell command: in O1's integration, or as the kit's first item after O1 | decided 2026-12-02: in O1's integration |
 | O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | verified 2026-12-03 on the kit's first PR: the job reads the secret under `pull_request_target` once a repository Actions policy allows the event (GitHub blocks it on public repositories since 2026-12-02), and its check is required |

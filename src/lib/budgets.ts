@@ -16,7 +16,7 @@ export const BUDGET = {
   /** A PR above this many changed lines is flagged. */
   prFlagLines: 400,
   /** Review rounds before what is left goes to the person: provisional, until the rounds the work takes are known. */
-  reviewRounds: 100,
+  reviewRounds: 10,
   /**
    * The kit's code (src/ and scripts/), in lines laid out as Prettier prints them at kitLineChars: O1's quota, set once
    * when an objective starts. A signal, not a wall: past it `kit-check` warns and `pr` flags the growth (design §20).
