@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fullSizeItem } from "../../src/commands/start.ts";
@@ -83,27 +83,10 @@ test("a passing verify on a clean tree lints the changed files and writes the st
   const [lint] = calls(s.io, "dlx");
   assert.match(lint?.[0] ?? "", /^--package=/);
   assert.equal(lint?.at(-1), path.join(repoRoot(s.repo.dir), "src", "a.ts"));
-  for (const step of ["kit", "configs", "deps", "secrets", "decisions", "cache", "lint", "check"]) {
+  for (const step of ["kit", "configs", "deps", "secrets", "decisions", "lint", "check"]) {
     assert.match(s.io.output(), new RegExp(`^  ok +${step} `, "m"), step);
   }
   assert.match(s.io.output(), /^ {2}ok +decisions +the session context is \d+ of 10000 chars with a full-size work item: \d+ left$/m);
-});
-
-test("verify removes the former cache folder and prunes the cache, keeping the scanner it just used", async (t) => {
-  const s = setup(t);
-  const former = makeTempDir(t);
-  writeFileSync(path.join(former, "old-tool"), "");
-  const scanner = path.join(s.cacheDir, `betterleaks-${BETTERLEAKS.version}`);
-  const unused = path.join(s.cacheDir, "betterleaks-0.0.1");
-  mkdirSync(unused);
-  const longAgo = (Date.now() - 30 * 24 * 60 * 60_000) / 1000;
-  for (const dir of [scanner, unused]) utimesSync(dir, longAgo, longAgo);
-  const options = { cwd: s.repo.dir, ci: false, kitRoot: s.kit, claudeDir: s.claudeDir, cacheDir: s.cacheDir };
-  assert.equal(await verify({ ...options, formerCacheDir: former }, s.io), EXIT.ok, s.io.output());
-  assert.match(s.io.output(), /^ {2}ok +cache +2 unused folder\(s\) removed$/m);
-  assert.equal(existsSync(former), false);
-  assert.equal(existsSync(unused), false);
-  assert.equal(existsSync(scanner), true);
 });
 
 test("a failing project command fails verify and leaves no stamp", async (t) => {

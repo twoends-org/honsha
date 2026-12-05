@@ -59,7 +59,8 @@ export function makeKit(t: TestContext, standards: Record<string, string> = STAN
   write(root, Object.fromEntries(Object.entries(standards).map(([file, text]) => [`standards/${file}`, text])));
   const cli = path.join(root, "src", "cli.ts");
   const claudeDir = path.join(root, "claude");
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeDir };
+  // The host folder and the download cache, which `context` prunes, inside the copy too.
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeDir, LOCALAPPDATA: path.join(root, "local"), XDG_CACHE_HOME: path.join(root, "cache") };
   return {
     root,
     claudeDir,

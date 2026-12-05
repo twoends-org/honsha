@@ -14,14 +14,13 @@ const GRACE_MS = 60 * 60_000;
 /** A downloaded tool's folder unused this long goes; each use touches it (verify/secrets.ts). */
 const UNUSED_MS = 7 * 24 * 60 * 60_000;
 
-/** Removes from the cache folder what no run can still use, and returns the removed paths. */
-export function pruneCache(dir: string, now: number): string[] {
+/** Removes from the cache folder what no run can still use. */
+export function pruneCache(dir: string, now: number): void {
   const removed = [
     ...children(dir).filter((entry) => path.basename(entry) !== "pnpm" && now - mtime(entry) > UNUSED_MS),
     ...children(path.join(dir, "pnpm", "dlx")).flatMap((entry) => staleInstalls(entry, now)),
   ];
   for (const entry of removed) rmSync(entry, { recursive: true, force: true, maxRetries: 3 });
-  return removed;
 }
 
 /**

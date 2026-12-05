@@ -54,10 +54,8 @@ function copyKit(dir: string): void {
 }
 
 /** Runs the CLI of the copy in `kitDir`, as a session that loaded that copy runs `honsha`. */
-/** A copy's CLI, with the host's folders inside `claudeDir`: a real `verify` prunes the cache and its former folder. */
 function runCopy(kitDir: string, claudeDir: string, args: string[], options: { cwd?: string; input?: string } = {}) {
-  const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeDir, LOCALAPPDATA: path.join(claudeDir, "local"), XDG_CACHE_HOME: path.join(claudeDir, "cache") };
-  return run(process.execPath, [path.join(kitDir, "src", "cli.ts"), ...args], { ...options, env, timeoutMs: 120_000 });
+  return run(process.execPath, [path.join(kitDir, "src", "cli.ts"), ...args], { ...options, env: { ...process.env, CLAUDE_CONFIG_DIR: claudeDir }, timeoutMs: 120_000 });
 }
 
 test("a session's older copy of the plugin hands each command to the installed one, with its input and exit code", async (t) => {

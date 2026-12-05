@@ -54,14 +54,8 @@ test("pruning removes what no run can still use, and keeps the rest", (t) => {
   at("pnpm/dlx/unlinked/failed", 2 * DAY);
   at("pnpm/dlx/unlinked/installing", MINUTE);
 
-  const removed = pruneCache(dir, now).map((entry) => path.relative(dir, entry).split(path.sep).join("/"));
-  assert.deepEqual(removed.toSorted(), [
-    "betterleaks-1.0.0",
-    "pnpm/dlx/expired/only",
-    "pnpm/dlx/expired/pkg",
-    "pnpm/dlx/reinstalled/old",
-    "pnpm/dlx/unlinked/failed",
-  ]);
+  pruneCache(dir, now);
+  const removed = ["betterleaks-1.0.0", "pnpm/dlx/expired/only", "pnpm/dlx/expired/pkg", "pnpm/dlx/reinstalled/old", "pnpm/dlx/unlinked/failed"];
   for (const entry of removed) assert.equal(existsSync(path.join(dir, entry)), false, entry);
   const inUse = ["pnpm/dlx/reinstalled/pkg/", "pnpm/dlx/reinstalled/installing", "pnpm/dlx/recent/old", "pnpm/dlx/expired/installing", "pnpm/dlx/unlinked/installing"];
   for (const kept of ["betterleaks-2.0.0", "pnpm/v12", ...inUse]) {
@@ -70,5 +64,5 @@ test("pruning removes what no run can still use, and keeps the rest", (t) => {
 });
 
 test("a missing cache folder has nothing to prune", (t) => {
-  assert.deepEqual(pruneCache(path.join(makeTempDir(t), "none"), Date.now()), []);
+  assert.doesNotThrow(() => pruneCache(path.join(makeTempDir(t), "none"), Date.now()));
 });
