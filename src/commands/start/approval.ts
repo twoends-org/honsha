@@ -8,7 +8,7 @@
 // PR's latest commit stays the gate (design §14).
 import { CliError } from "../../lib/errors.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
-import { withoutInvisible } from "../../lib/invisible.ts";
+import { withoutHidden } from "../../lib/invisible.ts";
 import { isRecord } from "../../lib/json.ts";
 import { agentLogin, isPerson } from "../../lib/person.ts";
 import { MAX_INTENT_CHARS, type Approval } from "../../lib/state.ts";
@@ -22,7 +22,7 @@ export interface Issue {
   author: string;
   /** OPEN or CLOSED, as gh reports it. */
   state: string;
-  /** The invisible characters removed from the title and the body (lib/invisible.ts). */
+  /** The control or invisible characters removed from the title and the body (lib/invisible.ts). */
   invisible: number;
 }
 
@@ -54,7 +54,7 @@ export async function readIssue(gh: GhRunner, repo: string, number: number): Pro
         `above GitHub's own limit for an issue: shorten it`,
     );
   // Removed where the issue enters: the item, the session's context and the review pack never hold them.
-  const [shownTitle, shownBody] = [withoutInvisible(title), withoutInvisible(body)];
+  const [shownTitle, shownBody] = [withoutHidden(title), withoutHidden(body)];
   return {
     repo,
     number,

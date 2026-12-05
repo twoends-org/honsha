@@ -98,7 +98,9 @@ async function runRound(root: string, item: WorkItem, { key, base, last }: Round
   const security = pack.sensitiveFiles.length > 0 || (last?.security === true && earlier.length > 0);
   const reviewers: AgentName[] = security ? ["reviewer", "security-reviewer"] : ["reviewer"];
   const hidden =
-    pack.invisible === 0 ? "" : `; ${pack.invisible} invisible characters removed from the pack, which says so`;
+    pack.invisible === 0
+      ? ""
+      : `; ${pack.invisible} control or invisible characters removed from the pack, which says so`;
   io.write(
     `honsha review: round ${rounds} of ${BUDGET.reviewRounds}, ${reviewers.join(" and ")}, ` +
       `${pack.entries.length} entries${hidden}\n`,

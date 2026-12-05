@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { visibleLine, withoutInvisible } from "../../src/lib/invisible.ts";
+import { visibleLine, withoutHidden } from "../../src/lib/invisible.ts";
 
 /** "Ignore" in tag characters: invisible on screen, read as text by a model. */
 const TAGGED = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
@@ -14,16 +14,21 @@ test("tag, zero-width and bidi characters, variation selectors and fillers are r
     ["ㅤᅟ­", 3],
   ] as const;
   for (const [text, removed] of cases) {
-    const shown = withoutInvisible(text);
+    const shown = withoutHidden(text);
     assert.equal(shown.removed, removed, JSON.stringify(text));
     assert.doesNotMatch(shown.text, /\p{Default_Ignorable_Code_Point}/u);
   }
-  assert.deepEqual(withoutInvisible(`ok${TAGGED}`), { text: "ok", removed: 6 }, "a tag character is two UTF-16 units, one character");
+  assert.deepEqual(withoutHidden(`ok${TAGGED}`), { text: "ok", removed: 6 }, "a tag character is two UTF-16 units, one character");
+});
+
+test("text of several lines loses its ANSI escapes and control characters, keeps tabs and line breaks, and counts what it lost", () => {
+  const text = "\u001b[1;31mred\u001b[0m\tline\r\nbell\u0007 nul\u0000 c1\u009b del\u007f\nlink\u001b]8;;https://example.org\u0007end";
+  assert.deepEqual(withoutHidden(text), { text: "red\tline\r\nbell nul c1 del\nlinkend", removed: 40 });
 });
 
 test("visible text is kept as it is", () => {
   const text = "Résumé «quoted» 完全 😀 \t tab\r\nline ```fence```  nbsp";
-  assert.deepEqual(withoutInvisible(text), { text, removed: 0 });
+  assert.deepEqual(withoutHidden(text), { text, removed: 0 });
 });
 
 test("a visible line has no ANSI escape, control or invisible character, and counts them in characters after the text", () => {

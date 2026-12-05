@@ -110,7 +110,7 @@ function report(item: WorkItem, basis: string, place: Place, invisible: number):
   const removed =
     invisible === 0
       ? ""
-      : `\nThe issue held ${invisible} invisible characters (zero-width, bidi, tag or the like), ` +
+      : `\nThe issue held ${invisible} control or invisible characters (escapes, zero-width, bidi or the like), ` +
         `removed from the item: a person does not see them, and they can hide instructions.`;
   const head = `honsha start: ${item.repo}#${item.number} "${item.title}". Approval: ${basis}.${removed}`;
   if (place.made === "worktree")
