@@ -13,9 +13,11 @@ import { CliError } from "../../lib/errors.ts";
 import { isRecord, isStringArray, readJsonFile } from "../../lib/json.ts";
 import { toPosix } from "../../lib/paths.ts";
 
-// The commands denied, each as a rule for Bash and one for PowerShell. A Bash deny rule turns the PowerShell tool off
-// only on Windows with Git Bash, and a PowerShell rule turns it on again; the tool is on by default for claude.ai
-// accounts and opt-in elsewhere (docs: tools reference, 2.1.335). PowerShell rules match as Bash's, ignoring case.
+// The commands denied to the Bash tool, the one shell tool sessions keep. The PowerShell tool is denied whole: a bare
+// rule removes it from the session (docs: permissions, "Manage permissions", 2.1.335) whatever turns it on (Windows
+// without Git Bash, its default for claude.ai accounts, CLAUDE_CODE_USE_POWERSHELL_TOOL, a scoped PowerShell rule), and
+// a deny at any settings level wins over an allow at another. Rules on PowerShell's command text would keep it on,
+// where a Read rule does not cover its file cmdlets. On Windows the kit's sessions need Git Bash, which Git ships.
 const COMMANDS = [
   // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included.
   "gh pr merge *",
@@ -45,13 +47,12 @@ const COMMANDS = [
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
 export function denyRules(claudeDir: string, home: string = os.homedir()): string[] {
   return [
-    ...COMMANDS.flatMap((command) => [`Bash(${command})`, `PowerShell(${command})`]),
+    ...COMMANDS.map((command) => `Bash(${command})`),
+    "PowerShell",
     // The desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "mcp__ccd_pr__set_auto_merge",
-    // The Telegram bot's token (§15). A Read rule covers Bash's file commands, not PowerShell's: there, any command
-    // that names the file.
+    // The Telegram bot's token (§15): a Read rule covers Claude Code's file tools and Bash's file commands.
     `Read(${pathRule(path.join(claudeDir, "channels", "telegram", ".env"), home)})`,
-    "PowerShell(*telegram*.env*)",
   ];
 }
 
