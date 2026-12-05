@@ -2,8 +2,17 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { dlxArgs, pnpm, pnpmInvocation } from "../../src/lib/pnpm.ts";
+import { batches, dlxArgs, pnpm, pnpmInvocation } from "../../src/lib/pnpm.ts";
 import { makeTempDir } from "../helpers/repo.ts";
+
+test("a tool's files come in batches whose command line cmd.exe takes, each file once", () => {
+  const files = Array.from({ length: 300 }, (_, at) => `C:/kit/src/commands/${"long-".repeat(10)}${at}.ts`);
+  const all = batches(files);
+  assert.ok(all.length > 1);
+  assert.deepEqual(all.flat(), files);
+  for (const batch of all) assert.ok(batch.join(" ").length <= 6_000);
+  assert.deepEqual(batches(["one.ts"]), [["one.ts"]]);
+});
 
 test("dlx holds what it installs to the release age, with no missing publish time, and to the trust policy", () => {
   assert.deepEqual(dlxArgs(["--package=tool@1.0.0", "tool", "--flag"]), [
