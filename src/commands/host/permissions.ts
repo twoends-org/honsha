@@ -39,9 +39,14 @@ const COMMANDS = [
   "gh repo edit *",
   "gh secret *",
   "gh variable *",
-  // The agent's token, which gh prints on request.
+  // The agent's token, which gh prints on request; so does gh's git helper, which `host setup` gives git, and so
+  // through it do git's credential commands (`git credential fill`, the `credential-*` helpers, git's store too).
+  // The git rules match as the push rules do, a `git -C` command with the word `credential` later included.
   "gh auth token*",
   "gh auth status *-t*",
+  "gh auth git-credential*",
+  "git credential*",
+  "git -C * credential*",
 ];
 
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
