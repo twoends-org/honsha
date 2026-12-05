@@ -34,8 +34,10 @@ Run `honsha verify` on the committed work and fix what it reports.
 
 ## 4. Review
 
-Run `honsha review`: it runs rounds until one finds nothing, at most 10. After a round with findings, fix each one on
-this item's own change. Answer one you hold wrong, or one only the person can decide, in a commit message: one
+Run `honsha review`: it runs rounds until one finds nothing, at most 10. A finding is a functional bug, a hole
+exploitable on a path that exists today, or a core violation in the diff; a threat that needs a case never met is
+none. After a round with findings, fix each one on this item's own change. Answer one you hold wrong (one that is
+none of the three, too), or one only the person can decide, in a commit message: one
 `Finding <n>: <reason>` line each, by its number in the report; a commit may hold only answers. Commit, run
 `honsha verify` and `honsha review` again: the next round judges each fix and each answer, and a finding not settled
 comes back. A point the reviewers leave for the person does not hold the rounds: `pr` lists it among the open points,
@@ -61,7 +63,6 @@ follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names
   Auto-fix on in the app; never work around the refusal.
 - Auto-fix needs the pull request bound to this session first (`bind_pr`). When the app refuses that, say so in your
   report, and ask the person only when no session started this one; never work around the refusal.
-- Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.
 

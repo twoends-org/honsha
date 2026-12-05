@@ -5,7 +5,7 @@ import path from "node:path";
 import { CliError } from "./errors.ts";
 import { run, type RunOptions, type RunResult } from "./exec.ts";
 
-export interface Invocation {
+interface Invocation {
   file: string;
   /** Arguments that go before pnpm's own arguments. */
   prefix: string[];
@@ -27,20 +27,12 @@ export function pnpmInvocation(
   platform: NodeJS.Platform = process.platform,
 ): Invocation {
   if (platform !== "win32") return { file: "pnpm", prefix: [] };
-  const execPath = env["npm_execpath"];
-  if (execPath !== undefined && /pnpm\.[cm]?js$/.test(execPath) && existsSync(execPath)) {
-    return { file: process.execPath, prefix: [execPath] };
-  }
+  // A copy of Windows' environment keeps the variable's own case.
   const searchPath = env["PATH"] ?? env["Path"] ?? "";
-  for (const dir of searchPath.split(path.delimiter)) {
-    if (dir === "") continue;
-    const exe = path.join(dir, "pnpm.exe");
-    if (existsSync(exe)) return { file: exe, prefix: [] };
-    if (!existsSync(path.join(dir, "pnpm.cmd"))) continue;
-    for (const entry of ["pnpm.mjs", "pnpm.cjs"]) {
-      const script = path.join(dir, "node_modules", "pnpm", "bin", entry);
-      if (existsSync(script)) return { file: process.execPath, prefix: [script] };
-    }
+  for (const dir of searchPath.split(path.delimiter).filter((entry) => entry !== "")) {
+    const script = path.join(dir, "node_modules", "pnpm", "bin", "pnpm.mjs");
+    if (existsSync(path.join(dir, "pnpm.cmd")) && existsSync(script))
+      return { file: process.execPath, prefix: [script] };
   }
   throw new CliError("pnpm not found: install it, or put its folder on PATH");
 }

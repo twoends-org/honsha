@@ -24,7 +24,7 @@
 import { CliError } from "../../lib/errors.ts";
 import type { WorkItem } from "../../lib/state.ts";
 
-export interface Narrative {
+interface Narrative {
   whatChanged: string;
   why: string;
   documentation: string;
@@ -34,7 +34,7 @@ export interface Narrative {
   closing: string;
 }
 
-export interface BodyParts {
+interface BodyParts {
   item: WorkItem;
   /** The issue is in the PR's repository, so merging closes it. */
   closes: boolean;

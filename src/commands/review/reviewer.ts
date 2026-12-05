@@ -9,8 +9,9 @@ import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
 import { visibleLine } from "../../lib/invisible.ts";
 import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
-import { kitPath } from "../../lib/paths.ts";
+import { claudeDir, kitPath } from "../../lib/paths.ts";
 import { quoted } from "../../lib/quoted.ts";
+import { denyRules } from "../host/permissions.ts";
 
 export type AgentName = "reviewer" | "security-reviewer";
 
@@ -24,7 +25,7 @@ export interface Agent {
 }
 
 /** `decision`: a point only the person can settle (design §9). It goes to them and does not hold the rounds. */
-const KINDS = ["bug", "hole", "core", "checklist", "other", "decision"] as const;
+const KINDS = ["bug", "hole", "core", "decision"] as const;
 
 export interface Finding {
   kind: (typeof KINDS)[number];
@@ -114,9 +115,17 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
     // A review is a one-off: it must not show up as a resumable session or start MCP servers.
     "--no-session-persistence",
     "--strict-mcp-config",
-    // The answer goes into a PR, in English like the rest of the kit, whatever the user's language setting.
+    // No user, project or local settings: the reviewed branch's CLAUDE.md, `.claude/` settings and hooks, and the
+    // plugins the user enabled (Honsha's own context among them) never reach the reviewer. The user's language
+    // setting goes with them, so the answer is in English like the rest of the kit. The account's email still comes,
+    // as to every session, and no setting removes it: names.txt holds it (design §9).
+    "--setting-sources",
+    "",
+    // Flag settings still load. The user's auto memory of the folder does too unless turned off here, and it can hold
+    // personal notes that a finding would publish. The user's deny rules went with their settings: `host setup`'s
+    // come back here, since the reviewer reads untrusted text and its Read tool reaches outside the worktree.
     "--settings",
-    JSON.stringify({ language: "english" }),
+    JSON.stringify({ autoMemoryEnabled: false, permissions: { deny: denyRules(claudeDir()) } }),
     "--max-turns",
     String(MAX_TURNS),
   ];

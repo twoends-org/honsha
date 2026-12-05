@@ -28,7 +28,8 @@ as oxlint's, `honsha doctor`'s `lint` line names it; for a binding, with the sys
 
 Then turn on auto-update: run `/plugin`, open **Marketplaces**, select `honsha` and enable auto-update. It is off by
 default for marketplaces other than the official ones. The plugin has no version field, so each commit on main is a
-new version. An open session keeps the version it loaded, but its `honsha` runs the installed one: an update needs no
+new version. An open session keeps the version it loaded, but its `honsha` runs the installed one, so most updates
+need no `/reload-plugins`. One that changes the hooks, the skills or the agents a session loaded reaches it only after
 `/reload-plugins` (design §4).
 
 Then allow the actions that the kit's workflows use, on the organisation that holds the kit and the projects, before
@@ -43,8 +44,10 @@ with Node: this first time from a clone of the kit, `node src/cli.ts <command>`;
 `host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
 `node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
 Claude Code's user settings, the desktop app's "Merge when ready" switch (`mcp__ccd_pr__set_auto_merge`) among them,
-and a session's own `git push`: sessions push through `honsha pr`, which scans for personal names first. The rules
-are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
+a session's own `git push` (sessions push through `honsha pr`, which scans for personal names first), and reads of
+the host's credential stores: Claude Code's `.credentials.json`, git's credential store, `~/.ssh` and gh's
+`hosts.yml`. Run `host setup` again after a kit update that adds rules: `honsha doctor` says when one is missing.
+The reviewers get the current rules at each run. The rules are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
 It adds one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept
 refusing. The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup`
 writes that shim, which scheduled tasks run too. Once gh is signed in as the agent account, it has git use gh's
@@ -69,7 +72,8 @@ repository, do what needs your own login on this host before you run it: [the pr
 [ruleset](#the-ruleset-on-the-kits-repository) if you create it with `gh`.
 
 Then list the names that must never reach a public repository: yours, your clients', any name that no repository
-carries. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
+carries, and the email address of your Claude account, which Claude Code gives every session, the reviewers
+included. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
 can reach join the list on their own; a line `!word` drops one of them that is a common word. The agent's own login
 never joins it: every commit the agent makes carries it, so it would fail every change. Before it pushes to a
 public repository, `honsha pr` refuses without this file, and refuses a change, a branch name or a PR text that holds
@@ -169,8 +173,8 @@ pull request's public branch.
 ### The names check
 
 The workflow `names` scans each pull request for the names, as a backstop to `honsha pr`, with the default branch's
-code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds, read as
-UTF-8, UTF-16 or Latin-1), the branch name, the title and the body. Its list is a secret of an environment that only
+code: every commit it pushes (author, committer, message, the paths it adds or changes and the lines it adds, which
+must be UTF-8 text), the branch name, the title and the body. Its list is a secret of an environment that only
 the default branch can use, so no branch's workflow can read it. It runs on `pull_request_target`, which GitHub
 blocks on public repositories since 2026-12-02 unless an Actions event policy allows it: without one, every run of
 `names` is a startup failure.

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import type { RunResult } from "../../../src/lib/exec.ts";
@@ -38,21 +38,20 @@ test("direct dependents are one entry each; indirect ones are one entry together
   assert.deepEqual(blast.notes, []);
 });
 
-test("edges into a touched package's built output and to removed files are flagged", () => {
+test("edges to removed files are flagged", () => {
   const modules = [
-    mod("app/main.ts", ["@acme/lib", "packages/lib/dist/index.js"], ["@acme/other", "packages/other/dist/index.js"], ["./old.js", "./old.js", true], ["missing-pkg", "missing-pkg", true]),
+    mod("app/main.ts", ["./old.js", "./old.js", true], ["missing-pkg", "missing-pkg", true]),
     mod("app/more.ts", ["../lib/gone", "../lib/gone", true]),
   ];
   const blast = blastFromGraph(modules, ["packages/lib/src/x.ts"], ["app/old.ts", "lib/gone/index.ts"]);
   assert.deepEqual(blast.entries, [
-    "[dependent] app/main.ts imports @acme/lib, which resolves to built output (packages/lib/dist/index.js): its use of the changed sources is not traced",
     "[dependent] app/main.ts imports ./old.js, which this change removes or renames",
     "[dependent] app/more.ts imports ../lib/gone, which this change removes or renames",
   ]);
   assert.match(blast.notes[0] ?? "", /^1 imports of packages or aliases could not be resolved/);
 });
 
-test("the temporary configuration keeps type-only edges and edges into built output", () => {
+test("the temporary configuration keeps type-only edges and follows no package or built output", () => {
   const config = configText(true);
   assert.match(config, /"tsPreCompilationDeps": true/);
   assert.match(config, /"fileName": "tsconfig.json"/);
@@ -79,15 +78,15 @@ test("graphBlast runs the tool in the repository with a temporary config, and sa
 });
 
 test("the real runner pins both packages, through pnpm dlx with the kit's settings", { skip: process.platform !== "win32" && "pnpm is an executable outside Windows" }, async (t) => {
-  // npm_execpath points pnpm.ts at a stand-in pnpm.mjs that prints its arguments: nothing is downloaded.
+  // PATH points pnpm.ts at a stand-in pnpm.cmd, whose pnpm.mjs prints its arguments: nothing is downloaded.
   const dir = makeTempDir(t);
-  const stand = path.join(dir, "pnpm.mjs");
-  writeFileSync(stand, "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
-  const original = process.env["npm_execpath"];
-  process.env["npm_execpath"] = stand;
+  writeFileSync(path.join(dir, "pnpm.cmd"), "");
+  mkdirSync(path.join(dir, "node_modules", "pnpm", "bin"), { recursive: true });
+  writeFileSync(path.join(dir, "node_modules", "pnpm", "bin", "pnpm.mjs"), "process.stdout.write(JSON.stringify(process.argv.slice(2)));\n");
+  const original = process.env["PATH"];
+  process.env["PATH"] = dir;
   t.after(() => {
-    if (original === undefined) delete process.env["npm_execpath"];
-    else process.env["npm_execpath"] = original;
+    process.env["PATH"] = original;
   });
   const result = await runDependencyCruiser(dir, [".", "--output-type", "json"]);
   assert.deepEqual(JSON.parse(result.stdout), [

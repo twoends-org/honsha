@@ -8,6 +8,8 @@ import {
   structuredOutput,
   verdictSchema,
 } from "../../../src/commands/review/reviewer.ts";
+import { denyRules } from "../../../src/commands/host/permissions.ts";
+import { claudeDir } from "../../../src/lib/paths.ts";
 
 test("both agent files read as read-only agents with a prompt", () => {
   for (const name of ["reviewer", "security-reviewer"] as const) {
@@ -41,7 +43,10 @@ test("claude runs headless as the inline agent with the schema", () => {
   assert.match(JSON.stringify(schema), /"entries":\{"type":"array","minItems":3,"maxItems":3,/);
   assert.ok(Number(args[args.indexOf("--max-turns") + 1]) > 1);
   assert.ok(args.includes("--no-session-persistence"));
-  assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1] ?? ""), { language: "english" });
+  assert.equal(args[args.indexOf("--setting-sources") + 1], "", "no settings file of the user or the reviewed branch");
+  const settings: unknown = JSON.parse(args[args.indexOf("--settings") + 1] ?? "");
+  assert.deepEqual(settings, { autoMemoryEnabled: false, permissions: { deny: denyRules(claudeDir()) } }, "no auto memory, host setup's deny rules");
+  assert.ok(denyRules(claudeDir()).some((rule) => /^Read\(.*telegram\/\.env\)$/.test(rule)));
 });
 
 test("the structured output is read from claude's JSON; its absence is an error that quotes only text", () => {
@@ -67,13 +72,13 @@ test("a verdict must answer every numbered entry and keep to the kinds", () => {
     { entry: 2, holds: true, why: "w" },
   ];
   assert.equal(parseVerdict({ findings: [finding, { ...finding, kind: "decision" }], entries: answers }, 2, "reviewer").findings.length, 2);
-  assert.match(JSON.stringify(verdictSchema(2)), /"kind":\{"enum":\["bug","hole","core","checklist","other","decision"\]\},"file"/, "no blocking flag: every finding but a decision holds the rounds");
+  assert.match(JSON.stringify(verdictSchema(2)), /"kind":\{"enum":\["bug","hole","core","decision"\]\},"file"/, "no blocking flag: every finding but a decision holds the rounds");
   assert.throws(() => parseVerdict({ findings: [], entries: [answers[0], answers[0]] }, 2, "reviewer"), /no answer for entry 2/);
   for (const entry of [0, 3]) {
     const stray = { entry, holds: false, why: "w" };
     assert.throws(() => parseVerdict({ findings: [], entries: [...answers, stray] }, 2, "reviewer"), /answered an entry outside 1 to 2/);
   }
-  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "style" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
+  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "other" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [{ ...finding, line: "3" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [] }, 0, "reviewer"), /malformed verdict/);
 });

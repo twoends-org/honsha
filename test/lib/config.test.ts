@@ -25,6 +25,9 @@ test("the kit's own areas.json and honsha.json are valid", () => {
   const project = loadProjectConfig(KIT_ROOT);
   assert.ok(project);
   assert.deepEqual(project.stacks, ["typescript"]);
+  // The kit's code, its guards among them, calls for the security reviewer; its tests and docs do not.
+  const code = ["src/cli.ts", "src/commands/monitor.ts", "src/commands/rules/locate.ts", "src/lib/glob.ts", "src/lib/invisible.ts"];
+  assert.deepEqual(classify([...code, "test/lib/glob.test.ts", "docs/design.md"], areas, project).sensitiveFiles, code);
 });
 
 test("classify sorts files into areas and stacks and marks sensitive files", () => {

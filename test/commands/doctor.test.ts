@@ -311,6 +311,8 @@ test("the context check asks a headless session once a day, and fails when the m
     },
   });
 
+  // The default model: haiku answered NONE while the hook's output held the marker.
+  assert.ok(!PROBE_ARGS.includes("--model"));
   const first = io(answers(`${MARKER}\n`));
   assert.equal((await checkContext(first, plugin, hostDir, false)).status, "ok");
   assert.match(input ?? "", /honsha-context-/);
@@ -385,7 +387,7 @@ test("the kit's repository comes from a GitHub marketplace or a local clone whos
   assert.equal(repoOf({ source: "directory", path: inside }), undefined, "a folder inside a clone is not the clone");
   assert.equal(repoOf({ source: "git", url: "https://gitlab.example.org/org/kit.git" }), undefined);
   assert.equal(repoOf({ source: "github", repo: "org/.." }), undefined);
-  assert.equal(repoOf({ source: "git", url: "https://someone@github.com/org/kit.git" }), undefined, "a URL with a user part");
+  assert.equal(repoOf({ source: "git", url: "https://someone@github.com/org/kit.git" }), "org/kit", "a URL with a user part, which stays unread");
 });
 
 test("host setup is not up to date on a host set up before the allow rule, and doctor names what it adds", async (t) => {

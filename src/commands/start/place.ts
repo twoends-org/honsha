@@ -10,8 +10,8 @@
 // The item's branch is `item/<n>-<slug of the title>`.
 import path from "node:path";
 import { CliError, errorMessage } from "../../lib/errors.ts";
-import { runOk, runSync } from "../../lib/exec.ts";
-import { baseRef, currentBranch, defaultBranch, gitDir } from "../../lib/git.ts";
+import { runOk } from "../../lib/exec.ts";
+import { baseRef, currentBranch, defaultBranch, gitDir, originUrl } from "../../lib/git.ts";
 
 export interface Place {
   /** The folder to work in. */
@@ -31,8 +31,10 @@ export function choosePlace(root: string, number: number, title: string): Place 
     runOk("git", ["switch", "--quiet", "--create", branch], { cwd: root });
     return { dir: root, branch, made: "branch" };
   }
-  if (runSync("git", ["remote", "get-url", "origin"], { cwd: root }).code === 0) {
-    runOk("git", ["fetch", "--quiet", "origin", main], { cwd: root });
+  if (originUrl(root) !== undefined) {
+    // Never waits on a sign-in prompt or a stalled network.
+    const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+    runOk("git", ["fetch", "--quiet", "origin", main], { cwd: root, env, timeoutMs: 120_000 });
   }
   const dir = path.join(root, ".claude", "worktrees", branch.replace("/", "-"));
   try {

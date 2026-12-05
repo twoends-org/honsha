@@ -8,5 +8,6 @@
   "areas": {
     "input": ["src/commands/**", "src/cli.ts"],
     "ci-deploy": ["hooks/**", "bin/**", "agents/**", "skills/**"]
-  }
+  },
+  "sensitive": ["src/**"]
 }

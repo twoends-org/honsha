@@ -3,7 +3,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { CliError } from "../../src/lib/errors.ts";
-import { MAX_BUFFER, runOk } from "../../src/lib/exec.ts";
+import { runOk } from "../../src/lib/exec.ts";
 import type { GhRunner } from "../../src/lib/gh.ts";
 import { ciListBehind, ciNames, hostNames, maskNames, nameSpans, parseNames, recordPrinted, scanChange, withoutRepo } from "../../src/lib/names.ts";
 import { makeRepo, makeTempDir } from "../helpers/repo.ts";
@@ -101,7 +101,7 @@ test("a change's commits and texts are scanned after its base only, and reported
   const repo = makeRepo(t, { "docs/old.md": "Written for Acme long ago.\n" });
   repo.commit({ "docs/before.md": "x\n" }, "Before the change, for Acme");
   const base = repo.git("rev-parse", "HEAD").trim();
-  repo.commit({ "docs/notes.md": "line one\nmade for Acme\n", "docs/acme-plan.md": "x\n", "bin/tool": "\0acme" }, "Fix login\n\nAsked by WIDGETCO LTD.");
+  repo.commit({ "docs/notes.md": "line one\nmade for Acme\n", "docs/acme-plan.md": "x\n" }, "Fix login\n\nAsked by WIDGETCO LTD.");
   const scan = scanChange(repo.dir, base, ["acme", "Widgetco Ltd"], [
     ["branch", "fix-acme-login"],
     ["PR title", "Acme fix"],
@@ -111,7 +111,6 @@ test("a change's commits and texts are scanned after its base only, and reported
   const at = `commit ${short(repo)}`;
   assert.deepEqual(scan.hits, [
     `${at} message line 3`,
-    `${at} bin/tool line 1`,
     `${at} path docs/****-plan.md`,
     `${at} docs/notes.md line 2`,
     "branch fix-****-login",
@@ -173,83 +172,31 @@ test("what git would hide is read: a file .gitattributes marks as binary, an aut
   assert.equal(scan.commits, 3);
 });
 
-test("a name is found in a file in UTF-16, in either byte order, and in Latin-1, and in a commit's own Latin-1 bytes", (t) => {
-  const repo = makeRepo(t);
-  const base = repo.git("rev-parse", "HEAD").trim();
+test("a line the scan reads that is not UTF-8 text fails it, by place: a UTF-16 or Latin-1 file, a commit's own Latin-1 bytes", (t) => {
+  const refused = (place: RegExp) => (error: unknown) =>
+    error instanceof CliError && place.test(error.message) && error.message.endsWith("is not UTF-8 text, and the names scan reads nothing else: make it UTF-8 text, or keep it out of the change");
   const files = {
-    // The UTF-16 files start with their byte order mark; their lines after the first start or end with one byte of the
-    // newline before or after them.
     "le.txt": Buffer.from([0xff, 0xfe, ...Buffer.from("x\r\nFor Acme.\r\n", "utf16le")]),
-    "be.txt": Buffer.from([0xfe, 0xff, ...Buffer.from("x\nFor Wiłbo.\n", "utf16le").swap16()]),
     "latin1.txt": Buffer.from("x\nFor Zoë.\n", "latin1"),
+    "image.png": Buffer.from([0x89, 0x50, 0x4e, 0x47, 0x0d, 0x0a, 0x1a, 0x0a, 0x00]),
   };
-  for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
-  repo.git("add", "--all");
+  for (const [file, bytes] of Object.entries(files)) {
+    const repo = makeRepo(t);
+    const base = repo.git("rev-parse", "HEAD").trim();
+    writeFileSync(path.join(repo.dir, file), bytes);
+    repo.git("add", "--all");
+    repo.git("commit", "--quiet", "--message", "Encodings");
+    assert.throws(() => scanChange(repo.dir, base, ["acme"], []), refused(new RegExp(`^commit ${short(repo)} ${file.replace(".", "\\.")} line ${file === "latin1.txt" ? 2 : 1} `)), file);
+  }
   // A commit in Latin-1 with no `encoding` header, which `git commit` would have converted to UTF-8: git log passes
   // its bytes through.
+  const repo = makeRepo(t);
+  const base = repo.git("rev-parse", "HEAD").trim();
   const author = "Zoë Test <test@example.invalid> 1700000000 +0000";
-  const commit = `tree ${repo.git("write-tree").trim()}\nparent ${base}\nauthor ${author}\ncommitter ${author}\n\nEncodings, for Zoë\n`;
+  const commit = `tree ${repo.git("write-tree").trim()}\nparent ${base}\nauthor ${author}\ncommitter ${author}\n\nEncodings\n`;
   writeFileSync(path.join(repo.dir, ".git", "commit"), Buffer.from(commit, "latin1"));
   repo.git("update-ref", "HEAD", repo.git("hash-object", "-t", "commit", "-w", ".git/commit").trim());
-  const at = `commit ${short(repo)}`;
-
-  const scan = scanChange(repo.dir, base, ["acme", "Zoë", "Wiłbo"], []);
-  const places = ["author", "committer", "message line 1", "be.txt line 2", "latin1.txt line 2", "le.txt line 2"];
-  assert.deepEqual(scan.hits, places.map((place) => `${at} ${place}`));
-});
-
-test("a name that git splits at a 0x0A byte in a UTF-16 file is found, also when a line the change keeps holds a part", (t) => {
-  // Ċ (U+010A) is 0A 01 and 上 (U+4E0A) 0A 4E in little-endian, ਕ (U+0A15) 0A 15 in big-endian: git ends a line after
-  // the 0A, inside the character. The names are invented.
-  const le = (text: string): Buffer => Buffer.from([0xff, 0xfe, ...Buffer.from(text, "utf16le")]);
-  const be = (text: string): Buffer => Buffer.from([0xfe, 0xff, ...Buffer.from(text, "utf16le").swap16()]);
-  const repo = makeRepo(t);
-  const commit = (files: Record<string, Buffer>, more: string[] = []): void => {
-    for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
-    repo.git("add", "--all");
-    if (more.length > 0) repo.git(...more);
-    repo.git("commit", "--quiet", "--message", "UTF-16");
-  };
-  // le.txt's first name, in its first two lines, stays as it was.
-  const kept = { "le.txt": le("Ċelvo\r\nFor Ċxyz.\r\n"), "be.txt": be("For Zuਕxyz.\n"), "cjk-le.txt": le("For Zo上下\nx"), "gurmukhi-be.txt": be("For Zuਕਰਨ.\n") };
-  commit(kept);
-  const base = repo.git("rev-parse", "HEAD").trim();
-  // The change keeps the line before each split and changes the one after it; the new files add both. The only line
-  // the change adds to cjk-le.txt is 4E 2D 4E ("N-N"), and to gurmukhi-be.txt 32 ("2"): UTF-8 text, with no NUL.
-  const changed = { "le.txt": le("Ċelvo\r\nFor Ċelvo.\r\n"), "be.txt": be("For Zuਕlo.\n"), "cjk-le.txt": le("For Zo上中\nx"), "gurmukhi-be.txt": be("For Zuਕਲਨ.\n") };
-  // A submodule's commit, which the repository does not hold, has no blob to read.
-  const submodule = ["update-index", "--add", "--cacheinfo", `160000,${"1".repeat(40)},sub`];
-  commit({ ...changed, "new-le.txt": le("x\r\nFor Ċelvo.\r\n"), "new-be.txt": be("x\nFor Zuਕlo.\n") }, submodule);
-  const at = `commit ${short(repo)}`;
-
-  const scan = scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo", "Zo上中", "Zuਕਲਨ"], []);
-  const places = ["be.txt line 2", "cjk-le.txt line 2", "gurmukhi-be.txt line 3", "le.txt line 4", "new-be.txt line 2", "new-le.txt line 2"];
-  assert.deepEqual(scan.hits, places.map((place) => `${at} ${place}`));
-});
-
-test("blobs bigger together than the output buffer are read in batches, and a blob over half of it is refused by place", (t) => {
-  const repo = makeRepo(t);
-  const commit = (files: Record<string, Buffer>): string => {
-    for (const [file, bytes] of Object.entries(files)) writeFileSync(path.join(repo.dir, file), bytes);
-    repo.git("add", "--all");
-    repo.git("commit", "--quiet", "--message", "Big");
-    return repo.git("rev-parse", "HEAD").trim();
-  };
-  // Text in lines of 1 KiB, so that the diff of a big file that gains a line is that line alone.
-  const text = (size: number): Buffer => Buffer.alloc(size, `${"a".repeat(1023)}\n`);
-  const half = MAX_BUFFER / 2;
-  const base = commit({ "a.txt": text(half - 1024), "c.txt": text(half - 1024) });
-  // a.txt and c.txt grow to half the buffer each: one batch could not hold both. The UTF-16 files, which hold a name
-  // git splits, are read after a.txt in the first batch and after c.txt in the second.
-  const le = Buffer.from([0xff, 0xfe, ...Buffer.from("x\r\nFor Ċelvo.\r\n", "utf16le")]);
-  const be = Buffer.from([0xfe, 0xff, ...Buffer.from("x\nFor Zuਕlo.\n", "utf16le").swap16()]);
-  const batched = commit({ "a.txt": text(half), "b-le.txt": le, "c.txt": text(half), "d-be.txt": be });
-  const at = `commit ${short(repo)}`;
-  assert.deepEqual(scanChange(repo.dir, base, ["Ċelvo", "Zuਕlo"], []).hits, [`${at} b-le.txt line 2`, `${at} d-be.txt line 2`]);
-
-  commit({ "c.txt": text(half + 1) });
-  const refused = `commit ${short(repo)} c.txt is ${half + 1} bytes, more than the names scan reads whole (${half})`;
-  assert.throws(() => scanChange(repo.dir, batched, ["Ċelvo"], []), (error) => error instanceof CliError && error.message === refused);
+  assert.throws(() => scanChange(repo.dir, base, ["acme"], []), refused(new RegExp(`^commit ${short(repo)} author `)));
 });
 
 test("a commit is read as stored, not as a replace ref shows it; its headers too, but not a signature's Base64", (t) => {

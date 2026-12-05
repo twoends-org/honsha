@@ -30,7 +30,7 @@ export interface SetupOptions {
   hostDir: string;
 }
 
-export interface Change {
+interface Change {
   /** What the change does, in a few words, with the details on the following lines. */
   says: string[];
   apply(): Promise<void> | void;

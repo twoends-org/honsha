@@ -46,20 +46,13 @@ test("changed export lines are a contract entry; other lines and moved exports a
   assert.deepEqual(contractEntries(parseDiff(diffOf("src/lib.ts", ["  export const a = 1;"], ["export const a = 1;"]))), []);
 });
 
-test("routes, migrations, environment variables and command options are listed, environment values aside", () => {
+test("environment variables and command options are listed", () => {
   const files = parseDiff(
-    diffOf("src/server.ts", ['const key = process.env["OLD_KEY"];'], ["app.post('/items', create);", "const key = process.env.NEW_KEY;"]) +
-      diffOf("src/routes/items.ts", ["const limit = 10;"], ["const limit = 20;"]) +
-      diffOf("db/migrations/002_add.sql", [], ["alter table items add column note text;"]) +
-      diffOf(".env.example", ["OLD_KEY=old-value"], ["NEW_KEY=new-value"]) +
+    diffOf("src/server.ts", ['const key = process.env["OLD_KEY"];'], ["const key = process.env.NEW_KEY;"]) +
       diffOf("src/cli.ts", ['    quiet: { type: "boolean" },'], ['    verbose: { type: "boolean" },', 'program.option("-d, --dry-run");']),
   );
   assert.deepEqual(contractEntries(files), [
-    "[contract] routes in src/server.ts: + app.post('/items', create);",
     '[contract] environment variables in src/server.ts: - const key = process.env["OLD_KEY"]; | + const key = process.env.NEW_KEY;',
-    "[contract] routes in src/routes/items.ts",
-    "[contract] database schema or migrations in db/migrations/002_add.sql",
-    "[contract] environment variables in .env.example: - OLD_KEY | + NEW_KEY",
     '[contract] command options in src/cli.ts: - quiet: { type: "boolean" }, | + verbose: { type: "boolean" }, | + program.option("-d, --dry-run");',
   ]);
 });

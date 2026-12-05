@@ -27,6 +27,9 @@ function characters(matches: RegExpMatchArray | null): number {
   return (matches ?? []).join("").match(/./gsu)?.length ?? 0;
 }
 
+/** Text of several lines as a person's terminal shows it: each line a visible line. */
+export const visibleLines = (text: string): string => text.split(/\r?\n/).map(visibleLine).join("\n");
+
 /**
  * `text` as one line a person sees whole, never cut: each run of line breaks and tabs becomes a space, and the ANSI
  * escapes, control characters and invisible ones leave it, which it counts, in characters, after the text.

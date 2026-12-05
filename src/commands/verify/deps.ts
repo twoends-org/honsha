@@ -6,12 +6,13 @@
 //     - left-pad@1.3.1 # GHSA-xxxx-xxxx-xxxx
 //
 // pnpm reads the entry itself, so the same line lets the fix install; the comment is where the advisory lives.
+// Every dependency a tracked package.json lists is pinned to one exact version.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
-import { runSync } from "../../lib/exec.ts";
+import { runOk, runSync } from "../../lib/exec.ts";
 import { visibleLine } from "../../lib/invisible.ts";
-import { isRecord } from "../../lib/json.ts";
+import { isRecord, readJsonFile } from "../../lib/json.ts";
 import { RELEASE_AGE_MINUTES } from "../../lib/pnpm.ts";
 import { quoted } from "../../lib/quoted.ts";
 import { readTopLevelYaml } from "./settings.ts";
@@ -24,12 +25,12 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const ADVISORY = /\b(GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,})\b/i;
 const RELEASE_AGE_MS = RELEASE_AGE_MINUTES * 60_000;
 
-export interface PackageVersion {
+interface PackageVersion {
   name: string;
   version: string;
 }
 
-export interface Exception extends PackageVersion {
+interface Exception extends PackageVersion {
   advisory: string;
 }
 
@@ -83,6 +84,7 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   const before = lockfilePackages(base.code === 0 ? base.stdout : "");
   const added = [...lockfilePackages(head ?? "")].filter((key) => !before.has(key)).toSorted();
   const { exceptions, problems } = readExceptions(readIfExists(path.join(ctx.root, WORKSPACE)));
+  problems.push(...loosePins(ctx.root));
   const notes: string[] = [];
   const publishedAt = registryTimes(ctx);
   try {
@@ -103,6 +105,27 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   return problems.length > 0 ? failed("deps", summary, [...shown, ...notes]) : passed("deps", summary, notes);
 }
 
+/**
+ * Each dependency of a tracked package.json whose version is neither one exact version (core: every version pinned)
+ * nor a `workspace:` one, which pnpm resolves only to the workspace's own packages.
+ */
+function loosePins(root: string): string[] {
+  const files = runOk("git", ["ls-files", "-z"], { cwd: root })
+    .split("\0")
+    .filter((file) => path.posix.basename(file) === "package.json");
+  return files.flatMap((file) => {
+    const manifest = readJsonFile(path.join(root, file));
+    return ["dependencies", "devDependencies", "optionalDependencies"].flatMap((field) => {
+      const listed = isRecord(manifest) ? manifest[field] : undefined;
+      return Object.entries(isRecord(listed) ? listed : {})
+        .filter(
+          ([, version]) => typeof version !== "string" || !(VERSION.test(version) || version.startsWith("workspace:")),
+        )
+        .map(([name, version]) => `${file}: ${field} ${name} is ${JSON.stringify(version)}, not one exact version`);
+    });
+  });
+}
+
 /** Why a package that the change adds cannot stay, or undefined when it can. */
 async function refusal(
   ctx: Context,
@@ -114,12 +137,10 @@ async function refusal(
   if (!pkg) return `${key} does not come from the registry: its release age cannot be checked`;
   const published = await publishedAt(pkg);
   if (!published) return `${key}: the registry has no publish time for it`;
-  if (
-    ageMs(ctx, published) >= RELEASE_AGE_MS ||
-    exceptions.some((e) => e.name === pkg.name && e.version === pkg.version)
-  )
+  const age = ageMs(ctx, published);
+  if (age >= RELEASE_AGE_MS || exceptions.some((e) => e.name === pkg.name && e.version === pkg.version))
     return undefined;
-  const days = Math.floor(ageMs(ctx, published) / 86_400_000);
+  const days = Math.floor(age / 86_400_000);
   return (
     `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); ` +
     `a dependency must be at least 7 days old, or have an exception in ${WORKSPACE} ` +

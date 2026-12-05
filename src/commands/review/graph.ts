@@ -2,8 +2,8 @@
 //
 // dependency-cruiser 18.9.0 with typescript 6.0.3, through a pinned `pnpm dlx` (standards/stacks/typescript.md,
 // lib/pnpm.ts): it supports TypeScript ">=2 <7 || >=7.1", and with 7.0 it silently drops tsconfig aliases. The whole
-// graph is read instead of being filtered with `reaches`, because the edges that hide dependents (into built output,
-// to removed files) belong to modules that `reaches` leaves out.
+// graph is read instead of being filtered with `reaches`, because the edges that hide dependents (to removed files)
+// belong to modules that `reaches` leaves out.
 import { existsSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { programMessage, type RunResult } from "../../lib/exec.ts";
@@ -15,7 +15,7 @@ import { pnpmDlx } from "../../lib/pnpm.ts";
 /** Runs dependency-cruiser in `cwd` with these arguments. Injected in tests. */
 export type GraphRunner = (cwd: string, args: string[]) => Promise<RunResult>;
 
-export interface GraphBlast {
+interface GraphBlast {
   /** Blast-radius entries: each needs the reviewer's answer. */
   entries: string[];
   /** Facts the reviewer should know, without an answer of their own. */
@@ -29,8 +29,6 @@ interface Module {
 }
 
 const TOOL = ["--package=dependency-cruiser@18.9.0", "--package=typescript@6.0.3"];
-/** A path into built output; the group is the folder of the package it belongs to. */
-const BUILT = /^((?:.*?\/)?)(?:dist|build)\//;
 const LISTED = 40;
 
 export const runDependencyCruiser: GraphRunner = (cwd, args) =>
@@ -41,8 +39,6 @@ export function configText(hasTsConfig: boolean): string {
     ...(hasTsConfig ? { tsConfig: { fileName: "tsconfig.json" } } : {}),
     // Without it, `import type` edges vanish.
     tsPreCompilationDeps: true,
-    // Built output is not followed but stays an edge, so imports into it can be flagged: `exclude` would drop
-    // those edges silently.
     doNotFollow: { path: "(^|/)(node_modules|dist|build)/" },
     exclude: { path: "(^|/)coverage/" },
     enhancedResolveOptions: { exportsFields: ["exports"], conditionNames: ["import", "default"] },
@@ -93,7 +89,7 @@ function isModule(value: unknown): value is Module {
 }
 
 export function blastFromGraph(modules: Module[], changed: readonly string[], removed: readonly string[]): GraphBlast {
-  const { importers, hidden, unresolved } = readEdges(modules, changed, removed);
+  const { importers, hidden, unresolved } = readEdges(modules, removed);
   const isChanged = new Set(changed);
   const direct = new Map<string, Set<string>>();
   for (const file of changed) {
@@ -138,10 +134,10 @@ export function blastFromGraph(modules: Module[], changed: readonly string[], re
 }
 
 /**
- * The importers of each resolved file; the edges that hide dependents (into the built output of a package the
- * change touches, or to a removed file); and how many imports of packages or aliases did not resolve.
+ * The importers of each resolved file; the edges that hide dependents (to a removed file); and how many imports of
+ * packages or aliases did not resolve.
  */
-function readEdges(modules: Module[], changed: readonly string[], removed: readonly string[]) {
+function readEdges(modules: Module[], removed: readonly string[]) {
   const importers = new Map<string, string[]>();
   const hidden = new Set<string>();
   const removedStems = new Set(removed.map(stem).flatMap((file) => [file, file.replace(/\/index$/, "")]));
@@ -150,13 +146,6 @@ function readEdges(modules: Module[], changed: readonly string[], removed: reado
     for (const { module, resolved, couldNotResolve } of dependencies) {
       if (!couldNotResolve) {
         importers.set(resolved, [...(importers.get(resolved) ?? []), source]);
-        const owner = BUILT.exec(resolved)?.[1];
-        if (owner !== undefined && changed.some((file) => file.startsWith(owner))) {
-          hidden.add(
-            `[dependent] ${source} imports ${module}, which resolves to built output (${resolved}): ` +
-              `its use of the changed sources is not traced`,
-          );
-        }
       } else if (!module.startsWith(".")) {
         unresolved += 1;
       } else if (removedStems.has(stem(path.posix.join(path.posix.dirname(source), module)))) {

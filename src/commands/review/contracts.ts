@@ -3,7 +3,7 @@
 // is not a hole: the reviewer reads the whole diff too.
 import { matchAny } from "../../lib/glob.ts";
 
-export interface FileDiff {
+interface FileDiff {
   /** POSIX path after the change. */
   path: string;
   added: string[];
@@ -15,28 +15,14 @@ interface Rule {
   /** The paths the rule reads (every path when absent), and those it skips. */
   files?: string[];
   skip?: string[];
-  /**
-   * A changed line that touches the contract; without it, any change to the file does. The entry shows the line,
-   * or only its first group: a name, never a value.
-   */
+  /** A changed line that touches the contract, which the entry shows; without it, any change to the file does. */
   lines?: RegExp;
 }
 
 const CODE = "*.{js,jsx,mjs,cjs,ts,tsx,mts,cts}";
 const RULES: Rule[] = [
   { what: "exports", files: [CODE], lines: /^(?:export\b|module\.exports\b|exports\.\w)/ },
-  { what: "routes", files: [`**/{routes,api,handlers,webhooks}/**/${CODE}`, "route.{js,mjs,ts,tsx}"] },
-  {
-    what: "routes",
-    files: [CODE],
-    lines: /\b(?:app|router|server|routes?)\s*\.\s*(?:get|post|put|patch|delete|all|use|route)\s*\(/,
-  },
-  {
-    what: "database schema or migrations",
-    files: ["**/migrations/**", "**/drizzle/**", "*.{sql,prisma}", "schema.{ts,js}"],
-  },
   { what: "environment variables", lines: /\bprocess\.env\b|\bimport\.meta\.env\b/ },
-  { what: "environment variables", files: [".env*", "*.env"], lines: /^(?:export\s+)?([A-Z_][A-Z0-9_]*)\s*=/ },
   {
     what: "command options",
     files: [CODE],
@@ -85,7 +71,7 @@ export function contractEntries(files: FileDiff[]): string[] {
     const changed = changedLines(file);
     for (const { what, files: paths, skip = [], lines } of RULES) {
       if ((paths && !matchAny(file.path, paths)) || matchAny(file.path, skip)) continue;
-      const shown = lines ? changed.flatMap((change) => shownPart(change, lines)) : [];
+      const shown = lines ? changed.filter((change) => lines.test(change.slice(2))) : [];
       if (lines && shown.length === 0) continue;
       const key = `${what} in ${file.path}`;
       entries.set(key, [...(entries.get(key) ?? []), ...shown]);
@@ -101,12 +87,6 @@ function changedLines({ added, removed }: FileDiff): string[] {
   const only = (lines: Set<string>, other: Set<string>, sign: string) =>
     [...lines].filter((line) => !other.has(line)).map((line) => `${sign} ${line}`);
   return [...only(before, after, "-"), ...only(after, before, "+")];
-}
-
-function shownPart(change: string, lines: RegExp): string[] {
-  const match = lines.exec(change.slice(2));
-  if (!match) return [];
-  return [match[1] === undefined ? change : `${change.slice(0, 2)}${match[1]}`];
 }
 
 function list(items: string[]): string {

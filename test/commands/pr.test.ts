@@ -112,18 +112,18 @@ test("pushes the branch and opens the PR with the narrative, the verification, t
   assert.equal(github.output(), "honsha pr: opened https://github.com/org/kit/pull/12\n");
 });
 
-test("flags a change under .github/ and a PR above the line budget, and lists the review's open points", async (t) => {
+test("flags a change to what CI runs and a PR above the line budget, and lists the review's open points", async (t) => {
   const { repo } = setup(t);
-  repo.commit({ ".github/workflows/ci.yml": "on: push\n", "src/big.ts": "x\n".repeat(400) });
+  repo.commit({ ".github/workflows/ci.yml": "on: push\n", "honsha.json": "{}\n", "src/big.ts": "x\n".repeat(399) });
   stamp(repo, { rounds: 2, security: true, findings: ["reviewer: [bug] src/a.ts:1 Off by one. Recommendation: use <=."] });
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
   const body = bodyOf(github);
-  assert.match(body, /Closes #7\n\n## Flags\n\n- Changes under `\.github\/`, which can change what CI runs: `\.github\/workflows\/ci\.yml`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
+  assert.match(body, /Closes #7\n\n## Flags\n\n- Changes to what CI runs or checks: `\.github\/workflows\/ci\.yml`, `honsha\.json`\.\n- 402 changed lines, above the limit of 400\.\n\n## What changed/);
   assert.match(body, /- review: 2 rounds, reviewer and security reviewer\./);
   assert.match(body, /## Open points for the person\n\n- reviewer: \[bug\] src\/a\.ts:1 Off by one\. Recommendation: use <=\.\n\n## Follow-ups/);
-  assert.match(github.output(), /flagged: Changes under `\.github\/`.*\n {2}flagged: 402 changed lines/);
+  assert.match(github.output(), /flagged: Changes to what CI runs or checks: .*\n {2}flagged: 402 changed lines/);
 });
 
 test("lists the findings the last round left, the points for the person and the commits no round reviewed", async (t) => {
@@ -208,12 +208,14 @@ test("in the kit, a change to any file that reaches or binds sessions is flagged
     "standards/hosts/windows.md",
     "standards/stacks/typescript.md",
   ];
-  kit.repo.commit({ ...KIT, ...Object.fromEntries(told.map((file) => [file, "text\n"])), "docs/notes.md": "Notes.\n", "src/a.ts": "a();\n" });
+  const rules = { "rulesets/typescript/oxlintrc.jsonc": "{}\n" };
+  kit.repo.commit({ ...KIT, ...rules, ...Object.fromEntries(told.map((file) => [file, "text\n"])), "docs/notes.md": "Notes.\n", "src/a.ts": "a();\n" });
   stamp(kit.repo);
   const github = fakeGitHub(GITHUB);
   await pr(kit.repo.dir, NARRATIVE, github.io);
   const flagged = /flagged: Changes to what every session in this repository is told or allowed: (.*)\.\n/.exec(github.output())?.[1] ?? "";
   assert.deepEqual(flagged.split(", ").map((file) => file.slice(1, -1)).toSorted(), [...told, ...Object.keys(KIT)].toSorted());
+  assert.ok(github.output().includes("flagged: Changes to what CI runs or checks: `rulesets/typescript/oxlintrc.jsonc`.\n"), "the kit's rule sets");
 });
 
 const OPEN_PR = { number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" };
@@ -285,6 +287,19 @@ test("an update requests the person's review again unless their latest review, c
   await assert.rejects(edit([], ["agent-bot"]), (error) => error instanceof CliError && error.message.startsWith("no account other than the one gh is signed in as has admin rights"));
 });
 
+test("what the remote says when it refuses the push is shown without invisible characters", async (t) => {
+  const { repo, bare } = setup(t);
+  stamp(repo);
+  // Git shows a remote's control characters as ^X itself, but passes invisible ones: here a right-to-left override.
+  writeFileSync(path.join(bare, "hooks", "pre-receive"), "#!/bin/sh\nprintf 'refused \\342\\200\\256here\\n' >&2\nexit 1\n", { mode: 0o755 });
+  await assert.rejects(pr(repo.dir, NARRATIVE, fakeGitHub(GITHUB).io), (error) => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /^git push failed:\n[\s\S]*remote: refused here *\(control or invisible characters removed: 1\)\n/);
+    assert.doesNotMatch(error.message, /‮/);
+    return true;
+  });
+});
+
 test("never merges, never turns on auto-merge, never force-pushes", async (t) => {
   const { repo, bare } = setup(t);
   stamp(repo);
@@ -350,6 +365,24 @@ test("on a public repository, a personal name or a missing list stops the PR bef
   });
   assert.equal(remoteHead(bare), undefined);
   assert.deepEqual(github.calls.map((call) => call.args.slice(0, 2).join(" ")), ["repo view", "api --paginate", "api user"]);
+});
+
+test("on a public repository, a personal name in the branch name, the PR title or the PR body stops the PR", async (t) => {
+  const branch = "item/7-for-widgetco";
+  const { repo, bare } = setup(t, { ...ITEM, title: "Add a thing for Widgetco", branch });
+  repo.git("branch", "--move", branch);
+  stamp(repo);
+  const names = makeTempDir(t);
+  writeFileSync(path.join(names, "names.txt"), "Widgetco\n");
+  const github = fakeGitHub({ ...GITHUB, visibility: "PUBLIC", repos: ["org/kit"] });
+  const body = NARRATIVE.replace("Load takes a strict flag.", "Load takes a strict flag.\n\nAsked by Widgetco.");
+  await assert.rejects(pr(repo.dir, body, github.io, names), (error) => {
+    assert.ok(error instanceof CliError);
+    assert.match(error.message, /^org\/kit is public, and 3 places hold a personal name \(not printed here\):\n {2}branch item\/7-for-\*{8}\n {2}PR title\n {2}PR body line \d+\n/);
+    assert.doesNotMatch(error.message, /widgetco/i);
+    return true;
+  });
+  assert.equal(remoteHead(bare), undefined);
 });
 
 test("on a public repository, a change without listed names is pushed; its own owner and name and dropped words do not count", async (t) => {
@@ -424,6 +457,9 @@ test("the PR goes to origin's GitHub repository, read from its URL without showi
   assert.equal(repoOf("https://github.com/org/kit"), "org/kit");
   assert.equal(repoOf("git@github.com:org/my.kit.git"), "org/my.kit");
   assert.equal(repoOf("ssh://git@github.com/org/kit.git"), "org/kit");
+  assert.equal(repoOf("https://github.com/org/.github.git"), "org/.github");
+  for (const url of ["https://github.com/org/..", "https://github.com/org/..git"])
+    assert.throws(() => repoOf(url), CliError);
   assert.equal(repoOf("https://x-access-token:secret-value@github.com/org/kit.git"), "org/kit");
   assert.throws(() => repoOf("https://secret-value@example.org/org/kit.git"), (error) => {
     assert.ok(error instanceof CliError);

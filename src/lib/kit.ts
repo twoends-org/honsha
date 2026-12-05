@@ -9,6 +9,8 @@
 import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { programMessage, runSync, type Runner } from "./exec.ts";
+import { githubRepo } from "./gh.ts";
+import { originUrl } from "./git.ts";
 import { hasFields, isRecord, readJsonFileIfExists } from "./json.ts";
 import { quoted } from "./quoted.ts";
 
@@ -22,7 +24,7 @@ export interface InstalledPlugin {
 
 export type Kit = { kind: "clone"; root: string } | { kind: "plugin"; plugin: InstalledPlugin };
 
-export type Comparison =
+type Comparison =
   | { status: "current" | "behind"; main: string; /** How to bring the kit up to date. */ update: string }
   | { status: "unknown"; summary: string; details: string[] };
 
@@ -127,21 +129,15 @@ export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner):
   return { status: contains ? "current" : "behind", main, update };
 }
 
-function originUrl(root: string): string | undefined {
-  const origin = runSync("git", ["remote", "get-url", "origin"], { cwd: root });
-  return origin.code === 0 && origin.stdout.trim() !== "" ? origin.stdout.trim() : undefined;
-}
-
 /**
  * The kit's repository on GitHub, `owner/name`, from the plugin's marketplace: GitHub's `repo`, a GitHub URL, or a
- * local clone whose origin is one; undefined otherwise. It becomes part of an API path: GitHub's own characters only,
- * and no `.` or `..` segment. A URL that carries credentials is not read.
+ * local clone whose origin is one; undefined otherwise.
  */
 export function kitRepo(claudeDir: string, plugin: InstalledPlugin): string | undefined {
   const source = marketplaceUrl(claudeDir, plugin.marketplace) ?? "";
   // Only a clone's root has its own `.git`: a folder inside another clone would answer with that clone's origin.
   const url = existsSync(path.join(source, ".git")) ? (originUrl(source) ?? "") : source;
-  return /^(?:https:\/\/github\.com\/|git@github\.com:)([A-Za-z0-9-]+\/\w[\w.-]*?)(?:\.git)?\/?$/.exec(url)?.[1];
+  return githubRepo(url);
 }
 
 /** The git repository a marketplace comes from: GitHub's `repo`, or a git `url` or local `path`. */

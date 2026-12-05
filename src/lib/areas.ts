@@ -15,18 +15,18 @@ import { hasFields, isRecord, isStringArray, readJsonFile } from "./json.ts";
 import { kitPath } from "./paths.ts";
 import { checkPatterns, type ProjectConfig } from "./project.ts";
 
-export interface AreaDefinition {
+interface AreaDefinition {
   sensitive: boolean;
   paths: string[];
 }
 
-export interface AreaMap {
+interface AreaMap {
   areas: Record<string, AreaDefinition>;
   stacks: Record<string, { paths: string[] }>;
   hosts: Record<string, string>;
 }
 
-export const AREA_MAP_FILE = kitPath("standards", "areas.json");
+const AREA_MAP_FILE = kitPath("standards", "areas.json");
 
 const NAME = /^[a-z][a-z0-9-]*$/;
 
