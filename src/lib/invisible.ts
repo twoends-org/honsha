@@ -23,5 +23,7 @@ export function withoutInvisible(text: string): { text: string; removed: number 
 export function visibleLine(text: string): string {
   const spaced = text.replace(/[\t-\r]+/g, " ");
   const removed = [...(spaced.match(HIDDEN) ?? []).join("")].length;
-  return removed === 0 ? spaced : `${spaced.replace(HIDDEN, "")} (control or invisible characters removed: ${removed})`;
+  if (removed === 0) return spaced;
+  const shown = spaced.replace(HIDDEN, "");
+  return `${shown}${shown === "" ? "" : " "}(control or invisible characters removed: ${removed})`;
 }

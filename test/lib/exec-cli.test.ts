@@ -36,8 +36,10 @@ test("a failing program's error quotes the first line of what it said, without c
     error.message === `${process.execPath} -e ${script} failed (exit 3): ${quoted("\u001b[31mfatal:​ bad\u0007 thing")}` &&
     !/[\p{Cc}\p{Default_Ignorable_Code_Point}]|second line/u.test(error.message.split("failed (exit 3): ")[1] ?? "");
   assert.throws(() => runOk(process.execPath, ["-e", script]), said);
-  const silent = failure("tool run", { code: 4, stdout: "\u0007\n", stderr: "", timedOut: false });
+  const silent = failure("tool run", { code: 4, stdout: "\n", stderr: "", timedOut: false });
   assert.equal(silent.message, "tool run failed (exit 4)");
+  const bell = failure("tool run", { code: 4, stdout: "\u0007\n", stderr: "", timedOut: false });
+  assert.equal(bell.message, "tool run failed (exit 4): (control or invisible characters removed: 1)");
 });
 
 test("a missing working folder is named as such, not as a missing program", async (t) => {
