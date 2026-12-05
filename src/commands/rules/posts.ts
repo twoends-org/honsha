@@ -4,7 +4,8 @@
 // refused, since a check that cannot decide denies: one the shell expands (a variable, a command substitution, outside
 // single quotes and quoted heredocs), standard input without a heredoc, a file that is not a regular one of a body's
 // size, a post another program runs (`bash -c`, `xargs`). A post whose repository the command does not say in its own
-// words, or in a form the scan reads (a GraphQL mutation, a `cd` first), is scanned as public. Like the deny rules, it reads the command a session writes: a script that posts gets past it.
+// words, or in a form the scan reads (a GraphQL mutation, a `cd` first), is scanned as public. Like the deny rules, it
+// reads the command a session writes: a script that posts gets past it.
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isPublicRepo, originRepo, type GhRunner } from "../../lib/gh.ts";
@@ -16,10 +17,8 @@ import { deny } from "./hook.ts";
 const WRITES = String.raw`(?:issue|pr)\b.*\s(?:create|comment|edit|review|close|reopen)\b`;
 const SENDS = String.raw`api\b.*\s(?:-f|-F|--field|--raw-field|--input)`;
 // A program that runs the command it is given: a post it runs is one the hook cannot read as gh would.
-const WRAPPERS = new Set([
-  ...["bash", "sh", "zsh", "dash", "eval", "exec", "xargs", "env", "command", "nohup", "timeout", "sudo", "nice"],
-  ...["time", "watch", "parallel", "pwsh", "powershell", "cmd", "script"],
-]);
+const SHELLS = "bash sh zsh dash pwsh powershell cmd eval exec command";
+const WRAPPERS = new Set(`${SHELLS} xargs env nohup timeout sudo nice time watch parallel script`.split(" "));
 // What comes before a command's program: a shell keyword, a variable it sets, nothing left of a subshell's opening.
 const SKIPPED = /^(?:if|then|else|elif|do|while|until|!|\w+=.*|)$/s;
 const POST = new RegExp(String.raw`\bgh\s+(?:${WRITES}|${SENDS})`, "s");
