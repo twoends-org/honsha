@@ -117,6 +117,28 @@ test("approving a PR and signing gh in or switching its account are denied, whil
   for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
 });
 
+test("posting to issues and PRs by hand is denied, as `honsha post` and `honsha pr` do it; reading them is not", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  const refused = [
+    "gh issue create --title t --body-file b.md",
+    "gh issue comment 5 --body ok",
+    "gh issue comment https://github.com/o/r/issues/5 -F b.md",
+    "gh issue edit 5 --body ok",
+    "gh pr comment 5 --edit-last --body ok",
+    "gh pr create --fill",
+    "gh pr edit 5 --body ok",
+    "gh api repos/o/r/issues -f title=t -f body=b",
+    "gh api repos/o/r/issues/5/comments -F body=@b.md",
+    "gh api repos/o/r/issues/comments/9 --raw-field body=b",
+    "gh api repos/o/r/pulls/5/comments --input b.json",
+    "gh api -f body=b repos/o/r/issues/5/comments",
+    "gh api graphql -f query='mutation { addComment(input: {subjectId: \"I_1\", body: \"b\"}) { clientMutationId } }'",
+  ];
+  const allowed = ["gh issue view 5", "gh issue list", "gh pr view 5 --comments", "gh api repos/o/r/issues/5", "gh api repos/o/r/pulls/5/comments --jq .[].body", "gh api graphql -f query='query { viewer { login } }'"];
+  for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "Bash", command)), command);
+  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
+});
+
 test("the PowerShell tool is denied whole, by its bare name: a merge, the token, the Telegram bot's file built at run time", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
   assert.deepEqual(rules.filter((rule) => rule.startsWith("PowerShell")), ["PowerShell"]);
