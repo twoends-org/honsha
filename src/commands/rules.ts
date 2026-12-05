@@ -51,7 +51,8 @@ function decide(input: HookInput): object | undefined {
   if (fresh.length === 0) return undefined;
   const intro =
     `Honsha stopped this ${call.what} once, so that you read the rules below first. ` +
-    "Check it against them, then retry it: the retry passes. They hold for the rest of this session.";
+    "Check it against them, then retry it: the retry passes. They bind the whole item and hold for the rest of " +
+    "this session.";
   const sections = fresh.map(
     (rule) => `--- ${rule.kind} ${rule.name} (standards/${rule.kind}s/${rule.name}.md)\n\n${rule.body}`,
   );

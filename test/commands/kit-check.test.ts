@@ -13,7 +13,10 @@ import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 const SOURCES = "\n\n## Sources\n\n- https://example.org/source\n";
 const HOOKS = {
   hooks: {
-    SessionStart: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"] }] }],
+    SessionStart: [
+      { hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"] }] },
+      { hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context", "--repo"] }] },
+    ],
     PreToolUse: [
       { matcher: "Edit|Write|NotebookEdit|Bash|PowerShell", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"] }] },
       { matcher: "mcp__ccd_pr__set_monitor", hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"] }] },
@@ -24,6 +27,7 @@ const HOOKS = {
 function kitFiles(more: Record<string, string> = {}): Record<string, string> {
   return {
     ".claude-plugin/plugin.json": '{ "name": "honsha" }\n',
+    "package.json": '{ "name": "honsha", "devDependencies": { "typescript": "7.0.2" } }\n',
     "standards/core.md": `# Core rules\n\n- Rule.${SOURCES}`,
     "standards/areas/secrets.md": `# Secrets\n\n- Item.${SOURCES}`,
     "standards/stacks/typescript.md": `# TypeScript\n\n- Choice.${SOURCES}`,
@@ -51,7 +55,7 @@ async function check(kit: TestRepo, dlx: typeof pnpmDlx = () => Promise.resolve(
 test("a kit within its budgets and wired passes", async (t) => {
   const { code, text } = await check(makeKit(t));
   assert.equal(code, EXIT.ok, text);
-  for (const line of ["ok    budgets: 4 standards", "ok    sources", `ok    code size: 4 of ${BUDGET.kitCodeLines} lines`, "ok    hooks: SessionStart → context, PreToolUse → rules, PreToolUse → monitor\n"]) {
+  for (const line of ["ok    budgets: 4 standards", "ok    sources", `ok    code size: 4 of ${BUDGET.kitCodeLines} lines`, "ok    dependencies: no runtime dependencies", "ok    processes", "ok    hooks: SessionStart → context, SessionStart → context --repo, PreToolUse → rules, PreToolUse → monitor\n"]) {
     assert.ok(text.includes(line), `${line}\n${text}`);
   }
 });
@@ -125,7 +129,29 @@ test("a hook that runs a missing command fails", async (t) => {
   const { code, text } = await check(makeKit(t, { "hooks/hooks.json": JSON.stringify(hooks) }));
   assert.equal(code, EXIT.failed);
   assert.match(text, /fail  hooks[^\n]*\n\s+Stop: runs "nope", which is not a file in src\/commands\//);
-  assert.match(text, /SessionStart does not run context\n\s+PreToolUse does not run rules\n\s+PreToolUse does not run monitor/);
+  assert.match(text, /SessionStart does not run context\n\s+SessionStart does not run context --repo\n\s+PreToolUse does not run rules\n\s+PreToolUse does not run monitor/);
+});
+
+test("a runtime dependency, or child_process or a shell outside the files that start programs, fails", async (t) => {
+  for (const field of ["dependencies", "optionalDependencies", "peerDependencies"]) {
+    const { code, text } = await check(makeKit(t, { "package.json": JSON.stringify({ [field]: { "left-pad": "1.3.0" } }) }));
+    assert.equal(code, EXIT.failed, field);
+    assert.ok(text.includes(`fail  dependencies: the kit has runtime dependencies: Node runs it with none\n        ${field}\n`), text);
+  }
+  const allowed = 'import { spawnSync } from "node:child_process";\nexport const x = spawnSync;\n';
+  const fine = await check(makeKit(t, { "src/lib/exec.ts": allowed, "src/cli.ts": allowed, "src/commands/host/shim.ts": allowed, "test/a.test.ts": allowed }));
+  assert.equal(fine.code, EXIT.ok, fine.text);
+  const { code, text } = await check(
+    makeKit(t, {
+      "src/commands/a.ts": "import { execFile } from 'child_process';\nexport const a = execFile;\n",
+      "src/commands/b.ts": "export const b = { shell: true };\n",
+      "scripts/c.ts": 'export const c = await import("node:child_process");\n',
+      "src/commands/d.ts": "// Programs start through exec.ts, never child_process directly.\nexport const d = 1;\n",
+    }),
+  );
+  assert.equal(code, EXIT.failed);
+  const outside = "fail  processes: child_process or a shell outside src/lib/exec.ts, src/cli.ts, src/commands/host/shim.ts\n";
+  assert.ok(text.includes(`${outside}        scripts/c.ts\n        src/commands/a.ts\n        src/commands/b.ts\nok`), text);
 });
 
 test("the rules hook must match every edit tool and both shells, in either command form", (t) => {

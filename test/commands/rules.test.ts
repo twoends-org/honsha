@@ -102,7 +102,7 @@ test("cli: the first edit in each area or stack is denied once with its rules, t
   const repo = makeRepo(t, { "honsha.json": PROJECT, "src/a.ts": "export {};\n" });
 
   const first = edit(kit, repo, "src/a.ts");
-  assert.match(first ?? "", /^Honsha stopped this edit of src\/a\.ts once, .*the retry passes/);
+  assert.match(first ?? "", /^Honsha stopped this edit of src\/a\.ts once, .*the retry passes\. They bind the whole item and hold for the rest of this session\./);
   assert.match(first ?? "", /--- stack typescript \(standards\/stacks\/typescript\.md\)\n\n# TypeScript\n\nTYPESCRIPT-BODY/);
   assert.doesNotMatch(first ?? "", /SECRETS-BODY|INPUT-BODY|HOST-BODY/);
   assert.equal(edit(kit, repo, "src/a.ts"), undefined, "the retry passes");

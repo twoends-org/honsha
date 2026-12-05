@@ -1,5 +1,6 @@
 // kit-check's checks of the kit's own files: size budgets (design §2 principle 8, §8), each standard's sources,
-// the size of the code (src/ and scripts/), its layout and the width of its lines, and the hooks' wiring (§4).
+// the size of the code (src/ and scripts/), its layout and the width of its lines, its runtime (no dependency, no
+// shell), and the hooks' wiring (§4).
 import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../../lib/budgets.ts";
@@ -19,13 +20,28 @@ const LIMITS: [RegExp, number][] = [
   [/^standards\/hosts\/[^/]+\.md$/, BUDGET.hostChars],
 ];
 
-// The wiring design §4 requires: the context at session start; the rules before every edit and every shell command;
-// the check of Auto-fix's switch before each of its calls.
+// The wiring design §4 requires: the context at session start, the kit's string and the repository's; the rules before
+// every edit and every shell command; the check of Auto-fix's switch before each of its calls. `command` is the words
+// after src/cli.ts.
 const WIRING: { event: string; command: string; tools: string[] }[] = [
   { event: "SessionStart", command: "context", tools: [] },
+  { event: "SessionStart", command: "context --repo", tools: [] },
   { event: "PreToolUse", command: "rules", tools: ["Edit", "Write", "NotebookEdit", "Bash", "PowerShell"] },
   { event: "PreToolUse", command: "monitor", tools: ["mcp__ccd_pr__set_monitor"] },
 ];
+
+// Node runs the kit with no runtime dependency, and the kit starts programs through src/lib/exec.ts, without a shell
+// but for the command lines a project declares (§4). Two other files start a program themselves: cli.ts hands a
+// command over through a pipe on a fourth file descriptor, which exec.ts does not offer; host/shim.ts is the text of a
+// script that runs outside the kit, so it cannot import exec.ts.
+const RUNTIME_FIELDS = [
+  "dependencies",
+  "optionalDependencies",
+  "peerDependencies",
+  "bundleDependencies",
+  "bundledDependencies",
+];
+const STARTS_PROGRAMS = ["src/lib/exec.ts", "src/cli.ts", "src/commands/host/shim.ts"];
 
 /** The kit's files that exist: tracked ones and new ones git does not ignore. POSIX, relative to the root. */
 export function kitFiles(root: string): string[] {
@@ -103,6 +119,30 @@ export function checkCode(root: string, files: readonly string[]): Check[] {
   ];
 }
 
+/** Two lines: package.json's runtime dependencies, and the code that reaches child_process or a shell elsewhere. */
+export function checkRuntime(root: string, files: readonly string[]): Check[] {
+  const manifest = readJsonFileIfExists(path.join(root, "package.json"));
+  const fields = isRecord(manifest)
+    ? RUNTIME_FIELDS.filter((field) => {
+        const value = manifest[field];
+        return Array.isArray(value) ? value.length > 0 : isRecord(value) && Object.keys(value).length > 0;
+      })
+    : ["package.json is missing, or not an object"];
+  const spawning = files
+    .filter((file) => isKitCode(file) && !STARTS_PROGRAMS.includes(file))
+    .filter((file) =>
+      /["'](?:node:)?child_process["']|shell:\s*true/.test(readFileSync(path.join(root, file), "utf8")),
+    );
+  return [
+    fields.length > 0
+      ? check("fail", "dependencies", "the kit has runtime dependencies: Node runs it with none", fields)
+      : check("ok", "dependencies", "no runtime dependencies"),
+    spawning.length > 0
+      ? check("fail", "processes", `child_process or a shell outside ${STARTS_PROGRAMS.join(", ")}`, spawning)
+      : check("ok", "processes", "programs start through src/lib/exec.ts"),
+  ];
+}
+
 // The layout the code budget counts (design §20): Prettier 3.10.1 at 120 columns, through `pnpm dlx` (lib/pnpm.ts),
 // not a dependency of the kit. From an empty folder, on absolute paths, without config files: nothing of the
 // repository or above it changes the layout. The width check keeps what Prettier leaves as it is: comments, strings.
@@ -138,7 +178,7 @@ export function checkHooks(root: string, files: readonly string[]): Check {
     return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
   const hooks = cliHooks(value["hooks"]);
   const problems = hooks
-    .filter((hook) => !files.includes(`src/commands/${hook.command}.ts`))
+    .filter((hook) => !files.includes(`src/commands/${hook.command.split(" ")[0] ?? ""}.ts`))
     .map((hook) => `${hook.event}: runs "${hook.command}", which is not a file in src/commands/`);
   if (!files.includes("src/cli.ts")) problems.push("src/cli.ts is missing");
   for (const { event, command, tools } of WIRING) {
@@ -153,7 +193,7 @@ export function checkHooks(root: string, files: readonly string[]): Check {
 
 /**
  * The command handlers that run src/cli.ts, from `"command": "node", "args": [...]` or a whole command line; `command`
- * is the honsha command each runs, the word after src/cli.ts.
+ * is the honsha command each runs with its arguments, the words after src/cli.ts.
  */
 function cliHooks(events: Record<string, unknown>): { event: string; matcher: unknown; command: string }[] {
   return Object.entries(events).flatMap(([event, groups]) =>
@@ -165,7 +205,7 @@ function cliHooks(events: Record<string, unknown>): { event: string; matcher: un
         );
         const at = words.findIndex((word) => word.endsWith("src/cli.ts"));
         return handler["type"] === "command" && at !== -1
-          ? [{ event, matcher: group["matcher"], command: words[at + 1] ?? "" }]
+          ? [{ event, matcher: group["matcher"], command: words.slice(at + 1).join(" ") }]
           : [];
       }),
     ),

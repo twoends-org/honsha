@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { fullSizeItem } from "../../src/commands/start.ts";
@@ -7,11 +7,10 @@ import { run as runCommand, verify } from "../../src/commands/verify.ts";
 import { BETTERLEAKS } from "../../src/commands/verify/secrets.ts";
 import { lastLines, type Io } from "../../src/commands/verify/step.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
-import { buildContext } from "../../src/lib/context.ts";
+import { repoContext } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
-import { run, runShell } from "../../src/lib/exec.ts";
+import { run, runShell, type RunResult } from "../../src/lib/exec.ts";
 import { repoRoot } from "../../src/lib/git.ts";
-import { parseStandard } from "../../src/lib/standards.ts";
 import { stampIsCurrent, writeWorkItem, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 import { daysAgo, fakeIo, KIT_URL, lockfile, makeKitFiles, registry, result, type Call, type FakeIo } from "./verify/fixtures.ts";
@@ -28,9 +27,12 @@ const PASS = 'node -e "process.exit(0)"';
 
 /**
  * A kit clone whose main is its HEAD, a cached Betterleaks that finds nothing, and a project on a work branch
- * that adds one TypeScript file. Programs other than those two run for real.
+ * that adds one TypeScript file. Programs other than those two, and gh when `gh` answers for it, run for real.
  */
-function setup(t: TestContext, options: { verify?: Record<string, string>; io?: Partial<Io>; main?: string } = {}): Setup {
+function setup(
+  t: TestContext,
+  options: { verify?: Record<string, string>; io?: Partial<Io>; main?: string; gh?: (args: readonly string[]) => RunResult } = {},
+): Setup {
   const kitRepo = makeRepo(t, { "README.md": "kit\n" });
   makeKitFiles(kitRepo.dir);
   kitRepo.commit({}, "kit files");
@@ -58,6 +60,7 @@ function setup(t: TestContext, options: { verify?: Record<string, string>; io?: 
     run: async (file, args, runOptions) => {
       if (file === "git" && args[0] === "ls-remote") return result(0, `${main}\trefs/heads/main\n`);
       if (file === binary) return result(0);
+      if (file === "gh" && options.gh) return options.gh(args);
       return await run(file, args, runOptions);
     },
     shell: runShell,
@@ -86,7 +89,7 @@ test("a passing verify on a clean tree lints the changed files and writes the st
   for (const step of ["kit", "configs", "deps", "secrets", "decisions", "lint", "check"]) {
     assert.match(s.io.output(), new RegExp(`^  ok +${step} `, "m"), step);
   }
-  assert.match(s.io.output(), /^ {2}ok +decisions +the session context is \d+ of 10000 chars with a full-size work item: \d+ left$/m);
+  assert.match(s.io.output(), /^ {2}ok +decisions +of 10000 chars each, the session context's strings take \d+ \(core\) and \d+ \(the decision log, a full-size item\)$/m);
 });
 
 test("a failing project command fails verify and leaves no stamp", async (t) => {
@@ -155,8 +158,7 @@ test("a decision log that fits beside the current, short item but not beside a f
     startedAt: "2026-12-02T00:00:00Z",
   };
   writeWorkItem(s.repo.dir, item);
-  const core = parseStandard(readFileSync(path.join(s.kit, "standards", "core.md"), "utf8")).body;
-  const size = (log: string, beside: WorkItem): number => buildContext({ core, decisions: { text: log }, item: beside }, Number.POSITIVE_INFINITY).length;
+  const size = (log: string, beside: WorkItem): number => repoContext({ decisions: { text: log }, item: beside }, Number.POSITIVE_INFINITY).length;
   const head = "# Decisions\n\n- 2026-12-02: A";
   const log = head + "x".repeat(BUDGET.contextChars - size(head, item));
   assert.equal(size(log, item), BUDGET.contextChars, "the log fits beside the current item");
@@ -164,7 +166,46 @@ test("a decision log that fits beside the current, short item but not beside a f
 
   s.repo.commit({ "docs/decisions.md": `${log}\n` });
   assert.equal(await verifyIn(s), EXIT.failed);
-  assert.match(s.io.output(), /FAILED +decisions +the session context is 1\d{4} of 10000 chars with a full-size work item: -\d+ left\n +docs\/decisions\.md no longer fits/);
+  assert.match(s.io.output(), /FAILED +decisions +of 10000 chars each, the session context's strings take \d+ \(core\) and 1\d{4} \(the decision log, a full-size item\)\n +docs\/decisions\.md is \d+ chars over\n +the change that grows core or the decision log makes room/);
+});
+
+// Spelled in two parts, so that this file adds no marker of its own.
+const MARK = ["TO", "DO"].join("");
+
+test("an added to-do marker must name an existing issue of the repository; on CI only its form is checked", async (t) => {
+  const answers: Record<string, RunResult> = {
+    "repos/acme/app/issues/5": result(0, "true\n"),
+    "repos/acme/app/issues/6": result(0, "false\n"),
+    "repos/acme/app/issues/7": result(1, "", "gh: Not Found (HTTP 404)"),
+  };
+  const s = setup(t, { gh: (args) => answers[args[1] ?? ""] ?? result(1, "", "unexpected call") });
+  s.repo.commit({
+    "src/b.ts": `// ${MARK}(#5): an issue.\n// ${MARK}(#6): a PR.\nexport const b = 1; // ${MARK}(#7) and ${MARK}(#5) again\n// ${MARK}: nothing.\n// ${MARK}S and not${MARK} are other words.\n`,
+    "docs/notes.md": `A ${MARK} in a document.\n`,
+  });
+  assert.equal(await verifyIn(s), EXIT.failed);
+  const lines = [
+    "  FAILED  todos     added markers that name no existing issue: name one, or make it a follow-up in the PR",
+    `            src/b.ts:4: names no issue, as ${MARK}(#123)`,
+    "            src/b.ts:2: #6 of acme/app is a pull request",
+    "            src/b.ts:3: #7 of acme/app not found: gh: Not Found (HTTP 404)",
+  ];
+  assert.ok(s.io.output().includes(lines.join("\n")), s.io.output());
+  assert.deepEqual(calls(s.io, "run").filter(([api]) => api === "api").length, 3, "each issue is looked up once");
+
+  const ci = setup(t, { gh: () => result(1, "", "no gh in CI") });
+  ci.repo.commit({ "src/b.ts": `// ${MARK}(#5): an issue.\n// ${MARK}: nothing.\n` });
+  assert.equal(await verifyIn(ci, true), EXIT.failed);
+  assert.match(ci.io.output(), /FAILED +todos +added markers that name no existing issue[^\n]*\n +src\/b\.ts:2: names no issue/);
+  assert.doesNotMatch(ci.io.output(), /src\/b\.ts:1/);
+});
+
+test("core that no longer fits its string of the context fails, beside a log that fits", async (t) => {
+  const s = setup(t);
+  writeFileSync(path.join(s.kit, "standards", "core.md"), `# Core rules\n\n- ${"c".repeat(BUDGET.contextChars)}\n\n## Sources\n\n- https://example.org\n`);
+  assert.equal(await verifyIn(s), EXIT.failed);
+  assert.match(s.io.output(), /FAILED +decisions +of 10000 chars each, the session context's strings take 1\d{4} \(core\) and \d+ \(the decision log, a full-size item\)\n +core is \d+ chars over\n/);
+  assert.doesNotMatch(s.io.output(), /docs\/decisions\.md is \d+ chars over/);
 });
 
 test("the full-size item is an issue of the GitHub repository that origin names; another origin fails the check", async (t) => {
@@ -178,7 +219,7 @@ test("the full-size item is an issue of the GitHub repository that origin names;
   noLog.repo.git("rm", "--quiet", "docs/decisions.md");
   noLog.repo.commit({}, "no decision log");
   assert.equal(await verifyIn(noLog), EXIT.ok, noLog.io.output());
-  assert.match(noLog.io.output(), /^ {2}ok +decisions +no docs\/decisions\.md$/m);
+  assert.match(noLog.io.output(), /^ {2}ok +decisions +of 10000 chars each, the session context's strings take \d+ \(core\) and the item alone \(no docs\/decisions\.md\)$/m);
 });
 
 test("a decision log behind a link fails, unread", async (t) => {

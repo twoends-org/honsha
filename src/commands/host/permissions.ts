@@ -29,6 +29,11 @@ const COMMANDS = [
   "gh pr merge *",
   "gh api *merge*",
   "gh api *Merge*",
+  // Approving is the person's too; so is reviewing, whose comment and body no names scan reads: `gh pr review` whole,
+  // and the API's review event and workflow-run approvals.
+  "gh pr review*",
+  "gh api *APPROVE*",
+  "gh api *approve*",
   // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
   // never forces. The rules match the command a session writes, not the push that `pr` has Node run without a
   // shell (docs: permissions, "What a Bash rule doesn't match"): `git push` and, from another folder, `git -C <dir>
@@ -38,6 +43,22 @@ const COMMANDS = [
   "git -C * push",
   "git -C * push *",
   "* --no-verify*",
+  // Posting by hand: `honsha post` opens an issue or comments, and `honsha pr` opens and edits a PR, each after
+  // scanning a public repository's post for personal names. The API's posts to issues and PRs send fields or a body
+  // (the explicit methods are denied below), before or after the endpoint; the GraphQL ones are mutations.
+  ...["issue create", "issue comment", "issue edit", "pr comment", "pr create", "pr edit"].map((post) => `gh ${post}*`),
+  // Closing or reopening with a comment (`-c`, `--comment`) posts it too.
+  ...["issue close", "issue reopen", "pr close", "pr reopen"].flatMap((change) =>
+    [" -c", " * -c", " *--comment"].map((flag) => `gh ${change}${flag}*`),
+  ),
+  ...["issues", "pulls"].flatMap((endpoint) =>
+    ["-f", "-F", "--field", "--raw-field", "--input"].flatMap((field) => [
+      `gh api *${endpoint}* ${field}*`,
+      `gh api ${field}*${endpoint}*`,
+      `gh api * ${field}*${endpoint}*`,
+    ]),
+  ),
+  "gh api graphql*mutation*",
   // Settings: the API's explicit methods (its reads need none), and the commands that edit a repository's
   // settings, secrets and variables.
   "gh api *-X*",
@@ -53,6 +74,9 @@ const COMMANDS = [
   "gh auth git-credential*",
   "git credential*",
   "git -C * credential*",
+  // Signing in as another account, the person's included, or switching to one gh already holds.
+  "gh auth login*",
+  "gh auth switch*",
 ];
 
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
@@ -62,7 +86,7 @@ export function denyRules(claudeDir: string, home = os.homedir(), env = process.
     "PowerShell",
     // The desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "mcp__ccd_pr__set_auto_merge",
-    // The Telegram bot's token (§15) and the host's credential stores (core): a Read rule covers Claude Code's file
+    // The Telegram bot's token (§15) and the host's credential stores: a Read rule covers Claude Code's file
     // tools and Bash's file commands.
     ...[path.join(claudeDir, "channels", "telegram", ".env"), ...credentialStores(claudeDir, home, env)].map(
       (file) => `Read(${pathRule(file, home)})`,
@@ -100,7 +124,8 @@ export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /**
  * The kit's rules missing from the settings file, and how to add them; undefined when it has them all. It takes none
- * out: none has been dropped or narrowed yet, and the PR that first does so has it remove the old one (decisions).
+ * out: none has been dropped or narrowed yet, and the PR that first does so has it remove the old one; adding a rule
+ * needs no removal.
  */
 export function rulesChange(settingsFile: string): { added: string[]; apply(): void } | undefined {
   const settings = readSettings(settingsFile);

@@ -36,7 +36,7 @@ Run `honsha verify` on the committed work and fix what it reports.
 
 Run `honsha review`: it runs rounds until one finds nothing, at most 10. A finding is a functional bug, a hole
 exploitable on a path that exists today, or a core violation in the diff; a threat that needs a case never met is
-none. After a round with findings, fix each one on this item's own change. Answer one you hold wrong (one that is
+none, and no issue either. After a round with findings, fix each one on this item's own change. Answer one you hold wrong (one that is
 none of the three, too), or one only the person can decide, in a commit message: one
 `Finding <n>: <reason>` line each, by its number in the report; a commit may hold only answers. Commit, run
 `honsha verify` and `honsha review` again: the next round judges each fix and each answer, and a finding not settled
@@ -50,7 +50,9 @@ none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-
 text that closes the body), in a file outside the worktree, and run `honsha pr --body-file <file>`; or pass it on
 standard input with `honsha pr --body-file -`. `pr` adds the review's open points: never repeat one among your own
 follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names first, and the kit's rules deny a hand
-`git push`.
+`git push`. Likewise open an issue with `honsha post <owner/repo> --title <title> --body-file <file>`, and comment on
+an issue or a PR with `honsha post <owner/repo>#<n> --body-file <file>`: the rules deny `gh issue create` and
+`comment`, `gh pr comment` and the API's posts.
 
 ## 6. CI
 
@@ -69,7 +71,7 @@ After each fix: verify, review and `honsha pr` again.
 A pull request merges only when up to date with main: the ruleset requires it. When main moves, merge it into the
 branch, never rebase or push it yourself, and go on as after a fix: `honsha pr` pushes the merge. When `honsha verify`
 finds that main and the branch together no longer fit the session context, make room again in the decision log, as its
-header says. The person never uses GitHub's **Update branch**, which would make a commit in their name on the public
+message says. The person never uses GitHub's **Update branch**, which would make a commit in their name on the public
 branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this session. What
 this session read at its start stays as it was until it compacts: `honsha verify` names a standard or the decision log
 that changed since; read it again.

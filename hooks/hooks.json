@@ -10,6 +10,16 @@
             "timeout": 30
           }
         ]
+      },
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context", "--repo"],
+            "timeout": 30
+          }
+        ]
       }
     ],
     "PreToolUse": [
