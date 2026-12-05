@@ -1,5 +1,6 @@
 // What every verify step receives and returns.
 import type { RunOptions, RunResult, Runner } from "../../lib/exec.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import type { ProjectConfig } from "../../lib/project.ts";
 
 /** Everything that reaches outside this process: programs, the shell, the network, the clock. Tests replace it. */
@@ -48,8 +49,11 @@ export function skipped(name: string, summary: string): StepResult {
   return { name, status: "skipped", summary, details: [] };
 }
 
-/** The end of a program's output: enough to see why it failed without flooding the report. */
+/**
+ * The end of a program's output: enough to see why it failed without flooding the report. Each line stays whole, as a
+ * visible line (lib/invisible.ts): a long assertion or stack line still matters, an escape or a control character not.
+ */
 export function lastLines(result: RunResult, count = 40): string[] {
   const lines = `${result.stdout}\n${result.stderr}`.replace(/\r\n/g, "\n").trimEnd().split("\n");
-  return lines.length > count ? ["...", ...lines.slice(-count)] : lines.filter((line) => line !== "");
+  return (lines.length > count ? ["...", ...lines.slice(-count)] : lines.filter((line) => line !== "")).map(visibleLine);
 }

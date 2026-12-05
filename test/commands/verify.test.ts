@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { fullSizeItem } from "../../src/commands/start.ts";
 import { run as runCommand, verify } from "../../src/commands/verify.ts";
 import { BETTERLEAKS } from "../../src/commands/verify/secrets.ts";
-import type { Io } from "../../src/commands/verify/step.ts";
+import { lastLines, type Io } from "../../src/commands/verify/step.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { buildContext } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
@@ -95,6 +95,13 @@ test("a failing project command fails verify and leaves no stamp", async (t) => 
   assert.match(s.io.output(), /FAILED +test +node .* exited 3\n +1 failing/);
   assert.match(s.io.output(), /verify failed: test\n$/);
   assert.equal(stampIsCurrent(s.repo.dir, "verify"), false);
+});
+
+test("a failing program's lines reach the report whole, without escapes, control or invisible characters", () => {
+  const long = `AssertionError: ${"x".repeat(500)}`;
+  const output = { code: 1, stdout: `\u001b[31mnot ok 1\u001b[0m - adds​\n${long}\n`, stderr: "\tat a.ts:1\u0007\r\n", timedOut: false };
+  const removed = (n: number) => `(control or invisible characters removed: ${n})`;
+  assert.deepEqual(lastLines(output), [`not ok 1 - adds ${removed(10)}`, long, ` at a.ts:1 ${removed(1)}`]);
 });
 
 test("a kit behind its main refuses before any other check", async (t) => {
