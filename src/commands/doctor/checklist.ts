@@ -3,7 +3,7 @@
 import { EXIT } from "../../lib/errors.ts";
 import { quoted } from "../../lib/quoted.ts";
 
-export type Status = "ok" | "warn" | "fail" | "note";
+type Status = "ok" | "warn" | "fail" | "note";
 
 export interface Check {
   status: Status;

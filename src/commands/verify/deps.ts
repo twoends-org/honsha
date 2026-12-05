@@ -25,12 +25,12 @@ const VERSION = /^\d+\.\d+\.\d+(?:-[0-9A-Za-z.-]+)?(?:\+[0-9A-Za-z.-]+)?$/;
 const ADVISORY = /\b(GHSA(?:-[0-9a-z]{4}){3}|CVE-\d{4}-\d{4,})\b/i;
 const RELEASE_AGE_MS = RELEASE_AGE_MINUTES * 60_000;
 
-export interface PackageVersion {
+interface PackageVersion {
   name: string;
   version: string;
 }
 
-export interface Exception extends PackageVersion {
+interface Exception extends PackageVersion {
   advisory: string;
 }
 

@@ -13,7 +13,7 @@ export const EXIT = {
   internal: 70,
 } as const;
 
-export type ExitCode = (typeof EXIT)[keyof typeof EXIT];
+type ExitCode = (typeof EXIT)[keyof typeof EXIT];
 
 export class CliError extends Error {
   readonly code: ExitCode;

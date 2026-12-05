@@ -36,7 +36,7 @@ const LINKED_DECISIONS =
   "docs/decisions.md must be a regular file in the repository: " +
   "a link could bring any file of the host into every session's context";
 
-export interface VerifyOptions {
+interface VerifyOptions {
   cwd: string;
   ci: boolean;
   /** The ref to compare with; the default branch when absent. */

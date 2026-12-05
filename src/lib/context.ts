@@ -15,7 +15,7 @@ export interface ContextParts {
 }
 
 /** The decision log's text, or why it was left unread. */
-export type DecisionLog = { text: string } | { refused: string };
+type DecisionLog = { text: string } | { refused: string };
 
 const CUT = "\n[cut: this context reached its size limit]";
 const APPROVED = {

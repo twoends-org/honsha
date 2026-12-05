@@ -5,11 +5,11 @@
 // working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
 // the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change to what CI runs or
 // checks (`.github/`, honsha.json, and in the kit its rule sets), a change to what every session is told or allowed
-// (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit every file that reaches or binds sessions), a PR above BUDGET.prFlagLines changed lines and one that grows the
-// kit's code past its quota are flagged at the top of the body. Before pushing to a public repository it scans the
-// change, the branch name, the title and the body for personal names (lib/names.ts), and refuses on a hit or without
-// a list. A PR it opens requests the person's review, and so does an update unless they approved the commit it pushes
-// (pr/publish.ts).
+// (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit every file that reaches or binds sessions), a PR
+// above BUDGET.prFlagLines changed lines and one that grows the kit's code past its quota are flagged at the top of
+// the body. Before pushing to a public repository it scans the change, the branch name, the title and the body for
+// personal names (lib/names.ts), and refuses on a hit or without a list. A PR it opens requests the person's review,
+// and so does an update unless they approved the commit it pushes (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -96,7 +96,8 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
   const status = runOk("git", ["status", "--porcelain=v1", "--untracked-files=normal"], { cwd: root });
   if (status.trim() !== "")
     throw new CliError(
-      `the working tree has uncommitted changes (a PR body file belongs outside it):\n${visibleLines(status.trimEnd())}`,
+      "the working tree has uncommitted changes (a PR body file belongs outside it):\n" +
+        visibleLines(status.trimEnd()),
     );
   for (const kind of ["verify", "review"] as const) {
     if (!stampIsCurrent(root, kind))
@@ -147,8 +148,9 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
 }
 
 /**
- * What the person must look at first: changes to what CI runs or checks, changes to what every session in the repository is told or allowed,
- * a PR too large to review well, and the kit's code grown past its quota, where `kit-check` only warns.
+ * What the person must look at first: changes to what CI runs or checks, changes to what every session in the
+ * repository is told or allowed, a PR too large to review well, and the kit's code grown past its quota, where
+ * `kit-check` only warns.
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];

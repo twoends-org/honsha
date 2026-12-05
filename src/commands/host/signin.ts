@@ -4,7 +4,7 @@ import { CliError } from "../../lib/errors.ts";
 import { failure, type Runner } from "../../lib/exec.ts";
 import { isRecord, parseJson } from "../../lib/json.ts";
 
-export interface GhAccount {
+interface GhAccount {
   login: string;
   active: boolean;
   /** Whether gh could use the account's token. */

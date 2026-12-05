@@ -46,9 +46,9 @@ export interface WorkItem {
   startedAt: string;
 }
 
-export type StampKind = "verify" | "review";
+type StampKind = "verify" | "review";
 
-export interface Stamp {
+interface Stamp {
   kind: StampKind;
   /** From git.stampKey: the base and the committed content the stamp vouches for. */
   key: string;
@@ -98,7 +98,7 @@ export function stateDir(cwd: string, options: { create?: boolean } = {}): strin
   return dir;
 }
 
-export function statePath(cwd: string, name: string): string {
+function statePath(cwd: string, name: string): string {
   if (!/^[a-z][a-z0-9.-]*$/.test(name)) throw new Error(`invalid state file name: ${name}`);
   return path.join(stateDir(cwd), name);
 }

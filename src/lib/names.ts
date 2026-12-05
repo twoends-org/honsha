@@ -18,7 +18,7 @@ import { ghOk, type GhRunner } from "./gh.ts";
 import { isRecord, readJsonFileIfExists } from "./json.ts";
 import { agentLogin } from "./person.ts";
 
-export const NAMES_FILE = "names.txt";
+const NAMES_FILE = "names.txt";
 /**
  * What `names --list` last printed, as a fingerprint, and when: in the host folder, beside names.txt. Like names.txt,
  * it is trusted host state: whoever can write there could empty the list itself, which hiding doctor's report is less

@@ -1,13 +1,13 @@
 // Readers for the project-owned config files whose settings verify checks. No YAML or JSONC library: the kit has
 // no runtime dependencies, and verify needs only what these read.
 
-export interface ListItem {
+interface ListItem {
   value: string;
   /** The comment on the item's line, without the `#`. */
   comment: string;
 }
 
-export type TopLevelValue = string | number | boolean | null | ListItem[] | undefined;
+type TopLevelValue = string | number | boolean | null | ListItem[] | undefined;
 
 // Each pattern keeps a JSON string (group 1) as it is and removes what else it matches: comments, then the commas
 // before a closing bracket.

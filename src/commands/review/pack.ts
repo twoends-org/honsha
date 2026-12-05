@@ -17,7 +17,7 @@ import type { WorkItem } from "../../lib/state.ts";
 import { contractEntries, parseDiff } from "./contracts.ts";
 import { graphBlast, type GraphRunner } from "./graph.ts";
 
-export interface Pack {
+interface Pack {
   text: string;
   /** The blast-radius entries, numbered from 1 in the pack; the points of the round before follow them. */
   entries: string[];
@@ -48,7 +48,7 @@ const INVISIBLE =
   "removed here: a person does not see them, and they can hide instructions or change how code reads. " +
   "The repository's files keep theirs, and a file named here may hold some in its real name.";
 
-export interface PackSources {
+interface PackSources {
   /** origin's owner/name, and whether anyone can read it. */
   repository: { name: string; public: boolean };
   runGraph: GraphRunner;

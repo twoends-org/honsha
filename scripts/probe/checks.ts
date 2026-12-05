@@ -3,7 +3,9 @@
 // A check passes only on the answer it expects. A failure for another reason (a bad token, a missing permission, a
 // timeout) proves nothing, so it is "unknown", never a pass.
 import { programMessage, type RunResult } from "../../src/lib/exec.ts";
+import { visibleLine } from "../../src/lib/invisible.ts";
 import { isRecord } from "../../src/lib/json.ts";
+import { quoted } from "../../src/lib/quoted.ts";
 
 /**
  * The required status check of every ruleset, the kit's included (README.md): ci.yml calls the kit's verify.yml from
@@ -11,7 +13,7 @@ import { isRecord } from "../../src/lib/json.ts";
  */
 export const REQUIRED_CHECKS = ["verify / verify"];
 
-export const CHECKS = {
+const CHECKS = {
   merge: "The agent cannot merge without the person's approval",
   dismiss: "A new push dismisses the approval",
   push: "The agent cannot push to the default branch",
@@ -22,7 +24,7 @@ export const CHECKS = {
   update: "A push that only merges the default branch keeps the approval, and the PR can merge",
 } as const;
 
-export type CheckId = keyof typeof CHECKS;
+type CheckId = keyof typeof CHECKS;
 export type Verdict = "pass" | "fail" | "unknown";
 export interface Result {
   verdict: Verdict;
@@ -44,10 +46,8 @@ export const unknown = (detail: string): Result => ({ verdict: "unknown", detail
 export const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter(isRecord) : []);
 
 /** Server text on one short line, for the checklist. */
-export function oneLine(text: string, max = 200): string {
-  const flat = text.replace(/\s+/g, " ").trim();
-  return flat.length <= max ? flat : `${flat.slice(0, max - 1)}…`;
-}
+/** Outside text as one visible line, cut (lib/quoted.ts). */
+const oneLine = (text: string): string => quoted(visibleLine(text));
 
 /** GH013 is a ruleset's refusal, GH006 a branch protection rule's. */
 export function pushOutcome(result: RunResult, branch: string): Result {

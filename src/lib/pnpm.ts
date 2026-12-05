@@ -5,7 +5,7 @@ import path from "node:path";
 import { CliError } from "./errors.ts";
 import { run, type RunOptions, type RunResult } from "./exec.ts";
 
-export interface Invocation {
+interface Invocation {
   file: string;
   /** Arguments that go before pnpm's own arguments. */
   prefix: string[];

@@ -4,7 +4,7 @@ import path from "node:path";
 import { CliError } from "./errors.ts";
 import { runOk, runSync } from "./exec.ts";
 
-export interface ChangedFile {
+interface ChangedFile {
   /** A added, M modified, D deleted, R renamed, C copied, T type changed, U unmerged, ? untracked. */
   status: "A" | "M" | "D" | "R" | "C" | "T" | "U" | "?";
   /** POSIX path relative to the repository root. */
@@ -39,13 +39,19 @@ export function headCommit(cwd: string): string {
   return git(cwd, ["rev-parse", "HEAD"]).trim();
 }
 
+/** origin's URL, or undefined when the repository has no origin. It can carry a token: it never reaches the output. */
+export function originUrl(cwd: string): string | undefined {
+  const url = gitMaybe(cwd, ["remote", "get-url", "origin"])?.trim();
+  return url === "" ? undefined : url;
+}
+
 /** The checked-out branch, or undefined on a detached HEAD. */
 export function currentBranch(cwd: string): string | undefined {
   const branch = gitMaybe(cwd, ["symbolic-ref", "--quiet", "--short", "HEAD"])?.trim();
   return branch === "" ? undefined : branch;
 }
 
-export function refExists(cwd: string, ref: string): boolean {
+function refExists(cwd: string, ref: string): boolean {
   return gitMaybe(cwd, ["rev-parse", "--verify", "--quiet", `${ref}^{commit}`]) !== undefined;
 }
 

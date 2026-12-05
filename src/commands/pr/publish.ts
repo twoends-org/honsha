@@ -9,7 +9,7 @@ import { visibleLines } from "../../lib/invisible.ts";
 import { hasFields } from "../../lib/json.ts";
 import { people } from "../../lib/person.ts";
 
-export interface Published {
+interface Published {
   url: string;
   action: "opened" | "updated";
 }
@@ -28,7 +28,7 @@ export interface PullRequest {
  * What publish does once the branch is pushed: update the branch's open PR, or open one, and request the review of
  * these accounts; of none on an update of a commit the person approved.
  */
-export interface Target {
+interface Target {
   update?: { number: number; url: string; title: string };
   reviewers: string[];
 }

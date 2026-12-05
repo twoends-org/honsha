@@ -3,7 +3,7 @@
 // is not a hole: the reviewer reads the whole diff too.
 import { matchAny } from "../../lib/glob.ts";
 
-export interface FileDiff {
+interface FileDiff {
   /** POSIX path after the change. */
   path: string;
   added: string[];

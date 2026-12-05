@@ -15,7 +15,7 @@ import { pnpmDlx } from "../../lib/pnpm.ts";
 /** Runs dependency-cruiser in `cwd` with these arguments. Injected in tests. */
 export type GraphRunner = (cwd: string, args: string[]) => Promise<RunResult>;
 
-export interface GraphBlast {
+interface GraphBlast {
   /** Blast-radius entries: each needs the reviewer's answer. */
   entries: string[];
   /** Facts the reviewer should know, without an answer of their own. */

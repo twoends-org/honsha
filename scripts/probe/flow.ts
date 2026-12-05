@@ -12,8 +12,9 @@
 // 5. The agent merges the default branch, which that merge moved, into the second PR and pushes, as a session does
 //    before `honsha pr` (design §7): does the person's approval stand, and can the PR merge (check update)?
 import { CliError } from "../../src/lib/errors.ts";
-import { programMessage, type RunResult } from "../../src/lib/exec.ts";
-import { hasFields, isRecord, parseJson } from "../../src/lib/json.ts";
+import { failure, type RunResult } from "../../src/lib/exec.ts";
+import { ghJson, ghOk, type GhRunner } from "../../src/lib/gh.ts";
+import { hasFields, isRecord } from "../../src/lib/json.ts";
 import {
   afterChecks,
   dismissOutcome,
@@ -72,7 +73,7 @@ interface Pull {
   branch: string;
 }
 
-export const ENVIRONMENT = "honsha-probe";
+const ENVIRONMENT = "honsha-probe";
 const SECRET = "HONSHA_PROBE_SECRET";
 const WORKFLOW_NAME = "honsha-probe";
 export const WORKFLOW_FILE = ".github/workflows/honsha-probe.yml";
@@ -80,7 +81,7 @@ export const CALLED_FILE = ".github/workflows/honsha-probe-verify.yml";
 
 // pull_request only: nothing runs on the default branch after the final merge. The job verify calls a workflow
 // whose job is named verify, as ci.yml calls the kit's verify.yml: it reports REQUIRED_CHECKS.
-export const WORKFLOW = `# Written by the Honsha probe (scripts/probe.ts) in a throwaway repository.
+const WORKFLOW = `# Written by the Honsha probe (scripts/probe.ts) in a throwaway repository.
 name: ${WORKFLOW_NAME}
 on: pull_request
 permissions:
@@ -98,7 +99,7 @@ jobs:
         run: test -z "$PROBE_SECRET"
 `;
 
-export const CALLED_WORKFLOW = `# Written by the Honsha probe (scripts/probe.ts) in a throwaway repository.
+const CALLED_WORKFLOW = `# Written by the Honsha probe (scripts/probe.ts) in a throwaway repository.
 on: workflow_call
 permissions:
   contents: read
@@ -128,7 +129,7 @@ export async function probe(options: Options, io: Io): Promise<{ setup: Setup; r
   io.write(`honsha-probe/${setup.branch}.txt`, "second push\n");
   const sha = await commitAndPush(io, `Honsha probe ${setup.branch}: second push`, setup.branch);
   const reviews = `repos/${setup.repo}/pulls/${pull.number}/reviews`;
-  const dismissed = async () => dismissOutcome(await ghJson(io, "agent", ["api", reviews]), setup.person);
+  const dismissed = async () => dismissOutcome(await ghJson(as(io, "agent"), ["api", reviews]), setup.person);
   // The docs do not say when a push's dismissal shows in the API.
   results.dismiss = await poll(io, options.reviewTries, dismissed, (result) => result.verdict === "pass");
   const jobs = await finishedJobs(setup, sha, options, io);
@@ -189,15 +190,15 @@ function confirmation(setup: Setup): string {
 async function prepareEnvironment(setup: Setup, secret: string, io: Io): Promise<void> {
   const environment = `repos/${setup.repo}/environments/${ENVIRONMENT}`;
   const policy = { deployment_branch_policy: { protected_branches: false, custom_branch_policies: true } };
-  await ghOk(io, "person", ["api", "--method", "PUT", environment, "--input", "-"], JSON.stringify(policy));
+  await ghOk(as(io, "person"), ["api", "--method", "PUT", environment, "--input", "-"], JSON.stringify(policy));
   const answer = await ghRecord(io, "person", ["api", `${environment}/deployment-branch-policies`]);
   const policies = records(answer["branch_policies"]);
   if (!policies.some((entry) => entry["name"] === setup.defaultBranch && entry["type"] === "branch")) {
     const branch = { name: setup.defaultBranch, type: "branch" };
-    await ghOk(io, "person", apiCall("POST", `${environment}/deployment-branch-policies`, branch));
+    await ghOk(as(io, "person"), apiCall("POST", `${environment}/deployment-branch-policies`, branch));
   }
   // On standard input: a value in the arguments would show in the process list.
-  await ghOk(io, "person", ["secret", "set", SECRET, "--env", ENVIRONMENT, "--repo", setup.repo], secret);
+  await ghOk(as(io, "person"), ["secret", "set", SECRET, "--env", ENVIRONMENT, "--repo", setup.repo], secret);
 }
 
 /** A branch of the default branch with these files, its head commit skipping CI, and its PR. */
@@ -235,12 +236,12 @@ async function directPush(setup: Setup, id: string, io: Io): Promise<Result> {
 async function statusStandsIn(setup: Setup, pull: Pull, other: Pull, io: Io): Promise<Result> {
   for (const context of REQUIRED_CHECKS) {
     const status = { state: "success", context, description: "Posted by the agent account, not by GitHub Actions" };
-    await ghOk(io, "agent", apiCall("POST", `repos/${setup.repo}/statuses/${pull.sha}`, status));
+    await ghOk(as(io, "agent"), apiCall("POST", `repos/${setup.repo}/statuses/${pull.sha}`, status));
   }
   // The second PR too, before the mobile merge moves the default branch under it (check update).
   for (const each of [pull, other]) {
     const approval = { event: "APPROVE", commit_id: each.sha };
-    await ghOk(io, "person", apiCall("POST", `repos/${setup.repo}/pulls/${each.number}/reviews`, approval));
+    await ghOk(as(io, "person"), apiCall("POST", `repos/${setup.repo}/pulls/${each.number}/reviews`, approval));
   }
   return mergeOutcome(
     await agentMerge(setup, pull.number, pull.sha, io),
@@ -257,7 +258,7 @@ async function finishedJobs(setup: Setup, sha: string, options: Options, io: Io)
   };
   const run = await poll(io, options.runTries, read, (answer) => answer?.["status"] === "completed");
   if (run?.["status"] !== "completed") return undefined;
-  return parseJobs(await ghJson(io, "agent", ["api", `${runs}/${String(run["id"])}/jobs`]));
+  return parseJobs(await ghJson(as(io, "agent"), ["api", `${runs}/${String(run["id"])}/jobs`]));
 }
 
 /** Calls `read` until `done` holds of its answer, at most `tries` times, a wait apart; the last answer. */
@@ -273,9 +274,17 @@ async function poll<T>(io: Io, tries: number, read: () => Promise<T>, done: (ans
 // Requested here and not when the PR opens: GitHub drops a request once its reviewer submits a review, as the person
 // did in check status, and the dismissal does not renew it. The agent requests as `honsha pr` does on an update.
 async function requestReview(setup: Setup, pull: Pull, io: Io): Promise<Result> {
-  await ghOk(io, "agent", ["pr", "edit", String(pull.number), "--repo", setup.repo, "--add-reviewer", setup.person]);
+  await ghOk(as(io, "agent"), [
+    "pr",
+    "edit",
+    String(pull.number),
+    "--repo",
+    setup.repo,
+    "--add-reviewer",
+    setup.person,
+  ]);
   const endpoint = `repos/${setup.repo}/pulls/${pull.number}/requested_reviewers`;
-  return requestOutcome(await ghJson(io, "agent", ["api", endpoint]), setup.person);
+  return requestOutcome(await ghJson(as(io, "agent"), ["api", endpoint]), setup.person);
 }
 
 async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
@@ -286,7 +295,7 @@ async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   const confirmed = await io.ask("Did you approve and merge it from GitHub Mobile?");
   return mobileOutcome(
     confirmed,
-    await ghJson(io, "person", ["api", `repos/${setup.repo}/pulls/${pull.number}`]),
+    await ghJson(as(io, "person"), ["api", `repos/${setup.repo}/pulls/${pull.number}`]),
     setup.person,
   );
 }
@@ -304,7 +313,7 @@ async function update(setup: Setup, pull: Pull, options: Options, io: Io): Promi
     // GitHub computes the mergeable state in the background, "unknown" until then.
     const read = async () => (await ghRecord(io, "person", ["api", endpoint]))["mergeable_state"];
     const state = await poll(io, options.reviewTries, read, (answer) => answer !== "unknown");
-    return updateOutcome(await ghJson(io, "agent", ["api", `${endpoint}/reviews`]), state, setup.person);
+    return updateOutcome(await ghJson(as(io, "agent"), ["api", `${endpoint}/reviews`]), state, setup.person);
   });
 }
 
@@ -350,29 +359,18 @@ async function login(io: Io, who: Who): Promise<string> {
 
 async function gitOk(io: Io, args: readonly string[]): Promise<string> {
   const result = await io.git(args);
-  if (result.code !== 0)
-    throw new CliError(`git ${args[0] ?? ""} failed (exit ${result.code}): ${result.stderr.trim()}`);
+  if (result.code !== 0) throw failure(`git ${args[0] ?? ""}`, result);
   return result.stdout;
 }
 
-async function ghOk(io: Io, who: Who, args: readonly string[], input?: string): Promise<string> {
-  const result = await io.gh(who, args, input);
-  if (result.code !== 0) {
-    throw new CliError(
-      `gh ${args.slice(0, 4).join(" ")} as ${who === "agent" ? "the agent" : "you"} failed: ${programMessage(result)}`,
-    );
-  }
-  return result.stdout;
-}
-
-async function ghJson(io: Io, who: Who, args: readonly string[]): Promise<unknown> {
-  const value = parseJson(await ghOk(io, who, args));
-  if (value === undefined) throw new CliError(`gh ${args.slice(0, 2).join(" ")}: not JSON`);
-  return value;
-}
+/** gh as the agent or as the person, in the shape of lib/gh.ts's helpers. */
+const as =
+  (io: Io, who: Who): GhRunner =>
+  (args, input) =>
+    io.gh(who, args, input);
 
 async function ghRecord(io: Io, who: Who, args: readonly string[]): Promise<Record<string, unknown>> {
-  const value = await ghJson(io, who, args);
+  const value = await ghJson(as(io, who), args);
   if (!isRecord(value)) throw new CliError(`gh ${args.slice(0, 2).join(" ")}: unexpected answer`);
   return value;
 }
