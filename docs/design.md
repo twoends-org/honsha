@@ -135,7 +135,8 @@ update), the older copy runs the command itself, so a hook still checks the call
 `bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context`, `rules` and `monitor`); the skills and
 agents the session itself loads (the reviewers that `review` starts are the installed kit's); and what the session
 already read: the context printed at its start, until compaction runs `context` again, and the checklists `rules`
-already showed. The older copy passes its folder with the command, so `verify` names the standards that changed since. A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
+already showed. The older copy passes its folder with the command, so `verify` names the standards that changed since.
+A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
 
 ## 5. The home (private repository)
 
