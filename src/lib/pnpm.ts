@@ -59,3 +59,17 @@ export function dlxArgs(args: readonly string[]): string[] {
 export function pnpmDlx(args: readonly string[], options: RunOptions = {}): Promise<RunResult> {
   return pnpm(dlxArgs(args), options);
 }
+
+/**
+ * Files in batches of at most 6,000 chars, for a tool that `pnpm dlx` runs on them: on Windows pnpm starts the tool's
+ * .cmd shim through cmd.exe, whose command line holds 8,191 chars with the rest of the arguments.
+ */
+export function batches(files: readonly string[]): string[][] {
+  const all: string[][] = [];
+  for (const file of files) {
+    const last = all.at(-1);
+    if (last !== undefined && [...last, file].join(" ").length <= 6_000) last.push(file);
+    else all.push([file]);
+  }
+  return all;
+}
