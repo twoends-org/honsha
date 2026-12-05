@@ -1,12 +1,14 @@
-// Which areas and stacks a file belongs to (design §8 "Mapping").
+// Which areas and stacks a file belongs to, and which host file a platform gets (design §8 "Mapping").
 //
 // standards/areas.json holds the defaults:
 // {
 //   "areas":  { "<area>":  { "sensitive": true, "paths": ["<pattern>", ...] } },
-//   "stacks": { "<stack>": { "paths": ["<pattern>", ...] } }
+//   "stacks": { "<stack>": { "paths": ["<pattern>", ...] } },
+//   "hosts":  { "<platform>": "<host>" }   as Node names the platform: win32, linux, darwin
 // }
 // A project adds its own area paths and sensitive paths in honsha.json. Patterns follow src/lib/glob.ts.
-// An area marked sensitive calls for the security reviewer (design §9).
+// An area marked sensitive calls for the security reviewer (design §9). The kit ships a standards file for each
+// area, stack and host of its map.
 import { CliError } from "./errors.ts";
 import { matchAny } from "./glob.ts";
 import { hasFields, isRecord, isStringArray, readJsonFile } from "./json.ts";
@@ -21,6 +23,7 @@ export interface AreaDefinition {
 export interface AreaMap {
   areas: Record<string, AreaDefinition>;
   stacks: Record<string, { paths: string[] }>;
+  hosts: Record<string, string>;
 }
 
 export const AREA_MAP_FILE = kitPath("standards", "areas.json");
@@ -33,8 +36,8 @@ export function loadAreaMap(file: string = AREA_MAP_FILE): AreaMap {
 
 export function parseAreaMap(value: unknown, source: string): AreaMap {
   const problems: string[] = [];
-  if (!isRecord(value) || !isRecord(value["areas"]) || !isRecord(value["stacks"])) {
-    throw new CliError(`${source}: must be an object with "areas" and "stacks" objects`);
+  if (!isRecord(value) || !isRecord(value["areas"]) || !isRecord(value["stacks"]) || !isRecord(value["hosts"])) {
+    throw new CliError(`${source}: must be an object with "areas", "stacks" and "hosts" objects`);
   }
   const areas: Record<string, AreaDefinition> = {};
   for (const [name, definition] of Object.entries(value["areas"])) {
@@ -53,8 +56,13 @@ export function parseAreaMap(value: unknown, source: string): AreaMap {
     if (isRecord(definition)) stacks[name] = { paths: checkPaths(definition["paths"], `stack "${name}"`, problems) };
     else problems.push(`stack "${name}" must be an object`);
   }
+  const hosts: Record<string, string> = {};
+  for (const [platform, name] of Object.entries(value["hosts"])) {
+    if (NAME.test(platform) && typeof name === "string" && NAME.test(name)) hosts[platform] = name;
+    else problems.push(`invalid host "${platform}"`);
+  }
   if (problems.length > 0) throw new CliError(`${source}:\n  - ${problems.join("\n  - ")}`);
-  return { areas, stacks };
+  return { areas, stacks, hosts };
 }
 
 /**

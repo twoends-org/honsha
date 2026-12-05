@@ -104,7 +104,7 @@ LICENSE                  MIT, copyright TWO ENDS
 | Command | Does | From |
 | --- | --- | --- |
 | `context` | Prints the session context: core, the repository's decisions, the open work item. On a compacted session it also re-arms `rules` | O1 |
-| `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes. A call reads only the checklists its session has not received yet. When it cannot read or record what it needs to decide (its input, the project's `honsha.json`, the kit's area map or a checklist the kit has, its markers), an internal error exits 70 and hooks.json blocks the call, with what failed and how to fix it as the reason | O1 |
+| `rules` | Reads the hook's input. The first time a session edits a file of an area or stack, it stops that edit once and returns the checklist as the reason; the first shell command gets the host's traps the same way. The retry passes. A call reads only the checklists its session has not received yet. When it cannot read or record what it needs to decide (its input, the project's `honsha.json`, the kit's area map or a file the kit has for an area, stack or host, its markers; §8 Mapping), an internal error exits 70 and hooks.json blocks the call, with what failed and how to fix it as the reason | O1 |
 | `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update | O1 |
@@ -249,8 +249,9 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
 - **First areas.** The kit starts with the areas it touches itself: secrets, dependencies, ci-deploy and input. Auth, web, data and
   personal-data are written when the first project that needs them joins (principle 6).
 - **Mapping.** Path patterns in `areas.json`, plus the project's own paths in `honsha.json`. A file can belong to several areas.
-  Each area and stack in `areas.json` has its file, so `rules` refuses an edit while one cannot be read; a project's own area may have
-  none yet.
+  `areas.json` also names the host file of each platform the kit has one for. Each area, stack and host it names has its file, so
+  `rules` refuses a call while one cannot be read; a project's own area may have none yet. While `honsha.json` cannot be read, `rules`
+  refuses every edit in its project but the one of `honsha.json`, which gets the rules of the kit's map alone.
 - **Two deliveries.** The rules arrive before writing (the hook) and again at review (the pack built from the diff). Edits made through a
   shell bypass the first delivery, never the second.
 - **Source.** The areas are written by extracting from the second iteration's security material and canon. Nothing is copied: each item

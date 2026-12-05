@@ -11,7 +11,7 @@ import type { RunResult } from "../../src/lib/exec.ts";
 import { isRecord } from "../../src/lib/json.ts";
 import { standardPath } from "../../src/lib/standards.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
-import { HOST, makeKit, PROJECT, STANDARDS, type Kit } from "./delivery/kit.ts";
+import { AREA_MAP, HOST, makeKit, PROJECT, STANDARDS, type Kit } from "./delivery/kit.ts";
 
 test("a marker is claimed once per session and per subagent, and clearing a session frees it", (t) => {
   const root = makeTempDir(t);
@@ -33,9 +33,10 @@ test("an id that is not a plain name is refused, so it cannot point outside the 
   assert.throws(() => sessionDir(root, "s1", "a/b"), /unexpected id/);
 });
 
-test("the kit has a checklist for every area and stack of its map: `rules` refuses an edit while one cannot be read", () => {
+test("the kit has a file for every area, stack and host of its map: `rules` refuses a call while one cannot be read", () => {
   const map = loadAreaMap();
-  for (const [kind, names] of [["area", Object.keys(map.areas)], ["stack", Object.keys(map.stacks)]] as const) {
+  const named = [["area", Object.keys(map.areas)], ["stack", Object.keys(map.stacks)], ["host", Object.values(map.hosts)]] as const;
+  for (const [kind, names] of named) {
     for (const name of names) assert.ok(existsSync(standardPath(kind, name)), `standards/${kind}s/${name}.md`);
   }
 });
@@ -154,8 +155,9 @@ test("cli: calls pass without rules when no standards apply", (t) => {
   assert.equal(edit(kit, repo, path.join(makeRepo(t).dir, "a.ts")), undefined, "a repository that is not a project");
   assert.equal(shell(kit, makeTempDir(t)), undefined, "a shell in no repository");
   assert.equal(shell(kit, makeRepo(t).dir), undefined, "a shell in a repository that is not a project");
-  const noHost = makeKit(t, Object.fromEntries(Object.entries(STANDARDS).filter(([file]) => !file.startsWith("hosts/"))));
-  assert.equal(shell(noHost, repo.dir), undefined, "no host file for this platform");
+  const noHost = makeKit(t);
+  writeFileSync(path.join(noHost.root, "standards", "areas.json"), JSON.stringify({ ...AREA_MAP, hosts: {} }));
+  assert.equal(shell(noHost, repo.dir), undefined, "no host for this platform in the kit's map");
 });
 
 test("cli: the file's own project decides, whatever the session's folder", (t) => {
@@ -210,12 +212,16 @@ test("cli: a call whose rules the session already received reads none of them, s
   rmSync(path.join(kit.root, "standards", "hosts", `${HOST}.md`));
   assert.deepEqual([edit(kit, repo, "src/b.ts"), shell(kit, repo.dir)], [undefined, undefined]);
   assert.match(refusal(kit.hook("rules", editInput(repo, "src/b.ts", { session: "s2" }), repo.dir)), /typescript\.md/, "another session");
+  const command = { session_id: "s2", cwd: repo.dir, tool_name: "Bash", tool_input: { command: "ls" } };
+  assert.match(refusal(kit.hook("rules", command, repo.dir)), new RegExp(`ENOENT.*${HOST}\\.md`), "the host file the map names");
 });
 
 test("cli: a call is refused, with the reason, when the hook cannot read or record what it needs to decide", (t) => {
   const kit = makeKit(t);
   const broken = makeRepo(t, { "honsha.json": '{ "stacks": [] }' });
-  assert.match(refusal(kit.hook("rules", editInput(broken, "a.ts"), broken.dir)), /honsha\.json/, "the project's settings");
+  const unreadable = refusal(kit.hook("rules", editInput(broken, "a.ts"), broken.dir));
+  assert.match(unreadable, /: repair honsha\.json first \(its own edit passes\): \S*honsha\.json: - "stacks" must be/, "the project's settings");
+  assert.equal(edit(kit, broken, "honsha.json"), undefined, "the edit that repairs them is checked with the kit's map alone");
 
   const repo = makeRepo(t, { "honsha.json": PROJECT });
   for (const input of [{ tool_name: "Edit", tool_input: { file_path: path.join(repo.dir, "a.ts") } }, { tool_name: "Bash", tool_input: { command: "ls" } }]) {
