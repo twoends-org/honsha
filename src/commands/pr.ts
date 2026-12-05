@@ -3,9 +3,9 @@
 //
 // It refuses unless `verify` and `review` both stamped the committed content as it is now, which needs a clean
 // working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
-// the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change under `.github/`, a
-// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit
-// every file that reaches or binds sessions), a PR above BUDGET.prFlagLines changed lines and one that grows the
+// the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change to what CI runs or
+// checks (`.github/`, honsha.json, and in the kit its rule sets), a change to what every session is told or allowed
+// (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit every file that reaches or binds sessions), a PR above BUDGET.prFlagLines changed lines and one that grows the
 // kit's code past its quota are flagged at the top of the body. Before pushing to a public repository it scans the
 // change, the branch name, the title and the body for personal names (lib/names.ts), and refuses on a hit or without
 // a list. A PR it opens requests the person's review, and so does an update unless they approved the commit it pushes
@@ -46,6 +46,10 @@ import { parseDiff } from "./review/contracts.ts";
 
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
+/** What sets what CI runs: its workflows and the verify commands of honsha.json. */
+const CI = ["/.github/**", "/honsha.json"];
+/** In the kit, also the rule sets that `verify` applies to every project, on the host and in CI. */
+const KIT_CI = [...CI, "/rulesets/**"];
 /** The decision log that `context` gives every session, the instruction files agents load, Claude Code's settings. */
 const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
 /**
@@ -142,21 +146,22 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
 }
 
 /**
- * What the person must look at first: CI changes, changes to what every session in the repository is told or allowed,
+ * What the person must look at first: changes to what CI runs or checks, changes to what every session in the repository is told or allowed,
  * a PR too large to review well, and the kit's code grown past its quota, where `kit-check` only warns.
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];
   const touched = [...new Set(changedFiles(root, base).flatMap((file) => [file.path, file.oldPath ?? file.path]))];
   const listed = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
-  const ci = touched.filter((file) => file.startsWith(".github/"));
-  if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${listed(ci)}.`);
-  const told = touched.filter((file) => matchAny(file, isKit(root) ? KIT_INSTRUCTIONS : SESSION_INSTRUCTIONS));
+  const kit = isKit(root);
+  const ci = touched.filter((file) => matchAny(file, kit ? KIT_CI : CI));
+  if (ci.length > 0) flags.push(`Changes to what CI runs or checks: ${listed(ci)}.`);
+  const told = touched.filter((file) => matchAny(file, kit ? KIT_INSTRUCTIONS : SESSION_INSTRUCTIONS));
   if (told.length > 0)
     flags.push(`Changes to what every session in this repository is told or allowed: ${listed(told)}.`);
   const lines = changedLineCount(root, base);
   if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
-  const [size] = isKit(root) ? checkCode(root, kitFiles(root)) : [];
+  const [size] = kit ? checkCode(root, kitFiles(root)) : [];
   if (size?.status !== "warn") return flags;
   const grown = parseDiff(diffText(root, base))
     .filter((file) => isKitCode(file.path))
