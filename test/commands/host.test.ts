@@ -57,29 +57,47 @@ test("the deny rules cover merging, the app's auto-merge, pushing, --no-verify, 
 });
 
 /**
- * Whether a Bash rule matches a command as Claude Code's docs say (permissions, "Wildcard patterns"): `*` is any text,
- * and a trailing ` *` that is the rule's only `*` also matches the bare command.
+ * Whether a shell tool's rule matches a command as Claude Code's docs say (permissions, "Wildcard patterns" and
+ * "PowerShell"): `*` is any text, a trailing ` *` that is the rule's only `*` also matches the bare command, and a
+ * PowerShell rule ignores case.
  */
-function matches(rule: string, command: string): boolean {
-  const pattern = /^Bash\((.*)\)$/.exec(rule)?.[1];
+function matches(rule: string, tool: "Bash" | "PowerShell", command: string): boolean {
+  const pattern = new RegExp(`^${tool}\\((.*)\\)$`).exec(rule)?.[1];
   if (pattern === undefined) return false;
   const regex = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
   const bare = pattern.endsWith(" *") && pattern.indexOf("*") === pattern.length - 1;
-  return new RegExp(`^${regex}$`).test(command) || (bare && command === pattern.slice(0, -2));
+  const flags = tool === "PowerShell" ? "i" : "";
+  return new RegExp(`^${regex}$`, flags).test(command) || (bare && new RegExp(`^${regex.slice(0, -3)}$`, flags).test(command));
 }
 
-test("a session's own push is denied, forced or not, while the command that has `honsha pr` push is not", () => {
+const SHELLS = ["Bash", "PowerShell"] as const;
+
+test("a session's own push is denied, forced or not, in either shell, while the command that has `honsha pr` push is not", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
   const pushes = ["git push", "git push origin item/1-x", "git push --force", "git push -f origin x", "git push origin +x", "git -C C:/work/x push", "git -C ../x push -u origin x"];
-  for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, command)), command);
   // `pr` pushes through git with no shell: Claude Code sees only the command that runs `pr` (docs: permissions).
   const allowed = ["honsha pr --body-file -", "honsha pr --body-file C:/notes/body.md", "git status", "git log origin/main..HEAD", "git -C C:/work/x status"];
-  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, command)), command);
+  for (const tool of SHELLS) {
+    for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, tool, command)), `${tool}: ${command}`);
+    for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, tool, command)), `${tool}: ${command}`);
+  }
+  assert.ok(rules.some((rule) => matches(rule, "PowerShell", "GIT PUSH origin x")), "PowerShell ignores case");
+  // The over-match stated beside the rule: run such a command from its folder.
+  assert.ok(rules.some((rule) => matches(rule, "Bash", 'git -C C:/work/x commit -m "fix push y"')));
+  assert.ok(!rules.some((rule) => matches(rule, "Bash", 'git commit -m "fix push y"')));
+});
+
+test("every denied command is denied in PowerShell too: a merge, the token, the Telegram bot's file", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  for (const rule of rules.filter((rule) => rule.startsWith("Bash("))) assert.ok(rules.includes(`PowerShell(${rule.slice(5)}`), rule);
+  const refused = ["gh pr merge 5 --squash", "gh api repos/o/r/pulls/5/merge -X PUT", "gh auth token", "Get-Content $HOME/.claude/channels/telegram/.env", "type C:\\Users\\u\\.claude\\channels\\telegram\\.env"];
+  for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "PowerShell", command)), command);
+  assert.ok(!rules.some((rule) => matches(rule, "PowerShell", "gh pr view 5")));
 });
 
 test("a token file outside the home folder gets an absolute rule", () => {
   const outside = path.resolve("/srv/claude");
-  const rule = denyRules(outside, path.resolve("/home/u")).at(-1) ?? "";
+  const rule = denyRules(outside, path.resolve("/home/u")).find((rule) => rule.startsWith("Read(")) ?? "";
   assert.match(rule, /^Read\(\/\/([a-z]\/)?srv\/claude\/channels\/telegram\/\.env\)$/);
 });
 
