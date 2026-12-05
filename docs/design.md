@@ -300,6 +300,8 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   the work takes are known. Each round reviews the whole change.
   - After a round with findings, the session fixes each on the item's own change. It answers one it holds wrong, or one that needs the
     person's decision, with the reason in a commit message: no file or option of `review` carries answers.
+  - A round that found something does not run again on the same commit, unless the item's issue changed since (`start`, run
+    again, reads it): the person may have narrowed the item. The new round counts.
   - The next round's pack lists the round before's points, numbered as its report numbered them, and the messages of the commits since.
     The reviewers say for each whether the change settles it: fixed, or the answer holds. One not settled comes back; one that needs the
     person, as the answer says, becomes a decision. A decision comes back until a round finds it settled.

@@ -4,7 +4,8 @@
 // Every round reviews the whole change, and passes when it finds nothing but points for the person (kind `decision`).
 // Otherwise the session fixes each finding, or answers one it holds wrong, or one that needs the person's decision, in
 // a commit message, and runs the next round. From the second round on, the pack lists the points of the round before,
-// with the commits since, and the reviewers judge each: a point not settled stays where it was. After
+// with the commits since, and the reviewers judge each: a point not settled stays where it was. A round that blocked
+// the content is not run again on the same commit unless the item's issue changed. After
 // BUDGET.reviewRounds rounds the stamp is ok, and what is left goes to the person in the PR; later commits are carried
 // over unreviewed.
 import { BUDGET } from "../lib/budgets.ts";
@@ -13,6 +14,7 @@ import { CliError, EXIT } from "../lib/errors.ts";
 import { isPublicRepo, originRepo, runGh, type GhRunner } from "../lib/gh.ts";
 import { headCommit, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
 import {
+  issueDigest,
   readStamp,
   readWorkItem,
   reviewDetail,
@@ -67,7 +69,8 @@ export async function review(cwd: string, io: ReviewIO): Promise<number> {
     return EXIT.ok;
   }
   // A commit that only answers findings keeps the content as it was, so the commit decides: a new round judges it.
-  if (last && !last.ok && last.detail.head === headCommit(root))
+  // So does the issue, which `start` reads again: the person may have narrowed the item since the round.
+  if (last && !last.ok && last.detail.head === headCommit(root) && last.detail.issue === issueDigest(item))
     throw new CliError(`round ${last.detail.rounds} reviewed this commit: ${NEXT}\n${points(last.detail).join("\n")}`);
   if (!stampIsCurrent(root, "verify")) throw new CliError("no passing `honsha verify` for this content: run it first");
   if (last && last.detail.rounds >= BUDGET.reviewRounds) return carryOver(root, key, last.detail, io);
@@ -108,6 +111,7 @@ async function runRound(root: string, item: WorkItem, { key, base, last }: Round
     item: `${item.repo}#${item.number}`,
     rounds,
     head: headCommit(root),
+    issue: issueDigest(item),
     areas: pack.areas,
     stacks: pack.stacks,
     security,

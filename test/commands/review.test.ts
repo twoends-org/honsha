@@ -9,7 +9,7 @@ import { BUDGET } from "../../src/lib/budgets.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { stampKey } from "../../src/lib/git.ts";
 import { isRecord } from "../../src/lib/json.ts";
-import { readStamp, reviewDetail, writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
+import { issueDigest, readStamp, reviewDetail, writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 
 const ITEM: WorkItem = {
@@ -145,6 +145,7 @@ test("a passing round stamps the content, counts the round and is not repeated",
     security: false,
     findings: [],
     decisions: [],
+    issue: issueDigest(ITEM),
   });
   assert.match(output.join(""), new RegExp(`round 1 of ${BUDGET.reviewRounds}, reviewer, 2 entries[\\s\\S]*holds: read the caller[\\s\\S]*pass: stamped\\.\n$`));
 
@@ -169,6 +170,23 @@ test("any finding fails a round; the next round judges each, and a clean round a
   assert.match(pack, /## Diff\n\n```diff\n[^`]*\+export const a = 3;/, "every round reviews the whole change");
   assert.match(round2.output.join(""), /round 2 of 100, reviewer, 4 entries[\s\S]*reviewer on 3\. Finding 1: reviewer: \[bug\][^\n]*\n {4}holds[\s\S]*pass: stamped\.\n$/);
   assert.deepEqual([detail(repo).rounds, detail(repo).findings, detail(repo).decisions], [2, [], []]);
+});
+
+test("content a round blocked gets a new round once the item's issue changed, and a commit after a clean round gets one", async (t) => {
+  const repo = setup(t);
+  assert.equal(await review(repo.dir, io(reports("bug")).deps), EXIT.failed);
+  await assert.rejects(review(repo.dir, io(pass).deps), /round 1 reviewed this commit/);
+  // The person narrowed the item, and `start`, run again, read the issue again.
+  writeWorkItem(repo.dir, { ...ITEM, intent: "Callers can ask load to refuse unknown keys, in tests only." });
+  const narrowed = io(pass);
+  assert.equal(await review(repo.dir, narrowed.deps), EXIT.ok);
+  assert.match(narrowed.calls[0]?.input ?? "", /in tests only\./);
+  assert.deepEqual([detail(repo).rounds, detail(repo).findings], [2, []], "the new round counts");
+  // A commit after the clean round is reviewed too.
+  change(repo, { "src/a.ts": "export const a = 5;\n" });
+  const later = io(pass);
+  assert.equal(await review(repo.dir, later.deps), EXIT.ok);
+  assert.deepEqual([later.calls.length, detail(repo).rounds], [1, 3]);
 });
 
 test("an answer in a commit message reaches the next round: upheld, its finding leaves; not, it stays with the new ones", async (t) => {
