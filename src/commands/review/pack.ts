@@ -125,8 +125,13 @@ export async function buildPack(
         ? [
             section(
               `The points of round ${earlier.round}`,
-              `${EARLIER}\n${fenced(points.map((point, i) => `${entries.length + i + 1}. ${point}`).join("\n"))}\n\n` +
-                `The author's commits since round ${earlier.round}:\n${fenced(visible(commitMessages(root, earlier.head)))}`,
+              [
+                EARLIER,
+                fenced(points.map((point, i) => `${entries.length + i + 1}. ${point}`).join("\n")),
+                "",
+                `The author's commits since round ${earlier.round}:`,
+                fenced(visible(commitMessages(root, earlier.head))),
+              ].join("\n"),
             ),
           ]
         : []),

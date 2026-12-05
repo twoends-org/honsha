@@ -68,7 +68,7 @@ function change(repo: TestRepo, files: Record<string, string>, message?: string)
 }
 
 /** A commit that only answers findings: the content stays as it was, so verify's stamp still covers it. */
-function answer(repo: TestRepo, message: string): void {
+function answerOnly(repo: TestRepo, message: string): void {
   repo.git("commit", "--quiet", "--allow-empty", "--message", message);
 }
 
@@ -173,14 +173,14 @@ test("an answer in a commit message reaches the next round: upheld, its finding 
   const repo = setup(t);
   assert.equal(await review(repo.dir, io(reports("bug", "other")).deps), EXIT.failed);
 
-  answer(repo, "Answer round 1\n\nFinding 1: not applied: the issue asks for it.\nFinding 2: not applied: out of scope.");
+  answerOnly(repo, "Answer round 1\n\nFinding 1: not applied: the issue asks for it.\nFinding 2: not applied: out of scope.");
   const round2 = io((_agent, entries) => ({ findings: [finding("hole")], entries: holdBut(entries, [entries]) }));
   assert.equal(await review(repo.dir, round2.deps), EXIT.failed, "a commit that only answers runs a new round");
   assert.match(round2.calls[0]?.input ?? "", /```\ncommit [0-9a-f]+\nAnswer round 1\n\nFinding 1: not applied: the issue asks for it\.\nFinding 2: not applied: out of scope\.\n/);
   assert.deepEqual(detail(repo).findings, [OTHER, "reviewer: [hole] src/a.ts:1 hole summary. Recommendation: hole fix."], "the upheld answer's finding leaves");
   assert.match(round2.output.join(""), /reviewer on 4\. Finding 2: [^\n]*\n {4}DOES NOT HOLD: still reads a/);
 
-  answer(repo, "Finding 1: fixed.");
+  answerOnly(repo, "Finding 1: fixed.");
   const round3 = io(pass);
   assert.equal(await review(repo.dir, round3.deps), EXIT.ok);
   assert.match(round3.calls[0]?.input ?? "", /\n3\. Finding 1: reviewer: \[other\][^\n]*\n4\. Finding 2: reviewer: \[hole\]/, "numbered as the round's report numbers them");
@@ -200,7 +200,7 @@ test("a point for the person does not hold the rounds: it goes to the PR until a
   assert.match(round2.output.join(""), /Findings:\n {2}1\. [^\n]*\nFor the person:\n {2}2\. reviewer: \[decision\]/);
 
   // The session answers that the finding needs the person: the round upholds it and reports it as theirs.
-  answer(repo, "Finding 1: needs the person's decision: the flag's name.\nFinding 2: the person chose the name.");
+  answerOnly(repo, "Finding 1: needs the person's decision: the flag's name.\nFinding 2: the person chose the name.");
   const round3 = io((_agent, entries) => ({ findings: [{ ...finding("decision"), summary: "Name the flag." }], entries: holdAll(entries) }));
   assert.equal(await review(repo.dir, round3.deps), EXIT.ok);
   assert.deepEqual([detail(repo).findings, detail(repo).decisions], [[], ["reviewer: [decision] src/a.ts:1 Name the flag. Recommendation: decision fix."]]);
@@ -346,7 +346,7 @@ test("invisible characters in the round before's points and the author's commits
   const repo = setup(t);
   const hidden = { ...finding("other"), summary: "Hidden\u{E0041} summary." };
   assert.equal(await review(repo.dir, io((_agent, entries) => ({ findings: [hidden], entries: holdAll(entries) })).deps), EXIT.failed);
-  answer(repo, "Finding 1: the flag\u{200B} is named by the issue.");
+  answerOnly(repo, "Finding 1: the flag\u{200B} is named by the issue.");
   const next = io(pass);
   assert.equal(await review(repo.dir, next.deps), EXIT.ok);
 

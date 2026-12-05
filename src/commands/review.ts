@@ -133,10 +133,10 @@ function decide(
   const findings: string[] = [];
   const decisions: string[] = [];
   for (const [who, verdict] of verdicts) {
-    for (const { kind, file, line, summary, recommendation } of verdict.findings) {
-      const where = file === "" ? "" : ` ${file}${line > 0 ? `:${line}` : ""}`;
-      const point = `${who}: [${kind}]${where} ${summary} Recommendation: ${recommendation}`;
-      (kind === "decision" ? decisions : findings).push(point);
+    for (const found of verdict.findings) {
+      const where = found.file === "" ? "" : ` ${found.file}${found.line > 0 ? `:${found.line}` : ""}`;
+      const point = `${who}: [${found.kind}]${where} ${found.summary} Recommendation: ${found.recommendation}`;
+      (found.kind === "decision" ? decisions : findings).push(point);
     }
     // An entry that no longer holds comes with a finding that explains it; alone, it is a finding by itself.
     const explained = verdict.findings.some(({ kind }) => kind !== "decision");
@@ -144,11 +144,11 @@ function decide(
       if (answer.entry > blast) open.add(answer.entry - blast - 1);
       else if (!explained)
         findings.push(
-          `${who}: blast radius ${answer.entry} (${entries[answer.entry - 1]}) no longer holds: ${answer.why}`,
+          `${who}: blast radius ${answer.entry} (${entries[answer.entry - 1] ?? "?"}) no longer holds: ${answer.why}`,
         );
     }
   }
-  const stay = (points: string[], from: number): string[] => points.filter((_, i) => open.has(from + i));
+  const stay = (kept: string[], from: number): string[] => kept.filter((_, i) => open.has(from + i));
   return {
     findings: [...new Set([...stay(before.findings, 0), ...findings])],
     decisions: [...new Set([...stay(before.decisions, before.findings.length), ...decisions])],
@@ -161,8 +161,8 @@ function decide(
  */
 function carryOver(root: string, key: string, last: ReviewDetail, io: ReviewIO): number {
   writeStamp(root, { kind: "review", key, at: new Date().toISOString(), ok: true, detail: last });
-  const head = `honsha review: the commits after ${last.head.slice(0, 12)} are not reviewed: round ${last.rounds} was the last.`;
-  io.write([head, ...points(last), ""].join("\n"));
+  const head = `the commits after ${last.head.slice(0, 12)} are not reviewed: round ${last.rounds} was the last.`;
+  io.write([`honsha review: ${head}`, ...points(last), ""].join("\n"));
   return EXIT.ok;
 }
 

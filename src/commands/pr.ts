@@ -169,9 +169,8 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
 function unreviewed(root: string, review: ReviewDetail): string[] {
   const head = headCommit(root);
   if (head === review.head) return [];
-  return [
-    `The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: round ${review.rounds} was the last.`,
-  ];
+  const range = `${review.head.slice(0, 12)}..${head.slice(0, 12)}`;
+  return [`The commits ${range} were not reviewed: round ${review.rounds} was the last.`];
 }
 
 function listOrNone(items: string[]): string {

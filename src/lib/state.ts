@@ -144,7 +144,7 @@ export function verifyDetail(value: unknown): VerifyDetail | undefined {
 /** A review stamp's detail, or undefined when it has another shape. */
 export function reviewDetail(value: unknown): ReviewDetail | undefined {
   if (!hasFields(value, { item: "string", rounds: "number", head: "string", security: "boolean" })) return undefined;
-  // `head` becomes a git argument for the next round's pack: only a full commit hash, SHA-1 or SHA-256, never an option.
+  // `head` becomes a git argument for the next round's pack: only a full commit hash, SHA-1 or SHA-256, no option.
   if (!hasLists(value, LISTS) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value.head)) return undefined;
   const { item, rounds, head, areas, stacks, security, findings, decisions } = value;
   return { item, rounds, head, areas, stacks, security, findings, decisions };
