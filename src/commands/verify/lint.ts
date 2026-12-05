@@ -2,12 +2,14 @@
 // tool runs through a pinned `pnpm dlx` that also holds its transitive dependencies to the kit's release age and
 // trust policy (lib/pnpm.ts).
 //
-// It runs from an empty folder, on absolute paths: a linter looks for helper binaries (such as oxlint's
-// type-aware backend) in node_modules/.bin of its working folder first, where a project could replace the pinned
-// one and silence the rules.
+// It runs from an empty folder, on absolute paths: a linter looks for helper binaries (such as oxlint's type-aware
+// backend) in node_modules/.bin of its working folder first, where a project could replace the pinned one and
+// silence the rules. The files go in batches that Windows' command line takes (lib/pnpm.ts).
 import path from "node:path";
 import { classify, loadAreaMap } from "../../lib/areas.ts";
+import type { RunResult } from "../../lib/exec.ts";
 import { withTempDir } from "../../lib/paths.ts";
+import { batches } from "../../lib/pnpm.ts";
 import type { LintSpec, Ruleset } from "./ruleset.ts";
 import { failed, lastLines, passed, type Context, type StepResult } from "./step.ts";
 
@@ -24,12 +26,16 @@ export async function runLint(ctx: Context, rulesets: Ruleset[], changed: string
         details.push(`${stack}: no changed files`);
         continue;
       }
-      const result = await ctx.io.dlx(lintArgs(lint, files), { cwd, timeoutMs: 600_000 });
-      ok &&= result.code === 0;
+      const failing: RunResult[] = [];
+      for (const batch of batches(files)) {
+        const result = await ctx.io.dlx(lintArgs(lint, batch), { cwd, timeoutMs: 600_000 });
+        if (result.code !== 0) failing.push(result);
+      }
+      ok &&= failing.length === 0;
       details.push(
-        ...(result.code === 0
+        ...(failing.length === 0
           ? [`${stack}: ${files.length} file(s) clean`]
-          : [`${stack}: ${lint.bin} exited ${result.code}`, ...lastLines(result, 60)]),
+          : failing.flatMap((result) => [`${stack}: ${lint.bin} exited ${result.code}`, ...lastLines(result, 60)])),
       );
     }
   });

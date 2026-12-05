@@ -8,7 +8,7 @@ import { failure, runOk } from "../../lib/exec.ts";
 import { visibleLine } from "../../lib/invisible.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
 import { toPosix, withTempDir } from "../../lib/paths.ts";
-import type { pnpmDlx } from "../../lib/pnpm.ts";
+import { batches, type pnpmDlx } from "../../lib/pnpm.ts";
 import { parseStandard, type Standard } from "../../lib/standards.ts";
 import { check, type Check } from "../doctor/checklist.ts";
 
@@ -129,17 +129,6 @@ export async function checkLayout(root: string, files: readonly string[], dlx: t
     return check("ok", "layout", `${sources.length} files of src/ and scripts/ as Prettier 3.10.1 prints them at 120`);
   const fix = `pnpm dlx ${PRETTIER.join(" ")} --write <file>`;
   return check("fail", "layout", `files Prettier would lay out otherwise; fix each with ${fix}`, changed);
-}
-
-/** Files in batches of at most 6,000 chars: on Windows pnpm runs Prettier through cmd.exe, which takes 8,191. */
-export function batches(files: readonly string[]): string[][] {
-  const all: string[][] = [];
-  for (const file of files) {
-    const last = all.at(-1);
-    if (last !== undefined && [...last, file].join(" ").length <= 6_000) last.push(file);
-    else all.push([file]);
-  }
-  return all;
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */

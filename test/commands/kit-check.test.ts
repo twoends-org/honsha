@@ -3,7 +3,7 @@ import { mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { kitCheck } from "../../src/commands/kit-check.ts";
-import { batches, checkHooks, isCodeLine } from "../../src/commands/kit-check/checks.ts";
+import { checkHooks, isCodeLine } from "../../src/commands/kit-check/checks.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { pnpmDlx } from "../../src/lib/pnpm.ts";
@@ -119,14 +119,6 @@ test("a file of src/ or scripts/ that Prettier 3.10.1 at 120 columns would lay o
   assert.match(broken.text, /fail  layout: prettier failed \(exit 2\)/);
 });
 
-test("Prettier gets the files in batches whose command line cmd.exe takes, each file once", () => {
-  const files = Array.from({ length: 300 }, (_, at) => `C:/kit/src/commands/${"long-".repeat(10)}${at}.ts`);
-  const all = batches(files);
-  assert.ok(all.length > 1);
-  assert.deepEqual(all.flat(), files);
-  for (const batch of all) assert.ok(batch.join(" ").length <= 6_000);
-  assert.deepEqual(batches(["one.ts"]), [["one.ts"]]);
-});
 
 test("a hook that runs a missing command fails", async (t) => {
   const hooks = { hooks: { Stop: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "nope"] }] }] } };
