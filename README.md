@@ -18,7 +18,9 @@ Needs Claude Code, Node 26.13 or later, git and the GitHub CLI (`gh`). In a Clau
 ```
 
 From a shell, the same: `claude plugin marketplace add <org>/honsha`, then `claude plugin install honsha@honsha`. Both
-install at user scope, so every session gets the plugin.
+install at user scope, so every session gets the plugin. Installed from a clone of the kit instead (a local
+marketplace), the plugin is a copy of that folder with its `node_modules`, whose pnpm links fail on Windows (EPERM):
+move `node_modules` aside first. The copy is a snapshot: a change reaches sessions only after a reinstall.
 
 On Windows, the host runs with Smart App Control off. It refuses programs without a signature, and native binaries
 that `verify` runs have none: oxlint's binding, tsgolint and Betterleaks. The request that oxlint's be signed is open

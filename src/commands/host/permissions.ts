@@ -29,10 +29,9 @@ const COMMANDS = [
   "gh pr merge *",
   "gh api *merge*",
   "gh api *Merge*",
-  // Approving is the person's too (gh 2.106): `--approve`, or `-a` alone or in a group of the review's other switches
-  // (`-c`, `-r`); the API's review event and workflow-run approvals.
-  "gh pr review *--approve*",
-  ...["-a", "-ca", "-ra", "-cra", "-rca"].flatMap((flag) => [`gh pr review ${flag}*`, `gh pr review * ${flag}*`]),
+  // Approving is the person's too; so is reviewing, whose comment and body no names scan reads: `gh pr review` whole,
+  // and the API's review event and workflow-run approvals.
+  "gh pr review*",
   "gh api *APPROVE*",
   "gh api *approve*",
   // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
@@ -48,6 +47,10 @@ const COMMANDS = [
   // scanning a public repository's post for personal names. The API's posts to issues and PRs send fields or a body
   // (the explicit methods are denied below), before or after the endpoint; the GraphQL ones are mutations.
   ...["issue create", "issue comment", "issue edit", "pr comment", "pr create", "pr edit"].map((post) => `gh ${post}*`),
+  // Closing or reopening with a comment (`-c`, `--comment`) posts it too.
+  ...["issue close", "issue reopen", "pr close", "pr reopen"].flatMap((change) =>
+    [" -c", " * -c", " *--comment"].map((flag) => `gh ${change}${flag}*`),
+  ),
   ...["issues", "pulls"].flatMap((endpoint) =>
     ["-f", "-F", "--field", "--raw-field", "--input"].flatMap((field) => [
       `gh api *${endpoint}* ${field}*`,
