@@ -196,13 +196,24 @@ test("flags a change to what every session is told or allowed, at any depth for 
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
 });
 
-test("in the kit, a change to core is flagged with what every session is told", async (t) => {
+test("in the kit, a change to any file that reaches or binds sessions is flagged: standards, skills, agents, hooks, manifests", async (t) => {
   const kit = setup(t);
-  kit.repo.commit({ ...KIT, "standards/areas/input.md": "# Input\n" });
+  const told = [
+    ".claude-plugin/marketplace.json",
+    "agents/reviewer.md",
+    "hooks/hooks.json",
+    "skills/work/SKILL.md",
+    "standards/areas.json",
+    "standards/areas/input.md",
+    "standards/hosts/windows.md",
+    "standards/stacks/typescript.md",
+  ];
+  kit.repo.commit({ ...KIT, ...Object.fromEntries(told.map((file) => [file, "text\n"])), "docs/notes.md": "Notes.\n", "src/a.ts": "a();\n" });
   stamp(kit.repo);
   const github = fakeGitHub(GITHUB);
   await pr(kit.repo.dir, NARRATIVE, github.io);
-  assert.ok(github.output().includes("flagged: Changes to what every session in this repository is told or allowed: `standards/core.md`.\n"));
+  const flagged = /flagged: Changes to what every session in this repository is told or allowed: (.*)\.\n/.exec(github.output())?.[1] ?? "";
+  assert.deepEqual(flagged.split(", ").map((file) => file.slice(1, -1)).toSorted(), [...told, ...Object.keys(KIT)].toSorted());
 });
 
 const OPEN_PR = { number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" };

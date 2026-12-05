@@ -4,11 +4,12 @@
 // It refuses unless `verify` and `review` both stamped the committed content as it is now, which needs a clean
 // working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
 // the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change under `.github/`, a
-// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`), a PR above
-// BUDGET.prFlagLines changed lines and one that grows the kit's code past its quota are flagged at the top of the
-// body. Before pushing to a public repository it scans the change, the branch name, the title and the body for
-// personal names (lib/names.ts), and refuses on a hit or without a list. A PR it opens requests the person's review,
-// and so does an update unless they approved the commit it pushes (pr/publish.ts).
+// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit
+// every file that reaches or binds sessions), a PR above BUDGET.prFlagLines changed lines and one that grows the
+// kit's code past its quota are flagged at the top of the body. Before pushing to a public repository it scans the
+// change, the branch name, the title and the body for personal names (lib/names.ts), and refuses on a hit or without
+// a list. A PR it opens requests the person's review, and so does an update unless they approved the commit it pushes
+// (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -47,8 +48,19 @@ export const summary = "Pushes the work item's branch and opens or updates its P
 
 /** The decision log that `context` gives every session, the instruction files agents load, Claude Code's settings. */
 const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
-/** In the kit, core too: `context` gives the kit's core to every session of every repository, never a project's own. */
-const KIT_INSTRUCTIONS = [...SESSION_INSTRUCTIONS, "/standards/core.md"];
+/**
+ * In the kit, every file that reaches or binds the sessions of every repository: the standards (core, areas, stacks,
+ * hosts, the area map), the skills, the agents, the hooks, and the plugin's manifests, which say what loads. A
+ * project's own `standards/` reaches no session.
+ */
+const KIT_INSTRUCTIONS = [
+  ...SESSION_INSTRUCTIONS,
+  "/standards/**",
+  "/skills/**",
+  "/agents/**",
+  "/hooks/**",
+  "/.claude-plugin/**",
+];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
 
