@@ -64,10 +64,11 @@ command, and they run it.
 
 ## Changes and verification
 
-- Change only what the item needs; what you notice outside it becomes a follow-up in the PR. Above 400 changed lines,
-  split the work where you can.
+- Change only what the item needs; what you notice outside it becomes a follow-up in the PR.
 - A `TODO` in code names an existing issue, as `TODO(#123)`; anything else left for later is a follow-up in the PR.
 - No options, layers or features for a case that does not exist yet.
+- A change adds only the code it needs: no dead code, no copy of what the code base has, no general mechanism for one
+  use.
 - Fail loudly: never swallow an error; when a check cannot decide, deny.
 - A behaviour change comes with a test that fails without it, or the PR says why none can.
 - Never weaken a test, an assertion or a type, or add a skip or a suppression, to get a green result.
