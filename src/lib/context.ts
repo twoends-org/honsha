@@ -98,11 +98,25 @@ export function fenced(text: string, info = ""): string {
   return `${fence}${info}\n${text}${text.endsWith("\n") ? "" : "\n"}${fence}`;
 }
 
+/**
+ * The most the context shows of an item's title and branch, in UTF-16 units: GitHub's longest issue title, and the
+ * longest branch `start` names, `item/<6 digits>-<40-char slug>`. A title outside the BMP, or a branch `start` took as
+ * it was, is cut to it. So `verify` measures the context with an item at these sizes (`fullSizeItem`, design §8).
+ */
+export const SHOWN = { title: 256, branch: 52 };
+
 function itemSection(item: WorkItem): string {
+  // A run of more than three backticks shows as three, so the intent's fence is at most four long.
+  const intent = intentText({ ...item, intent: item.intent.replace(/`{4,}/g, "```") }, BUDGET.intentChars);
   return (
-    `---\nThe open work item: ${item.repo}#${item.number} "${item.title}" (${item.url}), ` +
-    `on branch ${item.branch}.\n\n${intentText(item, BUDGET.intentChars)}`
+    `---\nThe open work item: ${item.repo}#${item.number} "${shown(item.title, SHOWN.title)}" (${item.url}), ` +
+    `on branch ${shown(item.branch, SHOWN.branch)}.\n\n${intent}`
   );
+}
+
+/** `text` within `max` UTF-16 units, ending with "…" when cut; a cut between an emoji's two units drops the first. */
+function shown(text: string, max: number): string {
+  return text.length <= max ? text : `${text.slice(0, max - 1).replace(/\p{Cs}$/u, "")}…`;
 }
 
 function join(sections: string[]): string {
