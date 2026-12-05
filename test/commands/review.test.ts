@@ -47,7 +47,7 @@ function reports(...kinds: string[]): Answer {
 }
 
 const BUG = "reviewer: [bug] src/a.ts:1 bug summary. Recommendation: bug fix.";
-const OTHER = "reviewer: [other] src/a.ts:1 other summary. Recommendation: other fix.";
+const CORE = "reviewer: [core] src/a.ts:1 core summary. Recommendation: core fix.";
 const DECISION = "reviewer: [decision] src/a.ts:1 decision summary. Recommendation: decision fix.";
 
 function setup(t: TestContext): TestRepo {
@@ -155,18 +155,18 @@ test("a passing round stamps the content, counts the round and is not repeated",
 
 test("any finding fails a round; the next round judges each, and a clean round after it passes", async (t) => {
   const repo = setup(t);
-  const round1 = io(reports("bug", "other"));
+  const round1 = io(reports("bug", "core"));
   assert.equal(await review(repo.dir, round1.deps), EXIT.failed);
   assert.equal(readStamp(repo.dir, "review")?.ok, false);
-  assert.deepEqual(detail(repo).findings, [BUG, OTHER]);
-  assert.match(round1.output.join(""), /Findings:\n {2}1\. reviewer: \[bug\][^\n]*\n {2}2\. reviewer: \[other\][^\n]*\nhonsha review: 2 findings: fix each finding on this item's own change, or answer one you hold wrong[^\n]*`Finding <n>: <reason>`/);
+  assert.deepEqual(detail(repo).findings, [BUG, CORE]);
+  assert.match(round1.output.join(""), /Findings:\n {2}1\. reviewer: \[bug\][^\n]*\n {2}2\. reviewer: \[core\][^\n]*\nhonsha review: 2 findings: fix each finding on this item's own change, or answer one you hold wrong[^\n]*`Finding <n>: <reason>`/);
   await assert.rejects(review(repo.dir, round1.deps), /round 1 reviewed this commit: fix each finding[^\n]*\nFindings:\n {2}1\. reviewer: \[bug\]/);
 
   change(repo, { "src/a.ts": "export const a = 3;\n" }, "Fix the bug\n\nFinding 1: fixed.\nFinding 2: fixed.");
   const round2 = io(pass);
   assert.equal(await review(repo.dir, round2.deps), EXIT.ok);
   const pack = round2.calls[0]?.input ?? "";
-  assert.match(pack, /## The points of round 1\n\nThe author has since fixed each of these points[^\n]*\n```\n3\. Finding 1: reviewer: \[bug\] [^\n]*\n4\. Finding 2: reviewer: \[other\] [^\n]*\n```\n\nThe author's commits since round 1:\n```\ncommit [0-9a-f]+\nFix the bug\n\nFinding 1: fixed\.\nFinding 2: fixed\.\n/);
+  assert.match(pack, /## The points of round 1\n\nThe author has since fixed each of these points[^\n]*\n```\n3\. Finding 1: reviewer: \[bug\] [^\n]*\n4\. Finding 2: reviewer: \[core\] [^\n]*\n```\n\nThe author's commits since round 1:\n```\ncommit [0-9a-f]+\nFix the bug\n\nFinding 1: fixed\.\nFinding 2: fixed\.\n/);
   assert.match(pack, /## Diff\n\n```diff\n[^`]*\+export const a = 3;/, "every round reviews the whole change");
   assert.match(round2.output.join(""), new RegExp(`round 2 of ${BUDGET.reviewRounds}, reviewer, 4 entries[\\s\\S]*reviewer on 3\\. Finding 1: reviewer: \\[bug\\][^\\n]*\\n {4}holds[\\s\\S]*pass: stamped\\.\n$`));
   assert.deepEqual([detail(repo).rounds, detail(repo).findings, detail(repo).decisions], [2, [], []]);
@@ -191,19 +191,19 @@ test("content a round blocked gets a new round once the item's issue changed, an
 
 test("an answer in a commit message reaches the next round: upheld, its finding leaves; not, it stays with the new ones", async (t) => {
   const repo = setup(t);
-  assert.equal(await review(repo.dir, io(reports("bug", "other")).deps), EXIT.failed);
+  assert.equal(await review(repo.dir, io(reports("bug", "core")).deps), EXIT.failed);
 
   answerOnly(repo, "Answer round 1\n\nFinding 1: not applied: the issue asks for it.\nFinding 2: not applied: out of scope.");
   const round2 = io((_agent, entries) => ({ findings: [finding("hole")], entries: holdBut(entries, [entries]) }));
   assert.equal(await review(repo.dir, round2.deps), EXIT.failed, "a commit that only answers runs a new round");
   assert.match(round2.calls[0]?.input ?? "", /```\ncommit [0-9a-f]+\nAnswer round 1\n\nFinding 1: not applied: the issue asks for it\.\nFinding 2: not applied: out of scope\.\n/);
-  assert.deepEqual(detail(repo).findings, [OTHER, "reviewer: [hole] src/a.ts:1 hole summary. Recommendation: hole fix."], "the upheld answer's finding leaves");
+  assert.deepEqual(detail(repo).findings, [CORE, "reviewer: [hole] src/a.ts:1 hole summary. Recommendation: hole fix."], "the upheld answer's finding leaves");
   assert.match(round2.output.join(""), /reviewer on 4\. Finding 2: [^\n]*\n {4}DOES NOT HOLD: still reads a/);
 
   answerOnly(repo, "Finding 1: fixed.");
   const round3 = io(pass);
   assert.equal(await review(repo.dir, round3.deps), EXIT.ok);
-  assert.match(round3.calls[0]?.input ?? "", /\n3\. Finding 1: reviewer: \[other\][^\n]*\n4\. Finding 2: reviewer: \[hole\]/, "numbered as the round's report numbers them");
+  assert.match(round3.calls[0]?.input ?? "", /\n3\. Finding 1: reviewer: \[core\][^\n]*\n4\. Finding 2: reviewer: \[hole\]/, "numbered as the round's report numbers them");
 });
 
 test("a point for the person does not hold the rounds: it goes to the PR until a round finds it settled", async (t) => {
@@ -214,9 +214,9 @@ test("a point for the person does not hold the rounds: it goes to the PR until a
   assert.match(round1.output.join(""), /For the person:\n {2}1\. reviewer: \[decision\][^\n]*\nhonsha review: pass: stamped; the points for the person go to them in the PR\.\n$/);
 
   change(repo, { "src/c.ts": "export const c = 1;\n" });
-  const round2 = io((_agent, entries) => ({ findings: [finding("other")], entries: holdBut(entries, [entries]) }));
+  const round2 = io((_agent, entries) => ({ findings: [finding("core")], entries: holdBut(entries, [entries]) }));
   assert.equal(await review(repo.dir, round2.deps), EXIT.failed);
-  assert.deepEqual([detail(repo).findings, detail(repo).decisions], [[OTHER], [DECISION]], "a point still open stays the person's");
+  assert.deepEqual([detail(repo).findings, detail(repo).decisions], [[CORE], [DECISION]], "a point still open stays the person's");
   assert.match(round2.output.join(""), /Findings:\n {2}1\. [^\n]*\nFor the person:\n {2}2\. reviewer: \[decision\]/);
 
   // The session answers that the finding needs the person: the round upholds it and reports it as theirs.
@@ -376,7 +376,7 @@ test("invisible characters in the diff, file names and the intent reach no revie
 
 test("invisible characters in the round before's points and the author's commits reach no reviewer", async (t) => {
   const repo = setup(t);
-  const hidden = { ...finding("other"), summary: "Hidden\u{E0041} summary." };
+  const hidden = { ...finding("core"), summary: "Hidden\u{E0041} summary." };
   assert.equal(await review(repo.dir, io((_agent, entries) => ({ findings: [hidden], entries: holdAll(entries) })).deps), EXIT.failed);
   answerOnly(repo, "Finding 1: the flag\u{200B} is named by the issue.");
   const next = io(pass);
@@ -385,7 +385,7 @@ test("invisible characters in the round before's points and the author's commits
   const pack = next.calls[0]?.input ?? "";
   assert.doesNotMatch(pack, INVISIBLE);
   assert.match(pack, /This pack held 1 control or invisible characters/);
-  assert.match(pack, /```\n3\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(control or invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
+  assert.match(pack, /```\n3\. Finding 1: reviewer: \[core\] src\/a\.ts:1 Hidden summary\. \(control or invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
   assert.match(pack, /\nFinding 1: the flag is named by the issue\.\n/);
   assert.match(next.output.join(""), new RegExp(`round 2 of ${BUDGET.reviewRounds}, reviewer, 3 entries; 1 control or invisible characters removed from the pack`));
 });

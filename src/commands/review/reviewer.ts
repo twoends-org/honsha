@@ -24,7 +24,7 @@ export interface Agent {
 }
 
 /** `decision`: a point only the person can settle (design §9). It goes to them and does not hold the rounds. */
-const KINDS = ["bug", "hole", "core", "checklist", "other", "decision"] as const;
+const KINDS = ["bug", "hole", "core", "decision"] as const;
 
 export interface Finding {
   kind: (typeof KINDS)[number];

@@ -68,13 +68,13 @@ test("a verdict must answer every numbered entry and keep to the kinds", () => {
     { entry: 2, holds: true, why: "w" },
   ];
   assert.equal(parseVerdict({ findings: [finding, { ...finding, kind: "decision" }], entries: answers }, 2, "reviewer").findings.length, 2);
-  assert.match(JSON.stringify(verdictSchema(2)), /"kind":\{"enum":\["bug","hole","core","checklist","other","decision"\]\},"file"/, "no blocking flag: every finding but a decision holds the rounds");
+  assert.match(JSON.stringify(verdictSchema(2)), /"kind":\{"enum":\["bug","hole","core","decision"\]\},"file"/, "no blocking flag: every finding but a decision holds the rounds");
   assert.throws(() => parseVerdict({ findings: [], entries: [answers[0], answers[0]] }, 2, "reviewer"), /no answer for entry 2/);
   for (const entry of [0, 3]) {
     const stray = { entry, holds: false, why: "w" };
     assert.throws(() => parseVerdict({ findings: [], entries: [...answers, stray] }, 2, "reviewer"), /answered an entry outside 1 to 2/);
   }
-  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "style" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
+  assert.throws(() => parseVerdict({ findings: [{ ...finding, kind: "other" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [{ ...finding, line: "3" }], entries: answers }, 2, "reviewer"), /malformed verdict/);
   assert.throws(() => parseVerdict({ findings: [] }, 0, "reviewer"), /malformed verdict/);
 });
