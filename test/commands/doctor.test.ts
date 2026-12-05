@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
 import { check, guarded, type Check } from "../../src/commands/doctor/checklist.ts";
-import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkClaude, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, CLAUDE_MINIMUM, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
 import { denyRules } from "../../src/commands/host/permissions.ts";
@@ -69,6 +69,22 @@ test("node must be 26.13 or later", () => {
   assert.equal(checkNode("v26.13.0").status, "ok");
   assert.equal(checkNode("v27.1.0").status, "ok");
   assert.equal(checkNode("v26.12.9").status, "fail");
+});
+
+test("Claude Code must be the kit's minimum or later, and a version doctor cannot read fails", () => {
+  assert.deepEqual(CLAUDE_MINIMUM, [2, 1, 295]);
+  for (const said of ["2.1.295 (Claude Code)", "2.1.1000 (Claude Code)", "2.2.0", "3.0.0 (Claude Code)"])
+    assert.deepEqual(checkClaude(said), check("ok", "claude", said), said);
+  for (const said of ["2.1.294 (Claude Code)", "2.0.999", "1.9.400"]) {
+    const below = checkClaude(said);
+    assert.deepEqual([below.status, below.details], ["fail", ["claude update"]], said);
+    assert.match(below.summary, /: the kit needs Claude Code 2\.1\.295 or later, whose failing hooks refuse the call$/);
+  }
+  for (const said of ["", "Claude Code", "v2.1.300", "2.1", "2.1.300.1", `2.1.${"9".repeat(20)}`]) {
+    const unread = checkClaude(said);
+    assert.equal(unread.status, "fail", said);
+    assert.match(unread.summary, /^no version in its answer ".*": the kit needs Claude Code 2\.1\.295 or later$/, said);
+  }
 });
 
 test("the token expiry header is read in UTC and with an offset", () => {
