@@ -156,7 +156,9 @@ export function reviewDetail(value: unknown): ReviewDetail | undefined {
 
 /** The item's title and intent, digested: `start`, run again, reads the issue again. */
 export function issueDigest(item: WorkItem): string {
-  return createHash("sha256").update(JSON.stringify([item.title, item.intent])).digest("hex");
+  return createHash("sha256")
+    .update(JSON.stringify([item.title, item.intent]))
+    .digest("hex");
 }
 
 function hasLists<K extends string>(value: Record<string, unknown>, names: readonly K[]): value is Record<K, string[]> {
