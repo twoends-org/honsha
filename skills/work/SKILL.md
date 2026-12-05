@@ -49,12 +49,12 @@ Write the body with the sections `## What changed`, `## Why`, `## Documentation`
 none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each; after a blank line,
 text that closes the body), in a file outside the worktree, and run `honsha pr --body-file <file>`; or pass it on
 standard input with `honsha pr --body-file -`. `pr` adds the review's open points: never repeat one among your own
-follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names first, and `host setup` denies a hand
+follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names first, and the kit's rules deny a hand
 `git push`.
 
 ## 6. CI
 
-- In the desktop app, turn on Auto-fix for the pull request. `host setup` allows `set_monitor` by name, on the word
+- In the desktop app, turn on Auto-fix for the pull request. The kit's rules allow `set_monitor` by name, on the word
   that it cannot merge, and the `monitor` hook refuses a call that carries any parameter but `auto_fix`,
   `address_comments`, `auto_archive_on_close` and `url`, a switch that is not a boolean, and a `url` that is not a pull
   request of this repository. First read its schema as the app gives it: when it has other

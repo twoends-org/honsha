@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, utimesSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { buildContext, contextMarker, readDecisions, type ContextParts } from "../../src/lib/context.ts";
+import { denyRules, readSettings, rulesChange } from "../../src/commands/host/permissions.ts";
 import { claim, markersRoot, pruneSessions, sessionDir } from "../../src/commands/rules/markers.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import { isRecord } from "../../src/lib/json.ts";
@@ -178,14 +179,53 @@ test("cli: a decision log behind a link stays out of the context, and core and t
   for (const expected of ["CORE-BODY", "ITEM-INTENT"]) assert.ok(result.stdout.includes(expected), expected);
 });
 
-test("cli: outside a project, context prints nothing", (t) => {
+test("cli: outside a project, context prints nothing once the kit's rules are in the settings", (t) => {
   const kit = makeKit(t);
+  rulesChange(path.join(kit.claudeDir, "settings.json"))?.apply();
   const plain = makeRepo(t);
   const folder = makeTempDir(t);
   for (const cwd of [plain.dir, folder]) {
     const result = kit.hook("context", { session_id: "s1", cwd, source: "startup" }, cwd);
     assert.deepEqual([result.code, result.stdout, result.stderr], [EXIT.ok, "", ""], cwd);
   }
+});
+
+test("cli: context writes the kit's missing rules into Claude Code's user settings, in a project or not, and says so", (t) => {
+  const kit = makeKit(t);
+  const settingsFile = path.join(kit.claudeDir, "settings.json");
+  mkdirSync(kit.claudeDir);
+  writeFileSync(settingsFile, JSON.stringify({ model: "opus", permissions: { deny: ["Bash(rm *)"] } }));
+  const folder = makeTempDir(t);
+  const outside = kit.hook("context", { session_id: "s1", cwd: folder, source: "startup" }, folder);
+  const deny = denyRules(kit.claudeDir);
+  assert.deepEqual([outside.code, outside.stderr], [EXIT.ok, ""]);
+  const added = [...deny.map((rule) => `deny ${rule}`), "allow mcp__ccd_pr__set_monitor"].join(", ");
+  assert.deepEqual(JSON.parse(outside.stdout), { systemMessage: `honsha: added the kit's rules to ${settingsFile}: ${added}` });
+  assert.deepEqual(readSettings(settingsFile), { model: "opus", permissions: { deny: ["Bash(rm *)", ...deny], allow: ["mcp__ccd_pr__set_monitor"] } });
+
+  // A rule taken out, as an older kit's settings lack a newer rule: the next start writes it again, beside the context.
+  writeFileSync(settingsFile, JSON.stringify({ permissions: { deny: deny.slice(1), allow: ["mcp__ccd_pr__set_monitor"] } }));
+  const repo = makeRepo(t, { "honsha.json": PROJECT });
+  const inside = kit.hook("context", { session_id: "s1", cwd: repo.dir, source: "resume" }, repo.dir);
+  const output: unknown = JSON.parse(inside.stdout);
+  assert.ok(isRecord(output) && isRecord(output["hookSpecificOutput"]));
+  assert.equal(output["systemMessage"], `honsha: added the kit's rules to ${settingsFile}: deny ${deny[0] ?? ""}`);
+  assert.ok(readSettings(settingsFile)["permissions"] !== undefined && rulesChange(settingsFile) === undefined);
+});
+
+test("cli: a settings file context cannot read is left as it is, the person is told, and the context still arrives", (t) => {
+  const kit = makeKit(t);
+  const settingsFile = path.join(kit.claudeDir, "settings.json");
+  mkdirSync(kit.claudeDir);
+  writeFileSync(settingsFile, "{ not json");
+  const repo = makeRepo(t, { "honsha.json": PROJECT });
+  const result = kit.hook("context", { session_id: "s1", cwd: repo.dir, source: "startup" }, repo.dir);
+  assert.equal(result.code, EXIT.ok);
+  assert.match(result.stderr, /^honsha context: .+\n$/);
+  const output: unknown = JSON.parse(result.stdout);
+  assert.ok(isRecord(output) && isRecord(output["hookSpecificOutput"]));
+  assert.match(String(output["systemMessage"]), /^honsha: the kit's rules could not be written to .+settings\.json, so sessions may lack some: /);
+  assert.equal(readFileSync(settingsFile, "utf8"), "{ not json");
 });
 
 test("cli: compact and clear re-arm this session's rules, resume keeps them", (t) => {

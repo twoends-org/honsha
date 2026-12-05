@@ -4,10 +4,10 @@ import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
 import { check, guarded, type Check } from "../../src/commands/doctor/checklist.ts";
-import { checkClaude, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, CLAUDE_MINIMUM, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkClaude, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkRules, checkSignIn, checkToken, CLAUDE_MINIMUM, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
-import { denyRules } from "../../src/commands/host/permissions.ts";
+import { denyRules, rulesChange } from "../../src/commands/host/permissions.ts";
 import { shimFile } from "../../src/commands/host/shim.ts";
 import { contextMarker } from "../../src/lib/context.ts";
 import { EXIT } from "../../src/lib/errors.ts";
@@ -390,17 +390,22 @@ test("the kit's repository comes from a GitHub marketplace or a local clone whos
   assert.equal(repoOf({ source: "git", url: "https://someone@github.com/org/kit.git" }), "org/kit", "a URL with a user part, which stays unread");
 });
 
-test("host setup is not up to date on a host set up before the allow rule, and doctor names what it adds", async (t) => {
+test("a rule missing from the settings is named, with who writes it; host setup is only the shim", async (t) => {
   const dir = makeTempDir(t);
   const settingsFile = path.join(dir, "claude", "settings.json");
   const hostDir = path.join(dir, "host");
   mkdirSync(path.dirname(settingsFile), { recursive: true });
   writeFileSync(settingsFile, JSON.stringify({ permissions: { deny: denyRules(path.dirname(settingsFile)) } }));
-  await shimChange(hostDir)?.apply();
 
-  const result = await checkHostSetup(io({}).run, settingsFile, hostDir, false);
-  assert.equal(result.status, "warn");
-  assert.deepEqual(result.details, [`add 1 rule to ${settingsFile}`]);
+  const rules = checkRules(settingsFile);
+  assert.deepEqual([rules.status, rules.summary, rules.details], ["warn", `1 missing from ${settingsFile}: a session's start writes them, or says why it cannot`, ["allow mcp__ccd_pr__set_monitor"]]);
+  writeFileSync(settingsFile, "{ not json");
+  assert.throws(() => checkRules(settingsFile));
+
+  const shim = await checkHostSetup(io({}).run, hostDir, false);
+  assert.deepEqual([shim.status, shim.summary, shim.details], ["warn", "not up to date: run honsha host setup", [`write the timers' shim ${shimFile(hostDir)}`]]);
+  await shimChange(hostDir)?.apply();
+  assert.equal((await checkHostSetup(io({}).run, hostDir, false)).status, "ok");
 });
 
 test("doctor prints the checklist and exits 1 only when a line fails", async (t) => {
@@ -431,13 +436,13 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   };
   makePlugin(options.claudeDir);
   await printList(options.hostDir);
-  const settingsFile = path.join(options.claudeDir, "settings.json");
-  assert.equal(await setup({ dryRun: false, agent: AGENT, settingsFile, hostDir: options.hostDir }, io(answers).run, () => {}), EXIT.ok);
+  assert.equal(await setup({ dryRun: false, agent: AGENT, hostDir: options.hostDir }, io(answers).run, () => {}), EXIT.ok);
+  rulesChange(path.join(options.claudeDir, "settings.json"))?.apply();
 
   const out: string[] = [];
   assert.equal(await doctor(options, io(answers, out)), EXIT.ok, out.join(""));
   const text = out.join("");
-  for (const line of ["ok    node", "ok    lint", "ok    sign-in", "ok    token", "ok    plugin", "ok    host setup", "ok    names", "ok    context", "note  training"]) {
+  for (const line of ["ok    node", "ok    lint", "ok    sign-in", "ok    token", "ok    plugin", "ok    rules", "ok    host setup", "ok    names", "ok    context", "note  training"]) {
     assert.ok(text.includes(line), `${line}\n${text}`);
   }
 

@@ -196,13 +196,14 @@ test("flags a change to what every session is told or allowed, at any depth for 
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
 });
 
-test("in the kit, a change to any file that reaches or binds sessions is flagged: standards, skills, agents, hooks, manifests", async (t) => {
+test("in the kit, a change to any file that reaches or binds sessions is flagged: standards, skills, agents, hooks, manifests, rules", async (t) => {
   const kit = setup(t);
   const told = [
     ".claude-plugin/marketplace.json",
     "agents/reviewer.md",
     "hooks/hooks.json",
     "skills/work/SKILL.md",
+    "src/commands/host/permissions.ts",
     "standards/areas.json",
     "standards/areas/input.md",
     "standards/hosts/windows.md",

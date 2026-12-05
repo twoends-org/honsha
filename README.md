@@ -39,20 +39,25 @@ the first push: the organisation's **Settings** › **Actions** › **General**,
 be pinned to a full-length commit SHA**; click **Save**. Without it, the first run of `ci.yml` is a startup failure,
 and a run that failed at startup cannot be re-run.
 
-Then set up the host, in a terminal of your own. `honsha` is on the path only in Claude Code sessions, so run the CLI
+The kit's rules need no step from you. At each session's start the plugin adds the ones missing from Claude Code's
+user settings and tells you which it added, so a rule a merged PR adds or changes reaches the host with the plugin
+update, which you approved in that PR. They are deny rules, the desktop app's "Merge when ready" switch
+(`mcp__ccd_pr__set_auto_merge`) among them, a session's own `git push` (sessions push through `honsha pr`, which scans
+for personal names first), the commands that print the agent's token (`gh auth token`, gh's git helper,
+`git credential`), and reads of the host's credential stores: Claude Code's `.credentials.json`, git's credential
+store, `~/.ssh` and gh's `hosts.yml`. The reviewers get the current rules at each run. The rules are written for Bash;
+Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them. One allow rule is
+among them, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept refusing. The rule
+names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. A session does not take a rule
+out: Claude Code lets no allow rule approve a write to its settings files, and the next start writes it again.
+`honsha doctor` reports a rule missing.
+
+Then set up the host, in a terminal of your own: what is left is trust, which only you give (the first install, the
+agent's sign-in, and later its token's renewal). `honsha` is on the path only in Claude Code sessions, so run the CLI
 with Node: this first time from a clone of the kit, `node src/cli.ts <command>`; from then on through the shim that
 `host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
-`node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
-Claude Code's user settings, the desktop app's "Merge when ready" switch (`mcp__ccd_pr__set_auto_merge`) among them,
-a session's own `git push` (sessions push through `honsha pr`, which scans for personal names first), the commands
-that print the agent's token (`gh auth token`, gh's git helper, `git credential`), and reads of
-the host's credential stores: Claude Code's `.credentials.json`, git's credential store, `~/.ssh` and gh's
-`hosts.yml`. Run `host setup` again after a kit update that adds rules: `honsha doctor` says when one is missing.
-The reviewers get the current rules at each run. The rules are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
-It adds one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept
-refusing. The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup`
-writes that shim, which scheduled tasks run too. Once gh is signed in as the agent account, it has git use gh's
-sign-in, and sets git's global `user.name` and `user.email` to the agent's login and its noreply address,
+`node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI; scheduled tasks run it too.
+Once gh is signed in as the agent account, `host setup` has git use gh's sign-in, and sets git's global `user.name` and `user.email` to the agent's login and its noreply address,
 `<id>+<login>@users.noreply.github.com`: commits made on this host carry the agent's name, not yours. It keeps your
 previous values once, in `git-identity.honsha.bak` in the host folder, and `honsha doctor` reports a
 global identity other than the agent's. What only you can do, such as signing gh in with the agent's token, it prints

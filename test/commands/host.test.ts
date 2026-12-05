@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { knownAgent, run, setup, type SetupOptions } from "../../src/commands/host.ts";
-import { addRules, ALLOW_RULES, denyRules, readSettings } from "../../src/commands/host/permissions.ts";
+import { addRules, ALLOW_RULES, denyRules, readSettings, rulesChange } from "../../src/commands/host/permissions.ts";
 import { SHIM, shimFile } from "../../src/commands/host/shim.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runSync } from "../../src/lib/exec.ts";
@@ -16,7 +16,6 @@ function options(dir: string, more: Partial<SetupOptions> = {}): SetupOptions {
   return {
     dryRun: false,
     agent: AGENT,
-    settingsFile: path.join(dir, "claude", "settings.json"),
     hostDir: path.join(dir, "host"),
     ...more,
   };
@@ -153,21 +152,15 @@ test("a settings file of an unexpected shape is refused, not rewritten", () => {
 test("--dry-run prints the changes and writes nothing", async (t) => {
   const dir = makeTempDir(t);
   const opts = options(dir, { dryRun: true });
-  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
-  writeFileSync(opts.settingsFile, '{ "model": "opus" }\n');
   const runner = fakeRunner(SIGNED_IN);
   const output = capture();
 
   assert.equal(await setup(opts, runner.run, output.out), EXIT.ok);
   assert.match(output.text(), /nothing is written/);
-  assert.match(output.text(), /would add \d+ rules to .*settings\.json/);
-  assert.match(output.text(), /deny Bash\(gh pr merge \*\)/);
-  assert.match(output.text(), /deny mcp__ccd_pr__set_auto_merge/);
-  assert.match(output.text(), /allow mcp__ccd_pr__set_monitor/);
+  assert.doesNotMatch(output.text(), /rule/, "the kit's rules are not host setup's");
   assert.match(output.text(), /would write the timers' shim/);
   assert.match(output.text(), /would run gh auth setup-git/);
   assert.ok(output.text().includes(`would set git's global user.name to ${AGENT} and user.email to ${EMAIL}`), output.text());
-  assert.equal(readFileSync(opts.settingsFile, "utf8"), '{ "model": "opus" }\n');
   assert.equal(existsSync(shimFile(opts.hostDir)), false);
   assert.equal(existsSync(path.join(opts.hostDir, "host.json")), false);
   assert.equal(existsSync(path.join(opts.hostDir, "git-identity.honsha.bak")), false);
@@ -175,30 +168,21 @@ test("--dry-run prints the changes and writes nothing", async (t) => {
   assert.ok(!runner.calls.some((call) => SET_IDENTITY.includes(call)));
 });
 
-test("setup writes the rules, the shim and the agent, then has nothing left to change", async (t) => {
+test("setup writes the shim and the agent, then has nothing left to change", async (t) => {
   const dir = makeTempDir(t);
   const opts = options(dir);
-  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
-  writeFileSync(opts.settingsFile, JSON.stringify({ model: "opus", permissions: { deny: ["Bash(rm *)"] } }));
   const runner = fakeRunner(SIGNED_IN);
 
   assert.equal(await setup(opts, runner.run, capture().out), EXIT.ok);
-  const deny = ["Bash(rm *)", ...denyRules(path.dirname(opts.settingsFile))];
-  assert.deepEqual(readSettings(opts.settingsFile), { model: "opus", permissions: { deny, allow: ["mcp__ccd_pr__set_monitor"] } });
-  // The app's auto-merge switch is written as denied, beside Auto-fix's allowed one.
-  assert.match(readFileSync(opts.settingsFile, "utf8"), /"deny": \[[^\]]*"mcp__ccd_pr__set_auto_merge"/);
-  assert.ok(existsSync(`${opts.settingsFile}.honsha.bak`));
   assert.equal(readFileSync(shimFile(opts.hostDir), "utf8"), SHIM);
   assert.equal(knownAgent(opts.hostDir), AGENT);
   assert.ok(runner.calls.includes("gh auth setup-git --hostname github.com"));
   for (const call of SET_IDENTITY) assert.ok(runner.calls.includes(call), call);
 
-  const before = readFileSync(opts.settingsFile, "utf8");
   const again = fakeRunner({ ...SIGNED_IN, ...identity(AGENT, EMAIL), "git config --global --get-all": { stdout: "\n!gh auth git-credential\n" } });
   const output = capture();
   assert.equal(await setup({ ...opts, agent: undefined }, again.run, output.out), EXIT.ok);
   assert.match(output.text(), /nothing to change/);
-  assert.equal(readFileSync(opts.settingsFile, "utf8"), before);
   assert.ok(!again.calls.some((call) => call.startsWith("gh auth setup-git")));
   assert.ok(!again.calls.some((call) => SET_IDENTITY.includes(call)));
 });
@@ -248,22 +232,34 @@ test("a failing git config stops setup with git's message", async (t) => {
   await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed \(exit 4\): error: could not lock config file/);
 });
 
-test("a missing settings file is created", async (t) => {
-  const dir = makeTempDir(t);
-  const opts = options(dir);
-  assert.equal(await setup(opts, fakeRunner(SIGNED_IN).run, capture().out), EXIT.ok);
-  assert.ok(existsSync(opts.settingsFile));
-  assert.equal(existsSync(`${opts.settingsFile}.honsha.bak`), false);
+test("the kit's missing rules are added to the settings, which keep the rest and one copy of the first file", (t) => {
+  const settingsFile = path.join(makeTempDir(t), "claude", "settings.json");
+  const first = JSON.stringify({ model: "opus", permissions: { deny: ["Bash(rm *)"] } });
+  mkdirSync(path.dirname(settingsFile), { recursive: true });
+  writeFileSync(settingsFile, first);
+  const change = rulesChange(settingsFile);
+  const deny = denyRules(path.dirname(settingsFile));
+  assert.deepEqual(change?.added, [...deny.map((rule) => `deny ${rule}`), "allow mcp__ccd_pr__set_monitor"]);
+  change?.apply();
+  assert.deepEqual(readSettings(settingsFile), { model: "opus", permissions: { deny: ["Bash(rm *)", ...deny], allow: ["mcp__ccd_pr__set_monitor"] } });
+  // The app's auto-merge switch is written as denied, beside Auto-fix's allowed one.
+  assert.match(readFileSync(settingsFile, "utf8"), /"deny": \[[^\]]*"mcp__ccd_pr__set_auto_merge"/);
+  assert.equal(readFileSync(`${settingsFile}.honsha.bak`, "utf8"), first);
+  assert.equal(rulesChange(settingsFile), undefined);
 });
 
-test("a broken settings file stops setup before anything is written", async (t) => {
-  const dir = makeTempDir(t);
-  const opts = options(dir);
-  mkdirSync(path.dirname(opts.settingsFile), { recursive: true });
-  writeFileSync(opts.settingsFile, "{ not json");
-  await assert.rejects(setup(opts, fakeRunner(SIGNED_IN).run, capture().out), CliError);
-  assert.equal(readFileSync(opts.settingsFile, "utf8"), "{ not json");
-  assert.equal(existsSync(shimFile(opts.hostDir)), false);
+test("a missing settings file is created, with no copy", (t) => {
+  const settingsFile = path.join(makeTempDir(t), "claude", "settings.json");
+  rulesChange(settingsFile)?.apply();
+  assert.ok(existsSync(settingsFile));
+  assert.equal(existsSync(`${settingsFile}.honsha.bak`), false);
+});
+
+test("a broken settings file is refused and left as it is", (t) => {
+  const settingsFile = path.join(makeTempDir(t), "settings.json");
+  writeFileSync(settingsFile, "{ not json");
+  assert.throws(() => rulesChange(settingsFile), CliError);
+  assert.equal(readFileSync(settingsFile, "utf8"), "{ not json");
 });
 
 test("when gh is signed in as someone else, the person is told what to run and git is left alone", async (t) => {

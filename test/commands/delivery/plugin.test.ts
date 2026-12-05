@@ -1,7 +1,8 @@
 // The plugin's wiring: the manifest, the marketplace and the hooks.
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALLOW_RULES } from "../../../src/commands/host/permissions.ts";
+import path from "node:path";
+import { ALLOW_RULES, rulesChange } from "../../../src/commands/host/permissions.ts";
 import { EXIT } from "../../../src/lib/errors.ts";
 import { runSync } from "../../../src/lib/exec.ts";
 import { isRecord, readJsonFile } from "../../../src/lib/json.ts";
@@ -9,7 +10,7 @@ import { kitPath, KIT_ROOT } from "../../../src/lib/paths.ts";
 import { makeTempDir } from "../../helpers/repo.ts";
 
 // Exec form (a program and its arguments, no shell). SessionStart has no matcher, so it runs for startup, resume,
-// clear, compact and fork; PreToolUse runs on file edits and on both shells, and on each tool that `host setup` allows,
+// clear, compact and fork; PreToolUse runs on file edits and on both shells, and on each tool the kit's rules allow,
 // and a failure of either PreToolUse hook blocks the call.
 const CONTEXT = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"], timeout: 30 };
 const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 15, onFailure: "block" };
@@ -29,6 +30,10 @@ test("SessionStart runs `honsha context`; PreToolUse runs `honsha rules` on edit
 
 test("the hooks, as wired, exit 0 and stay silent outside a project, on a call they let through", (t) => {
   const folder = makeTempDir(t);
+  // A Claude Code user folder that has the kit's rules already: `context` writes none, and never the host's.
+  const claudeDir = makeTempDir(t);
+  rulesChange(path.join(claudeDir, "settings.json"))?.apply();
+  const env = { ...process.env, CLAUDE_CONFIG_DIR: claudeDir };
   for (const [hook, input] of [
     [CONTEXT, { session_id: "s1", cwd: folder, source: "startup" }],
     [RULES, { session_id: "s1", cwd: folder, tool_name: "Write", tool_input: { file_path: `${folder}/a.ts` } }],
@@ -36,7 +41,7 @@ test("the hooks, as wired, exit 0 and stay silent outside a project, on a call t
     [MONITOR, { session_id: "s1", cwd: folder, tool_name: "mcp__ccd_pr__set_monitor", tool_input: { auto_fix: true } }],
   ] as const) {
     const argv = hook.args.map((arg) => arg.replace("${CLAUDE_PLUGIN_ROOT}", KIT_ROOT));
-    const result = runSync(process.execPath, argv, { cwd: folder, input: JSON.stringify(input) });
+    const result = runSync(process.execPath, argv, { cwd: folder, env, input: JSON.stringify(input) });
     assert.deepEqual([result.code, result.stdout, result.stderr], [EXIT.ok, "", ""], JSON.stringify(input));
   }
 });

@@ -1,16 +1,22 @@
-// The rules `host setup` writes into Claude Code's user settings. The deny rules (design §15: seatbelts) stop a
-// confused session, not a determined one: Claude Code matches the command text, so `bash -c '...'` or a script gets
-// past them. The boundary is GitHub's ruleset and the agent's rights (§14).
+// The kit's rules, which the plugin's SessionStart hook (`context`) writes into Claude Code's user settings at each
+// session's start: a rule a merged PR changes reaches the host with the plugin update, and binds that very session
+// (probed on Claude Code 2.1.335). A plugin cannot ship them itself: a plugin's settings may hold only `agent` and
+// `subagentStatusLine` (2.1.335). A session does not take one out: no allow rule approves a write to Claude Code's
+// settings files (docs: permission-modes, "Protected paths"), and the next session's start writes it again.
+//
+// The deny rules (design §15: seatbelts) stop a confused session, not a determined one: Claude Code matches the
+// command text, so `bash -c '...'` or a script gets past them. The boundary is GitHub's ruleset and the agent's rights
+// (§14).
 //
 // Syntax (code.claude.com/docs/en/permissions): `*` matches any text, anywhere; a trailing ` *` also matches the
 // bare command when it is the rule's only `*`; deny rules apply to every part of a compound command and past
 // leading variable assignments; a Read rule also covers cat, head, tail and redirections in Bash. A user-level deny
 // beats an allow at any other level.
-import { existsSync } from "node:fs";
+import { copyFileSync, existsSync } from "node:fs";
 import os from "node:os";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
-import { isRecord, isStringArray, readJsonFile } from "../../lib/json.ts";
+import { isRecord, isStringArray, readJsonFile, writeJsonFile } from "../../lib/json.ts";
 import { nonEmpty, toPosix } from "../../lib/paths.ts";
 
 // The commands denied to the Bash tool, the one shell tool sessions keep. The PowerShell tool is denied whole: a bare
@@ -91,6 +97,28 @@ function credentialStores(claudeDir: string, home: string, env: NodeJS.ProcessEn
 // (src/commands/monitor.ts). That the tool's schema still says so is checked by the skill `work` before each call:
 // the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no `ccd_pr`).
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
+
+/**
+ * The kit's rules missing from the settings file, and how to add them; undefined when it has them all. It takes none
+ * out: none has been dropped or narrowed yet, and the PR that first does so has it remove the old one (decisions).
+ */
+export function rulesChange(settingsFile: string): { added: string[]; apply(): void } | undefined {
+  const settings = readSettings(settingsFile);
+  const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map(
+    (rule) => `deny ${rule}`,
+  );
+  const added = [...deny, ...addRules(settings, "allow", ALLOW_RULES, settingsFile).map((rule) => `allow ${rule}`)];
+  if (added.length === 0) return undefined;
+  return {
+    added,
+    apply: () => {
+      // The person's own file: one copy of what was there before the first change.
+      if (existsSync(settingsFile) && !existsSync(`${settingsFile}.honsha.bak`))
+        copyFileSync(settingsFile, `${settingsFile}.honsha.bak`);
+      writeJsonFile(settingsFile, settings);
+    },
+  };
+}
 
 /** The settings file as an object; an empty one when it does not exist yet. Never guesses at a broken file. */
 export function readSettings(file: string): Record<string, unknown> {
