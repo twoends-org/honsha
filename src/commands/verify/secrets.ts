@@ -11,6 +11,7 @@ import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSy
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
 import { failure, runOk } from "../../lib/exec.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { failed, lastLines, passed, type Context, type StepResult } from "./step.ts";
 
@@ -125,14 +126,15 @@ export async function scanSecrets(ctx: Context): Promise<StepResult> {
         `Betterleaks failed (exit ${result.code}): the scan is incomplete`,
         lastLines(result, 20),
       );
-    // Where each finding is, never its value (the scan runs with --redact as well).
+    // Where each finding is, never its value (the scan runs with --redact as well), as a visible line: a file name
+    // is the change's text.
     const findings: unknown = JSON.parse(readFileSync(report, "utf8"));
     if (!Array.isArray(findings)) throw new CliError(`unexpected Betterleaks report in ${report}`);
     const places = findings.map((finding: Record<string, unknown>) => {
       const commit = typeof finding["Commit"] === "string" ? finding["Commit"].slice(0, 12) : "?";
-      return (
+      return visibleLine(
         `${String(finding["File"])}:${String(finding["StartLine"])} ` +
-        `${String(finding["RuleID"])} (commit ${commit})`
+          `${String(finding["RuleID"])} (commit ${commit})`,
       );
     });
     return failed(

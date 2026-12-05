@@ -10,6 +10,7 @@ import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import { isRecord } from "../../lib/json.ts";
 import { RELEASE_AGE_MINUTES } from "../../lib/pnpm.ts";
 import { quoted } from "../../lib/quoted.ts";
@@ -97,7 +98,9 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   }
   const summary =
     head === undefined && base.code !== 0 ? `no ${LOCKFILE}` : `${added.length} new or changed package(s)`;
-  return problems.length > 0 ? failed("deps", summary, [...problems, ...notes]) : passed("deps", summary, notes);
+  // A lockfile key and a workspace entry are the change's text: each problem shows as a visible line.
+  const shown = problems.map(visibleLine);
+  return problems.length > 0 ? failed("deps", summary, [...shown, ...notes]) : passed("deps", summary, notes);
 }
 
 /** Why a package that the change adds cannot stay, or undefined when it can. */

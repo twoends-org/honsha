@@ -114,6 +114,18 @@ test("the registry's error is quoted: one line, without control or invisible cha
   assert.doesNotMatch(result.details.at(-1) ?? "", /[\p{Cc}\p{Default_Ignorable_Code_Point}]/u);
 });
 
+test("a lockfile key and a workspace entry show as visible lines: escapes and control characters leave them, counted", async (t) => {
+  const { repo, base } = projectWith(t, [], ["tar\u001b[31mball\u0007@https://example.org/tarball.tgz"]);
+  repo.commit({ "pnpm-workspace.yaml": "minimumReleaseAgeExclude:\n  - 'left\u001b[1m-pad@1.0.0' # GHSA-abcd-efgh-ijkl\n" });
+  const result = await checkDependencies(testContext(t, repo.dir, base));
+  assert.equal(result.status, "failed");
+  const removed = (n: number) => `(control or invisible characters removed: ${n})`;
+  assert.deepEqual(result.details, [
+    `pnpm-workspace.yaml: exception "left-pad@1.0.0" must name one exact version (name@1.2.3) ${removed(4)}`,
+    `tarball@https://example.org/tarball.tgz does not come from the registry: its release age cannot be checked ${removed(6)}`,
+  ]);
+});
+
 function projectWith(t: TestContext, before: string[], after: string[]): { repo: TestRepo; base: string } {
   const repo = makeRepo(t, { "pnpm-lock.yaml": lockfile(before) });
   const base = repo.git("rev-parse", "HEAD").trim();

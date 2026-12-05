@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import path from "node:path";
 import { test } from "node:test";
+import { internalError } from "../../src/cli.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { failure, MAX_BUFFER, run, runOk, runShell, runSync } from "../../src/lib/exec.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
@@ -40,6 +41,17 @@ test("a failing program's error quotes the first line of what it said, without c
   assert.equal(silent.message, "tool run failed (exit 4)");
   const bell = failure("tool run", { code: 4, stdout: "\u0007\n", stderr: "", timedOut: false });
   assert.equal(bell.message, "tool run failed (exit 4): (control or invisible characters removed: 1)");
+});
+
+test("an internal error shows its stack, each line without escapes, control or invisible characters", () => {
+  const error = new Error("bad \u001b[2Jinput\u0007");
+  error.stack = `${error.message}\n    at parse (src/a.ts:1:1)\r\n    at ​main`;
+  assert.equal(
+    internalError(error),
+    "honsha: internal error\nbad input (control or invisible characters removed: 5)\n    at parse (src/a.ts:1:1)\n" +
+      "    at main (control or invisible characters removed: 1)\n",
+  );
+  assert.equal(internalError("plain"), "honsha: internal error\nplain\n");
 });
 
 test("a missing working folder is named as such, not as a missing program", async (t) => {

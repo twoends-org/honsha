@@ -6,6 +6,7 @@ import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { isCommand, type Command } from "./lib/command.ts";
 import { CliError, EXIT } from "./lib/errors.ts";
+import { visibleLine } from "./lib/invisible.ts";
 import { HANDED_OVER, handedOver, installedCli } from "./lib/kit.ts";
 import { claudeDir, KIT_ROOT } from "./lib/paths.ts";
 
@@ -41,6 +42,15 @@ async function help(): Promise<string> {
   }
   lines.push(`  ${"help".padEnd(width)}  Shows this list.`);
   return `${lines.join("\n")}\n`;
+}
+
+/**
+ * An error the kit did not expect, as stderr shows it: its stack, whose message may quote outside text, each line a
+ * visible one (lib/invisible.ts).
+ */
+export function internalError(error: unknown): string {
+  const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
+  return `honsha: internal error\n${text.split(/\r?\n/).map(visibleLine).join("\n")}\n`;
 }
 
 export async function main(argv: string[]): Promise<number> {
@@ -90,9 +100,7 @@ if (import.meta.main) {
       process.stderr.write(`honsha: ${error.message}\n`);
       process.exitCode = error.code;
     } else {
-      process.stderr.write(
-        `honsha: internal error\n${error instanceof Error ? (error.stack ?? error.message) : String(error)}\n`,
-      );
+      process.stderr.write(internalError(error));
       process.exitCode = EXIT.internal;
     }
   }
