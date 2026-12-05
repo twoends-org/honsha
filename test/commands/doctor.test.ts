@@ -402,8 +402,8 @@ test("a rule missing from the settings is named, with who writes it; host setup 
   writeFileSync(settingsFile, "{ not json");
   assert.throws(() => checkRules(settingsFile));
 
-  const setup = await checkHostSetup(io({}).run, hostDir, false);
-  assert.deepEqual([setup.status, setup.summary, setup.details], ["warn", "not up to date: run honsha host setup", [`write the timers' shim ${shimFile(hostDir)}`]]);
+  const shim = await checkHostSetup(io({}).run, hostDir, false);
+  assert.deepEqual([shim.status, shim.summary, shim.details], ["warn", "not up to date: run honsha host setup", [`write the timers' shim ${shimFile(hostDir)}`]]);
   await shimChange(hostDir)?.apply();
   assert.equal((await checkHostSetup(io({}).run, hostDir, false)).status, "ok");
 });
