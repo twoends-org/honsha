@@ -27,6 +27,7 @@ import {
   repoRoot,
 } from "../lib/git.ts";
 import { matchAny } from "../lib/glob.ts";
+import { visibleLines } from "../lib/invisible.ts";
 import { hostNames, scanChange, withoutRepo } from "../lib/names.ts";
 import { hostDir } from "../lib/paths.ts";
 import { quoted } from "../lib/quoted.ts";
@@ -95,7 +96,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
   const status = runOk("git", ["status", "--porcelain=v1", "--untracked-files=normal"], { cwd: root });
   if (status.trim() !== "")
     throw new CliError(
-      `the working tree has uncommitted changes (a PR body file belongs outside it):\n${status.trimEnd()}`,
+      `the working tree has uncommitted changes (a PR body file belongs outside it):\n${visibleLines(status.trimEnd())}`,
     );
   for (const kind of ["verify", "review"] as const) {
     if (!stampIsCurrent(root, kind))

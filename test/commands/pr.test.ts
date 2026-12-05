@@ -287,6 +287,19 @@ test("an update requests the person's review again unless their latest review, c
   await assert.rejects(edit([], ["agent-bot"]), (error) => error instanceof CliError && error.message.startsWith("no account other than the one gh is signed in as has admin rights"));
 });
 
+test("what the remote says when it refuses the push is shown without invisible characters", async (t) => {
+  const { repo, bare } = setup(t);
+  stamp(repo);
+  // Git shows a remote's control characters as ^X itself, but passes invisible ones: here a right-to-left override.
+  writeFileSync(path.join(bare, "hooks", "pre-receive"), "#!/bin/sh\nprintf 'refused \\342\\200\\256here\\n' >&2\nexit 1\n", { mode: 0o755 });
+  await assert.rejects(pr(repo.dir, NARRATIVE, fakeGitHub(GITHUB).io), (error) => {
+    assert.ok(error instanceof Error);
+    assert.match(error.message, /^git push failed:\n[\s\S]*remote: refused here *\(control or invisible characters removed: 1\)\n/);
+    assert.doesNotMatch(error.message, /‮/);
+    return true;
+  });
+});
+
 test("never merges, never turns on auto-merge, never force-pushes", async (t) => {
   const { repo, bare } = setup(t);
   stamp(repo);

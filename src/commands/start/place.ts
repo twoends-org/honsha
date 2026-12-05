@@ -32,7 +32,9 @@ export function choosePlace(root: string, number: number, title: string): Place 
     return { dir: root, branch, made: "branch" };
   }
   if (runSync("git", ["remote", "get-url", "origin"], { cwd: root }).code === 0) {
-    runOk("git", ["fetch", "--quiet", "origin", main], { cwd: root });
+    // Never waits on a sign-in prompt or a stalled network.
+    const env = { ...process.env, GIT_TERMINAL_PROMPT: "0" };
+    runOk("git", ["fetch", "--quiet", "origin", main], { cwd: root, env, timeoutMs: 120_000 });
   }
   const dir = path.join(root, ".claude", "worktrees", branch.replace("/", "-"));
   try {

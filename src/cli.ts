@@ -6,7 +6,7 @@ import { enableCompileCache } from "node:module";
 import { fileURLToPath } from "node:url";
 import { isCommand, type Command } from "./lib/command.ts";
 import { CliError, EXIT } from "./lib/errors.ts";
-import { visibleLine } from "./lib/invisible.ts";
+import { visibleLines } from "./lib/invisible.ts";
 import { HANDED_OVER, handedOver, installedCli } from "./lib/kit.ts";
 import { claudeDir, KIT_ROOT } from "./lib/paths.ts";
 
@@ -50,7 +50,7 @@ async function help(): Promise<string> {
  */
 export function internalError(error: unknown): string {
   const text = error instanceof Error ? (error.stack ?? error.message) : String(error);
-  return `honsha: internal error\n${text.split(/\r?\n/).map(visibleLine).join("\n")}\n`;
+  return `honsha: internal error\n${visibleLines(text)}\n`;
 }
 
 export async function main(argv: string[]): Promise<number> {

@@ -5,6 +5,7 @@
 import { CliError } from "../../lib/errors.ts";
 import { runSync } from "../../lib/exec.ts";
 import { ghJson, ghOk, type GhRunner } from "../../lib/gh.ts";
+import { visibleLines } from "../../lib/invisible.ts";
 import { hasFields } from "../../lib/json.ts";
 import { people } from "../../lib/person.ts";
 
@@ -84,7 +85,7 @@ export function push(root: string, branch: string): void {
   });
   if (result.code !== 0) {
     throw new CliError(
-      `git push failed: ${result.stderr.trim()}\n` +
+      `git push failed:\n${visibleLines(result.stderr.trim())}\n` +
         `Never force-push. If origin's ${branch} has commits this branch lacks, ` +
         `merge them, then run honsha verify and honsha review again.`,
     );
