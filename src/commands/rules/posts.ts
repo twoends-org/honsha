@@ -25,7 +25,7 @@ const SKIPPED = /^(?:if|then|else|elif|do|while|until|!|\w+=.*|)$/s;
 // What makes gh pick another repository than the one the hook's folder has.
 const MOVES = new Set(["cd", "pushd", "popd"]);
 const REPO_VARIABLE = /^(?:GH_REPO|GH_HOST|GIT_DIR|GIT_WORK_TREE)=/;
-// gh with a folder, `.exe`, quotes, a subshell's opening or another letter case: a post read too widely is only scanned.
+// gh with a folder, `.exe`, quotes, a subshell's opening, any letter case: a post read too widely is only scanned.
 const POST = new RegExp(String.raw`(?:^|\s)(?:\S*[/\\"'({])?gh(?:\.exe)?["']*\s+(?:${WRITES}|${SENDS})`, "is");
 // A heredoc: its quote, its delimiter, the rest of its first line and its body, up to the delimiter's own line.
 const HEREDOC = /<<-?[\t ]*(['"]?)(\w+)\1([^\n]*)\n([\s\S]*?)\n[\t ]*\2[\t ]*(?=\n|$)/g;
@@ -151,9 +151,8 @@ function targets(words: readonly string[]): (string | null)[] {
     // A URL is a target even after a flag, which may take no value; one the scan does not read makes it unknown.
     if (/^https?:\/\//i.test(word)) return [ISSUE_URL.exec(word)?.[1] ?? null];
     if (/^-[^-=]$|^--[^=]+$/.test(before)) return [];
-    if (/^-R./.test(word)) return [REPO.exec(word.slice(2).replace(/^=/, ""))?.[1] ?? null];
-    if (word.startsWith("--repo=")) return [REPO.exec(word.slice(7))?.[1] ?? null];
-    if (word.startsWith("GH_REPO=")) return [REPO.exec(word.slice(8))?.[1] ?? null];
+    const given = /^(?:-R=?|--repo=|GH_REPO=)(.+)$/s.exec(word)?.[1];
+    if (given !== undefined) return [REPO.exec(given)?.[1] ?? null];
     if (api !== -1 && at > api) return [API_REPO.exec(word)?.[1]];
     return [ISSUE_URL.exec(word)?.[1]];
   });
