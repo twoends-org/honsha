@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
-import { runHook } from "../../src/commands/rules/hook.ts";
+import { MAX_INPUT, runHook } from "../../src/commands/rules/hook.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import type { RunResult } from "../../src/lib/exec.ts";
 import { isRecord } from "../../src/lib/json.ts";
@@ -54,6 +54,23 @@ test("cli: a monitor that cannot run exits with a failure, not 0", (t) => {
   rmSync(path.join(kit.root, "src", "commands", "rules", "hook.ts"));
   const result = kit.hook("monitor", { session_id: "s1", cwd, tool_name: TOOL, tool_input: { auto_fix: true } }, cwd);
   assert.deepEqual([result.code, result.stdout], [EXIT.internal, ""]);
+});
+
+test("cli: a hook input over the cap is not read further: monitor and rules refuse the call, context goes on", (t) => {
+  const kit = makeKit(t);
+  const cwd = makeTempDir(t);
+  const padding = "x".repeat(MAX_INPUT);
+  const inputs = {
+    monitor: { session_id: "s1", cwd, tool_name: TOOL, tool_input: { auto_fix: true, url: PR }, padding },
+    rules: { session_id: "s1", cwd, tool_name: "Write", tool_input: { file_path: path.join(cwd, "a.ts"), content: padding } },
+  };
+  for (const [hook, input] of Object.entries(inputs)) {
+    const result = kit.hook(hook === "rules" ? "rules" : "monitor", input, cwd);
+    assert.deepEqual([result.code, result.stdout], [EXIT.internal, ""], hook);
+    assert.match(result.stderr, new RegExp(`^honsha ${hook}: cannot decide, [^\\n]*: the hook input is over ${MAX_INPUT} bytes\\n$`), hook);
+  }
+  const context = kit.hook("context", { session_id: "s1", cwd, source: "startup", padding }, cwd);
+  assert.deepEqual([context.code, context.stdout, context.stderr], [EXIT.ok, "", `honsha context: skipped: the hook input is over ${MAX_INPUT} bytes\n`]);
 });
 
 test("an internal error exits with the hook's own failure code after one stderr line: 70 for monitor and rules, 0 for context", async (t) => {
