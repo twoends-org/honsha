@@ -7,9 +7,10 @@
 import { readFileSync } from "node:fs";
 import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
-import { withoutInvisible } from "../../lib/invisible.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { kitPath } from "../../lib/paths.ts";
+import { quoted } from "../../lib/quoted.ts";
 
 export type AgentName = "reviewer" | "security-reviewer";
 
@@ -137,15 +138,14 @@ export async function askReviewer(
 export function structuredOutput(result: RunResult, who: string): unknown {
   if (result.timedOut) throw new CliError(`${who} timed out`);
   const value = parseJson(result.stdout);
-  if (value === undefined)
-    throw new CliError(`${who} failed (exit ${result.code}): ${programMessage(result).slice(0, 500)}`);
+  if (value === undefined) throw new CliError(`${who} failed (exit ${result.code}): ${quoted(programMessage(result))}`);
   if (!isRecord(value) || value["is_error"] === true || value["structured_output"] === undefined) {
     // Only text is quoted: an object in these fields would print as [object Object].
     const detail = isRecord(value)
       ? [value["result"], value["subtype"]].find((field) => typeof field === "string")
       : undefined;
     throw new CliError(
-      `${who} gave no verdict (exit ${result.code})${detail === undefined ? "" : `: ${detail.slice(0, 500)}`}`,
+      `${who} gave no verdict (exit ${result.code})${detail === undefined ? "" : `: ${quoted(detail)}`}`,
     );
   }
   return value["structured_output"];
@@ -154,31 +154,29 @@ export function structuredOutput(result: RunResult, who: string): unknown {
 /**
  * Claude Code validates the answer against the schema. The script checks again what decides the outcome, and
  * what a schema cannot say: one answer for each numbered entry, and none for an entry the pack does not number.
- * Before any of that, every text in it loses its invisible characters: a reviewer that read hidden instructions in a
- * file could pass them on to the session, the stamp and the PR.
+ * Before any of that, every text in it becomes a visible line: a reviewer that read hidden instructions or escapes in
+ * a file could pass them on to the session, the stamp and the PR, or start a line of its own in them.
  */
 export function parseVerdict(output: unknown, entries: number, who: string): Verdict {
   const value = visible(output);
-  if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${JSON.stringify(value).slice(0, 300)}`);
+  if (!isVerdict(value)) throw new CliError(`${who} gave a malformed verdict: ${quoted(JSON.stringify(value))}`);
   if (value.entries.some(({ entry }) => entry < 1 || entry > entries))
     throw new CliError(`${who} answered an entry outside 1 to ${entries}`);
-  const missing = Array.from({ length: entries }, (_, i) => i + 1).find(
-    (entry) => !value.entries.some((answer) => answer.entry === entry),
-  );
+  const answered = new Set(value.entries.map((answer) => answer.entry));
+  const missing = Array.from({ length: entries }, (_, i) => i + 1).find((entry) => !answered.has(entry));
   if (missing !== undefined) throw new CliError(`${who} gave no answer for entry ${missing}`);
   return value;
 }
 
 /**
- * `value` with each string in it, at any depth, without its invisible characters (lib/invisible.ts) and saying how
- * many it lost, never silently. Object.fromEntries defines own properties: a `__proto__` key stays a plain key.
+ * `value` with each string in it, at any depth, as a visible line (lib/invisible.ts): one line, without ANSI escapes,
+ * control or invisible characters, saying how many it lost, never silently. Object.fromEntries defines own
+ * properties: a `__proto__` key stays a plain key.
  */
 function visible(value: unknown): unknown {
   if (Array.isArray(value)) return value.map(visible);
   if (isRecord(value)) return Object.fromEntries(Object.entries(value).map(([key, item]) => [key, visible(item)]));
-  if (typeof value !== "string") return value;
-  const { text, removed } = withoutInvisible(value);
-  return removed === 0 ? text : `${text} (invisible characters removed: ${removed})`;
+  return typeof value === "string" ? visibleLine(value) : value;
 }
 
 function isVerdict(value: unknown): value is Verdict {

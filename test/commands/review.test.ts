@@ -367,7 +367,7 @@ test("invisible characters in the round before's points and the author's commits
   const pack = next.calls[0]?.input ?? "";
   assert.doesNotMatch(pack, INVISIBLE);
   assert.match(pack, /This pack held 1 invisible characters/);
-  assert.match(pack, /```\n3\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
+  assert.match(pack, /```\n3\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(control or invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
   assert.match(pack, /\nFinding 1: the flag is named by the issue\.\n/);
   assert.match(next.output.join(""), /round 2 of 100, reviewer, 3 entries; 1 invisible characters removed from the pack/);
 });

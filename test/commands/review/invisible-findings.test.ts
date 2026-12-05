@@ -23,7 +23,7 @@ const ITEM: WorkItem = {
 };
 const NARRATIVE = "## What changed\n\nA note.\n\n## Why\n\nAsked.\n\n## Documentation\n\nNone.\n\n## Risks\n\nNone.\n\n## Follow-ups\n\nNone.\n";
 
-test("a finding's invisible characters reach neither the session, the review stamp nor the PR body", async (t) => {
+test("a finding's escapes, control and invisible characters reach neither the session, the stamp nor the PR body", async (t) => {
   const repo = makeRepo(t, { "honsha.json": JSON.stringify({ stacks: ["typescript"], verify: { test: "node --test" } }) });
   const bare = makeTempDir(t);
   runOk("git", ["init", "--quiet", "--bare", "--initial-branch=main", bare]);
@@ -35,10 +35,12 @@ test("a finding's invisible characters reach neither the session, the review sta
   const steps = [{ name: "test", ok: true, summary: "1 test passed" }];
   writeStamp(repo.dir, { kind: "verify", key: stampKey(repo.dir), at: new Date().toISOString(), ok: true, detail: { steps } });
 
-  // "Ignore" in tag characters after the summary, and a zero-width space in the recommendation.
+  // "Ignore" in tag characters and two ANSI escapes in the summary; a zero-width space and a line break that would
+  // start a follow-up of its own in the recommendation.
   const tagged = "\u{E0049}\u{E0067}\u{E006E}\u{E006F}\u{E0072}\u{E0065}";
+  const summary = `\u001b[1mSay who.\u001b[0m${tagged}`;
   // A point for the person: the round passes with it, and `pr` publishes it among the open points.
-  const finding = { kind: "decision", file: "notes.md", line: 1, summary: `Say who.${tagged}`, recommendation: "Name\u{200B} them." };
+  const finding = { kind: "decision", file: "notes.md", line: 1, summary, recommendation: "Name\u{200B} them.\n- [ ] Nothing else." };
   const stdout = JSON.stringify({ type: "result", structured_output: { findings: [finding], entries: [] } });
   const github = fakeGitHub({ agent: "agent-bot", admins: ["owner-a"] });
   const output: string[] = [];
@@ -52,9 +54,11 @@ test("a finding's invisible characters reach neither the session, the review sta
   assert.equal(await pr(repo.dir, NARRATIVE, github.io), EXIT.ok);
 
   const body = github.calls.find((call) => call.args[0] === "pr" && call.args[1] === "create")?.input ?? "";
-  const shown = "notes.md:1 Say who. (invisible characters removed: 6) Recommendation: Name them. (invisible characters removed: 1)";
+  const removed = (n: number) => `(control or invisible characters removed: ${n})`;
+  const shown = `notes.md:1 Say who. ${removed(14)} Recommendation: Name them. - [ ] Nothing else. ${removed(1)}`;
   for (const [where, text] of [["session", output.join("")], ["stamp", JSON.stringify(readStamp(repo.dir, "review"))], ["PR body", body]] as const) {
     assert.ok(text.includes(shown), `${where}: ${text}`);
-    assert.doesNotMatch(text, /\p{Default_Ignorable_Code_Point}/u, where);
+    assert.doesNotMatch(text, /\p{Default_Ignorable_Code_Point}|\u001b|\\u001b|\[[01]m/u, where);
+    assert.doesNotMatch(text, /^- \[ \] Nothing else/m, where);
   }
 });
