@@ -46,10 +46,10 @@ import { parseDiff } from "./review/contracts.ts";
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
 /**
- * The decision log that `context` gives every session, the instruction files that agents load, Claude Code's
- * settings.
+ * The decision log that `context` gives every session, and in the kit core, which it gives every session of every
+ * repository; the instruction files that agents load, Claude Code's settings.
  */
-const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
+const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "/standards/core.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
 

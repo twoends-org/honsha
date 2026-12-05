@@ -16,6 +16,9 @@
 //
 //   - [ ] <what to do>
 //
+// The list ends at its first other line after a blank one: from there, text that closes the body, such as an
+// attribution, which stays last.
+//
 // `sweep` makes an issue of every unticked item; the person drops one by ticking it (`- [x]`) before the merge.
 import { CliError } from "../../lib/errors.ts";
 import type { WorkItem } from "../../lib/state.ts";
@@ -26,6 +29,8 @@ export interface Narrative {
   documentation: string;
   risks: string;
   followUps: string[];
+  /** What follows the follow-up list after a blank line, such as an attribution: the body's last lines. */
+  closing: string;
 }
 
 export interface BodyParts {
@@ -60,7 +65,12 @@ export function readNarrative(text: string): Narrative {
     if (!found.has(name)) problems.push(`missing "## ${name}"`);
     else if (found.get(name) === "") problems.push(`"## ${name}" is empty`);
   }
-  const list = found.get(FOLLOW_UPS) ?? "";
+  const lines = (found.get(FOLLOW_UPS) ?? "").split("\n");
+  // The list ends at its first other line after a blank one, which starts the text that closes the body.
+  const end = lines.findIndex(
+    (line, at) => lines[at - 1]?.trim() === "" && line.trim() !== "" && !FOLLOW_UP.test(line.trim()) && !NONE.test(line.trim()),
+  );
+  const list = lines.slice(0, end === -1 ? undefined : end).join("\n").trim();
   const followUps: string[] = [];
   for (const line of NONE.test(list)
     ? []
@@ -86,6 +96,7 @@ export function readNarrative(text: string): Narrative {
     documentation: content("Documentation"),
     risks: content("Risks"),
     followUps,
+    closing: end === -1 ? "" : lines.slice(end).join("\n").trim(),
   };
 }
 
@@ -109,6 +120,7 @@ export function composeBody(parts: BodyParts): string {
       parts.openPoints.length > 0 ? bullets(parts.openPoints.map(oneLine)) : "None.",
     ),
     section(FOLLOW_UPS, followUps.length > 0 ? followUps.map((text) => `- [ ] ${text}`).join("\n") : "None."),
+    ...(parts.narrative.closing === "" ? [] : [parts.narrative.closing]),
   ];
   return `${sections.join("\n\n")}\n`;
 }

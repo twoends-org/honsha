@@ -44,8 +44,8 @@ with what the last round allowed leaves.
 ## 5. Pull request
 
 Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
-none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
-worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
+none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each; after a blank line, text that
+closes the body), in a file outside the worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
 the review's open points: never repeat one among your own follow-ups. Pushing is `pr`'s step alone: it scans the
 change for personal names first, and `host setup` denies a hand `git push`.
 

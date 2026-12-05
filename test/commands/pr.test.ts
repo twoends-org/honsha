@@ -183,12 +183,14 @@ test("flags a change to what every session is told or allowed, at any depth for 
     "packages/web/AGENTS.md": "Rules.\n",
     "packages/web/CLAUDE.md": "Rules.\n",
     "src/decisions.md": "Not the log.\n",
+    "standards/core.md": "# Core\n",
+    "standards/areas/input.md": "# Input\n",
   });
   stamp(repo);
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
-  const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`.";
+  const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`, `standards/core.md`.";
   assert.ok(bodyOf(github).includes(`## Flags\n\n- ${flag}\n\n## What changed`));
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
 });
@@ -436,4 +438,18 @@ test("the body ends with the session's follow-ups for sweep: one line each, with
   const parts = { item: ITEM, closes: true, flags: [], narrative: { ...narrative, followUps }, verified: ["ok"], checklists: "none", openPoints: [] };
   assert.ok(composeBody(parts).endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] Tidy the names.\n"));
   assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] } }).endsWith("## Follow-ups\n\nNone.\n"));
+});
+
+test("text after the follow-up list and a blank line closes the body, after the list sweep reads", () => {
+  const closing = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+  const narrative = readNarrative(`${NARRATIVE}\n\n- [ ] Tidy the names.\n\n${closing}\nsecond line`);
+  assert.deepEqual([narrative.followUps, narrative.closing], [["Document the flag in the README.", "Tidy the names."], `${closing}\nsecond line`]);
+  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [] };
+  assert.ok(composeBody(parts).endsWith(`- [ ] Tidy the names.\n\n${closing}\nsecond line\n`));
+  const none = readNarrative(NARRATIVE.replace("- [ ] Document the flag in the README.", `None.\n\n${closing}`));
+  assert.deepEqual([none.followUps, none.closing], [[], closing]);
+  assert.equal(readNarrative(NARRATIVE).closing, "");
+  // Without a blank line, or before any follow-up line, the text is no follow-up.
+  assert.throws(() => readNarrative(`${NARRATIVE}\n${closing}`), /not: 🤖 Generated/);
+  assert.throws(() => readNarrative(NARRATIVE.replace("- [ ] Document", "* Document")), /not: \* Document/);
 });
