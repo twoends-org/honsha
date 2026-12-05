@@ -242,8 +242,11 @@ a commit's short SHA with its author, committer, message line, path or file line
 
 `scripts/probe.ts` confirms on a throwaway repository with the same ruleset that the agent account cannot merge without
 your approval, cannot push to the default branch, cannot satisfy the required check with its own statuses, that a new
-push dismisses your approval, and that a branch workflow cannot read an environment secret. At the end it asks you to
-approve and merge its pull request from GitHub Mobile, and prints a checklist. Leave the check `names` out of that
+push dismisses your approval, that a branch workflow cannot read an environment secret, and that `gh pr edit
+--add-reviewer` then requests your review again, as `honsha pr` does. It opens two pull requests and approves both
+with your `gh` login. Near the end it asks you to approve and merge the first from GitHub Mobile; then it merges the
+default branch into the second, and reads whether your approval stands and the second can merge, as a session's merge
+of main does. It prints a checklist and leaves the second pull request open. Leave the check `names` out of that
 repository's ruleset: the probe's workflow reports `verify / verify` alone, so `names` would block the final merge.
 
 Run it in a terminal of your own, outside Claude Code: set `GH_TOKEN` to the agent's token in that terminal only, and

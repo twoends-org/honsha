@@ -453,7 +453,9 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
   - the agent cannot push to the default branch;
   - a status posted by the agent does not satisfy `verify`;
   - a branch workflow cannot read an environment secret;
-  - the person can approve and merge from GitHub Mobile.
+  - after a push dismissed the approval, `gh pr edit --add-reviewer` requests the person's review again, as `pr` does;
+  - the person can approve and merge from GitHub Mobile;
+  - a push that only merges the default branch into an approved PR keeps the approval, and the PR can merge (§7).
 - **A client's repository.** No session works there unless the client invites the agent account. The client's rules then apply.
 
 ## 15. Security model
@@ -547,7 +549,7 @@ Each objective leaves a tool that is used from then on.
 | --- | --- | --- |
 | O1 | Stopping the first edit with the rules (deny once, then retry) works in the desktop app and the CLI | verified 2026-12-02 in both |
 | O1 | The `context` output stays within 10,000 characters. Above it, Claude Code saves the text to a file and the session sees only a 2 KB preview (verified 2026-12-02) | verified 2026-12-03: 7,159 characters in the kit, 5,264 in a project |
-| O1 | The probe on a public repository | verified 2026-12-03: every check passed on a throwaway public repository |
+| O1 | The probe on a public repository | verified 2026-12-03: every check passed on a throwaway public repository; its checks `request` and `update` (§14), added since, to verify: the person runs the probe again, and §7 follows the result |
 | O1 | The secret scanner, chosen from the November trial | decided 2026-12-02: Betterleaks 1.10.1 (`src/commands/verify/secrets.ts`) |
 | O1 | The Windows host file and `rules` on the first shell command: in O1's integration, or as the kit's first item after O1 | decided 2026-12-02: in O1's integration |
 | O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | verified 2026-12-03 on the kit's first PR: the job reads the secret under `pull_request_target` once a repository Actions policy allows the event (GitHub blocks it on public repositories since 2026-12-02), and its check is required |
