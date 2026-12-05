@@ -4,7 +4,7 @@
 // refused, since a check that cannot decide denies: one the shell expands (a variable, a command substitution, outside
 // single quotes and quoted heredocs), standard input without a heredoc, a file that is not a regular one of a body's
 // size. So is a post whose repository the command does not say in its own words (a GraphQL mutation, a `cd` first): it
-// is scanned as public. Like the deny rules, it reads the command a session writes, so a script that posts gets past it.
+// is scanned as public. Like the deny rules, it reads the command a session writes: a script that posts gets past it.
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isPublicRepo, originRepo, type GhRunner } from "../../lib/gh.ts";
