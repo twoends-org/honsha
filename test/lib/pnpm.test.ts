@@ -15,12 +15,13 @@ test("a tool's files come in batches whose command line cmd.exe takes, each file
 });
 
 test("dlx holds what it installs to the release age, with no missing publish time, and to the trust policy", () => {
-  assert.deepEqual(dlxArgs(["--package=tool@1.0.0", "tool", "--flag"]), [
+  assert.deepEqual(dlxArgs(["--package=tool@1.0.0", "tool", "--flag"], { XDG_CACHE_HOME: path.join("x", "cache") }), [
     "--silent",
     "dlx",
     "--config.minimumReleaseAge=10080",
     "--config.minimumReleaseAgeIgnoreMissingTime=false",
     "--config.trustPolicy=no-downgrade",
+    `--config.cache-dir=${path.join("x", "cache", "honsha", "pnpm")}`,
     "--package=tool@1.0.0",
     "tool",
     "--flag",

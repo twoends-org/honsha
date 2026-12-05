@@ -4,6 +4,7 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "./errors.ts";
 import { run, type RunOptions, type RunResult } from "./exec.ts";
+import { cacheDir } from "./paths.ts";
 
 interface Invocation {
   file: string;
@@ -42,9 +43,15 @@ export function pnpm(args: readonly string[], options: RunOptions = {}): Promise
   return run(file, [...prefix, ...args], options);
 }
 
-/** The arguments of `pnpm dlx` with the kit's settings; --silent hides the install's progress, not a refusal. */
-export function dlxArgs(args: readonly string[]): string[] {
-  return ["--silent", "dlx", ...DLX_SETTINGS, ...args];
+/**
+ * The arguments of `pnpm dlx` with the kit's settings; --silent hides the install's progress, not a refusal.
+ *
+ * Its cache is the kit's, not pnpm's default %LOCALAPPDATA%\pnpm-cache on Windows. The Claude desktop app's container
+ * writes a session's new files under %LOCALAPPDATA% to its own copy, so an install into an entry made outside the app
+ * gets links to a real path where nothing is, which Node cannot follow (MODULE_NOT_FOUND).
+ */
+export function dlxArgs(args: readonly string[], env: NodeJS.ProcessEnv = process.env): string[] {
+  return ["--silent", "dlx", ...DLX_SETTINGS, `--config.cache-dir=${path.join(cacheDir(env), "pnpm")}`, ...args];
 }
 
 /** `pnpm dlx` held to the release age and the trust policy: `args` start with the `--package=` pins. */
