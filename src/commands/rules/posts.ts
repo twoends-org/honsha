@@ -3,9 +3,10 @@
 // command line holds, heredocs included, and the files it names for a body or a field. A text the hook cannot see is
 // refused, since a check that cannot decide denies: one the shell expands (a variable, a command substitution, outside
 // single quotes and quoted heredocs), standard input without a heredoc, a file that is not a regular one of a body's
-// size, a post another program runs (`bash -c`, `xargs`). A post whose repository the command does not say in its own
-// words, or in a form the scan reads (a GraphQL mutation, a `cd` first), is scanned as public. Like the deny rules, it
-// reads the command a session writes: a script that posts gets past it.
+// size, a post another program runs (`bash -c`, `xargs`), a relative file after the line changes folder. A post whose
+// repository the command does not say in its own words, or in a form the scan reads (a GraphQL mutation, a `cd` first,
+// a URL it does not read), is scanned as public; so is one the hook finds in another program's words or in a heredoc
+// alone. Like the deny rules, it reads the command a session writes: a script that posts gets past it.
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isPublicRepo, originRepo, type GhRunner } from "../../lib/gh.ts";
@@ -21,13 +22,17 @@ const SHELLS = "bash sh zsh dash pwsh powershell cmd eval exec command";
 const WRAPPERS = new Set(`${SHELLS} xargs env nohup timeout sudo nice time watch parallel script`.split(" "));
 // What comes before a command's program: a shell keyword, a variable it sets, nothing left of a subshell's opening.
 const SKIPPED = /^(?:if|then|else|elif|do|while|until|!|\w+=.*|)$/s;
-const POST = new RegExp(String.raw`\bgh\s+(?:${WRITES}|${SENDS})`, "s");
+// What makes gh pick another repository than the one the hook's folder has.
+const MOVES = new Set(["cd", "pushd", "popd"]);
+const REPO_VARIABLE = /^(?:GH_REPO|GH_HOST|GIT_DIR|GIT_WORK_TREE)=/;
+// gh with a folder, `.exe`, quotes, a subshell's opening or another letter case: a post read too widely is only scanned.
+const POST = new RegExp(String.raw`(?:^|\s)(?:\S*[/\\"'({])?gh(?:\.exe)?["']*\s+(?:${WRITES}|${SENDS})`, "is");
 // A heredoc: its quote, its delimiter, the rest of its first line and its body, up to the delimiter's own line.
 const HEREDOC = /<<-?[\t ]*(['"]?)(\w+)\1([^\n]*)\n([\s\S]*?)\n[\t ]*\2[\t ]*(?=\n|$)/g;
 // What the shell expands: a parameter, a command substitution in either form.
 const EXPANSION = /(?:^|[^\\])(?:\$[\w{(@*#?!$'"-]|`)/;
 const REPO = /^(?:(?:https:\/\/)?github\.com\/)?([\w.-]+\/[\w.-]+)$/;
-const ISSUE_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/\d+/;
+const ISSUE_URL = /^https?:\/\/(?:www\.)?github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/\d+/i;
 const API_REPO = /^\/?repos\/([\w.-]+\/[\w.-]+)/;
 // GitHub's longest issue or comment body is 65,536 characters, at most 4 bytes each.
 const MAX_FILE_BYTES = 262_144;
@@ -43,18 +48,23 @@ export async function checkPost(
   { cwd, root }: { cwd: string; root: string },
   { gh, namesDir }: { gh: GhRunner; namesDir: string },
 ): Promise<object | undefined> {
-  if (!POST.test(command)) return undefined;
   const { commands, expands } = lex(command);
+  const posting = commands.filter((words) => POST.test(words.join(" ")));
+  if (posting.length === 0 && !POST.test(command)) return undefined;
   if (expands) return deny(`${CANNOT_SEE} a text the shell expands (a variable, a substitution): ${WRITE_IT}.`);
   const files = postedFiles(commands.flat());
   if (files.includes("-") && !new RegExp(HEREDOC.source).test(command))
     return deny(`${CANNOT_SEE} standard input without a heredoc: ${WRITE_IT}.`);
-  const posting = commands.filter((words) => POST.test(words.join(" ")));
-  if (posting.some((words) => WRAPPERS.has(program(words))))
+  if (commands.some((words) => program(words) !== "gh" && words.some((word) => WRAPPERS.has(base(word)))))
     return deny(`${CANNOT_SEE} a post that another program runs: run gh itself.`);
-  const destinations = posting
-    .filter((words) => program(words) === "gh")
-    .flatMap((words) => destination(words, commands.slice(0, commands.indexOf(words)).flat(), root));
+  const moves = commands.map((words) => MOVES.has(program(words)) || words.some((word) => REPO_VARIABLE.test(word)));
+  if (moves.includes(true) && files.some((file) => file !== "-" && !path.isAbsolute(file)))
+    return deny(`${CANNOT_SEE} which file a post reads after the line changes folder: give the file's absolute path.`);
+  // A post the hook reads as another program's, or only in a heredoc a program reads, goes it cannot tell where.
+  const destinations = posting.flatMap((words) =>
+    program(words) === "gh" ? destination(words, moves.slice(0, commands.indexOf(words) + 1), root) : [undefined],
+  );
+  if (posting.length === 0) destinations.push(undefined);
   const repos = [...new Set(destinations.filter((repo) => repo !== undefined))];
   const visible = await Promise.all(repos.map((repo) => isPublicRepo(gh, repo)));
   const open = repos.filter((_, at) => visible[at] === true);
@@ -81,16 +91,15 @@ export async function checkPost(
 
 /**
  * Where a post goes: the repository its own words name, else the origin's; undefined when that cannot be told, because
- * an earlier command moved to another folder or set GH_REPO, or because it is an API call that names no repository
- * (a GraphQL query reads, and the origin decides for it).
+ * it or an earlier command (`moves`, up to it) changed folder or set a variable that picks the repository, or because
+ * it is an API call that names no repository (a GraphQL query reads, and the origin decides for it).
  */
-function destination(words: readonly string[], before: readonly string[], root: string): (string | undefined)[] {
+function destination(words: readonly string[], moves: readonly boolean[], root: string): (string | undefined)[] {
   const named = targets(words);
   if (named.includes(null)) return [undefined];
   if (named.length > 0) return named.filter((repo) => repo !== null);
   const api = words.includes("api") && (!words.includes("graphql") || /\bmutation\b/.test(words.join(" ")));
-  const moved = before.some((word) => word === "cd" || word === "pushd" || word.startsWith("GH_REPO="));
-  return [api || moved ? undefined : originRepo(root)];
+  return [api || moves.includes(true) ? undefined : originRepo(root)];
 }
 
 /**
@@ -139,6 +148,8 @@ function targets(words: readonly string[]): (string | null)[] {
     const before = words[at - 1] ?? "";
     // A repository a flag or GH_REPO gives in a form the scan does not read is null: the target is unknown.
     if (before === "-R" || before === "--repo") return [REPO.exec(word)?.[1] ?? null];
+    // A URL is a target even after a flag, which may take no value; one the scan does not read makes it unknown.
+    if (/^https?:\/\//i.test(word)) return [ISSUE_URL.exec(word)?.[1] ?? null];
     if (/^-[^-=]$|^--[^=]+$/.test(before)) return [];
     if (/^-R./.test(word)) return [REPO.exec(word.slice(2).replace(/^=/, ""))?.[1] ?? null];
     if (word.startsWith("--repo=")) return [REPO.exec(word.slice(7))?.[1] ?? null];
@@ -154,8 +165,15 @@ function targets(words: readonly string[]): (string | null)[] {
  * or a group's opening, folder or `.exe`.
  */
 function program(words: readonly string[]): string {
-  const name = words.map((word) => word.replace(/^[({]+/, "")).find((word) => !SKIPPED.test(word)) ?? "";
-  return path.basename(name).replace(/\.exe$/i, "");
+  return base(words.map((word) => word.replace(/^[({]+/, "")).find((word) => !SKIPPED.test(word)) ?? "");
+}
+
+/** A word as a program's name: without folder, `.exe` or letter case. */
+function base(word: string): string {
+  return word
+    .slice(word.lastIndexOf("/") + 1)
+    .replace(/\.exe$/i, "")
+    .toLowerCase();
 }
 
 /** The files the command posts from, as written: `-` is standard input. */

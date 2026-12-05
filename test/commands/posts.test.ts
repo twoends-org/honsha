@@ -135,15 +135,36 @@ test("the spellings gh accepts are read as gh reads them, and a post another pro
     "gh api repos/acme/kit/issues/5/comments -fbody='Thanks, Pat Doe'",
     "if true; then gh issue comment 5 -R acme/kit --body 'Thanks, Pat Doe'; fi",
     "(gh issue comment 5 -R acme/kit --body 'Thanks, Pat Doe')",
+    "gh.exe issue comment 5 -R acme/kit --body 'Thanks, Pat Doe'",
+    "\"gh\" issue comment 5 -R acme/kit --body 'Thanks, Pat Doe'",
+    "C:/tools/GH.EXE issue comment 5 -R acme/kit --body 'Thanks, Pat Doe'",
+    "gh pr comment --edit-last https://github.com/acme/kit/pull/5 --body 'Thanks, Pat Doe'",
+    "gh pr review -c HTTP://GitHub.com/acme/kit/pull/5 -b 'Thanks, Pat Doe'",
   ]) {
     assert.match(reason(await s.check(command)) ?? "", /^acme\/kit is public, and 1 places/, command);
   }
-  const unknown = "gh issue comment 5 -R HOST/acme/kit --body 'Thanks, Pat Doe'";
-  assert.match(reason(await s.check(unknown)) ?? "", /^This post may go to a public repository/);
+  // What the scan cannot place is scanned as public: a repository or URL it does not read, a folder the line moves to,
+  // a post in another program's words.
+  for (const command of [
+    "gh issue comment 5 -R HOST/acme/kit --body 'Thanks, Pat Doe'",
+    "gh issue comment https://example.org/acme/kit/issues/5 --body 'Thanks, Pat Doe'",
+    "(cd ../kit && gh issue comment 5 --body 'Thanks, Pat Doe')",
+    "GIT_DIR=../kit/.git gh issue comment 5 --body 'Thanks, Pat Doe'",
+    "stdbuf -o0 gh issue comment 5 --body 'Thanks, Pat Doe'",
+    "git commit -m 'gh issue comment 5 --body Pat Doe'",
+  ]) {
+    assert.match(reason(await s.check(command)) ?? "", /^This post may go to a public repository/, command);
+  }
+  const moved = reason(await s.check("cd docs && gh issue comment 5 -R acme/kit --body-file body.md"));
+  assert.match(moved ?? "", /cannot see which file a post reads after the line changes folder/);
   for (const command of [
     "bash -c 'gh issue comment 5 -R acme/kit --body \"Thanks, $NAME\"'",
     "echo 5 | xargs gh issue comment -R acme/kit --body ok",
     "env GH_REPO=acme/kit gh issue comment 5 --body ok",
+    "echo 'gh issue comment 5 -R acme/kit --body \"$B\"' | bash",
+    "setsid sh -c 'gh issue comment 5 -R acme/kit --body ok'",
+    "pnpm exec gh issue comment 5 --body ok",
+    "bash <<'EOF'\ngh issue comment 5 -R acme/kit --body \"$B\"\nEOF",
   ]) {
     assert.match(reason(await s.check(command)) ?? "", /cannot see a post that another program runs/, command);
   }
@@ -161,7 +182,7 @@ test("commands that post nothing pass without a call to GitHub", async (t) => {
     "gh pr list",
     "gh api repos/acme/kit/issues/5",
     "echo gh issue",
-    "git commit -m 'gh issue comment 5 --body Pat'",
+    "high issue comment",
   ]) {
     assert.equal(await s.check(command), undefined, command);
   }
