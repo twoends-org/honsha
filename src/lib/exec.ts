@@ -46,6 +46,7 @@ export function runSync(file: string, args: readonly string[], options: RunOptio
     shell: false,
   });
   const timedOut = errnoCode(result.error) === "ETIMEDOUT";
+  if (errnoCode(result.error) === "ENOBUFS") throw overflow(file);
   if (result.error !== undefined && !timedOut) throw startError(file, options, result.error);
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr, timedOut };
 }
@@ -83,8 +84,7 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
     // code is a string; a program's exit is a number, or null after a signal.
     const settings = { cwd, env, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell };
     const child = execFile(file, args, settings, (error, stdout, stderr) => {
-      if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
-        reject(new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`));
+      if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(overflow(file));
       else if (typeof error?.code === "string") reject(startError(file, options, error));
       else resolve({ code: error === null ? 0 : (error.code ?? -1), stdout, stderr, timedOut: child.killed });
     });
@@ -94,6 +94,10 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
     child.stdin.on("error", () => undefined).end(options.input ?? "");
   });
 }
+
+/** A program that `run` or `runSync` stopped past the cap. */
+const overflow = (file: string): CliError =>
+  new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`);
 
 /** Node reports a missing working folder like a missing program: ENOENT. */
 function startError(file: string, options: RunOptions, error: Error): Error {
