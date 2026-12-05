@@ -238,27 +238,27 @@ test("a blast-radius entry that no longer holds is a finding, once with the find
   assert.deepEqual(detail(explained).findings, [BUG], "one problem, one finding");
 });
 
-test("the last round allowed hands what is left to the person; later commits are carried over unreviewed", async (t) => {
+test("the last round allowed, the 10th, hands what is left to the person; later commits are carried over unreviewed", async (t) => {
   const repo = setup(t);
   assert.equal(await review(repo.dir, io(reports("bug")).deps), EXIT.failed);
   const stamp = readStamp(repo.dir, "review");
   assert.ok(stamp);
-  writeStamp(repo.dir, { ...stamp, detail: { ...detail(repo), rounds: BUDGET.reviewRounds - 1 } });
+  writeStamp(repo.dir, { ...stamp, detail: { ...detail(repo), rounds: 9 } });
 
   change(repo, { "src/a.ts": "export const a = 3;\n" });
   const last = io((_agent, entries) => ({ findings: [finding("decision")], entries: holdBut(entries, [entries]) }));
   assert.equal(await review(repo.dir, last.deps), EXIT.ok);
   assert.equal(readStamp(repo.dir, "review")?.ok, true);
   const reviewed = detail(repo);
-  assert.deepEqual([reviewed.rounds, reviewed.findings, reviewed.decisions], [BUDGET.reviewRounds, [BUG], [DECISION]]);
-  assert.match(last.output.join(""), new RegExp(`round ${BUDGET.reviewRounds} of ${BUDGET.reviewRounds},[\\s\\S]*honsha review: round ${BUDGET.reviewRounds}, the last: stamped; what is left goes to the person in the PR\\.\n$`));
+  assert.deepEqual([reviewed.rounds, reviewed.findings, reviewed.decisions], [10, [BUG], [DECISION]]);
+  assert.match(last.output.join(""), /round 10 of 10,[\s\S]*honsha review: round 10, the last: stamped; what is left goes to the person in the PR\.\n$/);
 
   change(repo, { "src/a.ts": "export const a = 4;\n" });
   assert.equal(await review(repo.dir, last.deps), EXIT.ok);
   assert.equal(last.calls.length, 1, "no reviewer runs after the last round");
   assert.equal(readStamp(repo.dir, "review")?.key, stampKey(repo.dir));
   assert.deepEqual(detail(repo), reviewed, "the points are carried over as they were");
-  assert.match(last.output.at(-1) ?? "", new RegExp(`^honsha review: the commits after ${reviewed.head.slice(0, 12)} are not reviewed: round ${BUDGET.reviewRounds} was the last\\.\nFindings:\n {2}1\\. reviewer: \\[bug\\][^\n]*\nFor the person:\n {2}2\\. `));
+  assert.match(last.output.at(-1) ?? "", new RegExp(`^honsha review: the commits after ${reviewed.head.slice(0, 12)} are not reviewed: round 10 was the last\\.\nFindings:\n {2}1\\. reviewer: \\[bug\\][^\n]*\nFor the person:\n {2}2\\. `));
 });
 
 test("a stamp whose head is not a commit hash is no round, so it never reaches git", async (t) => {
