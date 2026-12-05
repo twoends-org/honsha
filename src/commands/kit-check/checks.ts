@@ -178,7 +178,7 @@ export function checkHooks(root: string, files: readonly string[]): Check {
     return check("fail", "hooks", 'hooks/hooks.json is missing or has no "hooks" object');
   const hooks = cliHooks(value["hooks"]);
   const problems = hooks
-    .filter((hook) => !files.includes(`src/commands/${hook.command.split(" ")[0]}.ts`))
+    .filter((hook) => !files.includes(`src/commands/${hook.command.split(" ")[0] ?? ""}.ts`))
     .map((hook) => `${hook.event}: runs "${hook.command}", which is not a file in src/commands/`);
   if (!files.includes("src/cli.ts")) problems.push("src/cli.ts is missing");
   for (const { event, command, tools } of WIRING) {
