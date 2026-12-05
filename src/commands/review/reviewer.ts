@@ -9,8 +9,9 @@ import { CliError } from "../../lib/errors.ts";
 import { programMessage, run, type RunResult } from "../../lib/exec.ts";
 import { visibleLine } from "../../lib/invisible.ts";
 import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
-import { kitPath } from "../../lib/paths.ts";
+import { claudeDir, kitPath } from "../../lib/paths.ts";
 import { quoted } from "../../lib/quoted.ts";
+import { denyRules } from "../host/permissions.ts";
 
 export type AgentName = "reviewer" | "security-reviewer";
 
@@ -119,6 +120,10 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
     // user's language setting goes with them, so the answer is in English like the rest of the kit.
     "--setting-sources",
     "",
+    // The user's deny rules went with them; flag settings still load, so `host setup`'s come back here: the reviewer
+    // reads untrusted text, and its Read tool reaches outside the worktree.
+    "--settings",
+    JSON.stringify({ permissions: { deny: denyRules(claudeDir()) } }),
     "--max-turns",
     String(MAX_TURNS),
   ];

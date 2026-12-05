@@ -36,13 +36,14 @@ export async function ghJson(gh: GhRunner, args: readonly string[]): Promise<unk
 }
 
 const GITHUB_REMOTE =
-  /^(?:(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@)github\.com\/|git@github\.com:)([A-Za-z0-9-]+\/\w[\w.-]*?)(?:\.git)?\/?$/;
+  /^(?:(?:https:\/\/(?:[^@/]+@)?|ssh:\/\/git@)github\.com\/|git@github\.com:)([A-Za-z0-9-]+\/[\w.-]+?)(?:\.git)?\/?$/;
 
 /**
  * owner/name of a GitHub repository URL (HTTPS, with or without a user part, or SSH), or undefined for any other URL.
  * It becomes part of API paths: GitHub's own characters only, and no `.` or `..` segment.
  */
-export const githubRepo = (url: string): string | undefined => GITHUB_REMOTE.exec(url)?.[1];
+export const githubRepo = (url: string): string | undefined =>
+  [GITHUB_REMOTE.exec(url)?.[1]].find((repo) => repo !== undefined && !/\/\.{1,2}$/.test(repo));
 
 /** owner/name of the GitHub repository that origin points to. */
 export function originRepo(root: string): string {

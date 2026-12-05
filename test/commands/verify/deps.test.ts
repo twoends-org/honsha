@@ -128,7 +128,7 @@ test("a lockfile key and a workspace entry show as visible lines: escapes and co
 
 test("every dependency of a tracked package.json is pinned to one exact version", async (t) => {
   const manifest = (deps: Record<string, unknown>) => JSON.stringify({ name: "x", devDependencies: deps, peerDependencies: { host: "^1" } });
-  const repo = makeRepo(t, { "package.json": manifest({ typescript: "7.0.2" }), "apps/web/package.json": manifest({ "@acme/ui": "^2.0.0", left: "latest", odd: 1 }) });
+  const repo = makeRepo(t, { "package.json": manifest({ typescript: "7.0.2" }), "apps/web/package.json": manifest({ "@acme/ui": "^2.0.0", "@acme/core": "workspace:*", left: "latest", odd: 1 }) });
   const result = await checkDependencies(testContext(t, repo.dir, repo.git("rev-parse", "HEAD").trim()));
   assert.equal(result.status, "failed");
   assert.deepEqual(result.details, [

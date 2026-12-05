@@ -311,6 +311,8 @@ test("the context check asks a headless session once a day, and fails when the m
     },
   });
 
+  // The default model: haiku answered NONE while the hook's output held the marker.
+  assert.ok(!PROBE_ARGS.includes("--model"));
   const first = io(answers(`${MARKER}\n`));
   assert.equal((await checkContext(first, plugin, hostDir, false)).status, "ok");
   assert.match(input ?? "", /honsha-context-/);

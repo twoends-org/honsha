@@ -105,7 +105,10 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
   return problems.length > 0 ? failed("deps", summary, [...shown, ...notes]) : passed("deps", summary, notes);
 }
 
-/** Each dependency of a tracked package.json whose version is not one exact version (core: every version pinned). */
+/**
+ * Each dependency of a tracked package.json whose version is neither one exact version (core: every version pinned)
+ * nor a `workspace:` one, which pnpm resolves only to the workspace's own packages.
+ */
 function loosePins(root: string): string[] {
   const files = runOk("git", ["ls-files", "-z"], { cwd: root })
     .split("\0")
@@ -115,7 +118,9 @@ function loosePins(root: string): string[] {
     return ["dependencies", "devDependencies", "optionalDependencies"].flatMap((field) => {
       const listed = isRecord(manifest) ? manifest[field] : undefined;
       return Object.entries(isRecord(listed) ? listed : {})
-        .filter(([, version]) => typeof version !== "string" || !VERSION.test(version))
+        .filter(
+          ([, version]) => typeof version !== "string" || !(VERSION.test(version) || version.startsWith("workspace:")),
+        )
         .map(([name, version]) => `${file}: ${field} ${name} is ${JSON.stringify(version)}, not one exact version`);
     });
   });
@@ -132,12 +137,10 @@ async function refusal(
   if (!pkg) return `${key} does not come from the registry: its release age cannot be checked`;
   const published = await publishedAt(pkg);
   if (!published) return `${key}: the registry has no publish time for it`;
-  if (
-    ageMs(ctx, published) >= RELEASE_AGE_MS ||
-    exceptions.some((e) => e.name === pkg.name && e.version === pkg.version)
-  )
+  const age = ageMs(ctx, published);
+  if (age >= RELEASE_AGE_MS || exceptions.some((e) => e.name === pkg.name && e.version === pkg.version))
     return undefined;
-  const days = Math.floor(ageMs(ctx, published) / 86_400_000);
+  const days = Math.floor(age / 86_400_000);
   return (
     `${key} was published ${days} day(s) ago (${published.toISOString().slice(0, 10)}); ` +
     `a dependency must be at least 7 days old, or have an exception in ${WORKSPACE} ` +

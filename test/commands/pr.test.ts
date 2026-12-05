@@ -457,6 +457,9 @@ test("the PR goes to origin's GitHub repository, read from its URL without showi
   assert.equal(repoOf("https://github.com/org/kit"), "org/kit");
   assert.equal(repoOf("git@github.com:org/my.kit.git"), "org/my.kit");
   assert.equal(repoOf("ssh://git@github.com/org/kit.git"), "org/kit");
+  assert.equal(repoOf("https://github.com/org/.github.git"), "org/.github");
+  for (const url of ["https://github.com/org/..", "https://github.com/org/..git"])
+    assert.throws(() => repoOf(url), CliError);
   assert.equal(repoOf("https://x-access-token:secret-value@github.com/org/kit.git"), "org/kit");
   assert.throws(() => repoOf("https://secret-value@example.org/org/kit.git"), (error) => {
     assert.ok(error instanceof CliError);

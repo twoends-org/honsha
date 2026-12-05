@@ -8,6 +8,8 @@ import {
   structuredOutput,
   verdictSchema,
 } from "../../../src/commands/review/reviewer.ts";
+import { denyRules } from "../../../src/commands/host/permissions.ts";
+import { claudeDir } from "../../../src/lib/paths.ts";
 
 test("both agent files read as read-only agents with a prompt", () => {
   for (const name of ["reviewer", "security-reviewer"] as const) {
@@ -42,7 +44,9 @@ test("claude runs headless as the inline agent with the schema", () => {
   assert.ok(Number(args[args.indexOf("--max-turns") + 1]) > 1);
   assert.ok(args.includes("--no-session-persistence"));
   assert.equal(args[args.indexOf("--setting-sources") + 1], "", "no settings file of the user or the reviewed branch");
-  assert.ok(!args.includes("--settings"));
+  const settings: unknown = JSON.parse(args[args.indexOf("--settings") + 1] ?? "");
+  assert.deepEqual(settings, { permissions: { deny: denyRules(claudeDir()) } }, "host setup's deny rules, without the user's settings");
+  assert.ok(denyRules(claudeDir()).some((rule) => /^Read\(.*telegram\/\.env\)$/.test(rule)));
 });
 
 test("the structured output is read from claude's JSON; its absence is an error that quotes only text", () => {

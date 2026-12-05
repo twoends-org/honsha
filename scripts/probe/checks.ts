@@ -45,7 +45,6 @@ export const unknown = (detail: string): Result => ({ verdict: "unknown", detail
 /** The records of a list in GitHub's answer; none when it is not a list. */
 export const records = (list: unknown): Record<string, unknown>[] => (Array.isArray(list) ? list.filter(isRecord) : []);
 
-/** Server text on one short line, for the checklist. */
 /** Outside text as one visible line, cut (lib/quoted.ts). */
 const oneLine = (text: string): string => quoted(visibleLine(text));
 
