@@ -50,7 +50,8 @@ or answers it, before the next round. Give each the first kind that fits:
 - **other**: a weakness without an attack.
 - **decision**: a point the change cannot settle without the person: an unclear security or permission choice, a
   breaking change, work outside the item, a hole that was there before and that the change does not widen. It goes to
-  the person and does not hold the rounds; give it no other kind.
+  the person and does not hold the rounds; give it no other kind. A hole the change brings in or widens is never a
+  `decision`, whatever the author answers: the change fixes it.
 
 ## The blast radius
 

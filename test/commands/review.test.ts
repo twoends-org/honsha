@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { review, run, type ReviewIO } from "../../src/commands/review.ts";
 import { intentOf } from "../../src/commands/start.ts";
@@ -8,7 +10,7 @@ import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { stampKey } from "../../src/lib/git.ts";
 import { isRecord } from "../../src/lib/json.ts";
 import { readStamp, reviewDetail, writeStamp, writeWorkItem, type ReviewDetail, type WorkItem } from "../../src/lib/state.ts";
-import { makeRepo, type TestRepo } from "../helpers/repo.ts";
+import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 
 const ITEM: WorkItem = {
   repo: "org/kit",
@@ -254,15 +256,27 @@ test("a stamp whose head is not a commit hash is no round, so it never reaches g
   assert.doesNotMatch(fresh.calls[0]?.input ?? "", /The points of round/);
 });
 
-test("the security reviewer runs after the reviewer when a sensitive file changes", async (t) => {
+test("the security reviewer runs when a sensitive file changes, and judges its points again after the file leaves", async (t) => {
   const repo = setup(t);
   change(repo, { ".github/workflows/ci.yml": "on: push\n" });
-  const { deps, calls } = io(pass);
-  assert.equal(await review(repo.dir, deps), EXIT.ok);
+  const { deps, calls } = io((agent, entries) => ({ findings: agent === "security-reviewer" ? [finding("hole")] : [], entries: holdAll(entries) }));
+  assert.equal(await review(repo.dir, deps), EXIT.failed);
   assert.deepEqual(calls.map((call) => call.agent), ["reviewer", "security-reviewer"]);
   assert.match(calls[1]?.input ?? "", /## Sensitive files\n\n- \.github\/workflows\/ci\.yml\n/);
   assert.equal(detail(repo).security, true);
   assert.deepEqual(detail(repo).areas, ["ci-deploy"]);
+
+  repo.git("rm", "--quiet", ".github/workflows/ci.yml");
+  change(repo, {}, "Finding 1: fixed: the workflow leaves the change.");
+  const after = io(pass);
+  assert.equal(await review(repo.dir, after.deps), EXIT.ok);
+  assert.deepEqual(after.calls.map((call) => call.agent), ["reviewer", "security-reviewer"], "its point is judged again");
+  assert.match(after.calls[1]?.input ?? "", /## Sensitive files\n\nNone\.\n/);
+
+  change(repo, { "src/c.ts": "export const c = 1;\n" });
+  const clean = io(pass);
+  assert.equal(await review(repo.dir, clean.deps), EXIT.ok);
+  assert.deepEqual(clean.calls.map((call) => call.agent), ["reviewer"], "no point left, no sensitive file");
 });
 
 test("the pack tells the reviewers when the repository is public", async (t) => {
@@ -356,6 +370,19 @@ test("invisible characters in the round before's points and the author's commits
   assert.match(pack, /```\n3\. Finding 1: reviewer: \[other\] src\/a\.ts:1 Hidden summary\. \(invisible characters removed: 1\) Recommendation: [^\n]*\n```\n/);
   assert.match(pack, /\nFinding 1: the flag is named by the issue\.\n/);
   assert.match(next.output.join(""), /round 2 of 100, reviewer, 3 entries; 1 invisible characters removed from the pack/);
+});
+
+test("the author's commits since the round before are cut past 50,000 characters, and the pack says so", async (t) => {
+  const repo = setup(t);
+  assert.equal(await review(repo.dir, io(reports("bug")).deps), EXIT.failed);
+  const message = path.join(makeTempDir(t), "message");
+  writeFileSync(message, `Finding 1: ${"long answer ".repeat(5_000)}`);
+  repo.git("commit", "--quiet", "--allow-empty", "--file", message);
+  const next = io(pass);
+  assert.equal(await review(repo.dir, next.deps), EXIT.ok);
+  const commits = /The author's commits since round 1:\n```\n([\s\S]*?)\n```\n/.exec(next.calls[0]?.input ?? "")?.[1] ?? "";
+  assert.ok(commits.endsWith("\n[the messages are cut here: read the rest with `git log`]"), commits.slice(-100));
+  assert.equal(commits.indexOf("\n[the messages are cut here"), 50_000);
 });
 
 test("a pack without invisible characters says nothing of them", async (t) => {

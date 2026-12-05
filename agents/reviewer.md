@@ -31,7 +31,8 @@ answers it, before the next round. Give each the first kind that fits:
 - **other**: the rest: naming, structure, a missing test or document, a better approach, a weakness without an attack.
 - **decision**: a point the change cannot settle without the person: a breaking change, an unclear security or
   permission choice, a conflict with the design, work outside the item, a problem that was there before the change and
-  that it does not make worse. It goes to the person and does not hold the rounds; give it no other kind.
+  that it does not make worse. It goes to the person and does not hold the rounds; give it no other kind. A bug the
+  change brings in is never a `decision`, whatever the author answers: the change fixes it.
 
 When the pack's Repository section says the repository is public, the core forbids naming the person, their private
 projects or their clients in it. `honsha pr` refuses the names on its list, so look for what a list misses: an email

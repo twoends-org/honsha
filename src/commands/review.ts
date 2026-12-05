@@ -91,7 +91,8 @@ async function runRound(root: string, item: WorkItem, { key, base, last }: Round
     runGraph: io.graph,
     earlier: last && earlier.length > 0 ? { round: last.rounds, head: last.head, points: earlier } : undefined,
   });
-  const security = pack.sensitiveFiles.length > 0;
+  // The security reviewer judges again the points of a round it ran, also once the sensitive files left the change.
+  const security = pack.sensitiveFiles.length > 0 || (last?.security === true && earlier.length > 0);
   const reviewers: AgentName[] = security ? ["reviewer", "security-reviewer"] : ["reviewer"];
   const hidden =
     pack.invisible === 0 ? "" : `; ${pack.invisible} invisible characters removed from the pack, which says so`;

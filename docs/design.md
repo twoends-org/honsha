@@ -282,7 +282,7 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   A point that only the person can settle (a breaking change, an unclear security or permission choice, work outside the item, a
   problem that was there before the change and that it does not make worse) is a decision: it goes to them and does not hold the rounds.
 - **Security reviewer.** It runs as well when the diff touches the sensitive areas: secrets, auth, ci-deploy, data grants and schema, and
-  personal data.
+  personal data; and after a round it ran that left points, until a round leaves none, to judge them again.
 - **Blast radius.** The pack lists what the change can affect beyond its own lines. The reviewer must check each entry and say why it still
   holds.
   - The files that depend on the changed ones, from the stack's import-graph tool: a maintained tool, chosen in the stack file.
