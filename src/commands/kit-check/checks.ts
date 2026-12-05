@@ -62,21 +62,25 @@ export function checkStandards(root: string, files: readonly string[]): Check[] 
   ];
 }
 
-/** Lines that are neither blank nor only a comment: comments say why, and the budget should not discourage them. */
-export function countCodeLines(text: string): number {
-  return text.split("\n").filter((line) => !/^\s*$/.test(line) && !/^\s*(\/\/|\/\*|\*)/.test(line)).length;
+/** The kit's code: its TypeScript in src/ and scripts/, tests aside. */
+export function isKitCode(file: string): boolean {
+  return /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts");
+}
+
+/** A line that is neither blank nor only a comment: comments say why, and the budget should not discourage them. */
+export function isCodeLine(line: string): boolean {
+  return !/^\s*$/.test(line) && !/^\s*(\/\/|\/\*|\*)/.test(line);
 }
 
 /**
- * Two lines: the code's size against its budget, and the width of each of its lines. The budget counts lines, so a
- * line over the width, made by joining lines, would make room without simplifying anything (design §20).
+ * Two lines: the code's size against its budget, and the width of each of its lines. Past the budget it warns: `pr`
+ * flags the growth (design §20). The budget counts lines, so a line over the width, made by joining lines, would look
+ * smaller without being simpler.
  */
 export function checkCode(root: string, files: readonly string[]): Check[] {
-  const sources = files.filter(
-    (file) => /^(src|scripts)\//.test(file) && file.endsWith(".ts") && !file.endsWith(".test.ts"),
-  );
+  const sources = files.filter(isKitCode);
   const texts = sources.map((file) => ({ file, text: readFileSync(path.join(root, file), "utf8") }));
-  const total = texts.reduce((sum, { text }) => sum + countCodeLines(text), 0);
+  const total = texts.reduce((sum, { text }) => sum + text.split("\n").filter(isCodeLine).length, 0);
   const summary =
     `${total} of ${BUDGET.kitCodeLines} lines in ${sources.length} files of src/ and scripts/ ` +
     `(blank and comment lines not counted)`;
@@ -89,7 +93,7 @@ export function checkCode(root: string, files: readonly string[]): Check[] {
       ),
   );
   return [
-    check(total > BUDGET.kitCodeLines ? "fail" : "ok", "code size", summary),
+    check(total > BUDGET.kitCodeLines ? "warn" : "ok", "code size", summary),
     wide.length > 0
       ? check("fail", "line width", `lines over ${BUDGET.kitLineChars} characters in src/ and scripts/`, wide)
       : check("ok", "line width", `every line of src/ and scripts/ within ${BUDGET.kitLineChars} characters`),

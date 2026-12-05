@@ -4,11 +4,11 @@
 // It refuses unless `verify` and `review` both stamped the committed content as it is now, which needs a clean
 // working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
 // the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change under `.github/`, a
-// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`) and a PR
-// above BUDGET.prFlagLines changed lines are flagged at the top of the body. Before pushing to a public
-// repository it scans the change, the branch name, the title and the body for personal names (lib/names.ts), and
-// refuses on a hit or without a list. A PR it opens requests the person's review, and so does an update unless
-// they approved the commit it pushes (pr/publish.ts).
+// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`), a PR above
+// BUDGET.prFlagLines changed lines and one that grows the kit's code past its quota are flagged at the top of the
+// body. Before pushing to a public repository it scans the change, the branch name, the title and the body for
+// personal names (lib/names.ts), and refuses on a hit or without a list. A PR it opens requests the person's review,
+// and so does an update unless they approved the commit it pushes (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -20,6 +20,7 @@ import {
   changedLineCount,
   currentBranch,
   defaultBranch,
+  diffText,
   headCommit,
   mergeBase,
   repoRoot,
@@ -35,8 +36,11 @@ import {
   verifyDetail,
   type ReviewDetail,
 } from "../lib/state.ts";
+import { isKit } from "./kit-check.ts";
+import { checkCode, isCodeLine, isKitCode, kitFiles } from "./kit-check/checks.ts";
 import { composeBody, readNarrative } from "./pr/body.ts";
 import { publish, push, targetOf } from "./pr/publish.ts";
+import { parseDiff } from "./review/contracts.ts";
 
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
@@ -89,9 +93,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
     narrative,
     verified: verifiedLines(root, review),
     checklists: `Areas: ${listOrNone(review.areas)}. Stacks: ${listOrNone(review.stacks)}.`,
-    openPoints: [...review.openPoints, ...unreviewed(root, review), ...review.lateFixes],
-    reviewFollowUps: review.followUps,
-    notApplied: review.notApplied,
+    openPoints: [...review.findings, ...review.decisions, ...unreviewed(root, review)],
   });
 
   if (await isPublicRepo(io.gh, repo)) {
@@ -123,7 +125,7 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
 
 /**
  * What the person must look at first: CI changes, changes to what every session in the repository is told or allowed,
- * and a PR too large to review well.
+ * a PR too large to review well, and the kit's code grown past its quota, where `kit-check` only warns.
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];
@@ -142,6 +144,12 @@ function flagsFor(root: string, base: string): string[] {
     flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
   const lines = changedLineCount(root, base);
   if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
+  const [size] = isKit(root) ? checkCode(root, kitFiles(root)) : [];
+  if (size?.status !== "warn") return flags;
+  const grown = parseDiff(diffText(root, base))
+    .filter((file) => isKitCode(file.path))
+    .reduce((sum, file) => sum + file.added.filter(isCodeLine).length - file.removed.filter(isCodeLine).length, 0);
+  if (grown > 0) flags.push(`The kit's code grows by ${grown} lines, past its quota: ${size.summary}.`);
   return flags;
 }
 
@@ -152,19 +160,17 @@ function verifiedLines(root: string, review: ReviewDetail): string[] {
   return [
     `\`honsha verify\` and \`honsha review\` passed on ${headCommit(root).slice(0, 12)}.`,
     ...steps.map((step) => `${step.name}: ${step.ok ? "" : "FAILED, "}${step.summary}`),
-    `review: ${review.rounds} full ` +
-      `round${review.rounds === 1 ? "" : "s"}${review.fixRound ? " and the fix round" : ""}, ` +
+    `review: ${review.rounds} round${review.rounds === 1 ? "" : "s"}, ` +
       `${review.security ? "reviewer and security reviewer" : "reviewer"}.`,
   ];
 }
 
-/** The commits after the one the last review round saw: a round limit carried them over, unreviewed. */
+/** The commits after the one the last review round saw: the round limit carried them over, unreviewed. */
 function unreviewed(root: string, review: ReviewDetail): string[] {
   const head = headCommit(root);
   if (head === review.head) return [];
   return [
-    `The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: ` +
-      `${review.fixRound ? "the fix round" : `round ${review.rounds}`} was the last.`,
+    `The commits ${review.head.slice(0, 12)}..${head.slice(0, 12)} were not reviewed: round ${review.rounds} was the last.`,
   ];
 }
 

@@ -93,6 +93,14 @@ export function diffText(cwd: string, base: string = mergeBase(cwd)): string {
   return git(cwd, ["diff", "--no-color", "--no-ext-diff", "-M", base, "HEAD"]);
 }
 
+/**
+ * The messages of the branch's own commits after `since`, newest first, each under its short hash: a merge of the
+ * default branch shows as one commit. `since` must be a full commit hash, never an option.
+ */
+export function commitMessages(cwd: string, since: string): string {
+  return git(cwd, ["log", "--first-parent", "--format=commit %h%n%B", `${since}..HEAD`]);
+}
+
 /** The lines base..HEAD adds and deletes, renames detected; a binary file ("-") counts none. */
 export function changedLineCount(cwd: string, base: string = mergeBase(cwd)): number {
   // Each line's first two fields: the added and deleted counts, "-" for a binary file.

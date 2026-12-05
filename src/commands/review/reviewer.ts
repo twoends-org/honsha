@@ -22,26 +22,23 @@ export interface Agent {
   definition: { description: string; prompt: string; tools: string[]; model?: string; effort?: string };
 }
 
-const KINDS = ["bug", "hole", "core", "checklist", "other"] as const;
-type Kind = (typeof KINDS)[number];
-/** The only kinds that can block (design §9). */
-export const BLOCKING_KINDS: readonly Kind[] = ["bug", "hole", "core"];
+/** `decision`: a point only the person can settle (design §9). It goes to them and does not hold the rounds. */
+const KINDS = ["bug", "hole", "core", "checklist", "other", "decision"] as const;
 
 export interface Finding {
-  kind: Kind;
-  blocking: boolean;
+  kind: (typeof KINDS)[number];
   file: string;
   line: number;
   summary: string;
   recommendation: string;
 }
 
-/** The reviewer's answer. What blocks is decided by the script from it (review.ts), not by the reviewer. */
+/** The reviewer's answer. What it means for the rounds is decided by the script from it (review.ts). */
 export interface Verdict {
   findings: Finding[];
   /**
-   * One answer for each numbered entry of the pack, by its number (from 1): a blast-radius entry still holds, or, in
-   * the fix round, an answered finding is fixed or the author's reason for not applying it holds.
+   * One answer for each numbered entry of the pack, by its number (from 1): a blast-radius entry still holds, or a
+   * point of the round before is settled: fixed, or the author's answer to it holds.
    */
   entries: { entry: number; holds: boolean; why: string }[];
 }
@@ -63,7 +60,6 @@ export function verdictSchema(entries: number): Record<string, unknown> {
   });
   const finding = object({
     kind: { enum: KINDS },
-    blocking: { type: "boolean" },
     file: { type: "string" },
     line: { type: "integer", minimum: 0 },
     summary: text,
@@ -196,7 +192,7 @@ function isVerdict(value: unknown): value is Verdict {
 }
 
 function isFinding(value: unknown): value is Finding {
-  const fields = { blocking: "boolean", file: "string", summary: "string", recommendation: "string" } as const;
+  const fields = { file: "string", summary: "string", recommendation: "string" } as const;
   return hasFields(value, fields) && KINDS.some((kind) => kind === value["kind"]) && Number.isInteger(value["line"]);
 }
 
