@@ -23,15 +23,18 @@ export function pruneCache(dir: string, now: number): string[] {
   return removed;
 }
 
-/** An entry expired past the grace goes whole; else, past the grace, the installs made before `pkg` last changed. */
+/**
+ * In an entry without `pkg`, or expired past the grace, what is older than the grace: a run reinstalling into it
+ * writes a new folder now. Else, past the grace, the installs made before `pkg` last changed.
+ */
 function staleInstalls(entry: string, now: number): string[] {
   const link = path.join(entry, "pkg");
   const pkg = lstatSync(link, { throwIfNoEntry: false });
-  const changed = pkg?.mtimeMs ?? mtime(entry);
-  if (now - changed > DLX_MAX_AGE_MINUTES * 60_000 + GRACE_MS) return [entry];
-  if (pkg === undefined || now - changed <= GRACE_MS) return [];
+  if (pkg === undefined || now - pkg.mtimeMs > DLX_MAX_AGE_MINUTES * 60_000 + GRACE_MS)
+    return children(entry).filter((install) => now - mtime(install) > GRACE_MS);
+  if (now - pkg.mtimeMs <= GRACE_MS) return [];
   const kept = [link, path.join(entry, path.basename(readlinkSync(link)))];
-  return children(entry).filter((install) => !kept.includes(install) && mtime(install) < changed);
+  return children(entry).filter((install) => !kept.includes(install) && mtime(install) < pkg.mtimeMs);
 }
 
 function children(dir: string): string[] {
