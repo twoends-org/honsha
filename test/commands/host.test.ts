@@ -84,6 +84,15 @@ test("a session's own push is denied, forced or not, while the command that has 
   assert.ok(!rules.some((rule) => matches(rule, "Bash", 'git commit -m "fix push y"')));
 });
 
+test("git's credential commands and gh's git helper, which print the agent's token, are denied, while git's own fetch is not", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  const refused = ["git credential fill", "git credential", "git credential-store get", "git credential-manager get", "git -C C:/work/x credential fill", "git -C ../x credential-cache get", "gh auth git-credential get"];
+  // git runs gh's helper itself, without a shell: Claude Code sees only the command that runs git (docs: permissions).
+  const allowed = ["git fetch origin", "git pull", "git config --global --get-all credential.helper", "gh auth status", "gh auth setup-git"];
+  for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "Bash", command)), command);
+  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
+});
+
 test("the PowerShell tool is denied whole, by its bare name: a merge, the token, the Telegram bot's file built at run time", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
   assert.deepEqual(rules.filter((rule) => rule.startsWith("PowerShell")), ["PowerShell"]);

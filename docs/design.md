@@ -471,7 +471,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | --- | --- |
 | Boundaries: server-side, hold even if a session or the host is compromised | The agent's GitHub identity and the ruleset (§14); secrets scoped to protected environments |
 | Host-side: hold unless the host itself is compromised | The Telegram allowlist; the bot token readable by the channel and not by sessions (sandbox rule on the VPS, deny rule on the PC); the person's sign-ins off the VPS |
-| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, a session's own `git push`, `--no-verify`, settings calls, the token file, the host's credential stores); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
+| Seatbelts: reduce mistakes | Deny rules written by `host setup` from O1 (merge, a session's own `git push`, `--no-verify`, settings calls, the token file, the host's credential stores, the commands that print the agent's token: `gh auth token`, gh's git helper, `git credential`); auto mode; the sandbox on Linux and macOS; the stamps of `verify` and `review` |
 
 | Threat | Control |
 | --- | --- |
