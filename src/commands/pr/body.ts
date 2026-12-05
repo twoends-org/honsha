@@ -68,9 +68,13 @@ export function readNarrative(text: string): Narrative {
   const lines = (found.get(FOLLOW_UPS) ?? "").split("\n");
   // The list ends at its first other line after a blank one, which starts the text that closes the body.
   const end = lines.findIndex(
-    (line, at) => lines[at - 1]?.trim() === "" && line.trim() !== "" && !FOLLOW_UP.test(line.trim()) && !NONE.test(line.trim()),
+    (line, at) =>
+      lines[at - 1]?.trim() === "" && line.trim() !== "" && !FOLLOW_UP.test(line.trim()) && !NONE.test(line.trim()),
   );
-  const list = lines.slice(0, end === -1 ? undefined : end).join("\n").trim();
+  const list = lines
+    .slice(0, end === -1 ? undefined : end)
+    .join("\n")
+    .trim();
   const followUps: string[] = [];
   for (const line of NONE.test(list)
     ? []
