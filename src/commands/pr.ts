@@ -45,11 +45,10 @@ import { parseDiff } from "./review/contracts.ts";
 
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
-/**
- * The decision log that `context` gives every session, and in the kit core, which it gives every session of every
- * repository; the instruction files that agents load, Claude Code's settings.
- */
-const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "/standards/core.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
+/** The decision log that `context` gives every session, the instruction files agents load, Claude Code's settings. */
+const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
+/** In the kit, core too: `context` gives the kit's core to every session of every repository, never a project's own. */
+const KIT_INSTRUCTIONS = [...SESSION_INSTRUCTIONS, "/standards/core.md"];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
 
@@ -140,7 +139,7 @@ function flagsFor(root: string, base: string): string[] {
   const listed = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
   const ci = touched.filter((file) => file.startsWith(".github/"));
   if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${listed(ci)}.`);
-  const told = touched.filter((file) => matchAny(file, SESSION_INSTRUCTIONS));
+  const told = touched.filter((file) => matchAny(file, isKit(root) ? KIT_INSTRUCTIONS : SESSION_INSTRUCTIONS));
   if (told.length > 0)
     flags.push(`Changes to what every session in this repository is told or allowed: ${listed(told)}.`);
   const lines = changedLineCount(root, base);

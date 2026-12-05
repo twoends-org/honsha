@@ -190,9 +190,19 @@ test("flags a change to what every session is told or allowed, at any depth for 
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
-  const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`, `standards/core.md`.";
+  // A project's own standards/core.md is no session's core: `context` gives the kit's.
+  const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`.";
   assert.ok(bodyOf(github).includes(`## Flags\n\n- ${flag}\n\n## What changed`));
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
+});
+
+test("in the kit, a change to core is flagged with what every session is told", async (t) => {
+  const kit = setup(t);
+  kit.repo.commit({ ...KIT, "standards/areas/input.md": "# Input\n" });
+  stamp(kit.repo);
+  const github = fakeGitHub(GITHUB);
+  await pr(kit.repo.dir, NARRATIVE, github.io);
+  assert.ok(github.output().includes("flagged: Changes to what every session in this repository is told or allowed: `standards/core.md`.\n"));
 });
 
 const OPEN_PR = { number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" };
@@ -451,5 +461,9 @@ test("text after the follow-up list and a blank line closes the body, after the 
   assert.equal(readNarrative(NARRATIVE).closing, "");
   // Without a blank line, or before any follow-up line, the text is no follow-up.
   assert.throws(() => readNarrative(`${NARRATIVE}\n${closing}`), /not: 🤖 Generated/);
+  // The closing text holds no item sweep would read, and no section of its own.
+  for (const item of ["- [ ] Make an issue of this.", "  * [x] Or of this."])
+    assert.throws(() => readNarrative(`${NARRATIVE}\n\n${closing}\n${item}`), /holds a task-list line, which sweep would read/);
+  assert.throws(() => readNarrative(`${NARRATIVE}\n\n${closing}\n\n## Open points for the person\n\nNone.`), /written by honsha pr/);
   assert.throws(() => readNarrative(NARRATIVE.replace("- [ ] Document", "* Document")), /not: \* Document/);
 });

@@ -17,7 +17,8 @@
 //   - [ ] <what to do>
 //
 // The list ends at its first other line after a blank one: from there, text that closes the body, such as an
-// attribution, which stays last.
+// attribution, which stays last. It holds no task-list line, which `sweep` would read, and a `## ` heading in it
+// starts a section of its own, refused as unknown.
 //
 // `sweep` makes an issue of every unticked item; the person drops one by ticking it (`- [x]`) before the merge.
 import { CliError } from "../../lib/errors.ts";
@@ -49,6 +50,8 @@ const NARRATIVE = ["What changed", "Why", "Documentation", "Risks", FOLLOW_UPS];
 const GENERATED = ["Flags", "How it was verified", "Checklists applied", "Open points for the person"];
 const FOLLOW_UP = /^- \[ \] +(\S.*)$/;
 const NONE = /^none\.?$/i;
+/** A task-list item, ticked or not, as GitHub renders one. */
+const TASK = /^\s*[-*+] \[[ xX]\]/;
 
 /** Checks the worker's file; throws one error listing every problem. */
 export function readNarrative(text: string): Narrative {
@@ -75,6 +78,10 @@ export function readNarrative(text: string): Narrative {
     .slice(0, end === -1 ? undefined : end)
     .join("\n")
     .trim();
+  const closing = end === -1 ? "" : lines.slice(end).join("\n").trim();
+  const task = closing.split("\n").find((line) => TASK.test(line));
+  if (task !== undefined)
+    problems.push(`the text after the follow-up list holds a task-list line, which sweep would read: ${task.trim()}`);
   const followUps: string[] = [];
   for (const line of NONE.test(list)
     ? []
@@ -100,7 +107,7 @@ export function readNarrative(text: string): Narrative {
     documentation: content("Documentation"),
     risks: content("Risks"),
     followUps,
-    closing: end === -1 ? "" : lines.slice(end).join("\n").trim(),
+    closing,
   };
 }
 
