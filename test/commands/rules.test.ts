@@ -235,6 +235,14 @@ test("cli: a call is refused, with the reason, when the hook cannot read or reco
   writeFileSync(path.join(markersRoot(repo.dir), "s9"), "");
   assert.match(refusal(kit.hook("rules", editInput(repo, "a.ts", { session: "s9" }), repo.dir)), /EEXIST|ENOTDIR/, "the markers");
 
+  // A folder git cannot read as a repository is not "no repository": its edits and shell commands are refused.
+  const unreadableRepo = makeTempDir(t);
+  writeFileSync(path.join(unreadableRepo, ".git"), "gitdir: missing\n");
+  const gitFailed = /git rev-parse in \S+ failed \(exit 128\): fatal: not a git repository: \S*missing/;
+  assert.match(refusal(kit.hook("rules", { ...editInput(repo, path.join(unreadableRepo, "a.ts")), cwd: unreadableRepo }, unreadableRepo)), gitFailed, "an edit");
+  const command = { session_id: "s1", cwd: unreadableRepo, tool_name: "Bash", tool_input: { command: "ls" } };
+  assert.match(refusal(kit.hook("rules", command, unreadableRepo)), gitFailed, "a shell command");
+
   rmSync(path.join(kit.root, "standards", "areas.json"));
   assert.match(refusal(kit.hook("rules", editInput(repo, "a.ts"), repo.dir)), /areas\.json/, "the kit's area map");
 });
