@@ -21,6 +21,7 @@ test("dlx holds what it installs to the release age, with no missing publish tim
     "--config.minimumReleaseAge=10080",
     "--config.minimumReleaseAgeIgnoreMissingTime=false",
     "--config.trustPolicy=no-downgrade",
+    "--config.dlx-cache-max-age=1440",
     `--config.cache-dir=${path.join("x", "cache", "honsha", "pnpm")}`,
     "--package=tool@1.0.0",
     "tool",

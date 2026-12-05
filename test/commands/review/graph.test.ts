@@ -96,6 +96,7 @@ test("the real runner pins both packages, through pnpm dlx with the kit's settin
     "--config.minimumReleaseAge=10080",
     "--config.minimumReleaseAgeIgnoreMissingTime=false",
     "--config.trustPolicy=no-downgrade",
+    "--config.dlx-cache-max-age=1440",
     `--config.cache-dir=${path.join(cacheDir(), "pnpm")}`,
     "--package=dependency-cruiser@18.9.0",
     "--package=typescript@6.0.3",

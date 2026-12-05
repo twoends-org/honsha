@@ -2,6 +2,7 @@
 // shim, which Node cannot start without a shell, so pnpm's own JavaScript entry is started with this Node.
 import { existsSync } from "node:fs";
 import path from "node:path";
+import { DLX_MAX_AGE_MINUTES } from "./cache.ts";
 import { CliError } from "./errors.ts";
 import { run, type RunOptions, type RunResult } from "./exec.ts";
 import { cacheDir } from "./paths.ts";
@@ -21,6 +22,7 @@ const DLX_SETTINGS = [
   `--config.minimumReleaseAge=${RELEASE_AGE_MINUTES}`,
   "--config.minimumReleaseAgeIgnoreMissingTime=false",
   "--config.trustPolicy=no-downgrade",
+  `--config.dlx-cache-max-age=${DLX_MAX_AGE_MINUTES}`,
 ];
 
 export function pnpmInvocation(

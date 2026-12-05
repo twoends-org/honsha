@@ -3,12 +3,13 @@
 // In order: the kit is not behind its main (host only; a stale kit makes every other answer wrong, so it stops
 // here); the settings the kit's rule sets require; the dependency diff; the secret scan of the change's commits;
 // the decision log, a regular file within the context budget; what the session loaded that changed since (host
-// only); then, only when the dependency check passed, the
+// only); the download cache, pruned; then, only when the dependency check passed, the
 // install (CI only), lint on the changed files and the project's own verify commands. A pass with a clean working
 // tree is stamped.
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../lib/budgets.ts";
+import { pruneCache } from "../lib/cache.ts";
 import { buildContext, readDecisions } from "../lib/context.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT } from "../lib/errors.ts";
@@ -16,7 +17,7 @@ import { run as runProgram, runShell, type RunResult } from "../lib/exec.ts";
 import { originRepo } from "../lib/gh.ts";
 import { changedFiles, isClean, isRepo, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
 import { loadedCopy } from "../lib/kit.ts";
-import { cacheDir, claudeDir, KIT_ROOT } from "../lib/paths.ts";
+import { cacheDir, claudeDir, hostDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
 import { loadProjectConfig } from "../lib/project.ts";
 import { parseStandard } from "../lib/standards.ts";
@@ -44,6 +45,8 @@ interface VerifyOptions {
   kitRoot?: string;
   claudeDir?: string;
   cacheDir?: string;
+  /** The cache folder the kit used before, removed whole when present. */
+  formerCacheDir?: string | undefined;
   /** The plugin copy the session loaded, when it handed this command over (lib/kit.ts). */
   loaded?: string | undefined;
 }
@@ -62,7 +65,12 @@ export async function run(args: string[]): Promise<number> {
     now: () => new Date(),
     out: (text) => process.stdout.write(text),
   };
-  return await verify({ cwd: process.cwd(), ci: values.ci ?? false, base: values.base, loaded: loadedCopy }, io);
+  // On Windows the cache was inside the host folder, which the desktop app's container redirects (paths.ts).
+  const formerCacheDir = process.platform === "win32" ? path.join(hostDir(), "cache") : undefined;
+  return await verify(
+    { cwd: process.cwd(), ci: values.ci ?? false, base: values.base, loaded: loadedCopy, formerCacheDir },
+    io,
+  );
 }
 
 export async function verify(options: VerifyOptions, io: Io): Promise<number> {
@@ -90,6 +98,7 @@ export async function verify(options: VerifyOptions, io: Io): Promise<number> {
     await step("secrets", () => scanSecrets(ctx));
     await step("decisions", () => checkContextBudget(ctx));
     if (!ctx.ci) await step("context", () => checkLoaded(ctx, options.loaded));
+    await step("cache", () => pruneCaches(ctx, options.formerCacheDir));
     if (!depsPassed) {
       await step("rest", () => skipped("rest", "lint and the project's commands not run: the dependency check failed"));
     } else if (!ctx.ci || (await step("install", () => installDependencies(ctx)))) {
@@ -164,6 +173,19 @@ function checkContextBudget(ctx: Context): StepResult {
     "docs/decisions.md no longer fits the session context: merge lines, " +
       "or retire those a standard states or a check enforces",
   ]);
+}
+
+/** The kit's download cache without what no run can still use (lib/cache.ts), and without its former folder. */
+function pruneCaches(ctx: Context, former: string | undefined): StepResult {
+  try {
+    const removed = former !== undefined && existsSync(former) ? [former] : [];
+    for (const dir of removed) rmSync(dir, { recursive: true, force: true });
+    removed.push(...pruneCache(ctx.cacheDir, ctx.io.now().getTime()));
+    return passed("cache", `${removed.length} unused folder(s) removed`);
+  } catch (error) {
+    const reason = error instanceof Error ? error.message : String(error);
+    return failed("cache", "the download cache could not be pruned", [reason]);
+  }
 }
 
 function ran(name: string, commandLine: string, result: RunResult): StepResult {
