@@ -116,14 +116,16 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
     "--no-session-persistence",
     "--strict-mcp-config",
     // No user, project or local settings: the reviewed branch's CLAUDE.md, `.claude/` settings and hooks, and the
-    // plugins the user enabled (Honsha's own context among them) never reach the reviewer; it sees only the pack. The
-    // user's language setting goes with them, so the answer is in English like the rest of the kit.
+    // plugins the user enabled (Honsha's own context among them) never reach the reviewer. The user's language
+    // setting goes with them, so the answer is in English like the rest of the kit. The account's email still comes,
+    // as to every session, and no setting removes it: names.txt holds it (design §9).
     "--setting-sources",
     "",
-    // The user's deny rules went with them; flag settings still load, so `host setup`'s come back here: the reviewer
-    // reads untrusted text, and its Read tool reaches outside the worktree.
+    // Flag settings still load. The user's auto memory of the folder does too unless turned off here, and it can hold
+    // personal notes that a finding would publish. The user's deny rules went with their settings: `host setup`'s
+    // come back here, since the reviewer reads untrusted text and its Read tool reaches outside the worktree.
     "--settings",
-    JSON.stringify({ permissions: { deny: denyRules(claudeDir()) } }),
+    JSON.stringify({ autoMemoryEnabled: false, permissions: { deny: denyRules(claudeDir()) } }),
     "--max-turns",
     String(MAX_TURNS),
   ];

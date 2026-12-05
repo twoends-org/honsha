@@ -70,7 +70,8 @@ repository, do what needs your own login on this host before you run it: [the pr
 [ruleset](#the-ruleset-on-the-kits-repository) if you create it with `gh`.
 
 Then list the names that must never reach a public repository: yours, your clients', any name that no repository
-carries. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
+carries, and the email address of your Claude account, which Claude Code gives every session, the reviewers
+included. Write them one per line in `names.txt` in the host folder. The owner and name of every repository the agent
 can reach join the list on their own; a line `!word` drops one of them that is a common word. The agent's own login
 never joins it: every commit the agent makes carries it, so it would fail every change. Before it pushes to a
 public repository, `honsha pr` refuses without this file, and refuses a change, a branch name or a PR text that holds

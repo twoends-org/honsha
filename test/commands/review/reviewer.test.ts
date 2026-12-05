@@ -45,7 +45,7 @@ test("claude runs headless as the inline agent with the schema", () => {
   assert.ok(args.includes("--no-session-persistence"));
   assert.equal(args[args.indexOf("--setting-sources") + 1], "", "no settings file of the user or the reviewed branch");
   const settings: unknown = JSON.parse(args[args.indexOf("--settings") + 1] ?? "");
-  assert.deepEqual(settings, { permissions: { deny: denyRules(claudeDir()) } }, "host setup's deny rules, without the user's settings");
+  assert.deepEqual(settings, { autoMemoryEnabled: false, permissions: { deny: denyRules(claudeDir()) } }, "no auto memory, host setup's deny rules");
   assert.ok(denyRules(claudeDir()).some((rule) => /^Read\(.*telegram\/\.env\)$/.test(rule)));
 });
 
