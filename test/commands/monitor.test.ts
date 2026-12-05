@@ -56,7 +56,7 @@ test("cli: a monitor that cannot run exits with a failure, not 0", (t) => {
   assert.deepEqual([result.code, result.stdout], [EXIT.internal, ""]);
 });
 
-test("an internal error exits with the hook's own failure code after one stderr line: 70 for monitor, 0 for rules", async (t) => {
+test("an internal error exits with the hook's own failure code after one stderr line: 70 for monitor and rules, 0 for context", async (t) => {
   const tty = process.stdin.isTTY;
   // As in a terminal: the hook reads no input.
   process.stdin.isTTY = true;
@@ -71,8 +71,9 @@ test("an internal error exits with the hook's own failure code after one stderr 
   const broken = (): never => {
     throw new Error("broken");
   };
-  const codes = [await runHook("monitor", broken, EXIT.internal), await runHook("rules", broken)];
+  const codes = [await runHook("monitor", broken, EXIT.internal), await runHook("context", broken)];
   t.mock.restoreAll();
   assert.deepEqual(codes, [EXIT.internal, EXIT.ok]);
-  assert.deepEqual(written, ["honsha monitor: failed: broken\n", "honsha rules: skipped: broken\n"]);
+  const refused = "cannot decide, so the call is refused; fix what follows (a kit file: update the plugin, then /reload-plugins)";
+  assert.deepEqual(written, [`honsha monitor: ${refused}: broken\n`, "honsha context: skipped: broken\n"]);
 });

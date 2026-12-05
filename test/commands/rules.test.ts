@@ -1,33 +1,43 @@
 import assert from "node:assert/strict";
 import { randomUUID } from "node:crypto";
-import { rmdirSync } from "node:fs";
+import { existsSync, mkdirSync, rmdirSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test } from "node:test";
 import { warn } from "../../src/commands/rules/hook.ts";
-import { claim, clearSession, markersRoot } from "../../src/commands/rules/markers.ts";
+import { claim, clearSession, markersRoot, sessionDir } from "../../src/commands/rules/markers.ts";
+import { loadAreaMap } from "../../src/lib/areas.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import type { RunResult } from "../../src/lib/exec.ts";
 import { isRecord } from "../../src/lib/json.ts";
+import { standardPath } from "../../src/lib/standards.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 import { HOST, makeKit, PROJECT, STANDARDS, type Kit } from "./delivery/kit.ts";
 
 test("a marker is claimed once per session and per subagent, and clearing a session frees it", (t) => {
   const root = makeTempDir(t);
-  assert.equal(claim(root, "s1", undefined, "area-secrets"), true);
-  assert.equal(claim(root, "s1", undefined, "area-secrets"), false);
-  assert.equal(claim(root, "s2", undefined, "area-secrets"), true);
-  assert.equal(claim(root, "s1", "agent-1", "area-secrets"), true);
-  assert.equal(claim(root, "s1", "agent-1", "area-secrets"), false);
+  const claimed = (session: string, agent?: string): boolean => claim(sessionDir(root, session, agent), "area-secrets");
+  assert.equal(claimed("s1"), true);
+  assert.equal(claimed("s1"), false);
+  assert.equal(claimed("s2"), true);
+  assert.equal(claimed("s1", "agent-1"), true);
+  assert.equal(claimed("s1", "agent-1"), false);
   clearSession(root, "s1");
-  assert.equal(claim(root, "s1", undefined, "area-secrets"), true);
-  assert.equal(claim(root, "s1", "agent-1", "area-secrets"), true);
-  assert.equal(claim(root, "s2", undefined, "area-secrets"), false);
+  assert.equal(claimed("s1"), true);
+  assert.equal(claimed("s1", "agent-1"), true);
+  assert.equal(claimed("s2"), false);
 });
 
 test("an id that is not a plain name is refused, so it cannot point outside the markers folder", (t) => {
   const root = makeTempDir(t);
-  assert.throws(() => claim(root, "../escape", undefined, "area-secrets"), /unexpected id/);
-  assert.throws(() => claim(root, "s1", "a/b", "area-secrets"), /unexpected id/);
+  assert.throws(() => sessionDir(root, "../escape", undefined), /unexpected id/);
+  assert.throws(() => sessionDir(root, "s1", "a/b"), /unexpected id/);
+});
+
+test("the kit has a checklist for every area and stack of its map: `rules` refuses an edit while one cannot be read", () => {
+  const map = loadAreaMap();
+  for (const [kind, names] of [["area", Object.keys(map.areas)], ["stack", Object.keys(map.stacks)]] as const) {
+    for (const name of names) assert.ok(existsSync(standardPath(kind, name)), `standards/${kind}s/${name}.md`);
+  }
 });
 
 /** The deny reason of a hook run that stopped the call, or undefined when it let the call pass. */
@@ -44,14 +54,23 @@ function denial(result: RunResult): string | undefined {
   return reason;
 }
 
+/** The stderr line of a hook run that failed, which hooks.json's `"onFailure": "block"` makes the refusal's reason. */
+function refusal(result: RunResult): string {
+  assert.deepEqual([result.code, result.stdout], [EXIT.internal, ""]);
+  const fix = "fix what follows (a kit file: update the plugin, then /reload-plugins)";
+  assert.ok(result.stderr.startsWith(`honsha rules: cannot decide, so the call is refused; ${fix}: `), result.stderr);
+  assert.match(result.stderr, /^[^\n]+\n$/, "one line");
+  return result.stderr;
+}
+
 interface Call {
   session?: string;
   agent?: string;
 }
 
-function edit(kit: Kit, repo: TestRepo, file: string, { session = "s1", agent, tool = "Edit" }: Call & { tool?: string } = {}): string | undefined {
+function editInput(repo: TestRepo, file: string, { session = "s1", agent, tool = "Edit" }: Call & { tool?: string } = {}): object {
   const key = tool === "NotebookEdit" ? "notebook_path" : "file_path";
-  const input = {
+  return {
     session_id: session,
     ...(agent === undefined ? {} : { agent_id: agent }),
     cwd: repo.dir,
@@ -59,7 +78,10 @@ function edit(kit: Kit, repo: TestRepo, file: string, { session = "s1", agent, t
     tool_name: tool,
     tool_input: { [key]: path.isAbsolute(file) ? file : path.join(repo.dir, ...file.split("/")) },
   };
-  return denial(kit.hook("rules", input, repo.dir));
+}
+
+function edit(kit: Kit, repo: TestRepo, file: string, call: Call & { tool?: string } = {}): string | undefined {
+  return denial(kit.hook("rules", editInput(repo, file, call), repo.dir));
 }
 
 function shell(kit: Kit, cwd: string, { session = "s1", agent, tool = "Bash" }: Call & { tool?: "Bash" | "PowerShell" } = {}): string | undefined {
@@ -124,7 +146,8 @@ test("cli: after a compaction the rules of edits and shell commands are delivere
 test("cli: calls pass without rules when no standards apply", (t) => {
   const kit = makeKit(t);
   const repo = makeRepo(t, { "honsha.json": PROJECT });
-  assert.equal(edit(kit, repo, "package.json"), undefined, "an area without a standards file");
+  const own = makeRepo(t, { "honsha.json": JSON.stringify({ stacks: ["typescript"], verify: { test: "node --version" }, areas: { billing: ["billing/**"] } }) });
+  assert.equal(edit(kit, own, "billing/notes.md"), undefined, "a project's own area without a standards file yet");
   assert.equal(edit(kit, repo, "tool.py"), undefined, "a stack the project does not declare");
   assert.equal(edit(kit, repo, "README.md"), undefined, "no area or stack");
   assert.equal(edit(kit, repo, path.join(makeTempDir(t), "a.ts")), undefined, "a file in no repository");
@@ -164,22 +187,48 @@ test("a hook's stderr line quotes the error: its first line, capped, without con
     written.push(chunk);
     return true;
   });
-  warn("rules: skipped", new Error(`\u{1b}[2J\u{202E}broken${"!".repeat(300)}\nsecond line`));
+  warn("context: skipped", new Error(`\u{1b}[2J\u{202E}broken${"!".repeat(300)}\nsecond line`));
   t.mock.restoreAll();
-  assert.deepEqual(written, [`honsha rules: skipped: broken${"!".repeat(189)}… (control or invisible characters removed: 5)\n`]);
+  assert.deepEqual(written, [`honsha context: skipped: broken${"!".repeat(189)}… (control or invisible characters removed: 5)\n`]);
 });
 
-test("cli: on an internal error the call passes with a stderr note", (t) => {
+test("cli: an edit is refused, with the reason, while a checklist of its area cannot be read; the retry after the fix gets all its rules", (t) => {
+  const kit = makeKit(t, Object.fromEntries(Object.entries(STANDARDS).filter(([file]) => file !== "areas/input.md")));
+  const repo = makeRepo(t, { "honsha.json": PROJECT });
+  assert.match(refusal(kit.hook("rules", editInput(repo, "src/api/route.ts"), repo.dir)), /ENOENT.*input\.md/);
+  writeFileSync(path.join(kit.root, "standards", "areas", "input.md"), STANDARDS["areas/input.md"] ?? "");
+  const rules = edit(kit, repo, "src/api/route.ts");
+  assert.match(rules ?? "", /INPUT-BODY[\s\S]*TYPESCRIPT-BODY/, "the stack's rules, readable, were not recorded as received");
+});
+
+test("cli: a call whose rules the session already received reads none of them, so it passes when they can no longer be read", (t) => {
+  const kit = makeKit(t);
+  const repo = makeRepo(t, { "honsha.json": PROJECT });
+  assert.match(edit(kit, repo, "src/a.ts") ?? "", /TYPESCRIPT-BODY/);
+  assert.match(shell(kit, repo.dir) ?? "", /HOST-BODY/);
+  rmSync(path.join(kit.root, "standards", "stacks", "typescript.md"));
+  rmSync(path.join(kit.root, "standards", "hosts", `${HOST}.md`));
+  assert.deepEqual([edit(kit, repo, "src/b.ts"), shell(kit, repo.dir)], [undefined, undefined]);
+  assert.match(refusal(kit.hook("rules", editInput(repo, "src/b.ts", { session: "s2" }), repo.dir)), /typescript\.md/, "another session");
+});
+
+test("cli: a call is refused, with the reason, when the hook cannot read or record what it needs to decide", (t) => {
   const kit = makeKit(t);
   const broken = makeRepo(t, { "honsha.json": '{ "stacks": [] }' });
-  const bad = kit.hook("rules", { session_id: "s1", cwd: broken.dir, tool_input: { file_path: path.join(broken.dir, "a.ts") } }, broken.dir);
-  assert.deepEqual([bad.code, bad.stdout], [EXIT.ok, ""]);
-  assert.match(bad.stderr, /^honsha rules: skipped: .+\n$/);
+  assert.match(refusal(kit.hook("rules", editInput(broken, "a.ts"), broken.dir)), /honsha\.json/, "the project's settings");
 
   const repo = makeRepo(t, { "honsha.json": PROJECT });
   for (const input of [{ tool_name: "Edit", tool_input: { file_path: path.join(repo.dir, "a.ts") } }, { tool_name: "Bash", tool_input: { command: "ls" } }]) {
-    const anonymous = kit.hook("rules", { cwd: repo.dir, ...input }, repo.dir);
-    assert.deepEqual([anonymous.code, anonymous.stdout], [EXIT.ok, ""]);
-    assert.match(anonymous.stderr, /no session_id/);
+    assert.match(refusal(kit.hook("rules", { cwd: repo.dir, ...input }, repo.dir)), /no session_id/, input.tool_name);
   }
+  const pathless = { session_id: "s1", cwd: repo.dir, tool_name: "Write", tool_input: { content: "x" } };
+  assert.match(refusal(kit.hook("rules", pathless, repo.dir)), /no file path/, "an edit without its file");
+
+  // The session's markers folder is a file: what reaches the session cannot be recorded.
+  mkdirSync(markersRoot(repo.dir), { recursive: true });
+  writeFileSync(path.join(markersRoot(repo.dir), "s9"), "");
+  assert.match(refusal(kit.hook("rules", editInput(repo, "a.ts", { session: "s9" }), repo.dir)), /EEXIST|ENOTDIR/, "the markers");
+
+  rmSync(path.join(kit.root, "standards", "areas.json"));
+  assert.match(refusal(kit.hook("rules", editInput(repo, "a.ts"), repo.dir)), /areas\.json/, "the kit's area map");
 });

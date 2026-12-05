@@ -20,7 +20,8 @@
             "type": "command",
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"],
-            "timeout": 15
+            "timeout": 15,
+            "onFailure": "block"
           }
         ]
       },
