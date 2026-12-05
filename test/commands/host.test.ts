@@ -181,7 +181,7 @@ test("git's identity before the first change is kept once; any other identity is
 test("git's identity is left alone when GitHub does not answer with the agent's login and id, or git config fails", async (t) => {
   const dir = makeTempDir(t);
   const noId = fakeRunner({ ...SIGNED_IN, "gh api user": { code: 1, stderr: "HTTP 401: Bad credentials" } });
-  await assert.rejects(setup(options(dir), noId.run, capture().out), /gh api user gave no account id for the agent: HTTP 401: Bad credentials/);
+  await assert.rejects(setup(options(dir), noId.run, capture().out), /gh api user failed \(exit 1\): HTTP 401: Bad credentials/);
   assert.ok(noId.calls.includes("gh api user --jq [.id, .login] | @tsv"));
   const badId = fakeRunner({ ...SIGNED_IN, "gh api user": { stdout: `12345 x\t${AGENT}\n` } });
   await assert.rejects(setup(options(dir), badId.run, capture().out), /no account id for the agent: its answer is not the agent's login and id/);
@@ -193,7 +193,7 @@ test("git's identity is left alone when GitHub does not answer with the agent's 
   const badLogin = fakeRunner({ ...SIGNED_IN, "gh auth status": ghStatus([{ login: odd }]) });
   await assert.rejects(setup(options(dir, { agent: odd }), badLogin.run, capture().out), (error: unknown) => error instanceof CliError && !error.message.includes(odd));
   const broken = fakeRunner({ ...SIGNED_IN, "git config --global --get": { code: 3, stderr: "fatal: bad config line 1" } });
-  await assert.rejects(setup(options(dir), broken.run, capture().out), /git config --global --get user\.name failed: fatal: bad config line 1/);
+  await assert.rejects(setup(options(dir), broken.run, capture().out), /git config --global --get user\.name failed \(exit 3\): fatal: bad config line 1/);
   for (const runner of [noId, badId, other, badLogin, broken]) assert.ok(!runner.calls.some((call) => SET_IDENTITY.includes(call)));
   assert.equal(existsSync(path.join(dir, "host", "git-identity.honsha.bak")), false);
 });
@@ -201,7 +201,7 @@ test("git's identity is left alone when GitHub does not answer with the agent's 
 test("a failing git config stops setup with git's message", async (t) => {
   const dir = makeTempDir(t);
   const runner = fakeRunner({ ...SIGNED_IN, "git config --global user.name": { code: 4, stderr: "error: could not lock config file" } });
-  await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed: error: could not lock config file/);
+  await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed \(exit 4\): error: could not lock config file/);
 });
 
 test("a missing settings file is created", async (t) => {

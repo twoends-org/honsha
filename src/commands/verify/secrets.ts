@@ -10,7 +10,7 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
-import { programMessage, runOk } from "../../lib/exec.ts";
+import { failure, runOk } from "../../lib/exec.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { failed, lastLines, passed, type Context, type StepResult } from "./step.ts";
 
@@ -78,7 +78,7 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
           ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
           : "tar";
       const result = await ctx.io.run(tar, ["-xf", archive, "-C", temp, asset.binary]);
-      if (result.code !== 0) throw new CliError(`cannot extract ${archive}: ${programMessage(result)}`);
+      if (result.code !== 0) throw failure(`extracting ${archive}`, result);
       chmodSync(path.join(temp, asset.binary), 0o755);
       mkdirSync(dir, { recursive: true });
       renameSync(path.join(temp, asset.binary), binary);

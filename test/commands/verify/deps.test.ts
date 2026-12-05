@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test, type TestContext } from "node:test";
 import { checkDependencies, lockfilePackages, parseExact, readExceptions } from "../../../src/commands/verify/deps.ts";
+import { quoted } from "../../../src/lib/quoted.ts";
 import { makeRepo, type TestRepo } from "../../helpers/repo.ts";
 import { daysAgo, fakeIo, lockfile, registry, testContext, type FakeIo } from "./fixtures.ts";
 
@@ -99,6 +100,18 @@ test("a package from outside the registry, an unknown version or no network fail
   const offline = await checkDependencies(testContext(t, repo.dir, base));
   assert.equal(offline.status, "failed");
   assert.match(offline.details.at(-1) ?? "", /^cannot check the release ages: no network in tests/);
+});
+
+test("the registry's error is quoted: one line, without control or invisible characters, which it counts", async (t) => {
+  const { repo, base } = projectWith(t, [], ["left-pad@1.3.1"]);
+  const body = "​\u001b[31m<html>\u0007\nsecond line";
+  const io = fakeIo({ fetch: () => Promise.resolve(new Response(body)) });
+  const result = await checkDependencies(testContext(t, repo.dir, base, { io }));
+  assert.equal(result.status, "failed");
+  const thrown: unknown = await new Response(body).json().catch((error: unknown) => error);
+  assert.match(String(thrown), /\u001b\[31m/);
+  assert.equal(result.details.at(-1), `cannot check the release ages: ${quoted(thrown)}`);
+  assert.doesNotMatch(result.details.at(-1) ?? "", /[\p{Cc}\p{Default_Ignorable_Code_Point}]/u);
 });
 
 function projectWith(t: TestContext, before: string[], after: string[]): { repo: TestRepo; base: string } {

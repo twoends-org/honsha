@@ -8,6 +8,7 @@ import { EXIT } from "../../../src/lib/errors.ts";
 import { run } from "../../../src/lib/exec.ts";
 import { HANDED_OVER, installedCli } from "../../../src/lib/kit.ts";
 import { KIT_ROOT, kitPath } from "../../../src/lib/paths.ts";
+import { quoted } from "../../../src/lib/quoted.ts";
 import { makeRepo, makeTempDir } from "../../helpers/repo.ts";
 import { PROJECT } from "../delivery/kit.ts";
 import { fakeIo, KIT_URL, makeKitFiles, result, testContext, type FakeIo } from "./fixtures.ts";
@@ -202,4 +203,10 @@ test("an unknown install, an unknown repository or an unreachable main fails", a
   assert.equal(offline.status, "failed");
   assert.equal(offline.summary, "cannot read the main of https://example.org/acme/honsha.git");
   assert.deepEqual(offline.details, ["fatal: unable to access"]);
+
+  // git's last line, without the token, control or invisible characters.
+  const said = "remote: first\nfatal: unable to access 'https://someone:not-a-real-token@example.org/': \u001b[1mdenied​\u0007";
+  const denied = await checkKit(pluginContext(t, token, installPlugin(token, { source }), fakeIo({ run: () => Promise.resolve(result(128, "", said)) })));
+  assert.deepEqual(denied.details, [quoted("fatal: unable to access 'https://example.org/': \u001b[1mdenied​\u0007")]);
+  assert.doesNotMatch(denied.details.join(""), /[\p{Cc}\p{Default_Ignorable_Code_Point}]/u);
 });

@@ -6,6 +6,7 @@
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { CliError } from "./errors.ts";
+import { quoted } from "./quoted.ts";
 
 export interface RunOptions {
   cwd?: string;
@@ -55,19 +56,22 @@ export const run: Runner = (file, args, options = {}) => start(file, args, optio
 export const runShell = (commandLine: string, options: RunOptions = {}): Promise<RunResult> =>
   start(commandLine, [], options, true);
 
-/** Runs a program and returns its standard output; throws with its standard error when it fails. */
+/** Runs a program and returns its standard output; throws its `failure` when it fails. */
 export function runOk(file: string, args: readonly string[], options: RunOptions = {}): string {
   const result = runSync(file, args, options);
-  if (result.code !== 0) {
-    const detail = programMessage(result);
-    throw new CliError(`${file} ${args.join(" ")} failed (exit ${result.code})${detail === "" ? "" : `: ${detail}`}`);
-  }
+  if (result.code !== 0) throw failure(`${file} ${args.join(" ")}`, result);
   return result.stdout;
 }
 
 /** What a program said: its standard error, else its standard output, trimmed. */
 export function programMessage(result: RunResult): string {
   return result.stderr.trim() === "" ? result.stdout.trim() : result.stderr.trim();
+}
+
+/** The error of a program that failed: what ran, its exit code, and what it said through `quoted` (lib/quoted.ts). */
+export function failure(what: string, result: RunResult): CliError {
+  const said = quoted(programMessage(result));
+  return new CliError(`${what} failed (exit ${result.code})${said === "" ? "" : `: ${said}`}`);
 }
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {

@@ -3,8 +3,9 @@
 // anyway, so admin is a line the server already draws. `start` lets work begin on an issue such an account wrote or
 // gave a 👍; `pr` requests their review on each PR it opens, and again on an update of a commit they did not approve.
 import { CliError } from "./errors.ts";
-import { programMessage } from "./exec.ts";
+import { failure } from "./exec.ts";
 import { ghOk, type GhRunner } from "./gh.ts";
+import { quoted } from "./quoted.ts";
 
 /** The login gh is signed in as, in lower case. */
 export async function agentLogin(gh: GhRunner): Promise<string> {
@@ -25,7 +26,7 @@ export async function isPerson(gh: GhRunner, repo: string, login: string, agent:
   if (result.code === 0) return result.stdout.trim() === "admin";
   // GitHub answers 404 for an account that is not a collaborator: not an admin. Any other failure is not an answer.
   if (/HTTP 404/.test(result.stderr)) return false;
-  throw new CliError(`gh api: cannot read ${login}'s permission on ${repo}: ${programMessage(result)}`);
+  throw failure(`gh api for ${quoted(login)}'s permission on ${repo}`, result);
 }
 
 // A GitHub login: letters, digits and hyphens, at most 39 characters, never starting with a hyphen. Older accounts
@@ -48,8 +49,6 @@ export async function people(gh: GhRunner, repo: string): Promise<string[]> {
     .filter((login) => login !== "" && login.toLowerCase() !== agent);
   const odd = logins.find((login) => !LOGIN.test(login));
   if (odd !== undefined)
-    throw new CliError(
-      `gh api: ${repo}'s admins include a login GitHub would not issue: ${JSON.stringify(odd.slice(0, 40))}`,
-    );
+    throw new CliError(`gh api: ${repo}'s admins include a login GitHub would not issue: ${quoted(odd)}`);
   return logins;
 }

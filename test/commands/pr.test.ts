@@ -306,7 +306,7 @@ test("a PR it opens requests the review of every admin but the agent; without on
   };
   await refuses(["agent-bot"], /^no account other than the one gh is signed in as has admin rights on org\/kit, so no one could approve a PR/);
   await refuses([], /^no account other than the one gh is signed in as has admin rights on org\/kit/);
-  await refuses(["owner-a", "evil,agent-bot"], /^gh api: org\/kit's admins include a login GitHub would not issue: "evil,agent-bot"$/);
+  await refuses(["owner-a", "evil,agent-bot"], /^gh api: org\/kit's admins include a login GitHub would not issue: evil,agent-bot$/);
 });
 
 test("on a public repository, a personal name or a missing list stops the PR before anything is pushed", async (t) => {
@@ -382,10 +382,10 @@ test("--body-file refuses a missing or unreadable file by name", async (t) => {
       error instanceof CliError && error.code === EXIT.failed && error.message.startsWith(`cannot read ${file}: `);
     await assert.rejects(run(["--body-file", file]), named);
   }
-  // The name is quoted as one line, without its control characters.
+  // The name is quoted as one line, without its ANSI escape, which it counts.
   const escaped = (error: unknown): boolean =>
     error instanceof CliError &&
-    error.message.startsWith(`cannot read ${path.join(dir, "missing[31m.md")}: `) &&
+    error.message.startsWith(`cannot read ${path.join(dir, "missing.md")} (control or invisible characters removed: 5): `) &&
     !error.message.includes("\u001b");
   await assert.rejects(run(["--body-file", path.join(dir, "missing\u001b[31m.md")]), escaped);
 });

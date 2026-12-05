@@ -7,9 +7,10 @@
 //   "sensitive": ["src/billing/**"]              optional: more paths that call for the security reviewer
 // }
 import path from "node:path";
-import { CliError, errorMessage } from "./errors.ts";
+import { CliError } from "./errors.ts";
 import { globToRegExp } from "./glob.ts";
 import { isRecord, isStringArray, readJsonFileIfExists } from "./json.ts";
+import { quoted } from "./quoted.ts";
 
 export const PROJECT_FILE = "honsha.json";
 
@@ -72,7 +73,7 @@ export function checkPatterns(patterns: unknown, where: string, problems: string
     try {
       globToRegExp(pattern);
     } catch (error) {
-      problems.push(`${where}: ${errorMessage(error)}`);
+      problems.push(`${where}: ${quoted(error)}`);
     }
   }
   return patterns;
