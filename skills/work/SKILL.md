@@ -53,7 +53,8 @@ change for personal names first, and `host setup` denies a hand `git push`.
 
 - In the desktop app, turn on Auto-fix for the pull request. `host setup` allows `set_monitor` by name, on the word
   that it cannot merge, and the `monitor` hook refuses a call that carries any parameter but `auto_fix`,
-  `address_comments`, `auto_archive_on_close` and `url`. First read its schema as the app gives it: when it has other
+  `address_comments`, `auto_archive_on_close` and `url`, a switch that is not a boolean, and a `url` that is not a pull
+  request of this repository. First read its schema as the app gives it: when it has other
   parameters, or its description says they do more than switch Auto-fix and auto-archive, do not call it, and propose
   an issue to look at the allow rule again. When you do not call it, or the call is refused, ask the person to turn
   Auto-fix on in the app; never work around the refusal.
