@@ -9,6 +9,7 @@ import path from "node:path";
 import { programMessage, type RunResult } from "../../lib/exec.ts";
 import { hasFields, isRecord, parseJson } from "../../lib/json.ts";
 import { withTempDir } from "../../lib/paths.ts";
+import { quoted } from "../../lib/quoted.ts";
 import { pnpmDlx } from "../../lib/pnpm.ts";
 
 /** Runs dependency-cruiser in `cwd` with these arguments. Injected in tests. */
@@ -79,7 +80,7 @@ export async function graphBlast(
 function parseGraph(result: RunResult): Module[] | string {
   if (result.timedOut) return "dependency-cruiser timed out";
   if (result.code !== 0)
-    return `dependency-cruiser exit ${result.code}: ${programMessage(result).split("\n").at(-1)?.slice(0, 300) ?? ""}`;
+    return `dependency-cruiser exit ${result.code}: ${quoted(programMessage(result).split("\n").at(-1) ?? "")}`;
   const value = parseJson(result.stdout);
   const modules = isRecord(value) ? value["modules"] : undefined;
   return Array.isArray(modules) && modules.every(isModule) ? modules : "dependency-cruiser printed no module list";

@@ -40,11 +40,31 @@ export function checkNode(version: string): Check {
   return check(ok ? "ok" : "fail", "node", ok ? version : `${version}: the kit needs Node 26.13 or later`);
 }
 
+/**
+ * The oldest Claude Code the kit runs on. From 2.1.295 a hook's `"onFailure": "block"` (hooks.json) refuses the call
+ * when the hook fails (design §7 step 6); an older version lets the call through, so a failing `rules` or `monitor`
+ * hook would not deny.
+ */
+export const CLAUDE_MINIMUM = [2, 1, 295];
+
 export async function checkTool(name: string, running: Promise<RunResult>): Promise<Check> {
   const result = await running;
-  return result.code === 0
-    ? check("ok", name, quoted(result.stdout.trim()))
-    : check("fail", name, `${name} --version failed: ${quoted(programMessage(result))}`);
+  if (result.code !== 0) return check("fail", name, `${name} --version failed: ${quoted(programMessage(result))}`);
+  const said = result.stdout.trim();
+  // Claude Code alone has a minimum, the kit's.
+  return name === "claude" ? checkClaude(said) : check("ok", name, quoted(said));
+}
+
+/** `claude --version`'s answer, held to CLAUDE_MINIMUM. */
+export function checkClaude(said: string): Check {
+  const minimum = `the kit needs Claude Code ${CLAUDE_MINIMUM.join(".")} or later`;
+  const version = /^(\d{1,9})\.(\d{1,9})\.(\d{1,9})(?![\d.])/.exec(said)?.slice(1).map(Number);
+  if (version === undefined) return check("fail", "claude", `no version in its answer "${quoted(said)}": ${minimum}`);
+  const first = version.map((part, i) => part - (CLAUDE_MINIMUM[i] ?? 0)).find((difference) => difference !== 0);
+  if ((first ?? 0) >= 0) return check("ok", "claude", quoted(said));
+  return check("fail", "claude", `${version.join(".")}: ${minimum}, whose failing hooks refuse the call`, [
+    "claude update",
+  ]);
 }
 
 /** verify downloads Betterleaks itself, pinned per platform: a host without a pin cannot scan for secrets. */

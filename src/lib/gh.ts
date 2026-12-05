@@ -1,6 +1,6 @@
 // Running the GitHub CLI. Commands receive the runner, so tests answer for GitHub and make no real call.
 import { CliError } from "./errors.ts";
-import { programMessage, run, runOk, type RunResult } from "./exec.ts";
+import { failure, run, runOk, type RunResult } from "./exec.ts";
 import { hasFields, parseJson } from "./json.ts";
 
 /** Runs `gh` with these arguments; `input` goes to its standard input. */
@@ -21,11 +21,10 @@ export const runGh: GhRunner = (args, input) =>
 
 export const realIO: GitHubIO = { gh: runGh, write: (text) => process.stdout.write(text), now: () => new Date() };
 
-/** gh's standard output; throws with gh's own message when it fails. */
+/** gh's standard output; throws its `failure` (lib/exec.ts) when it fails. */
 export async function ghOk(gh: GhRunner, args: readonly string[], input?: string): Promise<string> {
   const result = await gh(args, input);
-  if (result.code !== 0)
-    throw new CliError(`gh ${args.slice(0, 2).join(" ")} failed (exit ${result.code}): ${programMessage(result)}`);
+  if (result.code !== 0) throw failure(`gh ${args.slice(0, 2).join(" ")}`, result);
   return result.stdout;
 }
 

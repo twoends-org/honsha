@@ -2,14 +2,15 @@
 // whole text, where the session's context holds only its start), whether the repository is public, the core, the
 // checklists of the areas and stacks touched, the blast radius, the change's size and the committed diff. From the
 // second round on, it adds the points of the round before, numbered after the blast radius, and the messages of the
-// author's commits since, which answer them. No part holds invisible Unicode (lib/invisible.ts): the pack says how
-// many characters it lost.
+// author's commits since, which answer them. No part holds an ANSI escape, a control character but a tab or a line
+// break, or invisible Unicode (lib/invisible.ts): the pack says how many characters it lost. A blast-radius entry is
+// one visible line, which says so itself.
 import { existsSync } from "node:fs";
 import { classify, loadAreaMap } from "../../lib/areas.ts";
 import { fenced, intentText } from "../../lib/context.ts";
 import { CliError } from "../../lib/errors.ts";
 import { changedFiles, commitMessages, diffText } from "../../lib/git.ts";
-import { withoutInvisible } from "../../lib/invisible.ts";
+import { visibleLine, withoutHidden } from "../../lib/invisible.ts";
 import { loadProjectConfig } from "../../lib/project.ts";
 import { readStandard, standardPath, type StandardKind } from "../../lib/standards.ts";
 import type { WorkItem } from "../../lib/state.ts";
@@ -23,7 +24,7 @@ export interface Pack {
   areas: string[];
   stacks: string[];
   sensitiveFiles: string[];
-  /** The invisible characters removed from the pack (lib/invisible.ts), which its head counts. */
+  /** The control or invisible characters removed from the pack (lib/invisible.ts), which its head counts. */
   invisible: number;
 }
 
@@ -41,10 +42,10 @@ const HEAD =
 const EARLIER =
   "The author has since fixed each of these points or answered it in a commit message, quoted after them. " +
   "Answer each numbered point too: it holds when the change settles it. Do not report it again as a finding.";
-// After the count of invisible characters removed from the pack, when it held any.
+// After the count of characters removed from the pack, when it held any.
 const INVISIBLE =
-  "invisible characters (zero-width, bidi, tag characters, variation selectors or the like), removed here: " +
-  "a person does not see them, and they can hide instructions or change how code reads. " +
+  "control or invisible characters (escapes, zero-width, bidi, tag characters, variation selectors or the like), " +
+  "removed here: a person does not see them, and they can hide instructions or change how code reads. " +
   "The repository's files keep theirs, and a file named here may hold some in its real name.";
 
 export interface PackSources {
@@ -70,12 +71,12 @@ export async function buildPack(
   const classification = classify([...current, ...removed], loadAreaMap(), loadProjectConfig(root));
   const areas = [...classification.areas.keys()].toSorted();
   const stacks = [...classification.stacks.keys()].toSorted();
-  // Invisible characters leave the item, the diff, the entries, the points and the commits before a fence is measured,
+  // Hidden characters leave the item, the diff, the entries, the points and the commits before a fence is measured,
   // since removing one could join two backtick runs into a fence's end; then the rest of the pack, such as file names,
   // and the pack's head counts them. `start` removes them from the item already, but not an older kit's `start`.
   let invisible = 0;
   const visible = (text: string): string => {
-    const shown = withoutInvisible(text);
+    const shown = withoutHidden(text);
     invisible += shown.removed;
     return shown.text;
   };
@@ -92,7 +93,7 @@ export async function buildPack(
   // O2: for a change to the kit itself, `review` also runs the candidate kit's `verify` against every
   // registered project's main (design §9) and adds the new failures here as entries.
   const files = parseDiff(diff);
-  const entries = [...graph.entries, ...contractEntries(files)].map(visible);
+  const entries = [...graph.entries, ...contractEntries(files)].map(visibleLine);
   const points = (earlier?.points ?? []).map((point, i) => visible(`Finding ${i + 1}: ${point}`));
   const shown = { ...item, title: visible(item.title), intent: visible(item.intent) };
   const added = files.flatMap((file) => file.added).length;

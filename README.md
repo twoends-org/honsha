@@ -43,8 +43,8 @@ with Node: this first time from a clone of the kit, `node src/cli.ts <command>`;
 `host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
 `node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
 Claude Code's user settings, the desktop app's "Merge when ready" switch (`mcp__ccd_pr__set_auto_merge`) among them,
-and a session's own `git push`: sessions push through `honsha pr`, which scans for personal names first. On Windows
-with Git Bash, Claude Code turns its PowerShell tool off once Bash has deny rules, so that they are not bypassed there.
+and a session's own `git push`: sessions push through `honsha pr`, which scans for personal names first. The rules
+are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
 It adds one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept
 refusing. The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup`
 writes that shim, which scheduled tasks run too. Once gh is signed in as the agent account, it has git use gh's
@@ -242,8 +242,11 @@ a commit's short SHA with its author, committer, message line, path or file line
 
 `scripts/probe.ts` confirms on a throwaway repository with the same ruleset that the agent account cannot merge without
 your approval, cannot push to the default branch, cannot satisfy the required check with its own statuses, that a new
-push dismisses your approval, and that a branch workflow cannot read an environment secret. At the end it asks you to
-approve and merge its pull request from GitHub Mobile, and prints a checklist. Leave the check `names` out of that
+push dismisses your approval, that a branch workflow cannot read an environment secret, and that `gh pr edit
+--add-reviewer` then requests your review again, as `honsha pr` does. It opens two pull requests and approves both
+with your `gh` login. Near the end it asks you to approve and merge the first from GitHub Mobile; then it merges the
+default branch into the second, and reads whether your approval stands and the second can merge, as a session's merge
+of main does. It prints a checklist and leaves the second pull request open. Leave the check `names` out of that
 repository's ruleset: the probe's workflow reports `verify / verify` alone, so `names` would block the final merge.
 
 Run it in a terminal of your own, outside Claude Code: set `GH_TOKEN` to the agent's token in that terminal only, and

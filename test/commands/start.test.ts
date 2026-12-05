@@ -156,11 +156,11 @@ test("the intent is the issue's whole body, or the title when the body is empty"
   assert.equal(intentOf({ title: "Title", body: `  ${"x".repeat(5_000)}\r\nend\r\n` }), `${"x".repeat(5_000)}\nend`);
 });
 
-test("invisible characters in the issue reach neither the item nor the session's context, and start says so", async (t) => {
+test("control and invisible characters in the issue reach neither the item nor the session's context, and start says so", async (t) => {
   const repo = makeRepo(t);
   repo.git("switch", "--quiet", "--create", "work");
-  // A zero-width space, a bidi override and "Ign" in tag characters.
-  const issue = { ...ISSUE, title: "Add a​ thing", body: "Users can do the thing.‮\u{E0049}\u{E0067}\u{E006E}\r\n" };
+  // A zero-width space, a bidi override, "Ign" in tag characters, two ANSI escapes and a bell.
+  const issue = { ...ISSUE, title: "Add a​ thing", body: "Users can \u001b[1mdo\u001b[0m the thing.‮\u{E0049}\u{E0067}\u{E006E}\u0007\r\n" };
   const github = fakeGitHub({ ...GITHUB, issue });
   await start(repo.dir, "org/kit#7", { asked: false }, github.io);
   const item = readWorkItem(repo.dir);
@@ -168,7 +168,7 @@ test("invisible characters in the issue reach neither the item nor the session's
   assert.equal(item.title, "Add a thing");
   assert.equal(item.intent, "Users can do the thing.");
   assert.doesNotMatch(buildContext({ core: "CORE", decisions: undefined, item }), /\p{Default_Ignorable_Code_Point}/u);
-  assert.match(github.output(), /Approval: written by owner-a\.\nThe issue held 5 invisible characters \(zero-width, bidi, tag or the like\), removed from the item: [^\n]*\nWorking here/);
+  assert.match(github.output(), /Approval: written by owner-a\.\nThe issue held 14 control or invisible characters \(escapes, zero-width, bidi or the like\), removed from the item: [^\n]*\nWorking here/);
 });
 
 test("the full-size item takes, in the context, at least the room of any item start writes", () => {
@@ -176,12 +176,26 @@ test("the full-size item takes, in the context, at least the room of any item st
   assert.equal(full.url, "https://github.com/org/kit/issues/999999");
   assert.equal(full.title.length, 256);
   assert.equal(full.intent.length, BUDGET.intentChars);
-  assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length);
+  assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length, "the longest branch start names");
   const size = (item: WorkItem): number => buildContext({ core: "CORE", decisions: undefined, item }).length;
   for (const approval of ["wrote", "thumbs-up", "asked"] as const) assert.ok(size({ ...full, approval }) <= size(full), approval);
   assert.equal(size({ ...full, intent: intentOf({ title: "Title", body: "```".padEnd(5_000, "i") }) }), size(full), "a longer intent");
   const withCode = intentOf({ title: "Title", body: `Run:\n\`\`\`\nhonsha verify\n\`\`\`\n${"x".repeat(5_000)}` });
   assert.ok(size({ ...full, intent: withCode }) <= size(full), "an intent with a Markdown code block");
+  // What the context cuts: a title outside the BMP, a longer backtick run, a branch start took as it was.
+  assert.ok(size({ ...full, title: "😀".repeat(256) }) <= size(full), "a title of 512 UTF-16 units");
+  for (const intent of ["`".repeat(BUDGET.intentChars), `a${"``````".repeat(300)}`])
+    assert.ok(size({ ...full, intent }) <= size(full), `${intent.length} chars of backtick runs`);
+  assert.equal(size({ ...full, branch: "feature/".padEnd(250, "x") }), size(full), "a branch of 250 chars");
+});
+
+test("the context shows a cut title or branch with an ellipsis, a long backtick run as three, and the fence then holds", () => {
+  const item: WorkItem = { ...fullSizeItem("org/kit"), title: `${"t".repeat(254)}😀 more`, branch: "b".repeat(60) };
+  const intent = "Run ````` then `````` close";
+  const text = buildContext({ core: "CORE", decisions: undefined, item: { ...item, intent } });
+  assert.ok(text.includes(` "${"t".repeat(254)}…" (`), "no lone surrogate before the ellipsis");
+  assert.ok(text.includes(`on branch ${"b".repeat(51)}….`));
+  assert.ok(text.includes("\n````\nRun ``` then ``` close\n````"), text);
 });
 
 test("branch names: item number and a short ASCII slug of the title", () => {

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { test, type TestContext } from "node:test";
 import { checkKit } from "../../../src/commands/verify/kit.ts";
@@ -8,6 +8,7 @@ import { EXIT } from "../../../src/lib/errors.ts";
 import { run } from "../../../src/lib/exec.ts";
 import { HANDED_OVER, installedCli } from "../../../src/lib/kit.ts";
 import { KIT_ROOT, kitPath } from "../../../src/lib/paths.ts";
+import { quoted } from "../../../src/lib/quoted.ts";
 import { makeRepo, makeTempDir } from "../../helpers/repo.ts";
 import { PROJECT } from "../delivery/kit.ts";
 import { fakeIo, KIT_URL, makeKitFiles, result, testContext, type FakeIo } from "./fixtures.ts";
@@ -70,13 +71,14 @@ test("a session's older copy of the plugin hands each command to the installed o
 
   // A CLI that says, as the installed one does, that its command started: its exit code stands, and nothing runs again.
   const started = `if (process.env.${HANDED_OVER} !== undefined) writeSync(3, "started\\n");\n`;
-  const echo = `import { readFileSync, writeSync } from "node:fs";\n${started}process.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8") }));\nprocess.exitCode = 3;\n`;
+  const echo = `import { readFileSync, realpathSync, writeSync } from "node:fs";\n${started}process.stdout.write(JSON.stringify({ args: process.argv.slice(2), input: readFileSync(0, "utf8"), loaded: realpathSync.native(process.env.${HANDED_OVER}) }));\nprocess.exitCode = 3;\n`;
   mkdirSync(path.join(installed, "src"));
   writeFileSync(path.join(installed, "src", "cli.ts"), echo);
 
   const ran = await runCopy(older, claudeDir, ["rules", "--flag"], { input: "hook input" });
   assert.equal(ran.code, 3, ran.stderr);
-  assert.deepEqual(JSON.parse(ran.stdout), { args: ["rules", "--flag"], input: "hook input" });
+  // The copy the session loaded names itself.
+  assert.deepEqual(JSON.parse(ran.stdout), { args: ["rules", "--flag"], input: "hook input", loaded: realpathSync.native(older) });
   assert.equal(installedCli(older, claudeDir), path.join(installed, "src", "cli.ts"));
   assert.equal(installedCli(installed, claudeDir), undefined, "the installed copy runs itself");
   assert.equal(installedCli(KIT_ROOT, claudeDir), undefined, "so does a clone");
@@ -202,4 +204,10 @@ test("an unknown install, an unknown repository or an unreachable main fails", a
   assert.equal(offline.status, "failed");
   assert.equal(offline.summary, "cannot read the main of https://example.org/acme/honsha.git");
   assert.deepEqual(offline.details, ["fatal: unable to access"]);
+
+  // git's last line, without the token, control or invisible characters.
+  const said = "remote: first\nfatal: unable to access 'https://someone:not-a-real-token@example.org/': \u001b[1mdenied​\u0007";
+  const denied = await checkKit(pluginContext(t, token, installPlugin(token, { source }), fakeIo({ run: () => Promise.resolve(result(128, "", said)) })));
+  assert.deepEqual(denied.details, [quoted("fatal: unable to access 'https://example.org/': \u001b[1mdenied​\u0007")]);
+  assert.doesNotMatch(denied.details.join(""), /[\p{Cc}\p{Default_Ignorable_Code_Point}]/u);
 });

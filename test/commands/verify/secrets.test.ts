@@ -129,6 +129,22 @@ test("findings are listed by place, never by value", async (t) => {
   assert.deepEqual(outcome.details, [`creds.txt:3 aws-access-token (commit ${"a".repeat(12)})`]);
 });
 
+test("a finding's place is a visible line: escapes and control characters in a file name or rule leave it, counted", async (t) => {
+  const { repo, base } = changeWithCommit(t);
+  const io = fakeIo({
+    run: (_file, args) => {
+      const report = args.find((arg) => arg.startsWith("--report-path=")) ?? "";
+      const finding = { RuleID: "aws\u0007-token", File: "creds\u001b[8m\n.txt", StartLine: 3, Commit: "a".repeat(40) };
+      writeFileSync(report.slice("--report-path=".length), JSON.stringify([finding]));
+      return Promise.resolve(result(3));
+    },
+  });
+  const ctx = testContext(t, repo.dir, base, { io });
+  cachedBinary(ctx);
+  const outcome = await scanSecrets(ctx);
+  assert.deepEqual(outcome.details, [`creds .txt:3 aws-token (commit ${"a".repeat(12)}) (control or invisible characters removed: 5)`]);
+});
+
 test("a scan that stops part way fails", async (t) => {
   const { repo, base } = changeWithCommit(t);
   const io = fakeIo({ run: () => Promise.resolve(result(1, "", "partial scan completed")) });

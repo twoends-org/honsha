@@ -1,11 +1,14 @@
 // kit-check's checks of the kit's own files: size budgets (design §2 principle 8, §8), each standard's sources,
-// the size of the code (src/ and scripts/) and the width of its lines, and the hooks' wiring to the CLI (§4).
-import { existsSync, readFileSync } from "node:fs";
+// the size of the code (src/ and scripts/), its layout and the width of its lines, and the hooks' wiring (§4).
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../../lib/budgets.ts";
 import { errorMessage } from "../../lib/errors.ts";
-import { runOk } from "../../lib/exec.ts";
+import { failure, runOk } from "../../lib/exec.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import { isRecord, readJsonFileIfExists } from "../../lib/json.ts";
+import { toPosix, withTempDir } from "../../lib/paths.ts";
+import { batches, type pnpmDlx } from "../../lib/pnpm.ts";
 import { parseStandard, type Standard } from "../../lib/standards.ts";
 import { check, type Check } from "../doctor/checklist.ts";
 
@@ -98,6 +101,34 @@ export function checkCode(root: string, files: readonly string[]): Check[] {
       ? check("fail", "line width", `lines over ${BUDGET.kitLineChars} characters in src/ and scripts/`, wide)
       : check("ok", "line width", `every line of src/ and scripts/ within ${BUDGET.kitLineChars} characters`),
   ];
+}
+
+// The layout the code budget counts (design §20): Prettier 3.10.1 at 120 columns, through `pnpm dlx` (lib/pnpm.ts),
+// not a dependency of the kit. From an empty folder, on absolute paths, without config files: nothing of the
+// repository or above it changes the layout. The width check keeps what Prettier leaves as it is: comments, strings.
+const PRETTIER = ["--package=prettier@3.10.1", "prettier", "--print-width=120", "--no-config", "--no-editorconfig"];
+
+/** The code of src/ and scripts/ as Prettier prints it; one detail line per file it would change. */
+export async function checkLayout(root: string, files: readonly string[], dlx: typeof pnpmDlx): Promise<Check> {
+  const sources = files.filter(isKitCode);
+  // Prettier names each file relative to its working folder: both in long form, without 8.3 short names (`NAME~1`).
+  const base = realpathSync.native(root);
+  const changed = await withTempDir("honsha-layout-", async (dir) => {
+    const cwd = realpathSync.native(dir);
+    const named: string[] = [];
+    for (const batch of batches(sources.map((file) => path.join(base, file)))) {
+      const result = await dlx([...PRETTIER, "--list-different", ...batch], { cwd, timeoutMs: 600_000 });
+      // Exit 1 lists the files that differ, one path per line; any other failure is Prettier's own error.
+      const lines = result.stdout.split(/\r?\n/).filter((line) => line !== "");
+      if (result.code !== 0 && (result.code !== 1 || lines.length === 0)) throw failure("prettier", result);
+      named.push(...lines.map((line) => visibleLine(toPosix(path.relative(base, path.resolve(cwd, line))))));
+    }
+    return named;
+  });
+  if (changed.length === 0)
+    return check("ok", "layout", `${sources.length} files of src/ and scripts/ as Prettier 3.10.1 prints them at 120`);
+  const fix = `pnpm dlx ${PRETTIER.join(" ")} --write <file>`;
+  return check("fail", "layout", `files Prettier would lay out otherwise; fix each with ${fix}`, changed);
 }
 
 /** hooks/hooks.json runs existing commands of the CLI, wired as design §4 requires. */

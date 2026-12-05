@@ -7,6 +7,7 @@
 // - rules/<session>/    `rules`' markers: which areas and stacks a session (or a subagent, one folder deeper) has
 //                       received; `context` clears them after a compaction
 // Other commands may add their own files there, named after the command.
+import { createHash } from "node:crypto";
 import { mkdirSync } from "node:fs";
 import path from "node:path";
 import { gitDir, stampKey } from "./git.ts";
@@ -83,6 +84,8 @@ export interface ReviewDetail {
   findings: string[];
   /** Points that need the person's decision: they go to the person in the PR, and the next round judges them again. */
   decisions: string[];
+  /** The item's issue as the round read it (`issueDigest`); "" in a stamp from before it was kept. */
+  issue: string;
 }
 
 /** The detail's lists, each checked the same way. */
@@ -147,7 +150,15 @@ export function reviewDetail(value: unknown): ReviewDetail | undefined {
   // `head` becomes a git argument for the next round's pack: only a full commit hash, SHA-1 or SHA-256, no option.
   if (!hasLists(value, LISTS) || !/^[0-9a-f]{40}(?:[0-9a-f]{24})?$/.test(value.head)) return undefined;
   const { item, rounds, head, areas, stacks, security, findings, decisions } = value;
-  return { item, rounds, head, areas, stacks, security, findings, decisions };
+  const issue = typeof value["issue"] === "string" ? value["issue"] : "";
+  return { item, rounds, head, areas, stacks, security, findings, decisions, issue };
+}
+
+/** The item's title and intent, digested: `start`, run again, reads the issue again. */
+export function issueDigest(item: WorkItem): string {
+  return createHash("sha256")
+    .update(JSON.stringify([item.title, item.intent]))
+    .digest("hex");
 }
 
 function hasLists<K extends string>(value: Record<string, unknown>, names: readonly K[]): value is Record<K, string[]> {

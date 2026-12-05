@@ -65,5 +65,8 @@
     "typescript": {
       "paths": ["*.{ts,tsx,mts,cts}", "tsconfig*.json"]
     }
+  },
+  "hosts": {
+    "win32": "windows"
   }
 }

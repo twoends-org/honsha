@@ -47,9 +47,9 @@ function identity(name: string, email: string): Record<string, Answer> {
 
 const SET_IDENTITY = [`git config --global user.name ${AGENT}`, `git config --global user.email ${EMAIL}`];
 
-test("the deny rules cover merging, the app's auto-merge, pushing, --no-verify, settings calls and the tokens", () => {
+test("the deny rules cover merging, the app's auto-merge, pushing, --no-verify, settings calls, the tokens and PowerShell", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
-  const some = ["Bash(gh pr merge *)", "mcp__ccd_pr__set_auto_merge", "Bash(git push *)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)"];
+  const some = ["Bash(gh pr merge *)", "mcp__ccd_pr__set_auto_merge", "Bash(git push *)", "Bash(* --no-verify*)", "Bash(gh api *-X*)", "Bash(gh auth token*)", "PowerShell"];
   for (const rule of some) {
     assert.ok(rules.includes(rule), rule);
   }
@@ -57,29 +57,43 @@ test("the deny rules cover merging, the app's auto-merge, pushing, --no-verify, 
 });
 
 /**
- * Whether a Bash rule matches a command as Claude Code's docs say (permissions, "Wildcard patterns"): `*` is any text,
- * and a trailing ` *` that is the rule's only `*` also matches the bare command.
+ * Whether a shell tool's rule matches a command as Claude Code's docs say (permissions, "Match all uses of a tool",
+ * "Wildcard patterns" and "PowerShell"): the bare tool name matches every command, `*` is any text, a trailing ` *`
+ * that is the rule's only `*` also matches the bare command, and a PowerShell rule ignores case.
  */
-function matches(rule: string, command: string): boolean {
-  const pattern = /^Bash\((.*)\)$/.exec(rule)?.[1];
+function matches(rule: string, tool: "Bash" | "PowerShell", command: string): boolean {
+  if (rule === tool) return true;
+  const pattern = new RegExp(`^${tool}\\((.*)\\)$`).exec(rule)?.[1];
   if (pattern === undefined) return false;
   const regex = pattern.split("*").map((part) => part.replace(/[.+?^${}()|[\]\\]/g, "\\$&")).join(".*");
   const bare = pattern.endsWith(" *") && pattern.indexOf("*") === pattern.length - 1;
-  return new RegExp(`^${regex}$`).test(command) || (bare && command === pattern.slice(0, -2));
+  const flags = tool === "PowerShell" ? "i" : "";
+  return new RegExp(`^${regex}$`, flags).test(command) || (bare && new RegExp(`^${regex.slice(0, -3)}$`, flags).test(command));
 }
 
-test("a session's own push is denied, forced or not, while the command that has `honsha pr` push is not", () => {
+test("a session's own push is denied, forced or not, while the command that has `honsha pr` push is not; PowerShell denies all", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
   const pushes = ["git push", "git push origin item/1-x", "git push --force", "git push -f origin x", "git push origin +x", "git -C C:/work/x push", "git -C ../x push -u origin x"];
-  for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, command)), command);
   // `pr` pushes through git with no shell: Claude Code sees only the command that runs `pr` (docs: permissions).
   const allowed = ["honsha pr --body-file -", "honsha pr --body-file C:/notes/body.md", "git status", "git log origin/main..HEAD", "git -C C:/work/x status"];
-  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, command)), command);
+  for (const command of pushes) assert.ok(rules.some((rule) => matches(rule, "Bash", command)), command);
+  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
+  for (const command of [...pushes, ...allowed]) assert.ok(rules.some((rule) => matches(rule, "PowerShell", command)), command);
+  // The over-match stated beside the rule: run such a command from its folder.
+  assert.ok(rules.some((rule) => matches(rule, "Bash", 'git -C C:/work/x commit -m "fix push y"')));
+  assert.ok(!rules.some((rule) => matches(rule, "Bash", 'git commit -m "fix push y"')));
+});
+
+test("the PowerShell tool is denied whole, by its bare name: a merge, the token, the Telegram bot's file built at run time", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  assert.deepEqual(rules.filter((rule) => rule.startsWith("PowerShell")), ["PowerShell"]);
+  const refused = ["gh pr merge 5 --squash", "git push origin x", "gh auth token", "Get-Content (Join-Path $HOME ('.claude/channels/tele'+'gram/.env'))"];
+  for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "PowerShell", command)), command);
 });
 
 test("a token file outside the home folder gets an absolute rule", () => {
   const outside = path.resolve("/srv/claude");
-  const rule = denyRules(outside, path.resolve("/home/u")).at(-1) ?? "";
+  const rule = denyRules(outside, path.resolve("/home/u")).find((each) => each.startsWith("Read(")) ?? "";
   assert.match(rule, /^Read\(\/\/([a-z]\/)?srv\/claude\/channels\/telegram\/\.env\)$/);
 });
 
@@ -181,7 +195,7 @@ test("git's identity before the first change is kept once; any other identity is
 test("git's identity is left alone when GitHub does not answer with the agent's login and id, or git config fails", async (t) => {
   const dir = makeTempDir(t);
   const noId = fakeRunner({ ...SIGNED_IN, "gh api user": { code: 1, stderr: "HTTP 401: Bad credentials" } });
-  await assert.rejects(setup(options(dir), noId.run, capture().out), /gh api user gave no account id for the agent: HTTP 401: Bad credentials/);
+  await assert.rejects(setup(options(dir), noId.run, capture().out), /gh api user failed \(exit 1\): HTTP 401: Bad credentials/);
   assert.ok(noId.calls.includes("gh api user --jq [.id, .login] | @tsv"));
   const badId = fakeRunner({ ...SIGNED_IN, "gh api user": { stdout: `12345 x\t${AGENT}\n` } });
   await assert.rejects(setup(options(dir), badId.run, capture().out), /no account id for the agent: its answer is not the agent's login and id/);
@@ -193,7 +207,7 @@ test("git's identity is left alone when GitHub does not answer with the agent's 
   const badLogin = fakeRunner({ ...SIGNED_IN, "gh auth status": ghStatus([{ login: odd }]) });
   await assert.rejects(setup(options(dir, { agent: odd }), badLogin.run, capture().out), (error: unknown) => error instanceof CliError && !error.message.includes(odd));
   const broken = fakeRunner({ ...SIGNED_IN, "git config --global --get": { code: 3, stderr: "fatal: bad config line 1" } });
-  await assert.rejects(setup(options(dir), broken.run, capture().out), /git config --global --get user\.name failed: fatal: bad config line 1/);
+  await assert.rejects(setup(options(dir), broken.run, capture().out), /git config --global --get user\.name failed \(exit 3\): fatal: bad config line 1/);
   for (const runner of [noId, badId, other, badLogin, broken]) assert.ok(!runner.calls.some((call) => SET_IDENTITY.includes(call)));
   assert.equal(existsSync(path.join(dir, "host", "git-identity.honsha.bak")), false);
 });
@@ -201,7 +215,7 @@ test("git's identity is left alone when GitHub does not answer with the agent's 
 test("a failing git config stops setup with git's message", async (t) => {
   const dir = makeTempDir(t);
   const runner = fakeRunner({ ...SIGNED_IN, "git config --global user.name": { code: 4, stderr: "error: could not lock config file" } });
-  await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed: error: could not lock config file/);
+  await assert.rejects(setup(options(dir), runner.run, capture().out), /git config --global user\.name failed \(exit 4\): error: could not lock config file/);
 });
 
 test("a missing settings file is created", async (t) => {

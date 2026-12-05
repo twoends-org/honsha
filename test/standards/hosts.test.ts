@@ -2,15 +2,16 @@ import assert from "node:assert/strict";
 import { readdirSync } from "node:fs";
 import { test } from "node:test";
 import { BUDGET } from "../../src/lib/budgets.ts";
+import { loadAreaMap } from "../../src/lib/areas.ts";
 import { kitPath } from "../../src/lib/paths.ts";
-import { hostPlatform, readStandard } from "../../src/lib/standards.ts";
+import { readStandard } from "../../src/lib/standards.ts";
 
 const hosts = readdirSync(kitPath("standards", "hosts"))
   .filter((file) => file.endsWith(".md"))
   .map((file) => file.slice(0, -".md".length));
 
-test("Windows has a host file", () => {
-  assert.equal(hostPlatform("win32"), "windows");
+test("Windows has a host file, and the kit's map names it for that platform alone", () => {
+  assert.deepEqual(loadAreaMap().hosts, { win32: "windows" });
   assert.ok(hosts.includes("windows"), "standards/hosts/windows.md is missing");
 });
 

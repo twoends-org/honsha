@@ -6,6 +6,7 @@
 import { execFile, spawnSync } from "node:child_process";
 import { existsSync } from "node:fs";
 import { CliError } from "./errors.ts";
+import { quoted } from "./quoted.ts";
 
 export interface RunOptions {
   cwd?: string;
@@ -45,6 +46,7 @@ export function runSync(file: string, args: readonly string[], options: RunOptio
     shell: false,
   });
   const timedOut = errnoCode(result.error) === "ETIMEDOUT";
+  if (errnoCode(result.error) === "ENOBUFS") throw overflow(file);
   if (result.error !== undefined && !timedOut) throw startError(file, options, result.error);
   return { code: result.status ?? -1, stdout: result.stdout, stderr: result.stderr, timedOut };
 }
@@ -55,19 +57,22 @@ export const run: Runner = (file, args, options = {}) => start(file, args, optio
 export const runShell = (commandLine: string, options: RunOptions = {}): Promise<RunResult> =>
   start(commandLine, [], options, true);
 
-/** Runs a program and returns its standard output; throws with its standard error when it fails. */
+/** Runs a program and returns its standard output; throws its `failure` when it fails. */
 export function runOk(file: string, args: readonly string[], options: RunOptions = {}): string {
   const result = runSync(file, args, options);
-  if (result.code !== 0) {
-    const detail = programMessage(result);
-    throw new CliError(`${file} ${args.join(" ")} failed (exit ${result.code})${detail === "" ? "" : `: ${detail}`}`);
-  }
+  if (result.code !== 0) throw failure(`${file} ${args.join(" ")}`, result);
   return result.stdout;
 }
 
 /** What a program said: its standard error, else its standard output, trimmed. */
 export function programMessage(result: RunResult): string {
   return result.stderr.trim() === "" ? result.stdout.trim() : result.stderr.trim();
+}
+
+/** The error of a program that failed: what ran, its exit code, and what it said through `quoted` (lib/quoted.ts). */
+export function failure(what: string, result: RunResult): CliError {
+  const said = quoted(programMessage(result));
+  return new CliError(`${what} failed (exit ${result.code})${said === "" ? "" : `: ${said}`}`);
 }
 
 function start(file: string, args: readonly string[], options: RunOptions, shell: boolean): Promise<RunResult> {
@@ -79,8 +84,7 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
     // code is a string; a program's exit is a number, or null after a signal.
     const settings = { cwd, env, timeout, encoding, maxBuffer: MAX_BUFFER, windowsHide: true, shell };
     const child = execFile(file, args, settings, (error, stdout, stderr) => {
-      if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER")
-        reject(new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`));
+      if (error?.code === "ERR_CHILD_PROCESS_STDIO_MAXBUFFER") reject(overflow(file));
       else if (typeof error?.code === "string") reject(startError(file, options, error));
       else resolve({ code: error === null ? 0 : (error.code ?? -1), stdout, stderr, timedOut: child.killed });
     });
@@ -90,6 +94,10 @@ function start(file: string, args: readonly string[], options: RunOptions, shell
     child.stdin.on("error", () => undefined).end(options.input ?? "");
   });
 }
+
+/** A program that `run` or `runSync` stopped past the cap. */
+const overflow = (file: string): CliError =>
+  new CliError(`${file} was stopped: it wrote more than ${MAX_BUFFER} bytes on one output stream`);
 
 /** Node reports a missing working folder like a missing program: ENOENT. */
 function startError(file: string, options: RunOptions, error: Error): Error {

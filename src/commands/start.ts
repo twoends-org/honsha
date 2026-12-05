@@ -5,12 +5,13 @@
 // Run again for the same item, it refreshes the title and intent; a worktree holds one item only.
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
+import { SHOWN } from "../lib/context.ts";
 import { CliError, EXIT, usageError } from "../lib/errors.ts";
 import { realIO, type GitHubIO } from "../lib/gh.ts";
 import { repoRoot } from "../lib/git.ts";
 import { readWorkItem, writeWorkItem, type WorkItem } from "../lib/state.ts";
 import { findApproval, readIssue, type Approved, type Issue } from "./start/approval.ts";
-import { choosePlace, itemBranch, type Place } from "./start/place.ts";
+import { choosePlace, type Place } from "./start/place.ts";
 
 export const summary = "Opens a work item from an issue the person approved, on its own branch and worktree.";
 
@@ -83,26 +84,23 @@ export function intentOf(issue: Pick<Issue, "title" | "body">): string {
 
 /**
  * The largest item `start` writes for an issue of `repo`, as the session context holds it, which `verify` measures the
- * context with (design §8): GitHub's longest issue title, 256 chars, and so the longest branch; an intent as long as
- * the context holds, opening a Markdown code block, whose fence makes the intent's own one longer; the longest approval
+ * context with (design §8): the longest title and branch the context shows (`SHOWN`); an intent as long as the context
+ * holds, opening a Markdown code block, whose fence makes the intent's own one as long as it gets; the longest approval
  * wording; an author at GitHub's longest account name, 39 chars; a 6-digit issue number. GitHub's docs state neither
- * limit: https://github.com/dead-claudia/github-limits tested them. Not bounded: a title of characters outside the BMP
- * (two UTF-16 units each, so up to 256 more), a longer run of backticks in the intent, and the branch of a session that
- * `start` takes as it is.
+ * limit: https://github.com/dead-claudia/github-limits tested them.
  */
 export function fullSizeItem(repo: string): WorkItem {
   const number = 999_999;
-  const title = "t".repeat(256);
   const url = `https://github.com/${repo}/issues/${number}`;
   return {
     repo,
     number,
-    title,
+    title: "t".repeat(SHOWN.title),
     url,
     author: "a".repeat(39),
     approval: "asked",
     intent: "```".padEnd(BUDGET.intentChars, "i"),
-    branch: itemBranch(number, title),
+    branch: "b".repeat(SHOWN.branch),
     startedAt: "",
   };
 }
@@ -112,7 +110,7 @@ function report(item: WorkItem, basis: string, place: Place, invisible: number):
   const removed =
     invisible === 0
       ? ""
-      : `\nThe issue held ${invisible} invisible characters (zero-width, bidi, tag or the like), ` +
+      : `\nThe issue held ${invisible} control or invisible characters (escapes, zero-width, bidi or the like), ` +
         `removed from the item: a person does not see them, and they can hide instructions.`;
   const head = `honsha start: ${item.repo}#${item.number} "${item.title}". Approval: ${basis}.${removed}`;
   if (place.made === "worktree")

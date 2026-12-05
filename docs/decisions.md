@@ -15,4 +15,4 @@ a standard states or a check enforces. The design is in `docs/design.md`.
 - 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.
 - 2026-12-05: `review` runs rounds until one finds nothing, at most 100 for now: no finding becomes a follow-up.
 - 2026-12-05: Batched work stays one PR, whatever its size.
-- 2026-12-05: Code as Prettier prints it at 120 columns; its budget is a signal: `kit-check` warns past it, `pr` flags the growth.
+- 2026-12-05: In the kit, `pr` flags a change to `standards/`, `skills/`, `agents/`, `hooks/` or `.claude-plugin/` as told to sessions.

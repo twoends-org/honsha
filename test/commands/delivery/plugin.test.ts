@@ -10,9 +10,9 @@ import { makeTempDir } from "../../helpers/repo.ts";
 
 // Exec form (a program and its arguments, no shell). SessionStart has no matcher, so it runs for startup, resume,
 // clear, compact and fork; PreToolUse runs on file edits and on both shells, and on each tool that `host setup` allows,
-// where a failure of the hook blocks the call.
+// and a failure of either PreToolUse hook blocks the call.
 const CONTEXT = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"], timeout: 30 };
-const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 15 };
+const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 15, onFailure: "block" };
 const MONITOR = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"], timeout: 15, onFailure: "block" };
 
 test("SessionStart runs `honsha context`; PreToolUse runs `honsha rules` on edits and shells, `honsha monitor` on allowed tools", () => {

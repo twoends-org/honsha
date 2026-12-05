@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { doctor, type DoctorOptions } from "../../src/commands/doctor.ts";
 import { check, guarded, type Check } from "../../src/commands/doctor/checklist.ts";
-import { checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
+import { checkClaude, checkHostSetup, checkLint, checkNames, checkNode, checkPlugin, checkSignIn, checkToken, CLAUDE_MINIMUM, parseExpiry, type DoctorIo } from "../../src/commands/doctor/checks.ts";
 import { checkContext, PROBE_ARGS } from "../../src/commands/doctor/context-probe.ts";
 import { setup, shimChange } from "../../src/commands/host.ts";
 import { denyRules } from "../../src/commands/host/permissions.ts";
@@ -62,13 +62,29 @@ test("an error a check throws becomes its fail, quoted", async () => {
   const line = await guarded("plugin", () => {
     throw new Error(`\u2066${"e".repeat(300)}\nat stack`);
   });
-  assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (invisible characters removed: 1)`));
+  assert.deepEqual(line, check("fail", "plugin", `${"e".repeat(199)}… (control or invisible characters removed: 1)`));
 });
 
 test("node must be 26.13 or later", () => {
   assert.equal(checkNode("v26.13.0").status, "ok");
   assert.equal(checkNode("v27.1.0").status, "ok");
   assert.equal(checkNode("v26.12.9").status, "fail");
+});
+
+test("Claude Code must be the kit's minimum or later, and a version doctor cannot read fails", () => {
+  assert.deepEqual(CLAUDE_MINIMUM, [2, 1, 295]);
+  for (const said of ["2.1.295 (Claude Code)", "2.1.1000 (Claude Code)", "2.2.0", "3.0.0 (Claude Code)"])
+    assert.deepEqual(checkClaude(said), check("ok", "claude", said), said);
+  for (const said of ["2.1.294 (Claude Code)", "2.0.999", "1.9.400"]) {
+    const below = checkClaude(said);
+    assert.deepEqual([below.status, below.details], ["fail", ["claude update"]], said);
+    assert.match(below.summary, /: the kit needs Claude Code 2\.1\.295 or later, whose failing hooks refuse the call$/);
+  }
+  for (const said of ["", "Claude Code", "v2.1.300", "2.1", "2.1.300.1", `2.1.${"9".repeat(20)}`]) {
+    const unread = checkClaude(said);
+    assert.equal(unread.status, "fail", said);
+    assert.match(unread.summary, /^no version in its answer ".*": the kit needs Claude Code 2\.1\.295 or later$/, said);
+  }
 });
 
 test("the token expiry header is read in UTC and with an offset", () => {
@@ -165,7 +181,7 @@ test("the sign-in warns when git's global identity is not the agent's, without p
   assert.equal((await signIn({ "git config --global --get user.email": { code: 1 } })).status, "warn");
   const failed = await signIn({ "gh api user": { code: 1, stderr: "HTTP 401: Bad credentials\nmore" } });
   assert.equal(failed.status, "fail");
-  assert.deepEqual(failed.details, ["gh api user gave no account id for the agent: HTTP 401: Bad credentials"]);
+  assert.deepEqual(failed.details, ["gh api user failed (exit 1): HTTP 401: Bad credentials"]);
   const other = await signIn({ "gh api user": { stdout: "999\tsomeone\n" } });
   assert.equal(other.status, "fail");
   assert.deepEqual(other.details, ["gh api user gave no account id for the agent: its answer is not the agent's login and id"]);
@@ -185,10 +201,10 @@ test("the sign-in says when gh cannot confirm the agent's identity, keeps its ot
     "gh also holds someone: sign it out (§13)",
     "the agent's token comes from oauth_token, not the OS keyring",
     "git does not use gh's sign-in: honsha host setup",
-    "gh api user gave no account id for the agent: [31merror connecting to api.github.com (invisible characters removed: 1)",
+    "gh api user failed (exit 1): error connecting to api.github.com (control or invisible characters removed: 7)",
   ]);
   const long = await checkSignIn(io({ ...answers, "gh api user": { code: 1, stderr: "x".repeat(5_000) } }).run, AGENT);
-  const said = "gh api user gave no account id for the agent: ";
+  const said = "gh api user failed (exit 1): ";
   assert.equal(long.details.at(-1), `${said}${"x".repeat(200 - said.length)}…`);
 });
 
@@ -207,7 +223,7 @@ test("the pinned lint must run here and report a floating promise, as verify run
   assert.equal((await checkLint(io({ dlx: { code: 0 } }), KIT_ROOT)).status, "fail");
   // Its last lines are a program's output: each is quoted, capped and without control and invisible characters.
   const dirty = { code: 1, stderr: `first\n\u{1b}[2J\u{202E}broken${"!".repeat(300)}\r\nlast\r\n` };
-  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  const shown = `broken${"!".repeat(189)}… (control or invisible characters removed: 5)`;
   assert.deepEqual((await checkLint(io({ dlx: dirty }), KIT_ROOT)).details, ["first", shown, "last"]);
 });
 
@@ -261,7 +277,7 @@ test("the lint line names a binding the system refused to load, which oxlint's l
     }
   // The reason is the system's text: quoted, without control and invisible characters.
   const dirty = await checkLint(io({ dlx: { code: 1, stderr: lines("\u{1b}[2J\u{202E}blocked").join("\n") } }), KIT_ROOT);
-  assert.equal(dirty.summary, "the system refused to load oxlint.win32-x64-msvc.node: [2Jblocked (invisible characters removed: 1)");
+  assert.equal(dirty.summary, "the system refused to load oxlint.win32-x64-msvc.node: blocked (control or invisible characters removed: 5)");
 });
 
 test("the plugin is compared with the main of its marketplace's repository", async (t) => {
@@ -432,7 +448,7 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
 
   // A program's or a session's output is quoted as an error is: a tool's, the shim's, the headless session's.
   const dirty = `\u001b[2J\u202Ebroken${"!".repeat(300)}`;
-  const shown = `[2Jbroken${"!".repeat(189)}… (invisible characters removed: 1)`;
+  const shown = `broken${"!".repeat(189)}… (control or invisible characters removed: 5)`;
   const shim = `${process.execPath} ${shimFile(options.hostDir)} help`;
   const quotedOut: string[] = [];
   const dirtyAnswers = { ...answers, "gh --version": { code: 1, stderr: dirty }, [shim]: { code: 1, stderr: dirty }, "claude -p": { stdout: dirty } };
@@ -449,5 +465,5 @@ test("doctor prints the checklist and exits 1 only when a line fails", async (t)
   writeFileSync(path.join(odd, "plugins", "installed_plugins.json"), "{");
   const pluginOut: string[] = [];
   assert.equal(await doctor({ ...options, claudeDir: odd }, io(answers, pluginOut)), EXIT.failed);
-  assert.match(pluginOut.join(""), /\nfail  plugin: .*claude[\\/]plugins[\\/].* \(invisible characters removed: 1\)\n/u);
+  assert.match(pluginOut.join(""), /\nfail  plugin: .*claude[\\/]plugins[\\/].* \(control or invisible characters removed: 1\)\n/u);
 });

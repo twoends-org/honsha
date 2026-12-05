@@ -6,6 +6,7 @@ import { kitCheck } from "../../src/commands/kit-check.ts";
 import { checkHooks, isCodeLine } from "../../src/commands/kit-check/checks.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
+import { pnpmDlx } from "../../src/lib/pnpm.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { makeRepo, makeTempDir, type TestRepo } from "../helpers/repo.ts";
 
@@ -29,9 +30,9 @@ function kitFiles(more: Record<string, string> = {}): Record<string, string> {
     "standards/hosts/windows.md": `# Windows\n\n- Trap.${SOURCES}`,
     "hooks/hooks.json": JSON.stringify(HOOKS),
     "src/cli.ts": "// The entry.\nexport const cli = 1;\n",
-    "src/commands/context.ts": "export const summary = 'c';\n",
-    "src/commands/rules.ts": "export const summary = 'r';\n",
-    "src/commands/monitor.ts": "export const summary = 'm';\n",
+    "src/commands/context.ts": 'export const summary = "c";\n',
+    "src/commands/rules.ts": 'export const summary = "r";\n',
+    "src/commands/monitor.ts": 'export const summary = "m";\n',
     ...more,
   };
 }
@@ -40,9 +41,10 @@ function makeKit(t: Parameters<typeof makeRepo>[0], more: Record<string, string>
   return makeRepo(t, kitFiles(more));
 }
 
-async function check(kit: TestRepo) {
+/** The kit's checks; Prettier, run by pnpm dlx, finds nothing unless the test runs the real one. */
+async function check(kit: TestRepo, dlx: typeof pnpmDlx = () => Promise.resolve({ code: 0, stdout: "", stderr: "", timedOut: false })) {
   let text = "";
-  const code = await kitCheck(kit.dir, (more) => (text += more));
+  const code = await kitCheck(kit.dir, (more) => (text += more), dlx);
   return { code, text };
 }
 
@@ -94,6 +96,29 @@ test("a line of src/ or scripts/ over 120 characters fails, named by file and li
   assert.match(over.text, /fail  line width: lines over 120 characters in src\/ and scripts\/\n +src\/wide\.ts:2: 121 characters\n/);
   assert.ok(!over.text.includes("test/wide.test.ts"), over.text);
 });
+
+test("a file of src/ or scripts/ that Prettier 3.10.1 at 120 columns would lay out otherwise fails, named; one as it prints passes", async (t) => {
+  const kit = makeKit(t, { "scripts/fits.ts": 'export const fits = { a: 1, b: "two" };\n' });
+  const fits = await check(kit, pnpmDlx);
+  assert.equal(fits.code, EXIT.ok, fits.text);
+  assert.ok(fits.text.includes("ok    layout: 5 files of src/ and scripts/ as Prettier 3.10.1 prints them at 120\n"), fits.text);
+  // Joined within 120 characters, or quoted otherwise; a test file is not checked.
+  writeFileSync(path.join(kit.dir, "src", "joined.ts"), "export function f(): number {\n  return 1; }\n");
+  writeFileSync(path.join(kit.dir, "scripts", "quotes.ts"), "export const q = 'single';\n");
+  mkdirSync(path.join(kit.dir, "test"));
+  writeFileSync(path.join(kit.dir, "test", "loose.test.ts"), "export const t = 'loose'\n");
+  const over = await check(kit, pnpmDlx);
+  assert.equal(over.code, EXIT.failed);
+  const fix = "pnpm dlx --package=prettier@3.10.1 prettier --print-width=120 --no-config --no-editorconfig --write <file>";
+  assert.ok(over.text.includes(`fail  layout: files Prettier would lay out otherwise; fix each with ${fix}\n`), over.text);
+  assert.match(over.text, /<file>\n +scripts\/quotes\.ts\n +src\/joined\.ts\n/);
+  // Prettier's own error, on a file it cannot parse, fails the line too.
+  writeFileSync(path.join(kit.dir, "src", "broken.ts"), "export const = ;\n");
+  const broken = await check(kit, pnpmDlx);
+  assert.equal(broken.code, EXIT.failed);
+  assert.match(broken.text, /fail  layout: prettier failed \(exit 2\)/);
+});
+
 
 test("a hook that runs a missing command fails", async (t) => {
   const hooks = { hooks: { Stop: [{ hooks: [{ type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "nope"] }] }] } };

@@ -4,7 +4,7 @@ import path from "node:path";
 import { test } from "node:test";
 import { BUDGET } from "../../src/lib/budgets.ts";
 import { buildContext, contextMarker, readDecisions, type ContextParts } from "../../src/lib/context.ts";
-import { claim, markersRoot, pruneSessions } from "../../src/commands/rules/markers.ts";
+import { claim, markersRoot, pruneSessions, sessionDir } from "../../src/commands/rules/markers.ts";
 import { EXIT } from "../../src/lib/errors.ts";
 import { isRecord } from "../../src/lib/json.ts";
 import { parseStandard } from "../../src/lib/standards.ts";
@@ -193,7 +193,7 @@ test("cli: compact and clear re-arm this session's rules, resume keeps them", (t
   const repo = makeRepo(t, { "honsha.json": PROJECT });
   const root = markersRoot(repo.dir);
   const delivered = (session: string): boolean => existsSync(path.join(root, session, "stack-typescript"));
-  for (const session of ["s1", "s2", "s3"]) claim(root, session, undefined, "stack-typescript");
+  for (const session of ["s1", "s2", "s3"]) claim(sessionDir(root, session, undefined), "stack-typescript");
 
   kit.hook("context", { session_id: "s1", cwd: repo.dir, source: "resume" }, repo.dir);
   assert.equal(delivered("s1"), true);

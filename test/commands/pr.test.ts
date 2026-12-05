@@ -183,14 +183,37 @@ test("flags a change to what every session is told or allowed, at any depth for 
     "packages/web/AGENTS.md": "Rules.\n",
     "packages/web/CLAUDE.md": "Rules.\n",
     "src/decisions.md": "Not the log.\n",
+    "standards/core.md": "# Core\n",
+    "standards/areas/input.md": "# Input\n",
   });
   stamp(repo);
   const github = fakeGitHub(GITHUB);
   await pr(repo.dir, NARRATIVE, github.io);
 
+  // A project's own standards/core.md is no session's core: `context` gives the kit's.
   const flag = "Changes to what every session in this repository is told or allowed: `.claude/settings.json`, `docs/decisions.md`, `packages/web/AGENTS.md`, `packages/web/CLAUDE.md`.";
   assert.ok(bodyOf(github).includes(`## Flags\n\n- ${flag}\n\n## What changed`));
   assert.ok(github.output().includes(`flagged: ${flag}\n`));
+});
+
+test("in the kit, a change to any file that reaches or binds sessions is flagged: standards, skills, agents, hooks, manifests", async (t) => {
+  const kit = setup(t);
+  const told = [
+    ".claude-plugin/marketplace.json",
+    "agents/reviewer.md",
+    "hooks/hooks.json",
+    "skills/work/SKILL.md",
+    "standards/areas.json",
+    "standards/areas/input.md",
+    "standards/hosts/windows.md",
+    "standards/stacks/typescript.md",
+  ];
+  kit.repo.commit({ ...KIT, ...Object.fromEntries(told.map((file) => [file, "text\n"])), "docs/notes.md": "Notes.\n", "src/a.ts": "a();\n" });
+  stamp(kit.repo);
+  const github = fakeGitHub(GITHUB);
+  await pr(kit.repo.dir, NARRATIVE, github.io);
+  const flagged = /flagged: Changes to what every session in this repository is told or allowed: (.*)\.\n/.exec(github.output())?.[1] ?? "";
+  assert.deepEqual(flagged.split(", ").map((file) => file.slice(1, -1)).toSorted(), [...told, ...Object.keys(KIT)].toSorted());
 });
 
 const OPEN_PR = { number: 12, url: "https://github.com/org/kit/pull/12", title: "Add a thing" };
@@ -306,7 +329,7 @@ test("a PR it opens requests the review of every admin but the agent; without on
   };
   await refuses(["agent-bot"], /^no account other than the one gh is signed in as has admin rights on org\/kit, so no one could approve a PR/);
   await refuses([], /^no account other than the one gh is signed in as has admin rights on org\/kit/);
-  await refuses(["owner-a", "evil,agent-bot"], /^gh api: org\/kit's admins include a login GitHub would not issue: "evil,agent-bot"$/);
+  await refuses(["owner-a", "evil,agent-bot"], /^gh api: org\/kit's admins include a login GitHub would not issue: evil,agent-bot$/);
 });
 
 test("on a public repository, a personal name or a missing list stops the PR before anything is pushed", async (t) => {
@@ -374,6 +397,22 @@ test("refuses, before pushing anything, without current verify and review stamps
   await assert.rejects(run([]), (error) => error instanceof CliError && error.code === EXIT.usage);
 });
 
+test("--body-file refuses a missing or unreadable file by name", async (t) => {
+  const dir = makeTempDir(t);
+  // A missing file, and a folder, which cannot be read as a file.
+  for (const file of [path.join(dir, "missing.md"), dir]) {
+    const named = (error: unknown): boolean =>
+      error instanceof CliError && error.code === EXIT.failed && error.message.startsWith(`cannot read ${file}: `);
+    await assert.rejects(run(["--body-file", file]), named);
+  }
+  // The name is quoted as one line, without its ANSI escape, which it counts.
+  const escaped = (error: unknown): boolean =>
+    error instanceof CliError &&
+    error.message.startsWith(`cannot read ${path.join(dir, "missing.md")} (control or invisible characters removed: 5): `) &&
+    !error.message.includes("\u001b");
+  await assert.rejects(run(["--body-file", path.join(dir, "missing\u001b[31m.md")]), escaped);
+});
+
 test("the PR goes to origin's GitHub repository, read from its URL without showing it", (t) => {
   const repo = makeRepo(t);
   repo.git("remote", "add", "origin", "https://github.com/org/kit.git");
@@ -420,4 +459,22 @@ test("the body ends with the session's follow-ups for sweep: one line each, with
   const parts = { item: ITEM, closes: true, flags: [], narrative: { ...narrative, followUps }, verified: ["ok"], checklists: "none", openPoints: [] };
   assert.ok(composeBody(parts).endsWith("## Follow-ups\n\n- [ ] Document the flag in the README.\n- [ ] Tidy the names.\n"));
   assert.ok(composeBody({ ...parts, narrative: { ...narrative, followUps: [] } }).endsWith("## Follow-ups\n\nNone.\n"));
+});
+
+test("text after the follow-up list and a blank line closes the body, after the list sweep reads", () => {
+  const closing = "🤖 Generated with [Claude Code](https://claude.com/claude-code)";
+  const narrative = readNarrative(`${NARRATIVE}\n\n- [ ] Tidy the names.\n\n${closing}\nsecond line`);
+  assert.deepEqual([narrative.followUps, narrative.closing], [["Document the flag in the README.", "Tidy the names."], `${closing}\nsecond line`]);
+  const parts = { item: ITEM, closes: true, flags: [], narrative, verified: ["ok"], checklists: "none", openPoints: [] };
+  assert.ok(composeBody(parts).endsWith(`- [ ] Tidy the names.\n\n${closing}\nsecond line\n`));
+  const none = readNarrative(NARRATIVE.replace("- [ ] Document the flag in the README.", `None.\n\n${closing}`));
+  assert.deepEqual([none.followUps, none.closing], [[], closing]);
+  assert.equal(readNarrative(NARRATIVE).closing, "");
+  // Without a blank line, or before any follow-up line, the text is no follow-up.
+  assert.throws(() => readNarrative(`${NARRATIVE}\n${closing}`), /not: 🤖 Generated/);
+  // The closing text holds no item sweep would read, and no section of its own.
+  for (const item of ["- [ ] Make an issue of this.", "  * [x] Or of this."])
+    assert.throws(() => readNarrative(`${NARRATIVE}\n\n${closing}\n${item}`), /holds a task-list line, which sweep would read/);
+  assert.throws(() => readNarrative(`${NARRATIVE}\n\n${closing}\n\n## Open points for the person\n\nNone.`), /written by honsha pr/);
+  assert.throws(() => readNarrative(NARRATIVE.replace("- [ ] Document", "* Document")), /not: \* Document/);
 });

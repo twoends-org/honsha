@@ -44,19 +44,23 @@ with what the last round allowed leaves.
 ## 5. Pull request
 
 Write the body with the sections `## What changed`, `## Why`, `## Documentation` (the documents you updated, or why
-none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each), in a file outside the
-worktree, and run `honsha pr --body-file <file>`; or pass it on standard input with `honsha pr --body-file -`. `pr` adds
-the review's open points: never repeat one among your own follow-ups. Pushing is `pr`'s step alone: it scans the
-change for personal names first, and `host setup` denies a hand `git push`.
+none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-up>` line each; after a blank line,
+text that closes the body), in a file outside the worktree, and run `honsha pr --body-file <file>`; or pass it on
+standard input with `honsha pr --body-file -`. `pr` adds the review's open points: never repeat one among your own
+follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names first, and `host setup` denies a hand
+`git push`.
 
 ## 6. CI
 
 - In the desktop app, turn on Auto-fix for the pull request. `host setup` allows `set_monitor` by name, on the word
   that it cannot merge, and the `monitor` hook refuses a call that carries any parameter but `auto_fix`,
-  `address_comments`, `auto_archive_on_close` and `url`. First read its schema as the app gives it: when it has other
+  `address_comments`, `auto_archive_on_close` and `url`, a switch that is not a boolean, and a `url` that is not a pull
+  request of this repository. First read its schema as the app gives it: when it has other
   parameters, or its description says they do more than switch Auto-fix and auto-archive, do not call it, and propose
   an issue to look at the allow rule again. When you do not call it, or the call is refused, ask the person to turn
   Auto-fix on in the app; never work around the refusal.
+- Auto-fix needs the pull request bound to this session first (`bind_pr`). When the app refuses that, say so in your
+  report, and ask the person only when no session started this one; never work around the refusal.
 - Started by the hub, run `honsha follow <pr>`.
 
 After each fix: verify, review and `honsha pr` again.
@@ -66,7 +70,8 @@ branch, never rebase or push it yourself, and go on as after a fix: `honsha pr` 
 finds that main and the branch together no longer fit the session context, make room again in the decision log, as its
 header says. The person never uses GitHub's **Update branch**, which would make a commit in their name on the public
 branch. A kit update needs no step from the person: `honsha` runs the installed plugin, also in this session. What
-this session read at its start stays as it was until it compacts: read what the merge changed in `docs/decisions.md`.
+this session read at its start stays as it was until it compacts: `honsha verify` names a standard or the decision log
+that changed since; read it again.
 
 ## 7. Stop
 

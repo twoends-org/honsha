@@ -10,6 +10,7 @@ import { existsSync, realpathSync } from "node:fs";
 import path from "node:path";
 import { programMessage, runSync, type Runner } from "./exec.ts";
 import { hasFields, isRecord, readJsonFileIfExists } from "./json.ts";
+import { quoted } from "./quoted.ts";
 
 export interface InstalledPlugin {
   /** `honsha@<marketplace>`. */
@@ -63,10 +64,14 @@ export function runningKit(root: string, claudeDir: string): Kit | undefined {
 export const HANDED_OVER = "HONSHA_HANDED_OVER";
 
 /**
- * Whether an older copy handed this command over. The variable is taken out of the environment, so that no program
- * the command starts (the hooks of a reviewer's session) takes the hand-over for its own and writes to its own fd 3.
+ * Whether an older copy handed this command over, and that copy's folder, which it sets as the variable's value
+ * (copies before 2026-12-05 set "1"): the one the session loaded. The variable is taken out of the environment, so
+ * that no program the command starts (the hooks of a reviewer's session) takes the hand-over for its own and writes
+ * to its own fd 3.
  */
-export const handedOver = process.env[HANDED_OVER] !== undefined;
+const handOver = process.env[HANDED_OVER];
+export const handedOver = handOver !== undefined;
+export const loadedCopy = handOver !== undefined && path.isAbsolute(handOver) ? handOver : undefined;
 delete process.env[HANDED_OVER];
 
 /**
@@ -105,7 +110,7 @@ export async function compareWithMain(kit: Kit, claudeDir: string, run: Runner):
   });
   const main = /^([0-9a-f]{40})\s/.exec(remote.stdout)?.[1];
   if (remote.code !== 0 || main === undefined) {
-    const said = withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "";
+    const said = quoted(withoutCredentials(programMessage(remote)).split("\n").at(-1) ?? "");
     return unknown(`cannot read the main of ${withoutCredentials(url)}`, said === "" ? [] : [said]);
   }
   // The next `honsha` runs the updated plugin, also in a session that loaded an older copy (installedCli).

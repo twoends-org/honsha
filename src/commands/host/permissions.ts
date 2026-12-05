@@ -13,35 +13,45 @@ import { CliError } from "../../lib/errors.ts";
 import { isRecord, isStringArray, readJsonFile } from "../../lib/json.ts";
 import { toPosix } from "../../lib/paths.ts";
 
+// The commands denied to the Bash tool, the one shell tool sessions keep. The PowerShell tool is denied whole: a bare
+// rule removes it from the session (docs: permissions, "Manage permissions", 2.1.335) whatever turns it on (Windows
+// without Git Bash, its default for claude.ai accounts, CLAUDE_CODE_USE_POWERSHELL_TOOL, a scoped PowerShell rule), and
+// a deny at any settings level wins over an allow at another. Rules on PowerShell's command text would keep it on,
+// where a Read rule does not cover its file cmdlets. On Windows the kit's sessions need Git Bash, which Git ships.
+const COMMANDS = [
+  // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included.
+  "gh pr merge *",
+  "gh api *merge*",
+  "gh api *Merge*",
+  // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
+  // never forces. The rules match the command a session writes, not the push that `pr` has Node run without a
+  // shell (docs: permissions, "What a Bash rule doesn't match"): `git push` and, from another folder, `git -C <dir>
+  // push`; other options before `push` (`-c`, `--git-dir`) get past them. `*` matches spaces too, so a `git -C`
+  // command with the word `push` later, in a commit message say, is refused as well: run it from its folder.
+  "git push *",
+  "git -C * push",
+  "git -C * push *",
+  "* --no-verify*",
+  // Settings: the API's explicit methods (its reads need none), and the commands that edit a repository's
+  // settings, secrets and variables.
+  "gh api *-X*",
+  "gh api *--method*",
+  "gh repo edit *",
+  "gh secret *",
+  "gh variable *",
+  // The agent's token, which gh prints on request.
+  "gh auth token*",
+  "gh auth status *-t*",
+];
+
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
 export function denyRules(claudeDir: string, home: string = os.homedir()): string[] {
   return [
-    // Merging is the person's alone; `gh pr merge --auto` and the API's merge and auto-merge calls included, and the
-    // desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
-    "Bash(gh pr merge *)",
-    "Bash(gh api *merge*)",
-    "Bash(gh api *Merge*)",
+    ...COMMANDS.map((command) => `Bash(${command})`),
+    "PowerShell",
+    // The desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "mcp__ccd_pr__set_auto_merge",
-    // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
-    // never forces. The rules match the command a session writes, not the push that `pr` has Node run without a
-    // shell (docs: permissions, "What a Bash rule doesn't match"): `git push` and, from another folder, `git -C <dir>
-    // push`; other options before `push` (`-c`, `--git-dir`) get past them. On Windows with Git Bash, Bash deny rules
-    // turn the PowerShell tool off (docs: tools reference); a PowerShell rule would turn it on again, bound by that
-    // rule alone.
-    "Bash(git push *)",
-    "Bash(git -C * push)",
-    "Bash(git -C * push *)",
-    "Bash(* --no-verify*)",
-    // Settings: the API's explicit methods (its reads need none), and the commands that edit a repository's
-    // settings, secrets and variables.
-    "Bash(gh api *-X*)",
-    "Bash(gh api *--method*)",
-    "Bash(gh repo edit *)",
-    "Bash(gh secret *)",
-    "Bash(gh variable *)",
-    // The tokens: the agent's, which gh prints on request, and the Telegram bot's (§15).
-    "Bash(gh auth token*)",
-    "Bash(gh auth status *-t*)",
+    // The Telegram bot's token (§15): a Read rule covers Claude Code's file tools and Bash's file commands.
     `Read(${pathRule(path.join(claudeDir, "channels", "telegram", ".env"), home)})`,
   ];
 }

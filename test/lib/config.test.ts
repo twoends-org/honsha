@@ -5,7 +5,7 @@ import { classify, loadAreaMap, parseAreaMap } from "../../src/lib/areas.ts";
 import { loadProjectConfig, parseProjectConfig } from "../../src/lib/project.ts";
 import { KIT_ROOT } from "../../src/lib/paths.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
-import { hostPlatform, parseStandard, standardPath } from "../../src/lib/standards.ts";
+import { parseStandard, standardPath } from "../../src/lib/standards.ts";
 
 const map = parseAreaMap(
   {
@@ -14,6 +14,7 @@ const map = parseAreaMap(
       dependencies: { sensitive: false, paths: ["package.json"] },
     },
     stacks: { typescript: { paths: ["*.ts"] }, python: { paths: ["*.py"] } },
+    hosts: { win32: "windows" },
   },
   "test",
 );
@@ -58,8 +59,13 @@ test("project settings: every problem is reported at once", () => {
   );
 });
 
-test("area map: sensitive must be stated", () => {
-  assert.throws(() => parseAreaMap({ areas: { secrets: { paths: ["*.pem"] } }, stacks: {} }, "areas.json"), /sensitive/);
+test("area map: sensitive must be stated, and each host names a platform and a file", () => {
+  assert.throws(() => parseAreaMap({ areas: { secrets: { paths: ["*.pem"] } }, stacks: {}, hosts: {} }, "areas.json"), /sensitive/);
+  assert.throws(() => parseAreaMap({ areas: {}, stacks: {} }, "areas.json"), /"hosts" objects/);
+  const ownProto: unknown = JSON.parse('{ "__proto__": "windows" }');
+  for (const hosts of [{ win32: "../core" }, { win32: 1 }, ownProto]) {
+    assert.throws(() => parseAreaMap({ areas: {}, stacks: {}, hosts }, "areas.json"), /invalid host/);
+  }
 });
 
 test("standards: the body ends where ## Sources begins", () => {
@@ -79,12 +85,7 @@ test("standards: names are checked", () => {
   assert.throws(() => standardPath("host", "../core"), /invalid/);
 });
 
-test("standards: a host file is named after the platform, within its own budget", () => {
+test("standards: a host file is named as the kit's map names it, within its own budget", () => {
   assert.equal(standardPath("host", "windows"), path.join(KIT_ROOT, "standards", "hosts", "windows.md"));
-  assert.deepEqual(
-    (["win32", "linux", "darwin", "aix", "freebsd"] as const).map((platform) => hostPlatform(platform)),
-    ["windows", "linux", "macos", undefined, undefined],
-  );
-  assert.equal(hostPlatform(), hostPlatform(process.platform));
   assert.equal(BUDGET.hostChars, 4000);
 });

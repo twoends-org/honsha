@@ -6,22 +6,22 @@ import path from "node:path";
 import type { TestContext } from "node:test";
 import { runSync, type RunResult } from "../../../src/lib/exec.ts";
 import { KIT_ROOT, toPosix } from "../../../src/lib/paths.ts";
-import { hostPlatform } from "../../../src/lib/standards.ts";
 import { makeTempDir } from "../../helpers/repo.ts";
 
-/** The host file's name for the platform running the tests (windows, linux or macos). */
-export const HOST = hostPlatform() ?? "none";
+/** The host file the map names for the platform running the tests, whichever it is. */
+export const HOST = "this-host";
 
+/** As in the kit, each area, stack and host has its standards file below. */
 export const AREA_MAP = {
   areas: {
     secrets: { sensitive: true, paths: [".env*"] },
     input: { sensitive: false, paths: ["**/api/**"] },
-    dependencies: { sensitive: false, paths: ["package.json"] },
   },
   stacks: {
     typescript: { paths: ["*.ts"] },
     python: { paths: ["*.py"] },
   },
+  hosts: { [process.platform]: HOST },
 };
 
 export const STANDARDS: Record<string, string> = {

@@ -2,24 +2,21 @@
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError, errorMessage } from "./errors.ts";
+import { quoted } from "./quoted.ts";
 
 export function readJsonFile(file: string): unknown {
   let text: string;
   try {
     text = readFileSync(file, "utf8");
   } catch (error) {
-    throw new CliError(`cannot read ${file}: ${errorMessage(error)}`);
+    throw new CliError(`cannot read ${file}: ${quoted(error)}`);
   }
   try {
     return JSON.parse(text) as unknown;
   } catch (error) {
     // The parser's message can quote the text, and a broken settings file may hold a token: only the place is said.
-    const [, line, column] = /\(line (\d+) column (\d+)\)/.exec(errorMessage(error)) ?? [];
-    throw new CliError(
-      `${file} is not valid JSON${
-        line === undefined || column === undefined ? "" : ` (line ${line}, column ${column})`
-      }`,
-    );
+    const at = /\((line \d+) (column \d+)\)/.exec(errorMessage(error))?.slice(1).join(", ");
+    throw new CliError(`${file} is not valid JSON${at === undefined ? "" : ` (${at})`}`);
   }
 }
 

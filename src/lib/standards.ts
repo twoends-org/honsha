@@ -17,7 +17,6 @@ export type StandardKind = "core" | "area" | "stack" | "host";
 const SOURCES_HEADING = /^## Sources[ \t]*$/m;
 const NAME = /^[a-z][a-z0-9-]*$/;
 const FOLDER = { area: "areas", stack: "stacks", host: "hosts" } as const;
-const HOSTS: Partial<Record<NodeJS.Platform, string>> = { win32: "windows", linux: "linux", darwin: "macos" };
 
 export function parseStandard(text: string): Standard {
   const normalized = text.replace(/\r\n/g, "\n");
@@ -41,9 +40,4 @@ export function standardPath(kind: StandardKind, name?: string): string {
 
 export function readStandard(kind: StandardKind, name?: string): Standard {
   return parseStandard(readFileSync(standardPath(kind, name), "utf8"));
-}
-
-/** The name of the host standard for an operating system, or undefined when the kit has none for it. */
-export function hostPlatform(platform: NodeJS.Platform = process.platform): string | undefined {
-  return HOSTS[platform];
 }

@@ -4,11 +4,12 @@
 // It refuses unless `verify` and `review` both stamped the committed content as it is now, which needs a clean
 // working tree: write the body file outside the worktree, or pass it on standard input with `-`. The file holds
 // the narrative (pr/body.ts); the rest of the body comes from the stamps and the diff. A change under `.github/`, a
-// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`), a PR above
-// BUDGET.prFlagLines changed lines and one that grows the kit's code past its quota are flagged at the top of the
-// body. Before pushing to a public repository it scans the change, the branch name, the title and the body for
-// personal names (lib/names.ts), and refuses on a hit or without a list. A PR it opens requests the person's review,
-// and so does an update unless they approved the commit it pushes (pr/publish.ts).
+// change to what every session is told or allowed (the decision log, CLAUDE.md, AGENTS.md, `.claude/`, and in the kit
+// every file that reaches or binds sessions), a PR above BUDGET.prFlagLines changed lines and one that grows the
+// kit's code past its quota are flagged at the top of the body. Before pushing to a public repository it scans the
+// change, the branch name, the title and the body for personal names (lib/names.ts), and refuses on a hit or without
+// a list. A PR it opens requests the person's review, and so does an update unless they approved the commit it pushes
+// (pr/publish.ts).
 import { readFileSync } from "node:fs";
 import { BUDGET } from "../lib/budgets.ts";
 import { parseCommandArgs } from "../lib/command.ts";
@@ -28,6 +29,7 @@ import {
 import { matchAny } from "../lib/glob.ts";
 import { hostNames, scanChange, withoutRepo } from "../lib/names.ts";
 import { hostDir } from "../lib/paths.ts";
+import { quoted } from "../lib/quoted.ts";
 import {
   readStamp,
   readWorkItem,
@@ -44,18 +46,34 @@ import { parseDiff } from "./review/contracts.ts";
 
 export const summary = "Pushes the work item's branch and opens or updates its PR, after a current verify and review.";
 
-/**
- * The decision log that `context` gives every session, the instruction files that agents load, Claude Code's
- * settings.
- */
+/** The decision log that `context` gives every session, the instruction files agents load, Claude Code's settings. */
 const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
+/**
+ * In the kit, every file that reaches or binds the sessions of every repository: the standards (core, areas, stacks,
+ * hosts, the area map), the skills, the agents, the hooks, and the plugin's manifests, which say what loads. A
+ * project's own `standards/` reaches no session.
+ */
+const KIT_INSTRUCTIONS = [
+  ...SESSION_INSTRUCTIONS,
+  "/standards/**",
+  "/skills/**",
+  "/agents/**",
+  "/hooks/**",
+  "/.claude-plugin/**",
+];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";
 
 export async function run(args: string[]): Promise<number> {
   const file = parseCommandArgs({ args, options: { "body-file": { type: "string" } } }, USAGE).values["body-file"];
   if (file === undefined) throw usageError(`--body-file is required\n${USAGE}`);
-  return pr(process.cwd(), readFileSync(file === "-" ? 0 : file, "utf8"), realIO);
+  let bodyText: string;
+  try {
+    bodyText = readFileSync(file === "-" ? 0 : file, "utf8");
+  } catch (error) {
+    throw new CliError(`cannot read ${quoted(file)}: ${quoted(error)}`);
+  }
+  return pr(process.cwd(), bodyText, realIO);
 }
 
 /** `namesDir`: the host folder that holds names.txt. */
@@ -129,19 +147,13 @@ export async function pr(cwd: string, bodyText: string, io: GitHubIO, namesDir: 
  */
 function flagsFor(root: string, base: string): string[] {
   const flags: string[] = [];
-  const touched = [
-    ...new Set(
-      changedFiles(root, base)
-        .flatMap((file) => [file.path, file.oldPath ?? ""])
-        .filter((file) => file !== ""),
-    ),
-  ];
-  const quoted = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
+  const touched = [...new Set(changedFiles(root, base).flatMap((file) => [file.path, file.oldPath ?? file.path]))];
+  const listed = (files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
   const ci = touched.filter((file) => file.startsWith(".github/"));
-  if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${quoted(ci)}.`);
-  const told = touched.filter((file) => matchAny(file, SESSION_INSTRUCTIONS));
+  if (ci.length > 0) flags.push(`Changes under \`.github/\`, which can change what CI runs: ${listed(ci)}.`);
+  const told = touched.filter((file) => matchAny(file, isKit(root) ? KIT_INSTRUCTIONS : SESSION_INSTRUCTIONS));
   if (told.length > 0)
-    flags.push(`Changes to what every session in this repository is told or allowed: ${quoted(told)}.`);
+    flags.push(`Changes to what every session in this repository is told or allowed: ${listed(told)}.`);
   const lines = changedLineCount(root, base);
   if (lines > BUDGET.prFlagLines) flags.push(`${lines} changed lines, above the limit of ${BUDGET.prFlagLines}.`);
   const [size] = isKit(root) ? checkCode(root, kitFiles(root)) : [];

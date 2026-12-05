@@ -74,8 +74,8 @@ test("graphBlast runs the tool in the repository with a temporary config, and sa
   assert.doesNotMatch(seen?.config ?? "", /tsConfig/);
   assert.deepEqual(blast.entries, ["[dependent] src/b.ts imports src/a.ts"]);
 
-  const failed = await graphBlast(root,["src/a.ts"], [], () => Promise.resolve({ code: 1, stdout: "", stderr: "boom\nreason", timedOut: false }));
-  assert.match(failed.entries[0] ?? "", /^\[dependents\] the import graph could not be built \(dependency-cruiser exit 1: reason\)/);
+  const failed = await graphBlast(root,["src/a.ts"], [], () => Promise.resolve({ code: 1, stdout: "", stderr: "boom\nreason\u001b[31m!\u0007", timedOut: false }));
+  assert.match(failed.entries[0] ?? "", /^\[dependents\] the import graph could not be built \(dependency-cruiser exit 1: reason! \(control or invisible characters removed: 6\)\)/);
 });
 
 test("the real runner pins both packages, through pnpm dlx with the kit's settings", { skip: process.platform !== "win32" && "pnpm is an executable outside Windows" }, async (t) => {

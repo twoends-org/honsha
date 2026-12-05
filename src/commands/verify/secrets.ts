@@ -10,7 +10,8 @@ import { createHash } from "node:crypto";
 import { chmodSync, existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
-import { programMessage, runOk } from "../../lib/exec.ts";
+import { failure, runOk } from "../../lib/exec.ts";
+import { visibleLine } from "../../lib/invisible.ts";
 import { withTempDir } from "../../lib/paths.ts";
 import { failed, lastLines, passed, type Context, type StepResult } from "./step.ts";
 
@@ -78,7 +79,7 @@ export async function ensureBetterleaks(ctx: Context, pin = BETTERLEAKS): Promis
           ? path.join(process.env["SystemRoot"] ?? "C:\\Windows", "System32", "tar.exe")
           : "tar";
       const result = await ctx.io.run(tar, ["-xf", archive, "-C", temp, asset.binary]);
-      if (result.code !== 0) throw new CliError(`cannot extract ${archive}: ${programMessage(result)}`);
+      if (result.code !== 0) throw failure(`extracting ${archive}`, result);
       chmodSync(path.join(temp, asset.binary), 0o755);
       mkdirSync(dir, { recursive: true });
       renameSync(path.join(temp, asset.binary), binary);
@@ -125,14 +126,15 @@ export async function scanSecrets(ctx: Context): Promise<StepResult> {
         `Betterleaks failed (exit ${result.code}): the scan is incomplete`,
         lastLines(result, 20),
       );
-    // Where each finding is, never its value (the scan runs with --redact as well).
+    // Where each finding is, never its value (the scan runs with --redact as well), as a visible line: a file name
+    // is the change's text.
     const findings: unknown = JSON.parse(readFileSync(report, "utf8"));
     if (!Array.isArray(findings)) throw new CliError(`unexpected Betterleaks report in ${report}`);
     const places = findings.map((finding: Record<string, unknown>) => {
       const commit = typeof finding["Commit"] === "string" ? finding["Commit"].slice(0, 12) : "?";
-      return (
+      return visibleLine(
         `${String(finding["File"])}:${String(finding["StartLine"])} ` +
-        `${String(finding["RuleID"])} (commit ${commit})`
+          `${String(finding["RuleID"])} (commit ${commit})`,
       );
     });
     return failed(

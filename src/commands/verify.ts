@@ -2,7 +2,8 @@
 //
 // In order: the kit is not behind its main (host only; a stale kit makes every other answer wrong, so it stops
 // here); the settings the kit's rule sets require; the dependency diff; the secret scan of the change's commits;
-// the decision log, a regular file within the context budget; then, only when the dependency check passed, the
+// the decision log, a regular file within the context budget; what the session loaded that changed since (host
+// only); then, only when the dependency check passed, the
 // install (CI only), lint on the changed files and the project's own verify commands. A pass with a clean working
 // tree is stamped.
 import { existsSync, readFileSync } from "node:fs";
@@ -14,6 +15,7 @@ import { CliError, EXIT } from "../lib/errors.ts";
 import { run as runProgram, runShell, type RunResult } from "../lib/exec.ts";
 import { originRepo } from "../lib/gh.ts";
 import { changedFiles, isClean, isRepo, mergeBase, repoRoot, stampKey } from "../lib/git.ts";
+import { loadedCopy } from "../lib/kit.ts";
 import { cacheDir, claudeDir, KIT_ROOT } from "../lib/paths.ts";
 import { pnpm, pnpmDlx } from "../lib/pnpm.ts";
 import { loadProjectConfig } from "../lib/project.ts";
@@ -22,6 +24,7 @@ import { writeStamp, type VerifyDetail } from "../lib/state.ts";
 import { fullSizeItem } from "./start.ts";
 import { checkDependencies } from "./verify/deps.ts";
 import { checkKit } from "./verify/kit.ts";
+import { checkLoaded } from "./verify/loaded.ts";
 import { runLint } from "./verify/lint.ts";
 import { checkConfigs, loadRuleset } from "./verify/ruleset.ts";
 import { scanSecrets } from "./verify/secrets.ts";
@@ -41,6 +44,8 @@ export interface VerifyOptions {
   kitRoot?: string;
   claudeDir?: string;
   cacheDir?: string;
+  /** The plugin copy the session loaded, when it handed this command over (lib/kit.ts). */
+  loaded?: string | undefined;
 }
 
 export async function run(args: string[]): Promise<number> {
@@ -57,7 +62,7 @@ export async function run(args: string[]): Promise<number> {
     now: () => new Date(),
     out: (text) => process.stdout.write(text),
   };
-  return await verify({ cwd: process.cwd(), ci: values.ci ?? false, base: values.base }, io);
+  return await verify({ cwd: process.cwd(), ci: values.ci ?? false, base: values.base, loaded: loadedCopy }, io);
 }
 
 export async function verify(options: VerifyOptions, io: Io): Promise<number> {
@@ -84,6 +89,7 @@ export async function verify(options: VerifyOptions, io: Io): Promise<number> {
     const depsPassed = await step("deps", () => checkDependencies(ctx));
     await step("secrets", () => scanSecrets(ctx));
     await step("decisions", () => checkContextBudget(ctx));
+    if (!ctx.ci) await step("context", () => checkLoaded(ctx, options.loaded));
     if (!depsPassed) {
       await step("rest", () => skipped("rest", "lint and the project's commands not run: the dependency check failed"));
     } else if (!ctx.ci || (await step("install", () => installDependencies(ctx)))) {

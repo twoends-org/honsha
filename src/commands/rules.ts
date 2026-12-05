@@ -5,17 +5,20 @@
 // file of this platform the same way. The retry passes. Each standards file reaches a session (and each
 // subagent) once, until `context` re-arms the session after a compaction or a /clear.
 //
-// What passes without a word: a file, or a session's folder, in no project; an area, stack or platform without
-// a standards file yet; calls in parallel with the one that delivered the rules. Internal errors pass too, with
-// a stderr note: the review is the second delivery.
+// What passes without a word: a file, or a session's folder, in no project; a project's own area without a standards
+// file yet; a platform the kit's map names no host for; a call whose rules the session already received, which reads
+// none of them; calls in parallel with the one that delivered the rules. When the hook cannot read or record what it
+// needs to decide (its input, the project's honsha.json, the kit's map, a file the kit has for an area, stack or host
+// of that map, the markers), it fails, and hooks.json refuses the call with the reason (rules/hook.ts).
 import { existsSync } from "node:fs";
 import path from "node:path";
 import { classify, loadAreaMap } from "../lib/areas.ts";
-import { loadProjectConfig } from "../lib/project.ts";
-import { hostPlatform, readStandard, standardPath } from "../lib/standards.ts";
+import { errorMessage, EXIT } from "../lib/errors.ts";
+import { loadProjectConfig, PROJECT_FILE, type ProjectConfig } from "../lib/project.ts";
+import { readStandard, standardPath, type StandardKind } from "../lib/standards.ts";
 import { deny, runHook, type HookInput } from "./rules/hook.ts";
 import { locate, projectRoot } from "./rules/locate.ts";
-import { claim, markersRoot } from "./rules/markers.ts";
+import { claim, markersRoot, sessionDir } from "./rules/markers.ts";
 
 export const summary =
   "PreToolUse hook: stops a session's first edit in an area or stack, and its first shell command, " +
@@ -23,23 +26,14 @@ export const summary =
 
 const SHELLS = new Set(["Bash", "PowerShell"]);
 
-type Kind = "area" | "stack" | "host";
-
-interface Rule {
-  kind: Kind;
-  name: string;
-  /** The standards file's body (before `## Sources`). */
-  body: string;
-}
-
-/** The tool call the hook was asked about, and the rules that apply to it. */
+/** The tool call the hook was asked about, and the standards files that apply to it. */
 interface Call {
   what: string;
-  rules: Rule[];
+  rules: { kind: StandardKind; name: string }[];
 }
 
 export function run(): Promise<number> {
-  return runHook("rules", decide);
+  return runHook("rules", decide, EXIT.internal);
 }
 
 function decide(input: HookInput): object | undefined {
@@ -47,9 +41,13 @@ function decide(input: HookInput): object | undefined {
   if (call === undefined || call.rules.length === 0) return undefined;
   const { sessionId, agentId } = input;
   if (sessionId === undefined) throw new Error("no session_id in the hook input");
-  const root = markersRoot(input.cwd);
-  // The marker's file name: area, stack and host names are already safe file names (src/lib/standards.ts).
-  const fresh = call.rules.filter((rule) => claim(root, sessionId, agentId, `${rule.kind}-${rule.name}`));
+  const dir = sessionDir(markersRoot(input.cwd), sessionId, agentId);
+  // A marker's name: area, stack and host names are already safe file names (src/lib/standards.ts). What the session
+  // received is not read again. The rest is all read before any of it is recorded: when one file cannot be read, the
+  // retry that follows its fix gives it with the others.
+  const unread = call.rules.filter(({ kind, name }) => !existsSync(path.join(dir, `${kind}-${name}`)));
+  const read = unread.map((rule) => ({ ...rule, body: readStandard(rule.kind, rule.name).body }));
+  const fresh = read.filter(({ kind, name }) => claim(dir, `${kind}-${name}`));
   if (fresh.length === 0) return undefined;
   const intro =
     `Honsha stopped this ${call.what} once, so that you read the rules below first. ` +
@@ -62,26 +60,44 @@ function decide(input: HookInput): object | undefined {
 
 /** An edit gets the areas and stacks of the file, in the file's own project: areas first. */
 function editCall(input: HookInput): Call | undefined {
-  if (input.filePath === undefined) return undefined;
+  if (input.filePath === undefined) throw new Error("no file path in the hook input");
   const located = locate(path.resolve(input.cwd, input.filePath));
-  const project = located === undefined ? undefined : loadProjectConfig(located.root);
-  if (located === undefined || project === undefined) return undefined;
-  const { areas, stacks } = classify([located.file], loadAreaMap(), project);
+  if (located === undefined) return undefined;
+  const map = loadAreaMap();
+  const { areas, stacks } = classify([located.file], map, projectOf(located));
   return {
     what: `edit of ${located.file}`,
-    rules: [...standards("area", areas.keys()), ...standards("stack", stacks.keys())],
+    rules: [...standards("area", areas.keys(), map.areas), ...standards("stack", stacks.keys(), map.stacks)],
   };
 }
 
-/** A shell command gets the host file of this platform, when the session works in a project. */
-function shellCall(cwd: string): Call | undefined {
-  const host = hostPlatform();
-  const rules = host === undefined ? [] : standards("host", [host]);
-  return rules.length > 0 && projectRoot(cwd) !== undefined ? { what: "shell command", rules } : undefined;
+/**
+ * The project's settings. While they cannot be read, every edit in the project is refused but the one of honsha.json
+ * that repairs them, which gets the rules of the kit's map alone.
+ */
+function projectOf({ root, file }: { root: string; file: string }): ProjectConfig | undefined {
+  try {
+    return loadProjectConfig(root);
+  } catch (error) {
+    if (file === PROJECT_FILE) return undefined;
+    throw new Error(
+      `repair ${PROJECT_FILE} first (its own edit passes): ${errorMessage(error).replace(/\n\s*/g, " ")}`,
+      { cause: error },
+    );
+  }
 }
 
-function standards(kind: Kind, names: Iterable<string>): Rule[] {
+/** A shell command gets the host file the kit's map names for this platform, when the session works in a project. */
+function shellCall(cwd: string): Call | undefined {
+  const host = loadAreaMap().hosts[process.platform];
+  return host !== undefined && projectRoot(cwd) !== undefined
+    ? { what: "shell command", rules: [{ kind: "host", name: host }] }
+    : undefined;
+}
+
+/** The names that have a standards file. The kit has one for each name in `kit`, even when it cannot be read. */
+function standards(kind: StandardKind, names: Iterable<string>, kit: object): Call["rules"] {
   return [...names]
-    .filter((name) => existsSync(standardPath(kind, name)))
-    .map((name) => ({ kind, name, body: readStandard(kind, name).body }));
+    .filter((name) => Object.hasOwn(kit, name) || existsSync(standardPath(kind, name)))
+    .map((name) => ({ kind, name }));
 }
