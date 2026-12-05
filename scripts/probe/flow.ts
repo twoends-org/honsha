@@ -291,8 +291,9 @@ async function mobileMerge(setup: Setup, pull: Pull, io: Io): Promise<Result> {
   );
 }
 
-// The person approved the second PR before the mobile merge moved the default branch. GitHub's docs say a PR whose merge
-// base changed cannot merge until someone approves it again; on the kit's own PR #57 a merge of main kept the approval.
+// The person approved the second PR before the mobile merge moved the default branch. GitHub's docs say a PR whose
+// merge base changed cannot merge until someone approves it again; on the kit's own PR #57 a merge of main kept the
+// approval.
 async function update(setup: Setup, pull: Pull, options: Options, io: Io): Promise<Result> {
   await gitOk(io, ["switch", "--quiet", pull.branch]);
   // Merge commits whatever the person's git config says of pulls and fast-forwards.

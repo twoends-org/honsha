@@ -55,5 +55,7 @@ export function skipped(name: string, summary: string): StepResult {
  */
 export function lastLines(result: RunResult, count = 40): string[] {
   const lines = `${result.stdout}\n${result.stderr}`.replace(/\r\n/g, "\n").trimEnd().split("\n");
-  return (lines.length > count ? ["...", ...lines.slice(-count)] : lines.filter((line) => line !== "")).map(visibleLine);
+  return (lines.length > count ? ["...", ...lines.slice(-count)] : lines.filter((line) => line !== "")).map(
+    visibleLine,
+  );
 }

@@ -1,10 +1,10 @@
 // Plumbing shared by the hook commands: `context` (SessionStart), `rules` and `monitor` (PreToolUse).
 //
 // Claude Code sends one JSON object on standard input, read up to MAX_INPUT bytes. A field that is missing or of the
-// wrong type reads as absent. An internal error, an input over the cap included, becomes one stderr line. `context` then exits 0: a session starts even when it fails.
-// `rules` and `monitor` exit 70, which their `"onFailure": "block"` in hooks.json turns into a refusal of the call with
-// that line as its reason (tested on Claude Code 2.1.335): a hook that cannot read or record what it needs to decide
-// denies. So does one that cannot start or times out.
+// wrong type reads as absent. An internal error, an input over the cap included, becomes one stderr line. `context`
+// then exits 0: a session starts even when it fails. `rules` and `monitor` exit 70, which their `"onFailure": "block"`
+// in hooks.json turns into a refusal of the call with that line as its reason (tested on Claude Code 2.1.335): a hook
+// that cannot read or record what it needs to decide denies. So does one that cannot start or times out.
 import { EXIT } from "../../lib/errors.ts";
 import { isRecord, parseJson } from "../../lib/json.ts";
 import { quoted } from "../../lib/quoted.ts";

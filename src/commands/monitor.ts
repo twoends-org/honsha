@@ -10,7 +10,8 @@ import { EXIT } from "../lib/errors.ts";
 import { originRepo } from "../lib/gh.ts";
 import { deny, runHook, type HookInput } from "./rules/hook.ts";
 
-export const summary = "PreToolUse hook: refuses a set_monitor call beyond Auto-fix's four parameters and their values.";
+export const summary =
+  "PreToolUse hook: refuses a set_monitor call beyond Auto-fix's four parameters and their values.";
 
 const PARAMETERS = new Set(["auto_fix", "address_comments", "auto_archive_on_close", "url"]);
 const REFUSED = `Honsha refused this call: set_monitor may carry only ${[...PARAMETERS].join(", ")}.`;
@@ -25,7 +26,8 @@ function decide({ cwd, toolInput }: HookInput): object | undefined {
   const { url, ...switches } = toolInput;
   // GitHub's owner and repository names ignore case.
   const repo = originRepo(cwd);
-  const own = url === undefined || (typeof url === "string" && PULL.exec(url)?.[1]?.toLowerCase() === repo.toLowerCase());
+  const own =
+    url === undefined || (typeof url === "string" && PULL.exec(url)?.[1]?.toLowerCase() === repo.toLowerCase());
   if (own && Object.values(switches).every((value) => typeof value === "boolean")) return undefined;
   return deny(`Honsha refused this call: set_monitor switches with true or false, for a pull request of ${repo}.`);
 }
