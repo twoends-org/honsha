@@ -439,8 +439,8 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
   - the branch up to date with the default branch, so that the check ran on the default branch as it is (§7 step 6);
   - force pushes and deletions blocked.
 
-  Nothing reaches a default branch unless the person has approved its latest commit. Sessions also never press merge (core rule and deny
-  rule).
+  Nothing reaches a default branch unless the person has approved its latest commit. Sessions also never press merge or approve: the kit's
+  deny rules refuse it (§15).
 - **CI changes.** A PR that touches `.github/` or `honsha.json` (in the kit, also `rulesets/`) is flagged in its body and in the Telegram
   message, because it could change what `verify` runs or checks. Whether Team can require a fixed workflow is checked at O2. A PR that changes what every session in the repository is told or
   allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`) is flagged the same way.
