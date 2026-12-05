@@ -12,7 +12,5 @@ a standard states or a check enforces. The design is in `docs/design.md`.
 - 2026-12-02: `doctor`'s context probe runs on the default model: haiku answered NONE while the hook's output held the marker.
 - 2026-12-03: Installed from its own folder (a local marketplace), the kit is copied with `node_modules`, whose pnpm links fail on Windows (EPERM): install with `node_modules` moved aside. The copy is a snapshot: a change reaches sessions after a reinstall.
 - 2026-12-03: Actions policies: the organisation's allows GitHub's own actions plus `pnpm/action-setup`, pinned to a full commit SHA; the repository's allows `pull_request_target` for `names.yml` alone, which public repositories block without one.
-- 2026-12-04: `host setup` allows `mcp__ccd_pr__set_monitor` (Auto-fix; cannot merge): auto mode refused it.
-- 2026-12-05: `review` runs rounds until one finds nothing, at most 10 for now: no finding becomes a follow-up.
-- 2026-12-05: Batched work stays one PR, whatever its size.
-- 2026-12-05: In the kit, `pr` flags a change to `standards/`, `skills/`, `agents/`, `hooks/` or `.claude-plugin/` as told to sessions.
+- 2026-12-05: A finding is a functional bug, a hole exploitable on a path that exists today, or a core violation in the diff; a threat that needs a case never met is neither a finding nor an issue (principle 6).
+- 2026-12-05: A core line that a check enforces leaves core, as a decision line does.

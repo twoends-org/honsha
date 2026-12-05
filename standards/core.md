@@ -44,8 +44,6 @@ command, and they run it.
   "Merge when ready". The person approves and merges.
 - Never skip a hook or a check to get past it: no `--no-verify`, no CI step disabled or made optional, no bypassed
   ruleset.
-- Never change GitHub settings: repository or organisation settings, rulesets, secrets, environments, permissions,
-  tokens. Give the person the command.
 
 ## Dependencies
 

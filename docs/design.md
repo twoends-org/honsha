@@ -1,7 +1,7 @@
 # Honsha: design of the final version
 
-Status: draft for discussion, 2026-12-02, revised after an independent review. Nothing here is built yet. The objectives in §18 build it
-a piece at a time.
+Status: O1 is built; the objectives in §18 build the rest a piece at a time. The §4 tree and the `From` column of the CLI table say
+which objective brings each part.
 
 ## 1. What it is
 
@@ -63,21 +63,23 @@ Out of scope: the person's private life (calendar, email, reminders).
 ## 4. The kit (public repository)
 
 ```
+(O2), (O3), (O4): the objective that brings the file; the rest is O1's.
+
 .claude-plugin/
   plugin.json            manifest; no version field, so every merge to main is a version
   marketplace.json       the repository is its own marketplace
 hooks/hooks.json         SessionStart → `honsha context`; PreToolUse(Edit|Write|NotebookEdit|Bash|PowerShell) → `honsha rules`;
                          PreToolUse(mcp__ccd_pr__set_monitor) → `honsha monitor`; a PreToolUse hook's failure blocks the call
 agents/
-  hub.md                 the assistant (the session's own agent); no web fetch tool
+  hub.md                 (O3) the assistant (the session's own agent); no web fetch tool
   reviewer.md            judges a review pack; answers with a JSON verdict (§9)
   security-reviewer.md   the same, with the sensitive areas
-  reader.md              turns untrusted content into a structured description; Read only
+  reader.md              (O3) turns untrusted content into a structured description; Read only
 skills/
   work/SKILL.md          the workflow, issue to merged PR (§7); judgment only, each step calls the CLI
-  intake/SKILL.md        how the hub handles a message (§10)
-  join/SKILL.md          assessing a project when it joins
-  discover/SKILL.md      judging the weekly signals (§11)
+  intake/SKILL.md        (O3) how the hub handles a message (§10)
+  join/SKILL.md          (O2) assessing a project when it joins
+  discover/SKILL.md      (O4) judging the weekly signals (§11)
 standards/
   core.md                the non-negotiables, one rule per line (§8)
   areas/*.md             one checklist per area
@@ -108,13 +110,13 @@ LICENSE                  MIT, copyright TWO ENDS
 | `monitor` | Reads the hook's input on the app's `set_monitor`, Auto-fix's switch. Refuses a call that carries any parameter but `auto_fix`, `address_comments`, `auto_archive_on_close` and `url`, whose switches are not booleans, whose `url` is not a pull request of the session's origin, or whose parameters cannot be read; an internal error exits 70, and hooks.json blocks the call when the hook fails (§7) | O1 |
 | `start <repo>#<n>` | Writes the item's context file; creates a branch and worktree only when the session is not already in one. The issue's title and text lose their ANSI escapes, control characters but tabs and line breaks, and invisible Unicode (tag, zero-width, bidi characters and the like), and `start` says how many characters it removed | O1 |
 | `verify` | Runs the project's checks, identically on the host and in CI. Refuses to run when the installed kit is behind the kit's main, and says how to update. On the host, names what the session's context holds that changed since it loaded it: a standard of the plugin copy it loaded (passed by the hand-over, §4), and the decision log when main changed it after the item started | O1 |
-| `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its ANSI escapes, control characters but tabs and line breaks, and invisible Unicode first, and the pack and `review` say how many characters it lost; each blast-radius entry is one visible line, which says so itself. Runs the reviewers headless with a JSON verdict, whose every text becomes one line before it is checked, shown, stamped or published: its line breaks and tabs become spaces, and it loses its ANSI escapes, control characters and invisible Unicode, saying how many characters it lost. Runs rounds until one finds nothing, each judging the points of the round before, and stamps the result to the diff. For the kit, also runs the candidate kit's `verify` against every project's main | O1 |
-| `pr` | Opens or updates the PR; it requests the person's review, unless their approval of the commit it pushes stands (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to `.github/`, changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`; in the kit, `standards/`, `skills/`, `agents/`, `hooks/`, `.claude-plugin/`), PRs above 400 changed lines, and changes that grow the kit's code past its quota | O1 |
+| `review` | Builds the pack: diff, blast radius, areas touched, their checklists, the issue's whole text up to GitHub's limit for it (the session's context holds its first 1,500 chars), whether the repository is public (§9). Every part loses its ANSI escapes, control characters but tabs and line breaks, and invisible Unicode first, and the pack and `review` say how many characters it lost; each blast-radius entry is one visible line, which says so itself. Runs the reviewers headless with no setting sources, so that no settings, `CLAUDE.md`, hooks or plugins of the branch or the host reach them, and with a JSON verdict, whose every text becomes one line before it is checked, shown, stamped or published: its line breaks and tabs become spaces, and it loses its ANSI escapes, control characters and invisible Unicode, saying how many characters it lost. Runs rounds until one finds nothing, each judging the points of the round before, and stamps the result to the diff. From O2, for the kit, also runs the candidate kit's `verify` against every project's main | O1 |
+| `pr` | Opens or updates the PR; it requests the person's review, unless their approval of the commit it pushes stands (§7). Refuses without a passing verify and a review verdict for the current diff, and, on a public repository, refuses a personal name before pushing (`names`). Flags changes to what CI runs or checks (`.github/`, `honsha.json`; in the kit, `rulesets/`), changes to what every session is told or allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`; in the kit, `standards/`, `skills/`, `agents/`, `hooks/`, `.claude-plugin/`), PRs above 400 changed lines, and changes that grow the kit's code past its quota | O1 |
 | `kit-check` | The kit's own checks: size budgets (the code's only warns), the code's layout (Prettier 3.10.1 at 120 columns, through a pinned `pnpm dlx`) and line width, the standards' sources, hook wiring. A step of the kit's `verify` | O1 |
-| `names` | Scans a change for personal names: every commit after the base, as pushing publishes it (its author, committer and message, the paths it adds or changes and the lines it adds, binary files included, in UTF-8, UTF-16 or Latin-1), then the branch name, PR title and body. A hit names the commit and the place, never the name. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach, never the agent's own login, which every commit it makes carries; in CI, an environment secret that the person stores by hand. `--list` prints it, and records the print's fingerprint and GitHub's time in the host folder | O1 |
+| `names` | Scans a change for personal names: every commit after the base, as pushing publishes it (its author, committer and message, the paths it adds or changes and the lines it adds), then the branch name, PR title and body. A line that is not UTF-8 text, a binary file's included, stops the scan: it reads nothing else. A hit names the commit and the place, never the name. The list: `names.txt` (§5) plus the owner and name of every repository the agent can reach, never the agent's own login, which every commit it makes carries; in CI, an environment secret that the person stores by hand. `--list` prints it, and records the print's fingerprint and GitHub's time in the host folder | O1 |
 | `doctor` | Host, tools (Claude Code at least the kit's minimum, `CLAUDE_MINIMUM`, for `onFailure`), sign-ins, git's commit identity, token scopes and expiry, plugin version, whether the CI names list was stored after the host's list was last printed as it is now (the secret's time only, never its value); once a day a headless session asserts that the context arrived | O1 |
 | `host setup` | Idempotent. O1: deny rules and Auto-fix's allow rule in user settings, shim, agent sign-in for `gh` and git, git's global commit identity the agent's. O2: OS timers. O5: the VPS | O1 |
-| `admin <repo>` | Run by the person in their own terminal with their own login. Applies repository settings, ruleset and environments from a declared file | O2 |
+| `admin <repo>` | Run by the person in their own terminal with their own login. Applies repository settings, ruleset and environments from a declared file: it shows what it would change, and changes it only with `--apply` | O2 |
 | `project add <repo>` | Profile, baseline of existing findings, CI caller, Dependabot config, registry entry, assessment issue | O2 |
 | `check` | Daily, on main of every project: vulnerabilities (Dependabot alerts, OSV), expired exceptions, failing CI → issues, deduplicated | O2 |
 | `sweep` | Hourly: for each merged PR, its follow-ups become issues, and its worktree and branch are removed. A new Dependabot security alert in the organisation is notified at once. Needs no live session | O2 |
@@ -126,17 +128,15 @@ LICENSE                  MIT, copyright TWO ENDS
 | `issue --kit` | Moves the person's feedback to the public kit as an issue after the names scan | O3 |
 | `discover` | Weekly signals (§11) | O4 |
 
-A session keeps the plugin copy it loaded until `/reload-plugins`, which only the person can type; Claude Code keeps
-an old version 14 days after an update. So that an open item is brought up to date after a merge with no step from the
-person, an older copy's CLI hands each command, from the Bash tool and from the hooks alike, to the installed plugin's
-(`installedCli` in `src/lib/kit.ts`): `verify`, `review` and `pr` run the installed kit, and `verify` refuses when that
-kit is behind main. The installed copy says when its command starts; when it fails before (a folder half-written by an
-update), the older copy runs the command itself, so a hook still checks the call. What stays the older copy's: its
-`bin/honsha` and the hand-over itself; `hooks.json` (which events and tools run `context`, `rules` and `monitor`); the skills and
-agents the session itself loads (the reviewers that `review` starts are the installed kit's); and what the session
-already read: the context printed at its start, until compaction runs `context` again, and the checklists `rules`
-already showed. The older copy passes its folder with the command, so `verify` names the standards that changed since.
-A copy older than the hand-over has none of it: such a session needs `/reload-plugins` once.
+A session keeps the plugin copy it loaded until `/reload-plugins`, which only the person can type. So that an open item
+is brought up to date after a merge with no step from the person, an older copy's CLI hands each command, from the Bash
+tool and from the hooks alike, to the installed plugin's (`installedCli` in `src/lib/kit.ts`); when the installed copy
+fails before its command starts, the older copy runs the command itself, so a hook still checks the call. `verify`
+refuses when the installed kit is behind main, and names the standards that changed since the session loaded its copy.
+What stays the older copy's until `/reload-plugins`: `hooks.json`, the skills and agents the session loaded (the
+reviewers that `review` starts are the installed kit's), and what the session already read: the context, until
+compaction runs `context` again, and the checklists `rules` showed. A copy older than the hand-over needs
+`/reload-plugins` once.
 
 ## 5. The home (private repository)
 
@@ -211,29 +211,21 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
    - A PR it opens requests the person's review: each account with admin rights on the repository other than the agent's, as `start`
      reads them. The request notifies the person, and GitHub Mobile offers the review only once it is requested. Without such an
      account no one could approve the PR, so `pr` refuses before it pushes.
-   - GitHub ends a request once the review is submitted. Under the ruleset (§14), a push that changed the diff dismissed the person's
-     approval (PR #59). A push that only merged the default branch kept it: on 2026-12-05 the probe (§14) found the person's latest
-     review still an approval and the PR able to merge. GitHub's docs do not say when a push's dismissal shows in the API. So an update
-     requests the review again unless the person's latest review, comments aside, approved the very commit it pushes, decided before the
-     push: after a merge of main that kept the approval, this asks again for a review already given, which costs the person nothing.
+   - GitHub ends a request once the review is submitted, and under the ruleset (§14) a push that changes the diff dismisses the person's
+     approval. So an update requests the review again unless the person's latest review, comments aside, approved the very commit it
+     pushes, decided before the push.
    - An item, or a batch of items, stays one PR whatever its size, which the person approves once. `pr` flags one above 400 changed
      lines, and one that grows the kit's code past its quota (§20).
-   - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` for hub-started workers.
-     Auto mode's classifier refused that call on most PRs, so `host setup` writes an allow rule for that one tool, which decides before
-     the classifier. If the call is still refused, the worker asks the person to turn Auto-fix on in the app.
-   - Auto-fix needs the PR bound to the session first (`bind_pr`), which asks for the person's approval: in auto mode the app judges
-     it from the conversation, and refused it on PRs #81–#84. `host setup` writes no allow rule for it, which would answer that
-     approval in the person's place. When the app refuses, the worker says so in its report and asks the person only when no session
-     started it; it never works around the refusal.
-   - The rule matches the tool by its server's name, `ccd_pr`: it assumes no other MCP server has that name. A hook's deny decides even
-     over a matching allow rule, so the `monitor` hook keeps the rule to Auto-fix: it refuses a call that carries any parameter but
-     the four that switch only Auto-fix and auto-archive, one whose switches are not `true` or `false` or whose `url` is not a pull
-     request of the session's own repository (`https://github.com/<owner>/<repo>/pull/<n>`, matched whole, the names in any case;
-     the person's decision, #89), and, with `"onFailure": "block"`, every call while the hook fails (Claude Code's hooks and
-     permissions docs, `onFailure` from 2.1.295, which `doctor` requires; both tested on 2.1.335 against an allow rule, `onFailure`
-     in a plugin's hooks). A later version of the tool that could do more is refused once the call uses it. The app gives the tool's
-     schema only to its own sessions, and no script sees it, so the worker also reads it before the call (skill `work`).
-   - A PR behind main cannot merge (§14). Its worker, resumed by `follow` when the hub started it, merges main into the branch, never
+   - CI is followed with the desktop app's Auto-fix, turned on by the worker, or with `honsha follow` (O3) for hub-started workers.
+     Auto mode's classifier refused that call, so `host setup` writes an allow rule for that one tool. If the call is still refused,
+     the worker asks the person to turn Auto-fix on in the app.
+   - Auto-fix needs the PR bound to the session first (`bind_pr`), which asks for the person's approval. `host setup` writes no allow
+     rule for it, which would answer that approval in the person's place. When the app refuses, the worker says so in its report and
+     asks the person only when no session started it; it never works around the refusal.
+   - The allow rule matches the tool by its server's name, `ccd_pr`. A hook's deny decides even over a matching allow rule, so the
+     `monitor` hook (§4) keeps the rule to Auto-fix, and with `"onFailure": "block"` refuses every call while the hook fails. The app
+     gives the tool's schema only to its own sessions, so the worker also reads it before the call (skill `work`).
+   - A PR behind main cannot merge (§14). Its worker, resumed by `follow` (O3) when the hub started it, merges main into the branch, never
      rebasing, and runs `verify`, `review` and `pr` again. The person never uses GitHub's **Update branch**, which would make a commit
      in their name on a public branch.
    - Auto-merge and "Merge when ready" are never turned on. `host setup` denies the app's switch for them, `set_auto_merge`.
@@ -276,33 +268,33 @@ A work item is a GitHub issue. The gate is the person's approval of the PR's lat
   - on GitHub, through releases or commits;
   - elsewhere, through the HTTP validators.
 
-  A page that changes on every fetch is listed but not watched. There are no calendar reviews.
+  A page that changes on every fetch is listed but not watched. `discover` also flags a trap whose tool has moved past the
+  version the trap names. There are no calendar reviews.
 
 ## 9. Review
 
-- **Run by a script.** `honsha review` starts the reviewer as a headless `claude -p` session with a fresh context. It sees only the pack and
-  answers against a JSON schema.
-- **What a finding is.** Every problem of the change, of the first kind that fits:
+- **Run by a script.** `honsha review` starts the reviewer as a headless `claude -p` session with a fresh context and no setting sources:
+  no settings, `CLAUDE.md`, hooks or plugins of the branch or the host reach it. It sees only the pack and answers against a JSON schema.
+- **What a finding is.** One of three kinds:
   - a functional bug;
-  - an exploitable hole;
-  - the violation of a core rule, each one a non-negotiable: code the change does not need is one, and the pack gives the change's net
-    lines;
-  - a missed checklist item, or another problem.
+  - a hole exploitable on a path that exists today;
+  - the violation of a core rule in the diff, each one a non-negotiable: code the change does not need is one, and the pack gives the
+    change's net lines; a missed checklist item is one too.
 
-  A point that only the person can settle (a breaking change, an unclear security or permission choice, work outside the item, a
+  A threat that needs a case never met is neither a finding nor an issue (principle 6). A point that only the person can settle (a breaking change, an unclear security or permission choice, work outside the item, a
   problem that was there before the change and that it does not make worse) is a decision: it goes to them and does not hold the rounds.
 - **Security reviewer.** It runs as well when the diff touches the sensitive areas: secrets, auth, ci-deploy, data grants and schema, and
   personal data; and after a round it ran that left points, until a round leaves none, to judge them again.
 - **Blast radius.** The pack lists what the change can affect beyond its own lines. The reviewer must check each entry and say why it still
   holds.
   - The files that depend on the changed ones, from the stack's import-graph tool: a maintained tool, chosen in the stack file.
-  - The contracts the change touches: exports, routes, database schema and migrations, environment variables, configuration keys, command
-    options.
+  - The contracts the change touches: exports, environment variables, configuration keys, command options, a package's interface. Routes
+    and database schema come with the first project that has them (principle 6).
   - `verify` also runs the whole project's types and tests (§6).
-- **Kit changes** reach every project at once (§6). So `review` also runs the candidate kit's `verify` against every project's main, on the
-  host, and lists the new failures in the PR.
+- **Kit changes** reach every project at once (§6). So from O2, when the first project joins, `review` also runs the candidate kit's
+  `verify` against every project's main, on the host, and lists the new failures in the PR.
 - **Rounds.** Rounds run until one finds nothing but decisions, at most 10, counted by the script: a provisional limit, until the rounds
-  the work takes are known. Each round costs tokens, and the first batched PRs settled in 1 to 3. Each round reviews the whole change.
+  the work takes are known. Each round reviews the whole change.
   - After a round with findings, the session fixes each on the item's own change. It answers one it holds wrong, or one that needs the
     person's decision, with the reason in a commit message: no file or option of `review` carries answers.
   - A round that found something does not run again on the same commit, unless the item's issue changed since (`start`, run
@@ -442,8 +434,8 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 
   Nothing reaches a default branch unless the person has approved its latest commit. Sessions also never press merge (core rule and deny
   rule).
-- **CI changes.** A PR that touches `.github/` is flagged in its body and in the Telegram message, because it could change what `verify`
-  runs. Whether Team can require a fixed workflow is checked at O2. A PR that changes what every session in the repository is told or
+- **CI changes.** A PR that touches `.github/` or `honsha.json` (in the kit, also `rulesets/`) is flagged in its body and in the Telegram
+  message, because it could change what `verify` runs or checks. Whether Team can require a fixed workflow is checked at O2. A PR that changes what every session in the repository is told or
   allowed (the decision log, `CLAUDE.md`, `AGENTS.md`, `.claude/`) is flagged the same way.
 - **Secrets** live only in environments whose deployment policy allows the default branch alone.
 - **Settings.**
@@ -485,7 +477,7 @@ It would not remove US jurisdiction, because the code reaches Anthropic in every
 | Secret leaked into code, logs, PRs | Core rule; secret scan on every PR; the secret is rotated, not only removed |
 | Malicious or vulnerable dependency | Release age ≥ 7 days and Dependabot cooldown; lockfile; dependency diff on every PR; daily check on main; exceptions with an `until` date |
 | A security fix is needed before its release is 7 days old | Dependabot security updates skip the cooldown; an exception for the exact version, naming the advisory; immediate notification; the person approves (§6) |
-| A change breaks something outside the lines it touches | The blast radius in the review pack; the whole project's types and tests; kit changes run against every project's main (§9) |
+| A change breaks something outside the lines it touches | The blast radius in the review pack; the whole project's types and tests; from O2, kit changes run against every project's main (§9) |
 | Compromised GitHub Action | Third-party actions pinned to a commit; minimal `permissions:` |
 | Telegram account taken over, or a prompt approved from Telegram | Nothing done through the hub can exceed the agent's GitHub rights; 2FA on Telegram |
 | Bot token leak | Host-side protection of the token file; rotation documented |
@@ -556,13 +548,6 @@ Each objective leaves a tool that is used from then on.
 
 | When | Point | Kind |
 | --- | --- | --- |
-| O1 | Stopping the first edit with the rules (deny once, then retry) works in the desktop app and the CLI | verified 2026-12-02 in both |
-| O1 | The `context` output stays within 10,000 characters. Above it, Claude Code saves the text to a file and the session sees only a 2 KB preview (verified 2026-12-02) | verified 2026-12-03: 7,159 characters in the kit, 5,264 in a project |
-| O1 | The probe on a public repository | verified 2026-12-05: all 8 checks passed on a throwaway public repository, `request` and `update` (§14) included; §7 follows the result |
-| O1 | The secret scanner, chosen from the November trial | decided 2026-12-02: Betterleaks 1.10.1 (`src/commands/verify/secrets.ts`) |
-| O1 | The Windows host file and `rules` on the first shell command: in O1's integration, or as the kit's first item after O1 | decided 2026-12-02: in O1's integration |
-| O1 | The kit's `names` workflow (`pull_request_target`): its job reads the secret of the environment `names` (the docs match deployment branches against `GITHUB_REF`, which is the default branch there, but say nothing on this case), and whether its check can be a required one | verified 2026-12-03 on the kit's first PR: the job reads the secret under `pull_request_target` once a repository Actions policy allows the event (GitHub blocks it on public repositories since 2026-12-02), and its check is required |
-| O1 | The import-graph tool for TypeScript, for the blast radius | decided 2026-12-02: dependency-cruiser 18.9.0 with typescript 6.0.3 (`standards/stacks/typescript.md`) |
 | O2 | The probe on a private repository | to verify |
 | O2 | A project's CI, which calls the kit's workflow, uses the organisation's minutes and not the kit's (expected; documented only indirectly) | to verify |
 | O2 | Whether Team can require a fixed workflow | to verify |
@@ -571,11 +556,8 @@ Each objective leaves a tool that is used from then on.
 | O2 | Grouped dependency PRs: the person merges them weekly, or GitHub merges them under a rule the person sets | the person's decision |
 | O2 | How `check` and `sweep` reach the kit and the home, which are projects too | to decide |
 | O2 | The coverage of the lines a PR changes, measured by a script: the share of them that the tests run, with no drop in the whole project's. For TypeScript, from Node's own test coverage and `git diff`, without a dependency; it costs kit lines | to decide, with the first product |
-| O2 | `admin <repo>` shows what it would change, and changes it only with `--apply` | decided 2026-12-03 |
 | O3 | `claude --bg`, cross-session messages and counting sessions, on Windows | to verify |
-| O3 | Parallel workers on one repository. The hub does not start a second worker on a repository while another open item there changes the lockfile or the migrations: it queues it. Before "PR ready", when main has moved, the worker merges main and runs `verify` again, and `review` when the diff changed. Two PRs ready at once can still be merged one after the other without being verified together: requiring up-to-date branches would close that, at the cost of an update before each merge | to decide |
-| O4 | `discover` flags a trap whose tool has moved past the version the trap names (§8) | decided 2026-12-03 |
+| O3 | Parallel workers on one repository. The hub does not start a second worker on a repository while another open item there changes the lockfile or the migrations: it queues it. A PR behind main cannot merge (§14), so its worker merges main and runs `verify`, `review` and `pr` again (§7) | to decide |
 | O5 | The Telegram channel with a `setup-token` sign-in; the sandbox's network rules with package installs | to verify |
-| Before `git init` | Move `previous-work/` out of this folder, to an archive folder beside it; its history must never enter the public repository | done, 2026-12-02 |
 | At the end of O6 at the latest | Delete the archive, once nothing is left to extract (§8) | the person's decision |
-| Always | The kit's code (`src/` and `scripts/`) has a budget, which `kit-check` measures in `verify`. The budget is set once, when an objective starts: the size then, plus a quota for that objective's work, proposed with the objective's other starting decisions. It is a signal, not a wall: past it `kit-check` warns and `pr` flags the growth, so that no fix is pushed out to make room. What keeps model code from bloating is the review: the pack gives the change's net lines, and code the change does not need is a finding (core). The code is laid out as Prettier 3.10.1 prints it at 120 columns, and `kit-check` refuses a file Prettier would lay out otherwise and a wider line, which Prettier leaves in comments and strings, so layout hides no growth. For the rest of O1: 4,901 lines in that layout (3,800 until 2026-12-04, when the code was laid out so: the same code and the same 2 lines of room) | budget, decided 2026-12-03; re-set 2026-12-04; a signal from 2026-12-05 |
+| Always | The kit's code (`src/` and `scripts/`) has a budget, which `kit-check` measures in `verify`. The budget is set once, when an objective starts: the size then, plus a quota for that objective's work, proposed with the objective's other starting decisions. It is a signal, not a wall: past it `kit-check` warns and `pr` flags the growth, so that no fix is pushed out to make room. What keeps model code from bloating is the review: the pack gives the change's net lines, and code the change does not need is a finding (core). The code is laid out as Prettier 3.10.1 prints it at 120 columns, and `kit-check` refuses a file Prettier would lay out otherwise and a wider line, which Prettier leaves in comments and strings, so layout hides no growth. For the rest of O1: 4,901 lines in that layout | decided |
