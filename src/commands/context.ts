@@ -26,22 +26,16 @@ export const summary = "SessionStart hook: gives the session core, the repositor
 export function run(): Promise<number> {
   return runHook("context", (input) => {
     rearm(input);
-    const notice = writeRules();
+    // Shown to the person; JSON leaves it out when undefined.
+    const systemMessage = writeRules();
     const root = projectRoot(input.cwd);
-    const context =
-      root === undefined
-        ? undefined
-        : {
-            hookSpecificOutput: {
-              hookEventName: "SessionStart",
-              additionalContext: buildContext({
-                core: readStandard("core").body,
-                decisions: readDecisions(root),
-                item: openItem(input.cwd),
-              }),
-            },
-          };
-    return notice === undefined ? context : { ...context, systemMessage: notice };
+    if (root === undefined) return systemMessage === undefined ? undefined : { systemMessage };
+    const text = buildContext({
+      core: readStandard("core").body,
+      decisions: readDecisions(root),
+      item: openItem(input.cwd),
+    });
+    return { systemMessage, hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
   });
 }
 

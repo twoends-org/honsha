@@ -29,8 +29,8 @@ import { checkContext } from "./doctor/context-probe.ts";
 import { knownAgent } from "./host.ts";
 
 export const summary =
-  "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, the kit's rules, " +
-  "the CI names list; daily, that the context arrives.";
+  "Checks this host: tools, sign-ins, git's commit identity, token scopes and expiry, plugin version, " +
+  "the kit's rules, the CI names list; daily, that the context arrives.";
 
 export interface DoctorOptions {
   /** Run the headless context check even when it passed less than a day ago. */
