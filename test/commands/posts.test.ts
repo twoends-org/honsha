@@ -48,11 +48,19 @@ test("a post to a public repository that names someone is refused, with the plac
   const s = setup(t);
   writeFileSync(path.join(s.dir, "body.md"), "Fine line.\nAsk pat doe, or Widgetco.\n");
   const refused = reason(await s.check("gh issue create --title 'A widget' --body-file body.md"));
-  assert.ok(refused?.startsWith("acme/kit is public, and 1 places of it hold a personal name (not printed here):\n  file body.md line 2\n"), String(refused));
+  assert.ok(
+    refused?.startsWith(
+      "acme/kit is public, and 1 places of it hold a personal name (not printed here):\n  file body.md line 2\n",
+    ),
+    String(refused),
+  );
   assert.doesNotMatch(refused ?? "", /pat|doe|widgetco/i);
 
   const inline = reason(await s.check('gh pr comment 5 --repo acme/kit --body "Thanks, Pat Doe"'));
-  assert.match(inline ?? "", /^acme\/kit is public, and 1 places of it hold a personal name \(not printed here\):\n {2}command line\n/);
+  assert.match(
+    inline ?? "",
+    /^acme\/kit is public, and 1 places of it hold a personal name \(not printed here\):\n {2}command line\n/,
+  );
   const heredoc = "gh issue comment 5 --body-file - <<'EOF'\nA line.\nShop talk with $(Widgetco)\nEOF";
   assert.match(reason(await s.check(heredoc)) ?? "", /command line line 3/);
   const field = reason(await s.check("gh api repos/acme/kit/issues -f title=t -F body=@body.md"));
@@ -70,11 +78,15 @@ test("a post to a private repository is not scanned; a GraphQL mutation, which n
   const s = setup(t, []);
   assert.equal(await s.check("gh issue comment 5 --body 'Thanks, Pat Doe'"), undefined);
   assert.ok(!s.calls.some((call) => call.includes("user/repos")), "no list is fetched");
-  const mutation = "gh api graphql -f query='mutation { addComment(input: {subjectId: \"I_1\", body: \"Pat Doe\"}) { clientMutationId } }'";
+  const mutation =
+    'gh api graphql -f query=\'mutation { addComment(input: {subjectId: "I_1", body: "Pat Doe"}) { clientMutationId } }\'';
   assert.match(reason(await s.check(mutation)) ?? "", /^This post may go to a public repository, and 1 places/);
   const elsewhere = "cd ../other && gh issue comment 5 --body 'Thanks, Pat Doe'";
   assert.match(reason(await s.check(elsewhere)) ?? "", /^This post may go to a public repository/);
-  assert.match(reason(await s.check("gh api -H 'Accept: x' -f body='Pat Doe' some/endpoint")) ?? "", /^This post may go/);
+  assert.match(
+    reason(await s.check("gh api -H 'Accept: x' -f body='Pat Doe' some/endpoint")) ?? "",
+    /^This post may go/,
+  );
 });
 
 test("the target is the repository the command names in its own words: a URL, GH_REPO, a flag, the endpoint", async (t) => {
@@ -89,9 +101,13 @@ test("the target is the repository the command names in its own words: a URL, GH
     assert.match(reason(await s.check(command)) ?? "", /^acme\/kit is public, and 1 places/, command);
   }
   assert.ok(!s.calls.some((call) => call.includes("repo view acme/app")), "the origin is not asked");
-  assert.match(reason(await s.check("export GH_REPO=acme/kit; gh issue comment 5 --body 'Pat Doe'")) ?? "", /^This post may go/);
+  assert.match(
+    reason(await s.check("export GH_REPO=acme/kit; gh issue comment 5 --body 'Pat Doe'")) ?? "",
+    /^This post may go/,
+  );
   // A repository named in the posted text is no target: its owner and name stay on the list.
-  const quoted = "gh issue comment 5 -R acme/kit --body 'See repos/widgetco/shop and -R widgetco/shop, or https://github.com/widgetco/shop/issues/1'";
+  const quoted =
+    "gh issue comment 5 -R acme/kit --body 'See repos/widgetco/shop and -R widgetco/shop, or https://github.com/widgetco/shop/issues/1'";
   assert.match(reason(await s.check(quoted)) ?? "", /^acme\/kit is public, and 1 places/);
 });
 
@@ -107,9 +123,46 @@ test("a private repository's owner and name stay on the list, even when another 
   }
 });
 
+test("the spellings gh accepts are read as gh reads them, and a post another program runs is refused", async (t) => {
+  // The project's origin is private; each post goes to the public kit, or the scan cannot tell where.
+  const s = setup(t, ["acme/kit"], "acme/app");
+  writeFileSync(path.join(s.dir, "body.md"), "Thanks, Pat Doe\n");
+  for (const command of [
+    "gh issue -R acme/kit comment 5 --body 'Thanks, Pat Doe'",
+    "gh issue comment 5 -Racme/kit --body 'Thanks, Pat Doe'",
+    "gh issue comment 5 -R=acme/kit --body 'Thanks, Pat Doe'",
+    "gh issue create -Racme/kit -t x -Fbody.md",
+    "gh api repos/acme/kit/issues/5/comments -fbody='Thanks, Pat Doe'",
+    "if true; then gh issue comment 5 -R acme/kit --body 'Thanks, Pat Doe'; fi",
+    "(gh issue comment 5 -R acme/kit --body 'Thanks, Pat Doe')",
+  ]) {
+    assert.match(reason(await s.check(command)) ?? "", /^acme\/kit is public, and 1 places/, command);
+  }
+  const unknown = "gh issue comment 5 -R HOST/acme/kit --body 'Thanks, Pat Doe'";
+  assert.match(reason(await s.check(unknown)) ?? "", /^This post may go to a public repository/);
+  for (const command of [
+    "bash -c 'gh issue comment 5 -R acme/kit --body \"Thanks, $NAME\"'",
+    "echo 5 | xargs gh issue comment -R acme/kit --body ok",
+    "env GH_REPO=acme/kit gh issue comment 5 --body ok",
+  ]) {
+    assert.match(reason(await s.check(command)) ?? "", /cannot see a post that another program runs/, command);
+  }
+  assert.match(
+    reason(await s.check("gh issue comment 5 --body $'P\\x61t Doe'")) ?? "",
+    /cannot see a text the shell expands/,
+  );
+});
+
 test("commands that post nothing pass without a call to GitHub", async (t) => {
   const s = setup(t);
-  for (const command of ["git commit -m 'Pat Doe'", "gh issue view 5", "gh pr list", "gh api repos/acme/kit/issues/5", "echo gh issue"]) {
+  for (const command of [
+    "git commit -m 'Pat Doe'",
+    "gh issue view 5",
+    "gh pr list",
+    "gh api repos/acme/kit/issues/5",
+    "echo gh issue",
+    "git commit -m 'gh issue comment 5 --body Pat'",
+  ]) {
     assert.equal(await s.check(command), undefined, command);
   }
   assert.deepEqual(s.calls, []);
@@ -130,9 +183,16 @@ test("a text the hook cannot see is refused: what the shell expands, or standard
   for (const command of expands) {
     assert.match(reason(await s.check(command)) ?? "", /cannot see a text the shell expands/, command);
   }
-  assert.match(reason(await s.check("cat body.md | gh issue comment 5 --body-file -")) ?? "", /cannot see standard input without a heredoc/);
+  assert.match(
+    reason(await s.check("cat body.md | gh issue comment 5 --body-file -")) ?? "",
+    /cannot see standard input without a heredoc/,
+  );
   // What the shell leaves as it is: single quotes, a quoted heredoc, an escaped dollar. The scan reads it.
-  for (const command of ["gh issue comment 5 --body 'costs $5, `x`'", 'gh issue comment 5 --body "costs \\$5"', "gh issue comment 5 --body-file - <<'EOF'\nRun $(date) here.\nEOF"]) {
+  for (const command of [
+    "gh issue comment 5 --body 'costs $5, `x`'",
+    'gh issue comment 5 --body "costs \\$5"',
+    "gh issue comment 5 --body-file - <<'EOF'\nRun $(date) here.\nEOF",
+  ]) {
     assert.equal(await s.check(command), undefined, command);
   }
 });
@@ -140,8 +200,14 @@ test("a text the hook cannot see is refused: what the shell expands, or standard
 test("a body file must be a regular file of a body's size; one that cannot be read fails the check", async (t) => {
   const s = setup(t);
   writeFileSync(path.join(s.dir, "big.md"), "x".repeat(262_145));
-  assert.match(reason(await s.check("gh issue create --title x --body-file big.md")) ?? "", /cannot see big\.md: a post reads a regular file of at most 262144 bytes/);
+  assert.match(
+    reason(await s.check("gh issue create --title x --body-file big.md")) ?? "",
+    /cannot see big\.md: a post reads a regular file of at most 262144 bytes/,
+  );
   mkdirSync(path.join(s.dir, "folder"));
-  assert.match(reason(await s.check("gh issue create --title x --body-file folder")) ?? "", /a post reads a regular file/);
+  assert.match(
+    reason(await s.check("gh issue create --title x --body-file folder")) ?? "",
+    /a post reads a regular file/,
+  );
   await assert.rejects(s.check("gh issue create --title x --body-file missing.md"), /ENOENT/);
 });

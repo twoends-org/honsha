@@ -3,8 +3,8 @@
 // command line holds, heredocs included, and the files it names for a body or a field. A text the hook cannot see is
 // refused, since a check that cannot decide denies: one the shell expands (a variable, a command substitution, outside
 // single quotes and quoted heredocs), standard input without a heredoc, a file that is not a regular one of a body's
-// size. So is a post whose repository the command does not say in its own words (a GraphQL mutation, a `cd` first): it
-// is scanned as public. Like the deny rules, it reads the command a session writes: a script that posts gets past it.
+// size, a post another program runs (`bash -c`, `xargs`). A post whose repository the command does not say in its own
+// words, or in a form the scan reads (a GraphQL mutation, a `cd` first), is scanned as public. Like the deny rules, it reads the command a session writes: a script that posts gets past it.
 import { readFileSync, statSync } from "node:fs";
 import path from "node:path";
 import { isPublicRepo, originRepo, type GhRunner } from "../../lib/gh.ts";
@@ -12,13 +12,21 @@ import { hostNames, nameSpans, withoutRepo } from "../../lib/names.ts";
 import { deny } from "./hook.ts";
 
 // A gh command that writes to an issue or a PR, or an API call that sends fields.
-const WRITES = String.raw`(?:issue|pr)\s+(?:create|comment|edit|review|close|reopen)\b`;
-const SENDS = String.raw`api\b.*\s(?:-f|-F|--field|--raw-field|--input)\b`;
+// Flags may come before the subcommand, and a short flag's value may be attached (`-fbody=…`).
+const WRITES = String.raw`(?:issue|pr)\b.*\s(?:create|comment|edit|review|close|reopen)\b`;
+const SENDS = String.raw`api\b.*\s(?:-f|-F|--field|--raw-field|--input)`;
+// A program that runs the command it is given: a post it runs is one the hook cannot read as gh would.
+const WRAPPERS = new Set([
+  ...["bash", "sh", "zsh", "dash", "eval", "exec", "xargs", "env", "command", "nohup", "timeout", "sudo", "nice"],
+  ...["time", "watch", "parallel", "pwsh", "powershell", "cmd", "script"],
+]);
+// What comes before a command's program: a shell keyword, a variable it sets, nothing left of a subshell's opening.
+const SKIPPED = /^(?:if|then|else|elif|do|while|until|!|\w+=.*|)$/s;
 const POST = new RegExp(String.raw`\bgh\s+(?:${WRITES}|${SENDS})`, "s");
 // A heredoc: its quote, its delimiter, the rest of its first line and its body, up to the delimiter's own line.
 const HEREDOC = /<<-?[\t ]*(['"]?)(\w+)\1([^\n]*)\n([\s\S]*?)\n[\t ]*\2[\t ]*(?=\n|$)/g;
 // What the shell expands: a parameter, a command substitution in either form.
-const EXPANSION = /(?:^|[^\\])(?:\$[\w{(@*#?!$-]|`)/;
+const EXPANSION = /(?:^|[^\\])(?:\$[\w{(@*#?!$'"-]|`)/;
 const REPO = /^(?:(?:https:\/\/)?github\.com\/)?([\w.-]+\/[\w.-]+)$/;
 const ISSUE_URL = /^https:\/\/github\.com\/([\w.-]+\/[\w.-]+)\/(?:issues|pull)\/\d+/;
 const API_REPO = /^\/?repos\/([\w.-]+\/[\w.-]+)/;
@@ -42,9 +50,12 @@ export async function checkPost(
   const files = postedFiles(commands.flat());
   if (files.includes("-") && !new RegExp(HEREDOC.source).test(command))
     return deny(`${CANNOT_SEE} standard input without a heredoc: ${WRITE_IT}.`);
-  const destinations = commands.flatMap((words, at) =>
-    POST.test(words.join(" ")) ? destination(words, commands.slice(0, at).flat(), root) : [],
-  );
+  const posting = commands.filter((words) => POST.test(words.join(" ")));
+  if (posting.some((words) => WRAPPERS.has(program(words))))
+    return deny(`${CANNOT_SEE} a post that another program runs: run gh itself.`);
+  const destinations = posting
+    .filter((words) => program(words) === "gh")
+    .flatMap((words) => destination(words, commands.slice(0, commands.indexOf(words)).flat(), root));
   const repos = [...new Set(destinations.filter((repo) => repo !== undefined))];
   const visible = await Promise.all(repos.map((repo) => isPublicRepo(gh, repo)));
   const open = repos.filter((_, at) => visible[at] === true);
@@ -76,7 +87,8 @@ export async function checkPost(
  */
 function destination(words: readonly string[], before: readonly string[], root: string): (string | undefined)[] {
   const named = targets(words);
-  if (named.length > 0) return named;
+  if (named.includes(null)) return [undefined];
+  if (named.length > 0) return named.filter((repo) => repo !== null);
   const api = words.includes("api") && (!words.includes("graphql") || /\bmutation\b/.test(words.join(" ")));
   const moved = before.some((word) => word === "cd" || word === "pushd" || word.startsWith("GH_REPO="));
   return [api || moved ? undefined : originRepo(root)];
@@ -122,26 +134,39 @@ function lex(command: string): { commands: string[][]; expands: boolean } {
  * The repositories the command names as its target, in its own words, never in a text it posts: by flag, `GH_REPO`,
  * the API's endpoint, or an issue or PR URL that is no flag's value.
  */
-function targets(words: readonly string[]): string[] {
+function targets(words: readonly string[]): (string | null)[] {
   const api = words.indexOf("api");
   const found = words.flatMap((word, at) => {
     const before = words[at - 1] ?? "";
-    if (before === "-R" || before === "--repo") return [REPO.exec(word)?.[1]];
-    if (before.startsWith("-")) return [];
-    if (word.startsWith("--repo=")) return [REPO.exec(word.slice(7))?.[1]];
-    if (word.startsWith("GH_REPO=")) return [REPO.exec(word.slice(8))?.[1]];
+    // A repository a flag or GH_REPO gives in a form the scan does not read is null: the target is unknown.
+    if (before === "-R" || before === "--repo") return [REPO.exec(word)?.[1] ?? null];
+    if (/^-[^-=]$|^--[^=]+$/.test(before)) return [];
+    if (/^-R./.test(word)) return [REPO.exec(word.slice(2).replace(/^=/, ""))?.[1] ?? null];
+    if (word.startsWith("--repo=")) return [REPO.exec(word.slice(7))?.[1] ?? null];
+    if (word.startsWith("GH_REPO=")) return [REPO.exec(word.slice(8))?.[1] ?? null];
     if (api !== -1 && at > api) return [API_REPO.exec(word)?.[1]];
     return [ISSUE_URL.exec(word)?.[1]];
   });
   return [...new Set(found.filter((repo) => repo !== undefined))];
 }
 
+/**
+ * The program a command runs: its first word after the shell's keywords and the variables it sets, without a subshell's
+ * or a group's opening, folder or `.exe`.
+ */
+function program(words: readonly string[]): string {
+  const name = words.map((word) => word.replace(/^[({]+/, "")).find((word) => !SKIPPED.test(word)) ?? "";
+  return path.basename(name).replace(/\.exe$/i, "");
+}
+
 /** The files the command posts from, as written: `-` is standard input. */
 function postedFiles(words: readonly string[]): string[] {
   return words.flatMap((word, at) => {
-    const flag = /^(--body-file|--input|-F|--field)(?:=(.*))?$/s.exec(word);
+    // A long flag's value follows it or `=`; a short one's may be attached, with or without `=`.
+    const flag = /^(?:(?:--body-file|--input|--field)(?:=(.*))?|-F=?(.*))$/s.exec(word);
     if (flag === null) return [];
-    const value = flag[2] ?? words[at + 1] ?? "";
+    const attached = flag[1] ?? flag[2] ?? "";
+    const value = attached !== "" || flag[1] !== undefined ? attached : (words[at + 1] ?? "");
     if (!value.includes("=")) return [value];
     const field = value.slice(value.indexOf("=") + 1);
     return field.startsWith("@") ? [field.slice(1)] : [];
