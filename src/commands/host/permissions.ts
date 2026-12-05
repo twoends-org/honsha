@@ -46,12 +46,13 @@ const COMMANDS = [
   "* --no-verify*",
   // Posting by hand: `honsha post` opens an issue or comments, and `honsha pr` opens and edits a PR, each after
   // scanning a public repository's post for personal names. The API's posts to issues and PRs send fields or a body
-  // (the explicit methods are denied below), the GraphQL ones are mutations.
+  // (the explicit methods are denied below), before or after the endpoint; the GraphQL ones are mutations.
   ...["issue create", "issue comment", "issue edit", "pr comment", "pr create", "pr edit"].map((post) => `gh ${post}*`),
-  ...["issues", "pulls"].flatMap((path) =>
+  ...["issues", "pulls"].flatMap((endpoint) =>
     ["-f", "-F", "--field", "--raw-field", "--input"].flatMap((field) => [
-      `gh api *${path}* ${field}*`,
-      `gh api * ${field}*${path}*`,
+      `gh api *${endpoint}* ${field}*`,
+      `gh api ${field}*${endpoint}*`,
+      `gh api * ${field}*${endpoint}*`,
     ]),
   ),
   "gh api graphql*mutation*",
