@@ -91,6 +91,27 @@ test("the PowerShell tool is denied whole, by its bare name: a merge, the token,
   for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "PowerShell", command)), command);
 });
 
+test("the deny rules cover the host's credential stores, gh's in the folder gh itself picks", () => {
+  const home = path.resolve("/home/u");
+  const reads = (env: NodeJS.ProcessEnv): string[] =>
+    denyRules(path.join(home, ".claude"), home, env).filter((rule) => rule.startsWith("Read("));
+  assert.deepEqual(reads({}), [
+    "Read(~/.claude/channels/telegram/.env)",
+    "Read(~/.claude/.credentials.json)",
+    "Read(~/.git-credentials)",
+    "Read(~/.ssh/**)",
+    "Read(~/.config/git/credentials)",
+    "Read(~/.config/gh/hosts.yml)",
+  ]);
+  // gh's order: GH_CONFIG_DIR, then XDG_CONFIG_HOME, then on Windows APPDATA; an empty variable counts as unset.
+  const xdg = path.join(home, "xdg");
+  const appData = path.join(home, "AppData", "Roaming");
+  assert.deepEqual(reads({ GH_CONFIG_DIR: path.join(home, "gh"), XDG_CONFIG_HOME: xdg }).slice(-2), ["Read(~/xdg/git/credentials)", "Read(~/gh/hosts.yml)"]);
+  assert.equal(reads({ GH_CONFIG_DIR: "", XDG_CONFIG_HOME: xdg, APPDATA: appData }).at(-1), "Read(~/xdg/gh/hosts.yml)");
+  const windows = process.platform === "win32" ? "Read(~/AppData/Roaming/GitHub CLI/hosts.yml)" : "Read(~/.config/gh/hosts.yml)";
+  assert.equal(reads({ XDG_CONFIG_HOME: "", APPDATA: appData }).at(-1), windows);
+});
+
 test("a token file outside the home folder gets an absolute rule", () => {
   const outside = path.resolve("/srv/claude");
   const rule = denyRules(outside, path.resolve("/home/u")).find((each) => each.startsWith("Read(")) ?? "";

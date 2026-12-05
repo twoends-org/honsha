@@ -53,6 +53,6 @@ export function toPosix(p: string): string {
 }
 
 /** An environment variable that is set to something: an empty one counts as unset. */
-function nonEmpty(value: string | undefined): string | undefined {
+export function nonEmpty(value: string | undefined): string | undefined {
   return value === "" ? undefined : value;
 }

@@ -11,7 +11,7 @@ import os from "node:os";
 import path from "node:path";
 import { CliError } from "../../lib/errors.ts";
 import { isRecord, isStringArray, readJsonFile } from "../../lib/json.ts";
-import { toPosix } from "../../lib/paths.ts";
+import { nonEmpty, toPosix } from "../../lib/paths.ts";
 
 // The commands denied to the Bash tool, the one shell tool sessions keep. The PowerShell tool is denied whole: a bare
 // rule removes it from the session (docs: permissions, "Manage permissions", 2.1.335) whatever turns it on (Windows
@@ -45,14 +45,37 @@ const COMMANDS = [
 ];
 
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
-export function denyRules(claudeDir: string, home: string = os.homedir()): string[] {
+export function denyRules(claudeDir: string, home = os.homedir(), env = process.env): string[] {
   return [
     ...COMMANDS.map((command) => `Bash(${command})`),
     "PowerShell",
     // The desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "mcp__ccd_pr__set_auto_merge",
-    // The Telegram bot's token (§15): a Read rule covers Claude Code's file tools and Bash's file commands.
-    `Read(${pathRule(path.join(claudeDir, "channels", "telegram", ".env"), home)})`,
+    // The Telegram bot's token (§15) and the host's credential stores (core): a Read rule covers Claude Code's file
+    // tools and Bash's file commands.
+    ...[path.join(claudeDir, "channels", "telegram", ".env"), ...credentialStores(claudeDir, home, env)].map(
+      (file) => `Read(${pathRule(file, home)})`,
+    ),
+  ];
+}
+
+/**
+ * Where the host keeps credentials: Claude Code's sign-in (a file outside macOS), git's credential store in both
+ * of its places, the SSH keys, and gh's hosts.yml where no keyring holds the token, in the folder gh picks.
+ */
+function credentialStores(claudeDir: string, home: string, env: NodeJS.ProcessEnv): string[] {
+  const xdg = nonEmpty(env["XDG_CONFIG_HOME"]);
+  const appData = process.platform === "win32" && xdg === undefined ? nonEmpty(env["APPDATA"]) : undefined;
+  const config = xdg ?? path.join(home, ".config");
+  const gh =
+    nonEmpty(env["GH_CONFIG_DIR"]) ??
+    (appData === undefined ? path.join(config, "gh") : path.join(appData, "GitHub CLI"));
+  const inHome = [".git-credentials", ".ssh/**"].map((file) => path.join(home, file));
+  return [
+    path.join(claudeDir, ".credentials.json"),
+    ...inHome,
+    path.join(config, "git/credentials"),
+    path.join(gh, "hosts.yml"),
   ];
 }
 

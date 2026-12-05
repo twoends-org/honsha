@@ -44,8 +44,10 @@ with Node: this first time from a clone of the kit, `node src/cli.ts <command>`;
 `host setup` writes in Honsha's host folder (`%LOCALAPPDATA%\honsha` on Windows, `~/.config/honsha` elsewhere),
 `node <host folder>/bin/honsha.mjs <command>`, which runs the installed plugin's CLI. `host setup` adds deny rules to
 Claude Code's user settings, the desktop app's "Merge when ready" switch (`mcp__ccd_pr__set_auto_merge`) among them,
-and a session's own `git push`: sessions push through `honsha pr`, which scans for personal names first. The rules
-are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
+a session's own `git push` (sessions push through `honsha pr`, which scans for personal names first), and reads of
+the host's credential stores: Claude Code's `.credentials.json`, git's credential store, `~/.ssh` and gh's
+`hosts.yml`. Run `host setup` again after a kit update that adds rules: `honsha doctor` says when one is missing.
+The reviewers get the current rules at each run. The rules are written for Bash; Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them.
 It adds one allow rule, for the app's Auto-fix switch (`mcp__ccd_pr__set_monitor`), which auto mode's check kept
 refusing. The rule names the app's server, `ccd_pr`: it assumes that no MCP server you add has that name. `host setup`
 writes that shim, which scheduled tasks run too. Once gh is signed in as the agent account, it has git use gh's
