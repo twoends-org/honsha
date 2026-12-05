@@ -114,9 +114,11 @@ export function claudeArgs(agent: Agent, schema: Record<string, unknown>): strin
     // A review is a one-off: it must not show up as a resumable session or start MCP servers.
     "--no-session-persistence",
     "--strict-mcp-config",
-    // The answer goes into a PR, in English like the rest of the kit, whatever the user's language setting.
-    "--settings",
-    JSON.stringify({ language: "english" }),
+    // No user, project or local settings: the reviewed branch's CLAUDE.md, `.claude/` settings and hooks, and the
+    // plugins the user enabled (Honsha's own context among them) never reach the reviewer; it sees only the pack. The
+    // user's language setting goes with them, so the answer is in English like the rest of the kit.
+    "--setting-sources",
+    "",
     "--max-turns",
     String(MAX_TURNS),
   ];

@@ -41,7 +41,8 @@ test("claude runs headless as the inline agent with the schema", () => {
   assert.match(JSON.stringify(schema), /"entries":\{"type":"array","minItems":3,"maxItems":3,/);
   assert.ok(Number(args[args.indexOf("--max-turns") + 1]) > 1);
   assert.ok(args.includes("--no-session-persistence"));
-  assert.deepEqual(JSON.parse(args[args.indexOf("--settings") + 1] ?? ""), { language: "english" });
+  assert.equal(args[args.indexOf("--setting-sources") + 1], "", "no settings file of the user or the reviewed branch");
+  assert.ok(!args.includes("--settings"));
 });
 
 test("the structured output is read from claude's JSON; its absence is an error that quotes only text", () => {
