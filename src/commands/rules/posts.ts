@@ -37,20 +37,21 @@ export async function checkPost(
   { gh, namesDir }: { gh: GhRunner; namesDir: string },
 ): Promise<object | undefined> {
   if (!POST.test(command)) return undefined;
-  const { words, expands } = lex(command);
+  const { commands, expands } = lex(command);
   if (expands) return deny(`${CANNOT_SEE} a text the shell expands (a variable, a substitution): ${WRITE_IT}.`);
-  const files = postedFiles(words);
+  const files = postedFiles(commands.flat());
   if (files.includes("-") && !new RegExp(HEREDOC.source).test(command))
     return deny(`${CANNOT_SEE} standard input without a heredoc: ${WRITE_IT}.`);
-  const named = targets(words);
-  // Where a command run from another folder, a GraphQL mutation or another API call writes, when it names no
-  // repository, cannot be told: it is scanned as public. A GraphQL query reads; the origin decides for it.
-  const api = words.includes("api") && (!words.includes("graphql") || /\bmutation\b/.test(command));
-  const unknown = named.length === 0 && (api || words.some((word) => word === "cd" || word === "pushd"));
-  const repos = named.length > 0 || unknown ? named : [originRepo(root)];
+  const destinations = commands.flatMap((words, at) =>
+    POST.test(words.join(" ")) ? destination(words, commands.slice(0, at).flat(), root) : [],
+  );
+  const repos = [...new Set(destinations.filter((repo) => repo !== undefined))];
   const visible = await Promise.all(repos.map((repo) => isPublicRepo(gh, repo)));
-  if (!unknown && !visible.includes(true)) return undefined;
-  const names = repos.reduce((list, repo) => withoutRepo(list, repo), await hostNames(gh, namesDir));
+  const open = repos.filter((_, at) => visible[at] === true);
+  const unknown = destinations.includes(undefined);
+  if (!unknown && open.length === 0) return undefined;
+  // Only a public repository's own owner and name are no hit: a private one's stay on the list.
+  const names = open.reduce((list, repo) => withoutRepo(list, repo), await hostNames(gh, namesDir));
   const hits = places("command line", command, names);
   for (const file of files.filter((name) => name !== "-")) {
     const full = path.resolve(cwd, file);
@@ -60,7 +61,7 @@ export async function checkPost(
     hits.push(...places(`file ${file}`, readFileSync(full, "utf8"), names));
   }
   if (hits.length === 0) return undefined;
-  const where = unknown ? "This post may go to a public repository" : `${repos.join(", ")} is public`;
+  const where = unknown ? "This post may go to a public repository" : `${open.join(", ")} is public`;
   return deny(
     `${where}, and ${hits.length} places of it hold a personal name (not printed here):\n  ${hits.join("\n  ")}\n` +
       "Remove each one and post again. A hit that is a common word, because a repository is named like one, is the " +
@@ -69,22 +70,41 @@ export async function checkPost(
 }
 
 /**
- * The command's words as the shell splits them, quotes removed, heredoc bodies aside; and whether the shell expands
- * anything in it: outside single quotes, or in the body of a heredoc whose delimiter is not quoted.
+ * Where a post goes: the repository its own words name, else the origin's; undefined when that cannot be told, because
+ * an earlier command moved to another folder or set GH_REPO, or because it is an API call that names no repository
+ * (a GraphQL query reads, and the origin decides for it).
  */
-function lex(command: string): { words: string[]; expands: boolean } {
+function destination(words: readonly string[], before: readonly string[], root: string): (string | undefined)[] {
+  const named = targets(words);
+  if (named.length > 0) return named;
+  const api = words.includes("api") && (!words.includes("graphql") || /\bmutation\b/.test(words.join(" ")));
+  const moved = before.some((word) => word === "cd" || word === "pushd" || word.startsWith("GH_REPO="));
+  return [api || moved ? undefined : originRepo(root)];
+}
+
+/**
+ * The line's commands, each as the words the shell splits it into, quotes removed, heredoc bodies aside; and whether
+ * the shell expands anything in it: outside single quotes, or in the body of a heredoc whose delimiter is not quoted.
+ * `;`, `&`, `|` and a new line end a command.
+ */
+function lex(command: string): { commands: string[][]; expands: boolean } {
   let expands = false;
   const line = command.replace(HEREDOC, (...[, quote, tag, rest, body]: string[]) => {
     if (quote === "" && EXPANSION.test(body ?? "")) expands = true;
     return `<<${tag ?? ""}${rest ?? ""}`;
   });
-  const words: string[] = [];
+  const commands: string[][] = [];
+  let words: string[] = [];
   let [word, quote, open] = ["", "", false];
-  for (let at = 0; at < line.length; at += 1) {
-    const char = line.charAt(at);
-    if (quote === "" && /\s/.test(char)) {
+  for (let at = 0; at <= line.length; at += 1) {
+    const char = at < line.length ? line.charAt(at) : "\n";
+    if (quote === "" && /\s|[;&|]/.test(char)) {
       if (open) words.push(word);
       [word, open] = ["", false];
+      if (/[\n;&|]/.test(char) && words.length > 0) {
+        commands.push(words);
+        words = [];
+      }
     } else if (quote !== "'" && char === "\\") {
       [word, open, at] = [word + line.charAt(at + 1), true, at + 1];
     } else if (char === quote || (quote === "" && (char === "'" || char === '"'))) {
@@ -95,8 +115,7 @@ function lex(command: string): { words: string[]; expands: boolean } {
       [word, open] = [word + char, true];
     }
   }
-  if (open) words.push(word);
-  return { words, expands };
+  return { commands, expands };
 }
 
 /**
@@ -108,10 +127,11 @@ function targets(words: readonly string[]): string[] {
   const found = words.flatMap((word, at) => {
     const before = words[at - 1] ?? "";
     if (before === "-R" || before === "--repo") return [REPO.exec(word)?.[1]];
+    if (before.startsWith("-")) return [];
     if (word.startsWith("--repo=")) return [REPO.exec(word.slice(7))?.[1]];
     if (word.startsWith("GH_REPO=")) return [REPO.exec(word.slice(8))?.[1]];
-    if (api !== -1 && at > api && !before.startsWith("-")) return [API_REPO.exec(word)?.[1]];
-    return before.startsWith("-") ? [] : [ISSUE_URL.exec(word)?.[1]];
+    if (api !== -1 && at > api) return [API_REPO.exec(word)?.[1]];
+    return [ISSUE_URL.exec(word)?.[1]];
   });
   return [...new Set(found.filter((repo) => repo !== undefined))];
 }

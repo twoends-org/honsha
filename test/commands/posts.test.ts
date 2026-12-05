@@ -26,11 +26,11 @@ function fakeGh(publicRepos: string[]): { gh: GhRunner; calls: string[] } {
   return { gh, calls };
 }
 
-function setup(t: TestContext, publicRepos = ["acme/kit"]) {
+function setup(t: TestContext, publicRepos = ["acme/kit"], origin = "acme/kit") {
   const names = makeTempDir(t);
   writeFileSync(path.join(names, "names.txt"), "Pat Doe\n");
   const repo = makeRepo(t);
-  repo.git("remote", "add", "origin", "https://github.com/acme/kit.git");
+  repo.git("remote", "add", "origin", `https://github.com/${origin}.git`);
   const { gh, calls } = fakeGh(publicRepos);
   const check = (command: string) => checkPost(command, { cwd: repo.dir, root: repo.dir }, { gh, namesDir: names });
   return { dir: repo.dir, calls, check };
@@ -79,8 +79,7 @@ test("a post to a private repository is not scanned; a GraphQL mutation, which n
 
 test("the target is the repository the command names in its own words: a URL, GH_REPO, a flag, the endpoint", async (t) => {
   // The project's origin is private; the post goes to the public kit.
-  const s = setup(t, ["acme/kit"]);
-  s.calls.length = 0;
+  const s = setup(t, ["acme/kit"], "acme/app");
   for (const command of [
     "gh issue comment https://github.com/acme/kit/issues/5 --body 'Thanks, Pat Doe'",
     "GH_REPO=acme/kit gh issue comment 5 --body 'Thanks, Pat Doe'",
@@ -90,9 +89,22 @@ test("the target is the repository the command names in its own words: a URL, GH
     assert.match(reason(await s.check(command)) ?? "", /^acme\/kit is public, and 1 places/, command);
   }
   assert.ok(!s.calls.some((call) => call.includes("repo view acme/app")), "the origin is not asked");
+  assert.match(reason(await s.check("export GH_REPO=acme/kit; gh issue comment 5 --body 'Pat Doe'")) ?? "", /^This post may go/);
   // A repository named in the posted text is no target: its owner and name stay on the list.
   const quoted = "gh issue comment 5 -R acme/kit --body 'See repos/widgetco/shop and -R widgetco/shop, or https://github.com/widgetco/shop/issues/1'";
   assert.match(reason(await s.check(quoted)) ?? "", /^acme\/kit is public, and 1 places/);
+});
+
+test("a private repository's owner and name stay on the list, even when another command of the line goes to it", async (t) => {
+  const s = setup(t);
+  for (const command of [
+    "gh issue view https://github.com/widgetco/shop/issues/1 && gh issue comment 5 --body 'A widgetco shop'",
+    "gh api repos/widgetco/shop/issues/1; gh api repos/acme/kit/issues/5/comments -f body='A widgetco shop'",
+    "gh issue comment 5 -R widgetco/shop --body ok && gh issue comment 6 -R acme/kit --body 'A widgetco shop'",
+    "gh issue comment 5 -b GH_REPO=widgetco/shop -R acme/kit --body 'A widgetco shop'",
+  ]) {
+    assert.match(reason(await s.check(command)) ?? "", /^acme\/kit is public, and 1 places of it hold/, command);
+  }
 });
 
 test("commands that post nothing pass without a call to GitHub", async (t) => {
