@@ -43,7 +43,8 @@ The kit's rules need no step from you. At each session's start the plugin adds t
 user settings and tells you which it added, so a rule a merged PR adds or changes reaches the host with the plugin
 update, which you approved in that PR. They are deny rules, the desktop app's "Merge when ready" switch
 (`mcp__ccd_pr__set_auto_merge`) among them, a session's own `git push` (sessions push through `honsha pr`, which scans
-for personal names first), the commands that print the agent's token (`gh auth token`, gh's git helper,
+for personal names first), posting to issues and PRs by hand (sessions post through `honsha post`, which scans the
+same way), the commands that print the agent's token (`gh auth token`, gh's git helper,
 `git credential`), and reads of the host's credential stores: Claude Code's `.credentials.json`, git's credential
 store, `~/.ssh` and gh's `hosts.yml`. The reviewers get the current rules at each run. The rules are written for Bash;
 Claude Code's PowerShell tool is denied whole, so sessions have no other shell to get past them. One allow rule is
@@ -83,7 +84,7 @@ included. Write them one per line in `names.txt` in the host folder. The owner a
 can reach join the list on their own; a line `!word` drops one of them that is a common word. The agent's own login
 never joins it: every commit the agent makes carries it, so it would fail every change. Before it pushes to a
 public repository, `honsha pr` refuses without this file, and refuses a change, a branch name or a PR text that holds
-a name.
+a name; so does `honsha post` for an issue or a comment.
 
 ## Use
 

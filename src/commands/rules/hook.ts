@@ -36,13 +36,13 @@ export interface HookInput {
 }
 
 /** A hook's decision on its input: its JSON output, or undefined for none. */
-type Decide = (input: HookInput) => object | undefined | Promise<object | undefined>;
+type Decide = (input: HookInput) => object | undefined;
 
 /** Runs a hook: prints `decide`'s result as the hook's JSON output. An internal error exits with `failure`. */
 export async function runHook(name: string, decide: Decide, failure: number = EXIT.ok): Promise<number> {
   try {
     // Run by hand in a terminal there is no hook input: waiting for one would hang.
-    const output = await decide(parseInput(process.stdin.isTTY ? "" : await capped(process.stdin)));
+    const output = decide(parseInput(process.stdin.isTTY ? "" : await capped(process.stdin)));
     if (output) process.stdout.write(`${JSON.stringify(output)}\n`);
   } catch (error) {
     warn(`${name}: ${failure === EXIT.ok ? "skipped" : REFUSED}`, error);

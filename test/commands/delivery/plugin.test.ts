@@ -15,7 +15,7 @@ import { makeTempDir } from "../../helpers/repo.ts";
 // and a failure of either PreToolUse hook blocks the call.
 const CONTEXT = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "context"], timeout: 30 };
 const REPO = { ...CONTEXT, args: [...CONTEXT.args, "--repo"] };
-const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 30, onFailure: "block" };
+const RULES = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "rules"], timeout: 15, onFailure: "block" };
 const MONITOR = { type: "command", command: "node", args: ["${CLAUDE_PLUGIN_ROOT}/src/cli.ts", "monitor"], timeout: 15, onFailure: "block" };
 
 test("SessionStart runs `honsha context` and `honsha context --repo`; PreToolUse runs `honsha rules` on edits and shells, `honsha monitor` on allowed tools", () => {

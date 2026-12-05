@@ -50,7 +50,9 @@ none needed it), `## Risks` and `## Follow-ups` (`None.`, or one `- [ ] <follow-
 text that closes the body), in a file outside the worktree, and run `honsha pr --body-file <file>`; or pass it on
 standard input with `honsha pr --body-file -`. `pr` adds the review's open points: never repeat one among your own
 follow-ups. Pushing is `pr`'s step alone: it scans the change for personal names first, and the kit's rules deny a hand
-`git push`.
+`git push`. Likewise open an issue with `honsha post <owner/repo> --title <title> --body-file <file>`, and comment on
+an issue or a PR with `honsha post <owner/repo>#<n> --body-file <file>`: the rules deny `gh issue create` and
+`comment`, `gh pr comment` and the API's posts.
 
 ## 6. CI
 

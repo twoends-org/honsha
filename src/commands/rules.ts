@@ -3,8 +3,7 @@
 // The first time a session edits a file of an area or stack, the edit is denied once and the reason carries
 // those rules. The first shell command (Bash or PowerShell) of a session working in a project gets the host
 // file of this platform the same way. The retry passes. Each standards file reaches a session (and each
-// subagent) once, until `context` re-arms the session after a compaction or a /clear. Then, in a project, a Bash
-// command that posts to an issue or a PR of a public repository is scanned for personal names (rules/posts.ts).
+// subagent) once, until `context` re-arms the session after a compaction or a /clear.
 //
 // What passes without a word: a file, or a session's folder, in no project; a project's own area without a standards
 // file yet; a platform the kit's map names no host for; a call whose rules the session already received, which reads
@@ -15,18 +14,15 @@ import { existsSync } from "node:fs";
 import path from "node:path";
 import { classify, loadAreaMap } from "../lib/areas.ts";
 import { errorMessage, EXIT } from "../lib/errors.ts";
-import { runGh } from "../lib/gh.ts";
-import { hostDir } from "../lib/paths.ts";
 import { loadProjectConfig, PROJECT_FILE, type ProjectConfig } from "../lib/project.ts";
 import { readStandard, standardPath, type StandardKind } from "../lib/standards.ts";
 import { deny, runHook, type HookInput } from "./rules/hook.ts";
 import { locate, projectRoot } from "./rules/locate.ts";
 import { claim, markersRoot, sessionDir } from "./rules/markers.ts";
-import { checkPost } from "./rules/posts.ts";
 
 export const summary =
   "PreToolUse hook: stops a session's first edit in an area or stack, and its first shell command, " +
-  "once with their rules; scans a post to a public repository for personal names.";
+  "once with their rules.";
 
 const SHELLS = new Set(["Bash", "PowerShell"]);
 
@@ -40,18 +36,7 @@ export function run(): Promise<number> {
   return runHook("rules", decide, EXIT.internal);
 }
 
-async function decide(input: HookInput): Promise<object | undefined> {
-  const delivered = deliver(input);
-  if (delivered !== undefined || input.toolName !== "Bash") return delivered;
-  const command = input.toolInput?.["command"];
-  const root = projectRoot(input.cwd);
-  return typeof command === "string" && root !== undefined
-    ? await checkPost(command, { cwd: input.cwd, root }, { gh: runGh, namesDir: hostDir() })
-    : undefined;
-}
-
-/** The rules a call gets once, as a refusal that carries them; undefined when it gets none. */
-function deliver(input: HookInput): object | undefined {
+function decide(input: HookInput): object | undefined {
   const call = SHELLS.has(input.toolName ?? "") ? shellCall(input.cwd) : editCall(input);
   if (call === undefined || call.rules.length === 0) return undefined;
   const { sessionId, agentId } = input;
