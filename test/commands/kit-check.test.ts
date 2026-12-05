@@ -42,7 +42,7 @@ function makeKit(t: Parameters<typeof makeRepo>[0], more: Record<string, string>
 }
 
 /** The kit's checks; Prettier, run by pnpm dlx, finds nothing unless the test runs the real one. */
-async function check(kit: TestRepo, dlx: typeof pnpmDlx = async () => ({ code: 0, stdout: "", stderr: "", timedOut: false })) {
+async function check(kit: TestRepo, dlx: typeof pnpmDlx = () => Promise.resolve({ code: 0, stdout: "", stderr: "", timedOut: false })) {
   let text = "";
   const code = await kitCheck(kit.dir, (more) => (text += more), dlx);
   return { code, text };

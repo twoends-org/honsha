@@ -109,7 +109,7 @@ test("the registry's error is quoted: one line, without control or invisible cha
   const result = await checkDependencies(testContext(t, repo.dir, base, { io }));
   assert.equal(result.status, "failed");
   const thrown: unknown = await new Response(body).json().catch((error: unknown) => error);
-  assert.match(String(thrown), /\u001b\[31m/);
+  assert.ok(String(thrown).includes("\u001b[31m"));
   assert.equal(result.details.at(-1), `cannot check the release ages: ${quoted(thrown)}`);
   assert.doesNotMatch(result.details.at(-1) ?? "", /[\p{Cc}\p{Default_Ignorable_Code_Point}]/u);
 });

@@ -82,6 +82,7 @@ function projectOf({ root, file }: { root: string; file: string }): ProjectConfi
     if (file === PROJECT_FILE) return undefined;
     throw new Error(
       `repair ${PROJECT_FILE} first (its own edit passes): ${errorMessage(error).replace(/\n\s*/g, " ")}`,
+      { cause: error },
     );
   }
 }

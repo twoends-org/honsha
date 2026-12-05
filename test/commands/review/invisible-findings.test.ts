@@ -58,7 +58,8 @@ test("a finding's escapes, control and invisible characters reach neither the se
   const shown = `notes.md:1 Say who. ${removed(14)} Recommendation: Name them. - [ ] Nothing else. ${removed(1)}`;
   for (const [where, text] of [["session", output.join("")], ["stamp", JSON.stringify(readStamp(repo.dir, "review"))], ["PR body", body]] as const) {
     assert.ok(text.includes(shown), `${where}: ${text}`);
-    assert.doesNotMatch(text, /\p{Default_Ignorable_Code_Point}|\u001b|\\u001b|\[[01]m/u, where);
+    assert.doesNotMatch(text, /\p{Default_Ignorable_Code_Point}|\\u001b|\[[01]m/u, where);
+    assert.ok(!text.includes("\u001b"), where);
     assert.doesNotMatch(text, /^- \[ \] Nothing else/m, where);
   }
 });

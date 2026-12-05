@@ -89,7 +89,7 @@ test("a session's own push is denied, forced or not, in either shell, while the 
 
 test("every denied command is denied in PowerShell too: a merge, the token, the Telegram bot's file", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
-  for (const rule of rules.filter((rule) => rule.startsWith("Bash("))) assert.ok(rules.includes(`PowerShell(${rule.slice(5)}`), rule);
+  for (const rule of rules.filter((each) => each.startsWith("Bash("))) assert.ok(rules.includes(`PowerShell(${rule.slice(5)}`), rule);
   const refused = ["gh pr merge 5 --squash", "gh api repos/o/r/pulls/5/merge -X PUT", "gh auth token", "Get-Content $HOME/.claude/channels/telegram/.env", "type C:\\Users\\u\\.claude\\channels\\telegram\\.env"];
   for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "PowerShell", command)), command);
   assert.ok(!rules.some((rule) => matches(rule, "PowerShell", "gh pr view 5")));
@@ -97,7 +97,7 @@ test("every denied command is denied in PowerShell too: a merge, the token, the 
 
 test("a token file outside the home folder gets an absolute rule", () => {
   const outside = path.resolve("/srv/claude");
-  const rule = denyRules(outside, path.resolve("/home/u")).find((rule) => rule.startsWith("Read(")) ?? "";
+  const rule = denyRules(outside, path.resolve("/home/u")).find((each) => each.startsWith("Read(")) ?? "";
   assert.match(rule, /^Read\(\/\/([a-z]\/)?srv\/claude\/channels\/telegram\/\.env\)$/);
 });
 

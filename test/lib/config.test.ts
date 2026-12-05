@@ -62,7 +62,8 @@ test("project settings: every problem is reported at once", () => {
 test("area map: sensitive must be stated, and each host names a platform and a file", () => {
   assert.throws(() => parseAreaMap({ areas: { secrets: { paths: ["*.pem"] } }, stacks: {}, hosts: {} }, "areas.json"), /sensitive/);
   assert.throws(() => parseAreaMap({ areas: {}, stacks: {} }, "areas.json"), /"hosts" objects/);
-  for (const hosts of [{ win32: "../core" }, { win32: 1 }, JSON.parse('{ "__proto__": "windows" }')]) {
+  const ownProto: unknown = JSON.parse('{ "__proto__": "windows" }');
+  for (const hosts of [{ win32: "../core" }, { win32: 1 }, ownProto]) {
     assert.throws(() => parseAreaMap({ areas: {}, stacks: {}, hosts }, "areas.json"), /invalid host/);
   }
 });

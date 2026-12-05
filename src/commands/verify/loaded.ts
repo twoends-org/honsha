@@ -13,8 +13,9 @@ import { passed, type Context, type StepResult } from "./step.ts";
 export function checkLoaded(ctx: Context, loaded: string | undefined): StepResult {
   const changed = loaded === undefined ? [] : changedStandards(loaded, ctx.kitRoot);
   const since = readWorkItem(ctx.root)?.startedAt;
-  const log = ["log", "-1", "--format=%H", `--since=${since}`, ctx.base, "--", "docs/decisions.md"];
-  if (since !== undefined && runOk("git", log, { cwd: ctx.root }).trim() !== "") changed.push("docs/decisions.md");
+  const log = (from: string) => ["log", "-1", "--format=%H", `--since=${from}`, ctx.base, "--", "docs/decisions.md"];
+  if (since !== undefined && runOk("git", log(since), { cwd: ctx.root }).trim() !== "")
+    changed.push("docs/decisions.md");
   if (changed.length === 0) return passed("context", "nothing the session loaded has changed since");
   return passed("context", "changed since the session loaded it: read it again", changed);
 }
