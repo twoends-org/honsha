@@ -5,7 +5,7 @@ import { test, type TestContext } from "node:test";
 import { fullSizeItem, intentOf, run, start } from "../../src/commands/start.ts";
 import { itemBranch } from "../../src/commands/start/place.ts";
 import { BUDGET } from "../../src/lib/budgets.ts";
-import { buildContext } from "../../src/lib/context.ts";
+import { repoContext } from "../../src/lib/context.ts";
 import { CliError, EXIT } from "../../src/lib/errors.ts";
 import { runOk } from "../../src/lib/exec.ts";
 import { currentBranch } from "../../src/lib/git.ts";
@@ -167,7 +167,7 @@ test("control and invisible characters in the issue reach neither the item nor t
   assert.ok(item);
   assert.equal(item.title, "Add a thing");
   assert.equal(item.intent, "Users can do the thing.");
-  assert.doesNotMatch(buildContext({ core: "CORE", decisions: undefined, item }), /\p{Default_Ignorable_Code_Point}/u);
+  assert.doesNotMatch(repoContext({ decisions: undefined, item }), /\p{Default_Ignorable_Code_Point}/u);
   assert.match(github.output(), /Approval: written by owner-a\.\nThe issue held 14 control or invisible characters \(escapes, zero-width, bidi or the like\), removed from the item: [^\n]*\nWorking here/);
 });
 
@@ -177,7 +177,7 @@ test("the full-size item takes, in the context, at least the room of any item st
   assert.equal(full.title.length, 256);
   assert.equal(full.intent.length, BUDGET.intentChars);
   assert.equal(full.branch.length, itemBranch(full.number, "a".repeat(300)).length, "the longest branch start names");
-  const size = (item: WorkItem): number => buildContext({ core: "CORE", decisions: undefined, item }).length;
+  const size = (item: WorkItem): number => repoContext({ decisions: undefined, item }).length;
   for (const approval of ["wrote", "thumbs-up", "asked"] as const) assert.ok(size({ ...full, approval }) <= size(full), approval);
   assert.equal(size({ ...full, intent: intentOf({ title: "Title", body: "```".padEnd(5_000, "i") }) }), size(full), "a longer intent");
   const withCode = intentOf({ title: "Title", body: `Run:\n\`\`\`\nhonsha verify\n\`\`\`\n${"x".repeat(5_000)}` });
@@ -192,7 +192,7 @@ test("the full-size item takes, in the context, at least the room of any item st
 test("the context shows a cut title or branch with an ellipsis, a long backtick run as three, and the fence then holds", () => {
   const item: WorkItem = { ...fullSizeItem("org/kit"), title: `${"t".repeat(254)}😀 more`, branch: "b".repeat(60) };
   const intent = "Run ````` then `````` close";
-  const text = buildContext({ core: "CORE", decisions: undefined, item: { ...item, intent } });
+  const text = repoContext({ decisions: undefined, item: { ...item, intent } });
   assert.ok(text.includes(` "${"t".repeat(254)}…" (`), "no lone surrogate before the ellipsis");
   assert.ok(text.includes(`on branch ${"b".repeat(51)}….`));
   assert.ok(text.includes("\n````\nRun ``` then ``` close\n````"), text);

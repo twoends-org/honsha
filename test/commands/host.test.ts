@@ -92,6 +92,31 @@ test("git's credential commands and gh's git helper, which print the agent's tok
   for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
 });
 
+test("approving a PR and signing gh in or switching its account are denied, while other reviews and gh's status are not", () => {
+  const rules = denyRules("/home/u/.claude", "/home/u");
+  const refused = [
+    "gh pr review --approve",
+    "gh pr review 5 --approve -b ok",
+    "gh pr review 5 --approve=true",
+    "gh pr review -a",
+    "gh pr review 5 -a",
+    "gh pr review 5 -ab ok",
+    "gh pr review 5 -ca",
+    "gh pr review -ra",
+    "gh pr review 5 -cra",
+    "gh pr review 5 -R o/r -rca",
+    "gh api repos/o/r/pulls/5/reviews -f event=APPROVE",
+    "gh api graphql -f query='mutation { submitPullRequestReview(input: {event: APPROVE}) { clientMutationId } }'",
+    "gh api repos/o/r/actions/runs/9/approve",
+    "gh auth login",
+    "gh auth login --with-token",
+    "gh auth switch -u someone",
+  ];
+  const allowed = ["gh pr review 5 --comment -b looks-right", "gh pr review 5 -r -b needs-tests", "gh pr view 5", "gh auth status", "gh pr review 5 -c -b re-approach"];
+  for (const command of refused) assert.ok(rules.some((rule) => matches(rule, "Bash", command)), command);
+  for (const command of allowed) assert.ok(!rules.some((rule) => matches(rule, "Bash", command)), command);
+});
+
 test("the PowerShell tool is denied whole, by its bare name: a merge, the token, the Telegram bot's file built at run time", () => {
   const rules = denyRules("/home/u/.claude", "/home/u");
   assert.deepEqual(rules.filter((rule) => rule.startsWith("PowerShell")), ["PowerShell"]);

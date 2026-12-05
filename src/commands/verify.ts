@@ -2,14 +2,14 @@
 //
 // In order: the kit is not behind its main (host only; a stale kit makes every other answer wrong, so it stops
 // here); the settings the kit's rule sets require; the dependency diff; the secret scan of the change's commits;
-// the decision log, a regular file within the context budget; what the session loaded that changed since (host
-// only); then, only when the dependency check passed, the
-// install (CI only), lint on the changed files and the project's own verify commands. A pass with a clean working
-// tree is stamped.
+// each added to-do marker names an existing issue; core and the decision log, each within its string of the context;
+// what the session loaded that changed since (host only); then, only when the dependency check passed, the install
+// (CI only), lint on the changed files and the project's own verify commands. A pass with a clean working tree is
+// stamped.
 import { existsSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "../lib/budgets.ts";
-import { buildContext, readDecisions } from "../lib/context.ts";
+import { kitContext, readDecisions, repoContext } from "../lib/context.ts";
 import { parseCommandArgs } from "../lib/command.ts";
 import { CliError, EXIT } from "../lib/errors.ts";
 import { run as runProgram, runShell, type RunResult } from "../lib/exec.ts";
@@ -28,6 +28,7 @@ import { checkLoaded } from "./verify/loaded.ts";
 import { runLint } from "./verify/lint.ts";
 import { checkConfigs, loadRuleset } from "./verify/ruleset.ts";
 import { scanSecrets } from "./verify/secrets.ts";
+import { checkTodos } from "./verify/todos.ts";
 import { failed, lastLines, passed, skipped, type Context, type Io, type StepResult } from "./verify/step.ts";
 
 export const summary = "Runs the project's checks, the same on the host and in CI (--ci); stamps a clean pass.";
@@ -88,6 +89,7 @@ export async function verify(options: VerifyOptions, io: Io): Promise<number> {
     await step("configs", () => checkConfigs(ctx.root, rulesets));
     const depsPassed = await step("deps", () => checkDependencies(ctx));
     await step("secrets", () => scanSecrets(ctx));
+    await step("todos", () => checkTodos(ctx));
     await step("decisions", () => checkContextBudget(ctx));
     if (!ctx.ci) await step("context", () => checkLoaded(ctx, options.loaded));
     if (!depsPassed) {
@@ -143,26 +145,36 @@ async function installDependencies(ctx: Context): Promise<StepResult> {
 }
 
 /**
- * Core, the decision log and the open work item reach every session together, within Claude Code's limit for a
- * hook's context (design §8). Measured on the text `context` itself builds, with the largest item `start` writes
- * whatever the current item is: the change that grows the log or core is the one that fails, and it makes room.
+ * Claude Code caps each SessionStart string on its own (design §8): the kit's holds core, the repository's its
+ * decision log and the open work item. Each is measured on the text `context` itself builds, the repository's with the
+ * largest item `start` writes whatever the current item is: the change that grows core or the log is the one that
+ * fails, and it makes room.
  */
 function checkContextBudget(ctx: Context): StepResult {
   const decisions = readDecisions(ctx.root);
-  if (decisions === undefined) return passed("decisions", "no docs/decisions.md");
-  if ("refused" in decisions) return failed("decisions", decisions.refused, [LINKED_DECISIONS]);
+  if (decisions !== undefined && "refused" in decisions)
+    return failed("decisions", decisions.refused, [LINKED_DECISIONS]);
   const core = parseStandard(readFileSync(path.join(ctx.kitRoot, "standards", "core.md"), "utf8")).body;
-  const size = buildContext(
-    { core, decisions, item: fullSizeItem(originRepo(ctx.root)) },
-    Number.POSITIVE_INFINITY,
-  ).length;
+  const kit = kitContext(core, Number.POSITIVE_INFINITY).length;
+  // Without a log the repository's string is the item alone, which always fits.
+  const repo =
+    decisions === undefined
+      ? undefined
+      : repoContext({ decisions, item: fullSizeItem(originRepo(ctx.root)) }, Number.POSITIVE_INFINITY).length;
   const measured =
-    `the session context is ${size} of ${BUDGET.contextChars} chars ` +
-    `with a full-size work item: ${BUDGET.contextChars - size} left`;
-  if (size <= BUDGET.contextChars) return passed("decisions", measured);
+    `of ${BUDGET.contextChars} chars each, the session context's strings take ${kit} (core) and ` +
+    (repo === undefined ? "the item alone (no docs/decisions.md)" : `${repo} (the decision log, a full-size item)`);
+  const over = [
+    kit > BUDGET.contextChars ? `core is ${kit - BUDGET.contextChars} chars over` : undefined,
+    repo !== undefined && repo > BUDGET.contextChars
+      ? `docs/decisions.md is ${repo - BUDGET.contextChars} chars over`
+      : undefined,
+  ].filter((line) => line !== undefined);
+  if (over.length === 0) return passed("decisions", measured);
   return failed("decisions", measured, [
-    "docs/decisions.md no longer fits the session context: merge lines, " +
-      "or retire those a standard states or a check enforces",
+    ...over,
+    "the change that grows core or the decision log makes room: it merges lines, or retires those a standard " +
+      "states or a check enforces",
   ]);
 }
 

@@ -29,6 +29,12 @@ const COMMANDS = [
   "gh pr merge *",
   "gh api *merge*",
   "gh api *Merge*",
+  // Approving is the person's too (gh 2.106): `--approve`, or `-a` alone or in a group of the review's other switches
+  // (`-c`, `-r`); the API's review event and workflow-run approvals.
+  "gh pr review *--approve*",
+  ...["-a", "-ca", "-ra", "-cra", "-rca"].flatMap((flag) => [`gh pr review ${flag}*`, `gh pr review * ${flag}*`]),
+  "gh api *APPROVE*",
+  "gh api *approve*",
   // Pushing, a force-push included: it is `honsha pr`'s step, which scans the change for personal names first and
   // never forces. The rules match the command a session writes, not the push that `pr` has Node run without a
   // shell (docs: permissions, "What a Bash rule doesn't match"): `git push` and, from another folder, `git -C <dir>
@@ -53,6 +59,9 @@ const COMMANDS = [
   "gh auth git-credential*",
   "git credential*",
   "git -C * credential*",
+  // Signing in as another account, the person's included, or switching to one gh already holds.
+  "gh auth login*",
+  "gh auth switch*",
 ];
 
 /** The deny rules, for a Claude Code user folder (where the Telegram channel keeps its bot token). */
@@ -100,7 +109,8 @@ export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
 /**
  * The kit's rules missing from the settings file, and how to add them; undefined when it has them all. It takes none
- * out: none has been dropped or narrowed yet, and the PR that first does so has it remove the old one (decisions).
+ * out: none has been dropped or narrowed yet, and the PR that first does so has it remove the old one; adding a rule
+ * needs no removal.
  */
 export function rulesChange(settingsFile: string): { added: string[]; apply(): void } | undefined {
   const settings = readSettings(settingsFile);

@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, utimesSync, w
 import path from "node:path";
 import { test } from "node:test";
 import { BUDGET } from "../../src/lib/budgets.ts";
-import { buildContext, contextMarker, readDecisions, type ContextParts } from "../../src/lib/context.ts";
+import { contextMarker, kitContext, readDecisions, repoContext, type RepoParts } from "../../src/lib/context.ts";
 import { denyRules, readSettings, rulesChange } from "../../src/commands/host/permissions.ts";
 import { claim, markersRoot, pruneSessions, sessionDir } from "../../src/commands/rules/markers.ts";
 import { EXIT } from "../../src/lib/errors.ts";
@@ -25,9 +25,12 @@ const ITEM: WorkItem = {
   startedAt: "2026-12-02T10:00:00Z",
 };
 
-function parts(more: Partial<ContextParts> = {}): ContextParts {
-  return { core: "CORE-BODY", decisions: undefined, item: undefined, ...more };
+function parts(more: Partial<RepoParts> = {}): RepoParts {
+  return { decisions: undefined, item: undefined, ...more };
 }
+
+/** The repository's string, as `context --repo` builds it. */
+const buildContext = (repo: RepoParts, budget?: number): string => repoContext(repo, budget);
 
 test("the marker is derived from core", () => {
   assert.match(contextMarker("a"), /^honsha-context-[0-9a-f]{12}$/);
@@ -35,13 +38,14 @@ test("the marker is derived from core", () => {
   assert.notEqual(contextMarker("a"), contextMarker("b"));
 });
 
-test("the context holds the marker, core, the decisions and the item when they fit", () => {
+test("the kit's string holds the marker and core; the repository's the decisions and the item when they fit", () => {
+  assert.equal(kitContext("CORE-BODY"), `Honsha context, marker ${contextMarker("CORE-BODY")}. Every session in this repository follows it.\n\nCORE-BODY`);
   const text = buildContext(parts({ decisions: { text: "- 2026-12-02: DECISION-ONE." }, item: ITEM }));
-  assert.doesNotMatch(text, /left out|left unread/);
-  for (const expected of [contextMarker("CORE-BODY"), "CORE-BODY", "DECISION-ONE", "org/kit#12", ITEM.url, "item-12", "ITEM-INTENT"]) {
+  assert.doesNotMatch(text, /left out|left unread|CORE-BODY|honsha-context-/);
+  for (const expected of ["DECISION-ONE", "org/kit#12", ITEM.url, "item-12", "ITEM-INTENT"]) {
     assert.ok(text.includes(expected), expected);
   }
-  assert.ok(text.indexOf("CORE-BODY") < text.indexOf("DECISION-ONE"));
+  assert.ok(text.indexOf("DECISION-ONE") < text.indexOf("ITEM-INTENT"));
 });
 
 test("the intent is the person's own words only when they wrote the issue; otherwise it is labelled as data", () => {
@@ -71,10 +75,9 @@ test("the context holds an intent's first 1,500 chars, ending with the issue's l
   assert.ok(buildContext(parts({ item: { ...ITEM, intent: "x".repeat(BUDGET.intentChars) } })).endsWith(`:\n${"x".repeat(BUDGET.intentChars)}`), "one that fits");
 });
 
-test("without a decision log or an item, those sections are absent", () => {
-  const text = buildContext(parts());
-  assert.doesNotMatch(text, /left out|left unread/);
-  assert.doesNotMatch(text, /decisions\.md|work item/);
+test("without a decision log or an item, the repository's string is empty", () => {
+  assert.equal(buildContext(parts()), "");
+  assert.doesNotMatch(buildContext(parts({ item: ITEM })), /decisions\.md/);
 });
 
 test("a decision log that does not fit is left out with one line, and the item stays", () => {
@@ -124,11 +127,13 @@ test("a decision log that is itself a link is left unread", (t) => {
   assert.deepEqual(readDecisions(linkedFile), { refused: "docs/decisions.md is a link, or not a file" });
 });
 
-test("the context never exceeds the budget, even when core and the item alone do", () => {
-  const text = buildContext(parts({ core: "c".repeat(2000), decisions: { text: "- one" }, item: ITEM }), 1000);
+test("each string stays within the budget, even when core, or the item alone, does not", () => {
+  const text = buildContext(parts({ decisions: { text: "- one" }, item: { ...ITEM, intent: "x".repeat(BUDGET.intentChars) } }), 1000);
   assert.equal(text.length, 1000);
   assert.match(text, /\[cut: this context reached its size limit\]$/);
-  assert.equal(buildContext(parts({ core: "c".repeat(2000) }), 1000).length, 1000);
+  const core = kitContext("c".repeat(2000), 1000);
+  assert.equal(core.length, 1000);
+  assert.match(core, /\[cut: this context reached its size limit\]$/);
 });
 
 test("pruning removes only the folders of sessions idle for more than 7 days", (t) => {
@@ -145,38 +150,53 @@ test("pruning removes only the folders of sessions idle for more than 7 days", (
   pruneSessions(path.join(root, "missing"), now);
 });
 
-test("cli: in a project, context prints core, the decisions and the open item as SessionStart context", (t) => {
-  const kit = makeKit(t);
-  const repo = makeRepo(t, { "honsha.json": PROJECT, "docs/decisions.md": "# Decisions\n\n- 2026-12-02: DECISION-ONE.\n" });
-  writeWorkItem(repo.dir, ITEM);
-  const result = kit.hook("context", { session_id: "s1", cwd: repo.dir, hook_event_name: "SessionStart", source: "startup" }, repo.dir);
-  assert.equal(result.code, EXIT.ok);
-  assert.equal(result.stderr, "");
+/** The SessionStart string a run of the hook printed. */
+function contextOf(result: { code: number; stdout: string; stderr: string }): string {
+  assert.deepEqual([result.code, result.stderr], [EXIT.ok, ""]);
   const output: unknown = JSON.parse(result.stdout);
   const hook = isRecord(output) ? output["hookSpecificOutput"] : undefined;
   assert.ok(isRecord(hook));
   assert.equal(hook["hookEventName"], "SessionStart");
   const text = hook["additionalContext"];
   assert.ok(typeof text === "string");
+  return text;
+}
+
+test("cli: in a project, context prints core, and context --repo the decisions and the open item, as two strings", (t) => {
+  const kit = makeKit(t);
+  const repo = makeRepo(t, { "honsha.json": PROJECT, "docs/decisions.md": "# Decisions\n\n- 2026-12-02: DECISION-ONE.\n" });
+  writeWorkItem(repo.dir, ITEM);
+  const input = { session_id: "s1", cwd: repo.dir, hook_event_name: "SessionStart", source: "startup" };
+  const kitText = contextOf(kit.hook("context", input, repo.dir));
   const core = parseStandard(STANDARDS["core.md"] ?? "").body;
-  for (const expected of [contextMarker(core), "CORE-BODY", "DECISION-ONE", "ITEM-INTENT"]) {
-    assert.ok(text.includes(expected), expected);
-  }
-  assert.doesNotMatch(text, /example\.org\/core/, "the sources are not part of the body");
+  for (const expected of [contextMarker(core), "CORE-BODY"]) assert.ok(kitText.includes(expected), expected);
+  assert.doesNotMatch(kitText, /DECISION-ONE|ITEM-INTENT/);
+  assert.doesNotMatch(kitText, /example\.org\/core/, "the sources are not part of the body");
+  const repoText = contextOf(kit.hook("context", input, repo.dir, ["--repo"]));
+  for (const expected of ["DECISION-ONE", "ITEM-INTENT"]) assert.ok(repoText.includes(expected), expected);
+  assert.doesNotMatch(repoText, /CORE-BODY|honsha-context-/);
 });
 
-test("cli: a decision log behind a link stays out of the context, and core and the item still arrive", (t) => {
+test("cli: context --repo prints nothing outside a project, or without a decision log and an item", (t) => {
+  const kit = makeKit(t);
+  for (const cwd of [makeTempDir(t), makeRepo(t, { "honsha.json": PROJECT }).dir]) {
+    const result = kit.hook("context", { session_id: "s1", cwd, source: "startup" }, cwd, ["--repo"]);
+    assert.deepEqual([result.code, result.stdout, result.stderr], [EXIT.ok, "", ""], cwd);
+  }
+});
+
+test("cli: a decision log behind a link stays out of the context, and the item still arrives", (t) => {
   const kit = makeKit(t);
   const outside = makeTempDir(t);
   writeFileSync(path.join(outside, "decisions.md"), "HOST-FILE: a token\n");
   const repo = makeRepo(t, { "honsha.json": PROJECT });
   symlinkSync(outside, path.join(repo.dir, "docs"), "junction");
   writeWorkItem(repo.dir, ITEM);
-  const result = kit.hook("context", { session_id: "s1", cwd: repo.dir, hook_event_name: "SessionStart", source: "startup" }, repo.dir);
-  assert.equal(result.code, EXIT.ok);
-  assert.doesNotMatch(result.stdout, /HOST-FILE/);
-  assert.match(result.stdout, /The decision log is left unread, because docs is a link/);
-  for (const expected of ["CORE-BODY", "ITEM-INTENT"]) assert.ok(result.stdout.includes(expected), expected);
+  const input = { session_id: "s1", cwd: repo.dir, hook_event_name: "SessionStart", source: "startup" };
+  const text = contextOf(kit.hook("context", input, repo.dir, ["--repo"]));
+  assert.doesNotMatch(text, /HOST-FILE/);
+  assert.match(text, /The decision log is left unread, because docs is a link/);
+  assert.ok(text.includes("ITEM-INTENT"));
 });
 
 test("cli: outside a project, context prints nothing once the kit's rules are in the settings", (t) => {

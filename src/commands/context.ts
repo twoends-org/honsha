@@ -1,10 +1,10 @@
-// `honsha context`: the SessionStart hook, for every source (design §7 step 2, §8).
+// `honsha context [--repo]`: the SessionStart hook, for every source (design §7 step 2, §8). hooks.json runs it twice,
+// since Claude Code caps each hook's string on its own: without --repo it gives core, with --repo the repository's
+// decision log and the open work item, each within BUDGET.contextChars. Outside a project (no repository, or no
+// honsha.json at its root) neither prints a context: the plugin runs in every session on the host, and a repository
+// Honsha does not manage keeps its own rules.
 //
-// In a project it gives the session core, the repository's decision log and the open work item, within
-// BUDGET.contextChars. Outside a project (no repository, or no honsha.json at its root) it prints nothing:
-// the plugin runs in every session on the host, and a repository Honsha does not manage keeps its own rules.
-//
-// In every session it first writes the kit's rules missing from Claude Code's user settings (host/permissions.ts),
+// Without --repo, in every session, it first writes the kit's rules missing from Claude Code's user settings (host/permissions.ts),
 // and tells the person what it wrote, or why it could not. At a session's start it also prunes the kit's download
 // cache, telling the person only when it could not.
 //
@@ -14,7 +14,8 @@
 import { rmSync } from "node:fs";
 import path from "node:path";
 import { pruneCache } from "../lib/cache.ts";
-import { buildContext, readDecisions } from "../lib/context.ts";
+import { parseCommandArgs } from "../lib/command.ts";
+import { kitContext, readDecisions, repoContext } from "../lib/context.ts";
 import { cacheDir, claudeDir, hostDir } from "../lib/paths.ts";
 import { quoted } from "../lib/quoted.ts";
 import { readStandard } from "../lib/standards.ts";
@@ -24,9 +25,17 @@ import { runHook, warn, type HookInput } from "./rules/hook.ts";
 import { projectRoot } from "./rules/locate.ts";
 import { clearSession, markersRoot, pruneSessions } from "./rules/markers.ts";
 
-export const summary = "SessionStart hook: gives the session core, the repository's decisions and the open work item.";
+export const summary =
+  "SessionStart hook: gives the session core; with --repo, the repository's decisions and the open work item.";
 
-export function run(): Promise<number> {
+export function run(args: string[]): Promise<number> {
+  const { values } = parseCommandArgs({ args, options: { repo: { type: "boolean" } } }, "usage: honsha context [--repo]");
+  if (values.repo === true)
+    return runHook("context", (input) => {
+      const root = projectRoot(input.cwd);
+      const text = root === undefined ? "" : repoContext({ decisions: readDecisions(root), item: openItem(input.cwd) });
+      return text === "" ? undefined : { hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
+    });
   return runHook("context", (input) => {
     rearm(input);
     const notes = [writeRules(), input.source === "startup" ? pruneCaches() : undefined].filter(
@@ -36,11 +45,7 @@ export function run(): Promise<number> {
     const systemMessage = notes.length === 0 ? undefined : notes.join("\n");
     const root = projectRoot(input.cwd);
     if (root === undefined) return systemMessage === undefined ? undefined : { systemMessage };
-    const text = buildContext({
-      core: readStandard("core").body,
-      decisions: readDecisions(root),
-      item: openItem(input.cwd),
-    });
+    const text = kitContext(readStandard("core").body);
     return { systemMessage, hookSpecificOutput: { hookEventName: "SessionStart", additionalContext: text } };
   });
 }

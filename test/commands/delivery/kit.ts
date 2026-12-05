@@ -42,8 +42,8 @@ export interface Kit {
   root: string;
   /** The Claude Code user folder the hooks see (CLAUDE_CONFIG_DIR), where `context` writes the kit's rules. */
   claudeDir: string;
-  /** Runs `honsha <command>` from the copy, with the hook input as JSON on standard input. */
-  hook(command: "context" | "rules" | "monitor", input: unknown, cwd: string): RunResult;
+  /** Runs `honsha <command> [args]` from the copy, with the hook input as JSON on standard input. */
+  hook(command: "context" | "rules" | "monitor", input: unknown, cwd: string, args?: string[]): RunResult;
 }
 
 export function makeKit(t: TestContext, standards: Record<string, string> = STANDARDS): Kit {
@@ -64,7 +64,8 @@ export function makeKit(t: TestContext, standards: Record<string, string> = STAN
   return {
     root,
     claudeDir,
-    hook: (command, input, cwd) => runSync(process.execPath, [cli, command], { cwd, env, input: JSON.stringify(input) }),
+    hook: (command, input, cwd, args = []) =>
+      runSync(process.execPath, [cli, command, ...args], { cwd, env, input: JSON.stringify(input) }),
   };
 }
 

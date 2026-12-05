@@ -1,14 +1,13 @@
-// The SessionStart context as plain text, within the budget (design §8): `context` prints it, `verify` measures it,
-// `doctor` checks that a session received its marker.
+// The SessionStart context as plain text (design §8): two strings, the kit's (core, with the marker) and the
+// repository's (its decision log and the open work item), each within Claude Code's cap on a hook's string. `context`
+// prints them, `verify` measures them, `doctor` checks that a session received the kit's marker.
 import { createHash } from "node:crypto";
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import path from "node:path";
 import { BUDGET } from "./budgets.ts";
 import type { WorkItem } from "./state.ts";
 
-export interface ContextParts {
-  /** standards/core.md's body. */
-  core: string;
+export interface RepoParts {
   /** The repository's docs/decisions.md, when it has one. */
   decisions: DecisionLog | undefined;
   item: WorkItem | undefined;
@@ -45,32 +44,33 @@ export function readDecisions(root: string): DecisionLog | undefined {
   return { text: readFileSync(file, "utf8").replace(/\r\n/g, "\n").trim() };
 }
 
-/** The context's text. When the decision log is left unread, or does not fit, a note says so in its place. */
-export function buildContext(parts: ContextParts, budget: number = BUDGET.contextChars): string {
-  const head = [
-    `Honsha context, marker ${contextMarker(parts.core)}. Every session in this repository follows it.`,
-    parts.core,
-  ];
+/** The kit's string: the marker, then core. */
+export function kitContext(core: string, budget: number = BUDGET.contextChars): string {
+  const head = `Honsha context, marker ${contextMarker(core)}. Every session in this repository follows it.`;
+  return cut(join([head, core]), budget);
+}
+
+/**
+ * The repository's string, empty when it has no decision log and no open item. When the log is left unread, or does
+ * not fit beside the item, a note says so in its place.
+ */
+export function repoContext(parts: RepoParts, budget: number = BUDGET.contextChars): string {
   const tail = parts.item ? [itemSection(parts.item)] : [];
-  if (parts.decisions === undefined) return cut(join([...head, ...tail]), budget);
+  if (parts.decisions === undefined) return cut(join(tail), budget);
   if ("refused" in parts.decisions) {
     const unread =
-      `---\nThe decision log is left unread, because ${parts.decisions.refused}: ` +
+      `The decision log is left unread, because ${parts.decisions.refused}: ` +
       `only a regular file in the repository is ` +
       "read, since a link could bring any file of this host into the context. `honsha verify` fails until it is one.";
-    return cut(join([...head, unread, ...tail]), budget);
+    return cut(join([unread, ...tail]), budget);
   }
 
-  const full = join([
-    ...head,
-    `---\nThe repository's decision log, docs/decisions.md:\n\n${parts.decisions.text}`,
-    ...tail,
-  ]);
+  const full = join([`The repository's decision log, docs/decisions.md:\n\n${parts.decisions.text}`, ...tail]);
   if (full.length <= budget) return full;
   const note =
-    "---\ndocs/decisions.md is too long for this context and is left out: read it before deciding anything. " +
+    "docs/decisions.md is too long for this context and is left out: read it before deciding anything. " +
     "`honsha verify` fails until it is shortened.";
-  return cut(join([...head, note, ...tail]), budget);
+  return cut(join([note, ...tail]), budget);
 }
 
 /**
@@ -124,8 +124,8 @@ function join(sections: string[]): string {
 }
 
 /**
- * `text` within `budget` chars, ending with `note` when cut. For the whole context, the last resort when core and the
- * item alone exceed the budget: Claude Code would hide most of a longer text.
+ * `text` within `budget` chars, ending with `note` when cut. For a whole string, the last resort when core, or the item
+ * alone, exceeds the budget: Claude Code would hide most of a longer text.
  */
 function cut(text: string, budget: number, note = CUT): string {
   return text.length <= budget ? text : text.slice(0, budget - note.length) + note;
