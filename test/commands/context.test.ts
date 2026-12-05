@@ -199,7 +199,8 @@ test("cli: context writes the kit's missing rules into Claude Code's user settin
   const outside = kit.hook("context", { session_id: "s1", cwd: folder, source: "startup" }, folder);
   const deny = denyRules(kit.claudeDir);
   assert.deepEqual([outside.code, outside.stderr], [EXIT.ok, ""]);
-  assert.deepEqual(JSON.parse(outside.stdout), { systemMessage: `honsha: added ${deny.length + 1} of the kit's rules to ${settingsFile}` });
+  const added = [...deny.map((rule) => `deny ${rule}`), "allow mcp__ccd_pr__set_monitor"].join(", ");
+  assert.deepEqual(JSON.parse(outside.stdout), { systemMessage: `honsha: added the kit's rules to ${settingsFile}: ${added}` });
   assert.deepEqual(readSettings(settingsFile), { model: "opus", permissions: { deny: ["Bash(rm *)", ...deny], allow: ["mcp__ccd_pr__set_monitor"] } });
 
   // A rule taken out, as an older kit's settings lack a newer rule: the next start writes it again, beside the context.
@@ -208,7 +209,7 @@ test("cli: context writes the kit's missing rules into Claude Code's user settin
   const inside = kit.hook("context", { session_id: "s1", cwd: repo.dir, source: "resume" }, repo.dir);
   const output: unknown = JSON.parse(inside.stdout);
   assert.ok(isRecord(output) && isRecord(output["hookSpecificOutput"]));
-  assert.equal(output["systemMessage"], `honsha: added 1 of the kit's rules to ${settingsFile}`);
+  assert.equal(output["systemMessage"], `honsha: added the kit's rules to ${settingsFile}: deny ${deny[0] ?? ""}`);
   assert.ok(readSettings(settingsFile)["permissions"] !== undefined && rulesChange(settingsFile) === undefined);
 });
 

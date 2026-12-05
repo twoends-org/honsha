@@ -46,7 +46,7 @@ function writeRules(): string | undefined {
     const change = rulesChange(file);
     if (change === undefined) return undefined;
     change.apply();
-    return `honsha: added ${change.added.length} of the kit's rules to ${file}`;
+    return `honsha: added the kit's rules to ${file}: ${change.added.join(", ")}`;
   } catch (error) {
     warn("context", error);
     return `honsha: the kit's rules could not be written to ${file}, so sessions may lack some: ${quoted(error)}`;

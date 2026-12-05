@@ -55,8 +55,8 @@ const KIT_CI = [...CI, "/rulesets/**"];
 const SESSION_INSTRUCTIONS = ["/docs/decisions.md", "CLAUDE.md", "AGENTS.md", "/.claude/**"];
 /**
  * In the kit, every file that reaches or binds the sessions of every repository: the standards (core, areas, stacks,
- * hosts, the area map), the skills, the agents, the hooks, and the plugin's manifests, which say what loads. A
- * project's own `standards/` reaches no session.
+ * hosts, the area map), the skills, the agents, the hooks, the plugin's manifests, which say what loads, and the
+ * rules `context` writes into every host's user settings. A project's own `standards/` reaches no session.
  */
 const KIT_INSTRUCTIONS = [
   ...SESSION_INSTRUCTIONS,
@@ -65,6 +65,7 @@ const KIT_INSTRUCTIONS = [
   "/agents/**",
   "/hooks/**",
   "/.claude-plugin/**",
+  "/src/commands/host/permissions.ts",
 ];
 
 const USAGE = "usage: honsha pr --body-file <file>   (- reads standard input)";

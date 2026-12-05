@@ -40,7 +40,7 @@ be pinned to a full-length commit SHA**; click **Save**. Without it, the first r
 and a run that failed at startup cannot be re-run.
 
 The kit's rules need no step from you. At each session's start the plugin adds the ones missing from Claude Code's
-user settings and tells you how many it added, so a rule a merged PR adds or changes reaches the host with the plugin
+user settings and tells you which it added, so a rule a merged PR adds or changes reaches the host with the plugin
 update, which you approved in that PR. They are deny rules, the desktop app's "Merge when ready" switch
 (`mcp__ccd_pr__set_auto_merge`) among them, a session's own `git push` (sessions push through `honsha pr`, which scans
 for personal names first), the commands that print the agent's token (`gh auth token`, gh's git helper,

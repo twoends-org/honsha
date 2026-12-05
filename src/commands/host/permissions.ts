@@ -98,10 +98,7 @@ function credentialStores(claudeDir: string, home: string, env: NodeJS.ProcessEn
 // the app gives its schema to its own sessions alone, and no script sees it (`claude mcp list` has no `ccd_pr`).
 export const ALLOW_RULES: readonly string[] = ["mcp__ccd_pr__set_monitor"];
 
-/**
- * The kit's rules missing from the settings file, and how to add them; undefined when it has them all. It never takes a
- * rule out: a PR that drops or narrows one of the kit's rules also has this remove the old one (docs/decisions.md).
- */
+/** The kit's rules missing from the settings file, and how to add them; undefined when it has them all. */
 export function rulesChange(settingsFile: string): { added: string[]; apply(): void } | undefined {
   const settings = readSettings(settingsFile);
   const deny = addRules(settings, "deny", denyRules(path.dirname(settingsFile)), settingsFile).map(
