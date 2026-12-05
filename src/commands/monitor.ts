@@ -4,8 +4,8 @@
 // over a matching allow rule (docs: permissions, "Extend permissions with hooks"), so this hook keeps the rule to the
 // four parameters that switch only Auto-fix and auto-archive, with their values: a call that carries any other, whose
 // switches are not booleans, whose url is not a pull request of the session's own repository (its origin), or whose
-// parameters cannot be read, is refused. So is every call while the hook fails, also when it cannot read the origin:
-// hooks.json sets `"onFailure": "block"`, and an internal error here exits 70 rather than 0.
+// parameters cannot be read, is refused. So is every call while the hook fails, also when it cannot read the origin
+// for a url: hooks.json sets `"onFailure": "block"`, and an internal error here exits 70 rather than 0.
 import { EXIT } from "../lib/errors.ts";
 import { originRepo } from "../lib/gh.ts";
 import { deny, runHook, type HookInput } from "./rules/hook.ts";
@@ -24,10 +24,12 @@ export function run(): Promise<number> {
 function decide({ cwd, toolInput }: HookInput): object | undefined {
   if (toolInput === undefined || !Object.keys(toolInput).every((key) => PARAMETERS.has(key))) return deny(REFUSED);
   const { url, ...switches } = toolInput;
+  if (!Object.values(switches).every((value) => typeof value === "boolean"))
+    return deny("Honsha refused this call: set_monitor switches with true or false.");
+  // Without a url the app switches the session's own pull request, and the origin is not read.
+  if (url === undefined) return undefined;
   // GitHub's owner and repository names ignore case.
   const repo = originRepo(cwd);
-  const own =
-    url === undefined || (typeof url === "string" && PULL.exec(url)?.[1]?.toLowerCase() === repo.toLowerCase());
-  if (own && Object.values(switches).every((value) => typeof value === "boolean")) return undefined;
-  return deny(`Honsha refused this call: set_monitor switches with true or false, for a pull request of ${repo}.`);
+  if (typeof url === "string" && PULL.exec(url)?.[1]?.toLowerCase() === repo.toLowerCase()) return undefined;
+  return deny(`Honsha refused this call: set_monitor's url must be a pull request of ${repo}.`);
 }

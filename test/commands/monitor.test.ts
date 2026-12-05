@@ -58,7 +58,8 @@ test("cli: a set_monitor call with any other parameter is refused, and so is one
 test("cli: a set_monitor call is refused unless its switches are booleans and its url a pull request of the origin", (t) => {
   const kit = makeKit(t);
   const cwd = session(t);
-  const values = "Honsha refused this call: set_monitor switches with true or false, for a pull request of example-org/example.";
+  const values = "Honsha refused this call: set_monitor switches with true or false.";
+  const others = "Honsha refused this call: set_monitor's url must be a pull request of example-org/example.";
   assert.equal(call(kit, cwd, { auto_fix: true }), undefined, "no url: the session's own pull request");
   assert.equal(call(kit, cwd, { auto_fix: true, url: PR.replace("example-org/example", "Example-Org/EXAMPLE") }), undefined);
   const urls = [
@@ -71,17 +72,20 @@ test("cli: a set_monitor call is refused unless its switches are booleans and it
     `${PR}\n`,
     [PR],
   ];
-  for (const url of urls) assert.equal(call(kit, cwd, { auto_fix: true, url }), values, JSON.stringify(url));
-  for (const value of ["true", 1, null, { on: true }])
+  for (const url of urls) assert.equal(call(kit, cwd, { auto_fix: true, url }), others, JSON.stringify(url));
+  for (const value of ["true", 1, null, { on: true }]) {
     assert.equal(call(kit, cwd, { auto_fix: value, url: PR }), values, JSON.stringify(value));
+    assert.equal(call(kit, cwd, { auto_fix: value }), values, `${JSON.stringify(value)} without a url`);
+  }
 });
 
-test("cli: a set_monitor call from a folder whose origin is not on GitHub cannot be decided: the hook exits 70", (t) => {
+test("cli: a set_monitor call with a url from a folder whose origin is not on GitHub cannot be decided: the hook exits 70", (t) => {
   const kit = makeKit(t);
   const cwd = session(t, "https://example.org/example.git");
-  const result = kit.hook("monitor", { session_id: "s1", cwd, tool_name: TOOL, tool_input: { auto_fix: true } }, cwd);
+  const result = kit.hook("monitor", { session_id: "s1", cwd, tool_name: TOOL, tool_input: { auto_fix: true, url: PR } }, cwd);
   assert.deepEqual([result.code, result.stdout], [EXIT.internal, ""]);
   assert.match(result.stderr, /^honsha monitor: cannot decide, .*: origin is not a github\.com repository/);
+  assert.equal(call(kit, cwd, { auto_fix: true }), undefined, "without a url the origin is not read");
 });
 
 test("cli: a monitor that cannot run exits with a failure, not 0", (t) => {
