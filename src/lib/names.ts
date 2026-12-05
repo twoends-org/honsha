@@ -1,4 +1,4 @@
-// No personal name reaches a public repository (core, "Personal data"; design §15). The list is private, so nothing
+// No personal name reaches a public repository (design §15). The list is private, so nothing
 // here prints a name: a hit is reported by its place only, with any name in that place masked.
 //
 // On a host the list is generated, so that a project is covered as soon as it exists: the owner and the name of every

@@ -71,7 +71,7 @@ export function denyRules(claudeDir: string, home = os.homedir(), env = process.
     "PowerShell",
     // The desktop app's "Merge when ready" switch, which only auto mode's classifier and the app's approval held back.
     "mcp__ccd_pr__set_auto_merge",
-    // The Telegram bot's token (§15) and the host's credential stores (core): a Read rule covers Claude Code's file
+    // The Telegram bot's token (§15) and the host's credential stores: a Read rule covers Claude Code's file
     // tools and Bash's file commands.
     ...[path.join(claudeDir, "channels", "telegram", ".env"), ...credentialStores(claudeDir, home, env)].map(
       (file) => `Read(${pathRule(file, home)})`,

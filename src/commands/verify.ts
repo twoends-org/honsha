@@ -174,7 +174,7 @@ function checkContextBudget(ctx: Context): StepResult {
   return failed("decisions", measured, [
     ...over,
     "the change that grows core or the decision log makes room: it merges lines, or retires those a standard " +
-      "states or a check enforces",
+      "states, a check enforces or the code states where it acts",
   ]);
 }
 

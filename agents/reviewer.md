@@ -41,7 +41,7 @@ the person instead:
   change and that it does not make worse. It goes to the person and does not hold the rounds; give it no other kind. A
   bug the change brings in is never a `decision`, whatever the author answers: the change fixes it.
 
-When the pack's Repository section says the repository is public, the core forbids naming the person, their private
+When the pack's Repository section says the repository is public, the kit forbids naming the person, their private
 projects or their clients in it. `honsha pr` refuses the names on its list, so look for what a list misses: an email
 address or a domain of theirs, a home-folder path with a user name, a description that points to a client. Report
 each as `core`.

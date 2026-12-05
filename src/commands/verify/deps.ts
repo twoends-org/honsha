@@ -106,8 +106,8 @@ export async function checkDependencies(ctx: Context): Promise<StepResult> {
 }
 
 /**
- * Each dependency of a tracked package.json whose version is neither one exact version (core: every version pinned)
- * nor a `workspace:` one, which pnpm resolves only to the workspace's own packages.
+ * Each dependency of a tracked package.json whose version is neither one exact version (area dependencies: every
+ * version pinned) nor a `workspace:` one, which pnpm resolves only to the workspace's own packages.
  */
 function loosePins(root: string): string[] {
   const files = runOk("git", ["ls-files", "-z"], { cwd: root })

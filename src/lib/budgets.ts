@@ -3,9 +3,12 @@
 export const BUDGET = {
   /** standards/core.md, delivered at every session start. */
   coreChars: 6_000,
-  /** The whole SessionStart output: Claude Code's limit for a hook's added context. */
+  /**
+   * Each of the two SessionStart strings, the kit's and the repository's: Claude Code caps each hook's string on its
+   * own, even when several hooks run for the same event (docs: hooks; two probed on 2.1.335, design §8).
+   */
   contextChars: 10_000,
-  /** The item's intent in that output: its start, with the issue's link. The review pack holds all of it. */
+  /** The item's intent in the repository's string: its start, with the issue's link. The review pack holds all of it. */
   intentChars: 1_500,
   /** Each standards/areas/<area>.md body. */
   areaChars: 4_000,
