@@ -99,7 +99,8 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(pack, new RegExp(`^- Commit: ${head}, the tip of \`main\``, "m"));
   assert.match(pack, /^- The last assessment: none, this is the first$/m);
   assert.match(pack, /^- secrets/m);
-  assert.match(pack, /^- dependencies: no lockfile that a scanner here reads is tracked/m);
+  // The scanner of dependencies says that it is missing, or that this repository has no file for it to read.
+  assert.match(pack, /^- dependencies: (osv-scanner is not installed|the repository holds no file of dependencies)/m);
   assert.match(pack, /^- authentication, sessions or permissions: auth\.js$/m);
   assert.match(pack, /^## Card: Security$/m);
   const other = readFileSync(join(folderOf(repository), "quality-pack.md"), "utf8");
@@ -108,7 +109,7 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(other, /^## When to consider what$/m);
   assert.match(other, /^## Card: Code$/m);
   assert.doesNotMatch(other, /## Card: Security|## Scans/);
-  assert.match(shown, /^dependencies: no lockfile/m);
+  assert.match(shown, /^dependencies: (osv-scanner is not installed|the repository holds no file of dependencies)/m);
   assert.match(
     shown,
     /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Assessment pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Assessment pack: .+\/quality-pack\.md\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,

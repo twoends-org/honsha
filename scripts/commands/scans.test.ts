@@ -33,9 +33,13 @@ function commitSecret(repository: string): string {
   return token;
 }
 
-test("a work that changes no lockfile has no audit", () => {
+test("a work that changes no file of dependencies has no scan of them, and one that changes one has", () => {
   const { repository, name } = withWork();
-  assert.deepEqual(workAudits(repository, name, ["settings.js", "docs/notes.md"]), []);
+  assert.deepEqual(workAudits(repository, name, ["settings.js", "docs/notes.md", "src/pom.xml.md"]), []);
+  // Whether the scanner is installed or not, a changed manifest has the dependencies scanned, and the result says how.
+  const [scan] = workAudits(repository, name, ["settings.js", "service/pom.xml"]);
+  assert.equal(scan?.what, "dependencies");
+  assert.equal(scan?.scanner, "osv-scanner");
 });
 
 test("the scan of a work's commits says that it passed, or that the scanner is missing, and blocks in neither case", () => {

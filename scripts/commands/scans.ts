@@ -1,11 +1,12 @@
-// The scans of one work: its own commits for secrets, at every review and before every close, and the lockfiles that
-// it changes for vulnerable dependencies, for the reviewers. A secret blocks the work, in every lane; a vulnerable
-// dependency is the security reviewer's to judge, since a lockfile often holds some that the work did not bring in.
+// The scans of one work: its own commits for secrets, at every review and before every close, and the project's
+// dependencies for known vulnerabilities, for the reviewers, where it changes a file that names them. A secret blocks
+// the work, in every lane; a vulnerable dependency is the security reviewer's to judge, since a project often holds
+// some that the work did not bring in.
 
 import { join } from "node:path";
 import { git } from "../lib/git.ts";
 import { stateFolder } from "../lib/project.ts";
-import { isLockfile, scanDependencies, scanLine, scanSecrets, type ScanResult } from "../lib/scan.ts";
+import { isDependencyFile, scanDependencies, scanLine, scanSecrets, type ScanResult } from "../lib/scan.ts";
 
 function scansFolder(root: string, work: string): string {
   return join(stateFolder(root), "scans", work);
@@ -51,10 +52,12 @@ export function secretsVerified({ result }: WorkSecrets): string {
     : "- gitleaks: not installed, so nothing read the work's commits for secrets";
 }
 
-/** The audit of each lockfile among the paths that the work changes: none where it changes no lockfile. */
+/**
+ * The scan of the project's dependencies, where the work changes a file that names them, and none where it changes
+ * no such file. It reads all of them, as they are with the change: the reviewer tells what the change brought in.
+ */
 export function workAudits(root: string, work: string, changed: string[]): ScanResult[] {
-  const lockfiles = changed.filter(isLockfile);
-  return lockfiles.length === 0 ? [] : scanDependencies(root, scansFolder(root, work), lockfiles);
+  return changed.some(isDependencyFile) ? [scanDependencies(root, scansFolder(root, work))] : [];
 }
 
 /** The scans of a work as the lines of a review's pack. */

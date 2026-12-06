@@ -44,7 +44,7 @@ const SENSITIVE: [RegExp, string][] = [
   ],
   [/(^|\/)(deploy|deployment|infra|infrastructure|terraform|k8s|kubernetes|helm)\//, "CI or deployment"],
   [
-    /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|\.npmrc|\.yarnrc[^/]*|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|Pipfile(\.lock)?|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|composer\.(json|lock)|Package\.(swift|resolved))$/,
+    /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|\.npmrc|\.yarnrc[^/]*|bun\.lockb?|requirements[^/]*\.txt|pyproject\.toml|setup\.(py|cfg)|poetry\.lock|pdm\.lock|uv\.lock|pylock\.toml|Pipfile(\.lock)?|pom\.xml|(build|settings)\.gradle(\.kts)?|(buildscript-)?gradle\.lockfile|verification-metadata\.xml|gradle-wrapper\.properties|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|composer\.(json|lock)|Package\.(swift|resolved))$/,
     "dependencies or the package manager",
   ],
   [/(^|\/)migrations?\/|\.sql$/, "a data schema"],

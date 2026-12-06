@@ -5,7 +5,7 @@ import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { mustGit } from "./git.ts";
-import { GITLEAKS, toolVersion } from "./scan.ts";
+import { GITLEAKS, OSV, toolVersion } from "./scan.ts";
 
 export { mustGit, tryGit } from "./git.ts";
 
@@ -15,6 +15,9 @@ export function temporaryFolder(): string {
 
 /** For the tests that run gitleaks itself: they are skipped on a machine that does not have it. */
 export const withGitleaks = { skip: toolVersion(GITLEAKS) === null ? "gitleaks is not installed" : false };
+
+/** For the tests that run OSV-Scanner itself: they are skipped on a machine that does not have it. */
+export const withOsv = { skip: toolVersion(OSV) === null ? "osv-scanner is not installed" : false };
 
 /** A token in the form that gitleaks knows, made anew at each run: no file here holds what a scan would find. */
 export function madeUpToken(): string {

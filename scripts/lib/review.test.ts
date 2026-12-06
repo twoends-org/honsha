@@ -22,6 +22,9 @@ test("a path shows a sensitive change by a whole word of it", () => {
     "Dockerfile",
     "package.json",
     "api/pnpm-lock.yaml",
+    "pom.xml",
+    "service/build.gradle.kts",
+    "worker/uv.lock",
     "db/migrations/0003_users.sql",
     "hooks/hooks.json",
     ".husky/pre-commit",
@@ -156,7 +159,7 @@ const pack = renderPack({
   checks: ["npm test", "npm run lint"],
   scans: [
     "secrets, gitleaks: no secret in the work's commits",
-    "dependencies, npm audit (package-lock.json): 1 finding (1 high): `C:/repo/.git/honsha/scans/w/npm-audit-1.log`",
+    "dependencies, osv-scanner: 1 finding (1 high): `C:/repo/.git/honsha/scans/w/osv-scanner.json`",
   ],
   files: "A\tsrc/auth.ts",
   sections: [
@@ -190,7 +193,7 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
   assert.match(pack, /^- The language of your answer's text: `it`\. /m);
   assert.match(
     pack,
-    /^- The scans of the work, run when the pack was built:\n {2}- secrets, gitleaks: no secret in the work's commits\n {2}- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\): `C:\/repo\/\.git\/honsha\/scans\/w\/npm-audit-1\.log`$/m,
+    /^- The scans of the work, run when the pack was built:\n {2}- secrets, gitleaks: no secret in the work's commits\n {2}- dependencies, osv-scanner: 1 finding \(1 high\): `C:\/repo\/\.git\/honsha\/scans\/w\/osv-scanner\.json`$/m,
   );
 });
 

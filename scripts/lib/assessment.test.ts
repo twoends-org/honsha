@@ -62,10 +62,10 @@ const SCANS: ScanResult[] = [
   { what: "secrets", scanner: "gitleaks", state: "clean", detail: "no secret in the history", log: "C:/r/.git/x.json" },
   {
     what: "dependencies",
-    scanner: "npm audit (package-lock.json)",
+    scanner: "osv-scanner",
     state: "findings",
     detail: "1 finding (1 high)",
-    log: "C:/r/.git/honsha/assessment/w/npm-audit-1.log",
+    log: "C:/r/.git/honsha/assessment/w/osv-scanner.json",
   },
 ];
 
@@ -163,7 +163,7 @@ test("the report names what was assessed, what the scanners said without a path 
   });
   assert.match(
     report,
-    /^# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1234567890\n- Work: 0006-assessment\n- Findings: 1 high, 1 low\n\n## Scans\n\n- secrets, gitleaks: no secret in the history\n- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\)\n\n## Summary\n/,
+    /^# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1234567890\n- Work: 0006-assessment\n- Findings: 1 high, 1 low\n\n## Scans\n\n- secrets, gitleaks: no secret in the history\n- dependencies, osv-scanner: 1 finding \(1 high\)\n\n## Summary\n/,
   );
   assert.doesNotMatch(report, /C:[\\/]r/);
   assert.match(report, /1\. \[high\] src\\auth\.js:4/);
@@ -268,7 +268,7 @@ test("the pack of security names the commit, the scans with their logs, the fold
   assert.match(pack, /^# Assessment pack: 0006-assessment, security\n\n- Commit: abcdef1234567890, the tip of `main`/);
   assert.match(pack, /- The last assessment: `docs\/security\/assessment\.md`, made on 2026-11-01 on commit 1234567/);
   assert.match(pack, /- The language of the report's text: `it`\./);
-  assert.match(pack, /- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\): `C:\/r\/\.git\/honsha/);
+  assert.match(pack, /- dependencies, osv-scanner: 1 finding \(1 high\): `C:\/r\/\.git\/honsha/);
   assert.match(pack, /## Files by folder\n\n- `\.` \(1\)\n- `src\/` \(1\)\n/);
   assert.match(pack, /- authentication, sessions or permissions: src\/auth\.js/);
   assert.match(pack, /^## Card: Security$/m);

@@ -57,12 +57,13 @@ It is being built step by step. This file names only what exists.
   `securityAssessmentDays` or `qualityAssessmentDays`. Where the profile says that anyone can read the repository
   (`public`), the security report that is committed counts the findings and holds none of them: the whole one stays
   on the machine that made it, inside git's folder.
-- **The scans.** Tools that the plugin does not carry: gitleaks reads commits for secrets, and the package manager's
-  own audit (`npm audit`, `pnpm audit`) reads a lockfile, asking only the registry that the packages come from. An
-  assessment scans the whole history and every tracked lockfile. A work is scanned too, in every lane: `honsha review`
-  and the check before a close read its own commits for secrets, and a secret keeps it from closing, whatever a later
-  commit removes; where it changes a lockfile, the audit's answer goes into the review's pack, for the security
-  reviewer to judge what the change brings in. A scanner that is missing is said, in the report or in the work's
+- **The scans.** Tools that the plugin does not carry: gitleaks reads commits for secrets, and OSV-Scanner reads the
+  project's dependencies for known vulnerabilities, from the lockfiles and manifests of any language (npm, pnpm,
+  Maven, Gradle, Python, Go and more). It asks the OSV database, and so sends it the names and versions of the
+  dependencies. An assessment scans the whole history and all the dependencies. A work is scanned too, in every lane:
+  `honsha review` and the check before a close read its own commits for secrets, and a secret keeps it from closing,
+  whatever a later commit removes; where it changes a file that names dependencies, the scanner's answer goes into
+  the review's pack, for the security reviewer to judge what the change brings in. A scanner that is missing is said, in the report or in the work's
   verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
   on the machine and how the person installs it: the plugin installs nothing.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,

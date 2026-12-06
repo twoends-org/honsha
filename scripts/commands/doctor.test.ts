@@ -19,6 +19,10 @@ test("outside a project it says the tools of this machine, each present or missi
     text,
     /^(ok {7}gitleaks \d|missing {2}gitleaks: without it no scan reads the repository's history for secrets\. Install: )/m,
   );
+  assert.match(
+    text,
+    /^(ok {7}osv-scanner \d|missing {2}osv-scanner: without it no scan reads the project's dependencies for known vulnerabilities\. Install: )/m,
+  );
   assert.match(text, /No honsha\.json at or above .+: no project to look at\.$/);
 });
 

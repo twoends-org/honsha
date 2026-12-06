@@ -4,9 +4,10 @@ import { test } from "node:test";
 import {
   GITLEAKS,
   installHint,
+  isDependencyFile,
   isTooOld,
-  readAudit,
   readGitleaks,
+  readOsv,
   scanDependencies,
   scanLine,
   scanSecrets,
@@ -19,6 +20,7 @@ import {
   temporaryFolder,
   temporaryRepository,
   withGitleaks,
+  withOsv,
 } from "./testing.ts";
 
 isolateGit();
@@ -53,43 +55,92 @@ test("gitleaks that ends with any other code failed, a leak's default code among
   assert.equal(readGitleaks(null, null).state, "failed");
 });
 
-test("an audit with no vulnerability is clean, in npm's form and in pnpm's", () => {
-  const npm = { metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0, total: 0 } } };
-  const pnpm = {
-    advisories: {},
-    metadata: { vulnerabilities: { info: 0, low: 0, moderate: 0, high: 0, critical: 0 } },
-  };
-  assert.equal(readAudit(JSON.stringify(npm)).state, "clean");
-  assert.equal(readAudit(JSON.stringify(pnpm)).state, "clean");
-});
-
-test("an audit's findings are counted by gravity, the gravest first", () => {
-  const printed = JSON.stringify({ metadata: { vulnerabilities: { low: 1, moderate: 2, high: 0, critical: 1 } } });
-  assert.deepEqual(readAudit(printed), { state: "findings", detail: "4 findings (1 critical, 2 moderate, 1 low)" });
-});
-
-test("an audit that printed an error, or no JSON, failed: nothing is known", () => {
-  const error = JSON.stringify({ error: { code: "ENOLOCK", summary: "This command requires an existing lockfile." } });
-  assert.deepEqual(readAudit(error), {
-    state: "failed",
-    detail: "ENOLOCK: This command requires an existing lockfile.",
+/** A report of OSV-Scanner with one file of dependencies, whose packages hold these groups of vulnerabilities. */
+function osvReport(...packages: object[][]): string {
+  const source = { path: "/repo/pom.xml", type: "lockfile" };
+  return JSON.stringify({
+    results: [{ source, packages: packages.map((groups) => ({ package: { name: "p", version: "1" }, groups })) }],
   });
-  assert.equal(readAudit("npm error network").state, "failed");
-  assert.equal(readAudit("{}").state, "failed");
+}
+
+test("a scan of the dependencies that found none with a vulnerability is clean", () => {
+  assert.deepEqual(readOsv(0, JSON.stringify({ results: [] })), {
+    state: "clean",
+    detail: "no dependency with a known vulnerability",
+  });
+  assert.equal(readOsv(0, osvReport([])).state, "clean");
+});
+
+test("the vulnerabilities of the dependencies are counted by gravity, the gravest first, one for each group", () => {
+  const printed = osvReport(
+    [
+      { ids: ["GHSA-1", "CVE-1"], max_severity: "5.3" },
+      { ids: ["GHSA-2"], max_severity: "9.8" },
+    ],
+    [{ ids: ["GHSA-3"], max_severity: "4.0" }, { ids: ["GHSA-4"], max_severity: "2.1" }, { ids: ["GHSA-5"] }],
+    [{ ids: ["GHSA-6"], max_severity: "7.5" }],
+  );
+  assert.deepEqual(readOsv(1, printed), {
+    state: "findings",
+    detail: "6 findings (1 critical, 1 high, 2 medium, 1 low, 1 unrated)",
+  });
+});
+
+test("a report without groups counts the vulnerabilities that it names, and one that names none still says so", () => {
+  const named = JSON.stringify({
+    results: [{ packages: [{ vulnerabilities: [{ id: "GHSA-1" }, { id: "GO-1" }] }] }],
+  });
+  assert.deepEqual(readOsv(1, named), { state: "findings", detail: "2 findings (2 unrated)" });
+  assert.deepEqual(readOsv(1, JSON.stringify({ results: [] })), {
+    state: "findings",
+    detail: "it found something, and its report names no vulnerability",
+  });
+});
+
+test("a scan that found no file of dependencies read nothing, and one that ended otherwise failed", () => {
+  assert.deepEqual(readOsv(128, ""), {
+    state: "nothing",
+    detail: "the repository holds no file of dependencies that osv-scanner reads",
+  });
+  assert.deepEqual(readOsv(127, ""), { state: "failed", detail: "it ended with code 127" });
+  assert.equal(readOsv(null, "").state, "failed");
+  assert.deepEqual(readOsv(0, "scanning…"), { state: "failed", detail: "what it printed is no JSON" });
+  assert.deepEqual(readOsv(0, "{}"), { state: "failed", detail: "it gave no results" });
+});
+
+test("a file of dependencies is known by its name, in any folder and of any language", () => {
+  for (const path of [
+    "package-lock.json",
+    "api/pnpm-lock.yaml",
+    "pom.xml",
+    "service/gradle.lockfile",
+    "gradle/verification-metadata.xml",
+    "requirements.txt",
+    "worker/requirements-dev.txt",
+    "uv.lock",
+    "poetry.lock",
+    "go.mod",
+    "Cargo.lock",
+  ]) {
+    assert.equal(isDependencyFile(path), true, path);
+  }
+  for (const path of ["package.json", "src/pom.xml.md", "docs/requirements.md", "build.gradle", "lock.js"]) {
+    assert.equal(isDependencyFile(path), false, path);
+  }
 });
 
 test("a scan's line names its log where there is something to read, and never where it is clean", () => {
-  const base = { what: "dependencies", scanner: "npm audit (package-lock.json)", log: "C:/x/npm-audit-1.log" };
+  const base = { what: "dependencies", scanner: "osv-scanner", log: "C:/x/osv-scanner.json" };
   assert.equal(
     scanLine({ ...base, state: "findings", detail: "1 finding (1 high)" }),
-    "dependencies, npm audit (package-lock.json): 1 finding (1 high): `C:/x/npm-audit-1.log`",
+    "dependencies, osv-scanner: 1 finding (1 high): `C:/x/osv-scanner.json`",
   );
   assert.equal(
     scanLine({ ...base, state: "clean", detail: "no dependency with a known vulnerability" }),
-    "dependencies, npm audit (package-lock.json): no dependency with a known vulnerability",
+    "dependencies, osv-scanner: no dependency with a known vulnerability",
   );
   assert.match(
-    scanLine({ ...base, state: "failed", detail: "ENOLOCK" }),
+    scanLine({ ...base, state: "failed", detail: "it ended with code 127" }),
     /did not run to its end, so nothing is known/,
   );
 });
@@ -108,13 +159,26 @@ test("a secret scanner that is not installed is said, with what its absence leav
   assert.match(scanLine(result), /^secrets: gitleaks is not installed, so no scan reads the repository's history/);
 });
 
-test("a repository with no lockfile has no scan of its dependencies, and says so", () => {
+test("a scanner of dependencies that is not installed is said, with what its absence leaves unread", () => {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "a\n");
-  const results = scanDependencies(repository, temporaryFolder());
-  assert.equal(results.length, 1);
-  assert.equal(results[0]?.state, "nothing");
-  assert.match(scanLine(results[0]!), /^dependencies: no lockfile that a scanner here reads is tracked/);
+  const result = scanDependencies(repository, temporaryFolder(), "honsha-no-such-scanner");
+  assert.equal(result.state, "missing");
+  assert.equal(result.log, null);
+  assert.match(
+    scanLine(result),
+    /^dependencies: osv-scanner is not installed, so no scan reads the project's dependencies for known vulnerabilities/,
+  );
+});
+
+// The test below runs OSV-Scanner itself, on the machines that have it. It asks nothing of the network.
+
+test("osv-scanner says that a repository with no file of dependencies has none to read", withOsv, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  const result = scanDependencies(repository, temporaryFolder());
+  assert.equal(result.state, "nothing");
+  assert.match(scanLine(result), /^dependencies: the repository holds no file of dependencies that osv-scanner reads/);
 });
 
 // The tests below run gitleaks itself, on the machines that have it.

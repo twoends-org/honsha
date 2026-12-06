@@ -10,7 +10,7 @@ import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensurePrePush } from "../lib/pre-push.ts";
 import { readProfile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
-import { AUDITS, GH, GIT, GITLEAKS, installHint, isTooOld, toolVersion, type Tool } from "../lib/scan.ts";
+import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, log: Log): boolean {
@@ -39,6 +39,7 @@ export function doctor(folder: string, log: Log): void {
   log(`ok       Node.js ${process.versions.node}`);
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);
+  tool(OSV, log);
 
   const root = findProjectRoot(folder);
   if (root === null) {
@@ -50,10 +51,6 @@ export function doctor(folder: string, log: Log): void {
   if (!hasGit) throw new Error("git is missing");
 
   const tracked = (git(root, "ls-files") ?? "").split("\n");
-  for (const { lockfile, tool: manager } of AUDITS) {
-    if (tracked.some((file) => file === lockfile || file.endsWith(`/${lockfile}`))) tool(manager, log);
-  }
-
   const profile = readProfile(root);
   const onGitHub = profile.provider === "github";
   const hasGh = onGitHub && tool(GH, log);
