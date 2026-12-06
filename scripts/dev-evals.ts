@@ -1,12 +1,13 @@
-// `pnpm evals`: runs the cases of `evals/` with `claude plugin eval`, from the plugin's folder whatever the caller's,
-// and passes on what it is given (`pnpm evals --case lane-first --runs 1`). It cleans up after itself: the report of
-// the run before is removed as it starts, and what its own failed runs left in the temporary folder as it ends. It
-// belongs to the work on the plugin: no project that uses the plugin runs it.
+// `pnpm evals`: runs the cases of `evals/` with `claude plugin eval`, whatever the caller's folder, and passes on what
+// it is given (`pnpm evals --case lane-first --runs 1`). The cases run on a copy of the plugin without what git
+// ignores. It cleans up after itself: the report of the run before is removed as it starts, and the copy and what its
+// own failed runs left in the temporary folder as it ends. It belongs to the work on the plugin: no project that uses
+// the plugin runs it.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, join, resolve } from "node:path";
+import { delimiter, dirname, join, resolve } from "node:path";
 
 const plugin = resolve(import.meta.dirname, "..");
 
@@ -31,32 +32,65 @@ if (process.platform === "win32") {
   else console.error("honsha: the bash of Git for Windows was not found, and the cases' fixtures need a bash to start");
 }
 
+/**
+ * The folder that the cases run on: the plugin as it is in the working folder, without what git ignores. With the
+ * packages of `node_modules` beside the plugin, Windows refuses the start of a case whose name is long
+ * (`ENAMETOOLONG`). It is inside the plugin's folder, which git ignores there: the eval runs only on a folder that
+ * the person trusted, and it takes this one with the folder that holds it.
+ */
+function copyOfPlugin(): string {
+  const copy = join(plugin, ".evals-plugin");
+  rmSync(copy, { recursive: true, force: true, maxRetries: 3 });
+  const listed = spawnSync("git", ["ls-files", "--cached", "--others", "--exclude-standard", "-z"], {
+    cwd: plugin,
+    encoding: "utf8",
+  });
+  if (listed.status !== 0) throw new Error(`git could not list the plugin's files: ${listed.stderr.trim()}`);
+  for (const file of listed.stdout.split("\0").filter((each) => each !== "")) {
+    // A file that was deleted and not yet committed is still listed.
+    if (!existsSync(join(plugin, file))) continue;
+    mkdirSync(dirname(join(copy, file)), { recursive: true });
+    copyFileSync(join(plugin, file), join(copy, file));
+  }
+  return copy;
+}
+
 /** The folders that runs of `claude plugin eval` have in the system's temporary folder, by name. */
 function sandboxes(): string[] {
   return readdirSync(tmpdir()).filter((name) => name.startsWith("claude-eval-"));
 }
 
+function remove(folder: string): void {
+  try {
+    rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+  } catch (cause) {
+    console.error(`honsha: could not remove ${folder}: ${(cause as Error).message}`);
+  }
+}
+
 const given = process.argv.slice(2);
+const results = join(plugin, "evals", "results");
 // Only the last run's report is kept.
-rmSync(join(plugin, "evals", "results"), { recursive: true, force: true });
+rmSync(results, { recursive: true, force: true });
 const before = new Set(sandboxes());
+const copy = copyOfPlugin();
 
 const result = spawnSync(
   "claude",
   ["plugin", "eval", ".", "--scaffold", "--allow-tools", "Write", "Edit", "--no-publish", ...given],
-  { cwd: plugin, env, stdio: "inherit" },
+  { cwd: copy, env, stdio: "inherit" },
 );
 if (result.error) console.error(`honsha: claude did not start: ${result.error.message}`);
 
+// The report is written beside the cases that ran, in the copy: it is kept where the plugin is.
+if (existsSync(join(copy, "evals", "results"))) {
+  cpSync(join(copy, "evals", "results"), results, { recursive: true });
+  console.log(`honsha: the report is in ${results}`);
+}
+remove(copy);
 // A run that failed leaves its sandbox behind. Those of this run are removed, and no other: one that was there
 // before may be a run that is going on elsewhere. `--keep-temp` asks for them, so it keeps them.
 if (!given.includes("--keep-temp")) {
-  for (const name of sandboxes().filter((each) => !before.has(each))) {
-    try {
-      rmSync(join(tmpdir(), name), { recursive: true, force: true, maxRetries: 3 });
-    } catch (cause) {
-      console.error(`honsha: could not remove ${join(tmpdir(), name)}: ${(cause as Error).message}`);
-    }
-  }
+  for (const name of sandboxes().filter((each) => !before.has(each))) remove(join(tmpdir(), name));
 }
 process.exitCode = result.status ?? 1;

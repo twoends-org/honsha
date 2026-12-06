@@ -179,8 +179,10 @@ pnpm evals --runs 1 --ablation none
 
 `pnpm evals` runs `claude plugin eval` on the plugin, with the cases' own `fixture.sh` and with no report published,
 and passes on what it is given. On Windows it puts the bash of Git before the one that Windows finds first, which is
-WSL's and starts no fixture where no distribution has a bash. It cleans up after itself: only the last run's report
-stays in `evals/results/`, and the folders that failed runs leave in the temporary folder are removed. The cases stop
+WSL's and starts no fixture where no distribution has a bash. The cases run on a copy of the plugin without what git
+ignores (`.evals-plugin/`, removed as the run ends): with `node_modules` beside the plugin, Windows refuses the start
+of a case whose name is long. It cleans up after itself: only the last run's report stays in `evals/results/`, and
+the folders that failed runs leave in the temporary folder are removed. The cases stop
 before a shell command: an eval runs the shell in a sandbox, which Windows has only under WSL.
 
 Every run is a call to a model, so the evals cost money, their outcome can differ from one run to the next, and they
