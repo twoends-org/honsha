@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
-import { workCheck, workClose, workNew } from "./work.ts";
+import { workCheck, workClose, workNew, workReopen } from "./work.ts";
 
 isolateGit();
 
@@ -192,4 +192,26 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
   assert.match(shown, /is closed already/);
   assert.match(shown, /pushed {3}work\/0001-add-login/);
   assert.match(shown, /Open the merge request on the repository's host/);
+});
+
+test("a closed work is reopened, worked on and closed again with a new verification", () => {
+  const repository = project();
+  open(repository, "add-login");
+  complete(repository, "0001-add-login");
+  assert.throws(() => workReopen(repository, () => {}), /is open already/);
+  workClose(repository, TODAY, () => {});
+  workReopen(repository, () => {});
+  const file = join(repository, "docs", "work", "0001-add-login.md");
+  const reopened = parseWork(readFileSync(file, "utf8"));
+  assert.equal(reopened.header.get("Status"), "open");
+  assert.ok(!reopened.header.has("Closed"));
+
+  commitFile(repository, "more.txt", "more\n");
+  mustGit(repository, "commit", "--all", "--message", "reopen");
+  const verified = mustGit(repository, "rev-parse", "--short", "HEAD");
+  workClose(repository, "2026-12-08", () => {});
+  const closed = parseWork(readFileSync(file, "utf8"));
+  assert.equal(closed.header.get("Closed"), "2026-12-08");
+  assert.match(closed.sections.get("Outcome/Verification")?.join("\n") ?? "", new RegExp(`Verified on commit ${verified}, 2026-12-08`));
+  assert.equal((readFileSync(file, "utf8").match(/Verified on commit/g) ?? []).length, 1);
 });

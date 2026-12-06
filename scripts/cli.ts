@@ -3,7 +3,7 @@
 import { parseArgs } from "node:util";
 import { init } from "./commands/init.ts";
 import { verify } from "./commands/verify.ts";
-import { workCheck, workClose, workNew } from "./commands/work.ts";
+import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
 
 interface Command {
   usage: string;
@@ -74,6 +74,17 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         nothingMore("work close", args);
         workClose(here(), today(), log);
+      },
+    },
+  ],
+  [
+    "work reopen",
+    {
+      usage: "work reopen",
+      summary: "Open a closed work again, for what the person asks of it before they merge.",
+      run(args) {
+        nothingMore("work reopen", args);
+        workReopen(here(), log);
       },
     },
   ],

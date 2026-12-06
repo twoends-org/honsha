@@ -18,6 +18,7 @@ import {
   nameOfBranch,
   parseWork,
   renderWork,
+  reopenWork,
   replaceSection,
   titleOfSlug,
   WORK_FOLDER,
@@ -182,4 +183,15 @@ export function workClose(folder: string, today: string, log: Log): void {
   }
   log("");
   for (const line of nextSteps(project, work)) log(line);
+}
+
+/** Opens a closed work again, for what the person asks of it before they merge. The next close verifies it anew. */
+export function workReopen(folder: string, log: Log): void {
+  const { root } = projectAt(folder);
+  const work = currentWork(root);
+  if (!isClosed(work.text)) throw new Error(`${work.path} is open already`);
+  writeFileSync(join(root, work.path), reopenWork(work.text));
+  log(`reopened ${work.path}`);
+  log("");
+  log("Next: do what the person asked, inside the work's scope, and finish as before: check, their word, close.");
 }

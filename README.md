@@ -15,6 +15,9 @@ It is being built step by step. This file names only what exists.
   and before the work is closed. The steps that need no judgement are the commands below.
 - **One file for each work.** `docs/work/<number>-<slug>.md`, from `templates/work.md`: intent, scope, acceptance
   criteria, plan with its approval, outcome. Its branch is `work/<number>-<slug>`.
+- **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
+  and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
+  edit tools alone, so it stops a mistake: what a shell command writes gets past it.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control.
@@ -28,6 +31,7 @@ It is being built step by step. This file names only what exists.
 | `honsha verify`                         | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
 | `honsha work check`                     | Says what the current work lacks before it can be closed. Changes nothing.       |
 | `honsha work close`                     | Checks, records the verification, commits it and pushes the branch.              |
+| `honsha work reopen`                    | Opens a closed work again, for what the person asks before they merge.           |
 
 A work can be closed when its file is complete, nothing is uncommitted and `verify` passes. Closing pushes the branch
 where the profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.

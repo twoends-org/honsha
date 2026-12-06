@@ -35,7 +35,8 @@ From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"
 
 Write the **Plan**. Standard: a few lines. Planned: the steps, what they assume, what could go wrong, and what you
 considered and set aside. Show it to the person and stop. Write no code before their yes; then put their words and the
-date after `Approved:`. A plan that changes afterwards is approved again.
+date after `Approved:`. Until then the plugin refuses an edit of any file but the work's own. A plan that changes
+afterwards is approved again.
 
 ## 5. Do the work
 
@@ -57,3 +58,6 @@ date after `Approved:`. A plan that changes afterwards is approved again.
 
 On the person's yes, run `honsha work close`, and do what it prints. It checks again, writes how the work was verified,
 commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You never merge.
+
+When the person asks for more on a closed work before they merge it, `honsha work reopen` opens it again; it then
+finishes and closes as before.

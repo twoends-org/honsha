@@ -92,6 +92,19 @@ function isFilled(lines: string[] | undefined): boolean {
   return written.length > 0 && !written.some((line) => PLACEHOLDER.test(line));
 }
 
+/** What the plan of a work lacks before code may be written: nothing in the quick lane, which has no plan. */
+export function planProblems(work: Work): string[] {
+  if (work.header.get("Lane") === "quick") return [];
+  const problems: string[] = [];
+  const plan = work.sections.get("Plan") ?? [];
+  const approval = plan.map((line) => /^Approved:\s*(.*)$/.exec(line)?.[1]).find((value) => value !== undefined);
+  if (!isFilled(plan.filter((line) => !line.startsWith("Approved:")))) problems.push('"Plan" is not filled in');
+  if (approval === undefined || approval.trim() === "" || PLACEHOLDER.test(approval)) {
+    problems.push('"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"');
+  }
+  return problems;
+}
+
 const ALWAYS_FILLED = ["Intent", "Scope", "Acceptance criteria", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over"];
 
 /** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
@@ -109,14 +122,7 @@ export function workProblems(text: string): string[] {
     problems.push('"Acceptance criteria" holds no numbered criterion');
   }
 
-  if (lane !== "quick") {
-    const plan = work.sections.get("Plan") ?? [];
-    const approval = plan.map((line) => /^Approved:\s*(.*)$/.exec(line)?.[1]).find((value) => value !== undefined);
-    if (!isFilled(plan.filter((line) => !line.startsWith("Approved:")))) problems.push('"Plan" is not filled in');
-    if (approval === undefined || approval.trim() === "" || PLACEHOLDER.test(approval)) {
-      problems.push('"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"');
-    }
-  }
+  problems.push(...planProblems(work));
   return problems;
 }
 
@@ -133,6 +139,14 @@ export function replaceSection(text: string, heading: string, body: string[]): s
 
 export function isClosed(text: string): boolean {
   return parseWork(text).header.get("Status") === "closed";
+}
+
+/** The file of a closed work that is worked on again: open, with no day of closing. What was verified stays until the next close. */
+export function reopenWork(text: string): string {
+  return text
+    .replaceAll("\r\n", "\n")
+    .replace(/^- Status: .*$/m, "- Status: open")
+    .replace(/^- Closed: .*\n/m, "");
 }
 
 /** The file of a work that is closed: its status, the day, and how it was verified. */
