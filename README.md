@@ -21,12 +21,20 @@ It is being built step by step. This file names only what exists.
   (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
   sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the
   criteria and the plan as the person approved them, the first principles. They see neither the conversation nor the
-  author's account, and they cannot write. A hook holds the session to starting each with the one line that names
+  author's account, and they cannot write. The pack also shows what the work asks now and did not when its plan was
+  approved, read from the first commit that holds the approval, and so does `honsha work check` to the person before
+  they say yes: a criterion that was worded afterwards to fit what was built is seen. A hook holds the session to
+  starting each with the one line that names
   its pack, and another keeps a reviewer's answer as the agent ends, for the command that records it: the author of a
   change carries no verdict on it. The author corrects and asks again by itself; it goes to the person when a
   correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
   before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
   the last one left open.
+- **The agents' model.** The plugin names no model. Its reviewers and assessors have a level, `strong`, and run on
+  the session's model unless a file of the person's on the machine gives that level another: `models.json` in the
+  plugin's folder there, as `{"strong": "<a model>"}`, with a name that the platform takes for an agent's model. The
+  hook that starts an agent passes it on, and `honsha doctor` says where the file is and what it holds. No command
+  writes it: the session has no part in choosing who reads its work.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -45,7 +53,8 @@ It is being built step by step. This file names only what exists.
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
   out, only named with the case in which it is due. A project names its packs in its profile. For Node.js the package
   manager is pnpm alone: a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its
-  own, and `honsha doctor` names that lockfile until it is. None of this enters the
+  own, and `honsha doctor` names that lockfile until it is; and pnpm's own wait before it installs a version that was
+  just published is never shortened. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
   when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
