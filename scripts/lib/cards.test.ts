@@ -32,5 +32,8 @@ test("the index names every card of the core and says where the person decides",
 });
 
 test("a card becomes a section of a larger document", () => {
-  assert.equal(asSection("# Code\n\nWhen: always.\n\n## Names\n\n1. One.\n", "Card: "), "## Card: Code\n\nWhen: always.\n\n### Names\n\n1. One.");
+  assert.equal(
+    asSection("# Code\n\nWhen: always.\n\n## Names\n\n1. One.\n", "Card: "),
+    "## Card: Code\n\nWhen: always.\n\n### Names\n\n1. One.",
+  );
 });

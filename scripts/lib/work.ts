@@ -18,7 +18,9 @@ export function isLane(value: string): value is Lane {
 
 export function checkSlug(slug: string): void {
   if (!SLUG.test(slug) || slug.length > SLUG_LIMIT) {
-    throw new Error(`"${slug}" is no name for a work: use lower-case letters, digits and hyphens, ${SLUG_LIMIT} characters at most`);
+    throw new Error(
+      `"${slug}" is no name for a work: use lower-case letters, digits and hyphens, ${SLUG_LIMIT} characters at most`,
+    );
   }
 }
 
@@ -100,12 +102,21 @@ export function planProblems(work: Work): string[] {
   const approval = plan.map((line) => /^Approved:\s*(.*)$/.exec(line)?.[1]).find((value) => value !== undefined);
   if (!isFilled(plan.filter((line) => !line.startsWith("Approved:")))) problems.push('"Plan" is not filled in');
   if (approval === undefined || approval.trim() === "" || PLACEHOLDER.test(approval)) {
-    problems.push('"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"');
+    problems.push(
+      '"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"',
+    );
   }
   return problems;
 }
 
-const ALWAYS_FILLED = ["Intent", "Scope", "Acceptance criteria", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over"];
+const ALWAYS_FILLED = [
+  "Intent",
+  "Scope",
+  "Acceptance criteria",
+  "Outcome/What changed",
+  "Outcome/Deviations",
+  "Outcome/Left over",
+];
 
 /** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
 export function workProblems(text: string): string[] {

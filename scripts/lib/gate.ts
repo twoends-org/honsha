@@ -30,7 +30,8 @@ export function editRefusal({ path, hasCommit, branch, defaultBranch, read }: Ed
   const file = `${WORK_FOLDER}/${name}.md`;
   if (path === file) return null;
   const text = read(file);
-  if (text === null) return `${file} is missing, and it is the file of this branch's work: restore it before you change anything else.`;
+  if (text === null)
+    return `${file} is missing, and it is the file of this branch's work: restore it before you change anything else.`;
   if (isClosed(text)) {
     return `The work ${name} is closed. If the person asks for more on it, \`honsha work reopen\` opens it again; anything else is a new work.`;
   }

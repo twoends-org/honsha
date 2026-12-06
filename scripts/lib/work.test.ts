@@ -20,7 +20,13 @@ import {
 const template = readFileSync(join(PLUGIN_ROOT, "templates", "work.md"), "utf8");
 
 function fresh(lane: string): string {
-  return renderWork(template, { number: "0007", title: "Add login", lane, branch: "work/0007-add-login", date: "2026-12-06" });
+  return renderWork(template, {
+    number: "0007",
+    title: "Add login",
+    lane,
+    branch: "work/0007-add-login",
+    date: "2026-12-06",
+  });
 }
 
 /** A work's file with everything written that a person and a session write. */
@@ -104,13 +110,32 @@ test("the template gives a file with its header and every section", () => {
   assert.equal(work.header.get("Branch"), "work/0007-add-login");
   assert.deepEqual(
     [...work.sections.keys()],
-    ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over", "Outcome/Review", "Outcome/Verification"],
+    [
+      "Intent",
+      "Scope",
+      "Acceptance criteria",
+      "Plan",
+      "Outcome",
+      "Outcome/What changed",
+      "Outcome/Deviations",
+      "Outcome/Left over",
+      "Outcome/Review",
+      "Outcome/Verification",
+    ],
   );
 });
 
 test("a file as the template gives it lacks everything that is to be written", () => {
   const problems = workProblems(fresh("standard")).join("\n");
-  for (const section of ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome: What changed", "Outcome: Deviations", "Outcome: Left over"]) {
+  for (const section of [
+    "Intent",
+    "Scope",
+    "Acceptance criteria",
+    "Plan",
+    "Outcome: What changed",
+    "Outcome: Deviations",
+    "Outcome: Left over",
+  ]) {
     assert.match(problems, new RegExp(`"${section}" is not filled in`));
   }
   assert.match(problems, /"Plan" is not approved/);
@@ -118,7 +143,10 @@ test("a file as the template gives it lacks everything that is to be written", (
 });
 
 test("criteria that are not numbered are no criteria", () => {
-  const bullets = complete("standard").replace("1. A person with an account logs in.", "- A person with an account logs in.");
+  const bullets = complete("standard").replace(
+    "1. A person with an account logs in.",
+    "- A person with an account logs in.",
+  );
   assert.deepEqual(workProblems(bullets), ['"Acceptance criteria" holds no numbered criterion']);
 });
 
@@ -161,8 +189,14 @@ test("closing sets the status and the day, and writes the verification", () => {
   assert.ok(isClosed(closed));
   assert.equal(work.header.get("Closed"), "2026-12-07");
   assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed"]);
-  assert.deepEqual(work.sections.get("Outcome/Verification")?.filter((line) => line !== ""), ["- `npm test`: passed"]);
-  assert.deepEqual(work.sections.get("Outcome/Left over")?.filter((line) => line !== ""), ["nothing"]);
+  assert.deepEqual(
+    work.sections.get("Outcome/Verification")?.filter((line) => line !== ""),
+    ["- `npm test`: passed"],
+  );
+  assert.deepEqual(
+    work.sections.get("Outcome/Left over")?.filter((line) => line !== ""),
+    ["nothing"],
+  );
   assert.ok(!isClosed(complete("standard")));
 });
 

@@ -46,6 +46,8 @@ try {
     process.exitCode = 2;
   }
 } catch (error) {
-  process.stderr.write(`honsha: the edit hook failed, and the edit goes on: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.stderr.write(
+    `honsha: the edit hook failed, and the edit goes on: ${error instanceof Error ? error.message : String(error)}\n`,
+  );
   process.exitCode = 1;
 }

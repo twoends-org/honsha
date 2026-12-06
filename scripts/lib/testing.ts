@@ -38,7 +38,7 @@ export function commitFile(repository: string, name: string, content: string): v
 }
 
 /** A command of a profile's `verify` that passes on every host. */
-export const PASSES = 'node -e "process.exit(0)"';
+const PASSES = 'node -e "process.exit(0)"';
 
 /** A repository that has joined, with one commit on `main`. */
 export function joinedProject(profile: object = { verify: [PASSES] }): string {

@@ -25,9 +25,13 @@ function project(): string {
 
 /** Writes the file of the work 0001-add-login with this plan, on the work's branch. */
 function writeWork(repository: string, plan: string): void {
-  if (mustGit(repository, "branch", "--show-current") === "main") mustGit(repository, "switch", "--create", "work/0001-add-login");
+  if (mustGit(repository, "branch", "--show-current") === "main")
+    mustGit(repository, "switch", "--create", "work/0001-add-login");
   mkdirSync(join(repository, "docs", "work"), { recursive: true });
-  writeFileSync(join(repository, "docs", "work", "0001-add-login.md"), `# 0001 Add login\n\n- Lane: standard\n- Status: open\n\n## Plan\n\n${plan}\n`);
+  writeFileSync(
+    join(repository, "docs", "work", "0001-add-login.md"),
+    `# 0001 Add login\n\n- Lane: standard\n- Status: open\n\n## Plan\n\n${plan}\n`,
+  );
 }
 
 test("outside a project that has joined an edit goes on", () => {

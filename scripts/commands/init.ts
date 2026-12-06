@@ -32,12 +32,18 @@ function detectProvider(root: string): Provider {
 function detectPacks(root: string): string[] {
   const manifest = join(root, "package.json");
   const node = existsSync(manifest);
-  const typescript = existsSync(join(root, "tsconfig.json")) || (node && /"typescript"\s*:/.test(readFileSync(manifest, "utf8")));
+  const typescript =
+    existsSync(join(root, "tsconfig.json")) || (node && /"typescript"\s*:/.test(readFileSync(manifest, "utf8")));
   return [...(typescript ? ["typescript"] : []), ...(node ? ["node"] : [])];
 }
 
 function detectedProfile(root: string): Profile {
-  return { ...defaultProfile(), defaultBranch: detectDefaultBranch(root), provider: detectProvider(root), packs: detectPacks(root) };
+  return {
+    ...defaultProfile(),
+    defaultBranch: detectDefaultBranch(root),
+    provider: detectProvider(root),
+    packs: detectPacks(root),
+  };
 }
 
 /** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. */
@@ -71,12 +77,14 @@ export function init(folder: string, log: Log): void {
   if (existsSync(profileFile)) parseProfile(readFileSync(profileFile, "utf8"));
   place(root, PROFILE_FILE, () => `${JSON.stringify(detectedProfile(root), null, 2)}\n`, log);
 
-  for (const name of readdirSync(PROJECT_TEMPLATES).sort()) {
+  for (const name of readdirSync(PROJECT_TEMPLATES).toSorted()) {
     place(root, join(PROJECT_DOCS, name), () => readFileSync(join(PROJECT_TEMPLATES, name), "utf8"), log);
   }
 
   log(GUARD_LINES[ensurePrePush(root)]);
   log("");
-  log(`Next, in ${relative(process.cwd(), root) || "this folder"}: set \`verify\` in ${PROFILE_FILE} to the commands that check`);
+  log(
+    `Next, in ${relative(process.cwd(), root) || "this folder"}: set \`verify\` in ${PROFILE_FILE} to the commands that check`,
+  );
   log(`the project, and fill ${PROJECT_DOCS}/ in.`);
 }

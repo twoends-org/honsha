@@ -19,19 +19,32 @@ const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|
 /** What a path can show of a sensitive change. What it cannot show belongs to the planned lane, which is always read for security. */
 const SENSITIVE: [RegExp, string][] = [
   [
-    word("auth|authn|authz|authentication|authorization|authorisation|login|logout|signin|signup|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies"),
+    word(
+      "auth|authn|authz|authentication|authorization|authorisation|login|logout|signin|signup|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies",
+    ),
     "authentication, sessions or permissions",
   ],
-  [word("secret|secrets|token|tokens|apikey|crypto|cryptography|encrypt|encryption|decrypt|cipher|certificate|certificates"), "secrets or cryptography"],
+  [
+    word(
+      "secret|secrets|token|tokens|apikey|crypto|cryptography|encrypt|encryption|decrypt|cipher|certificate|certificates",
+    ),
+    "secrets or cryptography",
+  ],
   [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
-  [/^\.github\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/, "CI or deployment"],
+  [
+    /^\.github\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/,
+    "CI or deployment",
+  ],
   [/(^|\/)(deploy|deployment|infra|infrastructure|terraform|k8s|kubernetes|helm)\//, "CI or deployment"],
   [
     /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|\.npmrc|\.yarnrc[^/]*|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|Pipfile(\.lock)?|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|composer\.(json|lock)|Package\.(swift|resolved))$/,
     "dependencies or the package manager",
   ],
   [/(^|\/)migrations?\/|\.sql$/, "a data schema"],
-  [/(^|\/)(\.gitleaks[^/]*|\.betterleaks[^/]*|\.trivyignore|\.snyk|osv-scanner\.toml|CODEOWNERS)$/, "security testing or the code owners"],
+  [
+    /(^|\/)(\.gitleaks[^/]*|\.betterleaks[^/]*|\.trivyignore|\.snyk|osv-scanner\.toml|CODEOWNERS)$/,
+    "security testing or the code owners",
+  ],
   [/(^|\/)(hooks|\.husky)\//, "hooks, which run by themselves"],
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
@@ -48,10 +61,13 @@ export function sensitiveReasons(paths: string[], listed: string[]): string[] {
     const builtIn = SENSITIVE.find(([pattern]) => pattern.test(path));
     if (builtIn !== undefined) add(builtIn[1], path);
   }
-  return [...byReason].map(([reason, files]) => `${reason}: ${files.slice(0, 3).join(", ")}${files.length > 3 ? `, and ${files.length - 3} more` : ""}`);
+  return [...byReason].map(
+    ([reason, files]) =>
+      `${reason}: ${files.slice(0, 3).join(", ")}${files.length > 3 ? `, and ${files.length - 3} more` : ""}`,
+  );
 }
 
-export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
+const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 export type Severity = (typeof SEVERITIES)[number];
 
 export interface Report {
@@ -79,10 +95,14 @@ export function parseReport(answer: string): Report {
   const first = text.split("\n")[0] ?? "";
   const [, verdict, commit] = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim()) ?? [];
   if ((verdict !== "pass" && verdict !== "fail") || commit === undefined) {
-    throw new Error(`a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`);
+    throw new Error(
+      `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`,
+    );
   }
   const report: Report = { verdict, commit, findings: { critical: 0, high: 0, medium: 0, low: 0 }, graveBefore: false };
-  for (const [, found = "", before] of text.matchAll(/^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim)) {
+  for (const [, found = "", before] of text.matchAll(
+    /^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim,
+  )) {
     const severity = SEVERITIES.find((each) => each === found.toLowerCase());
     if (severity === undefined) continue;
     report.findings[severity] += 1;
@@ -92,7 +112,9 @@ export function parseReport(answer: string): Report {
 }
 
 export function findingsLine(findings: Record<Severity, number>): string {
-  const parts = SEVERITIES.filter((severity) => findings[severity] > 0).map((severity) => `${findings[severity]} ${severity}`);
+  const parts = SEVERITIES.filter((severity) => findings[severity] > 0).map(
+    (severity) => `${findings[severity]} ${severity}`,
+  );
   return parts.length > 0 ? ` (${parts.join(", ")})` : "";
 }
 
@@ -132,11 +154,15 @@ export function renderPack(input: PackInput): string {
       ? []
       : [
           `- What changed since the last round, which read ${earlier.head}: \`${input.folder}/since.patch\``,
-          ...earlier.reviewers.map((reviewer) => `- The last report of the ${reviewer}: \`${earlier.folder}/${reviewer}.md\``),
+          ...earlier.reviewers.map(
+            (reviewer) => `- The last report of the ${reviewer}: \`${earlier.folder}/${reviewer}.md\``,
+          ),
         ]),
     `- The project's checks, which passed on this commit when the pack was built: ${input.checks.map((check) => `\`${check}\``).join(", ")}`,
     "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
-    ...(input.securityReasons.length > 0 ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)] : []),
+    ...(input.securityReasons.length > 0
+      ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)]
+      : []),
     "",
     "## Commits",
     "",
@@ -214,12 +240,19 @@ export function reviewSection(rounds: Round[], root = ""): string[] {
     LEFT_OPEN.flatMap((heading) => {
       const part = partOf(last.reports[reviewer] ?? "", heading);
       if (part.length === 0) return [];
-      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...part.map((line) => `> ${fromRoot(line)}`.trimEnd())];
+      return [
+        "",
+        `**${reviewer}**, ${heading.toLowerCase()}:`,
+        "",
+        ...part.map((line) => `> ${fromRoot(line)}`.trimEnd()),
+      ];
     }),
   );
   return [
     ...rounds.map(roundLine),
     "",
-    ...(open.length === 0 ? ["The last round left nothing open."] : ["What the last round left open, in the reviewers' words:", ...open]),
+    ...(open.length === 0
+      ? ["The last round left nothing open."]
+      : ["What the last round left open, in the reviewers' words:", ...open]),
   ];
 }

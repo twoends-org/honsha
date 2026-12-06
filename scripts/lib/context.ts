@@ -20,7 +20,9 @@ export interface StartInput {
 
 function guardNote(guard: GuardState): string[] {
   if (guard === "foreign" || guard === "hooks-path") {
-    return ["- The pre-push guard is not in place here, since the repository has hooks of its own: only rule 3 stops a wrong push."];
+    return [
+      "- The pre-push guard is not in place here, since the repository has hooks of its own: only rule 3 stops a wrong push.",
+    ];
   }
   if (guard === "not-a-repository") return ["- This folder is not a git repository: tell the person."];
   return [];

@@ -27,7 +27,10 @@ test("commands that pass print one line each, and their output stays in the log"
 test("the first command that fails shows its output and stops the rest", () => {
   const { passed, results, lines } = run(temporaryRepository(), [PASSES, FAILS, PASSES]);
   assert.equal(passed, false);
-  assert.deepEqual(results.map((result) => result.passed), [true, false]);
+  assert.deepEqual(
+    results.map((result) => result.passed),
+    [true, false],
+  );
   const shown = lines.join("\n");
   assert.match(shown, /failed   node -e/);
   assert.match(shown, /654321/);
@@ -56,7 +59,10 @@ test("the log opens with the commit that was checked, and says when the files we
   const commit = mustGit(repository, "rev-parse", "HEAD");
   assert.match(readFileSync(run(repository, [PASSES]).logFile, "utf8"), new RegExp(`^honsha verify, on ${commit}\n`));
   writeFileSync(join(repository, "two.txt"), "two\n");
-  assert.match(readFileSync(run(repository, [PASSES]).logFile, "utf8"), new RegExp(`^honsha verify, on ${commit}, with changes that are not committed\n`));
+  assert.match(
+    readFileSync(run(repository, [PASSES]).logFile, "utf8"),
+    new RegExp(`^honsha verify, on ${commit}, with changes that are not committed\n`),
+  );
 });
 
 test("no command, or no repository, is an error and not a pass", () => {

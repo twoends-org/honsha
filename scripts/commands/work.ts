@@ -54,7 +54,9 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
   }
   const current = git(root, "branch", "--show-current");
   if (current !== profile.defaultBranch) {
-    throw new Error(`a work starts from ${profile.defaultBranch}, and this is ${current || "no branch"}: switch to it first`);
+    throw new Error(
+      `a work starts from ${profile.defaultBranch}, and this is ${current || "no branch"}: switch to it first`,
+    );
   }
 
   const name = workName(highestNumber(takenNames(root)) + 1, slug);
@@ -101,7 +103,9 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   problems.push(...review.problems);
   if (problems.length > 0) {
     for (const problem of problems) log(`missing  ${problem}`);
-    throw new Error(`the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`);
+    throw new Error(
+      `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
+    );
   }
   const run = runVerify(root, profile.verify, log);
   if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
@@ -124,7 +128,8 @@ export function workCheck(folder: string, log: Log): void {
 function nextSteps({ profile }: Project, work: CurrentWork): string[] {
   const merge = `The person merges ${work.branch} into ${profile.defaultBranch}: you never do.`;
   if (profile.provider === "none") return [merge];
-  if (profile.provider === "other") return ["Open the merge request on the repository's host, with the work's file as its text.", merge];
+  if (profile.provider === "other")
+    return ["Open the merge request on the repository's host, with the work's file as its text.", merge];
   const title = parseWork(work.text).title.replaceAll('"', '\\"');
   return [
     "Open the pull request:",
@@ -162,7 +167,9 @@ export function workClose(folder: string, today: string, log: Log): void {
   if (profile.provider !== "none") {
     const push = tryGit(root, "push", "--set-upstream", "origin", work.branch);
     if (!push.ok) {
-      throw new Error(`the work is closed, and its push failed. Run \`honsha work close\` again once this is solved:\n${push.output}`);
+      throw new Error(
+        `the work is closed, and its push failed. Run \`honsha work close\` again once this is solved:\n${push.output}`,
+      );
     }
     log(`pushed   ${work.branch}`);
   }

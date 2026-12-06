@@ -47,7 +47,8 @@ test("before the plan is approved only the work's own file may be edited", () =>
 });
 
 test("once the plan is approved the project is open, in both lanes that have one", () => {
-  for (const lane of ["standard", "planned"]) assert.equal(attempt({ work: workFile(lane, { approved: true }) }), null, lane);
+  for (const lane of ["standard", "planned"])
+    assert.equal(attempt({ work: workFile(lane, { approved: true }) }), null, lane);
 });
 
 test("the quick lane, which has no plan, is open from the start", () => {

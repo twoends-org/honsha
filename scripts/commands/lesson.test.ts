@@ -10,8 +10,10 @@ import { workClose, workNew } from "./work.ts";
 isolateGit();
 
 const TODAY = "2026-12-06";
-const LOCKFILE = "Symptom: The build passes here and fails in CI.\nCause: The lockfile was not committed.\nDo: Commit the lockfile with the manifest.\n";
-const HEREDOC = "Symptom: A script written in a heredoc lost its backslashes.\nCause: The shell reads them.\nDo: Write the file with the edit tool.\n";
+const LOCKFILE =
+  "Symptom: The build passes here and fails in CI.\nCause: The lockfile was not committed.\nDo: Commit the lockfile with the manifest.\n";
+const HEREDOC =
+  "Symptom: A script written in a heredoc lost its backslashes.\nCause: The shell reads them.\nDo: Write the file with the edit tool.\n";
 
 function capture(run: (log: (line: string) => void) => void): string {
   const lines: string[] = [];
@@ -46,7 +48,10 @@ test("a project's lesson needs an open work, since nothing changes in the reposi
   const { repository } = projectWithWork();
   fillWork(repository, "0001-add-login");
   workClose(repository, TODAY, () => {});
-  assert.throws(() => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {}), /is closed, and a project's lesson is committed with an open work/);
+  assert.throws(
+    () => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {}),
+    /is closed, and a project's lesson is committed with an open work/,
+  );
 });
 
 test("the machine's lesson is written outside the repository, with or without a work", () => {
@@ -54,41 +59,77 @@ test("the machine's lesson is written outside the repository, with or without a 
   mustGit(repository, "switch", "main");
   const shown = capture((log) => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, log));
   assert.match(shown, /^added {4}shell\.md, in the machine's lessons \(1 of 10\)$/);
-  assert.match(readFileSync(join(machine, "lessons", "shell.md"), "utf8"), /^# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: A script/);
+  assert.match(
+    readFileSync(join(machine, "lessons", "shell.md"), "utf8"),
+    /^# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: A script/,
+  );
   assert.ok(!existsSync(join(repository, "docs", "lessons")));
 });
 
 test("the machine's lessons wait for a session to name their folder", () => {
   const repository = joinedProject();
-  assert.throws(() => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {}), /the machine's lessons have no folder yet/);
+  assert.throws(
+    () => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {}),
+    /the machine's lessons have no folder yet/,
+  );
   assert.deepEqual(lessonTopics(repository), { project: [], machine: [] });
 });
 
 test("a store that does not exist, a wrong topic and a wrong lesson write nothing", () => {
   const { repository } = projectWithWork();
-  assert.throws(() => lessonAdd(repository, "plugin", "build", LOCKFILE, TODAY, () => {}), /"plugin" is neither of project, machine/);
+  assert.throws(
+    () => lessonAdd(repository, "plugin", "build", LOCKFILE, TODAY, () => {}),
+    /"plugin" is neither of project, machine/,
+  );
   assert.throws(() => lessonAdd(repository, "project", "Build", LOCKFILE, TODAY, () => {}), /is no name for a topic/);
-  assert.throws(() => lessonAdd(repository, "project", "build", "It broke.", TODAY, () => {}), /a lesson is three lines/);
+  assert.throws(
+    () => lessonAdd(repository, "project", "build", "It broke.", TODAY, () => {}),
+    /a lesson is three lines/,
+  );
   assert.ok(!existsSync(join(repository, "docs", "lessons")));
 });
 
 test("a new topic names the ones that the store has, so that a lesson is not put beside its own topic", () => {
   const { repository } = projectWithWork();
   lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
-  const shown = capture((log) => lessonAdd(repository, "project", "ci", "Symptom: The job hangs.\nCause: It waits for input.\nDo: Pass --yes.\n", TODAY, log));
+  const shown = capture((log) =>
+    lessonAdd(
+      repository,
+      "project",
+      "ci",
+      "Symptom: The job hangs.\nCause: It waits for input.\nDo: Pass --yes.\n",
+      TODAY,
+      log,
+    ),
+  );
   assert.match(shown, /"ci" is a new topic\. If the lesson belongs to one of these, move it there: build\./);
-  const again = capture((log) => lessonAdd(repository, "project", "ci", "Symptom: The job is slow.\nCause: No cache.\nDo: Cache the store.\n", TODAY, log));
+  const again = capture((log) =>
+    lessonAdd(
+      repository,
+      "project",
+      "ci",
+      "Symptom: The job is slow.\nCause: No cache.\nDo: Cache the store.\n",
+      TODAY,
+      log,
+    ),
+  );
   assert.doesNotMatch(again, /new topic/);
   assert.match(again, /\(2 of 10\)/);
 });
 
 test("the lessons of both stores are found by their words, and the topics are named with no word", () => {
   const { repository } = projectWithWork();
-  assert.equal(capture((log) => lessonFind(repository, [], log)), "No lesson is written yet.");
+  assert.equal(
+    capture((log) => lessonFind(repository, [], log)),
+    "No lesson is written yet.",
+  );
   lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
   lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
 
-  assert.equal(capture((log) => lessonFind(repository, [], log)), "project: build (1)\nmachine: shell (1)");
+  assert.equal(
+    capture((log) => lessonFind(repository, [], log)),
+    "project: build (1)\nmachine: shell (1)",
+  );
   assert.deepEqual(lessonTopics(repository), { project: ["build"], machine: ["shell"] });
   assert.equal(
     capture((log) => lessonFind(repository, ["lockfile"], log)),
@@ -96,5 +137,8 @@ test("the lessons of both stores are found by their words, and the topics are na
   );
   const both = capture((log) => lessonFind(repository, ["the"], log));
   assert.match(both, /^build \(project\)[\s\S]*\n\nshell \(machine\), 2026-12-06\n/);
-  assert.match(capture((log) => lessonFind(repository, ["lockfile", "heredoc"], log)), /^No lesson holds all of: lockfile heredoc\./);
+  assert.match(
+    capture((log) => lessonFind(repository, ["lockfile", "heredoc"], log)),
+    /^No lesson holds all of: lockfile heredoc\./,
+  );
 });

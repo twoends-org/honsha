@@ -11,7 +11,10 @@ isolateGit();
 
 /** Starts the hook as the platform does when the person sends a message. */
 function prompt(input: string): { status: number | null; output: string; errors: string } {
-  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-prompt.ts")], { input, encoding: "utf8" });
+  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-prompt.ts")], {
+    input,
+    encoding: "utf8",
+  });
   return { status: result.status, output: result.stdout, errors: result.stderr };
 }
 

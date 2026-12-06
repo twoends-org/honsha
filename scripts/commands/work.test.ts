@@ -64,7 +64,10 @@ test("the quick lane's file says that it has no plan", () => {
   const repository = project();
   const lines = open(repository, "fix-typo", "quick").join("\n");
   const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-fix-typo.md"), "utf8"));
-  assert.deepEqual(work.sections.get("Plan")?.filter((line) => line !== ""), ["None: the quick lane has no plan."]);
+  assert.deepEqual(
+    work.sections.get("Plan")?.filter((line) => line !== ""),
+    ["None: the quick lane has no plan."],
+  );
   assert.match(lines, /then do the work/);
 });
 
@@ -74,14 +77,21 @@ test("the number is the next after every work's, a file's or a branch's", () => 
   mustGit(repository, "add", "--all");
   mustGit(repository, "commit", "--message", "open the first");
   mustGit(repository, "switch", "main");
-  assert.ok(!existsSync(join(repository, "docs", "work")), "main holds no work's file: the branch alone gives the number");
+  assert.ok(
+    !existsSync(join(repository, "docs", "work")),
+    "main holds no work's file: the branch alone gives the number",
+  );
   open(repository, "second");
   assert.equal(mustGit(repository, "branch", "--show-current"), "work/0002-second");
 
   mustGit(repository, "switch", "main");
   mustGit(repository, "branch", "--delete", "--force", "work/0001-first", "work/0002-second");
   open(repository, "third");
-  assert.equal(mustGit(repository, "branch", "--show-current"), "work/0003-third", "the file that was left gives the number");
+  assert.equal(
+    mustGit(repository, "branch", "--show-current"),
+    "work/0003-third",
+    "the file that was left gives the number",
+  );
 });
 
 test("a work starts from the default branch, in a repository that has a commit", () => {
@@ -119,7 +129,10 @@ test("a complete work whose checks fail cannot be closed", () => {
   open(repository, "add-login");
   complete(repository, "0001-add-login");
   assert.throws(() => workClose(repository, TODAY, () => {}), /the project's checks fail/);
-  assert.equal(parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8")).header.get("Status"), "open");
+  assert.equal(
+    parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8")).header.get("Status"),
+    "open",
+  );
 });
 
 test("a check of a complete work passes and changes nothing", () => {
@@ -127,7 +140,10 @@ test("a check of a complete work passes and changes nothing", () => {
   open(repository, "add-login");
   complete(repository, "0001-add-login");
   const before = mustGit(repository, "rev-parse", "HEAD");
-  assert.match(capture((log) => workCheck(repository, log)), /The work can be closed/);
+  assert.match(
+    capture((log) => workCheck(repository, log)),
+    /The work can be closed/,
+  );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
@@ -157,7 +173,10 @@ test("closing again does nothing more", () => {
   complete(repository, "0001-add-login");
   workClose(repository, TODAY, () => {});
   const closed = mustGit(repository, "rev-parse", "HEAD");
-  assert.match(capture((log) => workClose(repository, TODAY, log)), /is closed already/);
+  assert.match(
+    capture((log) => workClose(repository, TODAY, log)),
+    /is closed already/,
+  );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), closed);
 });
 
@@ -171,7 +190,10 @@ test("where the repository has a host, closing pushes the branch and says how th
   complete(repository, "0001-add-login");
   const shown = capture((log) => workClose(repository, TODAY, log));
 
-  assert.equal(mustGit(remote, "rev-parse", "refs/heads/work/0001-add-login"), mustGit(repository, "rev-parse", "HEAD"));
+  assert.equal(
+    mustGit(remote, "rev-parse", "refs/heads/work/0001-add-login"),
+    mustGit(repository, "rev-parse", "HEAD"),
+  );
   assert.match(shown, /pushed {3}work\/0001-add-login/);
   assert.match(
     shown,
@@ -212,6 +234,9 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   workClose(repository, "2026-12-08", () => {});
   const closed = parseWork(readFileSync(file, "utf8"));
   assert.equal(closed.header.get("Closed"), "2026-12-08");
-  assert.match(closed.sections.get("Outcome/Verification")?.join("\n") ?? "", new RegExp(`Verified on commit ${verified}, 2026-12-08`));
+  assert.match(
+    closed.sections.get("Outcome/Verification")?.join("\n") ?? "",
+    new RegExp(`Verified on commit ${verified}, 2026-12-08`),
+  );
   assert.equal((readFileSync(file, "utf8").match(/Verified on commit/g) ?? []).length, 1);
 });

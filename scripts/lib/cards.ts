@@ -17,7 +17,7 @@ export function knownPacks(): string[] {
   return readdirSync(PACKS_FOLDER)
     .filter((file) => file.endsWith(".md"))
     .map((file) => file.replace(/\.md$/, ""))
-    .sort();
+    .toSorted();
 }
 
 /** The cards of a project with these packs, the core's first. */
@@ -37,8 +37,5 @@ export function readIndex(): string {
 
 /** A card as a part of a larger document: its title and its headings one level down, under this prefix. */
 export function asSection(card: string, prefix: string): string {
-  return card
-    .trim()
-    .replace(/^# /, `# ${prefix}`)
-    .replace(/^#/gm, "##");
+  return card.trim().replace(/^# /, `# ${prefix}`).replace(/^#/gm, "##");
 }

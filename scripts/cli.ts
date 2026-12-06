@@ -20,9 +20,10 @@ const MINIMUM_NODE = 26;
 const log = (line: string): void => console.log(line);
 const here = (): string => process.cwd();
 
+const two = (part: number): string => String(part).padStart(2, "0");
+
 function today(): string {
   const now = new Date();
-  const two = (part: number): string => String(part).padStart(2, "0");
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
@@ -35,7 +36,8 @@ function piped(what: string): string {
 
 /** The commands that check a work take no option: each has one way to run, and none that asks less of the work. */
 function nothingMore(name: string, args: string[]): void {
-  if (args.length > 0) throw new Error(`\`honsha ${name}\` takes nothing after it, and has no option: "${args.join(" ")}"`);
+  if (args.length > 0)
+    throw new Error(`\`honsha ${name}\` takes nothing after it, and has no option: "${args.join(" ")}"`);
 }
 
 const COMMANDS = new Map<string, Command>([
@@ -83,7 +85,8 @@ const COMMANDS = new Map<string, Command>([
     "work close",
     {
       usage: "work close",
-      summary: "On the person's yes: check the work, record its review and verification, commit that and push the branch.",
+      summary:
+        "On the person's yes: check the work, record its review and verification, commit that and push the branch.",
       run(args) {
         nothingMore("work close", args);
         workClose(here(), today(), log);
@@ -108,7 +111,8 @@ const COMMANDS = new Map<string, Command>([
       summary: "Record a reviewer's answer, whole and unchanged, and say what comes next.",
       run(args) {
         const [reviewer, ...more] = args;
-        if (reviewer === undefined || more.length > 0) throw new Error("review record takes the reviewer's name, and its answer on stdin");
+        if (reviewer === undefined || more.length > 0)
+          throw new Error("review record takes the reviewer's name, and its answer on stdin");
         reviewRecord(here(), reviewer, piped("the reviewer's answer"), log);
       },
     },
@@ -128,7 +132,8 @@ const COMMANDS = new Map<string, Command>([
     "lesson add",
     {
       usage: "lesson add project|machine <topic>   (on stdin, one line each: Symptom: … / Cause: … / Do: …)",
-      summary: "Write a lesson down: the project's, committed with the current work, or this machine's, for what is true of its tools.",
+      summary:
+        "Write a lesson down: the project's, committed with the current work, or this machine's, for what is true of its tools.",
       run(args) {
         const [store, topic, ...more] = args;
         if (store === undefined || topic === undefined || more.length > 0) {
@@ -142,7 +147,8 @@ const COMMANDS = new Map<string, Command>([
     "lesson find",
     {
       usage: "lesson find [word…]",
-      summary: "Print the lessons, the project's and the machine's, that hold every word. With no word, name the topics.",
+      summary:
+        "Print the lessons, the project's and the machine's, that hold every word. With no word, name the topics.",
       run(args) {
         lessonFind(here(), args, log);
       },
@@ -152,7 +158,8 @@ const COMMANDS = new Map<string, Command>([
     "topics",
     {
       usage: "topics [card]",
-      summary: "Print when to consider what, or one card of the plugin's practice: code, security, or a pack of the project.",
+      summary:
+        "Print when to consider what, or one card of the plugin's practice: code, security, or a pack of the project.",
       run(args) {
         if (args.length > 1) throw new Error("topics takes one card at most, such as code");
         topics(here(), args[0], log);

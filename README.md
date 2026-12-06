@@ -47,19 +47,19 @@ It is being built step by step. This file names only what exists.
 
 ## Commands
 
-| Command                                 | What it does                                                                     |
-| --------------------------------------- | -------------------------------------------------------------------------------- |
-| `honsha init [folder]`                  | Makes a repository join: profile, `docs/project/`, the guard. Safe to run again. |
-| `honsha work new <slug> --lane <lane>`  | Opens a work from the default branch: its file and its branch.                   |
-| `honsha verify`                         | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
-| `honsha review`                         | Runs the checks, builds the round's pack and names the reviewers to start.       |
-| `honsha review record <reviewer>`       | Records a reviewer's answer, from stdin, and says what comes next.               |
-| `honsha work check`                     | Says what the current work lacks before it can be closed. Changes nothing.       |
-| `honsha work close`                     | Checks, records review and verification, commits that and pushes the branch.     |
-| `honsha work reopen`                    | Opens a closed work again, for what the person asks before they merge.           |
-| `honsha lesson add <store> <topic>`     | Writes a lesson, from stdin, in the store `project` or `machine`.                |
-| `honsha lesson find [word…]`            | Prints the lessons of both stores that hold every word; alone, names the topics. |
-| `honsha topics [card]`                  | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
+| Command                                | What it does                                                                     |
+| -------------------------------------- | -------------------------------------------------------------------------------- |
+| `honsha init [folder]`                 | Makes a repository join: profile, `docs/project/`, the guard. Safe to run again. |
+| `honsha work new <slug> --lane <lane>` | Opens a work from the default branch: its file and its branch.                   |
+| `honsha verify`                        | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
+| `honsha review`                        | Runs the checks, builds the round's pack and names the reviewers to start.       |
+| `honsha review record <reviewer>`      | Records a reviewer's answer, from stdin, and says what comes next.               |
+| `honsha work check`                    | Says what the current work lacks before it can be closed. Changes nothing.       |
+| `honsha work close`                    | Checks, records review and verification, commits that and pushes the branch.     |
+| `honsha work reopen`                   | Opens a closed work again, for what the person asks before they merge.           |
+| `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
+| `honsha lesson find [word…]`           | Prints the lessons of both stores that hold every word; alone, names the topics. |
+| `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
 change as it stands, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the
@@ -69,15 +69,15 @@ change is proposed there; it opens no pull request by itself yet.
 
 `honsha.json`, at the repository's root. Every key is optional, and a key that the plugin does not know is refused.
 
-| Key                      | Default  | What                                                                |
-| ------------------------ | -------- | ------------------------------------------------------------------- |
-| `language`               | `"en"`   | the language of the project's documents                             |
-| `defaultBranch`          | `"main"` | the branch that only the person moves                               |
-| `provider`               | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted   |
-| `verify`                 | `[]`     | the commands that check the project, in order                       |
-| `packs`                  | `[]`     | the project's packs, among `typescript` and `node`                  |
-| `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads          |
-| `securityAssessmentDays` | `30`     | how many days an assessment of the whole project stays current      |
+| Key                      | Default  | What                                                              |
+| ------------------------ | -------- | ----------------------------------------------------------------- |
+| `language`               | `"en"`   | the language of the project's documents                           |
+| `defaultBranch`          | `"main"` | the branch that only the person moves                             |
+| `provider`               | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted |
+| `verify`                 | `[]`     | the commands that check the project, in order                     |
+| `packs`                  | `[]`     | the project's packs, among `typescript` and `node`                |
+| `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads        |
+| `securityAssessmentDays` | `30`     | how many days an assessment of the whole project stays current    |
 
 ## Try it
 
@@ -89,11 +89,16 @@ claude --plugin-dir <this folder>
 
 ## Work on it
 
-The scripts are TypeScript that Node.js runs directly: the plugin needs no package to run. The two packages of
-`package.json` only check the types, and nobody who uses the plugin installs them.
+The scripts are TypeScript that Node.js runs directly: the plugin needs no package to run. The packages of
+`package.json` only check the scripts, and nobody who uses the plugin installs them.
 
 ```
 node --test
 npm ci
 npm run check
+npm run format
 ```
+
+`npm run check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
+exported or installed and never used (`knip`), and the format (`prettier`). `npm run format` rewrites the files in
+that format.

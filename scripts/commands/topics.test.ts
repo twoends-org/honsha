@@ -14,7 +14,10 @@ function shown(folder: string, card?: string): string {
 test("alone it names the cards of the project, its packs among them, and prints the index", () => {
   const project = joinedProject({ packs: ["typescript", "node"] });
   const text = shown(project);
-  assert.match(text, /^Cards: code, security, typescript, node\. `honsha topics <card>` prints one\.\n\n# When to consider what\n/);
+  assert.match(
+    text,
+    /^Cards: code, security, typescript, node\. `honsha topics <card>` prints one\.\n\n# When to consider what\n/,
+  );
   assert.match(text, /## Law \(the person decides\)/);
 });
 

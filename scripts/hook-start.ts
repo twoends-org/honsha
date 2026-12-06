@@ -48,7 +48,9 @@ function start(): string {
  * argument that the platform did not fill in still opens with `${`.
  */
 function machineData(): string | null {
-  const given = [process.argv[2], process.env.CLAUDE_PLUGIN_DATA].find((value) => value !== undefined && value !== "" && !value.startsWith("${"));
+  const given = [process.argv[2], process.env.CLAUDE_PLUGIN_DATA].find(
+    (value) => value !== undefined && value !== "" && !value.startsWith("${"),
+  );
   return given ?? null;
 }
 

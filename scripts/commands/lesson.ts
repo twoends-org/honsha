@@ -4,7 +4,19 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { addLesson, checkTopic, holdsAll, isStore, LESSONS_FOLDER, parseFields, parseTopic, shownLesson, STORES, TOPIC_CAP, type Store } from "../lib/lessons.ts";
+import {
+  addLesson,
+  checkTopic,
+  holdsAll,
+  isStore,
+  LESSONS_FOLDER,
+  parseFields,
+  parseTopic,
+  shownLesson,
+  STORES,
+  TOPIC_CAP,
+  type Store,
+} from "../lib/lessons.ts";
 import { currentWork, machineFolder, projectAt, type Log } from "../lib/project.ts";
 import { isClosed } from "../lib/work.ts";
 
@@ -21,7 +33,7 @@ function topicsOf(root: string, store: Store): { topic: string; text: string }[]
   if (folder === null || !existsSync(folder)) return [];
   return readdirSync(folder)
     .filter((file) => file.endsWith(".md"))
-    .sort()
+    .toSorted()
     .map((file) => ({ topic: file.replace(/\.md$/, ""), text: readFileSync(join(folder, file), "utf8") }));
 }
 
@@ -37,7 +49,8 @@ export function lessonTopics(root: string): Record<Store, string[]> {
 /** `fields` is the lesson as its author gives it, on three lines. `today` is the day, as `2026-12-06`. */
 export function lessonAdd(folder: string, store: string, topic: string, fields: string, today: string, log: Log): void {
   const { root } = projectAt(folder);
-  if (!isStore(store)) throw new Error(`a lesson is the project's or the machine's: "${store}" is neither of ${STORES.join(", ")}`);
+  if (!isStore(store))
+    throw new Error(`a lesson is the project's or the machine's: "${store}" is neither of ${STORES.join(", ")}`);
   checkTopic(topic);
   const lesson = parseFields(fields);
 
@@ -45,11 +58,15 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   if (store === "project") {
     // A project's lesson is a file of the repository, and nothing changes there outside a work.
     const work = currentWork(root);
-    if (isClosed(work.text)) throw new Error(`${work.path} is closed, and a project's lesson is committed with an open work`);
+    if (isClosed(work.text))
+      throw new Error(`${work.path} is closed, and a project's lesson is committed with an open work`);
     heading = `${today}, ${work.name}`;
   }
   const target = storeFolder(root, store);
-  if (target === null) throw new Error("the machine's lessons have no folder yet: it is named when a session with the plugin starts in this repository");
+  if (target === null)
+    throw new Error(
+      "the machine's lessons have no folder yet: it is named when a session with the plugin starts in this repository",
+    );
 
   const file = join(target, `${topic}.md`);
   const others = topicsOf(root, store).map((each) => each.topic);
@@ -83,7 +100,8 @@ export function lessonFind(folder: string, words: string[], log: Log): void {
         .map((lesson) => shownLesson(topic, store, lesson)),
     ),
   );
-  if (found.length === 0) return log(`No lesson holds all of: ${words.join(" ")}. \`honsha lesson find\` alone names the topics.`);
+  if (found.length === 0)
+    return log(`No lesson holds all of: ${words.join(" ")}. \`honsha lesson find\` alone names the topics.`);
   found.forEach((lines, index) => {
     if (index > 0) log("");
     for (const line of lines) log(line);

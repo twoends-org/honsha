@@ -35,7 +35,9 @@ const TOPIC_LIMIT = 30;
 
 export function checkTopic(topic: string): void {
   if (!TOPIC.test(topic) || topic.length > TOPIC_LIMIT) {
-    throw new Error(`"${topic}" is no name for a topic: use lower-case letters, digits and hyphens, ${TOPIC_LIMIT} characters at most`);
+    throw new Error(
+      `"${topic}" is no name for a topic: use lower-case letters, digits and hyphens, ${TOPIC_LIMIT} characters at most`,
+    );
   }
 }
 
@@ -43,11 +45,16 @@ export function checkTopic(topic: string): void {
 export function parseFields(text: string): Omit<Lesson, "heading"> {
   const found = new Map<Field, string>();
   const problems: string[] = [];
-  for (const line of text.split(/\r?\n/).map((each) => each.trim()).filter((each) => each !== "")) {
+  for (const line of text
+    .split(/\r?\n/)
+    .map((each) => each.trim())
+    .filter((each) => each !== "")) {
     const [, label = "", value = ""] = /^(?:[-*]\s*)?(Symptom|Cause|Do):\s*(.*)$/i.exec(line) ?? [];
     const field = FIELDS.find((each) => each.toLowerCase() === label.toLowerCase());
     if (field === undefined) {
-      problems.push(`a line that opens with none of ${FIELDS.map((each) => `\`${each}:\``).join(", ")}: "${line.slice(0, 60)}"`);
+      problems.push(
+        `a line that opens with none of ${FIELDS.map((each) => `\`${each}:\``).join(", ")}: "${line.slice(0, 60)}"`,
+      );
     } else if (found.has(field)) {
       problems.push(`\`${field}:\` is given twice`);
     } else {
@@ -57,10 +64,13 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
   for (const field of FIELDS) {
     const value = found.get(field);
     if (value === undefined || value === "") problems.push(`\`${field}:\` is missing`);
-    else if (value.length > FIELD_LIMIT) problems.push(`\`${field}:\` is ${value.length} characters long, and ${FIELD_LIMIT} is the most`);
+    else if (value.length > FIELD_LIMIT)
+      problems.push(`\`${field}:\` is ${value.length} characters long, and ${FIELD_LIMIT} is the most`);
   }
   if (problems.length > 0) {
-    throw new Error(`a lesson is three lines, ${FIELDS.map((each) => `\`${each}:\``).join(", ")}, each on one line:\n${problems.map((problem) => `- ${problem}`).join("\n")}`);
+    throw new Error(
+      `a lesson is three lines, ${FIELDS.map((each) => `\`${each}:\``).join(", ")}, each on one line:\n${problems.map((problem) => `- ${problem}`).join("\n")}`,
+    );
   }
   return { symptom: found.get("Symptom") ?? "", cause: found.get("Cause") ?? "", do: found.get("Do") ?? "" };
 }
@@ -88,7 +98,8 @@ function renderLesson(lesson: Lesson): string[] {
   return [`## ${lesson.heading}`, "", `- Symptom: ${lesson.symptom}`, `- Cause: ${lesson.cause}`, `- Do: ${lesson.do}`];
 }
 
-const alike = (one: string, other: string): boolean => one.toLowerCase().replace(/\W+/g, " ").trim() === other.toLowerCase().replace(/\W+/g, " ").trim();
+const alike = (one: string, other: string): boolean =>
+  one.toLowerCase().replace(/\W+/g, " ").trim() === other.toLowerCase().replace(/\W+/g, " ").trim();
 
 /** The text of a topic's file with one more lesson at its end. `text` is null where the topic has no file yet. */
 export function addLesson(text: string | null, topic: string, lesson: Lesson): string {
@@ -100,7 +111,10 @@ export function addLesson(text: string | null, topic: string, lesson: Lesson): s
     );
   }
   const same = before.find((each) => alike(each.symptom, lesson.symptom));
-  if (same !== undefined) throw new Error(`the topic "${topic}" holds this symptom already, under "${same.heading}": correct that lesson in its file instead`);
+  if (same !== undefined)
+    throw new Error(
+      `the topic "${topic}" holds this symptom already, under "${same.heading}": correct that lesson in its file instead`,
+    );
   const head = text === null ? `# Lessons: ${topic}` : text.replaceAll("\r\n", "\n").trimEnd();
   return `${[head, "", ...renderLesson(lesson)].join("\n")}\n`;
 }
@@ -113,17 +127,25 @@ export function holdsAll(topic: string, lesson: Lesson, words: string[]): boolea
 
 /** A lesson as `honsha lesson find` prints it. */
 export function shownLesson(topic: string, store: Store, lesson: Lesson): string[] {
-  return [`${topic} (${store}), ${lesson.heading}`, `  Symptom: ${lesson.symptom}`, `  Cause: ${lesson.cause}`, `  Do: ${lesson.do}`];
+  return [
+    `${topic} (${store}), ${lesson.heading}`,
+    `  Symptom: ${lesson.symptom}`,
+    `  Cause: ${lesson.cause}`,
+    `  Do: ${lesson.do}`,
+  ];
 }
 
 /** The most topics that the start context names of one store. */
 const NAMED_TOPICS = 8;
 
+function named(topics: string[]): string {
+  if (topics.length <= NAMED_TOPICS) return topics.join(", ");
+  return `${topics.slice(0, NAMED_TOPICS).join(", ")}, and ${topics.length - NAMED_TOPICS} more`;
+}
+
 /** The line of the start context that says where the lessons are, or none where there is no lesson yet. */
 export function lessonsLine(project: string[], machine: string[]): string[] {
   if (project.length === 0 && machine.length === 0) return [];
-  const named = (topics: string[]): string =>
-    topics.length > NAMED_TOPICS ? `${topics.slice(0, NAMED_TOPICS).join(", ")}, and ${topics.length - NAMED_TOPICS} more` : topics.join(", ");
   const stores = [
     ...(project.length > 0 ? [`of this project: ${named(project)}`] : []),
     ...(machine.length > 0 ? [`of this machine: ${named(machine)}`] : []),

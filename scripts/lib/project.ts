@@ -32,7 +32,8 @@ export interface CurrentWork {
 export function currentWork(root: string): CurrentWork {
   const branch = git(root, "branch", "--show-current") ?? "";
   const name = nameOfBranch(branch);
-  if (name === null) throw new Error(`${branch || "this"} is no work's branch: a work is opened with \`honsha work new\``);
+  if (name === null)
+    throw new Error(`${branch || "this"} is no work's branch: a work is opened with \`honsha work new\``);
   const path = `${WORK_FOLDER}/${name}.md`;
   if (!existsSync(join(root, path))) throw new Error(`${path} is missing, and it is the file of this branch's work`);
   return { name, branch, path, text: readFileSync(join(root, path), "utf8") };

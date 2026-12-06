@@ -49,9 +49,15 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   defaultBranch: [isText, "a branch name"],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
-  packs: [(value) => Array.isArray(value) && value.every((pack) => knownPacks().includes(pack)), `a list of packs, among ${knownPacks().join(", ")}`],
+  packs: [
+    (value) => Array.isArray(value) && value.every((pack) => knownPacks().includes(pack)),
+    `a list of packs, among ${knownPacks().join(", ")}`,
+  ],
   sensitivePaths: [isTextList, "a list of paths"],
-  securityAssessmentDays: [(value) => Number.isInteger(value) && (value as number) > 0, "a whole number of days, 1 or more"],
+  securityAssessmentDays: [
+    (value) => Number.isInteger(value) && (value as number) > 0,
+    "a whole number of days, 1 or more",
+  ],
 };
 
 /** Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go. */
@@ -60,7 +66,7 @@ export function parseProfile(text: string): Profile {
   try {
     data = JSON.parse(text);
   } catch (error) {
-    throw new Error(`${PROFILE_FILE} is not valid JSON: ${(error as Error).message}`);
+    throw new Error(`${PROFILE_FILE} is not valid JSON: ${(error as Error).message}`, { cause: error });
   }
   if (typeof data !== "object" || data === null || Array.isArray(data)) {
     throw new Error(`${PROFILE_FILE} must hold one JSON object`);

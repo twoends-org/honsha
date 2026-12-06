@@ -43,14 +43,28 @@ test("it says so where the guard is not in place, and only there", () => {
 });
 
 test("it names the topics of the lessons, where there are lessons, and stays under its limit with them", () => {
-  assert.doesNotMatch(startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE }), /lesson/i);
+  assert.doesNotMatch(
+    startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE }),
+    /lesson/i,
+  );
   const lessons = { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] };
   const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons });
-  assert.match(context, /`honsha lesson find <words>` before you plan\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./);
+  assert.match(
+    context,
+    /`honsha lesson find <words>` before you plan\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./,
+  );
   assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });
 
 test("it names the cards of the practice, the project's packs among them", () => {
-  const context = startContext({ profile: { ...defaultProfile(), packs: ["typescript", "node"] }, principles, guard: "current", lessons: NONE });
-  assert.match(context, /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, typescript, node\./);
+  const context = startContext({
+    profile: { ...defaultProfile(), packs: ["typescript", "node"] },
+    principles,
+    guard: "current",
+    lessons: NONE,
+  });
+  assert.match(
+    context,
+    /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, typescript, node\./,
+  );
 });

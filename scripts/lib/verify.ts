@@ -20,7 +20,9 @@ type Log = (line: string) => void;
 
 function lastLines(text: string): string[] {
   const lines = text.trimEnd().split(/\r?\n/);
-  return lines.length > SHOWN_LINES ? [`(the last ${SHOWN_LINES} lines of ${lines.length})`, ...lines.slice(-SHOWN_LINES)] : lines;
+  return lines.length > SHOWN_LINES
+    ? [`(the last ${SHOWN_LINES} lines of ${lines.length})`, ...lines.slice(-SHOWN_LINES)]
+    : lines;
 }
 
 /** The commands are the system shell's: one that must behave alike on every host belongs in a script of the project. */

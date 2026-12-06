@@ -8,7 +8,15 @@ import { cardNames, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
-import { countFailedAlone, currentWork, failedAlone, projectAt, stateFolder, type Log, type Project } from "../lib/project.ts";
+import {
+  countFailedAlone,
+  currentWork,
+  failedAlone,
+  projectAt,
+  stateFolder,
+  type Log,
+  type Project,
+} from "../lib/project.ts";
 import {
   findingsLine,
   isReviewer,
@@ -49,9 +57,12 @@ export function readRounds(root: string, work: string): Round[] {
   return readdirSync(folder)
     .map((name) => Number(/^round-(\d+)$/.exec(name)?.[1] ?? 0))
     .filter((round) => round > 0 && existsSync(join(roundFolder(root, work, round), "meta.json")))
-    .sort((one, other) => one - other)
+    .toSorted((one, other) => one - other)
     .map((round) => {
-      const meta = JSON.parse(readFileSync(join(roundFolder(root, work, round), "meta.json"), "utf8")) as Omit<Round, "reports">;
+      const meta = JSON.parse(readFileSync(join(roundFolder(root, work, round), "meta.json"), "utf8")) as Omit<
+        Round,
+        "reports"
+      >;
       const reports: Round["reports"] = {};
       for (const reviewer of meta.reviewers) {
         const file = join(roundFolder(root, work, round), `${reviewer}.md`);
@@ -86,9 +97,12 @@ function instructions(root: string, work: string, round: Round, reasons: string[
   const missing = missingReports(round);
   log("");
   log(`Round ${round.round}, on commit ${round.head.slice(0, 7)}.`);
-  if (reasons.length > 0 && round.reviewers.includes("security-reviewer")) log(`Security is reviewed too: ${reasons.join("; ")}.`);
+  if (reasons.length > 0 && round.reviewers.includes("security-reviewer"))
+    log(`Security is reviewed too: ${reasons.join("; ")}.`);
   log("");
-  log(`Start ${missing.length === 1 ? "this agent" : "these agents together"}, each with this prompt and nothing more:`);
+  log(
+    `Start ${missing.length === 1 ? "this agent" : "these agents together"}, each with this prompt and nothing more:`,
+  );
   for (const reviewer of missing) log(`  honsha:${reviewer}   Review pack: ${pack}`);
   log("");
   log("Then pipe each answer, whole and unchanged, to its command:");
@@ -107,11 +121,13 @@ export function review(folder: string, log: Log): void {
   }
   if (isClosed(work.text)) throw new Error(`${work.path} is closed: \`honsha work reopen\` comes first`);
   const uncommitted = mustGit(root, "status", "--porcelain");
-  if (uncommitted !== "") throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
+  if (uncommitted !== "")
+    throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
 
   const head = mustGit(root, "rev-parse", "HEAD");
   const base = git(root, "merge-base", profile.defaultBranch, "HEAD");
-  if (base === null) throw new Error(`${profile.defaultBranch} is not a branch here, so the change has no base to be read from`);
+  if (base === null)
+    throw new Error(`${profile.defaultBranch} is not a branch here, so the change has no base to be read from`);
   const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
   if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
   const paths = changedPaths(root, profile.defaultBranch, head) ?? [];
@@ -121,8 +137,11 @@ export function review(folder: string, log: Log): void {
   const reasons = securityReasons(paths, profile, lane);
   if (last !== undefined && sameChange(root, last.head, head)) {
     if (missingReports(last).length > 0) return instructions(root, work.name, last, reasons, log);
-    if (roundPassed(last)) return log(`The review passed already on this change, in round ${last.round}. Go on to finish the work.`);
-    throw new Error(`round ${last.round} failed, and the change is the same: correct what fails it and commit, then run this again`);
+    if (roundPassed(last))
+      return log(`The review passed already on this change, in round ${last.round}. Go on to finish the work.`);
+    throw new Error(
+      `round ${last.round} failed, and the change is the same: correct what fails it and commit, then run this again`,
+    );
   }
 
   // A round whose reports were never all recorded was not run: the new one takes its place and its number.
@@ -133,19 +152,29 @@ export function review(folder: string, log: Log): void {
 
   // The reviewers cannot run anything, so the pack tells them what was run for them, on the commit that they read.
   if (!runVerify(root, profile.verify, log).passed) {
-    throw new Error("the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first");
+    throw new Error(
+      "the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first",
+    );
   }
 
   const wanted = new Set<Reviewer>(["reviewer"]);
-  if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer"))) wanted.add("security-reviewer");
-  const round: Round = { round: number, head, reviewers: REVIEWERS.filter((reviewer) => wanted.has(reviewer)), reports: {} };
-  if (wanted.has("security-reviewer") && reasons.length === 0) reasons.push("an earlier round of this work, which was read for security");
+  if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer")))
+    wanted.add("security-reviewer");
+  const round: Round = {
+    round: number,
+    head,
+    reviewers: REVIEWERS.filter((reviewer) => wanted.has(reviewer)),
+    reports: {},
+  };
+  if (wanted.has("security-reviewer") && reasons.length === 0)
+    reasons.push("an earlier round of this work, which was read for security");
 
   const target = roundFolder(root, work.name, number);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
   mustGit(root, "diff", `--output=${join(target, "diff.patch")}`, base, head, "--", ...REVIEWED);
-  if (earlier !== null) mustGit(root, "diff", `--output=${join(target, "since.patch")}`, earlier.head, head, "--", ...REVIEWED);
+  if (earlier !== null)
+    mustGit(root, "diff", `--output=${join(target, "since.patch")}`, earlier.head, head, "--", ...REVIEWED);
   writeFileSync(
     join(target, "pack.md"),
     renderPack({
@@ -156,7 +185,14 @@ export function review(folder: string, log: Log): void {
       defaultBranch: profile.defaultBranch,
       reviewers: round.reviewers,
       folder: slashes(target),
-      earlier: earlier === null ? null : { folder: slashes(roundFolder(root, work.name, earlier.round)), head: earlier.head, reviewers: earlier.reviewers },
+      earlier:
+        earlier === null
+          ? null
+          : {
+              folder: slashes(roundFolder(root, work.name, earlier.round)),
+              head: earlier.head,
+              reviewers: earlier.reviewers,
+            },
       securityReasons: reasons,
       checks: profile.verify,
       commits: mustGit(root, "log", "--format=- %h %s", `${base}..${head}`),
@@ -168,7 +204,10 @@ export function review(folder: string, log: Log): void {
         .map(readCard),
     }),
   );
-  writeFileSync(join(target, "meta.json"), `${JSON.stringify({ round: number, head, reviewers: round.reviewers }, null, 2)}\n`);
+  writeFileSync(
+    join(target, "meta.json"),
+    `${JSON.stringify({ round: number, head, reviewers: round.reviewers }, null, 2)}\n`,
+  );
   instructions(root, work.name, round, reasons, log);
 }
 
@@ -182,32 +221,45 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   const round = readRounds(root, work.name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
   if (!isReviewer(reviewer) || !round.reviewers.includes(reviewer)) {
-    throw new Error(`round ${round.round} is read by ${round.reviewers.join(" and ")}, and "${reviewer}" is not among them`);
+    throw new Error(
+      `round ${round.round} is read by ${round.reviewers.join(" and ")}, and "${reviewer}" is not among them`,
+    );
   }
   if (round.reports[reviewer] !== undefined) {
-    throw new Error(`the ${reviewer}'s report of round ${round.round} is recorded already: a new report belongs to a new round`);
+    throw new Error(
+      `the ${reviewer}'s report of round ${round.round} is recorded already: a new report belongs to a new round`,
+    );
   }
   const report = parseReport(answer);
   if (!round.head.startsWith(report.commit)) {
-    throw new Error(`the report is of commit ${report.commit}, and round ${round.round} is of ${round.head.slice(0, 7)}: it is not this round's`);
+    throw new Error(
+      `the report is of commit ${report.commit}, and round ${round.round} is of ${round.head.slice(0, 7)}: it is not this round's`,
+    );
   }
   writeFileSync(join(roundFolder(root, work.name, round.round), `${reviewer}.md`), reportText(answer));
   round.reports[reviewer] = reportText(answer);
   log(`recorded ${reviewer}: ${report.verdict}${findingsLine(report.findings)}`);
-  if (report.graveBefore) log("It names a critical or high hole that was there before this change: tell the person now.");
+  if (report.graveBefore)
+    log("It names a critical or high hole that was there before this change: tell the person now.");
 
   const missing = missingReports(round);
   if (missing.length > 0) return log(`Still to record in round ${round.round}: ${missing.join(", ")}.`);
   log("");
   if (roundPassed(round)) {
-    log(`Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`);
+    log(
+      `Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`,
+    );
   } else if (countFailedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);
   } else {
-    log(`Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`);
+    log(
+      `Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`,
+    );
     log("A finding that you hold to be wrong you do not set aside: show it in the change, with a test that proves the");
     log("behaviour or a comment where a reader would stumble as the reviewer did, and the next round judges that.");
-    log("Where the cause of a finding could come back, write the lesson now (`honsha lesson add`): the next round reads it.");
+    log(
+      "Where the cause of a finding could come back, write the lesson now (`honsha lesson add`): the next round reads it.",
+    );
   }
 }
 
@@ -223,7 +275,10 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
   if (lane === "quick") {
     // The lane with no review is not a way around the review of what always has one.
     const reasons = sensitiveReasons(changedPaths(root, profile.defaultBranch, head) ?? [], profile.sensitivePaths);
-    const problems = reasons.map((reason) => `the quick lane has no review, and the change touches ${reason}: set \`Lane\` to planned in the work's file, and go on from its plan`);
+    const problems = reasons.map(
+      (reason) =>
+        `the quick lane has no review, and the change touches ${reason}: set \`Lane\` to planned in the work's file, and go on from its plan`,
+    );
     return { problems, section: ["None: the quick lane has no review."] };
   }
   const rounds = readRounds(root, work);
@@ -234,10 +289,14 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
   });
   if (last === undefined) return standing("the change has not been reviewed: run `honsha review`");
   if (!sameChange(root, last.head, head)) {
-    return standing(`the change is not the one that round ${last.round} read (${last.head.slice(0, 7)}): run \`honsha review\` again`);
+    return standing(
+      `the change is not the one that round ${last.round} read (${last.head.slice(0, 7)}): run \`honsha review\` again`,
+    );
   }
   const missing = missingReports(last);
-  if (missing.length > 0) return standing(`round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`);
-  if (!roundPassed(last)) return standing(`round ${last.round} of the review failed: correct what fails it, and run \`honsha review\` again`);
+  if (missing.length > 0)
+    return standing(`round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`);
+  if (!roundPassed(last))
+    return standing(`round ${last.round} of the review failed: correct what fails it, and run \`honsha review\` again`);
   return standing(null);
 }
