@@ -161,6 +161,15 @@ pnpm evals --runs 1 --ablation none
 `pnpm evals` runs `claude plugin eval` on the plugin, with the cases' own `fixture.sh` and with no report published,
 and passes on what it is given. On Windows it puts the bash of Git before the one that Windows finds first, which is
 WSL's and starts no fixture where no distribution has a bash. It cleans up after itself: only the last run's report
-stays in `evals/results/`, and the folders that failed runs leave in the temporary folder are removed. Every run is a call to a model: three for each case,
-and as many again without the plugin for comparison, unless the options of the second line say otherwise. The cases
-stop before a shell command: an eval runs the shell in a sandbox, which Windows has only under WSL.
+stays in `evals/results/`, and the folders that failed runs leave in the temporary folder are removed. The cases stop
+before a shell command: an eval runs the shell in a sandbox, which Windows has only under WSL.
+
+Every run is a call to a model, so the evals cost money, their outcome can differ from one run to the next, and they
+are no part of `pnpm check`. Whoever changes the plugin runs them, by hand, in two cases:
+
+- **After a change of what a session reads**: a skill, an agent, the start context, the first principles, or what a
+  hook or a command tells the session to do next. The second line above is enough, one run for each case with the
+  plugin: run it before the change is called done. A change of the scripts that touches none of those texts needs the
+  tests and `pnpm check` alone.
+- **Before a version is published**: the first line, three runs for each case and as many again without the plugin,
+  which shows what the plugin changes in a session.
