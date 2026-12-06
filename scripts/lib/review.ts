@@ -61,9 +61,20 @@ export interface Report {
   graveBefore: boolean;
 }
 
+/**
+ * A reviewer's answer as it is kept: with Unix line ends, and without the code fence that a reviewer sometimes puts
+ * around the whole of it, since the form that it is given is shown in one.
+ */
+export function reportText(answer: string): string {
+  const lines = answer.replaceAll("\r\n", "\n").trim().split("\n");
+  const fenced = lines.length > 2 && /^```\w*$/.test(lines[0].trim()) && lines.at(-1)?.trim() === "```";
+  return `${(fenced ? lines.slice(1, -1) : lines).join("\n").trim()}\n`;
+}
+
 /** Reads a reviewer's answer. Its first line is the verdict; a finding is a numbered line that opens with its severity. */
-export function parseReport(text: string): Report {
-  const first = text.replaceAll("\r\n", "\n").trim().split("\n")[0] ?? "";
+export function parseReport(answer: string): Report {
+  const text = reportText(answer);
+  const first = text.split("\n")[0] ?? "";
   const verdict = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim());
   if (verdict === null) {
     throw new Error(`a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`);

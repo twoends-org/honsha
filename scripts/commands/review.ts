@@ -14,6 +14,7 @@ import {
   missingReports,
   parseReport,
   renderPack,
+  reportText,
   REVIEWERS,
   reviewSection,
   ROUND_LIMIT,
@@ -186,8 +187,8 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   if (!round.head.startsWith(report.commit)) {
     throw new Error(`the report is of commit ${report.commit}, and round ${round.round} is of ${round.head.slice(0, 7)}: it is not this round's`);
   }
-  writeFileSync(join(roundFolder(root, work.name, round.round), `${reviewer}.md`), `${answer.replaceAll("\r\n", "\n").trim()}\n`);
-  round.reports[reviewer] = answer;
+  writeFileSync(join(roundFolder(root, work.name, round.round), `${reviewer}.md`), reportText(answer));
+  round.reports[reviewer] = reportText(answer);
   log(`recorded ${reviewer}: ${report.verdict}${findingsLine(report.findings)}`);
   if (report.graveBefore) log("It names a critical or high hole that was there before this change: tell the person now.");
 

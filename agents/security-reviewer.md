@@ -54,7 +54,7 @@ states in the person's words is the person's decision: report it as a weak point
 
 ## Your answer
 
-Exactly this form, with nothing before its first line. The commit is the pack's.
+Exactly this form, with nothing before its first line and no code fence around it. The commit is the pack's.
 
 ```
 pass <commit>

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseWork } from "./work.ts";
-import { missingReports, parseReport, renderPack, reviewSection, roundPassed, sensitiveReasons, type Round } from "./review.ts";
+import { missingReports, parseReport, renderPack, reportText, reviewSection, roundPassed, sensitiveReasons, type Round } from "./review.ts";
 
 test("a path shows a sensitive change by a whole word of it", () => {
   const sensitive = [
@@ -69,6 +69,17 @@ test("a report reads alike with Windows line ends, blank lines before it, or its
   for (const text of ["\r\n\r\npass 3f2a9c1\r\n\r\n## Findings\r\n", "`pass 3f2a9c1`\n"]) {
     assert.equal(parseReport(text).verdict, "pass", JSON.stringify(text));
   }
+});
+
+test("a report that the reviewer put in a code fence is read and kept without the fence", () => {
+  const fenced = "```\npass 3f2a9c1\n\n## Findings\n\n1. [low] a.ts:1 — a name\n```\n";
+  assert.equal(parseReport(fenced).verdict, "pass");
+  assert.deepEqual(parseReport(fenced).findings, { critical: 0, high: 0, medium: 0, low: 1 });
+  assert.equal(reportText(fenced), "pass 3f2a9c1\n\n## Findings\n\n1. [low] a.ts:1 — a name\n");
+  assert.equal(reportText("```markdown\r\npass 3f2a9c1\r\n```"), "pass 3f2a9c1\n");
+  // A fence inside the report is the reviewer's own, and stays.
+  const inside = "pass 3f2a9c1\n\n## Findings\n\nnone\n\n## Not judged\n\n```\nnode --test\n```\n";
+  assert.equal(reportText(inside), inside);
 });
 
 test("what does not open with a verdict is no report", () => {
