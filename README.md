@@ -26,9 +26,10 @@ It is being built step by step. This file names only what exists.
   the last one left open.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
-  the session, which a hook of their own message records. The quick lane, which has no review, cannot close a change
-  of a file that is read for security, and a work whose review has begun cannot move to it. A report that says "pass"
-  and names a finding of medium severity or more in the change counts as a failed one.
+  the session, which a hook of their own message records: the platform's notice that an agent or a command of the
+  session's own has finished is not one. The quick lane, which has no review, cannot close a change of a file that is
+  read for security, and a work whose review has begun cannot move to it. A report that says "pass" and names a
+  finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are in the plugin's own

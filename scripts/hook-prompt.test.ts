@@ -33,6 +33,21 @@ test("the person's message sets the failed rounds back to none, from any folder 
   assert.deepEqual(prompt(from(repository)), { status: 0, output: "", errors: "" });
 });
 
+test("a message of the platform's, as the notice that the session's own agent has finished, is not the person's", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  countFailedAlone(repository);
+  const notice = "<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>";
+  for (const text of [notice, `\n ${notice}`, "<side-sessions-event>x</side-sessions-event>", undefined]) {
+    const said = prompt(JSON.stringify({ cwd: repository, prompt: text }));
+    assert.deepEqual(said, { status: 0, output: "", errors: "" });
+    assert.equal(failedAlone(repository), 1, String(text));
+  }
+  // What the person writes counts whatever it holds further on.
+  prompt(JSON.stringify({ cwd: repository, prompt: "go on: the <task-notification> was wrong" }));
+  assert.equal(failedAlone(repository), 0);
+});
+
 test("outside a project that has joined it does nothing", () => {
   assert.deepEqual(prompt(from(temporaryRepository())), { status: 0, output: "", errors: "" });
   assert.deepEqual(prompt(from(temporaryFolder())), { status: 0, output: "", errors: "" });
