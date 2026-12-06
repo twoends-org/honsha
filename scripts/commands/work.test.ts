@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
@@ -176,6 +176,26 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do/);
+  // A project that was never assessed, as one that has just joined, is assessed next, without anyone asking.
+  assert.match(
+    shown,
+    /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: when\nthey say that the work is merged, and unless they say no, switch to main and follow the skill `honsha:assessment`\.$/,
+  );
+});
+
+test("a close says nothing of an assessment where the project holds a report of each kind", () => {
+  const repository = project();
+  open(repository, "add-login");
+  for (const kind of ["security", "quality"]) {
+    mkdirSync(join(repository, "docs", kind), { recursive: true });
+    writeFileSync(
+      join(repository, "docs", kind, "assessment.md"),
+      `# Assessment\n\n- Assessed: ${TODAY}\n- Commit: abcdef1\n`,
+    );
+  }
+  complete(repository, "0001-add-login");
+  const shown = capture((log) => workClose(repository, TODAY, log));
+  assert.match(shown, /The person merges work\/0001-add-login into main: you never do\.$/);
 });
 
 test("closing again does nothing more", () => {

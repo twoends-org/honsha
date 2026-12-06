@@ -1,6 +1,6 @@
 ---
 name: assessment
-description: Assesses the whole project, for its security, for the quality of its code against the plugin's practice, or for both, in a repository that holds a honsha.json. When the person asks for it, in words or with /honsha:assessment - never on your own initiative, and not for the review of one change, which `honsha review` does.
+description: Assesses the whole project, for its security, for the quality of its code against the plugin's practice, or for both, in a repository that holds a honsha.json. When the person asks for it, in words or with /honsha:assessment, and when `honsha work close` says that the project's first one comes next - never on your own initiative otherwise, and not for the review of one change, which `honsha review` does.
 ---
 
 # The assessment of a project

@@ -40,8 +40,8 @@ It is being built step by step. This file names only what exists.
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
   out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
-- **The assessments.** A review reads one change; an assessment reads the whole project, when the person asks for it
-  (the skill `honsha:assessment`): its security, the quality of its code against the plugin's practice, or both. It
+- **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
+  when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the plugin's practice, or both. It
   is a work of the quick lane whose one change is the reports, `docs/security/assessment.md` and
   `docs/quality/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack for
   each; agents with a fresh context and no write access (`agents/security-assessor.md`, `agents/quality-assessor.md`)
@@ -90,7 +90,9 @@ change as it stands, no secret is found in its commits, and `verify` passes. Clo
 profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
 
 A repository joins in its first work: `honsha init` writes the profile and the documents, and they are the change of
-a work of the quick lane, in which `verify` is set. Where the profile names a host, `honsha work new` first brings the
+a work of the quick lane, in which `verify` is set. Once the person has merged it, the session assesses the project's
+security and the quality of its code, unless they say no: the close of a work says that this comes next for as long
+as the project was never assessed. Where the profile names a host, `honsha work new` first brings the
 default branch to where the host has it, so that a work starts from what the person last merged there.
 
 ## The profile

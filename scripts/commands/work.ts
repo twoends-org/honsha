@@ -3,6 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { currentWork, projectAt, type CurrentWork, type Log, type Project } from "../lib/project.ts";
@@ -154,16 +155,36 @@ export function workCheck(folder: string, log: Log): void {
   log("`honsha work close` is run on their yes.");
 }
 
-function nextSteps({ profile }: Project, work: CurrentWork): string[] {
-  const merge = `The person merges ${work.branch} into ${profile.defaultBranch}: you never do.`;
-  if (profile.provider === "none") return [merge];
+/**
+ * What comes after a close where the project was never assessed, as it is when it has just joined: the first
+ * assessment, which needs no asking. It starts from the default branch, so it waits for the person's merge.
+ */
+function firstAssessment({ root, profile }: Project): string[] {
+  const never = KINDS.filter((kind) => {
+    const file = join(root, KIND[kind].report);
+    return !existsSync(file) || lastAssessment(readFileSync(file, "utf8")) === null;
+  });
+  if (never.length === 0) return [];
+  return [
+    `The project was never assessed for ${never.map((kind) => KIND[kind].what).join(" and for ")}. Tell the person that this comes next: when`,
+    `they say that the work is merged, and unless they say no, switch to ${profile.defaultBranch} and follow the skill \`honsha:assessment\`.`,
+  ];
+}
+
+function nextSteps(project: Project, work: CurrentWork): string[] {
+  const { profile } = project;
+  const merge = [
+    `The person merges ${work.branch} into ${profile.defaultBranch}: you never do.`,
+    ...firstAssessment(project),
+  ];
+  if (profile.provider === "none") return merge;
   if (profile.provider === "other")
-    return ["Open the merge request on the repository's host, with the work's file as its text.", merge];
+    return ["Open the merge request on the repository's host, with the work's file as its text.", ...merge];
   const title = parseWork(work.text).title.replaceAll('"', '\\"');
   return [
     "Open the pull request:",
     `  gh pr create --base ${profile.defaultBranch} --head ${work.branch} --title "${title}" --body-file ${work.path}`,
-    merge,
+    ...merge,
   ];
 }
 
