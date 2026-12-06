@@ -1,7 +1,5 @@
 # The lockfile is the package manager's own.
 pnpm-lock.yaml
-# The coverage report that the tests write.
-lcov.info
 # What a run of the evals wrote, and the copy of the plugin that it runs on.
 evals/results/
 .evals-plugin/

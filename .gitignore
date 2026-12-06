@@ -1,5 +1,4 @@
 node_modules/
 *.log
-lcov.info
 evals/results/
 .evals-plugin/

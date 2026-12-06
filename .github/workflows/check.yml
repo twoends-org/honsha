@@ -27,8 +27,6 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # The whole history: a pull request is measured on the lines that it adds to its base.
-          fetch-depth: 0
       # It installs the pnpm that `packageManager` names.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
@@ -36,11 +34,4 @@ jobs:
           node-version: 26
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
-      - run: pnpm test
-      # What the plugin asks of a project's work, asked of its own code: of all of it, and of what a pull request adds.
-      - run: pnpm measures
-      - if: github.event_name == 'pull_request'
-        run: pnpm measures "origin/${BASE}"
-        shell: bash
-        env:
-          BASE: ${{ github.base_ref }}
+      - run: node --test

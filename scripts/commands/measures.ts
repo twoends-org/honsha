@@ -27,7 +27,7 @@ import { REVIEWED, WORK_FOLDER } from "../lib/work.ts";
 const SHOWN = 20;
 
 /** The lines that the commits after `base` add, the work's files apart. */
-export function linesAdded(root: string, base: string): Lines {
+function linesAdded(root: string, base: string): Lines {
   const diff = mustGit(
     root,
     "-c",
@@ -64,7 +64,7 @@ export function verifyAfresh({ root, profile }: Project, log: Log): VerifyRun {
 }
 
 /** The coverage report at `path`, or null where no file is there. */
-export function readCoverage(root: string, path: string): Coverage | null {
+function readCoverage(root: string, path: string): Coverage | null {
   const file = join(root, path);
   return existsSync(file) ? parseLcov(readFileSync(file, "utf8"), root) : null;
 }
@@ -122,7 +122,7 @@ export function workCoverage({ root, profile }: Project, base: string): WorkCove
 }
 
 /** The files that git tracks under `paths`, by path and text. A file that is not text is left out. */
-export function trackedTexts(root: string, paths: string[]): Map<string, string> {
+function trackedTexts(root: string, paths: string[]): Map<string, string> {
   const listed = mustGit(
     root,
     "-c",

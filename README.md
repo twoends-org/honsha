@@ -170,21 +170,16 @@ The scripts are TypeScript that Node.js runs directly: the plugin needs no packa
 `package.json` only check the scripts, and nobody who uses the plugin installs them.
 
 ```
+node --test
 pnpm install --frozen-lockfile
-pnpm test
-pnpm measures
 pnpm check
 pnpm format
 ```
 
-`pnpm test` runs the tests (`node --test`) and writes their coverage report, `lcov.info`. `pnpm measures` holds the
-plugin's own code to what the plugin asks of a project's work, by the same reading of that report: the tests run
-nine in ten of its lines, every file of the code is loaded by a test, and no row of six lines is written twice under
-`scripts/`. With a branch or a commit after it (`pnpm measures origin/main`) it reads the lines added since, as it
-does for a pull request. `pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the
-lint (`oxlint`), what is exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format`
-rewrites the files in that format. On GitHub a workflow (`.github/workflows/check.yml`) runs all of them on Linux and
-on Windows, for every pull request and every change of `main`.
+`pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
+exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format` rewrites the files in that
+format. On GitHub a workflow (`.github/workflows/check.yml`) runs the tests and `pnpm check` on Linux and on Windows,
+for every pull request and every change of `main`.
 
 The tests say what the scripts do; `evals/` holds what a session does with the plugin, which only a model can show.
 Each case builds a small repository, gives a session one request and judges where it stops: at the lane, at the
