@@ -46,18 +46,43 @@ afterwards is approved again.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
   smaller one: the work then takes the larger lane, and its file says why.
+- Correct the files of `docs/project/` that the change made untrue, in the same work.
 
-## 6. Finish, and stop
+## 6. Have it reviewed (standard and planned)
 
-1. Correct the files of `docs/project/` that the change made untrue.
-2. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Verification** as it is.
-3. Commit everything, and run `honsha work check` until it says that the work can be closed.
-4. Tell the person what changed, how to try it, what deviated and what is left, and stop for their verification.
+With everything committed, run `honsha review`. It runs the project's checks, builds the pack that the reviewers read
+and names the agents to start: start them together, each with the prompt that it prints and nothing more, since your
+account of the change is not theirs to read. Pipe each answer, whole and unchanged, to
+`honsha review record <reviewer>`, and do what it prints.
 
-## 7. Close
+It adds the security reviewer by itself where a path shows a sensitive change or the profile's `sensitivePaths` lists
+it. Add `--security` only for what no path shows: untrusted input, personal data, or a change that you cannot tell
+to be harmless.
 
-On the person's yes, run `honsha work close`, and do what it prints. It checks again, writes how the work was verified,
-commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You never merge.
+The rounds are yours to run, without the person:
+
+- A round that fails: correct in one go everything that fails it, commit, then `honsha review` again.
+- You never set aside a finding of medium severity or more. One that you hold to be wrong you answer, with
+  `honsha review --answers` and the answers on stdin: that reviewer's next round withdraws it or confirms it.
+- A low finding you correct with the rest, or list under "Left over".
+
+Stop and go to the person only when a correction needs something outside the scope, when a reviewer confirms a finding
+that you answered, when the third round fails, or when a reviewer names a critical or high hole that was there before
+the change. Give them the finding in the reviewer's words, and what you recommend.
+
+## 7. Finish, and stop
+
+1. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
+   are: the close writes them.
+2. Commit, and run `honsha work check` until it says that the work can be closed.
+3. Tell the person what changed, how to try it, what deviated, what the reviewers left and what is left over, and stop
+   for their verification.
+
+## 8. Close
+
+On the person's yes, run `honsha work close`, and do what it prints. It checks again, writes how the work was reviewed
+and verified, commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You
+never merge.
 
 When the person asks for more on a closed work before they merge it, `honsha work reopen` opens it again; it then
-finishes and closes as before.
+goes through review, finish and close as before.

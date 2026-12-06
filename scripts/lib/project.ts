@@ -1,0 +1,46 @@
+// What the commands share to know where they are: the project that has joined, and the work of the current branch.
+
+import { existsSync, readFileSync } from "node:fs";
+import { join, resolve } from "node:path";
+import { git } from "./git.ts";
+import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
+import { readProfile, type Profile } from "./profile.ts";
+import { nameOfBranch, WORK_FOLDER } from "./work.ts";
+
+export type Log = (line: string) => void;
+
+export interface Project {
+  root: string;
+  profile: Profile;
+}
+
+export function projectAt(folder: string): Project {
+  const root = findProjectRoot(folder);
+  if (root === null) throw new Error(`no ${PROFILE_FILE} at or above ${folder}: run \`honsha init\` first`);
+  return { root, profile: readProfile(root) };
+}
+
+export interface CurrentWork {
+  /** `0007-add-login`: the name of the file, without its extension, and of the branch, without its prefix. */
+  name: string;
+  branch: string;
+  /** The work's file, from the project's root, with forward slashes. */
+  path: string;
+  text: string;
+}
+
+export function currentWork(root: string): CurrentWork {
+  const branch = git(root, "branch", "--show-current") ?? "";
+  const name = nameOfBranch(branch);
+  if (name === null) throw new Error(`${branch || "this"} is no work's branch: a work is opened with \`honsha work new\``);
+  const path = `${WORK_FOLDER}/${name}.md`;
+  if (!existsSync(join(root, path))) throw new Error(`${path} is missing, and it is the file of this branch's work`);
+  return { name, branch, path, text: readFileSync(join(root, path), "utf8") };
+}
+
+/** The folder where the plugin keeps a project's state that is never committed: inside git's own folder. */
+export function stateFolder(root: string): string {
+  const folder = git(root, "rev-parse", "--git-path", "honsha");
+  if (folder === null) throw new Error(`${root} is not a git repository`);
+  return resolve(root, folder);
+}

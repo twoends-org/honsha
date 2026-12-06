@@ -104,7 +104,7 @@ test("the template gives a file with its header and every section", () => {
   assert.equal(work.header.get("Branch"), "work/0007-add-login");
   assert.deepEqual(
     [...work.sections.keys()],
-    ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over", "Outcome/Verification"],
+    ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over", "Outcome/Review", "Outcome/Verification"],
   );
 });
 

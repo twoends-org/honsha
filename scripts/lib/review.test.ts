@@ -1,0 +1,217 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { parseWork } from "./work.ts";
+import { missingReports, parseReport, renderPack, reviewSection, roundPassed, sensitiveReasons, type Round } from "./review.ts";
+
+test("a path shows a sensitive change by a whole word of it", () => {
+  const sensitive = [
+    "src/auth/login.ts",
+    "lib/session-store.js",
+    "app/user_permissions.py",
+    ".env.local",
+    ".github/workflows/ci.yml",
+    "Dockerfile",
+    "package.json",
+    "api/pnpm-lock.yaml",
+    "db/migrations/0003_users.sql",
+    "hooks/hooks.json",
+    "honsha.json",
+    "CODEOWNERS",
+  ];
+  for (const path of sensitive) assert.equal(sensitiveReasons([path], []).length, 1, path);
+});
+
+test("a path that only resembles a sensitive word is not sensitive", () => {
+  for (const path of ["src/author.ts", "docs/tokenizer-notes.md", "src/sum.js", "README.md", "src/roleplay.ts", "docs/honsha.json.md"]) {
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
+  }
+});
+
+test("the profile's paths are sensitive, as files and as folders", () => {
+  assert.equal(sensitiveReasons(["src/billing/invoice.ts"], ["src/billing"]).length, 1);
+  assert.equal(sensitiveReasons(["src/billing/invoice.ts"], ["src/billing/"]).length, 1);
+  assert.equal(sensitiveReasons(["src/pay.ts"], ["src/pay.ts"]).length, 1);
+  assert.deepEqual(sensitiveReasons(["src/billing-old/invoice.ts"], ["src/billing"]), []);
+});
+
+test("the files of one reason share a line, which names three of them at most", () => {
+  const reasons = sensitiveReasons(["a/auth.ts", "b/login.ts", "c/session.ts", "d/password.ts", "e/roles.ts"], []);
+  assert.deepEqual(reasons, ["authentication, sessions or permissions: a/auth.ts, b/login.ts, c/session.ts, and 2 more"]);
+});
+
+const FAILED = [
+  "fail 3f2a9c1",
+  "",
+  "## Criteria",
+  "",
+  "1. not met — sum.js:3 returns the difference",
+  "",
+  "## Findings",
+  "",
+  "1. [high] sum.js:3 — the result is wrong",
+  "2. [Medium] sum.test.js:5 — no test would fail",
+  " 3. [low] sum.js:1 — the name misleads",
+  "4. [high, pre-existing] auth.js:9 — anyone logs in",
+  "",
+  "The author wrote [low] in a comment, which is no finding.",
+].join("\n");
+
+test("a report gives its verdict, its commit and its findings by severity", () => {
+  const report = parseReport(FAILED);
+  assert.equal(report.verdict, "fail");
+  assert.equal(report.commit, "3f2a9c1");
+  assert.deepEqual(report.findings, { critical: 0, high: 2, medium: 1, low: 1 });
+  assert.ok(report.graveBefore);
+  assert.equal(parseReport("pass 3f2a9c1\n\n## Findings\n\nnone\n").graveBefore, false);
+});
+
+test("a report reads alike with Windows line ends, blank lines before it, or its first line as code", () => {
+  for (const text of ["\r\n\r\npass 3f2a9c1\r\n\r\n## Findings\r\n", "`pass 3f2a9c1`\n"]) {
+    assert.equal(parseReport(text).verdict, "pass", JSON.stringify(text));
+  }
+});
+
+test("what does not open with a verdict is no report", () => {
+  for (const text of ["Here is my review:\npass 3f2a9c1", "passed 3f2a9c1", "pass", "pass HEAD", "", "pass 3f2a9c1 with notes"]) {
+    assert.throws(() => parseReport(text), /a report opens with/, JSON.stringify(text));
+  }
+});
+
+const pack = renderPack({
+  work: "0007-add-login",
+  round: 2,
+  head: "b".repeat(40),
+  base: "a".repeat(40),
+  defaultBranch: "main",
+  reviewers: ["reviewer", "security-reviewer"],
+  folder: "C:/repo/.git/honsha/review/0007-add-login/round-2",
+  earlier: { folder: "C:/repo/.git/honsha/review/0007-add-login/round-1", head: "c".repeat(40), reviewers: ["reviewer"] },
+  hasAnswers: true,
+  securityReasons: ["authentication, sessions or permissions: src/auth.ts"],
+  checks: ["npm test", "npm run lint"],
+  commits: "- b1b1b1b feat: add login",
+  files: "A\tsrc/auth.ts",
+  sections: [
+    ["Intent", "> Let people log in."],
+    ["Acceptance criteria", "1. A person logs in."],
+  ],
+  principles: "# First principles\n\n1. Correctness first.\n",
+});
+
+test("the pack names the commit, the diffs, the last reports and the answers", () => {
+  assert.match(pack, /^# Review pack: 0007-add-login, round 2$/m);
+  assert.match(pack, new RegExp(`^- Commit: ${"b".repeat(40)}$`, "m"));
+  assert.match(pack, /round-2\/diff\.patch`/);
+  assert.match(pack, /round-2\/since\.patch`/);
+  assert.match(pack, /The last report of the reviewer: `C:\/repo\/\.git\/honsha\/review\/0007-add-login\/round-1\/reviewer\.md`/);
+  assert.doesNotMatch(pack, /The last report of the security-reviewer/);
+  assert.match(pack, /answers to the last reports, which are claims and not evidence: `.*round-2\/answers\.md`/);
+  assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
+  assert.match(pack, /^- The project's checks, which passed on this commit when the pack was built: `npm test`, `npm run lint`$/m);
+});
+
+test("the pack holds what the person asked and approved, and the principles, under its own title", () => {
+  assert.equal(pack.match(/^# /gm)?.length, 1);
+  assert.match(pack, /^### Intent\n\n> Let people log in\.$/m);
+  assert.match(pack, /^### Acceptance criteria\n\n1\. A person logs in\.$/m);
+  assert.match(pack, /^## First principles$/m);
+});
+
+test("a first round's pack names no earlier round and no answers", () => {
+  const first = renderPack({ ...parsePackInput(), earlier: null, hasAnswers: false, securityReasons: [] });
+  assert.doesNotMatch(first, /since\.patch|last report|answers|Security is reviewed/);
+});
+
+function parsePackInput() {
+  return {
+    work: "0007-add-login",
+    round: 1,
+    head: "b".repeat(40),
+    base: "a".repeat(40),
+    defaultBranch: "main",
+    reviewers: ["reviewer" as const],
+    folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",
+    checks: ["npm test"],
+    commits: "- b1b1b1b feat: add login",
+    files: "A\tsrc/auth.ts",
+    sections: [] as [string, string][],
+    principles: "# First principles\n",
+  };
+}
+
+const failedRound: Round = { round: 1, head: "c".repeat(40), reviewers: ["reviewer", "security-reviewer"], reports: { reviewer: FAILED } };
+const passedRound: Round = {
+  round: 2,
+  head: "b".repeat(40),
+  reviewers: ["reviewer", "security-reviewer"],
+  reports: { reviewer: "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\n", "security-reviewer": "pass bbbbbbb\n\n## Findings\n\nnone\n" },
+};
+
+test("a round passes when every reviewer of it passed, and lacks the reports that are not recorded", () => {
+  assert.deepEqual(missingReports(failedRound), ["security-reviewer"]);
+  assert.equal(roundPassed(failedRound), false);
+  assert.deepEqual(missingReports(passedRound), []);
+  assert.ok(roundPassed(passedRound));
+});
+
+test("the work's file receives one line for each round, and what the last round left open as quotes", () => {
+  const lines = reviewSection([failedRound, passedRound], null, "2026-12-06");
+  assert.equal(lines[0], "- Round 1, on ccccccc: reviewer fail (2 high, 1 medium, 1 low); security-reviewer not recorded");
+  assert.equal(lines[1], "- Round 2, on bbbbbbb: reviewer pass (1 low); security-reviewer pass");
+  assert.deepEqual(lines.slice(2), [
+    "",
+    "What the last round left open, in the reviewers' words:",
+    "",
+    "**reviewer**, findings:",
+    "",
+    "> 1. [low] a.ts:1 — a name",
+  ]);
+});
+
+test("of a report the work's file keeps the findings and the weak points, and not the rest", () => {
+  const report = [
+    "pass bbbbbbb",
+    "",
+    "## Findings",
+    "",
+    "none",
+    "",
+    "## Weak points",
+    "",
+    "1. C:/repo/src/auth.ts:9 — no bound on the length",
+    "   of the input, which C:\\repo\\src\\read.ts:3 should set.",
+    "",
+    "## Earlier findings",
+    "",
+    "1. closed — it is tested now",
+    "",
+    "## Not judged",
+    "",
+    "I ran nothing.",
+  ].join("\r\n");
+  const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["security-reviewer"], reports: { "security-reviewer": report } };
+  assert.deepEqual(reviewSection([round], null, "2026-12-06", "C:\\repo").slice(2), [
+    "What the last round left open, in the reviewers' words:",
+    "",
+    "**security-reviewer**, weak points:",
+    "",
+    "> 1. src/auth.ts:9 — no bound on the length",
+    ">    of the input, which src\\read.ts:3 should set.",
+  ]);
+});
+
+test("a last round with nothing open says so", () => {
+  const clean: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: "pass bbbbbbb\n\n## Findings\n\nNone.\n" } };
+  assert.deepEqual(reviewSection([clean], null, "2026-12-06"), ["- Round 1, on bbbbbbb: reviewer pass", "", "The last round left nothing open."]);
+});
+
+test("a report's headings open no section of the work's file", () => {
+  const text = ["# 0007 Add login", "", "## Outcome", "", "### Review", "", ...reviewSection([passedRound], null, "2026-12-06"), "", "### Verification", "", "x"].join("\n");
+  assert.deepEqual([...parseWork(text).sections.keys()], ["Outcome", "Outcome/Review", "Outcome/Verification"]);
+});
+
+test("an acceptance is written with the person's words and the day", () => {
+  const lines = reviewSection([failedRound], '"ship it, I take the risk"', "2026-12-07");
+  assert.ok(lines.includes('- Accepted by the person though the last round failed (2026-12-07): "ship it, I take the risk"'));
+  assert.deepEqual(reviewSection([], null, "2026-12-07"), ["None."]);
+});

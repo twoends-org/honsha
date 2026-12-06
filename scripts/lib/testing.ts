@@ -1,6 +1,6 @@
 // What the tests share: git kept apart from the host's own configuration, and repositories in temporary folders.
 
-import { mkdtempSync, writeFileSync } from "node:fs";
+import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mustGit } from "./git.ts";
@@ -35,4 +35,32 @@ export function commitFile(repository: string, name: string, content: string): v
   writeFileSync(join(repository, name), content);
   mustGit(repository, "add", name);
   mustGit(repository, "commit", "--message", `add ${name}`);
+}
+
+/** A command of a profile's `verify` that passes on every host. */
+export const PASSES = 'node -e "process.exit(0)"';
+
+/** A repository that has joined, with one commit on `main`. */
+export function joinedProject(profile: object = { verify: [PASSES] }): string {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", `${JSON.stringify(profile)}\n`);
+  return repository;
+}
+
+/** Writes in a work's file, as the template gave it, all that a session and a person write, and commits everything. */
+export function fillWork(repository: string, name: string): void {
+  const file = join(repository, "docs", "work", `${name}.md`);
+  const text = readFileSync(file, "utf8")
+    .replace("> <the person's request, in their words>", "> Do it.")
+    .replace("- <what the work changes>", "- one file")
+    .replace("- <what it leaves alone, though a reader could expect otherwise>", "- the rest")
+    .replace(/^1\. <.*>$/m, "1. It is done.")
+    .replace(/^<standard: .*>$/m, "One step.")
+    .replace(/^Approved: <.*>$/m, 'Approved: "ok" (2026-12-06)')
+    .replace(/^<what is true now.*>$/m, "It is done.")
+    .replace(/^<what departed.*>$/m, "none")
+    .replace(/^<what is not done.*>$/m, "nothing");
+  writeFileSync(file, text);
+  mustGit(repository, "add", "--all");
+  mustGit(repository, "commit", "--message", "fill the work's file in");
 }

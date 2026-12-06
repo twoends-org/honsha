@@ -19,7 +19,7 @@ function project(profile: object = { verify: [PASSES] }): string {
   return repository;
 }
 
-function open(repository: string, slug: string, lane = "standard"): string[] {
+function open(repository: string, slug: string, lane = "quick"): string[] {
   const lines: string[] = [];
   workNew(repository, { slug, lane, today: TODAY }, (line) => lines.push(line));
   return lines;
@@ -51,7 +51,7 @@ function capture(run: (log: (line: string) => void) => void): string {
 
 test("a work is opened as a file and a branch of one name", () => {
   const repository = project();
-  const lines = open(repository, "add-login").join("\n");
+  const lines = open(repository, "add-login", "standard").join("\n");
   assert.equal(mustGit(repository, "branch", "--show-current"), "work/0001-add-login");
   const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8"));
   assert.equal(work.title, "0001 Add login");
@@ -118,7 +118,7 @@ test("a complete work whose checks fail cannot be closed", () => {
   const repository = project({ verify: [FAILS] });
   open(repository, "add-login");
   complete(repository, "0001-add-login");
-  assert.throws(() => workClose(repository, TODAY, () => {}), /the project's checks fail/);
+  assert.throws(() => workClose(repository, { today: TODAY }, () => {}), /the project's checks fail/);
   assert.equal(parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8")).header.get("Status"), "open");
 });
 
@@ -137,7 +137,7 @@ test("closing records the verification in one commit of the file alone", () => {
   open(repository, "add-login");
   complete(repository, "0001-add-login");
   const verified = mustGit(repository, "rev-parse", "--short", "HEAD");
-  const shown = capture((log) => workClose(repository, TODAY, log));
+  const shown = capture((log) => workClose(repository, { today: TODAY }, log));
 
   const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8"));
   assert.equal(work.header.get("Status"), "closed");
@@ -155,9 +155,9 @@ test("closing again does nothing more", () => {
   const repository = project();
   open(repository, "add-login");
   complete(repository, "0001-add-login");
-  workClose(repository, TODAY, () => {});
+  workClose(repository, { today: TODAY }, () => {});
   const closed = mustGit(repository, "rev-parse", "HEAD");
-  assert.match(capture((log) => workClose(repository, TODAY, log)), /is closed already/);
+  assert.match(capture((log) => workClose(repository, { today: TODAY }, log)), /is closed already/);
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), closed);
 });
 
@@ -167,9 +167,9 @@ test("where the repository has a host, closing pushes the branch and says how th
   const repository = project({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
-  workNew(repository, { slug: "add-login", lane: "standard", title: 'Add "login"', today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", title: 'Add "login"', today: TODAY }, () => {});
   complete(repository, "0001-add-login");
-  const shown = capture((log) => workClose(repository, TODAY, log));
+  const shown = capture((log) => workClose(repository, { today: TODAY }, log));
 
   assert.equal(mustGit(remote, "rev-parse", "refs/heads/work/0001-add-login"), mustGit(repository, "rev-parse", "HEAD"));
   assert.match(shown, /pushed {3}work\/0001-add-login/);
@@ -185,10 +185,10 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
   mustGit(repository, "remote", "add", "origin", remote);
   open(repository, "add-login");
   complete(repository, "0001-add-login");
-  assert.throws(() => workClose(repository, TODAY, () => {}), /the work is closed, and its push failed/);
+  assert.throws(() => workClose(repository, { today: TODAY }, () => {}), /the work is closed, and its push failed/);
 
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
-  const shown = capture((log) => workClose(repository, TODAY, log));
+  const shown = capture((log) => workClose(repository, { today: TODAY }, log));
   assert.match(shown, /is closed already/);
   assert.match(shown, /pushed {3}work\/0001-add-login/);
   assert.match(shown, /Open the merge request on the repository's host/);
@@ -199,7 +199,7 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   open(repository, "add-login");
   complete(repository, "0001-add-login");
   assert.throws(() => workReopen(repository, () => {}), /is open already/);
-  workClose(repository, TODAY, () => {});
+  workClose(repository, { today: TODAY }, () => {});
   workReopen(repository, () => {});
   const file = join(repository, "docs", "work", "0001-add-login.md");
   const reopened = parseWork(readFileSync(file, "utf8"));
@@ -209,7 +209,7 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   commitFile(repository, "more.txt", "more\n");
   mustGit(repository, "commit", "--all", "--message", "reopen");
   const verified = mustGit(repository, "rev-parse", "--short", "HEAD");
-  workClose(repository, "2026-12-08", () => {});
+  workClose(repository, { today: "2026-12-08" }, () => {});
   const closed = parseWork(readFileSync(file, "utf8"));
   assert.equal(closed.header.get("Closed"), "2026-12-08");
   assert.match(closed.sections.get("Outcome/Verification")?.join("\n") ?? "", new RegExp(`Verified on commit ${verified}, 2026-12-08`));

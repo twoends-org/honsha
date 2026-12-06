@@ -1,0 +1,216 @@
+// The parts of a review that work on text alone: which changes call for the security reviewer, what a reviewer's
+// report says, the pack that the reviewers read, and how the rounds are written in the work's file.
+
+export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
+export type Reviewer = (typeof REVIEWERS)[number];
+
+/** The rounds that the author runs without the person. A later one needs the person's word. */
+export const ROUND_LIMIT = 3;
+
+export function isReviewer(value: string): value is Reviewer {
+  return (REVIEWERS as readonly string[]).includes(value);
+}
+
+/** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
+const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|$)`, "i");
+
+/** What a path can show of a sensitive change. What it cannot show, as untrusted input, the author adds by a flag. */
+const SENSITIVE: [RegExp, string][] = [
+  [
+    word("auth|authn|authz|authentication|authorization|authorisation|login|logout|signin|signup|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies"),
+    "authentication, sessions or permissions",
+  ],
+  [word("secret|secrets|token|tokens|apikey|crypto|cryptography|encrypt|encryption|decrypt|cipher|certificate|certificates"), "secrets or cryptography"],
+  [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
+  [/^\.github\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/, "CI or deployment"],
+  [/(^|\/)(deploy|deployment|infra|infrastructure|terraform|k8s|kubernetes|helm)\//, "CI or deployment"],
+  [
+    /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|\.npmrc|\.yarnrc[^/]*|requirements[^/]*\.txt|pyproject\.toml|poetry\.lock|Pipfile(\.lock)?|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|composer\.(json|lock)|Package\.(swift|resolved))$/,
+    "dependencies or the package manager",
+  ],
+  [/(^|\/)migrations?\/|\.sql$/, "a data schema"],
+  [/(^|\/)(\.gitleaks[^/]*|\.betterleaks[^/]*|\.trivyignore|\.snyk|osv-scanner\.toml|CODEOWNERS)$/, "security testing or the code owners"],
+  [/(^|\/)(hooks|\.husky)\//, "hooks, which run by themselves"],
+  [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
+];
+
+/** Why a change of these files is reviewed for security too: one line for each reason, with the files that give it. */
+export function sensitiveReasons(paths: string[], listed: string[]): string[] {
+  const byReason = new Map<string, string[]>();
+  const add = (reason: string, path: string): void => {
+    byReason.set(reason, [...(byReason.get(reason) ?? []), path]);
+  };
+  for (const path of paths) {
+    const inProfile = listed.find((entry) => path === entry || path.startsWith(entry.replace(/\/*$/, "/")));
+    if (inProfile !== undefined) add("listed in the profile's `sensitivePaths`", path);
+    const builtIn = SENSITIVE.find(([pattern]) => pattern.test(path));
+    if (builtIn !== undefined) add(builtIn[1], path);
+  }
+  return [...byReason].map(([reason, files]) => `${reason}: ${files.slice(0, 3).join(", ")}${files.length > 3 ? `, and ${files.length - 3} more` : ""}`);
+}
+
+export const SEVERITIES = ["critical", "high", "medium", "low"] as const;
+export type Severity = (typeof SEVERITIES)[number];
+
+export interface Report {
+  verdict: "pass" | "fail";
+  /** The commit that the report says it read, as the reviewer wrote it. */
+  commit: string;
+  findings: Record<Severity, number>;
+  /** Whether it names a critical or high hole that was there before the change. */
+  graveBefore: boolean;
+}
+
+/** Reads a reviewer's answer. Its first line is the verdict; a finding is a numbered line that opens with its severity. */
+export function parseReport(text: string): Report {
+  const first = text.replaceAll("\r\n", "\n").trim().split("\n")[0] ?? "";
+  const verdict = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim());
+  if (verdict === null) {
+    throw new Error(`a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`);
+  }
+  const report: Report = {
+    verdict: verdict[1] as "pass" | "fail",
+    commit: verdict[2],
+    findings: { critical: 0, high: 0, medium: 0, low: 0 },
+    graveBefore: false,
+  };
+  for (const finding of text.matchAll(/^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim)) {
+    const severity = finding[1].toLowerCase() as Severity;
+    report.findings[severity] += 1;
+    if (finding[2] !== undefined && (severity === "critical" || severity === "high")) report.graveBefore = true;
+  }
+  return report;
+}
+
+export function findingsLine(findings: Record<Severity, number>): string {
+  const parts = SEVERITIES.filter((severity) => findings[severity] > 0).map((severity) => `${findings[severity]} ${severity}`);
+  return parts.length > 0 ? ` (${parts.join(", ")})` : "";
+}
+
+export interface PackInput {
+  work: string;
+  round: number;
+  head: string;
+  base: string;
+  defaultBranch: string;
+  reviewers: Reviewer[];
+  /** The round's folder, as an absolute path with forward slashes. */
+  folder: string;
+  /** The folder of the round before, the same way, or null in the first round. */
+  earlier: { folder: string; head: string; reviewers: Reviewer[] } | null;
+  hasAnswers: boolean;
+  securityReasons: string[];
+  /** The commands of the project's checks, which passed on the commit when the pack was built. */
+  checks: string[];
+  commits: string;
+  files: string;
+  /** The sections of the work's file that the person wrote or approved, by heading. */
+  sections: [string, string][];
+  principles: string;
+}
+
+/** The one file that a reviewer starts from. It holds no account by the author of what the change does. */
+export function renderPack(input: PackInput): string {
+  const earlier = input.earlier;
+  return [
+    `# Review pack: ${input.work}, round ${input.round}`,
+    "",
+    `- Commit: ${input.head}`,
+    `- Base: ${input.base}, on \`${input.defaultBranch}\``,
+    `- The whole change: \`${input.folder}/diff.patch\``,
+    ...(earlier === null
+      ? []
+      : [
+          `- What changed since the last round, which read ${earlier.head}: \`${input.folder}/since.patch\``,
+          ...earlier.reviewers.map((reviewer) => `- The last report of the ${reviewer}: \`${earlier.folder}/${reviewer}.md\``),
+        ]),
+    ...(input.hasAnswers ? [`- The author's answers to the last reports, which are claims and not evidence: \`${input.folder}/answers.md\``] : []),
+    `- The project's checks, which passed on this commit when the pack was built: ${input.checks.map((check) => `\`${check}\``).join(", ")}`,
+    "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
+    ...(input.securityReasons.length > 0 ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)] : []),
+    "",
+    "## Commits",
+    "",
+    input.commits,
+    "",
+    "## Files",
+    "",
+    input.files,
+    "",
+    "## The work, as the person asked for it and approved it",
+    "",
+    ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", body.trim(), ""]),
+    input.principles.trim().replace(/^# /, "## "),
+    "",
+  ].join("\n");
+}
+
+export interface Round {
+  round: number;
+  head: string;
+  reviewers: Reviewer[];
+  /** The reports recorded so far, by reviewer. */
+  reports: Partial<Record<Reviewer, string>>;
+}
+
+export function missingReports(round: Round): Reviewer[] {
+  return round.reviewers.filter((reviewer) => round.reports[reviewer] === undefined);
+}
+
+export function roundPassed(round: Round): boolean {
+  return round.reviewers.every((reviewer) => {
+    const report = round.reports[reviewer];
+    return report !== undefined && parseReport(report).verdict === "pass";
+  });
+}
+
+function roundLine(round: Round): string {
+  const verdicts = round.reviewers.map((reviewer) => {
+    const text = round.reports[reviewer];
+    if (text === undefined) return `${reviewer} not recorded`;
+    const report = parseReport(text);
+    return `${reviewer} ${report.verdict}${findingsLine(report.findings)}`;
+  });
+  return `- Round ${round.round}, on ${round.head.slice(0, 7)}: ${verdicts.join("; ")}`;
+}
+
+/** The parts of a report that outlive the review: what it found and did not see corrected. */
+const LEFT_OPEN = ["Findings", "Weak points"];
+
+/** The lines under one heading of a report, or none where the heading is missing or says "none". */
+function partOf(report: string, heading: string): string[] {
+  const lines = report.replaceAll("\r\n", "\n").split("\n");
+  const start = lines.findIndex((line) => line.trim().toLowerCase() === `## ${heading.toLowerCase()}`);
+  if (start < 0) return [];
+  const rest = lines.slice(start + 1);
+  const end = rest.findIndex((line) => line.startsWith("## "));
+  const body = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+  return body === "" || /^none\.?$/i.test(body) ? [] : body.split("\n");
+}
+
+/**
+ * The lines of the work's `Review` section: every round in one line, and what the last round left open in the
+ * reviewers' words. The reports themselves stay in git's folder. `root` is the repository's folder, which a reviewer
+ * may have written before a path: the work's file is committed, and a path of one machine has no place in it.
+ */
+export function reviewSection(rounds: Round[], accepted: string | null, date: string, root = ""): string[] {
+  const last = rounds.at(-1);
+  if (last === undefined) return ["None."];
+  const forward = root.replaceAll("\\", "/").replace(/\/+$/, "");
+  const fromRoot = (line: string): string =>
+    forward === "" ? line : line.replaceAll(`${forward}/`, "").replaceAll(`${forward.replaceAll("/", "\\")}\\`, "");
+  // Quoted, so that nothing in a report is a heading of the work's file.
+  const open = last.reviewers.flatMap((reviewer) =>
+    LEFT_OPEN.flatMap((heading) => {
+      const part = partOf(last.reports[reviewer] ?? "", heading);
+      if (part.length === 0) return [];
+      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...part.map((line) => `> ${fromRoot(line)}`.trimEnd())];
+    }),
+  );
+  return [
+    ...rounds.map(roundLine),
+    ...(accepted === null ? [] : [`- Accepted by the person though the last round failed (${date}): ${accepted}`]),
+    "",
+    ...(open.length === 0 ? ["The last round left nothing open."] : ["What the last round left open, in the reviewers' words:", ...open]),
+  ];
+}

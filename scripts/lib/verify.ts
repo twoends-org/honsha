@@ -3,7 +3,7 @@
 // fails shows only its last lines.
 
 import { spawnSync } from "node:child_process";
-import { closeSync, mkdirSync, openSync, readFileSync, statSync } from "node:fs";
+import { closeSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 
@@ -32,7 +32,10 @@ export function runVerify(root: string, commands: string[], log: Log): VerifyRun
   if (folder === null) throw new Error(`${root} is not a git repository`);
   mkdirSync(resolve(root, folder), { recursive: true });
   const logFile = join(resolve(root, folder), "verify.log");
-  closeSync(openSync(logFile, "w"));
+  // What the log is a run of, for a reader who was not there: a reviewer, or the person on another day.
+  const commit = git(root, "rev-parse", "HEAD") ?? "no commit";
+  const changed = (git(root, "status", "--porcelain") ?? "") === "" ? "" : ", with changes that are not committed";
+  writeFileSync(logFile, `honsha verify, on ${commit}${changed}\n`);
 
   const run: VerifyRun = { passed: true, results: [], logFile };
   for (const command of commands) {
@@ -49,7 +52,7 @@ export function runVerify(root: string, commands: string[], log: Log): VerifyRun
     }
     run.passed = false;
     log(`failed   ${command}`);
-    for (const line of lastLines(readFileSync(logFile, "utf8").slice(before))) log(`  ${line}`);
+    for (const line of lastLines(readFileSync(logFile).subarray(before).toString("utf8"))) log(`  ${line}`);
     log(`All that it printed: ${logFile}`);
     break;
   }

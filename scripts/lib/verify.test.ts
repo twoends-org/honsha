@@ -1,7 +1,8 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { runVerify } from "./verify.ts";
 
 isolateGit();
@@ -46,6 +47,16 @@ test("the log is in git's folder, where nothing is committed", () => {
   const { logFile } = run(repository, [PASSES]);
   assert.ok(existsSync(logFile));
   assert.match(logFile.replaceAll("\\", "/"), /\/\.git\/honsha\/verify\.log$/);
+});
+
+test("the log opens with the commit that was checked, and says when the files were not all committed", () => {
+  const repository = temporaryRepository();
+  assert.match(readFileSync(run(repository, [PASSES]).logFile, "utf8"), /^honsha verify, on no commit\n/);
+  commitFile(repository, "one.txt", "one\n");
+  const commit = mustGit(repository, "rev-parse", "HEAD");
+  assert.match(readFileSync(run(repository, [PASSES]).logFile, "utf8"), new RegExp(`^honsha verify, on ${commit}\n`));
+  writeFileSync(join(repository, "two.txt"), "two\n");
+  assert.match(readFileSync(run(repository, [PASSES]).logFile, "utf8"), new RegExp(`^honsha verify, on ${commit}, with changes that are not committed\n`));
 });
 
 test("no command, or no repository, is an error and not a pass", () => {

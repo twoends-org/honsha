@@ -43,6 +43,10 @@ Approved: <the person's words, and the date>
 
 <what is not done, with what it waits for; or "nothing">
 
+### Review
+
+<written by `honsha work close`>
+
 ### Verification
 
 <written by `honsha work close`>

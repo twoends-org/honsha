@@ -1,7 +1,9 @@
 // The one entry point of the plugin's commands: `honsha <command>`, which `bin/honsha` starts.
 
+import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { init } from "./commands/init.ts";
+import { review, reviewRecord } from "./commands/review.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
 
@@ -20,6 +22,13 @@ function today(): string {
   const now = new Date();
   const two = (part: number): string => String(part).padStart(2, "0");
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+/** What was piped to the command, which has to be something. */
+function piped(what: string): string {
+  const text = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+  if (text.trim() === "") throw new Error(`${what} is expected on stdin, and nothing was piped in`);
+  return text;
 }
 
 function nothingMore(name: string, args: string[]): void {
@@ -69,11 +78,11 @@ const COMMANDS = new Map<string, Command>([
   [
     "work close",
     {
-      usage: "work close",
-      summary: "On the person's yes: check the work, record how it was verified, commit that and push the branch.",
+      usage: 'work close [--accept "<the person\'s words>"]',
+      summary: "On the person's yes: check the work, record its review and verification, commit that and push the branch.",
       run(args) {
-        nothingMore("work close", args);
-        workClose(here(), today(), log);
+        const { values } = parseArgs({ args, options: { accept: { type: "string" } } });
+        workClose(here(), { today: today(), accepted: values.accept }, log);
       },
     },
   ],
@@ -85,6 +94,34 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         nothingMore("work reopen", args);
         workReopen(here(), log);
+      },
+    },
+  ],
+  [
+    "review record",
+    {
+      usage: "review record reviewer|security-reviewer   (the reviewer's answer on stdin)",
+      summary: "Record a reviewer's answer, whole and unchanged, and say what comes next.",
+      run(args) {
+        if (args.length !== 1) throw new Error("review record takes the reviewer's name, and its answer on stdin");
+        reviewRecord(here(), args[0], piped("the reviewer's answer"), log);
+      },
+    },
+  ],
+  [
+    "review",
+    {
+      usage: "review [--security] [--answers] [--extra]",
+      summary:
+        "Build the pack of the current work's change and name the reviewers to run. --security: the change is sensitive " +
+        "though no path shows it. --answers: your answers to the last reports, on stdin. --extra: the person allowed one more round.",
+      run(args) {
+        const { values } = parseArgs({
+          args,
+          options: { security: { type: "boolean" }, answers: { type: "boolean" }, extra: { type: "boolean" } },
+        });
+        const answers = values.answers ? piped("your answers") : null;
+        review(here(), { security: values.security ?? false, extra: values.extra ?? false, answers }, log);
       },
     },
   ],
