@@ -111,7 +111,7 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(shown, /^dependencies: no lockfile/m);
   assert.match(
     shown,
-    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Assessment pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Assessment pack: .+\/quality-pack\.md\n\nThen pipe each answer, whole and unchanged, to its command:\n {2}honsha assess record security\n {2}honsha assess record quality$/,
+    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Assessment pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Assessment pack: .+\/quality-pack\.md\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.equal(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), `?? docs/work/${WORK}.md`);
 });
@@ -122,7 +122,7 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
   assert.doesNotMatch(shown, /secrets|dependencies|security/);
   assert.match(
     shown,
-    /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nThen pipe its answer, whole and unchanged, to:\n {2}honsha assess record quality$/,
+    /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.ok(!existsSync(join(folderOf(repository), "security-pack.md")));
   assert.throws(() => assessRecord(repository, "security", security("0000000"), TODAY, () => {}), /is of quality/);
@@ -155,7 +155,10 @@ test("it refuses to begin on changes that are not committed, and on another work
 test("each answer becomes its report, and the last one writes the work's outcome and commits", () => {
   const { repository, head } = assessed();
   const first = capture((log) => assessRecord(repository, "security", security(head.slice(0, 7)), TODAY, log));
-  assert.equal(first, "recorded security: 1 medium\nStill to record: quality.");
+  assert.equal(
+    first,
+    "recorded security: 1 medium\nStill to come: quality. Start it as `honsha assess` says, then run `honsha assess record` again.",
+  );
   assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
   // With one answer still to come, running the first command again names the agent that is left.
   const again = capture((log) => assess(repository, [], TODAY, log));

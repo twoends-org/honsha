@@ -66,9 +66,10 @@ approved again.
 
 ## 6. Have it reviewed (standard and planned)
 
-With everything committed, run `honsha review`, and do what it prints: it names the agents to start and the command
-that records each answer. Give an agent the prompt that it prints and nothing more, since your account of the change
-is not theirs to read. The command decides by itself who reads the change, and takes no option.
+With everything committed, run `honsha review`, and do what it prints: it names the agents to start, each with one
+line as its prompt. Your account of the change is not theirs to read, and a prompt that holds more is refused. Their
+answers are kept as they end: you carry none, and `honsha review record` records them. The command decides by itself
+who reads the change, and takes no option.
 
 The rounds are yours to run, without the person, as the command says after each. You never set aside a finding of
 medium severity or more. Go to the person only when a correction needs something outside the scope, when a reviewer

@@ -2,11 +2,11 @@
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
-import { assess, assessRecord } from "./commands/assess.ts";
+import { assess, assessRecordKept } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
-import { review, reviewRecord } from "./commands/review.ts";
+import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
@@ -105,13 +105,11 @@ const COMMANDS = new Map<string, Command>([
   [
     "review record",
     {
-      usage: "review record reviewer|security-reviewer   (the reviewer's answer on stdin)",
-      summary: "Record a reviewer's answer, whole and unchanged, and say what comes next.",
+      usage: "review record",
+      summary: "Record the answers kept as the reviewers ended, and say what comes next.",
       run(args) {
-        const [reviewer, ...more] = args;
-        if (reviewer === undefined || more.length > 0)
-          throw new Error("review record takes the reviewer's name, and its answer on stdin");
-        reviewRecord(here(), reviewer, piped("the reviewer's answer"), log);
+        nothingMore("review record", args);
+        reviewRecordKept(here(), log);
       },
     },
   ],
@@ -167,14 +165,12 @@ const COMMANDS = new Map<string, Command>([
   [
     "assess record",
     {
-      usage: "assess record security|quality   (the assessor's answer on stdin)",
+      usage: "assess record",
       summary:
-        "Write a report of the project from its assessor's answer; after the last one, commit them with the work's outcome.",
+        "Write the reports of the project from the answers kept as the assessors ended; after the last one, commit them with the work's outcome.",
       run(args) {
-        const [kind, ...more] = args;
-        if (kind === undefined || more.length > 0)
-          throw new Error("assess record takes what was assessed, security or quality, and the answer on stdin");
-        assessRecord(here(), kind, piped("the assessor's answer"), today(), log);
+        nothingMore("assess record", args);
+        assessRecordKept(here(), today(), log);
       },
     },
   ],

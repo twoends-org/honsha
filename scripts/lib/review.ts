@@ -182,7 +182,6 @@ export interface PackInput {
   checks: string[];
   /** What each scan of the work said, one line each: its commits for secrets, the lockfiles that it changes. */
   scans: string[];
-  commits: string;
   files: string;
   /** The sections of the work's file that the person wrote or approved, by heading. */
   sections: [string, string][];
@@ -191,7 +190,10 @@ export interface PackInput {
   cards: string[];
 }
 
-/** The one file that a reviewer starts from. It holds no account by the author of what the change does. */
+/**
+ * The one file that a reviewer starts from. It holds no account by the author of what the change does, and so not the
+ * messages of the commits either.
+ */
 export function renderPack(input: PackInput): string {
   const earlier = input.earlier;
   return [
@@ -218,10 +220,6 @@ export function renderPack(input: PackInput): string {
     ...(input.securityReasons.length > 0
       ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)]
       : []),
-    "",
-    "## Commits",
-    "",
-    input.commits,
     "",
     "## Files",
     "",

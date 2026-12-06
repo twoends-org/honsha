@@ -119,3 +119,38 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
   }
   return null;
 }
+
+export interface AgentStart {
+  /** The agent that the session is about to start, as the platform names it: `honsha:reviewer`. */
+  agent: string;
+  prompt: string;
+  /** Whether a file is there. */
+  exists(path: string): boolean;
+}
+
+/** The plugin's agents, which read a pack: how the one line of their prompt opens, the pack's file, and the command that prints the line. */
+const PACK_AGENTS = new Map<string, { opens: string; file: RegExp; command: string }>([
+  ["honsha:reviewer", { opens: "Review pack: ", file: /[\\/]pack\.md$/, command: "honsha review" }],
+  ["honsha:security-reviewer", { opens: "Review pack: ", file: /[\\/]pack\.md$/, command: "honsha review" }],
+  [
+    "honsha:security-assessor",
+    { opens: "Assessment pack: ", file: /[\\/]security-pack\.md$/, command: "honsha assess" },
+  ],
+  ["honsha:quality-assessor", { opens: "Assessment pack: ", file: /[\\/]quality-pack\.md$/, command: "honsha assess" }],
+]);
+
+/**
+ * Why the start of an agent is refused, or null where it may go on. A reviewer and an assessor start from a pack and
+ * from nothing that the session adds: what the author says of the change is not theirs to read.
+ */
+export function agentRefusal({ agent, prompt, exists }: AgentStart): string | null {
+  const wanted = PACK_AGENTS.get(agent);
+  if (wanted === undefined) return null;
+  const line = prompt.trim();
+  const path = line.startsWith(wanted.opens) ? line.slice(wanted.opens.length).trim() : "";
+  if (!line.includes("\n") && wanted.file.test(path) && exists(path)) return null;
+  return (
+    `${agent} starts from a pack and from nothing else: what you would add is not its to read. ` +
+    `Give it the one line that \`${wanted.command}\` prints, \`${wanted.opens}<path>\`, and nothing more.`
+  );
+}

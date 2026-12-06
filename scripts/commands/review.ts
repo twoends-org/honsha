@@ -35,7 +35,7 @@ import {
 } from "../lib/review.ts";
 import { scanLine } from "../lib/scan.ts";
 import { runVerify } from "../lib/verify.ts";
-import { isClosed, isLane, LANES, parseWork, WORK_FOLDER } from "../lib/work.ts";
+import { isClosed, isLane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "../lib/work.ts";
 import { packedScans, workAudits, workSecrets } from "./scans.ts";
 
 /** The work's files are left out of what is reviewed: they hold the author's account, which the reviewers do not read. */
@@ -122,8 +122,56 @@ function instructions(root: string, work: string, round: Round, reasons: string[
   );
   for (const reviewer of missing) log(`  honsha:${reviewer}   Review pack: ${pack}`);
   log("");
-  log("Then pipe each answer, whole and unchanged, to its command:");
-  for (const reviewer of missing) log(`  honsha review record ${reviewer}`);
+  log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha review record`.");
+}
+
+/** Where a reviewer's answer is kept from the end of its agent until it is recorded. */
+function keptAnswer(root: string, work: string, round: number, reviewer: Reviewer): string {
+  return join(roundFolder(root, work, round), `${reviewer}.answer`);
+}
+
+/**
+ * Keeps what a reviewer's agent answered, as the agent ends, so that the author of the change never carries the
+ * verdict on it. It gives what to tell the agent where the answer is not a report of the round, and null where the
+ * answer is kept, or where no round waits for this reviewer.
+ */
+export function reviewKeep(folder: string, reviewer: Reviewer, answer: string): string | null {
+  const { root } = projectAt(folder);
+  const work = nameOfBranch(git(root, "branch", "--show-current") ?? "");
+  const round = work === null ? undefined : readRounds(root, work).at(-1);
+  if (work === null || round === undefined) return null;
+  if (!round.reviewers.includes(reviewer) || round.reports[reviewer] !== undefined) return null;
+  try {
+    const { commit } = parseReport(answer);
+    if (!round.head.startsWith(commit))
+      return `Your report names commit ${commit}, and the pack names ${round.head.slice(0, 7)}. Answer again, in the form that your instructions give.`;
+  } catch (error) {
+    return `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`;
+  }
+  writeFileSync(keptAnswer(root, work, round.round, reviewer), answer);
+  return null;
+}
+
+/** `honsha review record`: records the answers that were kept as the reviewers ended, and says what comes next. */
+export function reviewRecordKept(folder: string, log: Log): void {
+  const { root } = projectAt(folder);
+  const work = currentWork(root);
+  const round = readRounds(root, work.name).at(-1);
+  if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
+  const missing = missingReports(round);
+  if (missing.length === 0)
+    throw new Error(`round ${round.round} is recorded already: a new report belongs to a new round`);
+  const kept = missing.filter((reviewer) => existsSync(keptAnswer(root, work.name, round.round, reviewer)));
+  if (kept.length === 0) {
+    throw new Error(
+      `no answer is kept for round ${round.round}: start ${missing.map((reviewer) => `honsha:${reviewer}`).join(" and ")} with the prompt that \`honsha review\` prints and nothing more, and run this when the agent has ended`,
+    );
+  }
+  for (const reviewer of kept) {
+    const file = keptAnswer(root, work.name, round.round, reviewer);
+    reviewRecord(folder, reviewer, readFileSync(file, "utf8"), log);
+    rmSync(file);
+  }
 }
 
 /** It takes no option: there is one way to have a change reviewed, and none to make a review lighter. */
@@ -237,7 +285,6 @@ export function review(folder: string, log: Log): void {
       securityReasons: reasons,
       checks: profile.verify,
       scans: packedScans(secrets, audits),
-      commits: mustGit(root, "log", "--format=- %h %s", `${base}..${head}`),
       files,
       sections,
       principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
@@ -289,7 +336,13 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
     log("It names a critical or high hole that was there before this change: tell the person now.");
 
   const missing = missingReports(round);
-  if (missing.length > 0) return log(`Still to record in round ${round.round}: ${missing.join(", ")}.`);
+  if (missing.length > 0) {
+    // Where another answer is kept already, the record that follows this one says where the round stands.
+    if (missing.some((each) => existsSync(keptAnswer(root, work.name, round.round, each)))) return;
+    return log(
+      `Still to come in round ${round.round}: ${missing.join(", ")}. Start it as \`honsha review\` says, then run \`honsha review record\` again.`,
+    );
+  }
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Go on to finish the work.`);

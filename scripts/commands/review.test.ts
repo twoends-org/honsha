@@ -64,7 +64,7 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(shown, new RegExp(`Round 1, on commit ${head(repository).slice(0, 7)}`));
   assert.match(shown, /honsha:reviewer {3}Review pack: .*\/\.git\/honsha\/review\/0001-add-login\/round-1\/pack\.md/);
   assert.doesNotMatch(shown, /security/);
-  assert.match(shown, /honsha review record reviewer/);
+  assert.match(shown, /you carry none\. When they have ended, run `honsha review record`\.$/);
 
   const diff = readFileSync(roundFile(repository, 1, "diff.patch"), "utf8");
   assert.match(diff, /\+\+\+ b\/src\.txt/);
@@ -152,7 +152,10 @@ test("a report is recorded for its round's reviewer and commit alone, once", () 
 test("with two reviewers the round waits for both reports", () => {
   const repository = workWithChange("auth.js");
   runReview(repository);
-  assert.match(record(repository, "reviewer", "pass"), /Still to record in round 1: security-reviewer/);
+  assert.match(
+    record(repository, "reviewer", "pass"),
+    /Still to come in round 1: security-reviewer\. Start it as `honsha review` says/,
+  );
   assert.match(runReview(repository), /Start this agent.*\n {2}honsha:security-reviewer/);
   assert.match(record(repository, "security-reviewer", "pass"), /Round 1 passed/);
   assert.match(runReview(repository), /The review passed already on this change, in round 1/);

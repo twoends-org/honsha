@@ -158,7 +158,6 @@ const pack = renderPack({
     "secrets, gitleaks: no secret in the work's commits",
     "dependencies, npm audit (package-lock.json): 1 finding (1 high): `C:/repo/.git/honsha/scans/w/npm-audit-1.log`",
   ],
-  commits: "- b1b1b1b feat: add login",
   files: "A\tsrc/auth.ts",
   sections: [
     ["Intent", "> Let people log in."],
@@ -179,6 +178,8 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
   );
   assert.doesNotMatch(pack, /The last report of the security-reviewer/);
   assert.doesNotMatch(pack, /answers/);
+  // Nor the messages of the commits, which are the author's account too.
+  assert.doesNotMatch(pack, /## Commits/);
   // The work's file holds the author's account, which a reviewer would otherwise find and judge.
   assert.match(pack, /^- Not yours to read: `docs\/work\/`\./m);
   assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
@@ -221,7 +222,6 @@ function parsePackInput() {
     folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",
     checks: ["npm test"],
     scans: [],
-    commits: "- b1b1b1b feat: add login",
     files: "A\tsrc/auth.ts",
     sections: [] as [string, string][],
     principles: "# First principles\n",

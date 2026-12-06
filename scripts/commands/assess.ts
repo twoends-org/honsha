@@ -5,7 +5,7 @@
 // answer and, once every answer is recorded, writes the work's outcome and commits, so that all a session does is
 // start the assessors and carry their answers. What the scanners printed stays in git's folder, never committed.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   ASSESSMENT_SLUG,
@@ -187,10 +187,54 @@ export function assess(folder: string, named: string[], today: string, log: Log)
   for (const kind of missing)
     log(`  honsha:${KIND[kind].agent}   Assessment pack: ${slashes(join(target, `${kind}-pack.md`))}`);
   log("");
-  log(
-    `Then pipe ${one ? "its answer, whole and unchanged, to:" : "each answer, whole and unchanged, to its command:"}`,
-  );
-  for (const kind of missing) log(`  honsha assess record ${kind}`);
+  log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha assess record`.");
+}
+
+/** Where an assessor's answer is kept from the end of its agent until it is recorded. */
+function keptAnswer(root: string, work: string, kind: Kind): string {
+  return join(assessmentFolder(root, work), `${kind}.answer`);
+}
+
+/**
+ * Keeps what an assessor's agent answered, as the agent ends, so that the session carries no report. It gives what to
+ * tell the agent where the answer is not an assessment of this commit, and null where the answer is kept, or where no
+ * assessment waits for it.
+ */
+export function assessKeep(folder: string, kind: Kind, answer: string): string | null {
+  const { root } = projectAt(folder);
+  const work = nameOfBranch(git(root, "branch", "--show-current") ?? "");
+  const meta = work === null || !isAssessment(work) ? null : readMeta(assessmentFolder(root, work));
+  if (work === null || meta === null || !notRecorded(root, meta).includes(kind)) return null;
+  try {
+    const { commit } = parseAssessment(answer, kind);
+    if (!meta.head.startsWith(commit))
+      return `Your assessment names commit ${commit}, and the pack names ${meta.head.slice(0, 7)}. Answer again, in the form that your instructions give.`;
+  } catch (error) {
+    return `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`;
+  }
+  writeFileSync(keptAnswer(root, work, kind), answer);
+  return null;
+}
+
+/** `honsha assess record`: records the answers that were kept as the assessors ended, and says what comes next. */
+export function assessRecordKept(folder: string, today: string, log: Log): void {
+  const { root } = projectAt(folder);
+  const work = currentWork(root);
+  const meta = isAssessment(work.name) ? readMeta(assessmentFolder(root, work.name)) : null;
+  if (meta === null) throw new Error("no assessment was begun on this branch: `honsha assess` comes first");
+  const missing = notRecorded(root, meta);
+  if (missing.length === 0) throw new Error("every answer of this assessment is recorded already");
+  const kept = missing.filter((kind) => existsSync(keptAnswer(root, work.name, kind)));
+  if (kept.length === 0) {
+    throw new Error(
+      `no answer is kept for this assessment: start ${missing.map((kind) => `honsha:${KIND[kind].agent}`).join(" and ")} with the prompt that \`honsha assess\` prints and nothing more, and run this when the agent has ended`,
+    );
+  }
+  for (const kind of kept) {
+    const file = keptAnswer(root, work.name, kind);
+    assessRecord(folder, kind, readFileSync(file, "utf8"), today, log);
+    rmSync(file);
+  }
 }
 
 /**
@@ -225,7 +269,13 @@ export function assessRecord(folder: string, kind: string, answer: string, today
   const said = (each: Kind): string => countedIn(readFileSync(kept(each), "utf8")).replace(/^none$/, "no finding");
   log(`recorded ${kind}: ${said(kind)}`);
   const missing = notRecorded(root, meta);
-  if (missing.length > 0) return log(`Still to record: ${missing.join(", ")}.`);
+  if (missing.length > 0) {
+    // Where another answer is kept already, the record that follows this one says where the assessment stands.
+    if (missing.some((each) => existsSync(keptAnswer(root, work.name, each)))) return;
+    return log(
+      `Still to come: ${missing.join(", ")}. Start it as \`honsha assess\` says, then run \`honsha assess record\` again.`,
+    );
+  }
 
   // The work's outcome is the same for every assessment but its counts: the reports hold the rest.
   const short = meta.head.slice(0, 7);
