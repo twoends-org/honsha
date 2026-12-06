@@ -150,5 +150,7 @@ export function lessonsLine(project: string[], machine: string[]): string[] {
     ...(project.length > 0 ? [`of this project: ${named(project)}`] : []),
     ...(machine.length > 0 ? [`of this machine: ${named(machine)}`] : []),
   ];
-  return [`- Earlier work left lessons: \`honsha lesson find <words>\` before you plan. Topics ${stores.join("; ")}.`];
+  return [
+    `- Earlier work left lessons: a work is shown its own as it opens, and \`honsha lesson find <words>\` looks further. Topics ${stores.join("; ")}.`,
+  ];
 }

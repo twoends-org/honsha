@@ -91,7 +91,7 @@ test("it names the topics of the lessons, where there are lessons, and stays und
   });
   assert.match(
     context,
-    /`honsha lesson find <words>` before you plan\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./,
+    /a work is shown its own as it opens, and `honsha lesson find <words>` looks further\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./,
   );
   assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });

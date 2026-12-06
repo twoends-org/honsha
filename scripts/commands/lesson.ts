@@ -93,6 +93,42 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
 /** The most lessons that one search prints: what holds the most words is among them. */
 const SHOWN_LESSONS = 10;
 
+/** The lessons that hold any of these words, each as it is printed: the one that holds the most comes first. */
+function lessonsHolding(root: string, words: string[]): { held: number; lines: string[] }[] {
+  return STORES.flatMap((store) =>
+    topicsOf(root, store).flatMap(({ topic, text }) =>
+      parseTopic(text).map((lesson) => ({
+        held: wordsHeld(topic, lesson, words),
+        lines: shownLesson(topic, store, lesson),
+      })),
+    ),
+  )
+    .filter(({ held }) => held > 0)
+    .toSorted((one, other) => other.held - one.held);
+}
+
+/** The most lessons that a work is shown when it opens. */
+const SHOWN_TO_A_WORK = 5;
+
+/**
+ * What a work is told of the lessons when it opens, so that nobody has to remember to look: those that hold a word of
+ * its name, or that none does, and nothing where no lesson is written yet. The words of two letters or fewer say
+ * nothing of a work.
+ */
+export function lessonsForWork(root: string, name: string): string[] {
+  if (STORES.every((store) => topicsOf(root, store).length === 0)) return [];
+  const further = "`honsha lesson find <words>` looks further, with the words of the person's request.";
+  const words = [...new Set(name.toLowerCase().split(/[^\p{L}\p{N}]+/u))].filter((word) => word.length > 2);
+  const found = lessonsHolding(root, words).slice(0, SHOWN_TO_A_WORK);
+  if (found.length === 0) return [`No lesson holds a word of this work's name. ${further}`];
+  return [
+    "Earlier work left these lessons, which hold a word of this work's name. Read them before you plan:",
+    ...found.flatMap(({ lines }) => ["", ...lines]),
+    "",
+    further,
+  ];
+}
+
 /** With no word it names the topics; with words it prints the lessons that hold any of them, the closest first. */
 export function lessonFind(folder: string, words: string[], log: Log): void {
   const { root } = projectAt(folder);
@@ -104,17 +140,7 @@ export function lessonFind(folder: string, words: string[], log: Log): void {
     for (const line of lines.length > 0 ? lines : ["No lesson is written yet."]) log(line);
     return;
   }
-  // The words are a request's own, so a lesson that holds any of them is found: the one that holds the most comes first.
-  const found = STORES.flatMap((store) =>
-    topicsOf(root, store).flatMap(({ topic, text }) =>
-      parseTopic(text).map((lesson) => ({
-        held: wordsHeld(topic, lesson, words),
-        lines: shownLesson(topic, store, lesson),
-      })),
-    ),
-  )
-    .filter(({ held }) => held > 0)
-    .toSorted((one, other) => other.held - one.held);
+  const found = lessonsHolding(root, words);
   if (found.length === 0)
     return log(`No lesson holds any of: ${words.join(" ")}. \`honsha lesson find\` alone names the topics.`);
   found.slice(0, SHOWN_LESSONS).forEach(({ lines }, index) => {

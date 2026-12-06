@@ -1,6 +1,50 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { editRefusal, type EditAttempt } from "./gate.ts";
+import { editRefusal, shellRefusal, type EditAttempt } from "./gate.ts";
+
+/** What the guard says of a shell's line, on a work's branch unless another is given. */
+const shell = (line: string, branch = "work/0007-add-login"): string | null =>
+  shellRefusal({ line, branch, defaultBranch: "main" });
+
+test("a shell's line that merges on the host, or into the default branch, is refused", () => {
+  assert.match(shell("gh pr merge 12 --squash") ?? "", /The person merges: you never do/);
+  assert.match(shell("cd app && gh pr merge") ?? "", /The person merges/);
+  assert.match(shell("git merge work/0007-add-login", "main") ?? "", /The person merges into main/);
+  assert.match(shell("git switch main && git merge --no-ff work/0007-add-login") ?? "", /merges into main/);
+  assert.match(shell("git checkout main; git -C . merge work/0007-add-login") ?? "", /merges into main/);
+});
+
+test("a push to the default branch, a forced one and one past the guard are refused", () => {
+  assert.match(shell("git push origin main") ?? "", /Only the person moves main/);
+  assert.match(shell("git push origin work/0007-add-login:main") ?? "", /Only the person moves main/);
+  assert.match(shell("git push origin HEAD:refs/heads/main") ?? "", /Only the person moves main/);
+  assert.match(shell("git push", "main") ?? "", /Only the person moves main/);
+  assert.match(shell("git switch main && git push origin") ?? "", /Only the person moves main/);
+  for (const forced of ["--force", "-f", "--force-with-lease", "-uf origin x", "origin +work/0007-add-login"])
+    assert.match(shell(`git push ${forced}`) ?? "", /never rewrites what the remote holds/, forced);
+  assert.match(shell("git push --no-verify origin work/0007-add-login") ?? "", /never skips the pre-push guard/);
+  assert.match(shell("git -c core.hooksPath=/dev/null push origin x") ?? "", /never skips the pre-push guard/);
+  assert.match(shell("C:\\Git\\cmd\\git.exe push --force") ?? "", /never rewrites/);
+});
+
+test("what a work needs of git and gh goes on", () => {
+  const fine = [
+    "git status --short",
+    "git push --set-upstream origin work/0007-add-login",
+    "git push origin work/0012-main-menu",
+    "git merge main",
+    "git log --oneline main..HEAD | head -5",
+    "git diff main -- src/push.ts",
+    "git switch main && git pull --ff-only && git switch work/0007-add-login && git merge main",
+    "git merge --abort",
+    "gh pr create --base main --head work/0007-add-login",
+    "gh pr view 12",
+    'echo "git push --force"',
+    "FORCE=1 npm test",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+  assert.equal(shell("git fetch origin && git log origin/main", "main"), null);
+});
 
 const FILE = "docs/work/0007-add-login.md";
 

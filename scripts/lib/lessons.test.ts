@@ -108,7 +108,7 @@ test("a lesson is found by the words that it holds, in its topic or its text, wh
 test("the start context names the topics of each store, and a long list is cut", () => {
   assert.deepEqual(lessonsLine([], []), []);
   assert.deepEqual(lessonsLine([], ["git"]), [
-    "- Earlier work left lessons: `honsha lesson find <words>` before you plan. Topics of this machine: git.",
+    "- Earlier work left lessons: a work is shown its own as it opens, and `honsha lesson find <words>` looks further. Topics of this machine: git.",
   ]);
   const many = Array.from({ length: 11 }, (_, index) => `topic-${index + 1}`);
   assert.match(lessonsLine(many, []).join(" "), /of this project: topic-1, .*, topic-8, and 3 more\.$/);

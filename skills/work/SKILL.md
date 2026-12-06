@@ -10,10 +10,9 @@ you ask, propose and do the work. The steps that need no judgement are commands,
 
 ## 1. Understand
 
-Read the request, the files of `docs/project/` that it touches, and the code. Where the session's start named lessons,
-run `honsha lesson find` with the words of the request: a lesson is what an earlier work paid to learn. Put what you
-do not know to the person in one message, each question with the answer that you recommend. Read no other file of
-`docs/work/`: a past work is the record of its own change, and neither a model nor the truth about the project.
+Read the request, the files of `docs/project/` that it touches, and the code. Put what you do not know to the person
+in one message, each question with the answer that you recommend. Read no other file of `docs/work/`: a past work is
+the record of its own change, and neither a model nor the truth about the project.
 
 ## 2. Choose the lane, and have it confirmed
 
@@ -28,7 +27,9 @@ Say which lane you take and why, and wait for the person's yes. When you hesitat
 
 ## 3. Open the work
 
-From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"`. In the file that it creates, fill in:
+From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"`. It prints the lessons that hold a
+word of the work's name: a lesson is what an earlier work paid to learn, so read them before you go on. In the file
+that it creates, fill in:
 
 - **Intent**: the person's words, as they wrote them. A criterion lost in a rewording is one that nobody checks.
 - **Scope**: what the work changes, and what it leaves alone though a reader could expect otherwise.

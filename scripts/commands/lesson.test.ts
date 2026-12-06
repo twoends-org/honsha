@@ -147,3 +147,26 @@ test("the lessons of both stores are found by their words, and the topics are na
     /^No lesson holds any of: kubernetes\./,
   );
 });
+
+test("a work is shown, as it opens, the lessons that hold a word of its name", () => {
+  const { repository, machine } = projectWithWork();
+  lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
+  const open = (slug: string, title?: string): string => {
+    const other = joinedProject();
+    recordMachineFolder(other, machine);
+    return capture((log) => workNew(other, { slug, lane: "quick", title, today: TODAY }, log));
+  };
+
+  assert.match(
+    open("fix-heredoc-script"),
+    /switched to work\/0001-fix-heredoc-script\n\nEarlier work left these lessons, which hold a word of this work's name\. Read them before you plan:\n\nshell \(machine\), 2026-12-06\n {2}Symptom: A script written in a heredoc lost its backslashes\.\n[\s\S]*\n\n`honsha lesson find <words>` looks further, with the words of the person's request\.\n\nNext: /,
+  );
+  assert.match(open("add-login", "Keep the backslashes"), /Earlier work left these lessons[\s\S]*shell \(machine\)/);
+  assert.match(
+    open("add-login"),
+    /switched to work\/0001-add-login\n\nNo lesson holds a word of this work's name\. `honsha lesson find <words>` looks further/,
+  );
+  // Where no lesson is written yet, a work is told nothing of them.
+  const fresh = capture((log) => workNew(joinedProject(), { slug: "add-login", lane: "quick", today: TODAY }, log));
+  assert.match(fresh, /switched to work\/0001-add-login\n\nNext: /);
+});

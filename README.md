@@ -34,8 +34,9 @@ It is being built step by step. This file names only what exists.
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are in the plugin's own
   folder on the machine. A topic holds ten lessons at most, and a field 300 characters: a full topic is rewritten
-  before it grows. The session's start names the topics, and the workflow looks the lessons up before it plans. A
-  lesson that every project should have is moved into the plugin by hand.
+  before it grows. The session's start names the topics, and `honsha work new` shows a work the lessons that hold a
+  word of its name, so that nobody has to remember to look. A lesson that every project should have is moved into the
+  plugin by hand.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
@@ -63,6 +64,9 @@ It is being built step by step. This file names only what exists.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
+- **The shell guard.** A hook refuses the session's shell command that would do what is the person's alone:
+  `gh pr merge`, a merge into the default branch, a push to it, a forced push, and a push that skips the pre-push
+  guard. It reads the command as text, so it too stops a mistake and is no boundary.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control.

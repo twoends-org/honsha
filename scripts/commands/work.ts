@@ -27,6 +27,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
+import { lessonsForWork } from "./lesson.ts";
 import { reviewStanding, type ReviewStanding } from "./review.ts";
 import { secretsVerified, workSecrets, type WorkSecrets } from "./scans.ts";
 
@@ -101,6 +102,9 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
   writeFileSync(join(root, path), text);
   log(`created  ${path}`);
   log(`switched to ${branch}`);
+  const lessons = lessonsForWork(root, `${slug} ${title ?? ""}`);
+  if (lessons.length > 0) log("");
+  for (const line of lessons) log(line);
   log("");
   log(
     lane === "quick"
