@@ -1,0 +1,182 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { PLUGIN_ROOT } from "./paths.ts";
+import {
+  checkSlug,
+  closeWork,
+  highestNumber,
+  isClosed,
+  nameOfBranch,
+  parseWork,
+  renderWork,
+  replaceSection,
+  titleOfSlug,
+  workName,
+  workProblems,
+} from "./work.ts";
+
+const template = readFileSync(join(PLUGIN_ROOT, "templates", "work.md"), "utf8");
+
+function fresh(lane: string): string {
+  return renderWork(template, { number: "0007", title: "Add login", lane, branch: "work/0007-add-login", date: "2026-12-06" });
+}
+
+/** A work's file with everything written that a person and a session write. */
+function complete(lane: string): string {
+  return [
+    "# 0007 Add login",
+    "",
+    `- Lane: ${lane}`,
+    "- Status: open",
+    "- Branch: work/0007-add-login",
+    "- Opened: 2026-12-06",
+    "",
+    "## Intent",
+    "",
+    "> Let people log in with their e-mail.",
+    "",
+    "## Scope",
+    "",
+    "In:",
+    "",
+    "- the login form",
+    "",
+    "## Acceptance criteria",
+    "",
+    "1. A person with an account logs in.",
+    "",
+    "## Plan",
+    "",
+    "Add the form, then the session.",
+    "",
+    'Approved: "ok, go" (2026-12-06)',
+    "",
+    "## Outcome",
+    "",
+    "### What changed",
+    "",
+    "People log in.",
+    "",
+    "### Deviations",
+    "",
+    "none",
+    "",
+    "### Left over",
+    "",
+    "nothing",
+    "",
+    "### Verification",
+    "",
+    "<written by `honsha work close`>",
+    "",
+  ].join("\n");
+}
+
+test("a name is four digits and a slug, and a branch gives its work's name back", () => {
+  assert.equal(workName(7, "add-login"), "0007-add-login");
+  assert.equal(nameOfBranch("work/0007-add-login"), "0007-add-login");
+  assert.equal(nameOfBranch("main"), null);
+  assert.equal(nameOfBranch("work/add-login"), null);
+});
+
+test("a slug is lower-case words joined by hyphens", () => {
+  checkSlug("add-login-2");
+  for (const wrong of ["Add-login", "add_login", "add--login", "-add", "", "a".repeat(51)]) {
+    assert.throws(() => checkSlug(wrong), /is no name for a work/, wrong);
+  }
+});
+
+test("the highest number counts names of works alone", () => {
+  assert.equal(highestNumber(["0003-a", "0012-b", "main", "README", "12-x", ""]), 12);
+  assert.equal(highestNumber([]), 0);
+});
+
+test("a title comes from the slug where none is given", () => {
+  assert.equal(titleOfSlug("add-login"), "Add login");
+});
+
+test("the template gives a file with its header and every section", () => {
+  const work = parseWork(fresh("standard"));
+  assert.equal(work.title, "0007 Add login");
+  assert.equal(work.header.get("Lane"), "standard");
+  assert.equal(work.header.get("Branch"), "work/0007-add-login");
+  assert.deepEqual(
+    [...work.sections.keys()],
+    ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over", "Outcome/Verification"],
+  );
+});
+
+test("a file as the template gives it lacks everything that is to be written", () => {
+  const problems = workProblems(fresh("standard")).join("\n");
+  for (const section of ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome: What changed", "Outcome: Deviations", "Outcome: Left over"]) {
+    assert.match(problems, new RegExp(`"${section}" is not filled in`));
+  }
+  assert.match(problems, /"Plan" is not approved/);
+  assert.doesNotMatch(problems, /Verification/);
+});
+
+test("criteria that are not numbered are no criteria", () => {
+  const bullets = complete("standard").replace("1. A person with an account logs in.", "- A person with an account logs in.");
+  assert.deepEqual(workProblems(bullets), ['"Acceptance criteria" holds no numbered criterion']);
+});
+
+test("a complete file lacks nothing, in each lane", () => {
+  for (const lane of ["quick", "standard", "planned"]) assert.deepEqual(workProblems(complete(lane)), [], lane);
+});
+
+test("a plan that nobody approved is missing, but for the quick lane", () => {
+  const unapproved = complete("standard").replace(/^Approved: .*$/m, "Approved:");
+  assert.match(workProblems(unapproved).join("\n"), /"Plan" is not approved/);
+  assert.match(workProblems(complete("planned").replace(/^Approved: .*\n/m, "")).join("\n"), /"Plan" is not approved/);
+  assert.deepEqual(workProblems(complete("quick").replace(/^Approved: .*$/m, "Approved:")), []);
+});
+
+test("an approval alone is no plan", () => {
+  const noPlan = complete("standard").replace("Add the form, then the session.\n", "");
+  assert.deepEqual(workProblems(noPlan), ['"Plan" is not filled in']);
+});
+
+test("a lane that does not exist is named", () => {
+  assert.match(workProblems(complete("fast")).join("\n"), /"Lane" must be quick, standard, planned: it is "fast"/);
+});
+
+test("one placeholder left in a section leaves it not filled in, and text with angle brackets does not", () => {
+  const half = complete("standard").replace("- the login form", "- the login form\n- <what the work changes>");
+  assert.deepEqual(workProblems(half), ['"Scope" is not filled in']);
+  const markup = complete("standard").replace("People log in.", "The `<form>` posts to /login.\n<LoginForm /> is new.");
+  assert.deepEqual(workProblems(markup), []);
+});
+
+test("a heading inside a code block opens no section", () => {
+  const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
+  assert.ok(!parseWork(fenced).sections.has("Not a section"));
+  assert.deepEqual(workProblems(fenced), []);
+});
+
+test("closing sets the status and the day, and writes the verification", () => {
+  const closed = closeWork(complete("standard"), ["- `npm test`: passed"], "2026-12-07");
+  const work = parseWork(closed);
+  assert.ok(isClosed(closed));
+  assert.equal(work.header.get("Closed"), "2026-12-07");
+  assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed"]);
+  assert.deepEqual(work.sections.get("Outcome/Verification")?.filter((line) => line !== ""), ["- `npm test`: passed"]);
+  assert.deepEqual(work.sections.get("Outcome/Left over")?.filter((line) => line !== ""), ["nothing"]);
+  assert.ok(!isClosed(complete("standard")));
+});
+
+test("a file that git checked out with Windows line ends is read and closed alike", () => {
+  const windows = complete("standard").replaceAll("\n", "\r\n");
+  assert.deepEqual(workProblems(windows), []);
+  const closed = closeWork(windows, ["- `npm test`: passed"], "2026-12-07");
+  assert.ok(isClosed(closed));
+  assert.ok(!closed.includes("\r"));
+  assert.equal(parseWork(closed).header.get("Closed"), "2026-12-07");
+});
+
+test("a section is replaced up to the next heading, and added where it is missing", () => {
+  const text = "# T\n\n## A\n\nold\n\n## B\n\nkept\n";
+  assert.equal(replaceSection(text, "## A", ["new"]), "# T\n\n## A\n\nnew\n\n## B\n\nkept\n");
+  assert.equal(replaceSection(text, "## C", ["added"]), "# T\n\n## A\n\nold\n\n## B\n\nkept\n\n## C\n\nadded\n");
+});

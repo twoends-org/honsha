@@ -1,9 +1,11 @@
 // What the tests share: git kept apart from the host's own configuration, and repositories in temporary folders.
 
-import { spawnSync } from "node:child_process";
 import { mkdtempSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
+import { mustGit } from "./git.ts";
+
+export { mustGit, tryGit } from "./git.ts";
 
 export function temporaryFolder(): string {
   return mkdtempSync(join(tmpdir(), "honsha-test-"));
@@ -21,24 +23,6 @@ export function isolateGit(): void {
     GIT_COMMITTER_NAME: "test",
     GIT_COMMITTER_EMAIL: "test@example.invalid",
   });
-}
-
-export interface Outcome {
-  ok: boolean;
-  output: string;
-}
-
-/** Runs git and says how it ended, with everything that it printed. */
-export function tryGit(folder: string, ...args: string[]): Outcome {
-  const result = spawnSync("git", args, { cwd: folder, encoding: "utf8" });
-  return { ok: result.status === 0, output: `${result.stdout}${result.stderr}` };
-}
-
-/** Runs a git that the test needs to succeed. */
-export function mustGit(folder: string, ...args: string[]): string {
-  const outcome = tryGit(folder, ...args);
-  if (!outcome.ok) throw new Error(`git ${args.join(" ")} failed: ${outcome.output}`);
-  return outcome.output.trim();
 }
 
 export function temporaryRepository(): string {

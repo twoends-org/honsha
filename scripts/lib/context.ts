@@ -16,7 +16,7 @@ export interface StartInput {
 
 function guardNote(guard: GuardState): string[] {
   if (guard === "foreign" || guard === "hooks-path") {
-    return ["- The pre-push guard is not in place here, since the repository has hooks of its own: only rule 2 stops a wrong push."];
+    return ["- The pre-push guard is not in place here, since the repository has hooks of its own: only rule 3 stops a wrong push."];
   }
   if (guard === "not-a-repository") return ["- This folder is not a git repository: tell the person."];
   return [];
@@ -26,7 +26,7 @@ function verifyLine(commands: string[]): string {
   if (commands.length === 0) {
     return "- No command that checks the project is set (`verify` in `honsha.json`): ask the person which ones do, and add them.";
   }
-  return `- Check the project with: ${commands.map((command) => `\`${command}\``).join(", then ")}.`;
+  return `- \`honsha verify\` checks the project: ${commands.map((command) => `\`${command}\``).join(", then ")}.`;
 }
 
 export function startContext({ profile, principles, guard }: StartInput): string {
@@ -39,14 +39,15 @@ export function startContext({ profile, principles, guard }: StartInput): string
     "",
     "## Rules",
     "",
-    "1. Ask before you assume, and stop to ask when the work leaves what was agreed.",
-    `2. Never merge, never push to \`${profile.defaultBranch}\`, never force-push, never skip a hook (\`--no-verify\`).`,
-    `3. Write the project's documents (\`docs/\`) in the language \`${profile.language}\`, under the headings that their templates give.`,
+    "1. Change nothing here outside a piece of work: before the first change, follow the skill `honsha:work`.",
+    "2. Ask before you assume, and stop to ask when the work leaves what was agreed.",
+    `3. Never merge, never push to \`${profile.defaultBranch}\`, never force-push, never skip a hook (\`--no-verify\`).`,
+    `4. Write the project's documents (\`docs/\`) in the language \`${profile.language}\`, under the headings that their templates give.`,
     "",
     "## This project",
     "",
     verifyLine(profile.verify),
-    "- What the project is and how it is built is in `docs/project/` (vision, architecture, conventions, data model): read the file that your work touches, and correct it when your change makes it untrue.",
+    "- What the project is and how it is built is in `docs/project/` (vision, architecture, conventions, data model): read the file that your work touches.",
     ...guardNote(guard),
     "",
   ].join("\n");

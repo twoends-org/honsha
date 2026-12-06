@@ -1,16 +1,38 @@
 // The one place that starts git.
 
-import { execFileSync } from "node:child_process";
+import { spawnSync } from "node:child_process";
 
-/**
- * Runs git in `folder` and returns what it printed, trimmed, or null when git ends with an error: the callers ask
- * questions whose answer may be "no". A git that cannot be started is an error of the host, and is thrown.
- */
+export interface GitOutcome {
+  ok: boolean;
+  /** Everything that git printed, to stdout and to stderr. */
+  output: string;
+}
+
+function run(folder: string, args: string[]): GitOutcome & { answer: string } {
+  const result = spawnSync("git", args, { cwd: folder, encoding: "utf8" });
+  if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
+  return {
+    ok: result.status === 0,
+    answer: result.stdout.trim(),
+    output: `${result.stdout}${result.stderr}`.trim(),
+  };
+}
+
+/** Asks git a question whose answer may be "no": what it printed, or null when it ended with an error. */
 export function git(folder: string, ...args: string[]): string | null {
-  try {
-    return execFileSync("git", args, { cwd: folder, encoding: "utf8", stdio: ["ignore", "pipe", "ignore"] }).trim();
-  } catch (error) {
-    if ((error as { code?: unknown }).code === "ENOENT") throw new Error("git was not found on PATH");
-    return null;
-  }
+  const outcome = run(folder, args);
+  return outcome.ok ? outcome.answer : null;
+}
+
+/** Runs a git that has to succeed, and throws what it printed when it does not. */
+export function mustGit(folder: string, ...args: string[]): string {
+  const outcome = run(folder, args);
+  if (!outcome.ok) throw new Error(`git ${args.join(" ")} failed: ${outcome.output}`);
+  return outcome.answer;
+}
+
+/** Runs a git whose failure the caller explains itself. */
+export function tryGit(folder: string, ...args: string[]): GitOutcome {
+  const { ok, output } = run(folder, args);
+  return { ok, output };
 }

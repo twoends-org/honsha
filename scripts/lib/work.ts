@@ -1,0 +1,146 @@
+// The file of a piece of work, `docs/work/<number>-<slug>.md`: its name, its text and what it lacks. Everything here
+// works on text alone, so that it is tested without a repository. The headings are the template's, in English
+// whatever the project's language, since this file reads them.
+
+export const LANES = ["quick", "standard", "planned"] as const;
+export type Lane = (typeof LANES)[number];
+
+export const WORK_FOLDER = "docs/work";
+export const BRANCH_PREFIX = "work/";
+
+const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
+const SLUG_LIMIT = 50;
+const NAME = /^(\d{4})-[a-z0-9]+(-[a-z0-9]+)*$/;
+
+export function isLane(value: string): value is Lane {
+  return (LANES as readonly string[]).includes(value);
+}
+
+export function checkSlug(slug: string): void {
+  if (!SLUG.test(slug) || slug.length > SLUG_LIMIT) {
+    throw new Error(`"${slug}" is no name for a work: use lower-case letters, digits and hyphens, ${SLUG_LIMIT} characters at most`);
+  }
+}
+
+export function workName(number: number, slug: string): string {
+  return `${String(number).padStart(4, "0")}-${slug}`;
+}
+
+/** The name of the work that a branch belongs to, or null for a branch that is no work's. */
+export function nameOfBranch(branch: string): string | null {
+  const name = branch.startsWith(BRANCH_PREFIX) ? branch.slice(BRANCH_PREFIX.length) : "";
+  return NAME.test(name) ? name : null;
+}
+
+/** The highest number among names of works, files or branches; what is no work's name counts for nothing. */
+export function highestNumber(names: Iterable<string>): number {
+  let highest = 0;
+  for (const name of names) {
+    const number = Number(NAME.exec(name)?.[1] ?? 0);
+    if (number > highest) highest = number;
+  }
+  return highest;
+}
+
+export function titleOfSlug(slug: string): string {
+  const words = slug.replaceAll("-", " ");
+  return words.charAt(0).toUpperCase() + words.slice(1);
+}
+
+export function renderWork(template: string, values: Record<string, string>): string {
+  return template.replaceAll(/\{\{(\w+)\}\}/g, (whole, key: string) => values[key] ?? whole);
+}
+
+export interface Work {
+  title: string;
+  /** The lines `- Key: value` under the title. */
+  header: Map<string, string>;
+  /** The lines of each section, by its heading: `Scope`, or `Outcome/What changed` for one under another. */
+  sections: Map<string, string[]>;
+}
+
+export function parseWork(text: string): Work {
+  const work: Work = { title: "", header: new Map(), sections: new Map() };
+  let section: string | null = null;
+  let parent = "";
+  let fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const heading = fenced ? null : /^(##|###) (.*)$/.exec(line);
+    if (heading) {
+      const name = heading[2].trim();
+      if (heading[1] === "##") parent = name;
+      section = heading[1] === "##" ? name : `${parent}/${name}`;
+      work.sections.set(section, []);
+    } else if (section !== null) {
+      work.sections.get(section)?.push(line);
+    } else if (line.startsWith("# ")) {
+      work.title = line.slice(2).trim();
+    } else {
+      const entry = /^- ([A-Za-z ]+): (.*)$/.exec(line);
+      if (entry) work.header.set(entry[1], entry[2].trim());
+    }
+  }
+  return work;
+}
+
+/** A line that the template gave and nobody replaced: nothing but `<words>`, after a list's or a quote's mark. */
+const PLACEHOLDER = /^[\s>*-]*(?:\d+\.\s+)?<[^<>]*>\s*$/;
+
+function isFilled(lines: string[] | undefined): boolean {
+  const written = (lines ?? []).filter((line) => line.trim() !== "");
+  return written.length > 0 && !written.some((line) => PLACEHOLDER.test(line));
+}
+
+const ALWAYS_FILLED = ["Intent", "Scope", "Acceptance criteria", "Outcome/What changed", "Outcome/Deviations", "Outcome/Left over"];
+
+/** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
+export function workProblems(text: string): string[] {
+  const work = parseWork(text);
+  const problems: string[] = [];
+  const lane = work.header.get("Lane") ?? "";
+  if (!isLane(lane)) problems.push(`"Lane" must be ${LANES.join(", ")}: it is "${lane}"`);
+
+  for (const section of ALWAYS_FILLED) {
+    if (!isFilled(work.sections.get(section))) problems.push(`"${section.replace("/", ": ")}" is not filled in`);
+  }
+  const criteria = work.sections.get("Acceptance criteria");
+  if (isFilled(criteria) && !criteria?.some((line) => /^\d+\.\s+\S/.test(line))) {
+    problems.push('"Acceptance criteria" holds no numbered criterion');
+  }
+
+  if (lane !== "quick") {
+    const plan = work.sections.get("Plan") ?? [];
+    const approval = plan.map((line) => /^Approved:\s*(.*)$/.exec(line)?.[1]).find((value) => value !== undefined);
+    if (!isFilled(plan.filter((line) => !line.startsWith("Approved:")))) problems.push('"Plan" is not filled in');
+    if (approval === undefined || approval.trim() === "" || PLACEHOLDER.test(approval)) {
+      problems.push('"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"');
+    }
+  }
+  return problems;
+}
+
+/** Replaces what is under a heading, up to the next heading of any level, and adds the section where it is missing. */
+export function replaceSection(text: string, heading: string, body: string[]): string {
+  const lines = text.split(/\r?\n/);
+  const start = lines.indexOf(heading);
+  const section = [heading, "", ...body, ""];
+  if (start === -1) return `${lines.join("\n").trimEnd()}\n\n${section.join("\n")}`;
+  let end = start + 1;
+  while (end < lines.length && !/^#{1,6} /.test(lines[end])) end += 1;
+  return [...lines.slice(0, start), ...section, ...lines.slice(end)].join("\n");
+}
+
+export function isClosed(text: string): boolean {
+  return parseWork(text).header.get("Status") === "closed";
+}
+
+/** The file of a work that is closed: its status, the day, and how it was verified. */
+export function closeWork(text: string, verification: string[], date: string): string {
+  const lastEntry = /^- Opened: .*$/m.test(text) ? /^- Opened: .*$/m : /^- Status: .*$/m;
+  const closed = text
+    .replaceAll("\r\n", "\n")
+    .replace(lastEntry, (entry) => `${entry}\n- Closed: ${date}`)
+    .replace(/^- Status: .*$/m, "- Status: closed");
+  return replaceSection(closed, "### Verification", verification);
+}

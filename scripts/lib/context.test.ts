@@ -25,7 +25,8 @@ test("it names the project's branch, language and commands", () => {
   const context = startContext({ profile, principles, guard: "current" });
   assert.match(context, /never push to `trunk`/);
   assert.match(context, /in the language `it`/);
-  assert.match(context, /`npm run lint`, then `npm test`/);
+  assert.match(context, /`honsha verify` checks the project: `npm run lint`, then `npm test`/);
+  assert.match(context, /follow the skill `honsha:work`/);
 });
 
 test("it asks for the commands where none is set", () => {

@@ -1,6 +1,9 @@
 // The one entry point of the plugin's commands: `honsha <command>`, which `bin/honsha` starts.
 
+import { parseArgs } from "node:util";
 import { init } from "./commands/init.ts";
+import { verify } from "./commands/verify.ts";
+import { workCheck, workClose, workNew } from "./commands/work.ts";
 
 interface Command {
   usage: string;
@@ -10,6 +13,19 @@ interface Command {
 
 const MINIMUM_NODE = 26;
 
+const log = (line: string): void => console.log(line);
+const here = (): string => process.cwd();
+
+function today(): string {
+  const now = new Date();
+  const two = (part: number): string => String(part).padStart(2, "0");
+  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+}
+
+function nothingMore(name: string, args: string[]): void {
+  if (args.length > 0) throw new Error(`\`honsha ${name}\` takes nothing after it: "${args.join(" ")}"`);
+}
+
 const COMMANDS = new Map<string, Command>([
   [
     "init",
@@ -18,7 +34,57 @@ const COMMANDS = new Map<string, Command>([
       summary: "Make a repository join: its profile, its documents, the pre-push guard. Safe to run again.",
       run(args) {
         if (args.length > 1) throw new Error("init takes one folder at most");
-        init(args[0] ?? process.cwd(), (line) => console.log(line));
+        init(args[0] ?? here(), log);
+      },
+    },
+  ],
+  [
+    "work new",
+    {
+      usage: 'work new <slug> --lane quick|standard|planned [--title "<title>"]',
+      summary: "Open a work from the default branch: its file under docs/work/ and its branch.",
+      run(args) {
+        const { values, positionals } = parseArgs({
+          args,
+          options: { lane: { type: "string" }, title: { type: "string" } },
+          allowPositionals: true,
+        });
+        if (positionals.length !== 1) throw new Error("work new takes one slug, such as add-login");
+        if (values.lane === undefined) throw new Error("work new needs --lane quick, standard or planned");
+        workNew(here(), { slug: positionals[0], lane: values.lane, title: values.title, today: today() }, log);
+      },
+    },
+  ],
+  [
+    "work check",
+    {
+      usage: "work check",
+      summary: "Say what the current work lacks before it can be closed. It changes nothing.",
+      run(args) {
+        nothingMore("work check", args);
+        workCheck(here(), log);
+      },
+    },
+  ],
+  [
+    "work close",
+    {
+      usage: "work close",
+      summary: "On the person's yes: check the work, record how it was verified, commit that and push the branch.",
+      run(args) {
+        nothingMore("work close", args);
+        workClose(here(), today(), log);
+      },
+    },
+  ],
+  [
+    "verify",
+    {
+      usage: "verify",
+      summary: "Run the commands of the profile's `verify`. A command that passes prints one line.",
+      run(args) {
+        nothingMore("verify", args);
+        verify(here(), log);
       },
     },
   ],
@@ -29,23 +95,32 @@ function usage(): string {
   return ["Usage:", ...commands].join("\n");
 }
 
+/** A command's name is its first word, or its first two: `work new`. */
+function find(args: string[]): { name: string; command: Command; rest: string[] } | null {
+  for (const words of [2, 1]) {
+    const name = args.slice(0, words).join(" ");
+    const command = COMMANDS.get(name);
+    if (command !== undefined && args.length >= words) return { name, command, rest: args.slice(words) };
+  }
+  return null;
+}
+
 function main(args: string[]): number {
   if (Number(process.versions.node.split(".")[0]) < MINIMUM_NODE) {
     console.error(`honsha: Node.js ${MINIMUM_NODE} or later is needed, and this is ${process.versions.node}.`);
     return 1;
   }
-  const [name, ...rest] = args;
-  if (name === undefined || name === "help" || name === "--help") {
+  if (args.length === 0 || args[0] === "help" || args[0] === "--help") {
     console.log(usage());
     return 0;
   }
-  const command = COMMANDS.get(name);
-  if (command === undefined) {
-    console.error(`honsha: "${name}" is not a command.\n${usage()}`);
+  const found = find(args);
+  if (found === null) {
+    console.error(`honsha: "${args.join(" ")}" is not a command.\n${usage()}`);
     return 1;
   }
   try {
-    command.run(rest);
+    found.command.run(found.rest);
     return 0;
   } catch (error) {
     console.error(`honsha: ${error instanceof Error ? error.message : String(error)}`);
