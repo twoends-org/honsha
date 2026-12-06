@@ -119,6 +119,7 @@ const pack = renderPack({
   head: "b".repeat(40),
   base: "a".repeat(40),
   defaultBranch: "main",
+  language: "it",
   reviewers: ["reviewer", "security-reviewer"],
   folder: "C:/repo/.git/honsha/review/0007-add-login/round-2",
   earlier: {
@@ -128,6 +129,10 @@ const pack = renderPack({
   },
   securityReasons: ["authentication, sessions or permissions: src/auth.ts"],
   checks: ["npm test", "npm run lint"],
+  scans: [
+    "secrets, gitleaks: no secret in the work's commits",
+    "dependencies, npm audit (package-lock.json): 1 finding (1 high): `C:/repo/.git/honsha/scans/w/npm-audit-1.log`",
+  ],
   commits: "- b1b1b1b feat: add login",
   files: "A\tsrc/auth.ts",
   sections: [
@@ -154,6 +159,11 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
     pack,
     /^- The project's checks, which passed on this commit when the pack was built: `npm test`, `npm run lint`$/m,
   );
+  assert.match(pack, /^- The language of your answer's text: `it`\. /m);
+  assert.match(
+    pack,
+    /^- The scans of the work, run when the pack was built:\n {2}- secrets, gitleaks: no secret in the work's commits\n {2}- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\): `C:\/repo\/\.git\/honsha\/scans\/w\/npm-audit-1\.log`$/m,
+  );
 });
 
 test("the pack holds what the person asked and approved, and the principles, under its own title", () => {
@@ -179,9 +189,11 @@ function parsePackInput() {
     head: "b".repeat(40),
     base: "a".repeat(40),
     defaultBranch: "main",
+    language: "en",
     reviewers: ["reviewer" as const],
     folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",
     checks: ["npm test"],
+    scans: [],
     commits: "- b1b1b1b feat: add login",
     files: "A\tsrc/auth.ts",
     sections: [] as [string, string][],

@@ -35,6 +35,19 @@ never by its value.
 You can run nothing. The pack names the project's checks, which passed on the commit that you read, and it carries the
 cards that the change is held against: the security card says what to look for first.
 
+The pack also says how the scans of the work ended. Its commits were read for secrets before you: where that scan
+was not made, say so under "Not judged". Where the change touches a lockfile, the pack names the file that its audit
+printed: read it with the lockfile's diff. For a dependency with a known vulnerability that the change brings in, or
+moves into what is shipped:
+
+- where a version without it exists, it is a finding of the advisory's gravity (critical, high, and moderate as
+  medium), whether or not any code reaches it today: to take that version costs less than to show that no code ever
+  will;
+- where none exists, it is a finding where the project reaches the vulnerable code, and a weak point otherwise;
+- one that the lockfile held before the change is `pre-existing`.
+
+An audit that did not run read nothing: say so under "Not judged".
+
 ## How serious
 
 As the attack stands in this project. Between two, take the higher.
@@ -55,7 +68,8 @@ states in the person's words is the person's decision: report it as a weak point
 
 ## Your answer
 
-Exactly this form, with nothing before its first line and no code fence around it. The commit is the pack's.
+Exactly this form, with nothing before its first line and no code fence around it. The commit is the pack's. The
+headings and the words in square brackets stay as they are here; the rest is in the language that the pack names.
 
 ```
 pass <commit>

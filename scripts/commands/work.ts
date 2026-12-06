@@ -25,6 +25,7 @@ import {
   workProblems,
 } from "../lib/work.ts";
 import { reviewStanding, type ReviewStanding } from "./review.ts";
+import { secretsVerified, workSecrets, type WorkSecrets } from "./scans.ts";
 
 /** The names that works already have, as files here and as branches here or on a remote. */
 function takenNames(root: string): string[] {
@@ -87,6 +88,7 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
 interface Examined {
   run: VerifyRun;
   review: ReviewStanding;
+  secrets: WorkSecrets;
 }
 
 /**
@@ -101,15 +103,19 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") problems.push(`there are changes that are not committed:\n${uncommitted}`);
   problems.push(...review.problems);
+  // In every lane, the quick one too: a secret is no matter of the change's size.
+  const secrets = workSecrets(root, profile.defaultBranch, work.name);
+  if (secrets.problem !== null) problems.push(secrets.problem);
   if (problems.length > 0) {
     for (const problem of problems) log(`missing  ${problem}`);
     throw new Error(
       `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
     );
   }
+  log(secrets.line);
   const run = runVerify(root, profile.verify, log);
   if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
-  return { run, review };
+  return { run, review, secrets };
 }
 
 export function workCheck(folder: string, log: Log): void {
@@ -145,10 +151,11 @@ export function workClose(folder: string, today: string, log: Log): void {
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    const { run, review } = examine(project, work, log);
+    const { run, review, secrets } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const verification = [
       ...run.results.map((result) => `- \`${result.command}\`: passed`),
+      secretsVerified(secrets),
       "",
       `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];

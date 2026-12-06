@@ -23,13 +23,24 @@ export interface LastAssessment {
   /** The day it was made, as `2026-12-06`. */
   date: string;
   commit: string;
+  /** The work that made it, or null where the report does not say. */
+  work: string | null;
+  /** Whether the report holds its findings, or is the summary that a public repository commits. */
+  whole: boolean;
 }
 
 /** What a report says of itself in its first lines, or null for a text that is no report. */
 export function lastAssessment(report: string): LastAssessment | null {
   const date = /^- Assessed: (\d{4}-\d{2}-\d{2})\s*$/m.exec(report)?.[1];
   const commit = /^- Commit: ([0-9a-f]{7,40})\s*$/m.exec(report)?.[1];
-  return date === undefined || commit === undefined ? null : { date, commit };
+  if (date === undefined || commit === undefined) return null;
+  const work = /^- Work: (\S+)\s*$/m.exec(report)?.[1] ?? null;
+  return { date, commit, work, whole: /^## Findings\s*$/m.test(report) };
+}
+
+/** Where the whole report of an assessment is kept on the machine that made it, inside the plugin's folder in git's own. */
+export function keptReport(work: string): string {
+  return `security/${work}/report.md`;
 }
 
 function daysBetween(from: string, to: string): number {
@@ -61,7 +72,11 @@ export interface AssessmentPack {
   scans: ScanResult[];
   /** The files that a path marks as sensitive, one line for each reason. */
   sensitive: string[];
-  last: LastAssessment | null;
+  /**
+   * The last assessment, with the path where its whole report can be read here, or null as that path where the
+   * report was not committed whole and this machine does not hold it.
+   */
+  last: (LastAssessment & { readAt: string | null }) | null;
   /** The texts of the cards that the project is held against. */
   cards: string[];
 }
@@ -83,6 +98,13 @@ export function folderCounts(tracked: string[]): string[] {
   return [...lines.slice(0, FOLDERS_SHOWN), `- and ${lines.length - FOLDERS_SHOWN} folders more`];
 }
 
+function lastLine(last: AssessmentPack["last"]): string {
+  if (last === null) return "- The last assessment: none, this is the first";
+  const made = `made on ${last.date} on commit ${last.commit}`;
+  if (last.readAt !== null) return `- The last assessment: \`${last.readAt}\`, ${made}`;
+  return `- The last assessment: ${made}. Its findings were not committed and are not on this machine: there is no report to read, and no "Since the last assessment" to write`;
+}
+
 /** The one file that the assessor starts from. */
 export function renderAssessmentPack(input: AssessmentPack): string {
   return [
@@ -91,9 +113,7 @@ export function renderAssessmentPack(input: AssessmentPack): string {
     `- Commit: ${input.head}, the tip of \`${input.defaultBranch}\` when the assessment began`,
     `- The repository: ${input.tracked.length} tracked files`,
     "- The project's own rules and shape: `docs/project/`",
-    input.last === null
-      ? "- The last assessment: none, this is the first"
-      : `- The last assessment: \`${REPORT_FILE}\`, made on ${input.last.date} on commit ${input.last.commit}`,
+    lastLine(input.last),
     `- The language of the report's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
     "",
     "## Scans",
@@ -156,11 +176,24 @@ export interface ReportInput {
   scans: ScanResult[];
   /** The repository's folder, which the assessor may have written before a path. */
   root: string;
+  /** False for the summary that a public repository commits: the same first lines and scans, without the findings. */
+  whole: boolean;
 }
 
-/** The report as it is committed: what was assessed and when, what the scanners said, and the assessor's own sections. */
-export function renderReport({ date, commit, work, assessment, scans, root }: ReportInput): string {
+/**
+ * The report of an assessment: what was assessed and when, what the scanners said, and the assessor's own sections.
+ * A repository that anyone can read commits it without those sections, which stay on the machine.
+ */
+export function renderReport({ date, commit, work, assessment, scans, root, whole }: ReportInput): string {
   const found = findingsLine(assessment.findings);
+  const sections = whole
+    ? withoutRoot(assessment.body, root)
+    : [
+        "## Findings not committed",
+        "",
+        "Anyone can read this repository (`public` in `honsha.json`), so what was found is not written here. The whole",
+        `report is on the machine that made the assessment, in the plugin's folder inside git's own: \`${keptReport(work)}\`.`,
+      ].join("\n");
   return [
     "# Security assessment",
     "",
@@ -173,7 +206,7 @@ export function renderReport({ date, commit, work, assessment, scans, root }: Re
     "",
     ...scans.map((scan) => `- ${scanLine({ ...scan, log: null })}`),
     "",
-    withoutRoot(assessment.body, root),
+    sections,
     "",
   ].join("\n");
 }

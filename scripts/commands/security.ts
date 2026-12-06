@@ -7,7 +7,9 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import {
   ASSESSMENT_SLUG,
+  keptReport,
   lastAssessment,
+  type AssessmentPack,
   parseAssessment,
   renderAssessmentPack,
   renderReport,
@@ -98,6 +100,18 @@ function openAssessment(folder: string, today: string, log: Log): CurrentWork {
   return work;
 }
 
+/**
+ * The last assessment, from the report that the default branch holds, with where its findings can be read: in the
+ * whole report that this machine kept, else in the committed one where it holds them, else nowhere.
+ */
+function lastRead(root: string, committed: string | null): AssessmentPack["last"] {
+  const last = committed === null ? null : lastAssessment(committed);
+  if (last === null) return null;
+  const kept = last.work === null ? null : join(stateFolder(root), keptReport(last.work));
+  if (kept !== null && existsSync(kept)) return { ...last, readAt: slashes(kept) };
+  return { ...last, readAt: last.whole ? REPORT_FILE : null };
+}
+
 /** `today` is the day, as `2026-12-06`. It takes no option: there is one way to assess a project. */
 export function securityAssess(folder: string, today: string, log: Log): void {
   const { root, profile } = projectAt(folder);
@@ -124,7 +138,7 @@ export function securityAssess(folder: string, today: string, log: Log): void {
         tracked,
         scans,
         sensitive: sensitiveReasons(tracked, profile.sensitivePaths, 40),
-        last: earlier === null ? null : lastAssessment(earlier),
+        last: lastRead(root, earlier),
         cards: ["security", ...profile.packs].map(readCard),
       }),
     );
@@ -142,7 +156,7 @@ export function securityAssess(folder: string, today: string, log: Log): void {
 
 /** `honsha security record`: writes the project's report from the assessor's answer, and says what comes next. */
 export function securityRecord(folder: string, answer: string, today: string, log: Log): void {
-  const { root } = projectAt(folder);
+  const { root, profile } = projectAt(folder);
   const work = currentWork(root);
   const target = assessmentFolder(root, work.name);
   if (!isAssessment(work.name) || !existsSync(join(target, "meta.json"))) {
@@ -156,23 +170,33 @@ export function securityRecord(folder: string, answer: string, today: string, lo
       `the assessment says that it read ${assessment.commit}, and the pack named ${meta.head.slice(0, 7)}: start the assessor again, with the pack's path alone`,
     );
   }
-  writeFileSync(join(target, "answer.md"), answer);
+  // The machine keeps the whole report; the repository commits it whole only where not everyone can read it.
+  const report = { date: today, commit: meta.head, work: work.name, assessment, scans: meta.scans, root };
+  const kept = join(stateFolder(root), keptReport(work.name));
+  writeFileSync(kept, renderReport({ ...report, whole: true }));
   mkdirSync(dirname(join(root, REPORT_FILE)), { recursive: true });
-  writeFileSync(
-    join(root, REPORT_FILE),
-    renderReport({ date: today, commit: meta.head, work: work.name, assessment, scans: meta.scans, root }),
-  );
+  writeFileSync(join(root, REPORT_FILE), renderReport({ ...report, whole: !profile.public }));
   const found = findingsLine(assessment.findings);
   log(`wrote    ${REPORT_FILE}${found === "" ? ": no finding" : `:${found}`}`);
+  if (profile.public) {
+    log(`The repository is public, so the report that is committed holds no finding. The whole one: ${slashes(kept)}`);
+  }
   log("");
   log("Next:");
   log(
     "1. Commit the report. Correct nothing that it found: each correction is a work of its own, which the person decides.",
   );
-  log(
-    '2. Fill the work\'s Outcome in: under "What changed" the findings counted by severity, under "Left over" each finding',
-  );
-  log("   of medium severity or more in one line, waiting for the person's decision.");
+  if (profile.public) {
+    log(
+      '2. Fill the work\'s Outcome in with the findings counted by severity, under "What changed" and "Left over", and',
+    );
+    log("   nothing of what they are or where: the work's file is committed too, and anyone reads it.");
+  } else {
+    log(
+      '2. Fill the work\'s Outcome in: under "What changed" the findings counted by severity, under "Left over" each finding',
+    );
+    log("   of medium severity or more in one line, waiting for the person's decision.");
+  }
   log(
     "3. Commit, run `honsha work check`, then tell the person the findings from the gravest, which you would correct",
   );

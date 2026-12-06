@@ -1,14 +1,26 @@
 // What the tests share: git kept apart from the host's own configuration, and repositories in temporary folders.
 
+import { randomBytes } from "node:crypto";
 import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mustGit } from "./git.ts";
+import { GITLEAKS, toolVersion } from "./scan.ts";
 
 export { mustGit, tryGit } from "./git.ts";
 
 export function temporaryFolder(): string {
   return mkdtempSync(join(tmpdir(), "honsha-test-"));
+}
+
+/** For the tests that run gitleaks itself: they are skipped on a machine that does not have it. */
+export const withGitleaks = { skip: toolVersion(GITLEAKS) === null ? "gitleaks is not installed" : false };
+
+/** A token in the form that gitleaks knows, made anew at each run: no file here holds what a scan would find. */
+export function madeUpToken(): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const body = [...randomBytes(36)].map((byte) => letters[byte % letters.length]).join("");
+  return ["ghp", body].join("_");
 }
 
 /** Makes every git that the tests start, directly or through the code under test, ignore the host's configuration. */

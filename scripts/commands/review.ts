@@ -32,8 +32,10 @@ import {
   type Reviewer,
   type Round,
 } from "../lib/review.ts";
+import { scanLine } from "../lib/scan.ts";
 import { runVerify } from "../lib/verify.ts";
 import { isClosed, parseWork, WORK_FOLDER } from "../lib/work.ts";
+import { packedScans, workAudits, workSecrets } from "./scans.ts";
 
 /** The work's files are left out of what is reviewed: they hold the author's account, which the reviewers do not read. */
 const REVIEWED = [".", `:(exclude)${WORK_FOLDER}`];
@@ -156,6 +158,12 @@ export function review(folder: string, log: Log): void {
       "the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first",
     );
   }
+  // A secret stops the work before anyone reads it; a vulnerable dependency is for the security reviewer to judge.
+  const secrets = workSecrets(root, profile.defaultBranch, work.name);
+  if (secrets.problem !== null) throw new Error(secrets.problem);
+  log(secrets.line);
+  const audits = workAudits(root, work.name, paths);
+  for (const audit of audits) log(scanLine(audit));
 
   const wanted = new Set<Reviewer>(["reviewer"]);
   if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer")))
@@ -183,6 +191,7 @@ export function review(folder: string, log: Log): void {
       head,
       base,
       defaultBranch: profile.defaultBranch,
+      language: profile.language,
       reviewers: round.reviewers,
       folder: slashes(target),
       earlier:
@@ -195,6 +204,7 @@ export function review(folder: string, log: Log): void {
             },
       securityReasons: reasons,
       checks: profile.verify,
+      scans: packedScans(secrets, audits),
       commits: mustGit(root, "log", "--format=- %h %s", `${base}..${head}`),
       files,
       sections: PACKED_SECTIONS.map((heading) => [heading, (parsed.sections.get(heading) ?? []).join("\n")]),

@@ -56,7 +56,13 @@ test("a day is written as year, month and day", () => {
 });
 
 test("a report says when it was made and on which commit, and another text says nothing", () => {
-  assert.deepEqual(lastAssessment(REPORT), { date: "2026-11-01", commit: "abcdef1234" });
+  assert.deepEqual(lastAssessment(REPORT), {
+    date: "2026-11-01",
+    commit: "abcdef1234",
+    work: "0003-security-assessment",
+    whole: false,
+  });
+  assert.equal(lastAssessment(`${REPORT}\n## Findings\n\nnone\n`)?.whole, true);
   assert.equal(lastAssessment("# Notes\n"), null);
 });
 
@@ -113,6 +119,7 @@ test("the report names what was assessed, what the scanners said without a path 
     assessment,
     scans: SCANS,
     root: "C:\\r",
+    whole: true,
   });
   assert.match(
     report,
@@ -120,15 +127,71 @@ test("the report names what was assessed, what the scanners said without a path 
   );
   assert.doesNotMatch(report, /C:[\\/]r/);
   assert.match(report, /1\. \[high\] src\\auth\.js:4/);
-  assert.deepEqual(lastAssessment(report), { date: "2026-12-06", commit: "abcdef1234567890" });
+  assert.deepEqual(lastAssessment(report), {
+    date: "2026-12-06",
+    commit: "abcdef1234567890",
+    work: "0006-security-assessment",
+    whole: true,
+  });
 });
 
 test("a report with no finding says none", () => {
   const assessment = parseAssessment(
     ANSWER.replace(/^\d\. \[.*$/gm, "").replace("## Findings\n", "## Findings\n\nnone"),
   );
-  const report = renderReport({ date: "2026-12-06", commit: "abcdef1", work: "w", assessment, scans: [], root: "" });
+  const report = renderReport({
+    date: "2026-12-06",
+    commit: "abcdef1",
+    work: "w",
+    assessment,
+    scans: [],
+    root: "",
+    whole: true,
+  });
   assert.match(report, /^- Findings: none$/m);
+});
+
+test("the report that a public repository commits counts the findings and holds none of them", () => {
+  const report = renderReport({
+    date: "2026-12-06",
+    commit: "abcdef1234567890",
+    work: "0006-security-assessment",
+    assessment: parseAssessment(ANSWER),
+    scans: SCANS,
+    root: "",
+    whole: false,
+  });
+  assert.match(report, /^- Findings: 1 high, 1 low$/m);
+  assert.match(report, /^- secrets, gitleaks: no secret in the history$/m);
+  assert.match(report, /^## Findings not committed$/m);
+  assert.match(report, /`security\/0006-security-assessment\/report\.md`/);
+  assert.doesNotMatch(report, /auth\.js|log\.js|## Summary|## Weak points/);
+  assert.deepEqual(lastAssessment(report), {
+    date: "2026-12-06",
+    commit: "abcdef1234567890",
+    work: "0006-security-assessment",
+    whole: false,
+  });
+});
+
+const LAST = { date: "2026-11-01", commit: "1234567", work: "0003-security-assessment", whole: true };
+
+test("the pack says so where the last report's findings were not committed and are not on this machine", () => {
+  const pack = renderAssessmentPack({
+    work: "0006-security-assessment",
+    head: "abcdef1234567890",
+    defaultBranch: "main",
+    language: "en",
+    tracked: [],
+    scans: [],
+    sensitive: [],
+    last: { ...LAST, whole: false, readAt: null },
+    cards: [],
+  });
+  assert.match(
+    pack,
+    /^- The last assessment: made on 2026-11-01 on commit 1234567\. Its findings were not committed and are not on this machine: /m,
+  );
 });
 
 test("the pack names the commit, the scans with their logs, the folders, the sensitive files and the cards", () => {
@@ -140,7 +203,7 @@ test("the pack names the commit, the scans with their logs, the folders, the sen
     tracked: ["src/auth.js", "README.md"],
     scans: SCANS,
     sensitive: ["authentication, sessions or permissions: src/auth.js"],
-    last: { date: "2026-11-01", commit: "1234567" },
+    last: { ...LAST, readAt: "docs/security/assessment.md" },
     cards: ["# Security\n\nWhen: always.\n"],
   });
   assert.match(pack, /^# Assessment pack: 0006-security-assessment\n\n- Commit: abcdef1234567890, the tip of `main`/);

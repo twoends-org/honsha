@@ -104,8 +104,8 @@ type Outcome = Pick<ScanResult, "state" | "detail">;
 const LEAKS = 3;
 
 /** Reads how a gitleaks run ended: its exit code and its JSON report, a list with one entry for each leak. */
-export function readGitleaks(status: number | null, report: string | null): Outcome {
-  if (status === 0) return { state: "clean", detail: "no secret in the history" };
+export function readGitleaks(status: number | null, report: string | null, read = "the history"): Outcome {
+  if (status === 0) return { state: "clean", detail: `no secret in ${read}` };
   if (status !== LEAKS) return { state: "failed", detail: `it ended with code ${status ?? "none"}` };
   let leaks: unknown;
   try {
@@ -172,13 +172,26 @@ export function scanLine({ what, scanner, state, detail, log }: ScanResult): str
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
-/** Reads the history of every branch for secrets. `command` is gitleaks, and another in the tests. */
-export function scanSecrets(root: string, folder: string, command = GITLEAKS.name): ScanResult {
+export interface SecretScan {
+  /** The commits to read, as `git log` takes them (`<base>..HEAD`): a work's own. Without it, the history of every branch. */
+  commits?: string;
+  /** Gitleaks, and another command in the tests. */
+  command?: string;
+}
+
+/** Reads commits for secrets: the history of every branch, or the commits that are named. */
+export function scanSecrets(
+  root: string,
+  folder: string,
+  { commits, command = GITLEAKS.name }: SecretScan = {},
+): ScanResult {
+  mkdirSync(folder, { recursive: true });
   const report = join(folder, "gitleaks.json");
   rmSync(report, { force: true });
   const said = join(folder, "gitleaks.log");
   rmSync(said, { force: true });
   const args = ["git", "--no-banner", "--no-color", "--redact", "--report-format", "json", "--report-path", report];
+  if (commits !== undefined) args.push(`--log-opts=${commits}`);
   const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], { cwd: root, encoding: "utf8" });
   if (result.error) {
     return {
@@ -198,12 +211,22 @@ export function scanSecrets(root: string, folder: string, command = GITLEAKS.nam
     writeFileSync(said, `${result.stdout}${result.stderr}`);
   }
   const log = slashes(written === null ? said : report);
-  return { what: "secrets", scanner: GITLEAKS.name, ...readGitleaks(result.status, written), log };
+  const read = commits === undefined ? "the history" : "the work's commits";
+  return { what: "secrets", scanner: GITLEAKS.name, ...readGitleaks(result.status, written, read), log };
 }
 
-/** Has each tracked lockfile read by its package manager's own audit, which asks the registry that the packages come from. */
-export function scanDependencies(root: string, folder: string): ScanResult[] {
-  const tracked = (git(root, "ls-files") ?? "").split("\n");
+/** Whether a path is a lockfile that a scanner here reads. */
+export function isLockfile(path: string): boolean {
+  return AUDITS.some(({ lockfile }) => path === lockfile || path.endsWith(`/${lockfile}`));
+}
+
+/**
+ * Has each lockfile read by its package manager's own audit, which asks the registry that the packages come from:
+ * every tracked one, or those of `only`, the paths that a work changed.
+ */
+export function scanDependencies(root: string, folder: string, only?: string[]): ScanResult[] {
+  mkdirSync(folder, { recursive: true });
+  const tracked = (git(root, "ls-files") ?? "").split("\n").filter((file) => only?.includes(file) ?? true);
   const results: ScanResult[] = [];
   for (const { lockfile, tool, command } of AUDITS) {
     for (const path of tracked.filter((file) => file === lockfile || file.endsWith(`/${lockfile}`))) {
@@ -232,7 +255,7 @@ export function scanDependencies(root: string, folder: string): ScanResult[] {
       results.push({ what: "dependencies", scanner, ...readAudit(result.stdout), log: slashes(log) });
     }
   }
-  if (results.length > 0) return results;
+  if (results.length > 0 || only !== undefined) return results;
   return [
     {
       what: "dependencies",

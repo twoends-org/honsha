@@ -142,6 +142,8 @@ export interface PackInput {
   head: string;
   base: string;
   defaultBranch: string;
+  /** The language of the project's documents: the work's file, which is one, receives what the reviewers leave open. */
+  language: string;
   reviewers: Reviewer[];
   /** The round's folder, as an absolute path with forward slashes. */
   folder: string;
@@ -150,6 +152,8 @@ export interface PackInput {
   securityReasons: string[];
   /** The commands of the project's checks, which passed on the commit when the pack was built. */
   checks: string[];
+  /** What each scan of the work said, one line each: its commits for secrets, the lockfiles that it changes. */
+  scans: string[];
   commits: string;
   files: string;
   /** The sections of the work's file that the person wrote or approved, by heading. */
@@ -167,6 +171,7 @@ export function renderPack(input: PackInput): string {
     "",
     `- Commit: ${input.head}`,
     `- Base: ${input.base}, on \`${input.defaultBranch}\``,
+    `- The language of your answer's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
     `- The whole change: \`${input.folder}/diff.patch\``,
     ...(earlier === null
       ? []
@@ -177,6 +182,9 @@ export function renderPack(input: PackInput): string {
           ),
         ]),
     `- The project's checks, which passed on this commit when the pack was built: ${input.checks.map((check) => `\`${check}\``).join(", ")}`,
+    ...(input.scans.length > 0
+      ? ["- The scans of the work, run when the pack was built:", ...input.scans.map((scan) => `  - ${scan}`)]
+      : []),
     "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
     ...(input.securityReasons.length > 0
       ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)]

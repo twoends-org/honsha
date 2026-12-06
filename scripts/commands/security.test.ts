@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { stateFolder } from "../lib/project.ts";
@@ -47,8 +47,8 @@ function answer(commit: string): string {
 }
 
 /** A project with a file that its path marks as sensitive, and an assessment begun. */
-function assessed(): { repository: string; head: string; shown: string } {
-  const repository = joinedProject();
+function assessed(more: object = {}): { repository: string; head: string; shown: string } {
+  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], ...more });
   commitFile(repository, "auth.js", "export const ok = true;\n");
   const head = mustGit(repository, "rev-parse", "HEAD");
   const shown = capture((log) => securityAssess(repository, TODAY, log));
@@ -155,13 +155,38 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   );
 });
 
-test("the next assessment names the last one, which the default branch holds", () => {
+test("a public repository commits the count of the findings and none of them, and this machine keeps the whole report", () => {
+  const { repository, head } = assessed({ public: true });
+  const shown = capture((log) => securityRecord(repository, answer(head), TODAY, log));
+  assert.match(shown, /^The repository is public, so the report that is committed holds no finding\. The whole one: /m);
+  assert.match(shown, /nothing of what they are or where/);
+  const committed = readFileSync(join(repository, REPORT), "utf8");
+  assert.match(committed, /^- Findings: 1 medium$/m);
+  assert.match(committed, /^## Findings not committed$/m);
+  assert.doesNotMatch(committed, /auth\.js|## Summary/);
+  const kept = join(stateFolder(repository), "security", WORK, "report.md");
+  assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
+
+  fillWork(repository, WORK);
+  workClose(repository, TODAY, () => {});
+  mustGit(repository, "switch", "main");
+  mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
+  securityAssess(repository, "2027-01-10", () => {});
+  const pack = readFileSync(join(stateFolder(repository), "security", "0002-security-assessment", "pack.md"), "utf8");
+  assert.match(
+    pack,
+    /^- The last assessment: `.+\/security\/0001-security-assessment\/report\.md`, made on 2026-12-06/m,
+  );
+});
+
+test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
   const { repository, head } = assessed();
   securityRecord(repository, answer(head), TODAY, () => {});
   fillWork(repository, WORK);
   workClose(repository, TODAY, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
+  rmSync(join(stateFolder(repository), "security", WORK), { recursive: true });
   securityAssess(repository, "2027-01-10", () => {});
   const pack = readFileSync(join(stateFolder(repository), "security", "0002-security-assessment", "pack.md"), "utf8");
   assert.match(

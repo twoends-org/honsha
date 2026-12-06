@@ -34,6 +34,12 @@ test("a list holds no empty entry", () => {
   assert.throws(() => parseProfile('{"sensitivePaths": ["src/auth", " "]}'), /"sensitivePaths" must be/);
 });
 
+test("a repository is public only where its profile says so, with true or false", () => {
+  assert.equal(parseProfile("{}").public, false);
+  assert.equal(parseProfile('{"public": true}').public, true);
+  assert.throws(() => parseProfile('{"public": "yes"}'), /"public" must be true or false/);
+});
+
 test("what is not one JSON object is refused", () => {
   assert.throws(() => parseProfile("{"), /is not valid JSON/);
   assert.throws(() => parseProfile("[]"), /must hold one JSON object/);

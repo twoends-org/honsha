@@ -69,7 +69,8 @@ account of the change is not theirs to read. Pipe each answer, whole and unchang
 
 The command takes no option, and nothing else has a change reviewed. It decides by itself who reads the change: the
 security reviewer too in the planned lane, where a path shows a sensitive change, and where the profile's
-`sensitivePaths` lists it.
+`sensitivePaths` lists it. Where the change touches a lockfile it has the dependencies audited, and the pack carries
+what the audit said: a vulnerable dependency that the change brings in is the security reviewer's to judge.
 
 The rounds are yours to run, without the person:
 
@@ -93,7 +94,10 @@ against that.
 
 1. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
    are: the close writes them.
-2. Commit, and run `honsha work check` until it says that the work can be closed.
+2. Commit, and run `honsha work check` until it says that the work can be closed. In every lane it reads the work's
+   commits for secrets, as `honsha review` does. A secret that it finds is compromised, and no later commit takes it
+   out of the branch: stop at once and tell the person, who has it changed where it is used and decides how its
+   commit leaves the branch. You never rewrite the branch and never silence the scanner by yourself.
 3. Tell the person what changed, how to try it, what deviated, what the reviewers left, what is left over and which
    lessons you wrote, and stop for their verification.
 

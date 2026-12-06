@@ -23,6 +23,8 @@ export interface Profile {
   sensitivePaths: string[];
   /** How many days a security assessment of the whole project stays current. */
   securityAssessmentDays: number;
+  /** Whether anyone can read the repository: where they can, the findings of a security assessment are not committed. */
+  public: boolean;
 }
 
 export function defaultProfile(): Profile {
@@ -34,6 +36,7 @@ export function defaultProfile(): Profile {
     packs: [],
     sensitivePaths: [],
     securityAssessmentDays: 30,
+    public: false,
   };
 }
 
@@ -58,6 +61,7 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
     (value) => Number.isInteger(value) && (value as number) > 0,
     "a whole number of days, 1 or more",
   ],
+  public: [(value) => typeof value === "boolean", "true or false"],
 };
 
 /** Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go. */

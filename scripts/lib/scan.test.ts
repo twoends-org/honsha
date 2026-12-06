@@ -1,18 +1,16 @@
 import assert from "node:assert/strict";
-import { randomBytes } from "node:crypto";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
+import { GITLEAKS, installHint, readAudit, readGitleaks, scanDependencies, scanLine, scanSecrets } from "./scan.ts";
 import {
-  GITLEAKS,
-  installHint,
-  readAudit,
-  readGitleaks,
-  scanDependencies,
-  scanLine,
-  scanSecrets,
-  toolVersion,
-} from "./scan.ts";
-import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+  commitFile,
+  isolateGit,
+  madeUpToken,
+  mustGit,
+  temporaryFolder,
+  temporaryRepository,
+  withGitleaks,
+} from "./testing.ts";
 
 isolateGit();
 
@@ -88,7 +86,7 @@ test("a tool's install line is the platform's, or the tool's page", () => {
 test("a secret scanner that is not installed is said, with what its absence leaves unread", () => {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "a\n");
-  const result = scanSecrets(repository, temporaryFolder(), "honsha-no-such-scanner");
+  const result = scanSecrets(repository, temporaryFolder(), { command: "honsha-no-such-scanner" });
   assert.equal(result.state, "missing");
   assert.equal(result.log, null);
   assert.match(scanLine(result), /^secrets: gitleaks is not installed, so no scan reads the repository's history/);
@@ -104,14 +102,6 @@ test("a repository with no lockfile has no scan of its dependencies, and says so
 });
 
 // The tests below run gitleaks itself, on the machines that have it.
-const withGitleaks = { skip: toolVersion(GITLEAKS) === null ? "gitleaks is not installed" : false };
-
-/** A token in the form that gitleaks knows, made anew at each run: this file holds nothing that a scan would find. */
-function madeUpToken(): string {
-  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  const body = [...randomBytes(36)].map((byte) => letters[byte % letters.length]).join("");
-  return ["ghp", body].join("_");
-}
 
 test("gitleaks finds no secret in a repository that holds none", withGitleaks, () => {
   const repository = temporaryRepository();

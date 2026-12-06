@@ -35,8 +35,14 @@ A repository too large to read whole you read by its surface, and you say under 
 report as read what you did not open.
 
 For each finding say what an attacker does, through which input or path, what they gain, where (file and line), and
-what would close it, in one sentence. A weakness for which you cannot show an attack is a weak point. The report is
-committed: name a secret or a person's data by its place, never by its value, and give no ready exploit.
+what would close it, in one sentence. The report may be committed: name a secret or a person's data by its place,
+never by its value, and give no ready exploit.
+
+A weakness for which you cannot show an attack is a weak point, and the person reads every one that you write: write
+those that count. A weak point has an item of its own where a change that this project is likely to make would turn
+it into a hole, such as its first caller, its first deployment, or an input that stops being trusted; say which
+change. The lesser ones of a file share one item, which names them together. What no likely change makes a hole, a
+matter of style or a practice that the cards name and nothing here needs, you leave out.
 
 You can run nothing. The scans ran before you, and the pack says how each ended.
 
@@ -68,7 +74,8 @@ What the project exposes and to whom, and how it stands, in a few lines.
 
 ## Weak points
 
-1. path/to/file.ts:60 — what is weak, with no attack shown
+1. path/to/file.ts:60 — what is weak, with no attack shown, and the change that would make it a hole
+2. path/to/other.ts — the lesser weak points of this file, named together
 
 ## False alarms
 
@@ -85,8 +92,8 @@ What you did not read, what no scan read, and what you could not judge.
 ```
 
 Order the findings from the gravest. Each opens with its severity in square brackets. A section with nothing in it
-says "none", and "Since the last assessment" is there only where the pack names a last assessment: read that report
-at the path the pack gives, and say of each of its findings whether it is closed or open.
+says "none", and "Since the last assessment" is there only where the pack gives the path of the last report: read it
+there, and say of each of its findings whether it is closed or open.
 
 Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine. Keep
 each item to a few sentences, without lists inside it.

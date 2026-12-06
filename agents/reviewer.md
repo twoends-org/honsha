@@ -52,7 +52,8 @@ judge the change against it, and do not fail the change for what they took.
 
 ## Your answer
 
-Exactly this form, with nothing before its first line and no code fence around it. The commit is the pack's.
+Exactly this form, with nothing before its first line and no code fence around it. The commit is the pack's. The
+headings and the words in square brackets stay as they are here; the rest is in the language that the pack names.
 
 ```
 pass <commit>

@@ -22,5 +22,8 @@ Correct nothing in this work, whatever the report holds: each correction is a wo
 skill `honsha:work` gives it, and the person decides which to open and in which order. A scanner that is missing is
 said in the report; `honsha doctor` says how the person installs it. You install nothing yourself.
 
-Where the repository is public, say so to the person before you commit the report: a committed finding is a finding
-that everyone reads.
+Where anyone can read the repository, its profile says so (`"public": true`), and the report that is committed counts
+the findings and holds none of them: the whole report stays on this machine, at the path that the command prints. You
+then tell the findings to the person in the session alone, and write of them in no committed file, the work's own
+included. Where anyone can read the repository and the profile does not say so, stop before step 1 and tell the
+person: the key is set first, in a work of its own.
