@@ -1,6 +1,7 @@
 // What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where
 // the rest is, and a line enters it only when the thing that it names exists.
 
+import { assessmentLine } from "./assessment.ts";
 import { cardNames } from "./cards.ts";
 import { lessonsLine } from "./lessons.ts";
 import type { GuardState } from "./pre-push.ts";
@@ -16,6 +17,8 @@ export interface StartInput {
   guard: GuardState;
   /** The topics that hold a lesson, the project's and the machine's. */
   lessons: { project: string[]; machine: string[] };
+  /** The text of the project's last security assessment, or null where it has none, and the day as `2026-12-06`. */
+  assessment: { report: string | null; today: string };
 }
 
 function guardNote(guard: GuardState): string[] {
@@ -35,7 +38,7 @@ function verifyLine(commands: string[]): string {
   return `- \`honsha verify\` checks the project: ${commands.map((command) => `\`${command}\``).join(", then ")}.`;
 }
 
-export function startContext({ profile, principles, guard, lessons }: StartInput): string {
+export function startContext({ profile, principles, guard, lessons, assessment }: StartInput): string {
   return [
     "# Honsha",
     "",
@@ -56,6 +59,7 @@ export function startContext({ profile, principles, guard, lessons }: StartInput
     "- `docs/project/` says what the project is and how it is built: read the file that your work touches.",
     `- \`honsha topics\` says when to consider what, and prints the cards of the practice: ${cardNames(profile.packs).join(", ")}.`,
     ...lessonsLine(lessons.project, lessons.machine),
+    ...assessmentLine(assessment.report, assessment.today, profile.securityAssessmentDays),
     ...guardNote(guard),
     "",
   ].join("\n");

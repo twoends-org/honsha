@@ -8,14 +8,29 @@ import { defaultProfile } from "./profile.ts";
 
 const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
 const NONE = { project: [], machine: [] };
+const TODAY = "2026-12-06";
+const CURRENT = { report: "# Security assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n", today: TODAY };
+const NEVER = { report: null, today: TODAY };
 
 test("the start context of a new project stays under its limit", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
+  const context = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "current",
+    lessons: NONE,
+    assessment: NEVER,
+  });
   assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });
 
 test("it holds the principles under the plugin's own title", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
+  const context = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "current",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
   assert.equal(context.match(/^# /gm)?.length, 1);
   assert.match(context, /^## First principles$/m);
   assert.match(context, /^11\. /m);
@@ -23,7 +38,7 @@ test("it holds the principles under the plugin's own title", () => {
 
 test("it names the project's branch, language and commands", () => {
   const profile = { ...defaultProfile(), defaultBranch: "trunk", language: "it", verify: ["npm run lint", "npm test"] };
-  const context = startContext({ profile, principles, guard: "current", lessons: NONE });
+  const context = startContext({ profile, principles, guard: "current", lessons: NONE, assessment: CURRENT });
   assert.match(context, /never push to `trunk`/);
   assert.match(context, /in the language `it`/);
   assert.match(context, /`honsha verify` checks the project: `npm run lint`, then `npm test`/);
@@ -31,24 +46,48 @@ test("it names the project's branch, language and commands", () => {
 });
 
 test("it asks for the commands where none is set", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
+  const context = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "current",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
   assert.match(context, /No command that checks the project is set/);
 });
 
 test("it says so where the guard is not in place, and only there", () => {
-  const without = startContext({ profile: defaultProfile(), principles, guard: "foreign", lessons: NONE });
-  const withGuard = startContext({ profile: defaultProfile(), principles, guard: "placed", lessons: NONE });
+  const without = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "foreign",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
+  const withGuard = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "placed",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
   assert.match(without, /pre-push guard is not in place/);
   assert.doesNotMatch(withGuard, /pre-push guard/);
 });
 
 test("it names the topics of the lessons, where there are lessons, and stays under its limit with them", () => {
   assert.doesNotMatch(
-    startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE }),
+    startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE, assessment: CURRENT }),
     /lesson/i,
   );
   const lessons = { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] };
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons });
+  const context = startContext({
+    profile: defaultProfile(),
+    principles,
+    guard: "current",
+    lessons,
+    assessment: CURRENT,
+  });
   assert.match(
     context,
     /`honsha lesson find <words>` before you plan\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./,
@@ -62,9 +101,20 @@ test("it names the cards of the practice, the project's packs among them", () =>
     principles,
     guard: "current",
     lessons: NONE,
+    assessment: CURRENT,
   });
   assert.match(
     context,
     /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, typescript, node\./,
   );
+});
+
+test("it says that a security assessment is due, and nothing of it while the last one is current", () => {
+  const input = { profile: defaultProfile(), principles, guard: "current" as const, lessons: NONE };
+  assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/);
+  assert.match(startContext({ ...input, assessment: NEVER }), /^- The project's security was never assessed: /m);
+  const old = { report: CURRENT.report, today: "2027-02-01" };
+  assert.match(startContext({ ...input, assessment: old }), /^- The last security assessment is 62 days old, /m);
+  const patient = { ...input, profile: { ...defaultProfile(), securityAssessmentDays: 90 } };
+  assert.doesNotMatch(startContext({ ...patient, assessment: old }), /assess/);
 });

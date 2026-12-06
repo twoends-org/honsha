@@ -36,6 +36,18 @@ test("in a project that has joined it gives the context and places the guard", (
   assert.ok(existsSync(join(repository, ".git", "hooks", "pre-push")));
 });
 
+test("it says that a security assessment is due, until the project holds a report that is current", () => {
+  const repository = temporaryRepository();
+  writeFileSync(join(repository, "honsha.json"), '{"securityAssessmentDays": 36500}\n');
+  assert.match(startIn(repository).context, /^- The project's security was never assessed: tell the person/m);
+  mkdirSync(join(repository, "docs", "security"), { recursive: true });
+  writeFileSync(
+    join(repository, "docs", "security", "assessment.md"),
+    "# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1\n",
+  );
+  assert.doesNotMatch(startIn(repository).context, /assess/);
+});
+
 test("from a folder inside the project it finds the project", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), '{"defaultBranch": "trunk"}\n');

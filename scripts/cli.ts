@@ -2,12 +2,15 @@
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecord } from "./commands/review.ts";
+import { securityAssess, securityRecord, securityScan } from "./commands/security.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
+import { dayOf } from "./lib/assessment.ts";
 
 interface Command {
   usage: string;
@@ -20,12 +23,7 @@ const MINIMUM_NODE = 26;
 const log = (line: string): void => console.log(line);
 const here = (): string => process.cwd();
 
-const two = (part: number): string => String(part).padStart(2, "0");
-
-function today(): string {
-  const now = new Date();
-  return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
-}
+const today = (): string => dayOf(new Date());
 
 /** What was piped to the command, which has to be something. */
 function piped(what: string): string {
@@ -163,6 +161,53 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         if (args.length > 1) throw new Error("topics takes one card at most, such as code");
         topics(here(), args[0], log);
+      },
+    },
+  ],
+  [
+    "security scan",
+    {
+      usage: "security scan",
+      summary:
+        "Run the scans over the whole repository: its history for secrets, its lockfiles for vulnerable dependencies.",
+      run(args) {
+        nothingMore("security scan", args);
+        securityScan(here(), log);
+      },
+    },
+  ],
+  [
+    "security assess",
+    {
+      usage: "security assess",
+      summary:
+        "On the person's request: open the work of a security assessment, run the scans and build the assessor's pack.",
+      run(args) {
+        nothingMore("security assess", args);
+        securityAssess(here(), today(), log);
+      },
+    },
+  ],
+  [
+    "security record",
+    {
+      usage: "security record   (the assessor's answer on stdin)",
+      summary: "Write the project's security report from the assessor's answer, whole and unchanged.",
+      run(args) {
+        nothingMore("security record", args);
+        securityRecord(here(), piped("the assessor's answer"), today(), log);
+      },
+    },
+  ],
+  [
+    "doctor",
+    {
+      usage: "doctor",
+      summary:
+        "Say which tools the plugin finds on this machine and what this project lacks, with how to install what is missing.",
+      run(args) {
+        nothingMore("doctor", args);
+        doctor(here(), log);
       },
     },
   ],

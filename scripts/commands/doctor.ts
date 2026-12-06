@@ -1,0 +1,63 @@
+// `honsha doctor`: says what the plugin finds on this machine and in this project, and for what is missing, what it
+// costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
+
+import { git } from "../lib/git.ts";
+import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
+import { ensurePrePush } from "../lib/pre-push.ts";
+import { readProfile } from "../lib/profile.ts";
+import { machineFolder, type Log } from "../lib/project.ts";
+import { AUDITS, GIT, GITLEAKS, installHint, toolVersion, type Tool } from "../lib/scan.ts";
+
+/** Says one tool in a line, and gives whether it is there. */
+function tool(each: Tool, log: Log): boolean {
+  const version = toolVersion(each);
+  if (version !== null) log(`ok       ${each.name} ${version}`);
+  else log(`missing  ${each.name}: without it ${each.without}. Install: ${installHint(each)}`);
+  return version !== null;
+}
+
+const GUARD: Record<ReturnType<typeof ensurePrePush>, string> = {
+  placed: "ok       the pre-push guard, which was missing and is now in place",
+  updated: "ok       the pre-push guard, which was old and is now the plugin's",
+  current: "ok       the pre-push guard",
+  foreign:
+    "missing  the pre-push guard: the repository has a pre-push hook of its own, which the plugin does not touch",
+  "hooks-path": "missing  the pre-push guard: the repository keeps its hooks elsewhere (`core.hooksPath`)",
+  "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
+};
+
+export function doctor(folder: string, log: Log): void {
+  log("On this machine:");
+  log(`ok       Node.js ${process.versions.node}`);
+  const hasGit = tool(GIT, log);
+  tool(GITLEAKS, log);
+
+  const root = findProjectRoot(folder);
+  if (root === null) {
+    log("");
+    log(`No ${PROFILE_FILE} at or above ${folder}: no project to look at.`);
+    if (!hasGit) throw new Error("git is missing");
+    return;
+  }
+  if (!hasGit) throw new Error("git is missing");
+
+  const tracked = (git(root, "ls-files") ?? "").split("\n");
+  for (const { lockfile, tool: manager } of AUDITS) {
+    if (tracked.some((file) => file === lockfile || file.endsWith(`/${lockfile}`))) tool(manager, log);
+  }
+
+  log("");
+  log(`In this project, ${root.replaceAll("\\", "/")}:`);
+  const profile = readProfile(root);
+  log(`ok       ${PROFILE_FILE}`);
+  if (profile.verify.length === 0)
+    log("missing  the commands that check the project: `verify` in the profile is empty");
+  const guard = ensurePrePush(root);
+  log(GUARD[guard]);
+  if (guard === "not-a-repository") return;
+  if (machineFolder(root) === null) {
+    log("missing  the machine's folder: it is known once a session with the plugin has started in this repository");
+  } else {
+    log("ok       the machine's folder, where the lessons of this machine are kept");
+  }
+}

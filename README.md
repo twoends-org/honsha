@@ -38,6 +38,18 @@ It is being built step by step. This file names only what exists.
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
   out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
+- **The security assessment.** A review reads one change; the assessment reads the whole project, when the person
+  asks for it (the skill `honsha:security-assessment`). It is a work of the quick lane whose one change is the report,
+  `docs/security/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack;
+  an agent with a fresh context and no write access (`agents/security-assessor.md`) reads the project from it; a
+  second command writes the report from its answer. Nothing is corrected in that work: each correction is a work of
+  its own. The session's start says when the project was never assessed, or when the last report is older than the
+  profile's `securityAssessmentDays`.
+- **The scans.** Tools that the plugin does not carry: gitleaks reads the repository's history for secrets, and the
+  package manager's own audit (`npm audit`, `pnpm audit`) reads each tracked lockfile, asking only the registry that
+  the packages come from. A scanner that is missing or failed is said in the report, never passed over; what a scanner
+  printed stays in `.git/honsha/security/`. `honsha doctor` says what is missing on the machine and how the person
+  installs it: the plugin installs nothing.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -60,6 +72,10 @@ It is being built step by step. This file names only what exists.
 | `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
 | `honsha lesson find [word…]`           | Prints the lessons of both stores that hold every word; alone, names the topics. |
 | `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
+| `honsha security assess`               | Opens the work of an assessment, runs the scans and builds the assessor's pack.  |
+| `honsha security record`               | Writes the project's security report from the assessor's answer, from stdin.     |
+| `honsha security scan`                 | Runs the scans alone: secrets in the history, vulnerable dependencies.           |
+| `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
 change as it stands, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the

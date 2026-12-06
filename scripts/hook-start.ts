@@ -1,9 +1,10 @@
 // The SessionStart hook: what it prints is the session's start context. Outside a project that has joined it prints
 // nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
 
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lessonTopics } from "./commands/lesson.ts";
+import { dayOf, REPORT_FILE } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensurePrePush } from "./lib/pre-push.ts";
@@ -40,6 +41,10 @@ function start(): string {
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
     lessons: guard === "not-a-repository" ? { project: [], machine: [] } : lessonTopics(root),
+    assessment: {
+      report: existsSync(join(root, REPORT_FILE)) ? readFileSync(join(root, REPORT_FILE), "utf8") : null,
+      today: dayOf(new Date()),
+    },
   });
 }
 

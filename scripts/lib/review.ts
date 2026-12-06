@@ -49,8 +49,11 @@ const SENSITIVE: [RegExp, string][] = [
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
-/** Why a change of these files is reviewed for security too: one line for each reason, with the files that give it. */
-export function sensitiveReasons(paths: string[], listed: string[]): string[] {
+/**
+ * Why a change of these files is reviewed for security too: one line for each reason, with the first `shown` files
+ * that give it.
+ */
+export function sensitiveReasons(paths: string[], listed: string[], shown = 3): string[] {
   const byReason = new Map<string, string[]>();
   const add = (reason: string, path: string): void => {
     byReason.set(reason, [...(byReason.get(reason) ?? []), path]);
@@ -63,7 +66,7 @@ export function sensitiveReasons(paths: string[], listed: string[]): string[] {
   }
   return [...byReason].map(
     ([reason, files]) =>
-      `${reason}: ${files.slice(0, 3).join(", ")}${files.length > 3 ? `, and ${files.length - 3} more` : ""}`,
+      `${reason}: ${files.slice(0, shown).join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
   );
 }
 
@@ -99,16 +102,31 @@ export function parseReport(answer: string): Report {
       `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`,
     );
   }
-  const report: Report = { verdict, commit, findings: { critical: 0, high: 0, medium: 0, low: 0 }, graveBefore: false };
+  return { verdict, commit, ...countFindings(text) };
+}
+
+/** Counts the findings of a report by severity: a finding is a numbered line that opens with its severity in brackets. */
+export function countFindings(text: string): Pick<Report, "findings" | "graveBefore"> {
+  const counted = { findings: { critical: 0, high: 0, medium: 0, low: 0 }, graveBefore: false };
   for (const [, found = "", before] of text.matchAll(
     /^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim,
   )) {
     const severity = SEVERITIES.find((each) => each === found.toLowerCase());
     if (severity === undefined) continue;
-    report.findings[severity] += 1;
-    if (before !== undefined && (severity === "critical" || severity === "high")) report.graveBefore = true;
+    counted.findings[severity] += 1;
+    if (before !== undefined && (severity === "critical" || severity === "high")) counted.graveBefore = true;
   }
-  return report;
+  return counted;
+}
+
+/**
+ * A text without the repository's folder before its paths, however the slashes lean: what is committed holds no path
+ * of one machine.
+ */
+export function withoutRoot(text: string, root: string): string {
+  const forward = root.replaceAll("\\", "/").replace(/\/+$/, "");
+  if (forward === "") return text;
+  return text.replaceAll(`${forward}/`, "").replaceAll(`${forward.replaceAll("/", "\\")}\\`, "");
 }
 
 export function findingsLine(findings: Record<Severity, number>): string {
@@ -232,9 +250,7 @@ function partOf(report: string, heading: string): string[] {
 export function reviewSection(rounds: Round[], root = ""): string[] {
   const last = rounds.at(-1);
   if (last === undefined) return ["None."];
-  const forward = root.replaceAll("\\", "/").replace(/\/+$/, "");
-  const fromRoot = (line: string): string =>
-    forward === "" ? line : line.replaceAll(`${forward}/`, "").replaceAll(`${forward.replaceAll("/", "\\")}\\`, "");
+  const fromRoot = (line: string): string => withoutRoot(line, root);
   // Quoted, so that nothing in a report is a heading of the work's file.
   const open = last.reviewers.flatMap((reviewer) =>
     LEFT_OPEN.flatMap((heading) => {
