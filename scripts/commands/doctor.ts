@@ -34,6 +34,11 @@ const GUARD: Record<ReturnType<typeof ensurePrePush>, string> = {
   "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
 };
 
+/** The lockfiles of the package managers that the practice does not use, among the tracked files. */
+function otherManagers(tracked: string[]): string[] {
+  return tracked.filter((file) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/.test(file));
+}
+
 export function doctor(folder: string, log: Log): void {
   log("On this machine:");
   log(`ok       Node.js ${process.versions.node}`);
@@ -67,6 +72,11 @@ export function doctor(folder: string, log: Log): void {
     log("missing  the machine's folder: it is known once a session with the plugin has started in this repository");
   } else {
     log("ok       the machine's folder, where the lessons of this machine are kept");
+  }
+  for (const lockfile of otherManagers(tracked)) {
+    log(
+      `old      ${lockfile}: the practice here is pnpm alone. Move the project to it in a work of its own (\`pnpm import\` makes the lockfile from npm's or yarn's)`,
+    );
   }
   if (!onGitHub) return;
   // The host is the one place that a session cannot get around: say whether it holds.

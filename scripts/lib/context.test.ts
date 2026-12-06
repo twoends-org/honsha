@@ -38,7 +38,12 @@ test("it holds the principles under the plugin's own title", () => {
 });
 
 test("it names the project's branch and language, and the command that runs its checks without listing them", () => {
-  const profile = { ...defaultProfile(), defaultBranch: "trunk", language: "it", verify: ["npm run lint", "npm test"] };
+  const profile = {
+    ...defaultProfile(),
+    defaultBranch: "trunk",
+    language: "it",
+    verify: ["pnpm run lint", "pnpm test"],
+  };
   const context = startContext({ profile, principles, guard: "current", lessons: NONE, assessment: CURRENT });
   assert.match(context, /never push to `trunk`/);
   assert.match(context, /in the language `it`/);
@@ -46,7 +51,7 @@ test("it names the project's branch and language, and the command that runs its 
   assert.doesNotMatch(context, /npm/);
   assert.match(context, /follow the skill `honsha:work`/);
   // However many commands the profile names, the context weighs the same.
-  const longer = { ...profile, verify: [...profile.verify, "npm run build", "npm run e2e"] };
+  const longer = { ...profile, verify: [...profile.verify, "pnpm run build", "pnpm run e2e"] };
   assert.equal(
     startContext({ profile: longer, principles, guard: "current", lessons: NONE, assessment: CURRENT }).length,
     context.length,

@@ -156,7 +156,7 @@ const pack = renderPack({
     reviewers: ["reviewer"],
   },
   securityReasons: ["authentication, sessions or permissions: src/auth.ts"],
-  checks: ["npm test", "npm run lint"],
+  checks: ["pnpm test", "pnpm run lint"],
   scans: [
     "secrets, gitleaks: no secret in the work's commits",
     "dependencies, osv-scanner: 1 finding (1 high): `C:/repo/.git/honsha/scans/w/osv-scanner.json`",
@@ -188,7 +188,7 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
   assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
   assert.match(
     pack,
-    /^- The project's checks, which passed on this commit when the pack was built: `npm test`, `npm run lint`$/m,
+    /^- The project's checks, which passed on this commit when the pack was built: `pnpm test`, `pnpm run lint`$/m,
   );
   assert.match(pack, /^- The language of your answer's text: `it`\. /m);
   assert.match(
@@ -223,7 +223,7 @@ function parsePackInput() {
     language: "en",
     reviewers: ["reviewer" as const],
     folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",
-    checks: ["npm test"],
+    checks: ["pnpm test"],
     scans: [],
     files: "A\tsrc/auth.ts",
     sections: [] as [string, string][],

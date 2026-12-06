@@ -40,7 +40,7 @@ test("what a work needs of git and gh goes on", () => {
     "gh pr create --base main --head work/0007-add-login",
     "gh pr view 12",
     'echo "git push --force"',
-    "FORCE=1 npm test",
+    "FORCE=1 pnpm test",
   ];
   for (const line of fine) assert.equal(shell(line), null, line);
   assert.equal(shell("git fetch origin && git log origin/main", "main"), null);

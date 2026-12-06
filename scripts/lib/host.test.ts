@@ -27,10 +27,10 @@ test("a workflow that names one of the project's checks is said to run it, and n
     "ok       a workflow on GitHub runs `pnpm check`",
   ]);
   assert.match(
-    workflowLine(["npm test"], [workflow])[0] ?? "",
-    /^missing {2}a workflow on GitHub that runs the project's checks: none under `\.github\/workflows\/` names `npm test`, so they run on this machine alone$/,
+    workflowLine(["pnpm test"], [workflow])[0] ?? "",
+    /^missing {2}a workflow on GitHub that runs the project's checks: none under `\.github\/workflows\/` names `pnpm test`, so they run on this machine alone$/,
   );
-  assert.match(workflowLine(["npm test", "npm run lint"], [])[0] ?? "", /names `npm test` or `npm run lint`,/);
+  assert.match(workflowLine(["pnpm test", "pnpm run lint"], [])[0] ?? "", /names `pnpm test` or `pnpm run lint`,/);
   // Where the profile names no check, the line about `verify` says so already.
   assert.deepEqual(workflowLine([], [workflow]), []);
 });

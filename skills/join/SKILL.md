@@ -18,7 +18,10 @@ session here starts with the workflow.
 3. Put the profile to the person in one message. Show what was detected, the default branch, the host and the packs,
    for their yes. Ask what nothing detects, each with the answer that you recommend: the language of the project's
    documents (`language`), the commands that check the project (`verify`), whether anyone can read the repository
-   (`public`), and the paths that are always read for security (`sensitivePaths`).
+   (`public`), and the paths that are always read for security (`sensitivePaths`). Where the project keeps its
+   packages with npm, yarn or bun, say in the same message that the practice here is pnpm alone, and that the move to
+   it is a work of its own, after this one: it changes the lockfile, which a work of the quick lane cannot close.
+   `honsha doctor` names it until it is done.
 4. Open the work as the command said. In it, write their answers in the profile and fill `docs/project/` in from the
    code, in the profile's language: what is so today. A goal or a decision that you do not know you ask for, or you
    write that none is recorded: you invent none.

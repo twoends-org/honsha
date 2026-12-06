@@ -201,14 +201,14 @@ test("a heading of the author's inside the plan opens no section, and the approv
 });
 
 test("closing sets the status and the day, and writes the verification", () => {
-  const closed = closeWork(complete("standard"), ["- `npm test`: passed"], "2026-12-07");
+  const closed = closeWork(complete("standard"), ["- `pnpm test`: passed"], "2026-12-07");
   const work = parseWork(closed);
   assert.ok(isClosed(closed));
   assert.equal(work.header.get("Closed"), "2026-12-07");
   assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed"]);
   assert.deepEqual(
     work.sections.get("Outcome/Verification")?.filter((line) => line !== ""),
-    ["- `npm test`: passed"],
+    ["- `pnpm test`: passed"],
   );
   assert.deepEqual(
     work.sections.get("Outcome/Left over")?.filter((line) => line !== ""),
@@ -220,7 +220,7 @@ test("closing sets the status and the day, and writes the verification", () => {
 test("a file that git checked out with Windows line ends is read and closed alike", () => {
   const windows = complete("standard").replaceAll("\n", "\r\n");
   assert.deepEqual(workProblems(windows), []);
-  const closed = closeWork(windows, ["- `npm test`: passed"], "2026-12-07");
+  const closed = closeWork(windows, ["- `pnpm test`: passed"], "2026-12-07");
   assert.ok(isClosed(closed));
   assert.ok(!closed.includes("\r"));
   assert.equal(parseWork(closed).header.get("Closed"), "2026-12-07");

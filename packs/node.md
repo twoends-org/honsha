@@ -6,8 +6,10 @@ When: the project runs on Node.js.
    same in development, in CI and in production.
 2. The standard library first: `node:test`, `fetch`, `parseArgs`, `node:fs/promises`, `node:crypto`, before a
    dependency.
-3. Install from the lockfile (`pnpm install --frozen-lockfile`, or the manager's own), and commit the lockfile. Let no
-   install script run of a package that you did not choose.
+3. The package manager is pnpm, and no other, named in `packageManager`. Install from the lockfile
+   (`pnpm install --frozen-lockfile`), and commit `pnpm-lock.yaml`. Let no install script run of a package that you
+   did not choose. A project that comes with the lockfile of npm, yarn or bun moves to pnpm in a work of its own,
+   before any other change of its dependencies: `pnpm import` makes the lockfile from npm's or yarn's.
 4. Never block the event loop where requests are served: no synchronous I/O and no long computation there. Large data
    goes through streams, joined by `pipeline`, which carries errors and holds back a fast producer.
 5. Every rejection is handled. On `unhandledRejection` or `uncaughtException` log, and end the process: do not go on

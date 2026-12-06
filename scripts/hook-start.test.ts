@@ -61,7 +61,7 @@ test("from a folder inside the project it finds the project", () => {
 
 test("a profile that is wrong is said to the session, which starts all the same", () => {
   const repository = temporaryRepository();
-  writeFileSync(join(repository, "honsha.json"), '{"verify": "npm test"}\n');
+  writeFileSync(join(repository, "honsha.json"), '{"verify": "pnpm test"}\n');
   const started = startIn(repository);
   assert.equal(started.status, 0);
   assert.match(started.context, /profile cannot be read/);

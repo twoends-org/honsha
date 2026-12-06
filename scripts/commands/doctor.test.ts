@@ -45,15 +45,27 @@ test("it says so where the profile names no command that checks the project", ()
   assert.match(shown(joinedProject({})), /^missing {2}the commands that check the project/m);
 });
 
+test("it names the lockfile of a package manager that is not pnpm, in any folder, and says nothing of pnpm's", () => {
+  const project = joinedProject({ verify: ["pnpm test"] });
+  commitFile(project, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
+  assert.doesNotMatch(shown(project), /the practice here is pnpm alone/);
+  commitFile(project, "package-lock.json", "{}\n");
+  commitFile(project, "web/yarn.lock", "\n");
+  const text = shown(project);
+  assert.match(text, /^old {6}package-lock\.json: the practice here is pnpm alone\. Move the project to it/m);
+  assert.match(text, /^old {6}web\/yarn\.lock: the practice here is pnpm alone/m);
+  assert.doesNotMatch(text, /pnpm-lock\.yaml: the practice/);
+});
+
 test("of a project on GitHub it says whether the host protects the default branch and runs the checks", () => {
-  const project = joinedProject({ provider: "github", verify: ["npm test"] });
+  const project = joinedProject({ provider: "github", verify: ["pnpm test"] });
   const text = shown(project);
   // The repository has no remote, so a gh that is installed cannot read the branch, and one that is not is said.
   assert.match(text, /^(unknown {2}whether GitHub protects `main`: gh could not read it \(.+\)|missing {2}gh: )/m);
   assert.match(text, /^missing {2}a workflow on GitHub that runs the project's checks: none under/m);
 
-  commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: npm test\n");
-  assert.match(shown(project), /^ok {7}a workflow on GitHub runs `npm test`$/m);
+  commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
+  assert.match(shown(project), /^ok {7}a workflow on GitHub runs `pnpm test`$/m);
   // A project that is on no host is told nothing of one.
-  assert.doesNotMatch(shown(joinedProject({ verify: ["npm test"] })), /GitHub|gh/);
+  assert.doesNotMatch(shown(joinedProject({ verify: ["pnpm test"] })), /GitHub|gh/);
 });

@@ -7,9 +7,9 @@ test("an empty profile takes every default, so that a new key breaks no project"
 });
 
 test("a key that is given replaces its default and leaves the others", () => {
-  const profile = parseProfile('{"language": "it", "verify": ["npm test"]}');
+  const profile = parseProfile('{"language": "it", "verify": ["pnpm test"]}');
   assert.equal(profile.language, "it");
-  assert.deepEqual(profile.verify, ["npm test"]);
+  assert.deepEqual(profile.verify, ["pnpm test"]);
   assert.equal(profile.defaultBranch, "main");
 });
 
@@ -19,7 +19,7 @@ test("an unknown key is refused by its name", () => {
 
 test("every wrong value is named in one error", () => {
   const wrong =
-    '{"language": "Italian", "provider": "gitlab", "verify": "npm test", "securityAssessmentDays": 0, "qualityAssessmentDays": 1.5}';
+    '{"language": "Italian", "provider": "gitlab", "verify": "pnpm test", "securityAssessmentDays": 0, "qualityAssessmentDays": 1.5}';
   assert.throws(
     () => parseProfile(wrong),
     (error: Error) => {

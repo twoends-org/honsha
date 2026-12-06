@@ -43,7 +43,9 @@ It is being built step by step. This file names only what exists.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
-  out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
+  out, only named with the case in which it is due. A project names its packs in its profile. For Node.js the package
+  manager is pnpm alone: a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its
+  own, and `honsha doctor` names that lockfile until it is. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
   when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
