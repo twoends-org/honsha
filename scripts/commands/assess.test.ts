@@ -1,0 +1,280 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { stateFolder } from "../lib/project.ts";
+import { commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { assess, assessRecord } from "./assess.ts";
+import { workCheck, workClose, workNew } from "./work.ts";
+
+isolateGit();
+
+const TODAY = "2026-12-06";
+const WORK = "0001-assessment";
+const SECURITY = join("docs", "security", "assessment.md");
+const QUALITY = join("docs", "quality", "assessment.md");
+
+function capture(run: (log: (line: string) => void) => void): string {
+  const lines: string[] = [];
+  run((line) => lines.push(line));
+  return lines.join("\n");
+}
+
+/** An answer of the security assessor, with one finding. */
+function security(commit: string): string {
+  return [
+    `assessment ${commit}`,
+    "",
+    "## Summary",
+    "",
+    "A small project.",
+    "",
+    "## Findings",
+    "",
+    "1. [medium] auth.js:1 — a caller reads another's record. To close it: check the owner.",
+    "",
+    "## Weak points",
+    "",
+    "none",
+    "",
+    "## False alarms",
+    "",
+    "none",
+    "",
+    "## Not read",
+    "",
+    "none",
+    "",
+  ].join("\n");
+}
+
+/** An answer of the quality assessor, with no finding. */
+function quality(commit: string): string {
+  return [
+    `assessment ${commit}`,
+    "",
+    "## Summary",
+    "",
+    "Sound.",
+    "",
+    "## Findings",
+    "",
+    "none",
+    "",
+    "## Not read",
+    "",
+    "none",
+    "",
+  ].join("\n");
+}
+
+/** A project with a file that its path marks as sensitive, and an assessment of these kinds begun. */
+function assessed(kinds: string[] = [], more: object = {}): { repository: string; head: string; shown: string } {
+  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], ...more });
+  commitFile(repository, "auth.js", "export const ok = true;\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  const shown = capture((log) => assess(repository, kinds, TODAY, log));
+  return { repository, head, shown };
+}
+
+const folderOf = (repository: string, work = WORK): string => join(stateFolder(repository), "assessment", work);
+
+test("an assessment opens a work of the quick lane, with all that is the same for every assessment written in", () => {
+  const { repository, shown } = assessed();
+  assert.equal(mustGit(repository, "branch", "--show-current"), `work/${WORK}`);
+  const text = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
+  assert.match(text, /^# 0001 Security and quality assessment\n\n- Lane: quick$/m);
+  assert.match(text, /^> Assess the security and the quality of the code of the whole project, as `main` stands\./m);
+  assert.match(
+    text,
+    /^The one change is what the assessment reports: `docs\/security\/assessment\.md` and `docs\/quality\/assessment\.md`\.$/m,
+  );
+  assert.doesNotMatch(text, /## Scope|## Acceptance criteria|## Plan/);
+  assert.match(shown, /^created {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n/);
+});
+
+test("it runs the scans, builds a pack for each kind in git's folder and names the agents to start together", () => {
+  const { repository, head, shown } = assessed();
+  const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
+  assert.match(pack, new RegExp(`^- Commit: ${head}, the tip of \`main\``, "m"));
+  assert.match(pack, /^- The last assessment: none, this is the first$/m);
+  assert.match(pack, /^- secrets/m);
+  assert.match(pack, /^- dependencies: no lockfile that a scanner here reads is tracked/m);
+  assert.match(pack, /^- authentication, sessions or permissions: auth\.js$/m);
+  assert.match(pack, /^## Card: Security$/m);
+  const other = readFileSync(join(folderOf(repository), "quality-pack.md"), "utf8");
+  assert.match(other, /^- The project's checks, which nobody ran for you: `node -e "process\.exit\(0\)"`$/m);
+  assert.match(other, /^## First principles$/m);
+  assert.match(other, /^## When to consider what$/m);
+  assert.match(other, /^## Card: Code$/m);
+  assert.doesNotMatch(other, /## Card: Security|## Scans/);
+  assert.match(shown, /^dependencies: no lockfile/m);
+  assert.match(
+    shown,
+    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Assessment pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Assessment pack: .+\/quality-pack\.md\n\nThen pipe each answer, whole and unchanged, to its command:\n {2}honsha assess record security\n {2}honsha assess record quality$/,
+  );
+  assert.equal(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), `?? docs/work/${WORK}.md`);
+});
+
+test("one kind is assessed alone where it is named, and runs no scan where it is not security", () => {
+  const { repository, shown } = assessed(["quality"]);
+  assert.match(readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8"), /^# 0001 Quality assessment$/m);
+  assert.doesNotMatch(shown, /secrets|dependencies|security/);
+  assert.match(
+    shown,
+    /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nThen pipe its answer, whole and unchanged, to:\n {2}honsha assess record quality$/,
+  );
+  assert.ok(!existsSync(join(folderOf(repository), "security-pack.md")));
+  assert.throws(() => assessRecord(repository, "security", security("0000000"), TODAY, () => {}), /is of quality/);
+
+  const wrong = joinedProject();
+  assert.throws(() => assess(wrong, ["speed"], TODAY, () => {}), /an assessment is of security or quality: "speed"/);
+  assert.equal(mustGit(wrong, "branch", "--show-current"), "main");
+});
+
+test("run again on its branch, it names the same packs and builds nothing anew", () => {
+  const { repository } = assessed();
+  const meta = join(folderOf(repository), "meta.json");
+  const before = statSync(meta).mtimeMs;
+  const again = capture((log) => assess(repository, [], TODAY, log));
+  assert.equal(statSync(meta).mtimeMs, before);
+  assert.match(again, /^\nStart these agents together, each with this prompt and nothing more:/);
+});
+
+test("it refuses to begin on changes that are not committed, and on another work's branch", () => {
+  const dirty = joinedProject();
+  writeFileSync(join(dirty, "new.txt"), "x\n");
+  assert.throws(() => assess(dirty, [], TODAY, () => {}), /there are changes that are not committed/);
+  assert.equal(mustGit(dirty, "branch", "--show-current"), "main");
+
+  const busy = joinedProject();
+  workNew(busy, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  assert.throws(() => assess(busy, [], TODAY, () => {}), /the work 0001-add-login is open here/);
+});
+
+test("each answer becomes its report, and the last one writes the work's outcome and commits", () => {
+  const { repository, head } = assessed();
+  const first = capture((log) => assessRecord(repository, "security", security(head.slice(0, 7)), TODAY, log));
+  assert.equal(first, "recorded security: 1 medium\nStill to record: quality.");
+  assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
+  // With one answer still to come, running the first command again names the agent that is left.
+  const again = capture((log) => assess(repository, [], TODAY, log));
+  assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
+  assert.doesNotMatch(again, /security-assessor/);
+
+  const shown = capture((log) => assessRecord(repository, "quality", quality(head), TODAY, log));
+  assert.match(
+    shown,
+    /^recorded quality: no finding\ncommitted docs\/security\/assessment\.md, docs\/quality\/assessment\.md\n\nNext: tell the person what was found, from the gravest/,
+  );
+  // The commands leave nothing for the session to write: the work's outcome is filled in and all is committed.
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  assert.match(mustGit(repository, "log", "-1", "--format=%s"), /^docs\(assessment\): assess [0-9a-f]{7}$/);
+  const work = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
+  assert.match(
+    work,
+    /### What changed\n\n- `docs\/security\/assessment\.md`: the security assessment of commit [0-9a-f]{7}, with 1 medium\.\n- `docs\/quality\/assessment\.md`: the quality assessment of commit [0-9a-f]{7}, with no finding\./,
+  );
+  assert.match(work, /### Left over\n\nWhat was found waits for the person: each correction is a work of its own\./);
+  const report = readFileSync(join(repository, SECURITY), "utf8");
+  assert.match(
+    report,
+    new RegExp(
+      `^# Security assessment\\n\\n- Assessed: 2026-12-06\\n- Commit: ${head}\\n- Work: ${WORK}\\n- Findings: 1 medium\\n\\n## Scans\\n\\n- secrets`,
+    ),
+  );
+  assert.match(report, /^1\. \[medium\] auth\.js:1/m);
+  assert.doesNotMatch(report, /\.git/);
+  assert.match(
+    readFileSync(join(repository, QUALITY), "utf8"),
+    /^# Quality assessment\n[\s\S]*- Findings: none\n\n## Summary/,
+  );
+  assert.match(
+    capture((log) => assess(repository, [], TODAY, log)),
+    /Every answer of this assessment is recorded/,
+  );
+});
+
+test("an answer for another commit, or with no assessment begun, is refused and writes nothing", () => {
+  const { repository } = assessed();
+  assert.throws(() => assessRecord(repository, "security", security("0000000"), TODAY, () => {}), /the pack named/);
+  assert.ok(!existsSync(join(repository, SECURITY)));
+
+  const other = joinedProject();
+  workNew(other, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  assert.throws(
+    () => assessRecord(other, "security", security("0000000"), TODAY, () => {}),
+    /no assessment was begun on this branch/,
+  );
+});
+
+test("the assessment's work closes as any work of the quick lane, with the reports as its one change", () => {
+  const { repository, head } = assessed();
+  assessRecord(repository, "security", security(head), TODAY, () => {});
+  assessRecord(repository, "quality", quality(head), TODAY, () => {});
+  workCheck(repository, () => {});
+  workClose(repository, TODAY, () => {});
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  assert.match(mustGit(repository, "show", "--stat", "--format=%s", "HEAD"), /^docs\(work\): close 0001-assessment/);
+  assert.equal(
+    mustGit(repository, "diff", "--name-only", "main", "HEAD"),
+    `docs/quality/assessment.md\ndocs/security/assessment.md\ndocs/work/${WORK}.md`,
+  );
+});
+
+test("a public repository commits the count of the security findings and none of them, and its quality report whole", () => {
+  const { repository, head } = assessed([], { public: true });
+  assessRecord(
+    repository,
+    "quality",
+    quality(head).replace(
+      "## Findings\n\nnone",
+      "## Findings\n\n1. [low] auth.js:1 — a name that says nothing (Code 1).",
+    ),
+    TODAY,
+    () => {},
+  );
+  const shown = capture((log) => assessRecord(repository, "security", security(head), TODAY, log));
+  assert.match(
+    shown,
+    /^The repository is public, so what is committed of its security counts the findings and holds none\. Read them in /m,
+  );
+  assert.match(shown, /write of them in no committed file/);
+  assert.doesNotMatch(readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8"), /auth\.js/);
+  const committed = readFileSync(join(repository, SECURITY), "utf8");
+  assert.match(committed, /^- Findings: 1 medium$/m);
+  assert.match(committed, /^## Findings not committed$/m);
+  assert.doesNotMatch(committed, /auth\.js|## Summary/);
+  assert.match(readFileSync(join(repository, QUALITY), "utf8"), /^1\. \[low\] auth\.js:1/m);
+  const kept = join(folderOf(repository), "security-report.md");
+  assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
+
+  workClose(repository, TODAY, () => {});
+  mustGit(repository, "switch", "main");
+  mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
+  assess(repository, ["security"], "2027-01-10", () => {});
+  const pack = readFileSync(join(folderOf(repository, "0002-assessment"), "security-pack.md"), "utf8");
+  assert.match(
+    pack,
+    /^- The last assessment: `.+\/assessment\/0001-assessment\/security-report\.md`, made on 2026-12-06/m,
+  );
+});
+
+test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
+  const { repository, head } = assessed(["security"]);
+  assessRecord(repository, "security", security(head), TODAY, () => {});
+  workClose(repository, TODAY, () => {});
+  mustGit(repository, "switch", "main");
+  mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
+  rmSync(folderOf(repository), { recursive: true });
+  assess(repository, [], "2027-01-10", () => {});
+  const folder = folderOf(repository, "0002-assessment");
+  assert.match(
+    readFileSync(join(folder, "security-pack.md"), "utf8"),
+    new RegExp(`^- The last assessment: \`docs/security/assessment\\.md\`, made on 2026-12-06 on commit ${head}$`, "m"),
+  );
+  assert.match(
+    readFileSync(join(folder, "quality-pack.md"), "utf8"),
+    /^- The last assessment: none, this is the first$/m,
+  );
+});

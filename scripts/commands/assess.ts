@@ -1,0 +1,257 @@
+// `honsha assess` and `honsha assess record`: the steps of an assessment that need no judgement. An assessment reads
+// the whole project, for its security, for the quality of its code, or for both, and is a work like any other, of the
+// quick lane: its one change is the reports, on a branch that the person merges. `assess` opens the work with its file
+// written, runs the scans and builds the pack that each assessor reads; `record` writes a report from an assessor's
+// answer and, once every answer is recorded, writes the work's outcome and commits, so that all a session does is
+// start the assessors and carry their answers. What the scanners printed stays in git's folder, never committed.
+
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join } from "node:path";
+import {
+  ASSESSMENT_SLUG,
+  countedIn,
+  isKind,
+  keptReport,
+  KIND,
+  KINDS,
+  lastAssessment,
+  parseAssessment,
+  renderAssessmentPack,
+  renderReport,
+  type AssessmentPack,
+  type Kind,
+} from "../lib/assessment.ts";
+import { readCard, readIndex } from "../lib/cards.ts";
+import { git, mustGit } from "../lib/git.ts";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
+import { currentWork, projectAt, stateFolder, type CurrentWork, type Log, type Project } from "../lib/project.ts";
+import { sensitiveReasons } from "../lib/review.ts";
+import { runScans, scanLine, type ScanResult } from "../lib/scan.ts";
+import { isClosed, nameOfBranch, replaceSection } from "../lib/work.ts";
+import { workNew } from "./work.ts";
+
+const slashes = (path: string): string => path.replaceAll("\\", "/");
+
+interface Meta {
+  work: string;
+  /** The commit that is assessed. */
+  head: string;
+  kinds: Kind[];
+  /** What the scanners said, where security is among the kinds. */
+  scans: ScanResult[];
+}
+
+function assessmentFolder(root: string, work: string): string {
+  return join(stateFolder(root), "assessment", work);
+}
+
+function isAssessment(name: string): boolean {
+  return name.endsWith(`-${ASSESSMENT_SLUG}`);
+}
+
+/** The kinds that are asked for, in the plugin's order: every one where none is named. */
+function kindsOf(named: string[]): Kind[] {
+  const unknown = named.filter((each) => !isKind(each));
+  if (unknown.length > 0)
+    throw new Error(`an assessment is of ${KINDS.join(" or ")}: "${unknown.join(" ")}" is neither`);
+  return KINDS.filter((kind) => named.length === 0 || named.includes(kind));
+}
+
+/** The work's file with what is the same for every assessment written in. */
+function filledIn(text: string, defaultBranch: string, kinds: Kind[]): string {
+  const what = kinds.map((kind) => KIND[kind].what).join(" and ");
+  return replaceSection(text, "## Intent", [
+    `> Assess ${what} of the whole project, as \`${defaultBranch}\` stands. (\`honsha assess\`)`,
+    "",
+    `The one change is what the assessment reports: ${kinds.map((kind) => `\`${KIND[kind].report}\``).join(" and ")}.`,
+    "What it finds is corrected elsewhere: each correction is a work of its own, which the person decides.",
+  ]);
+}
+
+/** The assessment's work: the one of this branch, or a new one from the default branch. */
+function openAssessment(folder: string, today: string, kinds: Kind[], log: Log): CurrentWork {
+  const { root, profile } = projectAt(folder);
+  const name = nameOfBranch(git(root, "branch", "--show-current") ?? "");
+  if (name !== null) {
+    if (!isAssessment(name)) {
+      throw new Error(
+        `the work ${name} is open here, and an assessment is a work of its own: it starts from ${profile.defaultBranch}`,
+      );
+    }
+    return currentWork(root);
+  }
+  const uncommitted = mustGit(root, "status", "--porcelain");
+  if (uncommitted !== "") {
+    throw new Error(
+      `a report names the commit that was assessed, and there are changes that are not committed:\n${uncommitted}`,
+    );
+  }
+  const title = `${kinds.join(" and ")} assessment`;
+  workNew(
+    folder,
+    { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), today },
+    () => {},
+  );
+  const work = currentWork(root);
+  writeFileSync(join(root, work.path), filledIn(work.text, profile.defaultBranch, kinds));
+  log(`created  ${work.path}`);
+  log(`switched to ${work.branch}`);
+  return work;
+}
+
+/**
+ * The last assessment of a kind, from the report that the default branch holds, with where its findings can be read:
+ * in the whole report that this machine kept, else in the committed one where it holds them, else nowhere.
+ */
+function lastRead(root: string, kind: Kind): AssessmentPack["last"] {
+  const committed = git(root, "show", `HEAD:${KIND[kind].report}`);
+  const last = committed === null ? null : lastAssessment(committed);
+  if (last === null) return null;
+  const kept = last.work === null ? null : join(stateFolder(root), keptReport(last.work, kind));
+  if (kept !== null && existsSync(kept)) return { ...last, readAt: slashes(kept) };
+  return { ...last, readAt: last.whole ? KIND[kind].report : null };
+}
+
+/** The pack of one kind: what its assessor is given to start from. */
+function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: string[]): string {
+  const base = {
+    work: meta.work,
+    head: meta.head,
+    defaultBranch: profile.defaultBranch,
+    language: profile.language,
+    tracked,
+    last: lastRead(root, kind),
+  };
+  if (kind === "security") {
+    return renderAssessmentPack({
+      ...base,
+      kind,
+      scans: meta.scans,
+      sensitive: sensitiveReasons(tracked, profile.sensitivePaths, 40),
+      cards: ["security", ...profile.packs].map(readCard),
+    });
+  }
+  return renderAssessmentPack({
+    ...base,
+    kind,
+    checks: profile.verify,
+    principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
+    index: readIndex(),
+    cards: ["code", ...profile.packs].map(readCard),
+  });
+}
+
+function readMeta(target: string): Meta | null {
+  const file = join(target, "meta.json");
+  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Meta) : null;
+}
+
+/** The kinds of an assessment whose answer is not recorded yet. */
+function notRecorded(root: string, meta: Meta): Kind[] {
+  return meta.kinds.filter((kind) => !existsSync(join(stateFolder(root), keptReport(meta.work, kind))));
+}
+
+/**
+ * `named` are the kinds asked for, and none asks for every kind; `today` is the day, as `2026-12-06`. It takes no
+ * option: there is one way to assess a project.
+ */
+export function assess(folder: string, named: string[], today: string, log: Log): void {
+  const kinds = kindsOf(named);
+  const project = projectAt(folder);
+  const { root, profile } = project;
+  const work = openAssessment(folder, today, kinds, log);
+  if (isClosed(work.text))
+    throw new Error(`${work.path} is closed: the next assessment is a new work, from ${profile.defaultBranch}`);
+
+  const target = assessmentFolder(root, work.name);
+  let meta = readMeta(target);
+  if (meta === null) {
+    mkdirSync(target, { recursive: true });
+    const head = mustGit(root, "rev-parse", "HEAD");
+    const tracked = mustGit(root, "ls-files")
+      .split("\n")
+      .filter((file) => file !== "");
+    meta = { work: work.name, head, kinds, scans: kinds.includes("security") ? runScans(root, target) : [] };
+    for (const kind of kinds) writeFileSync(join(target, `${kind}-pack.md`), packOf(kind, project, meta, tracked));
+    writeFileSync(join(target, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`);
+    for (const scan of meta.scans) log(scanLine(scan));
+  }
+  const missing = notRecorded(root, meta);
+  log("");
+  if (missing.length === 0) {
+    log("Every answer of this assessment is recorded: on the person's yes, `honsha work close`.");
+    return;
+  }
+  const one = missing.length === 1;
+  log(`Start ${one ? "this agent, with" : "these agents together, each with"} this prompt and nothing more:`);
+  for (const kind of missing)
+    log(`  honsha:${KIND[kind].agent}   Assessment pack: ${slashes(join(target, `${kind}-pack.md`))}`);
+  log("");
+  log(
+    `Then pipe ${one ? "its answer, whole and unchanged, to:" : "each answer, whole and unchanged, to its command:"}`,
+  );
+  for (const kind of missing) log(`  honsha assess record ${kind}`);
+}
+
+/**
+ * `honsha assess record <kind>`: writes a report from its assessor's answer. Once every answer of the assessment is
+ * recorded it writes the work's outcome, commits, and says what comes next.
+ */
+export function assessRecord(folder: string, kind: string, answer: string, today: string, log: Log): void {
+  const { root, profile } = projectAt(folder);
+  const work = currentWork(root);
+  const target = assessmentFolder(root, work.name);
+  const meta = isAssessment(work.name) ? readMeta(target) : null;
+  if (meta === null) throw new Error("no assessment was begun on this branch: `honsha assess` comes first");
+  if (isClosed(work.text)) throw new Error(`${work.path} is closed`);
+  if (!isKind(kind) || !meta.kinds.includes(kind))
+    throw new Error(`this assessment is of ${meta.kinds.join(" and ")}, and "${kind}" is not among them`);
+
+  const assessment = parseAssessment(answer, kind);
+  if (!meta.head.startsWith(assessment.commit)) {
+    throw new Error(
+      `the assessment says that it read ${assessment.commit}, and the pack named ${meta.head.slice(0, 7)}: start the assessor again, with the pack's path alone`,
+    );
+  }
+  // The machine keeps the whole report; a report of security is committed whole only where not everyone can read it.
+  const report = { kind, date: today, commit: meta.head, work: work.name, assessment, scans: meta.scans, root };
+  const kept = (each: Kind): string => join(stateFolder(root), keptReport(work.name, each));
+  writeFileSync(kept(kind), renderReport({ ...report, whole: true }));
+  mkdirSync(dirname(join(root, KIND[kind].report)), { recursive: true });
+  writeFileSync(
+    join(root, KIND[kind].report),
+    renderReport({ ...report, whole: kind !== "security" || !profile.public }),
+  );
+  const said = (each: Kind): string => countedIn(readFileSync(kept(each), "utf8")).replace(/^none$/, "no finding");
+  log(`recorded ${kind}: ${said(kind)}`);
+  const missing = notRecorded(root, meta);
+  if (missing.length > 0) return log(`Still to record: ${missing.join(", ")}.`);
+
+  // The work's outcome is the same for every assessment but its counts: the reports hold the rest.
+  const short = meta.head.slice(0, 7);
+  const changed = meta.kinds.map(
+    (each) => `- \`${KIND[each].report}\`: the ${each} assessment of commit ${short}, with ${said(each)}.`,
+  );
+  const found = meta.kinds.some((each) => said(each) !== "no finding");
+  const left = [found ? "What was found waits for the person: each correction is a work of its own." : "nothing"];
+  writeFileSync(
+    join(root, work.path),
+    replaceSection(replaceSection(work.text, "### What changed", changed), "### Left over", left),
+  );
+  const files = [...meta.kinds.map((each) => KIND[each].report), work.path];
+  if (mustGit(root, "status", "--porcelain", "--", ...files) !== "") {
+    mustGit(root, "add", "--", ...files);
+    mustGit(root, "commit", "--message", `docs(assessment): assess ${short}`);
+  }
+  log(`committed ${files.slice(0, -1).join(", ")}`);
+  log("");
+  if (profile.public && meta.kinds.includes("security")) {
+    log(
+      `The repository is public, so what is committed of its security counts the findings and holds none. Read them in ${slashes(kept("security"))}`,
+    );
+    log("and tell them to the person in the session alone: write of them in no committed file.");
+  }
+  log("Next: tell the person what was found, from the gravest, what you would correct first, and what nothing read.");
+  log("Correct nothing here: each correction is a work of its own, which the person decides. Stop for their word;");
+  log("on their yes, `honsha work close`.");
+}

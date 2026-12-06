@@ -1,6 +1,6 @@
 ---
 name: security-assessor
-description: Assesses the security of a whole repository that follows the Honsha workflow, from a fresh context and without write access. A session starts it with the path of the assessment pack that `honsha security assess` built, and nothing else.
+description: Assesses the security of a whole repository that follows the Honsha workflow, from a fresh context and without write access. A session starts it with the path of the assessment pack that `honsha assess` built, and nothing else.
 tools: Read, Grep, Glob
 omitClaudeMd: true
 effort: high

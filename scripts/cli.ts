@@ -2,11 +2,11 @@
 
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
+import { assess, assessRecord } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecord } from "./commands/review.ts";
-import { securityAssess, securityRecord } from "./commands/security.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
@@ -165,25 +165,27 @@ const COMMANDS = new Map<string, Command>([
     },
   ],
   [
-    "security assess",
+    "assess record",
     {
-      usage: "security assess",
+      usage: "assess record security|quality   (the assessor's answer on stdin)",
       summary:
-        "On the person's request: open the work of a security assessment, run the scans and build the assessor's pack.",
+        "Write a report of the project from its assessor's answer; after the last one, commit them with the work's outcome.",
       run(args) {
-        nothingMore("security assess", args);
-        securityAssess(here(), today(), log);
+        const [kind, ...more] = args;
+        if (kind === undefined || more.length > 0)
+          throw new Error("assess record takes what was assessed, security or quality, and the answer on stdin");
+        assessRecord(here(), kind, piped("the assessor's answer"), today(), log);
       },
     },
   ],
   [
-    "security record",
+    "assess",
     {
-      usage: "security record   (the assessor's answer on stdin)",
-      summary: "Write the project's security report from the assessor's answer, and commit it with the work's outcome.",
+      usage: "assess [security] [quality]",
+      summary:
+        "Open the work of an assessment of the whole project, of its security, of the quality of its code, or of both where none is named; run the scans and build the assessors' packs.",
       run(args) {
-        nothingMore("security record", args);
-        securityRecord(here(), piped("the assessor's answer"), today(), log);
+        assess(here(), args, today(), log);
       },
     },
   ],

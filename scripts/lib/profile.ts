@@ -23,6 +23,8 @@ export interface Profile {
   sensitivePaths: string[];
   /** How many days a security assessment of the whole project stays current. */
   securityAssessmentDays: number;
+  /** How many days an assessment of the quality of the whole project's code stays current. */
+  qualityAssessmentDays: number;
   /** Whether anyone can read the repository: where they can, the findings of a security assessment are not committed. */
   public: boolean;
 }
@@ -36,12 +38,14 @@ export function defaultProfile(): Profile {
     packs: [],
     sensitivePaths: [],
     securityAssessmentDays: 30,
+    qualityAssessmentDays: 90,
     public: false,
   };
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
+const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
 
 /** For each key, what a valid value is and how to say it to the person. */
 const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } = {
@@ -57,10 +61,8 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
     `a list of packs, among ${knownPacks().join(", ")}`,
   ],
   sensitivePaths: [isTextList, "a list of paths"],
-  securityAssessmentDays: [
-    (value) => Number.isInteger(value) && (value as number) > 0,
-    "a whole number of days, 1 or more",
-  ],
+  securityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
+  qualityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
   public: [(value) => typeof value === "boolean", "true or false"],
 };
 

@@ -40,15 +40,17 @@ It is being built step by step. This file names only what exists.
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
   out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
-- **The security assessment.** A review reads one change; the assessment reads the whole project, when the person
-  asks for it (the skill `honsha:security-assessment`). It is a work of the quick lane whose one change is the report,
-  `docs/security/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack;
-  an agent with a fresh context and no write access (`agents/security-assessor.md`) reads the project from it; a
-  second command writes the report from its answer and commits it with the work's outcome. Nothing is corrected in
-  that work: each correction is a work of its own. The session's start says when the project was never assessed, or when the last report is older than the
-  profile's `securityAssessmentDays`. Where the profile says that anyone can read the repository (`public`), the
-  report that is committed counts the findings and holds none of them: the whole one stays on the machine that made
-  it, inside git's folder.
+- **The assessments.** A review reads one change; an assessment reads the whole project, when the person asks for it
+  (the skill `honsha:assessment`): its security, the quality of its code against the plugin's practice, or both. It
+  is a work of the quick lane whose one change is the reports, `docs/security/assessment.md` and
+  `docs/quality/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack for
+  each; agents with a fresh context and no write access (`agents/security-assessor.md`, `agents/quality-assessor.md`)
+  read the project from them; a second command writes each report from its agent's answer and, after the last,
+  commits them with the work's outcome. Nothing is corrected in that work: each correction is a work of its own. The
+  session's start says when the project was never assessed, or when a last report is older than the profile's
+  `securityAssessmentDays` or `qualityAssessmentDays`. Where the profile says that anyone can read the repository
+  (`public`), the security report that is committed counts the findings and holds none of them: the whole one stays
+  on the machine that made it, inside git's folder.
 - **The scans.** Tools that the plugin does not carry: gitleaks reads commits for secrets, and the package manager's
   own audit (`npm audit`, `pnpm audit`) reads a lockfile, asking only the registry that the packages come from. An
   assessment scans the whole history and every tracked lockfile. A work is scanned too, in every lane: `honsha review`
@@ -79,8 +81,8 @@ It is being built step by step. This file names only what exists.
 | `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
 | `honsha lesson find [word…]`           | Prints the lessons that hold any of the words, closest first; alone, the topics. |
 | `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
-| `honsha security assess`               | Opens the work of an assessment, runs the scans and builds the assessor's pack.  |
-| `honsha security record`               | Writes the report from the assessor's answer, from stdin, and commits it.        |
+| `honsha assess [security] [quality]`   | Opens the work of an assessment, runs the scans and builds the assessors' packs. |
+| `honsha assess record <kind>`          | Writes a report from its assessor's answer, from stdin; after the last, commits. |
 | `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
@@ -103,7 +105,8 @@ default branch to where the host has it, so that a work starts from what the per
 | `verify`                 | `[]`     | the commands that check the project, in order                     |
 | `packs`                  | `[]`     | the project's packs, among `typescript` and `node`                |
 | `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads        |
-| `securityAssessmentDays` | `30`     | how many days an assessment of the whole project stays current    |
+| `securityAssessmentDays` | `30`     | how many days an assessment of the project's security is current  |
+| `qualityAssessmentDays`  | `90`     | how many days an assessment of the code's quality is current      |
 | `public`                 | `false`  | whether anyone can read the repository: no finding is committed   |
 
 ## Try it

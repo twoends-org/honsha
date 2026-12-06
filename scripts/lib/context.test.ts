@@ -9,8 +9,9 @@ import { defaultProfile } from "./profile.ts";
 const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
 const NONE = { project: [], machine: [] };
 const TODAY = "2026-12-06";
-const CURRENT = { report: "# Security assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n", today: TODAY };
-const NEVER = { report: null, today: TODAY };
+const REPORT = "# Security assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n";
+const CURRENT = { reports: { security: REPORT, quality: REPORT }, today: TODAY };
+const NEVER = { reports: { security: null, quality: null }, today: TODAY };
 
 test("the start context of a new project stays under its limit", () => {
   const context = startContext({
@@ -109,12 +110,20 @@ test("it names the cards of the practice, the project's packs among them", () =>
   );
 });
 
-test("it says that a security assessment is due, and nothing of it while the last one is current", () => {
+test("it says which assessments are due, each by its own days, and nothing of them while the last ones are current", () => {
   const input = { profile: defaultProfile(), principles, guard: "current" as const, lessons: NONE };
-  assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/);
-  assert.match(startContext({ ...input, assessment: NEVER }), /^- The project's security was never assessed: /m);
-  const old = { report: CURRENT.report, today: "2027-02-01" };
-  assert.match(startContext({ ...input, assessment: old }), /^- The last security assessment is 62 days old, /m);
+  assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/i);
+  assert.match(
+    startContext({ ...input, assessment: NEVER }),
+    /^- Assessment due: security \(never made\), quality \(never made\)\. Tell the person/m,
+  );
+  const old = { reports: CURRENT.reports, today: "2027-02-01" };
+  assert.match(
+    startContext({ ...input, assessment: old }),
+    /^- Assessment due: security \(62 days old, current for 30\)\. Tell the person/m,
+  );
   const patient = { ...input, profile: { ...defaultProfile(), securityAssessmentDays: 90 } };
-  assert.doesNotMatch(startContext({ ...patient, assessment: old }), /assess/);
+  assert.doesNotMatch(startContext({ ...patient, assessment: old }), /assess/i);
+  const eager = { ...input, profile: { ...defaultProfile(), qualityAssessmentDays: 60 } };
+  assert.match(startContext({ ...eager, assessment: old }), /, quality \(62 days old, current for 60\)\./);
 });

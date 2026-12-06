@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import {
   assessmentLine,
+  countedIn,
   dayOf,
   folderCounts,
   lastAssessment,
@@ -11,8 +12,7 @@ import {
 } from "./assessment.ts";
 import type { ScanResult } from "./scan.ts";
 
-const REPORT =
-  "# Security assessment\n\n- Assessed: 2026-11-01\n- Commit: abcdef1234\n- Work: 0003-security-assessment\n";
+const REPORT = "# Security assessment\n\n- Assessed: 2026-11-01\n- Commit: abcdef1234\n- Work: 0003-assessment\n";
 
 const ANSWER = [
   "assessment abcdef1",
@@ -40,6 +40,24 @@ const ANSWER = [
   "",
 ].join("\n");
 
+/** An answer in the form of the quality assessor, which has no weak points. */
+const QUALITY = [
+  "assessment abcdef1",
+  "",
+  "## Summary",
+  "",
+  "Sound, with one rule in two places.",
+  "",
+  "## Findings",
+  "",
+  "1. [medium] src/price.js:12 — the rounding rule is written again in src/cart.js:40 (Code 6). To correct it: one function.",
+  "",
+  "## Not read",
+  "",
+  "none",
+  "",
+].join("\n");
+
 const SCANS: ScanResult[] = [
   { what: "secrets", scanner: "gitleaks", state: "clean", detail: "no secret in the history", log: "C:/r/.git/x.json" },
   {
@@ -47,9 +65,18 @@ const SCANS: ScanResult[] = [
     scanner: "npm audit (package-lock.json)",
     state: "findings",
     detail: "1 finding (1 high)",
-    log: "C:/r/.git/honsha/security/w/npm-audit-1.log",
+    log: "C:/r/.git/honsha/assessment/w/npm-audit-1.log",
   },
 ];
+
+const due = (security: string | null, quality: string | null, today: string): string[] =>
+  assessmentLine(
+    [
+      { kind: "security", report: security, days: 30 },
+      { kind: "quality", report: quality, days: 90 },
+    ],
+    today,
+  );
 
 test("a day is written as year, month and day", () => {
   assert.equal(dayOf(new Date(2026, 0, 5, 23, 59)), "2026-01-05");
@@ -59,28 +86,34 @@ test("a report says when it was made and on which commit, and another text says 
   assert.deepEqual(lastAssessment(REPORT), {
     date: "2026-11-01",
     commit: "abcdef1234",
-    work: "0003-security-assessment",
+    work: "0003-assessment",
     whole: false,
   });
   assert.equal(lastAssessment(`${REPORT}\n## Findings\n\nnone\n`)?.whole, true);
   assert.equal(lastAssessment("# Notes\n"), null);
 });
 
-test("no line is due while the last assessment is current", () => {
-  assert.deepEqual(assessmentLine(REPORT, "2026-11-30", 30), []);
+test("no line is due while every last assessment is current", () => {
+  assert.deepEqual(due(REPORT, REPORT, "2026-11-30"), []);
 });
 
-test("a line is due from the day the last assessment stops being current, with its age", () => {
-  assert.match(assessmentLine(REPORT, "2026-12-01", 30)[0] ?? "", /is 30 days old, and one stays current for 30/);
-  assert.match(assessmentLine(REPORT, "2026-12-06", 30)[0] ?? "", /is 35 days old/);
+test("a line is due from the day an assessment stops being current, and names each one that is due with its age", () => {
+  assert.deepEqual(due(REPORT, REPORT, "2026-12-01"), [
+    "- Assessment due: security (30 days old, current for 30). Tell the person, who starts it with `/honsha:assessment`.",
+  ]);
+  assert.match(
+    due(REPORT, REPORT, "2027-02-01")[0] ?? "",
+    /due: security \(92 days old, current for 30\), quality \(92 days old, current for 90\)\./,
+  );
 });
 
-test("a project that was never assessed, or whose report cannot be read, is said so", () => {
+test("a project that was never assessed, or whose report cannot be read, is said so, for each kind", () => {
   for (const report of [null, "# Notes\n"]) {
-    assert.deepEqual(assessmentLine(report, "2026-12-06", 30), [
-      "- The project's security was never assessed: tell the person, who starts one with `/honsha:security-assessment`.",
+    assert.deepEqual(due(report, report, "2026-12-06"), [
+      "- Assessment due: security (never made), quality (never made). Tell the person, who starts it with `/honsha:assessment`.",
     ]);
   }
+  assert.match(due(REPORT, null, "2026-11-02")[0] ?? "", /due: quality \(never made\)\./);
 });
 
 test("the files are counted by the folders of the root, the fullest first", () => {
@@ -92,30 +125,37 @@ test("the files are counted by the folders of the root, the fullest first", () =
 });
 
 test("an assessor's answer gives its commit, its findings by severity and its sections", () => {
-  const assessment = parseAssessment(ANSWER);
+  const assessment = parseAssessment(ANSWER, "security");
   assert.equal(assessment.commit, "abcdef1");
   assert.deepEqual(assessment.findings, { critical: 0, high: 1, medium: 0, low: 1 });
   assert.match(assessment.body, /^## Summary\n/);
 });
 
 test("an answer in a code fence is read all the same", () => {
-  assert.equal(parseAssessment(`\`\`\`\n${ANSWER}\`\`\`\n`).commit, "abcdef1");
+  assert.equal(parseAssessment(`\`\`\`\n${ANSWER}\`\`\`\n`, "security").commit, "abcdef1");
 });
 
-test("an answer that opens otherwise, or lacks a section, is refused", () => {
+test("an answer that opens otherwise, or lacks a section of its kind, is refused", () => {
   assert.throws(
-    () => parseAssessment(`Here is the report.\n${ANSWER}`),
+    () => parseAssessment(`Here is the report.\n${ANSWER}`, "security"),
     /an assessment opens with `assessment <commit>`/,
   );
-  assert.throws(() => parseAssessment(ANSWER.replace("## Not read", "## Other")), /the assessment lacks "## Not read"/);
+  assert.throws(
+    () => parseAssessment(ANSWER.replace("## Not read", "## Other"), "security"),
+    /the security assessment lacks "## Not read"/,
+  );
+  // An assessment of quality has no weak points to list, and one of security does.
+  assert.deepEqual(parseAssessment(QUALITY, "quality").findings, { critical: 0, high: 0, medium: 1, low: 0 });
+  assert.throws(() => parseAssessment(QUALITY, "security"), /the security assessment lacks "## Weak points"/);
 });
 
 test("the report names what was assessed, what the scanners said without a path of the machine, and the sections", () => {
-  const assessment = parseAssessment(ANSWER.replace("src/auth.js:4", "C:\\r\\src\\auth.js:4"));
+  const assessment = parseAssessment(ANSWER.replace("src/auth.js:4", "C:\\r\\src\\auth.js:4"), "security");
   const report = renderReport({
+    kind: "security",
     date: "2026-12-06",
     commit: "abcdef1234567890",
-    work: "0006-security-assessment",
+    work: "0006-assessment",
     assessment,
     scans: SCANS,
     root: "C:\\r",
@@ -123,23 +163,41 @@ test("the report names what was assessed, what the scanners said without a path 
   });
   assert.match(
     report,
-    /^# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1234567890\n- Work: 0006-security-assessment\n- Findings: 1 high, 1 low\n\n## Scans\n\n- secrets, gitleaks: no secret in the history\n- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\)\n\n## Summary\n/,
+    /^# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1234567890\n- Work: 0006-assessment\n- Findings: 1 high, 1 low\n\n## Scans\n\n- secrets, gitleaks: no secret in the history\n- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\)\n\n## Summary\n/,
   );
   assert.doesNotMatch(report, /C:[\\/]r/);
   assert.match(report, /1\. \[high\] src\\auth\.js:4/);
+  assert.equal(countedIn(report), "1 high, 1 low");
   assert.deepEqual(lastAssessment(report), {
     date: "2026-12-06",
     commit: "abcdef1234567890",
-    work: "0006-security-assessment",
+    work: "0006-assessment",
     whole: true,
   });
+});
+
+test("a report of quality has its own title and no scans", () => {
+  const report = renderReport({
+    kind: "quality",
+    date: "2026-12-06",
+    commit: "abcdef1234567890",
+    work: "0006-assessment",
+    assessment: parseAssessment(QUALITY, "quality"),
+    scans: SCANS,
+    root: "",
+    whole: true,
+  });
+  assert.match(report, /^# Quality assessment\n\n- Assessed: 2026-12-06\n[\s\S]*- Findings: 1 medium\n\n## Summary\n/);
+  assert.doesNotMatch(report, /## Scans|gitleaks/);
 });
 
 test("a report with no finding says none", () => {
   const assessment = parseAssessment(
     ANSWER.replace(/^\d\. \[.*$/gm, "").replace("## Findings\n", "## Findings\n\nnone"),
+    "security",
   );
   const report = renderReport({
+    kind: "security",
     date: "2026-12-06",
     commit: "abcdef1",
     work: "w",
@@ -149,14 +207,16 @@ test("a report with no finding says none", () => {
     whole: true,
   });
   assert.match(report, /^- Findings: none$/m);
+  assert.equal(countedIn(report), "none");
 });
 
 test("the report that a public repository commits counts the findings and holds none of them", () => {
   const report = renderReport({
+    kind: "security",
     date: "2026-12-06",
     commit: "abcdef1234567890",
-    work: "0006-security-assessment",
-    assessment: parseAssessment(ANSWER),
+    work: "0006-assessment",
+    assessment: parseAssessment(ANSWER, "security"),
     scans: SCANS,
     root: "",
     whole: false,
@@ -164,23 +224,23 @@ test("the report that a public repository commits counts the findings and holds 
   assert.match(report, /^- Findings: 1 high, 1 low$/m);
   assert.match(report, /^- secrets, gitleaks: no secret in the history$/m);
   assert.match(report, /^## Findings not committed$/m);
-  assert.match(report, /`security\/0006-security-assessment\/report\.md`/);
+  assert.match(report, /`assessment\/0006-assessment\/security-report\.md`/);
   assert.doesNotMatch(report, /auth\.js|log\.js|## Summary|## Weak points/);
   assert.deepEqual(lastAssessment(report), {
     date: "2026-12-06",
     commit: "abcdef1234567890",
-    work: "0006-security-assessment",
+    work: "0006-assessment",
     whole: false,
   });
 });
 
-const LAST = { date: "2026-11-01", commit: "1234567", work: "0003-security-assessment", whole: true };
+const LAST = { date: "2026-11-01", commit: "1234567", work: "0003-assessment", whole: true };
+const PACK = { work: "0006-assessment", head: "abcdef1234567890", defaultBranch: "main" };
 
 test("the pack says so where the last report's findings were not committed and are not on this machine", () => {
   const pack = renderAssessmentPack({
-    work: "0006-security-assessment",
-    head: "abcdef1234567890",
-    defaultBranch: "main",
+    ...PACK,
+    kind: "security",
     language: "en",
     tracked: [],
     scans: [],
@@ -194,11 +254,10 @@ test("the pack says so where the last report's findings were not committed and a
   );
 });
 
-test("the pack names the commit, the scans with their logs, the folders, the sensitive files and the cards", () => {
+test("the pack of security names the commit, the scans with their logs, the folders, the sensitive files and the cards", () => {
   const pack = renderAssessmentPack({
-    work: "0006-security-assessment",
-    head: "abcdef1234567890",
-    defaultBranch: "main",
+    ...PACK,
+    kind: "security",
     language: "it",
     tracked: ["src/auth.js", "README.md"],
     scans: SCANS,
@@ -206,11 +265,47 @@ test("the pack names the commit, the scans with their logs, the folders, the sen
     last: { ...LAST, readAt: "docs/security/assessment.md" },
     cards: ["# Security\n\nWhen: always.\n"],
   });
-  assert.match(pack, /^# Assessment pack: 0006-security-assessment\n\n- Commit: abcdef1234567890, the tip of `main`/);
+  assert.match(pack, /^# Assessment pack: 0006-assessment, security\n\n- Commit: abcdef1234567890, the tip of `main`/);
   assert.match(pack, /- The last assessment: `docs\/security\/assessment\.md`, made on 2026-11-01 on commit 1234567/);
   assert.match(pack, /- The language of the report's text: `it`\./);
   assert.match(pack, /- dependencies, npm audit \(package-lock\.json\): 1 finding \(1 high\): `C:\/r\/\.git\/honsha/);
   assert.match(pack, /## Files by folder\n\n- `\.` \(1\)\n- `src\/` \(1\)\n/);
   assert.match(pack, /- authentication, sessions or permissions: src\/auth\.js/);
   assert.match(pack, /^## Card: Security$/m);
+  assert.doesNotMatch(pack, /First principles|When to consider what/);
+});
+
+test("the pack of quality names the checks and carries the principles, when to consider what and the cards, and no scan", () => {
+  const pack = renderAssessmentPack({
+    ...PACK,
+    kind: "quality",
+    language: "en",
+    tracked: ["src/price.js"],
+    last: null,
+    checks: ["pnpm test", "pnpm lint"],
+    principles: "# First principles\n\n1. Correctness first.\n",
+    index: "# When to consider what\n\n## The shape of the system\n\n- A new store.\n",
+    cards: ["# Code\n\nWhen: always.\n"],
+  });
+  assert.match(pack, /^# Assessment pack: 0006-assessment, quality$/m);
+  assert.match(pack, /^- The project's checks, which nobody ran for you: `pnpm test`, `pnpm lint`$/m);
+  assert.match(pack, /^- The last assessment: none, this is the first$/m);
+  assert.match(pack, /^## First principles\n\n1\. Correctness first\.$/m);
+  assert.match(pack, /^## When to consider what\n\n### The shape of the system$/m);
+  assert.match(pack, /^## Card: Code$/m);
+  assert.doesNotMatch(pack, /## Scans|sensitive/);
+  assert.match(
+    renderAssessmentPack({
+      ...PACK,
+      kind: "quality",
+      language: "en",
+      tracked: [],
+      last: null,
+      checks: [],
+      principles: "",
+      index: "",
+      cards: [],
+    }),
+    /^- The project's checks, which nobody ran for you: none is set$/m,
+  );
 });

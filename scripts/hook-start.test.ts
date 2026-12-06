@@ -36,16 +36,20 @@ test("in a project that has joined it gives the context and places the guard", (
   assert.ok(existsSync(join(repository, ".git", "hooks", "pre-push")));
 });
 
-test("it says that a security assessment is due, until the project holds a report that is current", () => {
+test("it says which assessments are due, until the project holds a report of each that is current", () => {
   const repository = temporaryRepository();
-  writeFileSync(join(repository, "honsha.json"), '{"securityAssessmentDays": 36500}\n');
-  assert.match(startIn(repository).context, /^- The project's security was never assessed: tell the person/m);
-  mkdirSync(join(repository, "docs", "security"), { recursive: true });
-  writeFileSync(
-    join(repository, "docs", "security", "assessment.md"),
-    "# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1\n",
+  writeFileSync(join(repository, "honsha.json"), '{"securityAssessmentDays": 36500, "qualityAssessmentDays": 36500}\n');
+  assert.match(
+    startIn(repository).context,
+    /^- Assessment due: security \(never made\), quality \(never made\)\. Tell the person/m,
   );
-  assert.doesNotMatch(startIn(repository).context, /assess/);
+  const report = "# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1\n";
+  mkdirSync(join(repository, "docs", "security"), { recursive: true });
+  writeFileSync(join(repository, "docs", "security", "assessment.md"), report);
+  assert.match(startIn(repository).context, /^- Assessment due: quality \(never made\)\. Tell the person/m);
+  mkdirSync(join(repository, "docs", "quality"), { recursive: true });
+  writeFileSync(join(repository, "docs", "quality", "assessment.md"), report.replace("Security", "Quality"));
+  assert.doesNotMatch(startIn(repository).context, /assess/i);
 });
 
 test("from a folder inside the project it finds the project", () => {

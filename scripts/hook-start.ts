@@ -4,7 +4,7 @@
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lessonTopics } from "./commands/lesson.ts";
-import { dayOf, REPORT_FILE } from "./lib/assessment.ts";
+import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensurePrePush } from "./lib/pre-push.ts";
@@ -34,6 +34,10 @@ function start(): string {
     return `# Honsha\n\nThis repository's profile cannot be read, so the Honsha workflow is not loaded. Tell the person: ${(error as Error).message}\n`;
   }
   const guard = ensurePrePush(root);
+  const report = (kind: Kind): string | null => {
+    const file = join(root, KIND[kind].report);
+    return existsSync(file) ? readFileSync(file, "utf8") : null;
+  };
   const machine = machineData();
   if (guard !== "not-a-repository" && machine !== null) recordMachineFolder(root, machine);
   return startContext({
@@ -41,10 +45,7 @@ function start(): string {
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
     lessons: guard === "not-a-repository" ? { project: [], machine: [] } : lessonTopics(root),
-    assessment: {
-      report: existsSync(join(root, REPORT_FILE)) ? readFileSync(join(root, REPORT_FILE), "utf8") : null,
-      today: dayOf(new Date()),
-    },
+    assessment: { reports: { security: report("security"), quality: report("quality") }, today: dayOf(new Date()) },
   });
 }
 

@@ -18,11 +18,12 @@ test("an unknown key is refused by its name", () => {
 });
 
 test("every wrong value is named in one error", () => {
-  const wrong = '{"language": "Italian", "provider": "gitlab", "verify": "npm test", "securityAssessmentDays": 0}';
+  const wrong =
+    '{"language": "Italian", "provider": "gitlab", "verify": "npm test", "securityAssessmentDays": 0, "qualityAssessmentDays": 1.5}';
   assert.throws(
     () => parseProfile(wrong),
     (error: Error) => {
-      for (const key of ["language", "provider", "verify", "securityAssessmentDays"]) {
+      for (const key of ["language", "provider", "verify", "securityAssessmentDays", "qualityAssessmentDays"]) {
         assert.match(error.message, new RegExp(`"${key}" must be`));
       }
       return true;

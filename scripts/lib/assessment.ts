@@ -1,16 +1,51 @@
-// The security assessment of a whole project: the pack that its assessor reads, the assessor's answer, the report that
-// is committed, and how old the last one is. A change is read for security by its review; this reads what no change
-// brought in, or what many changes made together. Everything here works on text alone.
+// The assessment of a whole project, for its security or for the quality of its code: the pack that an assessor reads,
+// the assessor's answer, the report that is committed, and how old the last one is. A change is read by its review;
+// an assessment reads what no change brought in, or what many changes made together. Everything here works on text
+// alone.
 
 import { asSection } from "./cards.ts";
 import { countFindings, findingsLine, reportText, withoutRoot, type Severity } from "./review.ts";
 import { scanLine, type ScanResult } from "./scan.ts";
 
-/** Where a project keeps the report of its last assessment, from its root. Git keeps the ones before. */
-export const REPORT_FILE = "docs/security/assessment.md";
+export const KINDS = ["security", "quality"] as const;
+export type Kind = (typeof KINDS)[number];
 
-/** The slug of the work that an assessment is. */
-export const ASSESSMENT_SLUG = "security-assessment";
+export function isKind(value: string): value is Kind {
+  return (KINDS as readonly string[]).includes(value);
+}
+
+interface KindFacts {
+  /** The title of the report. */
+  title: string;
+  /** Where a project keeps the report of its last assessment, from its root. Git keeps the ones before. */
+  report: string;
+  /** The agent that makes it, among the plugin's. */
+  agent: string;
+  /** What is assessed, as the end of "assess …". */
+  what: string;
+  /** The sections that an answer must hold. */
+  needed: string[];
+}
+
+export const KIND: Record<Kind, KindFacts> = {
+  security: {
+    title: "Security assessment",
+    report: "docs/security/assessment.md",
+    agent: "security-assessor",
+    what: "the security",
+    needed: ["Summary", "Findings", "Weak points", "Not read"],
+  },
+  quality: {
+    title: "Quality assessment",
+    report: "docs/quality/assessment.md",
+    agent: "quality-assessor",
+    what: "the quality of the code",
+    needed: ["Summary", "Findings", "Not read"],
+  },
+};
+
+/** The slug of the work that an assessment is, whatever it assesses. */
+export const ASSESSMENT_SLUG = "assessment";
 
 const two = (part: number): string => String(part).padStart(2, "0");
 
@@ -38,30 +73,41 @@ export function lastAssessment(report: string): LastAssessment | null {
   return { date, commit, work, whole: /^## Findings\s*$/m.test(report) };
 }
 
+/** What a report counts of its findings, as its own line gives it: `1 high, 2 low`, or `none`. */
+export function countedIn(report: string): string {
+  return /^- Findings: (.+?)\s*$/m.exec(report)?.[1] ?? "none";
+}
+
 /** Where the whole report of an assessment is kept on the machine that made it, inside the plugin's folder in git's own. */
-export function keptReport(work: string): string {
-  return `security/${work}/report.md`;
+export function keptReport(work: string, kind: Kind): string {
+  return `assessment/${work}/${kind}-report.md`;
 }
 
 function daysBetween(from: string, to: string): number {
   return Math.round((Date.parse(`${to}T00:00:00Z`) - Date.parse(`${from}T00:00:00Z`)) / 86_400_000);
 }
 
-const STARTS = "tell the person, who starts one with `/honsha:security-assessment`";
-
-/**
- * The line of the start context that says an assessment is due, or none while the last one is current. `report` is
- * the text of the project's report, or null where it has none; `days` is how long one stays current.
- */
-export function assessmentLine(report: string | null, today: string, days: number): string[] {
-  const last = report === null ? null : lastAssessment(report);
-  if (last === null) return [`- The project's security was never assessed: ${STARTS}.`];
-  const age = daysBetween(last.date, today);
-  if (age < days) return [];
-  return [`- The last security assessment is ${age} days old, and one stays current for ${days}: ${STARTS}.`];
+export interface Standing {
+  kind: Kind;
+  /** The text of the project's report of this kind, or null where it has none. */
+  report: string | null;
+  /** How long a report of this kind stays current. */
+  days: number;
 }
 
-export interface AssessmentPack {
+/** The line of the start context that says which assessments are due, or none while every last one is current. */
+export function assessmentLine(standings: Standing[], today: string): string[] {
+  const due = standings.flatMap(({ kind, report, days }) => {
+    const last = report === null ? null : lastAssessment(report);
+    if (last === null) return [`${kind} (never made)`];
+    const age = daysBetween(last.date, today);
+    return age < days ? [] : [`${kind} (${age} days old, current for ${days})`];
+  });
+  if (due.length === 0) return [];
+  return [`- Assessment due: ${due.join(", ")}. Tell the person, who starts it with \`/honsha:assessment\`.`];
+}
+
+interface PackBase {
   work: string;
   head: string;
   defaultBranch: string;
@@ -69,17 +115,33 @@ export interface AssessmentPack {
   language: string;
   /** The files that git tracks, from the root. */
   tracked: string[];
-  scans: ScanResult[];
-  /** The files that a path marks as sensitive, one line for each reason. */
-  sensitive: string[];
   /**
-   * The last assessment, with the path where its whole report can be read here, or null as that path where the
-   * report was not committed whole and this machine does not hold it.
+   * The last assessment of this kind, with the path where its whole report can be read here, or null as that path
+   * where the report was not committed whole and this machine does not hold it.
    */
   last: (LastAssessment & { readAt: string | null }) | null;
   /** The texts of the cards that the project is held against. */
   cards: string[];
 }
+
+interface SecurityPack extends PackBase {
+  kind: "security";
+  scans: ScanResult[];
+  /** The files that a path marks as sensitive, one line for each reason. */
+  sensitive: string[];
+}
+
+interface QualityPack extends PackBase {
+  kind: "quality";
+  /** The commands of the profile's `verify`, which nobody ran for the assessor. */
+  checks: string[];
+  /** The text of `core/first-principles.md`. */
+  principles: string;
+  /** The text of `core/index.md`: when to consider what. */
+  index: string;
+}
+
+export type AssessmentPack = SecurityPack | QualityPack;
 
 /** The most folders that the pack counts files of: the rest is one line. */
 const FOLDERS_SHOWN = 25;
@@ -105,26 +167,14 @@ function lastLine(last: AssessmentPack["last"]): string {
   return `- The last assessment: ${made}. Its findings were not committed and are not on this machine: there is no report to read, and no "Since the last assessment" to write`;
 }
 
-/** The one file that the assessor starts from. */
-export function renderAssessmentPack(input: AssessmentPack): string {
+/** What only an assessor of security reads: the scans, and the files that a path marks. */
+function securityParts(input: SecurityPack): string[] {
   return [
-    `# Assessment pack: ${input.work}`,
-    "",
-    `- Commit: ${input.head}, the tip of \`${input.defaultBranch}\` when the assessment began`,
-    `- The repository: ${input.tracked.length} tracked files`,
-    "- The project's own rules and shape: `docs/project/`",
-    lastLine(input.last),
-    `- The language of the report's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
-    "",
     "## Scans",
     "",
     'What the scanners said of this commit. A scan that is missing or failed read nothing: say so under "Not read".',
     "",
     ...input.scans.map((scan) => `- ${scanLine(scan)}`),
-    "",
-    "## Files by folder",
-    "",
-    ...folderCounts(input.tracked),
     "",
     "## Files that their path marks as sensitive",
     "",
@@ -132,6 +182,37 @@ export function renderAssessmentPack(input: AssessmentPack): string {
       ? input.sensitive.map((line) => `- ${line}`)
       : ["None by their path: read the code to find where the project is sensitive."]),
     "",
+  ];
+}
+
+/** What only an assessor of quality reads: the principles, and when to consider what. */
+function qualityParts(input: QualityPack): string[] {
+  return [input.principles.trim().replace(/^# /, "## "), "", asSection(input.index, ""), ""];
+}
+
+/** The one file that an assessor starts from. */
+export function renderAssessmentPack(input: AssessmentPack): string {
+  const checks =
+    input.kind === "quality"
+      ? [
+          `- The project's checks, which nobody ran for you: ${input.checks.length > 0 ? input.checks.map((check) => `\`${check}\``).join(", ") : "none is set"}`,
+        ]
+      : [];
+  return [
+    `# Assessment pack: ${input.work}, ${input.kind}`,
+    "",
+    `- Commit: ${input.head}, the tip of \`${input.defaultBranch}\` when the assessment began`,
+    `- The repository: ${input.tracked.length} tracked files`,
+    "- The project's own rules and shape: `docs/project/`",
+    ...checks,
+    lastLine(input.last),
+    `- The language of the report's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
+    "",
+    "## Files by folder",
+    "",
+    ...folderCounts(input.tracked),
+    "",
+    ...(input.kind === "security" ? securityParts(input) : qualityParts(input)),
     ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),
   ].join("\n");
 }
@@ -144,35 +225,36 @@ export interface Assessment {
   body: string;
 }
 
-const NEEDED = ["Summary", "Findings", "Weak points", "Not read"];
+const AGAIN =
+  "record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone";
 
 /** Reads an assessor's answer. Its first line names the commit; its sections are the form's. */
-export function parseAssessment(answer: string): Assessment {
+export function parseAssessment(answer: string, kind: Kind): Assessment {
   const text = reportText(answer);
   const [first = "", ...rest] = text.split("\n");
   const commit = /^`?assessment ([0-9a-f]{7,40})`?$/.exec(first.trim())?.[1];
   if (commit === undefined) {
     throw new Error(
-      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}": record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone`,
+      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}": ${AGAIN}`,
     );
   }
   const body = rest.join("\n").trim();
-  const missing = NEEDED.filter((heading) => !new RegExp(`^## ${heading}\\s*$`, "im").test(body));
+  const missing = KIND[kind].needed.filter((heading) => !new RegExp(`^## ${heading}\\s*$`, "im").test(body));
   if (missing.length > 0) {
-    throw new Error(
-      `the assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}: record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone`,
-    );
+    throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}: ${AGAIN}`);
   }
   return { commit, findings: countFindings(body).findings, body };
 }
 
 export interface ReportInput {
+  kind: Kind;
   /** The day, as `2026-12-06`. */
   date: string;
   /** The commit that was assessed, whole. */
   commit: string;
   work: string;
   assessment: Assessment;
+  /** What the scanners said, for the kind that has scans. */
   scans: ScanResult[];
   /** The repository's folder, which the assessor may have written before a path. */
   root: string;
@@ -182,9 +264,10 @@ export interface ReportInput {
 
 /**
  * The report of an assessment: what was assessed and when, what the scanners said, and the assessor's own sections.
- * A repository that anyone can read commits it without those sections, which stay on the machine.
+ * A repository that anyone can read commits a report of its security without those sections, which stay on the
+ * machine.
  */
-export function renderReport({ date, commit, work, assessment, scans, root, whole }: ReportInput): string {
+export function renderReport({ kind, date, commit, work, assessment, scans, root, whole }: ReportInput): string {
   const found = findingsLine(assessment.findings);
   const sections = whole
     ? withoutRoot(assessment.body, root)
@@ -192,20 +275,19 @@ export function renderReport({ date, commit, work, assessment, scans, root, whol
         "## Findings not committed",
         "",
         "Anyone can read this repository (`public` in `honsha.json`), so what was found is not written here. The whole",
-        `report is on the machine that made the assessment, in the plugin's folder inside git's own: \`${keptReport(work)}\`.`,
+        `report is on the machine that made the assessment, in the plugin's folder inside git's own: \`${keptReport(work, kind)}\`.`,
       ].join("\n");
   return [
-    "# Security assessment",
+    `# ${KIND[kind].title}`,
     "",
     `- Assessed: ${date}`,
     `- Commit: ${commit}`,
     `- Work: ${work}`,
     `- Findings: ${found === "" ? "none" : found.trim().slice(1, -1)}`,
     "",
-    "## Scans",
-    "",
-    ...scans.map((scan) => `- ${scanLine({ ...scan, log: null })}`),
-    "",
+    ...(kind === "security"
+      ? ["## Scans", "", ...scans.map((scan) => `- ${scanLine({ ...scan, log: null })}`), ""]
+      : []),
     sections,
     "",
   ].join("\n");
