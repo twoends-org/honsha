@@ -150,7 +150,8 @@ pnpm format
 
 `pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
 exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format` rewrites the files in that
-format.
+format. On GitHub a workflow (`.github/workflows/check.yml`) runs the tests and `pnpm check` on Linux and on Windows,
+for every pull request and every change of `main`.
 
 The tests say what the scripts do; `evals/` holds what a session does with the plugin, which only a model can show.
 Each case builds a small repository, gives a session one request and judges where it stops: at the lane, at the
