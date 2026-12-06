@@ -4,6 +4,7 @@
   "license": "MIT",
   "description": "The plugin needs no package to run: its scripts are TypeScript that Node.js runs directly. The packages here only check them.",
   "type": "module",
+  "packageManager": "pnpm@12.25.1",
   "engines": {
     "node": ">=26"
   },

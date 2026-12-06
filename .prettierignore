@@ -1,2 +1,2 @@
 # The lockfile is the package manager's own.
-package-lock.json
+pnpm-lock.yaml

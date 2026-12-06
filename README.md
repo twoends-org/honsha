@@ -121,11 +121,11 @@ The scripts are TypeScript that Node.js runs directly: the plugin needs no packa
 
 ```
 node --test
-npm ci
-npm run check
-npm run format
+pnpm install --frozen-lockfile
+pnpm check
+pnpm format
 ```
 
-`npm run check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
-exported or installed and never used (`knip`), and the format (`prettier`). `npm run format` rewrites the files in
-that format.
+`pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
+exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format` rewrites the files in that
+format.

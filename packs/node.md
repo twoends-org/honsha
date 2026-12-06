@@ -6,8 +6,8 @@ When: the project runs on Node.js.
    same in development, in CI and in production.
 2. The standard library first: `node:test`, `fetch`, `parseArgs`, `node:fs/promises`, `node:crypto`, before a
    dependency.
-3. Install from the lockfile (`npm ci` or the manager's own), and commit the lockfile. Let no install script run of a
-   package that you did not choose.
+3. Install from the lockfile (`pnpm install --frozen-lockfile`, or the manager's own), and commit the lockfile. Let no
+   install script run of a package that you did not choose.
 4. Never block the event loop where requests are served: no synchronous I/O and no long computation there. Large data
    goes through streams, joined by `pipeline`, which carries errors and holds back a fast producer.
 5. Every rejection is handled. On `unhandledRejection` or `uncaughtException` log, and end the process: do not go on
