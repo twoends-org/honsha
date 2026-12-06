@@ -15,7 +15,9 @@ import {
   isClosed,
   isLane,
   LANES,
+  NOT_IN_QUICK,
   parseWork,
+  removeSection,
   renderWork,
   reopenWork,
   replaceSection,
@@ -91,7 +93,7 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
     branch,
     date: today,
   });
-  if (lane === "quick") text = replaceSection(text, "## Plan", ["None: the quick lane has no plan."]);
+  if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
 
   mustGit(root, "switch", "--create", branch);
   mkdirSync(join(root, WORK_FOLDER), { recursive: true });
@@ -101,7 +103,7 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
   log("");
   log(
     lane === "quick"
-      ? "Next: fill Intent, Scope and Acceptance criteria in, then do the work."
+      ? "Next: write the person's request under Intent, then do the work."
       : "Next: fill Intent, Scope, Acceptance criteria and Plan in, then stop for the person's approval of the plan.",
   );
 }

@@ -14,7 +14,8 @@ It is being built step by step. This file names only what exists.
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
   and before the work is closed. The steps that need no judgement are the commands below.
 - **One file for each work.** `docs/work/<number>-<slug>.md`, from `templates/work.md`: intent, scope, acceptance
-  criteria, plan with its approval, outcome. Its branch is `work/<number>-<slug>`.
+  criteria, plan with its approval, outcome. The quick lane's file holds the intent and the outcome alone. Its branch
+  is `work/<number>-<slug>`.
 - **The reviewers.** In the standard and planned lanes a change is read by an agent that starts with a fresh context
   (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
   sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the

@@ -60,15 +60,26 @@ test("a work is opened as a file and a branch of one name", () => {
   assert.match(lines, /stop for the person's approval of the plan/);
 });
 
-test("the quick lane's file says that it has no plan", () => {
+test("the quick lane's file holds the intent and the outcome alone, and closes with the intent and what changed written", () => {
   const repository = project();
   const lines = open(repository, "fix-typo", "quick").join("\n");
-  const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-fix-typo.md"), "utf8"));
+  const file = join(repository, "docs", "work", "0001-fix-typo.md");
+  const work = parseWork(readFileSync(file, "utf8"));
   assert.deepEqual(
-    work.sections.get("Plan")?.filter((line) => line !== ""),
-    ["None: the quick lane has no plan."],
+    [...work.sections.keys()].filter((name) => !name.startsWith("Outcome")),
+    ["Intent"],
   );
-  assert.match(lines, /then do the work/);
+  assert.match(lines, /write the person's request under Intent, then do the work/);
+
+  const said = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(said, /"Intent" is not filled in[\s\S]*"Outcome: What changed" is not filled in/);
+  const text = readFileSync(file, "utf8")
+    .replace("> <the person's request, in their words>", "> Fix the typo.")
+    .replace(/^<what is true now.*>$/m, "The typo is fixed.");
+  writeFileSync(file, text);
+  mustGit(repository, "add", "--all");
+  mustGit(repository, "commit", "--message", "fix the typo");
+  workCheck(repository, () => {});
 });
 
 test("the number is the next after every work's, a file's or a branch's", () => {

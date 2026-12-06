@@ -37,11 +37,11 @@ Approved: <the person's words>
 
 ### Deviations
 
-<what departed from the scope, the criteria or the plan, and why; or "none">
+none
 
 ### Left over
 
-<what is not done, with what it waits for; or "nothing">
+nothing
 
 ### Review
 

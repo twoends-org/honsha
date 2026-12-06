@@ -119,6 +119,9 @@ const ALWAYS_FILLED = [
   "Outcome/Left over",
 ];
 
+/** What the quick lane's file does not hold: a change of a few lines is said by its intent and by what changed. */
+export const NOT_IN_QUICK = ["Scope", "Acceptance criteria", "Plan"];
+
 /** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
 export function workProblems(text: string): string[] {
   const work = parseWork(text);
@@ -127,6 +130,7 @@ export function workProblems(text: string): string[] {
   if (!isLane(lane)) problems.push(`"Lane" must be ${LANES.join(", ")}: it is "${lane}"`);
 
   for (const section of ALWAYS_FILLED) {
+    if (lane === "quick" && NOT_IN_QUICK.includes(section)) continue;
     if (!isFilled(work.sections.get(section))) problems.push(`"${section.replace("/", ": ")}" is not filled in`);
   }
   const criteria = work.sections.get("Acceptance criteria");
@@ -136,6 +140,15 @@ export function workProblems(text: string): string[] {
 
   problems.push(...planProblems(work));
   return problems;
+}
+
+/** Takes a `## ` section out, with all that is under it. */
+export function removeSection(text: string, heading: string): string {
+  const lines = text.split(/\r?\n/);
+  const start = lines.indexOf(heading);
+  if (start === -1) return text;
+  const next = lines.findIndex((line, index) => index > start && line.startsWith("## "));
+  return [...lines.slice(0, start), ...lines.slice(next === -1 ? lines.length : next)].join("\n");
 }
 
 /** Replaces what is under a heading, up to the next heading of any level, and adds the section where it is missing. */

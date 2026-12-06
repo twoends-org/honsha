@@ -34,6 +34,8 @@ From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"
 - **Scope**: what the work changes, and what it leaves alone though a reader could expect otherwise.
 - **Acceptance criteria**: results that can be checked, numbered, as the person stated or approved them.
 
+The quick lane's file holds the Intent alone, and no Scope, criteria or Plan.
+
 ## 4. Plan, and stop (standard and planned)
 
 Before a plan of the planned lane, run `honsha topics`: it says when to consider what, and the plan names what bears
@@ -52,7 +54,8 @@ approved again.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
   smaller one: the work then takes the larger lane. Put the lane's name, alone, on the `Lane` line of its file, say
-  why under Deviations, and go on from the plan and its approval. A lane is never made smaller.
+  why under Deviations, and go on from the plan and its approval; a quick work first gains the sections that its file
+  lacks, `## Scope`, `## Acceptance criteria` and `## Plan` with its `Approved:` line. A lane is never made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
 - Write a lesson when you learn it, and before the review: what the next work would pay for again, such as an
   assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
@@ -74,8 +77,8 @@ words in the work's Scope or criteria: the next round judges the change against 
 
 ## 7. Finish, and stop
 
-1. Fill **Outcome** in: what changed, the deviations, what is left over. The close writes **Review** and
-   **Verification**.
+1. Fill **Outcome** in: what changed, and, where there is any, what deviated and what is left over, in place of
+   "none" and "nothing". The close writes **Review** and **Verification**.
 2. Commit, and run `honsha work check` until it says that the work can be closed. Where it finds a secret in the
    work's commits, stop at once and tell the person: you never rewrite the branch and never silence the scanner by
    yourself.

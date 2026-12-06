@@ -10,6 +10,7 @@ import {
   isClosed,
   nameOfBranch,
   parseWork,
+  removeSection,
   renderWork,
   replaceSection,
   titleOfSlug,
@@ -127,19 +128,25 @@ test("the template gives a file with its header and every section", () => {
 
 test("a file as the template gives it lacks everything that is to be written", () => {
   const problems = workProblems(fresh("standard")).join("\n");
-  for (const section of [
-    "Intent",
-    "Scope",
-    "Acceptance criteria",
-    "Plan",
-    "Outcome: What changed",
-    "Outcome: Deviations",
-    "Outcome: Left over",
-  ]) {
+  for (const section of ["Intent", "Scope", "Acceptance criteria", "Plan", "Outcome: What changed"]) {
     assert.match(problems, new RegExp(`"${section}" is not filled in`));
   }
   assert.match(problems, /"Plan" is not approved/);
-  assert.doesNotMatch(problems, /Verification/);
+  // What deviated and what is left over start as "none" and "nothing": they are written where there is something to say.
+  assert.doesNotMatch(problems, /Verification|Deviations|Left over/);
+});
+
+test("the quick lane's file lacks only its intent and what changed, whatever else it holds", () => {
+  assert.deepEqual(workProblems(fresh("quick")), [
+    '"Intent" is not filled in',
+    '"Outcome: What changed" is not filled in',
+  ]);
+  const cut = ["Scope", "Acceptance criteria", "Plan"].reduce(
+    (text, section) => removeSection(text, `## ${section}`),
+    fresh("quick"),
+  );
+  assert.deepEqual([...parseWork(cut).sections.keys()].slice(0, 2), ["Intent", "Outcome"]);
+  assert.equal(removeSection(cut, "## Scope"), cut);
 });
 
 test("criteria that are not numbered are no criteria", () => {

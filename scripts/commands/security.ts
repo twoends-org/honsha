@@ -43,27 +43,12 @@ function isAssessment(name: string): boolean {
 
 /** The work's file with what is the same for every assessment written in. */
 function filledIn(text: string, defaultBranch: string): string {
-  const intent = [
+  return replaceSection(text, "## Intent", [
     `> Assess the security of the whole project, as \`${defaultBranch}\` stands. (\`honsha security assess\`, on the person's request.)`,
-  ];
-  const scope = [
-    "In:",
     "",
-    `- \`${REPORT_FILE}\`: the report of the assessment`,
-    "",
-    "Out:",
-    "",
-    "- the correction of what the assessment finds: each one is a work of its own, which the person decides",
-  ];
-  const criteria = [
-    "1. The report names the commit that was assessed, what each scan said, and every finding with its severity and its place.",
-    "2. Nothing but the report changes.",
-  ];
-  return replaceSection(
-    replaceSection(replaceSection(text, "## Intent", intent), "## Scope", scope),
-    "## Acceptance criteria",
-    criteria,
-  );
+    `The one change is the report, \`${REPORT_FILE}\`. What it finds is corrected elsewhere: each correction is a work of`,
+    "its own, which the person decides.",
+  ]);
 }
 
 /** The assessment's work: the one of this branch, or a new one from the default branch. */

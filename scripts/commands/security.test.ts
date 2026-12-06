@@ -61,8 +61,8 @@ test("an assessment opens a work of the quick lane, with all that is the same fo
   const text = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
   assert.match(text, /^# 0001 Security assessment\n\n- Lane: quick$/m);
   assert.match(text, /^> Assess the security of the whole project, as `main` stands\./m);
-  assert.match(text, /^- `docs\/security\/assessment\.md`: the report of the assessment$/m);
-  assert.match(text, /^2\. Nothing but the report changes\.$/m);
+  assert.match(text, /^The one change is the report, `docs\/security\/assessment\.md`\./m);
+  assert.doesNotMatch(text, /## Scope|## Acceptance criteria|## Plan/);
   assert.match(
     shown,
     /^created {2}docs\/work\/0001-security-assessment\.md\nswitched to work\/0001-security-assessment\n/,
