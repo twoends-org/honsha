@@ -27,6 +27,12 @@ It is being built step by step. This file names only what exists.
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records. The quick lane, which has no review, cannot close a change
   of a file that is read for security.
+- **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
+  to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
+  learnt them. The machine's lessons, for what is true of the tools here and of no project, are in the plugin's own
+  folder on the machine. A topic holds ten lessons at most, and a field 300 characters: a full topic is rewritten
+  before it grows. The session's start names the topics, and the workflow looks the lessons up before it plans. A
+  lesson that every project should have is moved into the plugin by hand.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -46,6 +52,8 @@ It is being built step by step. This file names only what exists.
 | `honsha work check`                     | Says what the current work lacks before it can be closed. Changes nothing.       |
 | `honsha work close`                     | Checks, records review and verification, commits that and pushes the branch.     |
 | `honsha work reopen`                    | Opens a closed work again, for what the person asks before they merge.           |
+| `honsha lesson add <store> <topic>`     | Writes a lesson, from stdin, in the store `project` or `machine`.                |
+| `honsha lesson find [word…]`            | Prints the lessons of both stores that hold every word; alone, names the topics. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
 change as it stands, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the

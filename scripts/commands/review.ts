@@ -197,6 +197,7 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`);
+    if (round.round > 1) log("A round failed before this one: where its cause could come back, it is a lesson (`honsha lesson add`).");
   } else if (countFailedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);
   } else {

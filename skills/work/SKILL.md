@@ -10,9 +10,10 @@ you ask, propose and do the work. The steps that need no judgement are commands,
 
 ## 1. Understand
 
-Read the request, the files of `docs/project/` that it touches, and the code. Put what you do not know to the person in
-one message, each question with the answer that you recommend. Read no other file of `docs/work/`: a past work is the
-record of its own change, and neither a model nor the truth about the project.
+Read the request, the files of `docs/project/` that it touches, and the code. Where the session's start named lessons,
+run `honsha lesson find` with the words of the request: a lesson is what an earlier work paid to learn. Put what you
+do not know to the person in one message, each question with the answer that you recommend. Read no other file of
+`docs/work/`: a past work is the record of its own change, and neither a model nor the truth about the project.
 
 ## 2. Choose the lane, and have it confirmed
 
@@ -81,11 +82,15 @@ against that.
 
 ## 7. Finish, and stop
 
-1. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
+1. Write down what the work taught that the next one would pay for again: a round that failed, an assumption that
+   proved wrong, a tool that surprised you. `honsha lesson add project <topic>` for what is true of this project,
+   `honsha lesson add machine <topic>` for what is true of the tools on this machine and of no project; the lesson
+   goes on stdin as three lines, `Symptom:`, `Cause:` and `Do:`. A work that taught nothing writes none.
+2. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
    are: the close writes them.
-2. Commit, and run `honsha work check` until it says that the work can be closed.
-3. Tell the person what changed, how to try it, what deviated, what the reviewers left and what is left over, and stop
-   for their verification.
+3. Commit, and run `honsha work check` until it says that the work can be closed.
+4. Tell the person what changed, how to try it, what deviated, what the reviewers left, what is left over and which
+   lessons you wrote, and stop for their verification.
 
 ## 8. Close
 

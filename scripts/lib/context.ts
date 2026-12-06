@@ -1,6 +1,7 @@
 // What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where
 // the rest is, and a line enters it only when the thing that it names exists.
 
+import { lessonsLine } from "./lessons.ts";
 import type { GuardState } from "./pre-push.ts";
 import type { Profile } from "./profile.ts";
 
@@ -12,6 +13,8 @@ export interface StartInput {
   /** The text of `core/first-principles.md`. */
   principles: string;
   guard: GuardState;
+  /** The topics that hold a lesson, the project's and the machine's. */
+  lessons: { project: string[]; machine: string[] };
 }
 
 function guardNote(guard: GuardState): string[] {
@@ -29,7 +32,7 @@ function verifyLine(commands: string[]): string {
   return `- \`honsha verify\` checks the project: ${commands.map((command) => `\`${command}\``).join(", then ")}.`;
 }
 
-export function startContext({ profile, principles, guard }: StartInput): string {
+export function startContext({ profile, principles, guard, lessons }: StartInput): string {
   return [
     "# Honsha",
     "",
@@ -48,6 +51,7 @@ export function startContext({ profile, principles, guard }: StartInput): string
     "",
     verifyLine(profile.verify),
     "- What the project is and how it is built is in `docs/project/` (vision, architecture, conventions, data model): read the file that your work touches.",
+    ...lessonsLine(lessons.project, lessons.machine),
     ...guardNote(guard),
     "",
   ].join("\n");

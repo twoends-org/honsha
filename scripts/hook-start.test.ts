@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT } from "./lib/context.ts";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
+import { machineFolder } from "./lib/project.ts";
 import { isolateGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 
 isolateGit();
@@ -55,4 +56,27 @@ test("a folder with a profile and no repository is said to be so", () => {
   const folder = temporaryFolder();
   writeFileSync(join(folder, "honsha.json"), "{}\n");
   assert.match(startIn(folder).context, /not a git repository/);
+});
+
+test("it writes down the machine's folder for the commands, and names the topics of the lessons", () => {
+  const repository = temporaryRepository();
+  writeFileSync(join(repository, "honsha.json"), "{}\n");
+  const machine = temporaryFolder();
+  mkdirSync(join(machine, "lessons"));
+  writeFileSync(join(machine, "lessons", "shell.md"), "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n");
+  mkdirSync(join(repository, "docs", "lessons"), { recursive: true });
+  writeFileSync(join(repository, "docs", "lessons", "build.md"), "# Lessons: build\n\n## 2026-12-06, 0001-x\n\n- Symptom: a\n- Cause: b\n- Do: c\n");
+  writeFileSync(join(repository, "docs", "lessons", "empty.md"), "# Lessons: empty\n");
+
+  const hook = join(PLUGIN_ROOT, "scripts", "hook-start.ts");
+  const input = JSON.stringify({ cwd: repository, source: "startup" });
+  const byArgument = spawnSync(process.execPath, [hook, machine], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: "" } });
+  assert.match(byArgument.stdout, /Topics of this project: build; of this machine: shell\./);
+  assert.equal(machineFolder(repository), machine);
+
+  // An argument that the platform left as it was written is no folder: the environment names it then.
+  const other = temporaryFolder();
+  const byEnvironment = spawnSync(process.execPath, [hook, "${CLAUDE_PLUGIN_DATA}"], { input, encoding: "utf8", env: { ...process.env, CLAUDE_PLUGIN_DATA: other } });
+  assert.match(byEnvironment.stdout, /Topics of this project: build\.$/m);
+  assert.equal(machineFolder(repository), other);
 });

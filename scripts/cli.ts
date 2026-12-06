@@ -3,6 +3,7 @@
 import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { init } from "./commands/init.ts";
+import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecord } from "./commands/review.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
@@ -117,6 +118,27 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         nothingMore("review", args);
         review(here(), log);
+      },
+    },
+  ],
+  [
+    "lesson add",
+    {
+      usage: "lesson add project|machine <topic>   (on stdin, one line each: Symptom: … / Cause: … / Do: …)",
+      summary: "Write a lesson down: the project's, committed with the current work, or this machine's, for what is true of its tools.",
+      run(args) {
+        if (args.length !== 2) throw new Error("lesson add takes the store, project or machine, and one topic, such as build");
+        lessonAdd(here(), args[0], args[1], piped("the lesson"), today(), log);
+      },
+    },
+  ],
+  [
+    "lesson find",
+    {
+      usage: "lesson find [word…]",
+      summary: "Print the lessons, the project's and the machine's, that hold every word. With no word, name the topics.",
+      run(args) {
+        lessonFind(here(), args, log);
       },
     },
   ],

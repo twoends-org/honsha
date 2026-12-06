@@ -7,14 +7,15 @@ import { PLUGIN_ROOT } from "./paths.ts";
 import { defaultProfile } from "./profile.ts";
 
 const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
+const NONE = { project: [], machine: [] };
 
 test("the start context of a new project stays under its limit", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
   assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });
 
 test("it holds the principles under the plugin's own title", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
   assert.equal(context.match(/^# /gm)?.length, 1);
   assert.match(context, /^## First principles$/m);
   assert.match(context, /^11\. /m);
@@ -22,7 +23,7 @@ test("it holds the principles under the plugin's own title", () => {
 
 test("it names the project's branch, language and commands", () => {
   const profile = { ...defaultProfile(), defaultBranch: "trunk", language: "it", verify: ["npm run lint", "npm test"] };
-  const context = startContext({ profile, principles, guard: "current" });
+  const context = startContext({ profile, principles, guard: "current", lessons: NONE });
   assert.match(context, /never push to `trunk`/);
   assert.match(context, /in the language `it`/);
   assert.match(context, /`honsha verify` checks the project: `npm run lint`, then `npm test`/);
@@ -30,13 +31,21 @@ test("it names the project's branch, language and commands", () => {
 });
 
 test("it asks for the commands where none is set", () => {
-  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE });
   assert.match(context, /No command that checks the project is set/);
 });
 
 test("it says so where the guard is not in place, and only there", () => {
-  const without = startContext({ profile: defaultProfile(), principles, guard: "foreign" });
-  const withGuard = startContext({ profile: defaultProfile(), principles, guard: "placed" });
+  const without = startContext({ profile: defaultProfile(), principles, guard: "foreign", lessons: NONE });
+  const withGuard = startContext({ profile: defaultProfile(), principles, guard: "placed", lessons: NONE });
   assert.match(without, /pre-push guard is not in place/);
   assert.doesNotMatch(withGuard, /pre-push guard/);
+});
+
+test("it names the topics of the lessons, where there are lessons, and stays under its limit with them", () => {
+  assert.doesNotMatch(startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE }), /lesson/i);
+  const lessons = { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] };
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current", lessons });
+  assert.match(context, /`honsha lesson find <words>` before you plan\. Topics of this project: auth, build, database, deploy, tests; of this machine: git, windows-shell\./);
+  assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });
