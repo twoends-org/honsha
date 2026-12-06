@@ -89,18 +89,16 @@ interface Examined {
 
 /**
  * Says whether the work can be closed: its file complete, nothing uncommitted, its review passed on this very change,
- * the project's checks passing. `accepted` holds the person's words where they take a review that failed.
+ * the project's checks passing. Nothing takes the place of one of them.
  */
-function examine({ root, profile }: Project, work: CurrentWork, accepted: string | null, log: Log): Examined {
+function examine(project: Project, work: CurrentWork, log: Log): Examined {
+  const { root, profile } = project;
   const lane = parseWork(work.text).header.get("Lane") ?? "";
-  const review = reviewStanding(root, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
+  const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") problems.push(`there are changes that are not committed:\n${uncommitted}`);
-  if (!(review.failedOnly && accepted !== null)) problems.push(...review.problems);
-  if (accepted !== null && !review.failedOnly) {
-    problems.push("`--accept` takes a review whose last round failed, and this work has none: close it without");
-  }
+  problems.push(...review.problems);
   if (problems.length > 0) {
     for (const problem of problems) log(`missing  ${problem}`);
     throw new Error(`the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`);
@@ -117,7 +115,7 @@ export function workCheck(folder: string, log: Log): void {
     log(`${work.path} is closed already.`);
     return;
   }
-  examine(project, work, null, log);
+  examine(project, work, log);
   log("");
   log("The work can be closed. Show the person what changed and how to try it, and stop for their word:");
   log("`honsha work close` is run on their yes.");
@@ -135,28 +133,21 @@ function nextSteps({ profile }: Project, work: CurrentWork): string[] {
   ];
 }
 
-export interface CloseOptions {
-  /** The day, as `2026-12-06`. */
-  today: string;
-  /** The person's words, where they accept a review whose last round failed. */
-  accepted?: string;
-}
-
-export function workClose(folder: string, { today, accepted }: CloseOptions, log: Log): void {
+/** `today` is the day, as `2026-12-06`. */
+export function workClose(folder: string, today: string, log: Log): void {
   const project = projectAt(folder);
   const { root, profile } = project;
   const work = currentWork(root);
-  const taken = accepted?.trim() || null;
 
   if (!isClosed(work.text)) {
-    const { run, review } = examine(project, work, taken, log);
+    const { run, review } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const verification = [
       ...run.results.map((result) => `- \`${result.command}\`: passed`),
       "",
       `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];
-    const reviewed = replaceSection(work.text, "### Review", review.section(taken, today));
+    const reviewed = replaceSection(work.text, "### Review", review.section);
     writeFileSync(join(root, work.path), closeWork(reviewed, verification, today));
   }
   // A close that was cut short after it wrote the file finds the file closed and not committed: it goes on from there.

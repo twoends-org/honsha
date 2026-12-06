@@ -16,13 +16,17 @@ It is being built step by step. This file names only what exists.
 - **One file for each work.** `docs/work/<number>-<slug>.md`, from `templates/work.md`: intent, scope, acceptance
   criteria, plan with its approval, outcome. Its branch is `work/<number>-<slug>`.
 - **The reviewers.** In the standard and planned lanes a change is read by an agent that starts with a fresh context
-  (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) when a path shows a sensitive change, the
-  profile lists it, or the author says so. They read a pack that a command builds: the commit, the diff, the criteria
-  and the plan as the person approved them, the first principles. They see neither the conversation nor the author's
-  account, and they cannot write. The author corrects and asks again, three rounds at most by itself; it goes to the
-  person when a correction leaves the scope, a contested finding is confirmed, the third round fails, or a grave hole
-  was there before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each
-  and what the last one left open.
+  (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
+  sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the
+  criteria and the plan as the person approved them, the first principles. They see neither the conversation nor the
+  author's account, and they cannot write. The author corrects and asks again by itself; it goes to the person when a
+  correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
+  before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
+  the last one left open.
+- **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
+  or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
+  the session, which a hook of their own message records. The quick lane, which has no review, cannot close a change
+  of a file that is read for security.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -43,13 +47,9 @@ It is being built step by step. This file names only what exists.
 | `honsha work close`                     | Checks, records review and verification, commits that and pushes the branch.     |
 | `honsha work reopen`                    | Opens a closed work again, for what the person asks before they merge.           |
 
-`honsha review` takes `--security` (the change is sensitive though no path shows it), `--answers` (the author's answers
-to the last reports, on stdin) and `--extra` (the person allowed a round beyond the third).
-
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
-change as it stands, and `verify` passes. `honsha work close --accept "<the person's words>"` closes a work whose last
-round failed, and writes those words in its file. Closing pushes the branch where the profile names a host, and prints
-how the change is proposed there; it opens no pull request by itself yet.
+change as it stands, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the
+change is proposed there; it opens no pull request by itself yet.
 
 ## The profile
 

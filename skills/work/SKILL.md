@@ -16,10 +16,12 @@ record of its own change, and neither a model nor the truth about the project.
 
 ## 2. Choose the lane, and have it confirmed
 
-- **quick**: one obvious change of a few lines, with nothing beyond its intent. It has no plan and no review.
-- **standard**: one concern, a few files, clear criteria. It has a plan of a few lines.
+- **quick**: one obvious change of a few lines, with nothing beyond its intent. It has no plan and no review, and
+  cannot be closed when it touches a file that is read for security.
+- **standard**: one concern, a few files, clear criteria. It has a plan of a few lines and a review.
 - **planned**: everything else, and always a data schema or a migration, a new dependency, authentication, permissions
-  or secrets, CI or deploy configuration, a public interface, or anything with more than one reasonable design.
+  or secrets, input that is not trusted, a person's data, CI or deploy configuration, a public interface, or anything
+  with more than one reasonable design. Its review always reads it for security too.
 
 Say which lane you take and why, and wait for the person's yes. When you hesitate between two, take the larger.
 
@@ -45,7 +47,8 @@ afterwards is approved again.
 - `honsha verify` runs the project's checks; run it as you go.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
-  smaller one: the work then takes the larger lane, and its file says why.
+  smaller one: the work then takes the larger lane, by the `Lane` line of its file, which says why, and goes on from
+  the plan and its approval. A lane is never made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
 
 ## 6. Have it reviewed (standard and planned)
@@ -55,20 +58,26 @@ and names the agents to start: start them together, each with the prompt that it
 account of the change is not theirs to read. Pipe each answer, whole and unchanged, to
 `honsha review record <reviewer>`, and do what it prints.
 
-It adds the security reviewer by itself where a path shows a sensitive change or the profile's `sensitivePaths` lists
-it. Add `--security` only for what no path shows: untrusted input, personal data, or a change that you cannot tell
-to be harmless.
+The command takes no option, and nothing else has a change reviewed. It decides by itself who reads the change: the
+security reviewer too in the planned lane, where a path shows a sensitive change, and where the profile's
+`sensitivePaths` lists it.
 
 The rounds are yours to run, without the person:
 
 - A round that fails: correct in one go everything that fails it, commit, then `honsha review` again.
-- You never set aside a finding of medium severity or more. One that you hold to be wrong you answer, with
-  `honsha review --answers` and the answers on stdin: that reviewer's next round withdraws it or confirms it.
+- You never set aside a finding of medium severity or more. One that you hold to be wrong you show to be wrong in the
+  change itself, with a test that proves the behaviour or a comment where a reader would stumble as the reviewer did:
+  the next round withdraws the finding or confirms it.
 - A low finding you correct with the rest, or list under "Left over".
 
 Stop and go to the person only when a correction needs something outside the scope, when a reviewer confirms a finding
-that you answered, when the third round fails, or when a reviewer names a critical or high hole that was there before
-the change. Give them the finding in the reviewer's words, and what you recommend.
+that you showed to be wrong, when three rounds have failed, or when a reviewer names a critical or high hole that was
+there before the change. Give them the finding in the reviewer's words, and what you recommend. After three failed
+rounds the command refuses the next until the person has written.
+
+Only a review that passed closes a work. What the person decides about a finding, a limit that they take for instance,
+you write in their words where the reviewers read it, in the work's Scope or criteria: the next round judges the change
+against that.
 
 ## 7. Finish, and stop
 

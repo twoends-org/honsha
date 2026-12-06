@@ -86,7 +86,6 @@ const pack = renderPack({
   reviewers: ["reviewer", "security-reviewer"],
   folder: "C:/repo/.git/honsha/review/0007-add-login/round-2",
   earlier: { folder: "C:/repo/.git/honsha/review/0007-add-login/round-1", head: "c".repeat(40), reviewers: ["reviewer"] },
-  hasAnswers: true,
   securityReasons: ["authentication, sessions or permissions: src/auth.ts"],
   checks: ["npm test", "npm run lint"],
   commits: "- b1b1b1b feat: add login",
@@ -98,14 +97,14 @@ const pack = renderPack({
   principles: "# First principles\n\n1. Correctness first.\n",
 });
 
-test("the pack names the commit, the diffs, the last reports and the answers", () => {
+test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
   assert.match(pack, /^# Review pack: 0007-add-login, round 2$/m);
   assert.match(pack, new RegExp(`^- Commit: ${"b".repeat(40)}$`, "m"));
   assert.match(pack, /round-2\/diff\.patch`/);
   assert.match(pack, /round-2\/since\.patch`/);
   assert.match(pack, /The last report of the reviewer: `C:\/repo\/\.git\/honsha\/review\/0007-add-login\/round-1\/reviewer\.md`/);
   assert.doesNotMatch(pack, /The last report of the security-reviewer/);
-  assert.match(pack, /answers to the last reports, which are claims and not evidence: `.*round-2\/answers\.md`/);
+  assert.doesNotMatch(pack, /answers/);
   assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
   assert.match(pack, /^- The project's checks, which passed on this commit when the pack was built: `npm test`, `npm run lint`$/m);
 });
@@ -117,9 +116,9 @@ test("the pack holds what the person asked and approved, and the principles, und
   assert.match(pack, /^## First principles$/m);
 });
 
-test("a first round's pack names no earlier round and no answers", () => {
-  const first = renderPack({ ...parsePackInput(), earlier: null, hasAnswers: false, securityReasons: [] });
-  assert.doesNotMatch(first, /since\.patch|last report|answers|Security is reviewed/);
+test("a first round's pack names no earlier round", () => {
+  const first = renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] });
+  assert.doesNotMatch(first, /since\.patch|last report|Security is reviewed/);
 });
 
 function parsePackInput() {
@@ -155,7 +154,7 @@ test("a round passes when every reviewer of it passed, and lacks the reports tha
 });
 
 test("the work's file receives one line for each round, and what the last round left open as quotes", () => {
-  const lines = reviewSection([failedRound, passedRound], null, "2026-12-06");
+  const lines = reviewSection([failedRound, passedRound]);
   assert.equal(lines[0], "- Round 1, on ccccccc: reviewer fail (2 high, 1 medium, 1 low); security-reviewer not recorded");
   assert.equal(lines[1], "- Round 2, on bbbbbbb: reviewer pass (1 low); security-reviewer pass");
   assert.deepEqual(lines.slice(2), [
@@ -190,7 +189,7 @@ test("of a report the work's file keeps the findings and the weak points, and no
     "I ran nothing.",
   ].join("\r\n");
   const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["security-reviewer"], reports: { "security-reviewer": report } };
-  assert.deepEqual(reviewSection([round], null, "2026-12-06", "C:\\repo").slice(2), [
+  assert.deepEqual(reviewSection([round], "C:\\repo").slice(2), [
     "What the last round left open, in the reviewers' words:",
     "",
     "**security-reviewer**, weak points:",
@@ -202,16 +201,14 @@ test("of a report the work's file keeps the findings and the weak points, and no
 
 test("a last round with nothing open says so", () => {
   const clean: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: "pass bbbbbbb\n\n## Findings\n\nNone.\n" } };
-  assert.deepEqual(reviewSection([clean], null, "2026-12-06"), ["- Round 1, on bbbbbbb: reviewer pass", "", "The last round left nothing open."]);
+  assert.deepEqual(reviewSection([clean]), ["- Round 1, on bbbbbbb: reviewer pass", "", "The last round left nothing open."]);
 });
 
 test("a report's headings open no section of the work's file", () => {
-  const text = ["# 0007 Add login", "", "## Outcome", "", "### Review", "", ...reviewSection([passedRound], null, "2026-12-06"), "", "### Verification", "", "x"].join("\n");
+  const text = ["# 0007 Add login", "", "## Outcome", "", "### Review", "", ...reviewSection([passedRound]), "", "### Verification", "", "x"].join("\n");
   assert.deepEqual([...parseWork(text).sections.keys()], ["Outcome", "Outcome/Review", "Outcome/Verification"]);
 });
 
-test("an acceptance is written with the person's words and the day", () => {
-  const lines = reviewSection([failedRound], '"ship it, I take the risk"', "2026-12-07");
-  assert.ok(lines.includes('- Accepted by the person though the last round failed (2026-12-07): "ship it, I take the risk"'));
-  assert.deepEqual(reviewSection([], null, "2026-12-07"), ["None."]);
+test("a work with no round says so", () => {
+  assert.deepEqual(reviewSection([]), ["None."]);
 });

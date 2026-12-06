@@ -42,9 +42,11 @@ By what the change does once it is merged. Between two, take the higher.
 
 ## Rounds
 
-In the first round read the whole change and report everything at once. In a later one the pack names your last report,
-the diff since then and perhaps the author's answers, which are claims and not evidence: say of each earlier finding
-whether it is closed, withdrawn or confirmed, then review the new diff.
+In the first round read the whole change and report everything at once. In a later one the pack names your last report
+and the diff since then: say of each earlier finding whether it is closed, withdrawn or confirmed, then review the new
+diff. The author answers a finding in the change alone: a test or a comment that shows you were wrong withdraws it, and
+nothing else does. A limit that the work's scope or criteria now state in the person's words is the person's decision:
+judge the change against it, and do not fail the change for what they took.
 
 ## Your answer
 

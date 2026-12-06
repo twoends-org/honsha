@@ -1,6 +1,6 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
@@ -43,4 +43,27 @@ export function stateFolder(root: string): string {
   const folder = git(root, "rev-parse", "--git-path", "honsha");
   if (folder === null) throw new Error(`${root} is not a git repository`);
   return resolve(root, folder);
+}
+
+// The rounds of review that failed since the person last wrote in the session. No command sets the count back: the
+// hook of the person's own message does, so that the plugin gives the session no way to grant itself one more round.
+const FAILED_ALONE = "failed-rounds-alone";
+
+export function failedAlone(root: string): number {
+  const file = join(stateFolder(root), FAILED_ALONE);
+  const count = existsSync(file) ? Number(readFileSync(file, "utf8").trim()) : 0;
+  return Number.isInteger(count) && count > 0 ? count : 0;
+}
+
+/** Counts one more failed round, and gives the new count. */
+export function countFailedAlone(root: string): number {
+  const count = failedAlone(root) + 1;
+  mkdirSync(stateFolder(root), { recursive: true });
+  writeFileSync(join(stateFolder(root), FAILED_ALONE), `${count}\n`);
+  return count;
+}
+
+/** The person wrote in the session: the rounds that failed before are no longer the session's alone. */
+export function personWrote(root: string): void {
+  rmSync(join(stateFolder(root), FAILED_ALONE), { force: true });
 }

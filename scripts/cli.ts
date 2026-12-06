@@ -31,8 +31,9 @@ function piped(what: string): string {
   return text;
 }
 
+/** The commands that check a work take no option: each has one way to run, and none that asks less of the work. */
 function nothingMore(name: string, args: string[]): void {
-  if (args.length > 0) throw new Error(`\`honsha ${name}\` takes nothing after it: "${args.join(" ")}"`);
+  if (args.length > 0) throw new Error(`\`honsha ${name}\` takes nothing after it, and has no option: "${args.join(" ")}"`);
 }
 
 const COMMANDS = new Map<string, Command>([
@@ -78,11 +79,11 @@ const COMMANDS = new Map<string, Command>([
   [
     "work close",
     {
-      usage: 'work close [--accept "<the person\'s words>"]',
+      usage: "work close",
       summary: "On the person's yes: check the work, record its review and verification, commit that and push the branch.",
       run(args) {
-        const { values } = parseArgs({ args, options: { accept: { type: "string" } } });
-        workClose(here(), { today: today(), accepted: values.accept }, log);
+        nothingMore("work close", args);
+        workClose(here(), today(), log);
       },
     },
   ],
@@ -111,17 +112,11 @@ const COMMANDS = new Map<string, Command>([
   [
     "review",
     {
-      usage: "review [--security] [--answers] [--extra]",
-      summary:
-        "Build the pack of the current work's change and name the reviewers to run. --security: the change is sensitive " +
-        "though no path shows it. --answers: your answers to the last reports, on stdin. --extra: the person allowed one more round.",
+      usage: "review",
+      summary: "Run the project's checks, build the pack of the current work's change and name the reviewers to start.",
       run(args) {
-        const { values } = parseArgs({
-          args,
-          options: { security: { type: "boolean" }, answers: { type: "boolean" }, extra: { type: "boolean" } },
-        });
-        const answers = values.answers ? piped("your answers") : null;
-        review(here(), { security: values.security ?? false, extra: values.extra ?? false, answers }, log);
+        nothingMore("review", args);
+        review(here(), log);
       },
     },
   ],

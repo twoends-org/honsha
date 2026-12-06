@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
+import { personWrote } from "../lib/project.ts";
 import { parseWork } from "../lib/work.ts";
 import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
@@ -11,12 +14,11 @@ isolateGit();
 
 const TODAY = "2026-12-06";
 const NAME = "0001-add-login";
-const NO_OPTIONS = { security: false, extra: false, answers: null };
 
-/** An open work of the standard lane, its file complete, with one committed change of the project. */
-function workWithChange(file = "src.txt"): string {
+/** An open work, of the standard lane unless another is named, its file complete, with one committed change of the project. */
+function workWithChange(file = "src.txt", lane = "standard"): string {
   const repository = joinedProject();
-  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, file, "one\n");
   return repository;
@@ -32,8 +34,8 @@ const head = (repository: string): string => mustGit(repository, "rev-parse", "H
 const roundFile = (repository: string, round: number, name: string): string =>
   join(repository, ".git", "honsha", "review", NAME, `round-${round}`, name);
 
-function runReview(repository: string, options = NO_OPTIONS): string {
-  return capture((log) => review(repository, options, log));
+function runReview(repository: string): string {
+  return capture((log) => review(repository, log));
 }
 
 /** Records a report of the current commit with this verdict, and gives what the command says. */
@@ -52,7 +54,7 @@ function failRound(repository: string, change: string): void {
 test("a review builds the pack of the change, without the work's file, and names the reviewer", () => {
   const repository = workWithChange();
   const shown = runReview(repository);
-  assert.match(shown, new RegExp(`Round 1 of 3, on commit ${head(repository).slice(0, 7)}`));
+  assert.match(shown, new RegExp(`Round 1, on commit ${head(repository).slice(0, 7)}`));
   assert.match(shown, /honsha:reviewer {3}Review pack: .*\/\.git\/honsha\/review\/0001-add-login\/round-1\/pack\.md/);
   assert.doesNotMatch(shown, /security/);
   assert.match(shown, /honsha review record reviewer/);
@@ -83,23 +85,16 @@ test("a change that fails the project's checks is not sent to the reviewers", ()
   assert.deepEqual(readRounds(repository, NAME), []);
 });
 
-test("a flag that the paths make needless is said to be so", () => {
-  const repository = workWithChange("auth.txt");
-  assert.match(runReview(repository, { ...NO_OPTIONS, security: true }), /`--security` was not needed/);
-});
-
-test("a sensitive file, or the author's word, adds the security reviewer", () => {
+test("a sensitive file, or the planned lane, adds the security reviewer", () => {
   const byPath = workWithChange("auth.js");
   const shown = runReview(byPath);
   assert.match(shown, /Security is reviewed too: authentication, sessions or permissions: auth\.js/);
   assert.match(shown, /honsha:security-reviewer/);
   assert.match(readFileSync(roundFile(byPath, 1, "pack.md"), "utf8"), /Security is reviewed because of:/);
 
-  const byWord = workWithChange();
-  const worded = runReview(byWord, { ...NO_OPTIONS, security: true });
-  assert.match(worded, /Security is reviewed too: the author's word \(`--security`\)/);
-  assert.match(worded, /honsha:security-reviewer/);
-  assert.deepEqual(readRounds(byWord, NAME)[0].reviewers, ["reviewer", "security-reviewer"]);
+  const byLane = workWithChange("src.txt", "planned");
+  assert.match(runReview(byLane), /Security is reviewed too: the planned lane, whose changes are always read for security/);
+  assert.deepEqual(readRounds(byLane, NAME)[0].reviewers, ["reviewer", "security-reviewer"]);
 });
 
 test("the quick lane has no review, and a branch that changes only its work's file has nothing to review", () => {
@@ -155,48 +150,62 @@ test("a round that failed is not run again on the same change", () => {
   assert.throws(() => runReview(repository), /round 1 failed, and the change is the same/);
 });
 
-test("the next round gives the reviewers what changed, their last report and the author's answers", () => {
+test("the next round gives the reviewers what changed and their last report", () => {
   const repository = workWithChange();
-  assert.throws(() => runReview(repository, { ...NO_OPTIONS, answers: "1. It is right." }), /the first round takes no answers/);
   failRound(repository, "fix.txt");
-  const shown = runReview(repository, { ...NO_OPTIONS, answers: "1. It is right, because of this." });
-  assert.match(shown, /Round 2 of 3/);
+  const shown = runReview(repository);
+  assert.match(shown, /Round 2, on commit/);
   const since = readFileSync(roundFile(repository, 2, "since.patch"), "utf8");
   assert.match(since, /\+\+\+ b\/fix\.txt/);
   assert.doesNotMatch(since, /src\.txt/);
   assert.match(readFileSync(roundFile(repository, 2, "diff.patch"), "utf8"), /src\.txt[\s\S]*fix\.txt|fix\.txt[\s\S]*src\.txt/);
   const pack = readFileSync(roundFile(repository, 2, "pack.md"), "utf8");
   assert.match(pack, /The last report of the reviewer: `.*round-1\/reviewer\.md`/);
-  assert.equal(readFileSync(roundFile(repository, 2, "answers.md"), "utf8"), "1. It is right, because of this.");
 });
 
 test("a round whose reports were never recorded gives its number to the next", () => {
   const repository = workWithChange();
   runReview(repository);
   commitFile(repository, "more.txt", "x\n");
-  assert.match(runReview(repository), /Round 1 of 3/);
+  assert.match(runReview(repository), /Round 1, on commit/);
   assert.equal(readRounds(repository, NAME).length, 1);
   assert.equal(readRounds(repository, NAME)[0].head, head(repository));
 });
 
 test("once security was reviewed it is reviewed in every later round", () => {
-  const repository = workWithChange();
-  runReview(repository, { ...NO_OPTIONS, security: true });
-  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  const repository = workWithChange("auth.js");
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] auth.js:1 — wrong");
   record(repository, "security-reviewer", "pass");
-  commitFile(repository, "fix.txt", "fix\n");
-  assert.match(runReview(repository), /honsha:security-reviewer/);
+  mustGit(repository, "rm", "--quiet", "auth.js");
+  commitFile(repository, "plain.txt", "one\n");
+  const shown = runReview(repository);
+  assert.match(shown, /honsha:security-reviewer/);
+  assert.match(shown, /Security is reviewed too: an earlier round of this work/);
 });
 
-test("after three failed rounds the next needs the person's word", () => {
+test("after three failed rounds the next waits for the person to write, and no command lets it through", () => {
   const repository = workWithChange();
   failRound(repository, "fix-1.txt");
   failRound(repository, "fix-2.txt");
   runReview(repository);
-  assert.match(record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong"), /Round 3 failed, and it was the last that you run by yourself/);
+  assert.match(record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong"), /Round 3 failed\. 3 rounds have failed since the person last wrote\. Stop here/);
   commitFile(repository, "fix-3.txt", "fix\n");
-  assert.throws(() => runReview(repository), /3 rounds have failed\. Stop and put it to the person/);
-  assert.match(runReview(repository, { ...NO_OPTIONS, extra: true }), /Round 4 of 3/);
+  assert.throws(() => runReview(repository), /3 rounds have failed since the person last wrote/);
+  assert.equal(readRounds(repository, NAME).length, 3);
+
+  personWrote(repository);
+  assert.match(runReview(repository), /Round 4, on commit/);
+  assert.match(record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong"), /Round 4 failed\. Correct in one go/);
+});
+
+test("the commands take no option", () => {
+  const cli = (...args: string[]) => spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "cli.ts"), ...args], { encoding: "utf8" });
+  for (const args of [["review", "--extra"], ["review", "--security"], ["work", "close", "--accept", "ok"], ["work", "check", "--force"]]) {
+    const result = cli(...args);
+    assert.equal(result.status, 1, args.join(" "));
+    assert.match(result.stderr, /takes nothing after it, and has no option/, args.join(" "));
+  }
 });
 
 test("a work of a lane with a review is not closed before its change is reviewed", () => {
@@ -220,7 +229,7 @@ test("a passed review closes the work, also after a commit of the work's file al
   const file = join(repository, "docs", "work", `${NAME}.md`);
   commitFile(repository, join("docs", "work", `${NAME}.md`), readFileSync(file, "utf8").replace("It is done.\n\n### Deviations", "It is done, and fixed.\n\n### Deviations"));
 
-  workClose(repository, { today: TODAY }, () => {});
+  workClose(repository, TODAY, () => {});
   const work = parseWork(readFileSync(file, "utf8"));
   assert.equal(work.header.get("Status"), "closed");
   const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
@@ -231,33 +240,29 @@ test("a passed review closes the work, also after a commit of the work's file al
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /Verified on commit/);
 });
 
-test("a review that failed closes only with the person's words, which are written", () => {
+test("a review that failed closes no work", () => {
   const repository = workWithChange();
   runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
-  assert.throws(() => workClose(repository, { today: TODAY }, () => {}), /cannot be closed yet/);
-  workClose(repository, { today: TODAY, accepted: '"merge it, I fix that next week"' }, () => {});
-  const section = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).sections.get("Outcome/Review")?.join("\n") ?? "";
-  assert.match(section, /- Accepted by the person though the last round failed \(2026-12-06\): "merge it, I fix that next week"/);
+  const shown = capture((log) => assert.throws(() => workClose(repository, TODAY, log), /cannot be closed yet/));
+  assert.match(shown, /round 1 of the review failed: correct what fails it/);
+  assert.equal(parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"), "open");
 });
 
-test("an acceptance takes a failed review and nothing else", () => {
-  const passed = workWithChange();
-  runReview(passed);
-  record(passed, "reviewer", "pass");
-  const shown = capture((log) => assert.throws(() => workClose(passed, { today: TODAY, accepted: "ok" }, log)));
-  assert.match(shown, /`--accept` takes a review whose last round failed/);
-
-  const unreviewed = workWithChange();
-  const refused = capture((log) => assert.throws(() => workClose(unreviewed, { today: TODAY, accepted: "ok" }, log)));
-  assert.match(refused, /the change has not been reviewed/);
+test("the quick lane is no way around the review of a sensitive file", () => {
+  const repository = joinedProject();
+  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  commitFile(repository, "auth.js", "one\n");
+  const shown = capture((log) => assert.throws(() => workClose(repository, TODAY, log), /cannot be closed yet/));
+  assert.match(shown, /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: set `Lane` to planned/);
 });
 
 test("the quick lane closes with no review, and says so", () => {
   const repository = joinedProject();
   workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
   fillWork(repository, NAME);
-  workClose(repository, { today: TODAY }, () => {});
+  workClose(repository, TODAY, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.deepEqual(work.sections.get("Outcome/Review")?.filter((line) => line !== ""), ["None: the quick lane has no review."]);
 });

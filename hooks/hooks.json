@@ -1,5 +1,5 @@
 {
-  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules and the project's profile, and keeps the pre-push guard in place; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved.",
+  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules and the project's profile, and keeps the pre-push guard in place; when the person writes, records that they did, which lets a review that failed three times go on; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved.",
   "hooks": {
     "SessionStart": [
       {
@@ -9,6 +9,18 @@
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-start.ts"],
             "timeout": 15
+          }
+        ]
+      }
+    ],
+    "UserPromptSubmit": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-prompt.ts"],
+            "timeout": 10
           }
         ]
       }

@@ -6,7 +6,8 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
-import { currentWork, projectAt, stateFolder, type Log } from "../lib/project.ts";
+import type { Profile } from "../lib/profile.ts";
+import { countFailedAlone, currentWork, failedAlone, projectAt, stateFolder, type Log, type Project } from "../lib/project.ts";
 import {
   findingsLine,
   isReviewer,
@@ -63,12 +64,27 @@ function sameChange(root: string, one: string, other: string): boolean {
   return tryGit(root, "diff", "--quiet", one, other, "--", ...REVIEWED).ok;
 }
 
+/** The files that a work's branch changes, the work's files apart, or null where the default branch gives no base. */
+function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
+  const base = git(root, "merge-base", defaultBranch, head);
+  if (base === null) return null;
+  const paths = mustGit(root, "diff", "--name-only", base, head, "--", ...REVIEWED);
+  return paths === "" ? [] : paths.split("\n");
+}
+
+/** Why security is reviewed too. The script decides it, from what the author cannot word away: the paths and the lane. */
+function securityReasons(paths: string[], profile: Profile, lane: string): string[] {
+  const reasons = sensitiveReasons(paths, profile.sensitivePaths);
+  if (lane === "planned") reasons.push("the planned lane, whose changes are always read for security");
+  return reasons;
+}
+
 function instructions(root: string, work: string, round: Round, reasons: string[], log: Log): void {
   const pack = slashes(join(roundFolder(root, work, round.round), "pack.md"));
   const missing = missingReports(round);
   log("");
-  log(`Round ${round.round} of ${ROUND_LIMIT}, on commit ${round.head.slice(0, 7)}.`);
-  if (reasons.length > 0) log(`Security is reviewed too: ${reasons.join("; ")}.`);
+  log(`Round ${round.round}, on commit ${round.head.slice(0, 7)}.`);
+  if (reasons.length > 0 && round.reviewers.includes("security-reviewer")) log(`Security is reviewed too: ${reasons.join("; ")}.`);
   log("");
   log(`Start ${missing.length === 1 ? "this agent" : "these agents together"}, each with this prompt and nothing more:`);
   for (const reviewer of missing) log(`  honsha:${reviewer}   Review pack: ${pack}`);
@@ -77,20 +93,13 @@ function instructions(root: string, work: string, round: Round, reasons: string[
   for (const reviewer of missing) log(`  honsha review record ${reviewer}`);
 }
 
-export interface ReviewOptions {
-  /** The author's word that the change is sensitive, where no path shows it. */
-  security: boolean;
-  /** The person's word that a round beyond the limit may run. */
-  extra: boolean;
-  /** The author's answers to the last reports, for the reviewers of this round. */
-  answers: string | null;
-}
-
-export function review(folder: string, options: ReviewOptions, log: Log): void {
+/** It takes no option: there is one way to have a change reviewed, and none to make a review lighter. */
+export function review(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
   const work = currentWork(root);
   const parsed = parseWork(work.text);
-  if (parsed.header.get("Lane") === "quick") {
+  const lane = parsed.header.get("Lane") ?? "";
+  if (lane === "quick") {
     log("The quick lane has no review.");
     return;
   }
@@ -103,11 +112,11 @@ export function review(folder: string, options: ReviewOptions, log: Log): void {
   if (base === null) throw new Error(`${profile.defaultBranch} is not a branch here, so the change has no base to be read from`);
   const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
   if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
-  const paths = mustGit(root, "diff", "--name-only", base, head, "--", ...REVIEWED).split("\n");
+  const paths = changedPaths(root, profile.defaultBranch, head) ?? [];
 
   const rounds = readRounds(root, work.name);
   const last = rounds.at(-1);
-  const reasons = sensitiveReasons(paths, profile.sensitivePaths);
+  const reasons = securityReasons(paths, profile, lane);
   if (last !== undefined && sameChange(root, last.head, head)) {
     if (missingReports(last).length > 0) return instructions(root, work.name, last, reasons, log);
     if (roundPassed(last)) return log(`The review passed already on this change, in round ${last.round}. Go on to finish the work.`);
@@ -118,13 +127,7 @@ export function review(folder: string, options: ReviewOptions, log: Log): void {
   const complete = rounds.filter((round) => missingReports(round).length === 0);
   const earlier = complete.at(-1) ?? null;
   const number = (earlier?.round ?? 0) + 1;
-  if (number > ROUND_LIMIT && !options.extra) {
-    throw new Error(
-      `${ROUND_LIMIT} rounds have failed. Stop and put it to the person, who chooses: one more round (\`honsha review --extra\`), ` +
-        'a smaller change, an acceptance in their words (`honsha work close --accept "<their words>"`), or dropping the work',
-    );
-  }
-  if (options.answers !== null && earlier === null) throw new Error("there is no report to answer yet: the first round takes no answers");
+  if (failedAlone(root) >= ROUND_LIMIT) throw new Error(STOP);
 
   // The reviewers cannot run anything, so the pack tells them what was run for them, on the commit that they read.
   if (!runVerify(root, profile.verify, log).passed) {
@@ -132,19 +135,15 @@ export function review(folder: string, options: ReviewOptions, log: Log): void {
   }
 
   const wanted = new Set<Reviewer>(["reviewer"]);
-  if (options.security || reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer"))) {
-    wanted.add("security-reviewer");
-  }
+  if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer"))) wanted.add("security-reviewer");
   const round: Round = { round: number, head, reviewers: REVIEWERS.filter((reviewer) => wanted.has(reviewer)), reports: {} };
-  if (options.security && reasons.length === 0) reasons.push("the author's word (`--security`)");
-  else if (options.security) log("`--security` was not needed: the paths show a sensitive change by themselves.");
+  if (wanted.has("security-reviewer") && reasons.length === 0) reasons.push("an earlier round of this work, which was read for security");
 
   const target = roundFolder(root, work.name, number);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
   mustGit(root, "diff", `--output=${join(target, "diff.patch")}`, base, head, "--", ...REVIEWED);
   if (earlier !== null) mustGit(root, "diff", `--output=${join(target, "since.patch")}`, earlier.head, head, "--", ...REVIEWED);
-  if (options.answers !== null) writeFileSync(join(target, "answers.md"), options.answers);
   writeFileSync(
     join(target, "pack.md"),
     renderPack({
@@ -156,8 +155,7 @@ export function review(folder: string, options: ReviewOptions, log: Log): void {
       reviewers: round.reviewers,
       folder: slashes(target),
       earlier: earlier === null ? null : { folder: slashes(roundFolder(root, work.name, earlier.round)), head: earlier.head, reviewers: earlier.reviewers },
-      hasAnswers: options.answers !== null,
-      securityReasons: round.reviewers.includes("security-reviewer") ? reasons : [],
+      securityReasons: reasons,
       checks: profile.verify,
       commits: mustGit(root, "log", "--format=- %h %s", `${base}..${head}`),
       files,
@@ -166,8 +164,12 @@ export function review(folder: string, options: ReviewOptions, log: Log): void {
     }),
   );
   writeFileSync(join(target, "meta.json"), `${JSON.stringify({ round: number, head, reviewers: round.reviewers }, null, 2)}\n`);
-  instructions(root, work.name, round, round.reviewers.includes("security-reviewer") ? reasons : [], log);
+  instructions(root, work.name, round, reasons, log);
 }
+
+const STOP =
+  `${ROUND_LIMIT} rounds have failed since the person last wrote. Stop here: give them the findings that still fail, in the ` +
+  "reviewers' words, and what you recommend. The next round runs after their answer";
 
 export function reviewRecord(folder: string, reviewer: string, answer: string, log: Log): void {
   const { root } = projectAt(folder);
@@ -194,13 +196,12 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`);
-  } else if (round.round >= ROUND_LIMIT) {
-    log(`Round ${round.round} failed, and it was the last that you run by yourself. Stop and put it to the person, who chooses:`);
-    log('one more round (`honsha review --extra`), a smaller change, an acceptance (`honsha work close --accept "<their words>"`),');
-    log("or dropping the work.");
+  } else if (countFailedAlone(root) >= ROUND_LIMIT) {
+    log(`Round ${round.round} failed. ${STOP}.`);
   } else {
     log(`Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`);
-    log("A finding that you hold to be wrong you answer, and do not set aside: `honsha review --answers`, with the answers on stdin.");
+    log("A finding that you hold to be wrong you do not set aside: show it in the change, with a test that proves the");
+    log("behaviour or a comment where a reader would stumble as the reviewer did, and the next round judges that.");
   }
 }
 
@@ -208,20 +209,22 @@ export interface ReviewStanding {
   /** What stands between the work and its close, as lines for the author. */
   problems: string[];
   /** The body of the `Review` section of the work's file. */
-  section(accepted: string | null, date: string): string[];
-  /** Whether the only problem is a last round that failed, which the person's acceptance settles. */
-  failedOnly: boolean;
+  section: string[];
 }
 
-/** Where a work's review stands for the commit that would be closed. */
-export function reviewStanding(root: string, work: string, lane: string, head: string): ReviewStanding {
-  if (lane === "quick") return { problems: [], failedOnly: false, section: () => ["None: the quick lane has no review."] };
+/** Where a work's review stands for the commit that would be closed. Only a passed review closes a work. */
+export function reviewStanding({ root, profile }: Project, work: string, lane: string, head: string): ReviewStanding {
+  if (lane === "quick") {
+    // The lane with no review is not a way around the review of what always has one.
+    const reasons = sensitiveReasons(changedPaths(root, profile.defaultBranch, head) ?? [], profile.sensitivePaths);
+    const problems = reasons.map((reason) => `the quick lane has no review, and the change touches ${reason}: set \`Lane\` to planned in the work's file, and go on from its plan`);
+    return { problems, section: ["None: the quick lane has no review."] };
+  }
   const rounds = readRounds(root, work);
   const last = rounds.at(-1);
-  const standing = (problem: string | null, failedOnly = false): ReviewStanding => ({
+  const standing = (problem: string | null): ReviewStanding => ({
     problems: problem === null ? [] : [problem],
-    failedOnly,
-    section: (accepted, date) => reviewSection(rounds, accepted, date, root),
+    section: reviewSection(rounds, root),
   });
   if (last === undefined) return standing("the change has not been reviewed: run `honsha review`");
   if (!sameChange(root, last.head, head)) {
@@ -229,6 +232,6 @@ export function reviewStanding(root: string, work: string, lane: string, head: s
   }
   const missing = missingReports(last);
   if (missing.length > 0) return standing(`round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`);
-  if (!roundPassed(last)) return standing(`round ${last.round} of the review failed`, true);
+  if (!roundPassed(last)) return standing(`round ${last.round} of the review failed: correct what fails it, and run \`honsha review\` again`);
   return standing(null);
 }
