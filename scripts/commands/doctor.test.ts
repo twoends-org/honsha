@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
 import { recordMachineFolder } from "../lib/project.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../lib/testing.ts";
@@ -39,6 +41,25 @@ test("in a project it says the profile, the guard that it puts in place, and the
   const second = shown(project);
   assert.match(second, /^ok {7}the pre-push guard\nok {7}the commit check$/m);
   assert.match(second, /^ok {7}the machine's folder/m);
+});
+
+test("it says which model the reviewers and assessors run on, from the file of the machine's folder", () => {
+  const project = joinedProject();
+  const machine = temporaryFolder();
+  recordMachineFolder(project, machine);
+  assert.match(
+    shown(project),
+    /^ok {7}the reviewers and assessors run on the session's model: write `\{"strong": "<a model>"\}` in .+\/models\.json to give them another$/m,
+  );
+  writeFileSync(join(machine, "models.json"), '{"strong": "model-x"}\n');
+  assert.match(
+    shown(project),
+    /^ok {7}the reviewers and assessors run on `model-x`, which .+\/models\.json names for `strong`$/m,
+  );
+  writeFileSync(join(machine, "models.json"), '{"light": "model-y"}\n');
+  assert.match(shown(project), /run on the session's model: .+\/models\.json names no model for `strong`$/m);
+  writeFileSync(join(machine, "models.json"), "strong = model-x\n");
+  assert.match(shown(project), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
 });
 
 test("it says so where the profile names no command that checks the project", () => {

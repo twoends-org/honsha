@@ -2,10 +2,11 @@
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
 import { spawnSync } from "node:child_process";
-import { readFileSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "../lib/git.ts";
 import { protectionLine, protectionOf, workflowLine } from "../lib/host.ts";
+import { JUDGING, MODELS_FILE, parseModels } from "../lib/models.ts";
 import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile } from "../lib/profile.ts";
@@ -34,6 +35,21 @@ function hookLine(name: HookName, title: string, state: HookState): string {
     "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
   };
   return lines[state];
+}
+
+/** Which model the plugin's reviewers and assessors run on here, and the file where the person says so. */
+function modelsLine(machine: string): string {
+  const file = join(machine, MODELS_FILE).replaceAll("\\", "/");
+  const session = "ok       the reviewers and assessors run on the session's model";
+  if (!existsSync(file)) return `${session}: write \`{"${JUDGING}": "<a model>"}\` in ${file} to give them another`;
+  try {
+    const model = parseModels(readFileSync(file, "utf8"))[JUDGING];
+    return model === undefined
+      ? `${session}: ${file} names no model for \`${JUDGING}\``
+      : `ok       the reviewers and assessors run on \`${model}\`, which ${file} names for \`${JUDGING}\``;
+  } catch (error) {
+    return `wrong    ${error instanceof Error ? error.message : String(error)} (${file})`;
+  }
 }
 
 /** The lockfiles of the package managers that the practice does not use, among the tracked files. */
@@ -72,10 +88,12 @@ export function doctor(folder: string, log: Log): void {
     log(hookLine(name, title, state));
     if (state === "not-a-repository") return;
   }
-  if (machineFolder(root) === null) {
+  const machine = machineFolder(root);
+  if (machine === null) {
     log("missing  the machine's folder: it is known once a session with the plugin has started in this repository");
   } else {
     log("ok       the machine's folder, where the lessons of this machine are kept");
+    log(modelsLine(machine));
   }
   for (const lockfile of otherManagers(tracked)) {
     log(

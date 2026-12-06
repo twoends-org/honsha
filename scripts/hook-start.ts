@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
-import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
+import { findProjectRoot, givenMachineFolder, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensureHook } from "./lib/git-hooks.ts";
 import { recordMachineFolder } from "./lib/project.ts";
 import { readProfile, type Profile } from "./lib/profile.ts";
@@ -39,7 +39,7 @@ function start(): string {
     const file = join(root, KIND[kind].report);
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
-  const machine = machineData();
+  const machine = givenMachineFolder(process.argv[2]);
   if (guard !== "not-a-repository" && machine !== null) recordMachineFolder(root, machine);
   return startContext({
     profile,
@@ -48,17 +48,6 @@ function start(): string {
     lessons: guard === "not-a-repository" ? { project: [], machine: [] } : lessonTopics(root),
     assessment: { reports: { security: report("security"), quality: report("quality") }, today: dayOf(new Date()) },
   });
-}
-
-/**
- * The plugin's own folder on this machine, which the platform gives as the hook's argument and in its environment. An
- * argument that the platform did not fill in still opens with `${`.
- */
-function machineData(): string | null {
-  const given = [process.argv[2], process.env.CLAUDE_PLUGIN_DATA].find(
-    (value) => value !== undefined && value !== "" && !value.startsWith("${"),
-  );
-  return given ?? null;
 }
 
 try {
