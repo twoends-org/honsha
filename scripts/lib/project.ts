@@ -5,7 +5,7 @@ import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
-import { nameOfBranch, WORK_FOLDER } from "./work.ts";
+import { askedChanges, isApproved, nameOfBranch, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
 
@@ -37,6 +37,31 @@ export function currentWork(root: string): CurrentWork {
   const path = `${WORK_FOLDER}/${name}.md`;
   if (!existsSync(join(root, path))) throw new Error(`${path} is missing, and it is the file of this branch's work`);
   return { name, branch, path, text: readFileSync(join(root, path), "utf8") };
+}
+
+export interface SinceApproval {
+  /** The first commit of the work's branch whose file holds an approved plan, in short. */
+  commit: string;
+  /** What the work asks now and did not then, as `askedChanges` gives it. */
+  changes: string[];
+}
+
+/**
+ * What a work asks now that it did not ask when its plan was approved, or null where it asks the same, and in a work
+ * with no approved plan. The approval is read where git holds it: in the first commit whose file has it, so that the
+ * author of a change cannot word the criteria to fit what was built without the person and the reviewers seeing it.
+ */
+export function sinceApproval(root: string, defaultBranch: string, work: CurrentWork): SinceApproval | null {
+  const base = git(root, "merge-base", defaultBranch, "HEAD");
+  if (base === null) return null;
+  const commits = git(root, "log", "--reverse", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
+  for (const commit of commits.split("\n").filter((each) => each !== "")) {
+    const then = git(root, "show", `${commit}:${work.path}`);
+    if (then === null || !isApproved(then)) continue;
+    const changes = askedChanges(then, work.text);
+    return changes.length === 0 ? null : { commit: commit.slice(0, 7), changes };
+  }
+  return null;
 }
 
 /** The folder where the plugin keeps a project's state that is never committed: inside git's own folder. */

@@ -185,6 +185,8 @@ export interface PackInput {
   files: string;
   /** The sections of the work's file that the person wrote or approved, by heading. */
   sections: [string, string][];
+  /** What the work asks now and did not when its plan was approved, or null where it asks the same. */
+  changed: { commit: string; changes: string[] } | null;
   principles: string;
   /** The texts of the cards that the change is held against: the core's and those of the project's packs. */
   cards: string[];
@@ -228,6 +230,20 @@ export function renderPack(input: PackInput): string {
     "## The work, as the person asked for it and approved it",
     "",
     ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", body.trim(), ""]),
+    ...(input.changed === null
+      ? []
+      : [
+          "### Changed since the plan was approved",
+          "",
+          `The plan was first approved in commit ${input.changed.commit}. Since then the sections above have changed: the`,
+          "lines after `-` went, and those after `+` came. Where the work now asks less than was approved, and the",
+          "sections above do not give that as the person's own word, it is a finding.",
+          "",
+          "```",
+          ...input.changed.changes,
+          "```",
+          "",
+        ]),
     input.principles.trim().replace(/^# /, "## "),
     "",
     ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),

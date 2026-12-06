@@ -14,6 +14,7 @@ import {
   currentWork,
   failedAlone,
   projectAt,
+  sinceApproval,
   stateFolder,
   type Log,
   type Project,
@@ -35,13 +36,11 @@ import {
 } from "../lib/review.ts";
 import { scanLine } from "../lib/scan.ts";
 import { runVerify } from "../lib/verify.ts";
-import { isClosed, isLane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "../lib/work.ts";
+import { ASKED_SECTIONS, isClosed, isLane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "../lib/work.ts";
 import { packedScans, workAudits, workSecrets } from "./scans.ts";
 
 /** The work's files are left out of what is reviewed: they hold the author's account, which the reviewers do not read. */
 const REVIEWED = [".", `:(exclude)${WORK_FOLDER}`];
-
-const PACKED_SECTIONS = ["Intent", "Scope", "Acceptance criteria", "Plan"];
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
@@ -198,7 +197,7 @@ export function review(folder: string, log: Log): void {
   const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
   if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
   const paths = changedPaths(root, profile.defaultBranch, head) ?? [];
-  const sections = PACKED_SECTIONS.map((heading): [string, string] => [
+  const sections = ASKED_SECTIONS.map((heading): [string, string] => [
     heading,
     (parsed.sections.get(heading) ?? []).join("\n").trim(),
   ]);
@@ -287,6 +286,7 @@ export function review(folder: string, log: Log): void {
       scans: packedScans(secrets, audits),
       files,
       sections,
+      changed: sinceApproval(root, profile.defaultBranch, work),
       principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
       cards: cardNames(profile.packs)
         .filter((card) => card !== "security" || wanted.has("security-reviewer"))

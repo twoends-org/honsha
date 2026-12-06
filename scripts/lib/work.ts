@@ -110,6 +110,35 @@ export function planProblems(work: Work): string[] {
   return problems;
 }
 
+/** The sections that hold what the person asked and approved: a review reads the change against them. */
+export const ASKED_SECTIONS = ["Intent", "Scope", "Acceptance criteria", "Plan"];
+
+/** Whether a text of a work's file holds a plan that the person approved. The quick lane has none. */
+export function isApproved(text: string): boolean {
+  const work = parseWork(text);
+  return work.header.get("Lane") !== "quick" && planProblems(work).length === 0;
+}
+
+/** The lines of a section that hold something, without the space around them. */
+function writtenLines(work: Work, section: string): string[] {
+  return (work.sections.get(section) ?? []).map((line) => line.trim()).filter((line) => line !== "");
+}
+
+/**
+ * How what a work asks differs between two texts of its file: for each section that changed its name, then the lines
+ * that went, after `-`, and those that came, after `+`. Nothing where both ask the same.
+ */
+export function askedChanges(before: string, now: string): string[] {
+  const [old, current] = [parseWork(before), parseWork(now)];
+  return ASKED_SECTIONS.flatMap((section) => {
+    const [was, is] = [writtenLines(old, section), writtenLines(current, section)];
+    const went = was.filter((line) => !is.includes(line));
+    const came = is.filter((line) => !was.includes(line));
+    if (went.length + came.length === 0) return [];
+    return [`${section}:`, ...went.map((line) => `  - ${line}`), ...came.map((line) => `  + ${line}`)];
+  });
+}
+
 const ALWAYS_FILLED = [
   "Intent",
   "Scope",

@@ -166,6 +166,10 @@ const pack = renderPack({
     ["Intent", "> Let people log in."],
     ["Acceptance criteria", "1. A person logs in."],
   ],
+  changed: {
+    commit: "c0ffee1",
+    changes: ["Acceptance criteria:", "  - 1. A person logs in, and out.", "  + 1. A person logs in."],
+  },
   principles: "# First principles\n\n1. Correctness first.\n",
   cards: ["# Code\n\nWhen: always.\n\n## Names\n\n1. A name says what the thing is for.\n"],
 });
@@ -213,6 +217,14 @@ test("a first round's pack names no earlier round", () => {
   assert.doesNotMatch(first, /since\.patch|last report|Security is reviewed/);
 });
 
+test("the pack shows what the work asks now and did not when its plan was approved, and nothing where it asks the same", () => {
+  assert.match(
+    pack,
+    /### Changed since the plan was approved\n\nThe plan was first approved in commit c0ffee1\.[\s\S]*asks less than was approved[\s\S]*```\nAcceptance criteria:\n {2}- 1\. A person logs in, and out\.\n {2}\+ 1\. A person logs in\.\n```/,
+  );
+  assert.doesNotMatch(renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] }), /Changed since/);
+});
+
 function parsePackInput() {
   return {
     work: "0007-add-login",
@@ -227,6 +239,7 @@ function parsePackInput() {
     scans: [],
     files: "A\tsrc/auth.ts",
     sections: [] as [string, string][],
+    changed: null,
     principles: "# First principles\n",
     cards: [] as string[],
   };

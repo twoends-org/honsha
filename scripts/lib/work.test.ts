@@ -4,9 +4,11 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./paths.ts";
 import {
+  askedChanges,
   checkSlug,
   closeWork,
   highestNumber,
+  isApproved,
   isClosed,
   nameOfBranch,
   parseWork,
@@ -230,4 +232,26 @@ test("a section is replaced up to the next heading, and added where it is missin
   const text = "# T\n\n## A\n\nold\n\n## B\n\nkept\n";
   assert.equal(replaceSection(text, "## A", ["new"]), "# T\n\n## A\n\nnew\n\n## B\n\nkept\n");
   assert.equal(replaceSection(text, "## C", ["added"]), "# T\n\n## A\n\nold\n\n## B\n\nkept\n\n## C\n\nadded\n");
+});
+
+test("a plan is approved once the person's words are after its mark, and never in the quick lane", () => {
+  assert.ok(isApproved(complete("standard")));
+  assert.ok(!isApproved(fresh("standard")));
+  assert.ok(!isApproved(complete("quick")));
+});
+
+test("what a work asks is compared by section: the lines that went and those that came, and nothing of its outcome", () => {
+  const approved = complete("standard");
+  assert.deepEqual(askedChanges(approved, approved), []);
+  assert.deepEqual(askedChanges(approved, approved.replace("It is done.", "It is done, and more.")), []);
+  const asksLess = approved
+    .replace("1. A person with an account logs in.", "1. The form is there.")
+    .replace("- the login form", "- the login form\n- a limit that the person takes");
+  assert.deepEqual(askedChanges(approved, asksLess), [
+    "Scope:",
+    "  + - a limit that the person takes",
+    "Acceptance criteria:",
+    "  - 1. A person with an account logs in.",
+    "  + 1. The form is there.",
+  ]);
 });

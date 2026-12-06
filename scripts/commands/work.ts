@@ -6,7 +6,15 @@ import { join } from "node:path";
 import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
-import { currentWork, projectAt, type CurrentWork, type Log, type Project } from "../lib/project.ts";
+import {
+  currentWork,
+  projectAt,
+  sinceApproval,
+  type CurrentWork,
+  type Log,
+  type Project,
+  type SinceApproval,
+} from "../lib/project.ts";
 import { runVerify, type VerifyRun } from "../lib/verify.ts";
 import {
   BRANCH_PREFIX,
@@ -117,6 +125,8 @@ interface Examined {
   run: VerifyRun;
   review: ReviewStanding;
   secrets: WorkSecrets;
+  /** What the work asks now and did not when its plan was approved: the person is shown it before they say yes. */
+  changed: SinceApproval | null;
 }
 
 /**
@@ -143,7 +153,7 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   log(secrets.line);
   const run = runVerify(root, profile.verify, log);
   if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
-  return { run, review, secrets };
+  return { run, review, secrets, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
 export function workCheck(folder: string, log: Log): void {
@@ -153,10 +163,16 @@ export function workCheck(folder: string, log: Log): void {
     log(`${work.path} is closed already.`);
     return;
   }
-  examine(project, work, log);
+  const { changed } = examine(project, work, log);
   log("");
+  if (changed !== null) {
+    log(`What the work asks has changed since its plan was approved, in commit ${changed.commit}:`);
+    for (const line of changed.changes) log(line);
+    log("");
+  }
   log("The work can be closed. Show the person what changed and how to try it, and stop for their word:");
   log("`honsha work close` is run on their yes.");
+  if (changed !== null) log("Show them the lines above as they are: their approval was of the plan as it stood then.");
 }
 
 /**
@@ -199,11 +215,15 @@ export function workClose(folder: string, today: string, log: Log): void {
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    const { run, review, secrets } = examine(project, work, log);
+    const { run, review, secrets, changed } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
+    const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const verification = [
       ...run.results.map((result) => `- \`${result.command}\`: passed`),
       secretsVerified(secrets),
+      ...(changed === null
+        ? []
+        : [`- changed since the plan was approved, in commit ${changed.commit}: ${sections.join(", ")}`]),
       "",
       `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];

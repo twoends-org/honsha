@@ -189,6 +189,48 @@ test("what the person decides about a finding is written in the work's file, and
   assert.match(readFileSync(roundFile(repository, 2, "pack.md"), "utf8"), /a limit, which the person takes/);
 });
 
+test("what the work asks and did not when its plan was approved is shown to the reviewers, to the person, and in the file", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  assert.doesNotMatch(readFileSync(roundFile(repository, 1, "pack.md"), "utf8"), /Changed since the plan/);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — the criterion is not met");
+  const approved = mustGit(repository, "log", "--format=%h", "-1", "--", `docs/work/${NAME}.md`);
+  // The author words the criterion to fit what was built: nothing refuses it, and nobody is left without seeing it.
+  editWork(repository, (text) => text.replace("1. It is done.", "1. It is begun."));
+  runReview(repository);
+  assert.match(
+    readFileSync(roundFile(repository, 2, "pack.md"), "utf8"),
+    new RegExp(
+      `### Changed since the plan was approved\\n\\nThe plan was first approved in commit ${approved}\\.[\\s\\S]*\`\`\`\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\`\`\``,
+    ),
+  );
+  record(repository, "reviewer", "pass");
+
+  const checked = capture((log) => workCheck(repository, log));
+  assert.match(
+    checked,
+    new RegExp(
+      `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed\\.[\\s\\S]*Show them the lines above as they are`,
+    ),
+  );
+  workClose(repository, TODAY, () => {});
+  const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
+  assert.match(
+    work.sections.get("Outcome/Verification")?.join("\n") ?? "",
+    new RegExp(`- changed since the plan was approved, in commit ${approved}: Acceptance criteria`),
+  );
+});
+
+test("a work whose file asks what was approved says nothing of a change", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  assert.doesNotMatch(
+    capture((log) => workCheck(repository, log)),
+    /since its plan was approved|lines above/,
+  );
+});
+
 test("the lane is one of the three, alone on its line: words after it make no review lighter", () => {
   const repository = workWithChange("src.txt", "planned");
   editWork(repository, (text) => text.replace("- Lane: planned", "- Lane: planned (touches the login)"));
