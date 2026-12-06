@@ -11,7 +11,8 @@
   "scripts": {
     "test": "node --test",
     "check": "tsc && oxlint scripts && knip && prettier --check .",
-    "format": "prettier --write ."
+    "format": "prettier --write .",
+    "evals": "node scripts/dev-evals.ts"
   },
   "devDependencies": {
     "@types/node": "26.6.11",

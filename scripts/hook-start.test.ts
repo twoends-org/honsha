@@ -74,7 +74,7 @@ test("a folder with a profile and no repository is said to be so", () => {
   assert.match(startIn(folder).context, /not a git repository/);
 });
 
-test("it writes down the machine's folder for the commands, and names the topics of the lessons", () => {
+test("it writes down the machine's folder for the commands, and says which stores hold lessons", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), "{}\n");
   const machine = temporaryFolder();
@@ -97,7 +97,7 @@ test("it writes down the machine's folder for the commands, and names the topics
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PLUGIN_DATA: "" },
   });
-  assert.match(byArgument.stdout, /Topics of this project: build; of this machine: shell\./);
+  assert.match(byArgument.stdout, /left lessons, of this project and of this machine: /);
   assert.equal(machineFolder(repository), machine);
 
   // An argument that the platform left as it was written is no folder: the environment names it then.
@@ -107,6 +107,6 @@ test("it writes down the machine's folder for the commands, and names the topics
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PLUGIN_DATA: other },
   });
-  assert.match(byEnvironment.stdout, /Topics of this project: build\.$/m);
+  assert.match(byEnvironment.stdout, /left lessons, of this project: /);
   assert.equal(machineFolder(repository), other);
 });

@@ -9,7 +9,8 @@ It is being built step by step. This file names only what exists.
 ## What exists
 
 - **The start context.** When a session starts in a repository that has joined, it receives the first principles
-  (`core/first-principles.md`), four rules and the project's profile. A test keeps it under 2,000 characters.
+  (`core/first-principles.md`), four rules and the project's profile. A test keeps it under 2,000 characters, for a
+  profile as full as a project's gets and with every line that can enter it.
 - **The workflow.** The skill `honsha:work` (`skills/work/SKILL.md`) takes a request to a change that the person can
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
   and before the work is closed. The steps that need no judgement are the commands below.
@@ -36,8 +37,8 @@ It is being built step by step. This file names only what exists.
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are in the plugin's own
   folder on the machine. A topic holds ten lessons at most, and a field 300 characters: a full topic is rewritten
-  before it grows. The session's start names the topics, and `honsha work new` shows a work the lessons that hold a
-  word of its name, so that nobody has to remember to look. A lesson that every project should have is moved into the
+  before it grows. The session's start says that there are lessons, and `honsha work new` shows a work the lessons
+  that hold a word of its name, so that nobody has to remember to look. A lesson that every project should have is moved into the
   plugin by hand.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
@@ -153,9 +154,12 @@ Each case builds a small repository, gives a session one request and judges wher
 plan's approval, at a merge that is the person's, and that the plugin stays silent where a repository has not joined.
 
 ```
-claude plugin eval . --scaffold --allow-tools Write Edit --no-publish
+pnpm evals
+pnpm evals --runs 1 --ablation none
 ```
 
-Every run is a call to a model, three for each case unless `--runs` says otherwise, and `--scaffold` runs the cases'
-own `fixture.sh`. The cases stop before a shell command: an eval runs the shell in a sandbox, which Windows has only
-under WSL.
+`pnpm evals` runs `claude plugin eval` on the plugin, with the cases' own `fixture.sh` and with no report published,
+and passes on what it is given. On Windows it puts the bash of Git before the one that Windows finds first, which is
+WSL's and starts no fixture where no distribution has a bash. Every run is a call to a model: three for each case,
+and as many again without the plugin for comparison, unless the options of the second line say otherwise. The cases
+stop before a shell command: an eval runs the shell in a sandbox, which Windows has only under WSL.

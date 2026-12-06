@@ -104,7 +104,7 @@ export function assessmentLine(standings: Standing[], today: string): string[] {
     return age < days ? [] : [`${kind} (${age} days old, current for ${days})`];
   });
   if (due.length === 0) return [];
-  return [`- Assessment due: ${due.join(", ")}. Tell the person, who starts it with \`/honsha:assessment\`.`];
+  return [`- Assessment due: ${due.join(", ")}. Tell the person: \`/honsha:assessment\` starts it.`];
 }
 
 interface PackBase {

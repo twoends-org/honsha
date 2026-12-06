@@ -135,22 +135,18 @@ export function shownLesson(topic: string, store: Store, lesson: Lesson): string
   ];
 }
 
-/** The most topics that the start context names of one store. */
-const NAMED_TOPICS = 8;
-
-function named(topics: string[]): string {
-  if (topics.length <= NAMED_TOPICS) return topics.join(", ");
-  return `${topics.slice(0, NAMED_TOPICS).join(", ")}, and ${topics.length - NAMED_TOPICS} more`;
-}
-
-/** The line of the start context that says where the lessons are, or none where there is no lesson yet. */
+/**
+ * The line of the start context that says that there are lessons and of which store, or none where there is no lesson
+ * yet. It names no topic, so that it weighs the same however many a project gathers: a work is shown its own lessons
+ * as it opens, and the command names the topics.
+ */
 export function lessonsLine(project: string[], machine: string[]): string[] {
-  if (project.length === 0 && machine.length === 0) return [];
   const stores = [
-    ...(project.length > 0 ? [`of this project: ${named(project)}`] : []),
-    ...(machine.length > 0 ? [`of this machine: ${named(machine)}`] : []),
+    ...(project.length > 0 ? ["of this project"] : []),
+    ...(machine.length > 0 ? ["of this machine"] : []),
   ];
+  if (stores.length === 0) return [];
   return [
-    `- Earlier work left lessons: a work is shown its own as it opens, and \`honsha lesson find <words>\` looks further. Topics ${stores.join("; ")}.`,
+    `- Earlier work left lessons, ${stores.join(" and ")}: \`honsha lesson find\` names their topics, and with words it searches them.`,
   ];
 }

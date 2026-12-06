@@ -105,11 +105,12 @@ test("a lesson is found by the words that it holds, in its topic or its text, wh
   ]);
 });
 
-test("the start context names the topics of each store, and a long list is cut", () => {
+test("the start context says which stores hold lessons, and weighs the same however many topics there are", () => {
   assert.deepEqual(lessonsLine([], []), []);
   assert.deepEqual(lessonsLine([], ["git"]), [
-    "- Earlier work left lessons: a work is shown its own as it opens, and `honsha lesson find <words>` looks further. Topics of this machine: git.",
+    "- Earlier work left lessons, of this machine: `honsha lesson find` names their topics, and with words it searches them.",
   ]);
   const many = Array.from({ length: 11 }, (_, index) => `topic-${index + 1}`);
-  assert.match(lessonsLine(many, []).join(" "), /of this project: topic-1, .*, topic-8, and 3 more\.$/);
+  assert.deepEqual(lessonsLine(many, ["git"]), lessonsLine(["build"], ["git"]));
+  assert.match(lessonsLine(many, ["git"]).join(" "), /lessons, of this project and of this machine: /);
 });
