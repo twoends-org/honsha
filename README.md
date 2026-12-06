@@ -33,6 +33,11 @@ It is being built step by step. This file names only what exists.
   folder on the machine. A topic holds ten lessons at most, and a field 300 characters: a full topic is rewritten
   before it grows. The session's start names the topics, and the workflow looks the lessons up before it plans. A
   lesson that every project should have is moved into the plugin by hand.
+- **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
+  for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
+  `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
+  out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
+  start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -54,6 +59,7 @@ It is being built step by step. This file names only what exists.
 | `honsha work reopen`                    | Opens a closed work again, for what the person asks before they merge.           |
 | `honsha lesson add <store> <topic>`     | Writes a lesson, from stdin, in the store `project` or `machine`.                |
 | `honsha lesson find [word…]`            | Prints the lessons of both stores that hold every word; alone, names the topics. |
+| `honsha topics [card]`                  | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
 change as it stands, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the
@@ -69,6 +75,7 @@ change is proposed there; it opens no pull request by itself yet.
 | `defaultBranch`          | `"main"` | the branch that only the person moves                               |
 | `provider`               | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted   |
 | `verify`                 | `[]`     | the commands that check the project, in order                       |
+| `packs`                  | `[]`     | the project's packs, among `typescript` and `node`                  |
 | `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads          |
 | `securityAssessmentDays` | `30`     | how many days an assessment of the whole project stays current      |
 
@@ -82,8 +89,11 @@ claude --plugin-dir <this folder>
 
 ## Work on it
 
-The scripts are TypeScript that Node.js runs directly, with no package to install.
+The scripts are TypeScript that Node.js runs directly: the plugin needs no package to run. The two packages of
+`package.json` only check the types, and nobody who uses the plugin installs them.
 
 ```
 node --test
+npm ci
+npm run check
 ```

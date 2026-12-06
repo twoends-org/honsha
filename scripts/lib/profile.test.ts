@@ -40,3 +40,10 @@ test("what is not one JSON object is refused", () => {
 test("a key of every object is no key of the profile", () => {
   assert.throws(() => parseProfile('{"toString": "x"}'), /"toString" is not a key/);
 });
+
+test("the packs are among those that the plugin has", () => {
+  assert.deepEqual(parseProfile('{"packs": ["typescript", "node"]}').packs, ["typescript", "node"]);
+  assert.deepEqual(parseProfile("{}").packs, []);
+  assert.throws(() => parseProfile('{"packs": ["python"]}'), /"packs" must be a list of packs, among node, typescript/);
+  assert.throws(() => parseProfile('{"packs": "node"}'), /"packs" must be/);
+});

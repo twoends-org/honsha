@@ -65,3 +65,19 @@ test("it refuses a folder that is no repository, or is not there", () => {
   assert.throws(() => runInit(temporaryFolder()), /is not in a git repository/);
   assert.throws(() => runInit(join(temporaryFolder(), "missing")), /does not exist/);
 });
+
+test("it names the packs that the files at the root show", () => {
+  const plain = temporaryRepository();
+  runInit(plain);
+  assert.deepEqual(JSON.parse(readFileSync(join(plain, "honsha.json"), "utf8")).packs, []);
+
+  const node = temporaryRepository();
+  writeFileSync(join(node, "package.json"), '{"name": "x"}\n');
+  runInit(node);
+  assert.deepEqual(JSON.parse(readFileSync(join(node, "honsha.json"), "utf8")).packs, ["node"]);
+
+  const typescript = temporaryRepository();
+  writeFileSync(join(typescript, "package.json"), '{"devDependencies": {"typescript": "7.0.2"}}\n');
+  runInit(typescript);
+  assert.deepEqual(JSON.parse(readFileSync(join(typescript, "honsha.json"), "utf8")).packs, ["typescript", "node"]);
+});

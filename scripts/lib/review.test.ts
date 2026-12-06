@@ -106,6 +106,7 @@ const pack = renderPack({
     ["Acceptance criteria", "1. A person logs in."],
   ],
   principles: "# First principles\n\n1. Correctness first.\n",
+  cards: ["# Code\n\nWhen: always.\n\n## Names\n\n1. A name says what the thing is for.\n"],
 });
 
 test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
@@ -127,6 +128,10 @@ test("the pack holds what the person asked and approved, and the principles, und
   assert.match(pack, /^## First principles$/m);
 });
 
+test("the pack carries the cards, each under the pack's title with its headings one level down", () => {
+  assert.match(pack, /^## Card: Code\n\nWhen: always\.\n\n### Names\n\n1\. A name says what the thing is for\.$/m);
+});
+
 test("a first round's pack names no earlier round", () => {
   const first = renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] });
   assert.doesNotMatch(first, /since\.patch|last report|Security is reviewed/);
@@ -146,6 +151,7 @@ function parsePackInput() {
     files: "A\tsrc/auth.ts",
     sections: [] as [string, string][],
     principles: "# First principles\n",
+    cards: [] as string[],
   };
 }
 

@@ -36,6 +36,9 @@ From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"
 
 ## 4. Plan, and stop (standard and planned)
 
+Before a plan of the planned lane, run `honsha topics`: it says when to consider what, and the plan names what bears
+on this work. `honsha topics <card>` prints a card of the practice that the reviewers hold the change against.
+
 Write the **Plan**. Standard: a few lines. Planned: the steps, what they assume, what could go wrong, and what you
 considered and set aside. Show it to the person and stop. Write no code before their yes; then put their words and the
 date after `Approved:`. Until then the plugin refuses an edit of any file but the work's own. A plan that changes
@@ -51,6 +54,11 @@ afterwards is approved again.
   smaller one: the work then takes the larger lane, by the `Lane` line of its file, which says why, and goes on from
   the plan and its approval. A lane is never made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
+- Write a lesson when you learn it, and before the review: what the next work would pay for again, such as an
+  assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
+  this project, `honsha lesson add machine <topic>` for what is true of the tools on this machine and of no project;
+  the lesson goes on stdin as three lines, `Symptom:`, `Cause:` and `Do:`. A project's lesson is a part of the change:
+  the reviewers read it, and one that is written after a round passed takes another round.
 
 ## 6. Have it reviewed (standard and planned)
 
@@ -65,7 +73,8 @@ security reviewer too in the planned lane, where a path shows a sensitive change
 
 The rounds are yours to run, without the person:
 
-- A round that fails: correct in one go everything that fails it, commit, then `honsha review` again.
+- A round that fails: correct in one go everything that fails it and, where its cause could come back, write the
+  lesson with the correction; commit, then `honsha review` again.
 - You never set aside a finding of medium severity or more. One that you hold to be wrong you show to be wrong in the
   change itself, with a test that proves the behaviour or a comment where a reader would stumble as the reviewer did:
   the next round withdraws the finding or confirms it.
@@ -82,14 +91,10 @@ against that.
 
 ## 7. Finish, and stop
 
-1. Write down what the work taught that the next one would pay for again: a round that failed, an assumption that
-   proved wrong, a tool that surprised you. `honsha lesson add project <topic>` for what is true of this project,
-   `honsha lesson add machine <topic>` for what is true of the tools on this machine and of no project; the lesson
-   goes on stdin as three lines, `Symptom:`, `Cause:` and `Do:`. A work that taught nothing writes none.
-2. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
+1. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
    are: the close writes them.
-3. Commit, and run `honsha work check` until it says that the work can be closed.
-4. Tell the person what changed, how to try it, what deviated, what the reviewers left, what is left over and which
+2. Commit, and run `honsha work check` until it says that the work can be closed.
+3. Tell the person what changed, how to try it, what deviated, what the reviewers left, what is left over and which
    lessons you wrote, and stop for their verification.
 
 ## 8. Close

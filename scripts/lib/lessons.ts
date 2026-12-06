@@ -44,14 +44,14 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
   const found = new Map<Field, string>();
   const problems: string[] = [];
   for (const line of text.split(/\r?\n/).map((each) => each.trim()).filter((each) => each !== "")) {
-    const match = /^(?:[-*]\s*)?(Symptom|Cause|Do):\s*(.*)$/i.exec(line);
-    const field = FIELDS.find((each) => each.toLowerCase() === match?.[1].toLowerCase());
-    if (match === null || field === undefined) {
+    const [, label = "", value = ""] = /^(?:[-*]\s*)?(Symptom|Cause|Do):\s*(.*)$/i.exec(line) ?? [];
+    const field = FIELDS.find((each) => each.toLowerCase() === label.toLowerCase());
+    if (field === undefined) {
       problems.push(`a line that opens with none of ${FIELDS.map((each) => `\`${each}:\``).join(", ")}: "${line.slice(0, 60)}"`);
     } else if (found.has(field)) {
       problems.push(`\`${field}:\` is given twice`);
     } else {
-      found.set(field, match[2].trim());
+      found.set(field, value.trim());
     }
   }
   for (const field of FIELDS) {
@@ -69,17 +69,17 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
 export function parseTopic(text: string): Lesson[] {
   const lessons: Lesson[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const heading = /^## (.+)$/.exec(line);
-    if (heading !== null) {
-      lessons.push({ heading: heading[1].trim(), symptom: "", cause: "", do: "" });
+    const heading = /^## (.+)$/.exec(line)?.[1];
+    if (heading !== undefined) {
+      lessons.push({ heading: heading.trim(), symptom: "", cause: "", do: "" });
       continue;
     }
     const last = lessons.at(-1);
-    const field = /^- (Symptom|Cause|Do): (.*)$/.exec(line);
-    if (last === undefined || field === null) continue;
-    if (field[1] === "Symptom") last.symptom = field[2].trim();
-    else if (field[1] === "Cause") last.cause = field[2].trim();
-    else last.do = field[2].trim();
+    const [, field, value = ""] = /^- (Symptom|Cause|Do): (.*)$/.exec(line) ?? [];
+    if (last === undefined || field === undefined) continue;
+    if (field === "Symptom") last.symptom = value.trim();
+    else if (field === "Cause") last.cause = value.trim();
+    else last.do = value.trim();
   }
   return lessons;
 }

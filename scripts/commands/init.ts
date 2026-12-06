@@ -28,8 +28,16 @@ function detectProvider(root: string): Provider {
   return /github\.com[:/]/.test(address) ? "github" : "other";
 }
 
+/** The packs that the files at the project's root show. The person corrects the list in the profile where it is wrong. */
+function detectPacks(root: string): string[] {
+  const manifest = join(root, "package.json");
+  const node = existsSync(manifest);
+  const typescript = existsSync(join(root, "tsconfig.json")) || (node && /"typescript"\s*:/.test(readFileSync(manifest, "utf8")));
+  return [...(typescript ? ["typescript"] : []), ...(node ? ["node"] : [])];
+}
+
 function detectedProfile(root: string): Profile {
-  return { ...defaultProfile(), defaultBranch: detectDefaultBranch(root), provider: detectProvider(root) };
+  return { ...defaultProfile(), defaultBranch: detectDefaultBranch(root), provider: detectProvider(root), packs: detectPacks(root) };
 }
 
 /** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. */

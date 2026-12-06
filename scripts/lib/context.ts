@@ -1,6 +1,7 @@
 // What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where
 // the rest is, and a line enters it only when the thing that it names exists.
 
+import { cardNames } from "./cards.ts";
 import { lessonsLine } from "./lessons.ts";
 import type { GuardState } from "./pre-push.ts";
 import type { Profile } from "./profile.ts";
@@ -50,7 +51,8 @@ export function startContext({ profile, principles, guard, lessons }: StartInput
     "## This project",
     "",
     verifyLine(profile.verify),
-    "- What the project is and how it is built is in `docs/project/` (vision, architecture, conventions, data model): read the file that your work touches.",
+    "- `docs/project/` says what the project is and how it is built: read the file that your work touches.",
+    `- \`honsha topics\` says when to consider what, and prints the cards of the practice: ${cardNames(profile.packs).join(", ")}.`,
     ...lessonsLine(lessons.project, lessons.machine),
     ...guardNote(guard),
     "",

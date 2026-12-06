@@ -1,6 +1,8 @@
 // The parts of a review that work on text alone: which changes call for the security reviewer, what a reviewer's
 // report says, the pack that the reviewers read, and how the rounds are written in the work's file.
 
+import { asSection } from "./cards.ts";
+
 export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
 export type Reviewer = (typeof REVIEWERS)[number];
 
@@ -67,7 +69,7 @@ export interface Report {
  */
 export function reportText(answer: string): string {
   const lines = answer.replaceAll("\r\n", "\n").trim().split("\n");
-  const fenced = lines.length > 2 && /^```\w*$/.test(lines[0].trim()) && lines.at(-1)?.trim() === "```";
+  const fenced = lines.length > 2 && /^```\w*$/.test(lines[0]?.trim() ?? "") && lines.at(-1)?.trim() === "```";
   return `${(fenced ? lines.slice(1, -1) : lines).join("\n").trim()}\n`;
 }
 
@@ -75,20 +77,16 @@ export function reportText(answer: string): string {
 export function parseReport(answer: string): Report {
   const text = reportText(answer);
   const first = text.split("\n")[0] ?? "";
-  const verdict = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim());
-  if (verdict === null) {
+  const [, verdict, commit] = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim()) ?? [];
+  if ((verdict !== "pass" && verdict !== "fail") || commit === undefined) {
     throw new Error(`a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`);
   }
-  const report: Report = {
-    verdict: verdict[1] as "pass" | "fail",
-    commit: verdict[2],
-    findings: { critical: 0, high: 0, medium: 0, low: 0 },
-    graveBefore: false,
-  };
-  for (const finding of text.matchAll(/^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim)) {
-    const severity = finding[1].toLowerCase() as Severity;
+  const report: Report = { verdict, commit, findings: { critical: 0, high: 0, medium: 0, low: 0 }, graveBefore: false };
+  for (const [, found = "", before] of text.matchAll(/^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim)) {
+    const severity = SEVERITIES.find((each) => each === found.toLowerCase());
+    if (severity === undefined) continue;
     report.findings[severity] += 1;
-    if (finding[2] !== undefined && (severity === "critical" || severity === "high")) report.graveBefore = true;
+    if (before !== undefined && (severity === "critical" || severity === "high")) report.graveBefore = true;
   }
   return report;
 }
@@ -117,6 +115,8 @@ export interface PackInput {
   /** The sections of the work's file that the person wrote or approved, by heading. */
   sections: [string, string][];
   principles: string;
+  /** The texts of the cards that the change is held against: the core's and those of the project's packs. */
+  cards: string[];
 }
 
 /** The one file that a reviewer starts from. It holds no account by the author of what the change does. */
@@ -151,6 +151,7 @@ export function renderPack(input: PackInput): string {
     ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", body.trim(), ""]),
     input.principles.trim().replace(/^# /, "## "),
     "",
+    ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),
   ].join("\n");
 }
 

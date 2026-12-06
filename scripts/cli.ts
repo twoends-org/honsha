@@ -5,6 +5,7 @@ import { parseArgs } from "node:util";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecord } from "./commands/review.ts";
+import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
 
@@ -60,9 +61,10 @@ const COMMANDS = new Map<string, Command>([
           options: { lane: { type: "string" }, title: { type: "string" } },
           allowPositionals: true,
         });
-        if (positionals.length !== 1) throw new Error("work new takes one slug, such as add-login");
+        const [slug, ...more] = positionals;
+        if (slug === undefined || more.length > 0) throw new Error("work new takes one slug, such as add-login");
         if (values.lane === undefined) throw new Error("work new needs --lane quick, standard or planned");
-        workNew(here(), { slug: positionals[0], lane: values.lane, title: values.title, today: today() }, log);
+        workNew(here(), { slug, lane: values.lane, title: values.title, today: today() }, log);
       },
     },
   ],
@@ -105,8 +107,9 @@ const COMMANDS = new Map<string, Command>([
       usage: "review record reviewer|security-reviewer   (the reviewer's answer on stdin)",
       summary: "Record a reviewer's answer, whole and unchanged, and say what comes next.",
       run(args) {
-        if (args.length !== 1) throw new Error("review record takes the reviewer's name, and its answer on stdin");
-        reviewRecord(here(), args[0], piped("the reviewer's answer"), log);
+        const [reviewer, ...more] = args;
+        if (reviewer === undefined || more.length > 0) throw new Error("review record takes the reviewer's name, and its answer on stdin");
+        reviewRecord(here(), reviewer, piped("the reviewer's answer"), log);
       },
     },
   ],
@@ -127,8 +130,11 @@ const COMMANDS = new Map<string, Command>([
       usage: "lesson add project|machine <topic>   (on stdin, one line each: Symptom: … / Cause: … / Do: …)",
       summary: "Write a lesson down: the project's, committed with the current work, or this machine's, for what is true of its tools.",
       run(args) {
-        if (args.length !== 2) throw new Error("lesson add takes the store, project or machine, and one topic, such as build");
-        lessonAdd(here(), args[0], args[1], piped("the lesson"), today(), log);
+        const [store, topic, ...more] = args;
+        if (store === undefined || topic === undefined || more.length > 0) {
+          throw new Error("lesson add takes the store, project or machine, and one topic, such as build");
+        }
+        lessonAdd(here(), store, topic, piped("the lesson"), today(), log);
       },
     },
   ],
@@ -139,6 +145,17 @@ const COMMANDS = new Map<string, Command>([
       summary: "Print the lessons, the project's and the machine's, that hold every word. With no word, name the topics.",
       run(args) {
         lessonFind(here(), args, log);
+      },
+    },
+  ],
+  [
+    "topics",
+    {
+      usage: "topics [card]",
+      summary: "Print when to consider what, or one card of the plugin's practice: code, security, or a pack of the project.",
+      run(args) {
+        if (args.length > 1) throw new Error("topics takes one card at most, such as code");
+        topics(here(), args[0], log);
       },
     },
   ],

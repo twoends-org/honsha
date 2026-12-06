@@ -77,5 +77,5 @@ test("the start context names the topics of each store, and a long list is cut",
   assert.deepEqual(lessonsLine([], []), []);
   assert.deepEqual(lessonsLine([], ["git"]), ["- Earlier work left lessons: `honsha lesson find <words>` before you plan. Topics of this machine: git."]);
   const many = Array.from({ length: 11 }, (_, index) => `topic-${index + 1}`);
-  assert.match(lessonsLine(many, [])[0], /of this project: topic-1, .*, topic-8, and 3 more\.$/);
+  assert.match(lessonsLine(many, []).join(" "), /of this project: topic-1, .*, topic-8, and 3 more\.$/);
 });

@@ -21,8 +21,10 @@ With the evidence for each: a file and a line, or what you read that shows it.
 2. What the change does beyond the work's scope and its approved plan.
 3. A behaviour that changed with no test that would fail without the change.
 4. Code, comments or documents that the change makes untrue, the files of `docs/project/` among them.
-5. What breaks the project's conventions (`docs/project/conventions.md`) or the first principles in the pack, where the
-   breach has a consequence that you can name.
+5. What breaks the project's conventions (`docs/project/conventions.md`), the first principles or a card in the pack,
+   where the breach has a consequence that you can name.
+6. A lesson that the change adds under `docs/lessons/`: whether it is true, and whether a later reader could follow it
+   into a mistake. Lessons belong to every work's scope, whatever the scope names.
 
 Do not report style that a tool checks, nor a preference that no rule states. Name a secret or a person's data by its
 place, never by its value.

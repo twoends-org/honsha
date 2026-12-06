@@ -94,7 +94,7 @@ test("a sensitive file, or the planned lane, adds the security reviewer", () => 
 
   const byLane = workWithChange("src.txt", "planned");
   assert.match(runReview(byLane), /Security is reviewed too: the planned lane, whose changes are always read for security/);
-  assert.deepEqual(readRounds(byLane, NAME)[0].reviewers, ["reviewer", "security-reviewer"]);
+  assert.deepEqual(readRounds(byLane, NAME)[0]?.reviewers, ["reviewer", "security-reviewer"]);
 });
 
 test("the quick lane has no review, and a branch that changes only its work's file has nothing to review", () => {
@@ -169,7 +169,7 @@ test("a round whose reports were never recorded gives its number to the next", (
   commitFile(repository, "more.txt", "x\n");
   assert.match(runReview(repository), /Round 1, on commit/);
   assert.equal(readRounds(repository, NAME).length, 1);
-  assert.equal(readRounds(repository, NAME)[0].head, head(repository));
+  assert.equal(readRounds(repository, NAME)[0]?.head, head(repository));
 });
 
 test("once security was reviewed it is reviewed in every later round", () => {

@@ -66,19 +66,19 @@ export function parseWork(text: string): Work {
   let fenced = false;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("```")) fenced = !fenced;
-    const heading = fenced ? null : /^(##|###) (.*)$/.exec(line);
-    if (heading) {
-      const name = heading[2].trim();
-      if (heading[1] === "##") parent = name;
-      section = heading[1] === "##" ? name : `${parent}/${name}`;
+    const [, level, heading] = fenced ? [] : (/^(##|###) (.*)$/.exec(line) ?? []);
+    if (level !== undefined && heading !== undefined) {
+      const name = heading.trim();
+      if (level === "##") parent = name;
+      section = level === "##" ? name : `${parent}/${name}`;
       work.sections.set(section, []);
     } else if (section !== null) {
       work.sections.get(section)?.push(line);
     } else if (line.startsWith("# ")) {
       work.title = line.slice(2).trim();
     } else {
-      const entry = /^- ([A-Za-z ]+): (.*)$/.exec(line);
-      if (entry) work.header.set(entry[1], entry[2].trim());
+      const [, key, value] = /^- ([A-Za-z ]+): (.*)$/.exec(line) ?? [];
+      if (key !== undefined && value !== undefined) work.header.set(key, value.trim());
     }
   }
   return work;
@@ -132,8 +132,8 @@ export function replaceSection(text: string, heading: string, body: string[]): s
   const start = lines.indexOf(heading);
   const section = [heading, "", ...body, ""];
   if (start === -1) return `${lines.join("\n").trimEnd()}\n\n${section.join("\n")}`;
-  let end = start + 1;
-  while (end < lines.length && !/^#{1,6} /.test(lines[end])) end += 1;
+  const next = lines.findIndex((line, index) => index > start && /^#{1,6} /.test(line));
+  const end = next === -1 ? lines.length : next;
   return [...lines.slice(0, start), ...section, ...lines.slice(end)].join("\n");
 }
 

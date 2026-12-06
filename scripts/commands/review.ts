@@ -4,6 +4,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { cardNames, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
@@ -162,6 +163,9 @@ export function review(folder: string, log: Log): void {
       files,
       sections: PACKED_SECTIONS.map((heading) => [heading, (parsed.sections.get(heading) ?? []).join("\n")]),
       principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
+      cards: cardNames(profile.packs)
+        .filter((card) => card !== "security" || wanted.has("security-reviewer"))
+        .map(readCard),
     }),
   );
   writeFileSync(join(target, "meta.json"), `${JSON.stringify({ round: number, head, reviewers: round.reviewers }, null, 2)}\n`);
@@ -197,13 +201,13 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`);
-    if (round.round > 1) log("A round failed before this one: where its cause could come back, it is a lesson (`honsha lesson add`).");
   } else if (countFailedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);
   } else {
     log(`Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`);
     log("A finding that you hold to be wrong you do not set aside: show it in the change, with a test that proves the");
     log("behaviour or a comment where a reader would stumble as the reviewer did, and the next round judges that.");
+    log("Where the cause of a finding could come back, write the lesson now (`honsha lesson add`): the next round reads it.");
   }
 }
 

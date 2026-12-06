@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { knownPacks } from "./cards.ts";
 import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
@@ -16,6 +17,8 @@ export interface Profile {
   provider: Provider;
   /** The commands that check the project, in order. */
   verify: string[];
+  /** The packs of the project: the cards of its languages and platforms, among those that the plugin has. */
+  packs: string[];
   /** The paths whose changes the security reviewer always reads. */
   sensitivePaths: string[];
   /** How many days a security assessment of the whole project stays current. */
@@ -28,6 +31,7 @@ export function defaultProfile(): Profile {
     defaultBranch: "main",
     provider: "none",
     verify: [],
+    packs: [],
     sensitivePaths: [],
     securityAssessmentDays: 30,
   };
@@ -45,6 +49,7 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   defaultBranch: [isText, "a branch name"],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
+  packs: [(value) => Array.isArray(value) && value.every((pack) => knownPacks().includes(pack)), `a list of packs, among ${knownPacks().join(", ")}`],
   sensitivePaths: [isTextList, "a list of paths"],
   securityAssessmentDays: [(value) => Number.isInteger(value) && (value as number) > 0, "a whole number of days, 1 or more"],
 };

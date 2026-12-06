@@ -32,7 +32,8 @@ whether the change brings it in (adds it, makes it reachable or widens it) or it
 you cannot show an attack is a weak point, and goes under "Weak points". Name a secret or a person's data by its place,
 never by its value.
 
-You can run nothing. The pack names the project's checks, which passed on the commit that you read.
+You can run nothing. The pack names the project's checks, which passed on the commit that you read, and it carries the
+cards that the change is held against: the security card says what to look for first.
 
 ## How serious
 
