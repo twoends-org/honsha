@@ -26,7 +26,8 @@ It is being built step by step. This file names only what exists.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records. The quick lane, which has no review, cannot close a change
-  of a file that is read for security.
+  of a file that is read for security, and a work whose review has begun cannot move to it. A report that says "pass"
+  and names a finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are in the plugin's own
@@ -42,8 +43,8 @@ It is being built step by step. This file names only what exists.
   asks for it (the skill `honsha:security-assessment`). It is a work of the quick lane whose one change is the report,
   `docs/security/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack;
   an agent with a fresh context and no write access (`agents/security-assessor.md`) reads the project from it; a
-  second command writes the report from its answer. Nothing is corrected in that work: each correction is a work of
-  its own. The session's start says when the project was never assessed, or when the last report is older than the
+  second command writes the report from its answer and commits it with the work's outcome. Nothing is corrected in
+  that work: each correction is a work of its own. The session's start says when the project was never assessed, or when the last report is older than the
   profile's `securityAssessmentDays`. Where the profile says that anyone can read the repository (`public`), the
   report that is committed counts the findings and holds none of them: the whole one stays on the machine that made
   it, inside git's folder.
@@ -75,16 +76,19 @@ It is being built step by step. This file names only what exists.
 | `honsha work close`                    | Checks, records review and verification, commits that and pushes the branch.     |
 | `honsha work reopen`                   | Opens a closed work again, for what the person asks before they merge.           |
 | `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
-| `honsha lesson find [word…]`           | Prints the lessons of both stores that hold every word; alone, names the topics. |
+| `honsha lesson find [word…]`           | Prints the lessons that hold any of the words, closest first; alone, the topics. |
 | `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
 | `honsha security assess`               | Opens the work of an assessment, runs the scans and builds the assessor's pack.  |
-| `honsha security record`               | Writes the project's security report from the assessor's answer, from stdin.     |
-| `honsha security scan`                 | Runs the scans alone: secrets in the history, vulnerable dependencies.           |
+| `honsha security record`               | Writes the report from the assessor's answer, from stdin, and commits it.        |
 | `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
-change as it stands, no secret is found in its commits, and `verify` passes. Closing pushes the branch where the profile names a host, and prints how the
-change is proposed there; it opens no pull request by itself yet.
+change as it stands, no secret is found in its commits, and `verify` passes. Closing pushes the branch where the
+profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
+
+A repository joins in its first work: `honsha init` writes the profile and the documents, and they are the change of
+a work of the quick lane, in which `verify` is set. Where the profile names a host, `honsha work new` first brings the
+default branch to where the host has it, so that a work starts from what the person last merged there.
 
 ## The profile
 

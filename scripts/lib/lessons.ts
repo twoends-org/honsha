@@ -119,10 +119,10 @@ export function addLesson(text: string | null, topic: string, lesson: Lesson): s
   return `${[head, "", ...renderLesson(lesson)].join("\n")}\n`;
 }
 
-/** Whether a lesson holds every one of these words, in its topic or in its text, whatever their case. */
-export function holdsAll(topic: string, lesson: Lesson, words: string[]): boolean {
+/** How many of these words a lesson holds, in its topic or in its text, whatever their case. */
+export function wordsHeld(topic: string, lesson: Lesson, words: string[]): number {
   const text = [topic, lesson.symptom, lesson.cause, lesson.do].join("\n").toLowerCase();
-  return words.every((word) => text.includes(word.toLowerCase()));
+  return words.filter((word) => text.includes(word.toLowerCase())).length;
 }
 
 /** A lesson as `honsha lesson find` prints it. */

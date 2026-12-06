@@ -24,6 +24,8 @@ test("a path shows a sensitive change by a whole word of it", () => {
     "api/pnpm-lock.yaml",
     "db/migrations/0003_users.sql",
     "hooks/hooks.json",
+    ".husky/pre-commit",
+    ".claude/settings.json",
     "honsha.json",
     "CODEOWNERS",
   ];
@@ -41,6 +43,20 @@ test("a path that only resembles a sensitive word is not sensitive", () => {
   ]) {
     assert.deepEqual(sensitiveReasons([path], []), [], path);
   }
+});
+
+test("a word in the name of prose or of a style sheet, and a framework's hooks, show no sensitive change", () => {
+  for (const path of [
+    "docs/lessons/auth.md",
+    "docs/security/assessment.md",
+    "notes/password-reset.md",
+    "styles/tokens.css",
+    "src/hooks/useCart.ts",
+  ]) {
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
+  }
+  // What a path shows otherwise is shown in a document's folder too.
+  assert.equal(sensitiveReasons(["docs/deploy/Dockerfile"], []).length, 1);
 });
 
 test("the profile's paths are sensitive, as files and as folders", () => {
@@ -81,6 +97,15 @@ test("a report gives its verdict, its commit and its findings by severity", () =
   assert.deepEqual(report.findings, { critical: 0, high: 2, medium: 1, low: 1 });
   assert.ok(report.graveBefore);
   assert.equal(parseReport("pass 3f2a9c1\n\n## Findings\n\nnone\n").graveBefore, false);
+});
+
+test("a pass that names a finding of medium severity or more in the change is a fail, whatever its first line says", () => {
+  const bold = parseReport("pass 3f2a9c1\n\n## Findings\n\n1. **[high]** a.ts:1 — anyone logs in\n");
+  assert.deepEqual([bold.verdict, bold.overruled, bold.findings.high], ["fail", true, 1]);
+  const lesser = parseReport(
+    "pass 3f2a9c1\n\n## Findings\n\n1. [low] a.ts:1 — a name\n2. [medium, pre-existing] b.ts:2 — old\n",
+  );
+  assert.deepEqual([lesser.verdict, lesser.overruled], ["pass", false]);
 });
 
 test("a report reads alike with Windows line ends, blank lines before it, or its first line as code", () => {

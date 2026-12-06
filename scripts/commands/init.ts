@@ -46,17 +46,18 @@ function detectedProfile(root: string): Profile {
   };
 }
 
-/** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. */
-function place(root: string, path: string, content: () => string, log: Log): void {
+/** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. Says whether it wrote. */
+function place(root: string, path: string, content: () => string, log: Log): boolean {
   const file = join(root, path);
   const shown = path.replaceAll("\\", "/");
   if (existsSync(file)) {
     log(`kept     ${shown}`);
-    return;
+    return false;
   }
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, content());
   log(`created  ${shown}`);
+  return true;
 }
 
 const GUARD_LINES: Record<GuardState, string> = {
@@ -75,16 +76,27 @@ export function init(folder: string, log: Log): void {
 
   const profileFile = join(root, PROFILE_FILE);
   if (existsSync(profileFile)) parseProfile(readFileSync(profileFile, "utf8"));
-  place(root, PROFILE_FILE, () => `${JSON.stringify(detectedProfile(root), null, 2)}\n`, log);
+  const joined = place(root, PROFILE_FILE, () => `${JSON.stringify(detectedProfile(root), null, 2)}\n`, log);
 
+  let added = 0;
   for (const name of readdirSync(PROJECT_TEMPLATES).toSorted()) {
-    place(root, join(PROJECT_DOCS, name), () => readFileSync(join(PROJECT_TEMPLATES, name), "utf8"), log);
+    if (place(root, join(PROJECT_DOCS, name), () => readFileSync(join(PROJECT_TEMPLATES, name), "utf8"), log))
+      added += 1;
   }
 
   log(GUARD_LINES[ensurePrePush(root)]);
+  if (!joined && added === 0) return;
+  // From here on the project's files change in a work alone, and what was just written is the first one's change.
   log("");
   log(
-    `Next, in ${relative(process.cwd(), root) || "this folder"}: set \`verify\` in ${PROFILE_FILE} to the commands that check`,
+    `Next, in ${relative(process.cwd(), root) || "this folder"}: what was created is the change of a work of the quick lane.`,
   );
-  log(`the project, and fill ${PROJECT_DOCS}/ in.`);
+  if (joined) {
+    log(
+      "Open it with `honsha work new join-honsha --lane quick`; in it, set `verify` in the profile to the commands that",
+    );
+    log(`check the project, fill ${PROJECT_DOCS}/ in, and finish as any work.`);
+  } else {
+    log(`Open one where none is open, fill in what is new under ${PROJECT_DOCS}/, and finish as any work.`);
+  }
 }

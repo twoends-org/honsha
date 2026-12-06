@@ -1,7 +1,8 @@
-// `honsha security scan`, `assess` and `record`: the steps of a security assessment that need no judgement. An
-// assessment is a work like any other, of the quick lane: its one change is the report, on a branch that the person
-// merges. `assess` opens the work, runs the scans and builds the pack that the assessor reads; `record` writes the
-// report from the assessor's answer. What the scanners printed stays in git's folder, never committed.
+// `honsha security assess` and `record`: the steps of a security assessment that need no judgement. An assessment is
+// a work like any other, of the quick lane: its one change is the report, on a branch that the person merges.
+// `assess` opens the work with its file written, runs the scans and builds the pack that the assessor reads; `record`
+// writes the report from the assessor's answer, writes the work's outcome and commits both, so that all a session
+// does is start the assessor and carry its answer. What the scanners printed stays in git's folder, never committed.
 
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -24,15 +25,6 @@ import { isClosed, nameOfBranch, replaceSection } from "../lib/work.ts";
 import { workNew } from "./work.ts";
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
-
-/** `honsha security scan`: runs the scans over the repository and says what each found. It changes no file of the project. */
-export function securityScan(folder: string, log: Log): void {
-  const { root } = projectAt(folder);
-  const scans = runScans(root, join(stateFolder(root), "security", "scan"));
-  for (const scan of scans) log(scanLine(scan));
-  const open = scans.filter((scan) => scan.state === "findings" || scan.state === "failed");
-  if (open.length > 0) throw new Error("a scan found something, or did not run to its end");
-}
 
 interface Meta {
   work: string;
@@ -176,29 +168,32 @@ export function securityRecord(folder: string, answer: string, today: string, lo
   writeFileSync(kept, renderReport({ ...report, whole: true }));
   mkdirSync(dirname(join(root, REPORT_FILE)), { recursive: true });
   writeFileSync(join(root, REPORT_FILE), renderReport({ ...report, whole: !profile.public }));
+  // The work's outcome is the same for every assessment but its counts: the report holds the rest.
   const found = findingsLine(assessment.findings);
-  log(`wrote    ${REPORT_FILE}${found === "" ? ": no finding" : `:${found}`}`);
-  if (profile.public) {
-    log(`The repository is public, so the report that is committed holds no finding. The whole one: ${slashes(kept)}`);
+  const counted = found === "" ? "no finding" : found.trim().slice(1, -1);
+  const changed = [`\`${REPORT_FILE}\` holds the assessment of commit ${meta.head.slice(0, 7)}: ${counted}.`];
+  const left = [
+    found === "" ? "nothing" : "What was found waits for the person: each correction is a work of its own.",
+  ];
+  const outcome = replaceSection(
+    replaceSection(replaceSection(work.text, "### What changed", changed), "### Deviations", ["none"]),
+    "### Left over",
+    left,
+  );
+  writeFileSync(join(root, work.path), outcome);
+  if (mustGit(root, "status", "--porcelain", "--", REPORT_FILE, work.path) !== "") {
+    mustGit(root, "add", "--", REPORT_FILE, work.path);
+    mustGit(root, "commit", "--message", `docs(security): assess ${meta.head.slice(0, 7)}`);
   }
+  log(`committed ${REPORT_FILE}: ${counted}`);
   log("");
-  log("Next:");
-  log(
-    "1. Commit the report. Correct nothing that it found: each correction is a work of its own, which the person decides.",
-  );
   if (profile.public) {
     log(
-      '2. Fill the work\'s Outcome in with the findings counted by severity, under "What changed" and "Left over", and',
+      `The repository is public, so what is committed counts the findings and holds none. Read them in ${slashes(kept)}`,
     );
-    log("   nothing of what they are or where: the work's file is committed too, and anyone reads it.");
-  } else {
-    log(
-      '2. Fill the work\'s Outcome in: under "What changed" the findings counted by severity, under "Left over" each finding',
-    );
-    log("   of medium severity or more in one line, waiting for the person's decision.");
+    log("and tell them to the person in the session alone: write of them in no committed file.");
   }
-  log(
-    "3. Commit, run `honsha work check`, then tell the person the findings from the gravest, which you would correct",
-  );
-  log("   first, and what no scan read. Stop for their word, as for any work.");
+  log("Next: tell the person the findings from the gravest, which you would correct first, and what no scan read.");
+  log("Correct nothing here: each correction is a work of its own, which the person decides. Stop for their word;");
+  log("on their yes, `honsha work close`.");
 }

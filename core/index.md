@@ -69,5 +69,3 @@ it in the plan. Where a line ends with "the person decides", put it to them befo
 - **A service for consumers in the EU**: the accessibility that the law asks (European Accessibility Act).
 - **An essential or important entity, or one that supplies it**: risk management and reports of incidents (NIS2).
 - **A dependency, a font, an image, a dataset**: its licence, and whether it fits how the project is given out.
-
-When one of these appears in a work and its plan does not name it, stop and say so.

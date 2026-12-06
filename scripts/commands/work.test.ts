@@ -201,6 +201,30 @@ test("where the repository has a host, closing pushes the branch and says how th
   );
 });
 
+test("a work starts from where the host has the default branch, which follows the person's merge there", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const repository = project({ verify: [PASSES], provider: "github" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  mustGit(repository, "push", "origin", "main");
+  // What the person merges on the host reaches it from elsewhere.
+  const elsewhere = temporaryFolder();
+  mustGit(elsewhere, "clone", remote, ".");
+  commitFile(elsewhere, "merged.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+
+  assert.ok(open(repository, "add-login").includes("updated  main to origin/main"));
+  assert.ok(existsSync(join(repository, "merged.txt")));
+
+  // Where the two have parted, the person brings them together.
+  mustGit(repository, "switch", "main");
+  commitFile(repository, "local.txt", "one\n");
+  commitFile(elsewhere, "more.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+  assert.throws(() => open(repository, "next"), /main is 1 commit behind origin\/main and cannot simply follow it/);
+  assert.equal(mustGit(repository, "branch", "--show-current"), "main");
+});
+
 test("a push that fails leaves the work closed, and closing again pushes it", () => {
   const remote = temporaryFolder();
   const repository = project({ verify: [PASSES], provider: "other" });

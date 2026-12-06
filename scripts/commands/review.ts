@@ -2,11 +2,12 @@
 // that the reviewers read and says which to run; the second records a reviewer's answer and says what comes next. A
 // round's state is kept in git's folder, never committed: the work's file receives its summary when the work closes.
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { cardNames, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
-import { PLUGIN_ROOT } from "../lib/paths.ts";
+import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
 import {
   countFailedAlone,
@@ -34,7 +35,7 @@ import {
 } from "../lib/review.ts";
 import { scanLine } from "../lib/scan.ts";
 import { runVerify } from "../lib/verify.ts";
-import { isClosed, parseWork, WORK_FOLDER } from "../lib/work.ts";
+import { isClosed, isLane, LANES, parseWork, WORK_FOLDER } from "../lib/work.ts";
 import { packedScans, workAudits, workSecrets } from "./scans.ts";
 
 /** The work's files are left out of what is reviewed: they hold the author's account, which the reviewers do not read. */
@@ -79,12 +80,22 @@ function sameChange(root: string, one: string, other: string): boolean {
   return tryGit(root, "diff", "--quiet", one, other, "--", ...REVIEWED).ok;
 }
 
-/** The files that a work's branch changes, the work's files apart, or null where the default branch gives no base. */
+/** The mark of what the work's file asks of the change: a round reads the change against it, so a new ask is a new round. */
+function markOf(sections: [string, string][]): string {
+  return createHash("sha256").update(JSON.stringify(sections)).digest("hex").slice(0, 16);
+}
+
+/**
+ * The files that a work's branch changes, the work's files apart, or null where the default branch gives no base. A
+ * file that moved counts at both its places, so that one taken out of a sensitive path is seen. The profile counts
+ * only where the base holds one: the work that makes a project join brings a profile, and changes none.
+ */
 function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
   const base = git(root, "merge-base", defaultBranch, head);
   if (base === null) return null;
-  const paths = mustGit(root, "diff", "--name-only", base, head, "--", ...REVIEWED);
-  return paths === "" ? [] : paths.split("\n");
+  const paths = mustGit(root, "diff", "--name-only", "--no-renames", base, head, "--", ...REVIEWED);
+  const joining = !tryGit(root, "cat-file", "-e", `${base}:${PROFILE_FILE}`).ok;
+  return paths === "" ? [] : paths.split("\n").filter((path) => !(joining && path === PROFILE_FILE));
 }
 
 /** Why security is reviewed too. The script decides it, from what the author cannot word away: the paths and the lane. */
@@ -92,6 +103,10 @@ function securityReasons(paths: string[], profile: Profile, lane: string): strin
   const reasons = sensitiveReasons(paths, profile.sensitivePaths);
   if (lane === "planned") reasons.push("the planned lane, whose changes are always read for security");
   return reasons;
+}
+
+function noBase(defaultBranch: string): string {
+  return `${defaultBranch} is not a branch here, so the change has no base to be read from`;
 }
 
 function instructions(root: string, work: string, round: Round, reasons: string[], log: Log): void {
@@ -117,6 +132,9 @@ export function review(folder: string, log: Log): void {
   const work = currentWork(root);
   const parsed = parseWork(work.text);
   const lane = parsed.header.get("Lane") ?? "";
+  // The line is read as it is written: a lane with words after it would otherwise pass for none of the three.
+  if (!isLane(lane))
+    throw new Error(`${work.path}: "Lane" must be ${LANES.join(", ")}, alone on its line: it is "${lane}"`);
   if (lane === "quick") {
     log("The quick lane has no review.");
     return;
@@ -128,22 +146,38 @@ export function review(folder: string, log: Log): void {
 
   const head = mustGit(root, "rev-parse", "HEAD");
   const base = git(root, "merge-base", profile.defaultBranch, "HEAD");
-  if (base === null)
-    throw new Error(`${profile.defaultBranch} is not a branch here, so the change has no base to be read from`);
+  if (base === null) throw new Error(noBase(profile.defaultBranch));
   const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
   if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
   const paths = changedPaths(root, profile.defaultBranch, head) ?? [];
+  const sections = PACKED_SECTIONS.map((heading): [string, string] => [
+    heading,
+    (parsed.sections.get(heading) ?? []).join("\n").trim(),
+  ]);
+  const asked = markOf(sections);
 
   const rounds = readRounds(root, work.name);
   const last = rounds.at(-1);
   const reasons = securityReasons(paths, profile, lane);
-  if (last !== undefined && sameChange(root, last.head, head)) {
-    if (missingReports(last).length > 0) return instructions(root, work.name, last, reasons, log);
-    if (roundPassed(last))
+  const wanted = new Set<Reviewer>(["reviewer"]);
+  if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer")))
+    wanted.add("security-reviewer");
+  // A round stands for this commit where it read the same change, with every reviewer that the change calls for now.
+  const stands =
+    last !== undefined &&
+    sameChange(root, last.head, head) &&
+    [...wanted].every((reviewer) => last.reviewers.includes(reviewer));
+  if (last !== undefined && stands) {
+    const complete = missingReports(last).length === 0;
+    if (complete && roundPassed(last))
       return log(`The review passed already on this change, in round ${last.round}. Go on to finish the work.`);
-    throw new Error(
-      `round ${last.round} failed, and the change is the same: correct what fails it and commit, then run this again`,
-    );
+    // What the person decided about a finding is written in the work's file, and the next round reads the change against it.
+    if (last.asked === undefined || last.asked === asked) {
+      if (!complete) return instructions(root, work.name, last, reasons, log);
+      throw new Error(
+        `round ${last.round} failed, and neither the change nor what the work's file asks of it is different: correct what fails it and commit, then run this again`,
+      );
+    }
   }
 
   // A round whose reports were never all recorded was not run: the new one takes its place and its number.
@@ -165,13 +199,11 @@ export function review(folder: string, log: Log): void {
   const audits = workAudits(root, work.name, paths);
   for (const audit of audits) log(scanLine(audit));
 
-  const wanted = new Set<Reviewer>(["reviewer"]);
-  if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer")))
-    wanted.add("security-reviewer");
   const round: Round = {
     round: number,
     head,
     reviewers: REVIEWERS.filter((reviewer) => wanted.has(reviewer)),
+    asked,
     reports: {},
   };
   if (wanted.has("security-reviewer") && reasons.length === 0)
@@ -207,7 +239,7 @@ export function review(folder: string, log: Log): void {
       scans: packedScans(secrets, audits),
       commits: mustGit(root, "log", "--format=- %h %s", `${base}..${head}`),
       files,
-      sections: PACKED_SECTIONS.map((heading) => [heading, (parsed.sections.get(heading) ?? []).join("\n")]),
+      sections,
       principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
       cards: cardNames(profile.packs)
         .filter((card) => card !== "security" || wanted.has("security-reviewer"))
@@ -216,7 +248,7 @@ export function review(folder: string, log: Log): void {
   );
   writeFileSync(
     join(target, "meta.json"),
-    `${JSON.stringify({ round: number, head, reviewers: round.reviewers }, null, 2)}\n`,
+    `${JSON.stringify({ round: number, head, reviewers: round.reviewers, asked }, null, 2)}\n`,
   );
   instructions(root, work.name, round, reasons, log);
 }
@@ -249,6 +281,10 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   writeFileSync(join(roundFolder(root, work.name, round.round), `${reviewer}.md`), reportText(answer));
   round.reports[reviewer] = reportText(answer);
   log(`recorded ${reviewer}: ${report.verdict}${findingsLine(report.findings)}`);
+  if (report.overruled)
+    log(
+      "It says `pass` and names a finding of medium severity or more in the change: the finding counts, and it fails.",
+    );
   if (report.graveBefore)
     log("It names a critical or high hole that was there before this change: tell the person now.");
 
@@ -256,9 +292,9 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   if (missing.length > 0) return log(`Still to record in round ${round.round}: ${missing.join(", ")}.`);
   log("");
   if (roundPassed(round)) {
-    log(
-      `Round ${round.round} passed. Correct its low findings with the rest of the work, or list them under "Left over"; then finish the work.`,
-    );
+    log(`Round ${round.round} passed. Go on to finish the work.`);
+    log("What it left open is copied into the work's file when the work closes. A change of the code now is read by");
+    log("another round: correct a low finding only where that is worth it.");
   } else if (countFailedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);
   } else {
@@ -282,16 +318,20 @@ export interface ReviewStanding {
 
 /** Where a work's review stands for the commit that would be closed. Only a passed review closes a work. */
 export function reviewStanding({ root, profile }: Project, work: string, lane: string, head: string): ReviewStanding {
+  const paths = changedPaths(root, profile.defaultBranch, head);
+  const rounds = readRounds(root, work);
   if (lane === "quick") {
-    // The lane with no review is not a way around the review of what always has one.
-    const reasons = sensitiveReasons(changedPaths(root, profile.defaultBranch, head) ?? [], profile.sensitivePaths);
+    // The lane with no review is not a way around the review of what always has one, nor out of one that began.
+    const reasons = sensitiveReasons(paths ?? [], profile.sensitivePaths);
     const problems = reasons.map(
       (reason) =>
         `the quick lane has no review, and the change touches ${reason}: set \`Lane\` to planned in the work's file, and go on from its plan`,
     );
+    if (paths === null) problems.push(noBase(profile.defaultBranch));
+    if (rounds.length > 0)
+      problems.push("the work's review has begun, and a lane is never made smaller: set `Lane` back to what it was");
     return { problems, section: ["None: the quick lane has no review."] };
   }
-  const rounds = readRounds(root, work);
   const last = rounds.at(-1);
   const standing = (problem: string | null): ReviewStanding => ({
     problems: problem === null ? [] : [problem],
@@ -301,6 +341,11 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
   if (!sameChange(root, last.head, head)) {
     return standing(
       `the change is not the one that round ${last.round} read (${last.head.slice(0, 7)}): run \`honsha review\` again`,
+    );
+  }
+  if (securityReasons(paths ?? [], profile, lane).length > 0 && !last.reviewers.includes("security-reviewer")) {
+    return standing(
+      `round ${last.round} was not read for security, and the change is now: run \`honsha review\` again`,
     );
   }
   const missing = missingReports(last);

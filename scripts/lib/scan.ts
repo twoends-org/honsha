@@ -16,6 +16,14 @@ export interface Tool {
   /** How to install it, by platform; elsewhere the page says. */
   install: Partial<Record<NodeJS.Platform, string>>;
   page: string;
+  /** The oldest version that has the commands the plugin runs, as major and minor, where an older one is about. */
+  oldest?: [number, number];
+}
+
+/** Whether a version, as `8.18.2`, is older than the oldest that the plugin can use. */
+export function isTooOld(version: string, [major, minor]: [number, number]): boolean {
+  const [has = 0, hasMinor = 0] = version.split(".").map(Number);
+  return has < major || (has === major && hasMinor < minor);
 }
 
 export const GIT: Tool = {
@@ -32,6 +40,8 @@ export const GITLEAKS: Tool = {
   without: "no scan reads the repository's history for secrets",
   install: { win32: "winget install --id Gitleaks.Gitleaks --exact", darwin: "brew install gitleaks" },
   page: "https://github.com/gitleaks/gitleaks/releases",
+  // `gitleaks git`, which reads a range of commits, came with 8.19.
+  oldest: [8, 19],
 };
 
 /** The package managers whose own audit reads a lockfile. They come with the project's tools, so they have no install line. */
@@ -193,13 +203,24 @@ export function scanSecrets(
   const args = ["git", "--no-banner", "--no-color", "--redact", "--report-format", "json", "--report-path", report];
   if (commits !== undefined) args.push(`--log-opts=${commits}`);
   const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], { cwd: root, encoding: "utf8" });
-  if (result.error) {
+  // Only a command that is not there is "not installed": one that is there and does not start has failed.
+  if (result.error && (result.error as NodeJS.ErrnoException).code === "ENOENT") {
     return {
       what: "secrets",
       scanner: GITLEAKS.name,
       state: "missing",
       detail: `${GITLEAKS.name} is not installed, so ${GITLEAKS.without} (\`honsha doctor\` says how to install it)`,
       log: null,
+    };
+  }
+  if (result.error) {
+    writeFileSync(said, `${result.error.message}\n`);
+    return {
+      what: "secrets",
+      scanner: GITLEAKS.name,
+      state: "failed",
+      detail: `${GITLEAKS.name} did not start`,
+      log: slashes(said),
     };
   }
   // A run that ends before its scan writes no report: what it printed says why.

@@ -40,7 +40,7 @@ export function workSecrets(root: string, defaultBranch: string, work: string): 
     `gitleaks found a secret in the work's commits (${result.detail}): \`${result.log}\`. A secret that was committed is ` +
     "compromised, and a later commit does not take it out of the branch: stop and tell the person, who has it changed " +
     "where it is used and decides how its commit leaves the branch. Where it is no secret, the person alone decides to " +
-    "silence the scanner for it";
+    "silence the scanner for it: the finding's `Fingerprint`, from that file, on a line of `.gitleaksignore`";
   return { result, line: "", problem };
 }
 

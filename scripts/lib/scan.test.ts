@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GITLEAKS, installHint, readAudit, readGitleaks, scanDependencies, scanLine, scanSecrets } from "./scan.ts";
+import {
+  GITLEAKS,
+  installHint,
+  isTooOld,
+  readAudit,
+  readGitleaks,
+  scanDependencies,
+  scanLine,
+  scanSecrets,
+} from "./scan.ts";
 import {
   commitFile,
   isolateGit,
@@ -13,6 +22,13 @@ import {
 } from "./testing.ts";
 
 isolateGit();
+
+test("a version is too old below the oldest that the plugin can use", () => {
+  assert.ok(isTooOld("8.18.4", [8, 19]));
+  assert.ok(isTooOld("7.6.1", [8, 19]));
+  assert.ok(!isTooOld("8.19.0", [8, 19]));
+  assert.ok(!isTooOld("9.0", [8, 19]));
+});
 
 test("gitleaks that ends with 0 found no secret", () => {
   assert.deepEqual(readGitleaks(0, "[]"), { state: "clean", detail: "no secret in the history" });

@@ -16,8 +16,11 @@ export function isReviewer(value: string): value is Reviewer {
 /** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
 const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|$)`, "i");
 
-/** What a path can show of a sensitive change. What it cannot show belongs to the planned lane, which is always read for security. */
-const SENSITIVE: [RegExp, string][] = [
+/** Prose and style: a word of such a file's name says what it is about, not what it does, as `docs/lessons/auth.md` and `tokens.css`. */
+const NAMED_ONLY = /^docs\/|\.(md|mdx|txt|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico)$/i;
+
+/** What a word of a path can show of a sensitive change, in a file that is neither prose nor style. */
+const SENSITIVE_WORDS: [RegExp, string][] = [
   [
     word(
       "auth|authn|authz|authentication|authorization|authorisation|login|logout|signin|signup|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies",
@@ -30,6 +33,10 @@ const SENSITIVE: [RegExp, string][] = [
     ),
     "secrets or cryptography",
   ],
+];
+
+/** What a path can show of a sensitive change. What it cannot show belongs to the planned lane, which is always read for security. */
+const SENSITIVE: [RegExp, string][] = [
   [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
   [
     /^\.github\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/,
@@ -45,7 +52,9 @@ const SENSITIVE: [RegExp, string][] = [
     /(^|\/)(\.gitleaks[^/]*|\.betterleaks[^/]*|\.trivyignore|\.snyk|osv-scanner\.toml|CODEOWNERS)$/,
     "security testing or the code owners",
   ],
-  [/(^|\/)(hooks|\.husky)\//, "hooks, which run by themselves"],
+  // At the root alone: `src/hooks/` holds a framework's hooks, which are code like any other.
+  [/^(hooks|\.husky|\.githooks)\//, "hooks, which run by themselves"],
+  [/^\.claude\//, "the session's own settings, hooks and permissions"],
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
@@ -61,7 +70,8 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
   for (const path of paths) {
     const inProfile = listed.find((entry) => path === entry || path.startsWith(entry.replace(/\/*$/, "/")));
     if (inProfile !== undefined) add("listed in the profile's `sensitivePaths`", path);
-    const builtIn = SENSITIVE.find(([pattern]) => pattern.test(path));
+    const patterns = NAMED_ONLY.test(path) ? SENSITIVE : [...SENSITIVE_WORDS, ...SENSITIVE];
+    const builtIn = patterns.find(([pattern]) => pattern.test(path));
     if (builtIn !== undefined) add(builtIn[1], path);
   }
   return [...byReason].map(
@@ -80,6 +90,8 @@ export interface Report {
   findings: Record<Severity, number>;
   /** Whether it names a critical or high hole that was there before the change. */
   graveBefore: boolean;
+  /** Whether it says `pass` and names a finding that fails a change: the finding counts, and the verdict is `fail`. */
+  overruled: boolean;
 }
 
 /**
@@ -99,21 +111,37 @@ export function parseReport(answer: string): Report {
   const [, verdict, commit] = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim()) ?? [];
   if ((verdict !== "pass" && verdict !== "fail") || commit === undefined) {
     throw new Error(
-      `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the reviewer's answer whole and unchanged`,
+      `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the ` +
+        "reviewer's answer whole and unchanged, or start the reviewer again with the pack's path alone",
     );
   }
-  return { verdict, commit, ...countFindings(text) };
+  const { findings, graveBefore, failing } = countFindings(text);
+  const overruled = verdict === "pass" && failing;
+  return { verdict: overruled ? "fail" : verdict, commit, findings, graveBefore, overruled };
 }
 
-/** Counts the findings of a report by severity: a finding is a numbered line that opens with its severity in brackets. */
-export function countFindings(text: string): Pick<Report, "findings" | "graveBefore"> {
-  const counted = { findings: { critical: 0, high: 0, medium: 0, low: 0 }, graveBefore: false };
+interface Counted extends Pick<Report, "findings" | "graveBefore"> {
+  /** Whether a finding of medium severity or more is of the change itself, which fails it whatever the first line says. */
+  failing: boolean;
+}
+
+/**
+ * Counts the findings of a report by severity: a finding is a numbered line that opens with its severity in brackets,
+ * in bold or not.
+ */
+export function countFindings(text: string): Counted {
+  const counted: Counted = {
+    findings: { critical: 0, high: 0, medium: 0, low: 0 },
+    graveBefore: false,
+    failing: false,
+  };
   for (const [, found = "", before] of text.matchAll(
-    /^\s*\d+\.\s*\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim,
+    /^\s*\d+\.\s*\**\[(critical|high|medium|low)(\s*,\s*pre-existing)?\]/gim,
   )) {
     const severity = SEVERITIES.find((each) => each === found.toLowerCase());
     if (severity === undefined) continue;
     counted.findings[severity] += 1;
+    if (before === undefined && severity !== "low") counted.failing = true;
     if (before !== undefined && (severity === "critical" || severity === "high")) counted.graveBefore = true;
   }
   return counted;
@@ -211,6 +239,8 @@ export interface Round {
   round: number;
   head: string;
   reviewers: Reviewer[];
+  /** The mark of what the work's file asked when the pack was built: a round reads the change against that. */
+  asked?: string;
   /** The reports recorded so far, by reviewer. */
   reports: Partial<Record<Reviewer, string>>;
 }

@@ -153,14 +153,14 @@ export function parseAssessment(answer: string): Assessment {
   const commit = /^`?assessment ([0-9a-f]{7,40})`?$/.exec(first.trim())?.[1];
   if (commit === undefined) {
     throw new Error(
-      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}": record the assessor's answer whole and unchanged`,
+      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}": record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone`,
     );
   }
   const body = rest.join("\n").trim();
   const missing = NEEDED.filter((heading) => !new RegExp(`^## ${heading}\\s*$`, "im").test(body));
   if (missing.length > 0) {
     throw new Error(
-      `the assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}: record the assessor's answer whole and unchanged`,
+      `the assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}: record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone`,
     );
   }
   return { commit, findings: countFindings(body).findings, body };

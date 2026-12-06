@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { personWrote } from "../lib/project.ts";
 import { parseWork } from "../lib/work.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { commitFile, fillWork, isolateGit, joinedProject, mustGit, temporaryRepository } from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
 import { workCheck, workClose, workNew } from "./work.ts";
 
@@ -28,6 +28,13 @@ function capture(run: (log: (line: string) => void) => void): string {
   const lines: string[] = [];
   run((line) => lines.push(line));
   return lines.join("\n");
+}
+
+/** Rewrites the work's file and commits it alone. */
+function editWork(repository: string, change: (text: string) => string): void {
+  const file = join(repository, "docs", "work", `${NAME}.md`);
+  writeFileSync(file, change(readFileSync(file, "utf8")));
+  mustGit(repository, "commit", "--all", "--message", "change the work's file");
 }
 
 const head = (repository: string): string => mustGit(repository, "rev-parse", "HEAD");
@@ -165,7 +172,54 @@ test("a round that failed is not run again on the same change", () => {
     record(repository, "reviewer", "fail", "1. [high] src.txt:1 — wrong"),
     /Round 1 failed\. Correct in one go/,
   );
-  assert.throws(() => runReview(repository), /round 1 failed, and the change is the same/);
+  assert.throws(() => runReview(repository), /round 1 failed, and neither the change nor what the work's file asks/);
+});
+
+test("what the person decides about a finding is written in the work's file, and the same change gets its next round", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — no limit");
+  editWork(repository, (text) =>
+    text.replace("- the rest", '- the rest\n- a limit, which the person takes: "not now"'),
+  );
+  assert.match(runReview(repository), /Round 2, on commit/);
+  assert.match(readFileSync(roundFile(repository, 2, "pack.md"), "utf8"), /a limit, which the person takes/);
+});
+
+test("the lane is one of the three, alone on its line: words after it make no review lighter", () => {
+  const repository = workWithChange("src.txt", "planned");
+  editWork(repository, (text) => text.replace("- Lane: planned", "- Lane: planned (touches the login)"));
+  assert.throws(() => runReview(repository), /"Lane" must be quick, standard, planned, alone on its line/);
+});
+
+test("a lane that is raised after a round takes the reviewer that it calls for", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  editWork(repository, (text) => text.replace("- Lane: standard", "- Lane: planned"));
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /round 1 was not read for security, and the change is now/);
+  assert.match(runReview(repository), /Round 2, on commit[\s\S]*honsha:security-reviewer/);
+});
+
+test("a lane that is lowered after a round closes nothing", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  editWork(repository, (text) => text.replace("- Lane: standard", "- Lane: quick"));
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /the work's review has begun, and a lane is never made smaller/);
+});
+
+test("a report that says pass and names a finding that fails a change is a failed round", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  const shown = record(repository, "reviewer", "pass", "1. **[high]** src.txt:1 — wrong");
+  assert.match(
+    shown,
+    /^recorded reviewer: fail \(1 high\)\nIt says `pass` and names a finding of medium severity or more/,
+  );
+  assert.match(shown, /Round 1 failed/);
 });
 
 test("the next round gives the reviewers what changed and their last report", () => {
@@ -300,6 +354,34 @@ test("the quick lane is no way around the review of a sensitive file", () => {
     shown,
     /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: set `Lane` to planned/,
   );
+});
+
+test("the quick lane sees a file that is moved out of a sensitive path, and a change of the profile", () => {
+  const moved = joinedProject();
+  commitFile(moved, "auth.js", "one\n");
+  workNew(moved, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  fillWork(moved, NAME);
+  mustGit(moved, "mv", "auth.js", "helper.js");
+  mustGit(moved, "commit", "--message", "move it");
+  const shown = capture((log) => assert.throws(() => workCheck(moved, log), /cannot be closed yet/));
+  assert.match(shown, /the change touches authentication, sessions or permissions: auth\.js/);
+
+  const profile = joinedProject();
+  workNew(profile, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  fillWork(profile, NAME);
+  commitFile(profile, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(0)"'], language: "it" })}\n`);
+  const said = capture((log) => assert.throws(() => workCheck(profile, log), /cannot be closed yet/));
+  assert.match(said, /the change touches the project's profile/);
+});
+
+test("the work that makes a project join brings its profile, and closes in the quick lane", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "A project.\n");
+  writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: ['node -e "process.exit(0)"'] })}\n`);
+  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  assert.match(mustGit(repository, "diff", "--name-only", "main", "HEAD"), /^honsha\.json$/m);
+  workCheck(repository, () => {});
 });
 
 test("the quick lane closes with no review, and says so", () => {

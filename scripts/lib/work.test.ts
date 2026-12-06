@@ -183,6 +183,16 @@ test("a heading inside a code block opens no section", () => {
   assert.deepEqual(workProblems(fenced), []);
 });
 
+test("a heading of the author's inside the plan opens no section, and the approval under it is found", () => {
+  const parted = complete("planned").replace(
+    "Add the form, then the session.",
+    "### Steps\n\nAdd the form.\n\n### Risks\n\nNone.",
+  );
+  assert.deepEqual(workProblems(parted), []);
+  assert.ok(parseWork(parted).sections.get("Plan")?.includes("### Risks"));
+  assert.ok(parseWork(parted).sections.has("Outcome/What changed"));
+});
+
 test("closing sets the status and the day, and writes the verification", () => {
   const closed = closeWork(complete("standard"), ["- `npm test`: passed"], "2026-12-07");
   const work = parseWork(closed);

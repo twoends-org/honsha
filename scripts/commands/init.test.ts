@@ -16,7 +16,10 @@ function runInit(folder: string): string[] {
 
 test("it writes the profile, the documents and the guard", () => {
   const repository = temporaryRepository();
-  runInit(repository);
+  const lines = runInit(repository);
+  // What it wrote is the change of the project's first work, and it says how that work is opened.
+  assert.match(lines.join("\n"), /Open it with `honsha work new join-honsha --lane quick`/);
+  assert.doesNotMatch(runInit(repository).join("\n"), /Next/);
   assert.deepEqual(parseProfile(readFileSync(join(repository, "honsha.json"), "utf8")).defaultBranch, "main");
   for (const name of ["vision.md", "architecture.md", "conventions.md", "data-model.md"]) {
     assert.ok(existsSync(join(repository, "docs", "project", name)), name);

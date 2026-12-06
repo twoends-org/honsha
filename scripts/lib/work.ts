@@ -61,6 +61,9 @@ export interface Work {
   sections: Map<string, string[]>;
 }
 
+/** The one section that has sections under it. Elsewhere a `###` line is the author's own text, as in a plan with parts. */
+const WITH_PARTS = "Outcome";
+
 export function parseWork(text: string): Work {
   const work: Work = { title: "", header: new Map(), sections: new Map() };
   let section: string | null = null;
@@ -69,7 +72,7 @@ export function parseWork(text: string): Work {
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("```")) fenced = !fenced;
     const [, level, heading] = fenced ? [] : (/^(##|###) (.*)$/.exec(line) ?? []);
-    if (level !== undefined && heading !== undefined) {
+    if (level !== undefined && heading !== undefined && (level === "##" || parent === WITH_PARTS)) {
       const name = heading.trim();
       if (level === "##") parent = name;
       section = level === "##" ? name : `${parent}/${name}`;
@@ -102,9 +105,7 @@ export function planProblems(work: Work): string[] {
   const approval = plan.map((line) => /^Approved:\s*(.*)$/.exec(line)?.[1]).find((value) => value !== undefined);
   if (!isFilled(plan.filter((line) => !line.startsWith("Approved:")))) problems.push('"Plan" is not filled in');
   if (approval === undefined || approval.trim() === "" || PLACEHOLDER.test(approval)) {
-    problems.push(
-      '"Plan" is not approved: once the person has said yes, write their words and the date after "Approved:"',
-    );
+    problems.push('"Plan" is not approved: once the person has said yes, write their words after "Approved:"');
   }
   return problems;
 }

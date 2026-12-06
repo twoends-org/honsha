@@ -6,13 +6,17 @@ import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensurePrePush } from "../lib/pre-push.ts";
 import { readProfile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
-import { AUDITS, GIT, GITLEAKS, installHint, toolVersion, type Tool } from "../lib/scan.ts";
+import { AUDITS, GIT, GITLEAKS, installHint, isTooOld, toolVersion, type Tool } from "../lib/scan.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, log: Log): boolean {
   const version = toolVersion(each);
-  if (version !== null) log(`ok       ${each.name} ${version}`);
-  else log(`missing  ${each.name}: without it ${each.without}. Install: ${installHint(each)}`);
+  if (version === null) log(`missing  ${each.name}: without it ${each.without}. Install: ${installHint(each)}`);
+  else if (each.oldest !== undefined && isTooOld(version, each.oldest))
+    log(
+      `old      ${each.name} ${version}: the plugin needs ${each.oldest.join(".")} or later. Update: ${installHint(each)}`,
+    );
+  else log(`ok       ${each.name} ${version}`);
   return version !== null;
 }
 

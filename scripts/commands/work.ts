@@ -46,6 +46,26 @@ export interface NewWork {
   today: string;
 }
 
+/**
+ * Brings the default branch here to where the host has it, before a work starts from it: a change that the person
+ * merged on the host is otherwise missing from the work, and comes back as a conflict. The branch only follows the
+ * person's own merge; where it cannot, the person sorts it out.
+ */
+function catchUp(root: string, { defaultBranch, provider }: Project["profile"], log: Log): void {
+  if (provider === "none") return;
+  const remote = `origin/${defaultBranch}`;
+  if (!tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok)
+    log(`warning  origin did not answer, so ${defaultBranch} may be behind it`);
+  const behind = Number(git(root, "rev-list", "--count", `HEAD..refs/remotes/${remote}`) ?? 0);
+  if (behind === 0) return;
+  if (!tryGit(root, "merge", "--ff-only", `refs/remotes/${remote}`).ok) {
+    throw new Error(
+      `${defaultBranch} is ${behind} commit${behind === 1 ? "" : "s"} behind ${remote} and cannot simply follow it: tell the person, who brings the two together`,
+    );
+  }
+  log(`updated  ${defaultBranch} to ${remote}`);
+}
+
 export function workNew(folder: string, { slug, lane, title, today }: NewWork, log: Log): void {
   const { root, profile } = projectAt(folder);
   checkSlug(slug);
@@ -59,6 +79,7 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
       `a work starts from ${profile.defaultBranch}, and this is ${current || "no branch"}: switch to it first`,
     );
   }
+  catchUp(root, profile, log);
 
   const name = workName(highestNumber(takenNames(root)) + 1, slug);
   const branch = `${BRANCH_PREFIX}${name}`;

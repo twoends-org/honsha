@@ -4,12 +4,12 @@ import {
   addLesson,
   checkTopic,
   FIELD_LIMIT,
-  holdsAll,
   lessonsLine,
   parseFields,
   parseTopic,
   shownLesson,
   TOPIC_CAP,
+  wordsHeld,
   type Lesson,
 } from "./lessons.ts";
 
@@ -92,11 +92,11 @@ test("a file that a person rewrote by hand is still read", () => {
   ]);
 });
 
-test("a lesson is found by every word given, in its topic or its text, whatever the case", () => {
+test("a lesson is found by the words that it holds, in its topic or its text, whatever the case", () => {
   const one = { heading: "2026-12-06", symptom: "CI fails.", cause: "The lockfile was missing.", do: "Commit it." };
-  assert.ok(holdsAll("build", one, ["LOCKFILE", "build"]));
-  assert.ok(holdsAll("build", one, ["ci"]));
-  assert.ok(!holdsAll("build", one, ["lockfile", "deploy"]));
+  assert.equal(wordsHeld("build", one, ["LOCKFILE", "build"]), 2);
+  assert.equal(wordsHeld("build", one, ["lockfile", "deploy"]), 1);
+  assert.equal(wordsHeld("build", one, ["deploy"]), 0);
   assert.deepEqual(shownLesson("build", "machine", one), [
     "build (machine), 2026-12-06",
     "  Symptom: CI fails.",

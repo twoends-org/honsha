@@ -27,7 +27,7 @@ Out:
 
 <standard: a few lines. planned: the steps, what they assume, what could go wrong, what was considered and set aside>
 
-Approved: <the person's words, and the date>
+Approved: <the person's words>
 
 ## Outcome
 

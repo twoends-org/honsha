@@ -6,7 +6,7 @@ import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecord } from "./commands/review.ts";
-import { securityAssess, securityRecord, securityScan } from "./commands/security.ts";
+import { securityAssess, securityRecord } from "./commands/security.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
@@ -146,7 +146,7 @@ const COMMANDS = new Map<string, Command>([
     {
       usage: "lesson find [word…]",
       summary:
-        "Print the lessons, the project's and the machine's, that hold every word. With no word, name the topics.",
+        "Print the lessons, the project's and the machine's, that hold any of the words, the closest first. With no word, name the topics.",
       run(args) {
         lessonFind(here(), args, log);
       },
@@ -161,18 +161,6 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         if (args.length > 1) throw new Error("topics takes one card at most, such as code");
         topics(here(), args[0], log);
-      },
-    },
-  ],
-  [
-    "security scan",
-    {
-      usage: "security scan",
-      summary:
-        "Run the scans over the whole repository: its history for secrets, its lockfiles for vulnerable dependencies.",
-      run(args) {
-        nothingMore("security scan", args);
-        securityScan(here(), log);
       },
     },
   ],
@@ -192,7 +180,7 @@ const COMMANDS = new Map<string, Command>([
     "security record",
     {
       usage: "security record   (the assessor's answer on stdin)",
-      summary: "Write the project's security report from the assessor's answer, whole and unchanged.",
+      summary: "Write the project's security report from the assessor's answer, and commit it with the work's outcome.",
       run(args) {
         nothingMore("security record", args);
         securityRecord(here(), piped("the assessor's answer"), today(), log);

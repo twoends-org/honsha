@@ -40,9 +40,9 @@ Before a plan of the planned lane, run `honsha topics`: it says when to consider
 on this work. `honsha topics <card>` prints a card of the practice that the reviewers hold the change against.
 
 Write the **Plan**. Standard: a few lines. Planned: the steps, what they assume, what could go wrong, and what you
-considered and set aside. Show it to the person and stop. Write no code before their yes; then put their words and the
-date after `Approved:`. Until then the plugin refuses an edit of any file but the work's own. A plan that changes
-afterwards is approved again.
+considered and set aside. Show it to the person and stop. Write no code before their yes; then put their words after
+`Approved:`. Until then the plugin refuses an edit of any file but the work's own. A plan that changes afterwards is
+approved again.
 
 ## 5. Do the work
 
@@ -51,8 +51,8 @@ afterwards is approved again.
 - `honsha verify` runs the project's checks; run it as you go.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
-  smaller one: the work then takes the larger lane, by the `Lane` line of its file, which says why, and goes on from
-  the plan and its approval. A lane is never made smaller.
+  smaller one: the work then takes the larger lane. Put the lane's name, alone, on the `Lane` line of its file, say
+  why under Deviations, and go on from the plan and its approval. A lane is never made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
 - Write a lesson when you learn it, and before the review: what the next work would pay for again, such as an
   assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
@@ -62,44 +62,25 @@ afterwards is approved again.
 
 ## 6. Have it reviewed (standard and planned)
 
-With everything committed, run `honsha review`. It runs the project's checks, builds the pack that the reviewers read
-and names the agents to start: start them together, each with the prompt that it prints and nothing more, since your
-account of the change is not theirs to read. Pipe each answer, whole and unchanged, to
-`honsha review record <reviewer>`, and do what it prints.
+With everything committed, run `honsha review`, and do what it prints: it names the agents to start and the command
+that records each answer. Give an agent the prompt that it prints and nothing more, since your account of the change
+is not theirs to read. The command decides by itself who reads the change, and takes no option.
 
-The command takes no option, and nothing else has a change reviewed. It decides by itself who reads the change: the
-security reviewer too in the planned lane, where a path shows a sensitive change, and where the profile's
-`sensitivePaths` lists it. Where the change touches a lockfile it has the dependencies audited, and the pack carries
-what the audit said: a vulnerable dependency that the change brings in is the security reviewer's to judge.
-
-The rounds are yours to run, without the person:
-
-- A round that fails: correct in one go everything that fails it and, where its cause could come back, write the
-  lesson with the correction; commit, then `honsha review` again.
-- You never set aside a finding of medium severity or more. One that you hold to be wrong you show to be wrong in the
-  change itself, with a test that proves the behaviour or a comment where a reader would stumble as the reviewer did:
-  the next round withdraws the finding or confirms it.
-- A low finding you correct with the rest, or list under "Left over".
-
-Stop and go to the person only when a correction needs something outside the scope, when a reviewer confirms a finding
-that you showed to be wrong, when three rounds have failed, or when a reviewer names a critical or high hole that was
-there before the change. Give them the finding in the reviewer's words, and what you recommend. After three failed
-rounds the command refuses the next until the person has written.
-
-Only a review that passed closes a work. What the person decides about a finding, a limit that they take for instance,
-you write in their words where the reviewers read it, in the work's Scope or criteria: the next round judges the change
-against that.
+The rounds are yours to run, without the person, as the command says after each. You never set aside a finding of
+medium severity or more. Go to the person only when a correction needs something outside the scope, when a reviewer
+confirms a finding that you showed to be wrong, or when the command says to. Give them the finding in the reviewer's
+words, and what you recommend. What they decide about it, a limit that they take for instance, you write in their
+words in the work's Scope or criteria: the next round judges the change against that.
 
 ## 7. Finish, and stop
 
-1. Fill **Outcome** in: what changed, the deviations, what is left over. Leave **Review** and **Verification** as they
-   are: the close writes them.
-2. Commit, and run `honsha work check` until it says that the work can be closed. In every lane it reads the work's
-   commits for secrets, as `honsha review` does. A secret that it finds is compromised, and no later commit takes it
-   out of the branch: stop at once and tell the person, who has it changed where it is used and decides how its
-   commit leaves the branch. You never rewrite the branch and never silence the scanner by yourself.
-3. Tell the person what changed, how to try it, what deviated, what the reviewers left, what is left over and which
-   lessons you wrote, and stop for their verification.
+1. Fill **Outcome** in: what changed, the deviations, what is left over. The close writes **Review** and
+   **Verification**.
+2. Commit, and run `honsha work check` until it says that the work can be closed. Where it finds a secret in the
+   work's commits, stop at once and tell the person: you never rewrite the branch and never silence the scanner by
+   yourself.
+3. Tell the person what changed and how to try it, and what they would not expect: a deviation, a finding that the
+   reviewers left open, something left over. Stop for their verification.
 
 ## 8. Close
 

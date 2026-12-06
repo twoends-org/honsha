@@ -137,8 +137,13 @@ test("the lessons of both stores are found by their words, and the topics are na
   );
   const both = capture((log) => lessonFind(repository, ["the"], log));
   assert.match(both, /^build \(project\)[\s\S]*\n\nshell \(machine\), 2026-12-06\n/);
+  // The words of a request are found one by one, and the lesson that holds the most of them comes first.
   assert.match(
-    capture((log) => lessonFind(repository, ["lockfile", "heredoc"], log)),
-    /^No lesson holds all of: lockfile heredoc\./,
+    capture((log) => lessonFind(repository, ["heredoc", "lockfile", "shell"], log)),
+    /^shell \(machine\)[\s\S]*\n\nbuild \(project\)/,
+  );
+  assert.match(
+    capture((log) => lessonFind(repository, ["kubernetes"], log)),
+    /^No lesson holds any of: kubernetes\./,
   );
 });

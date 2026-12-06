@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { test } from "node:test";
 import { stateFolder } from "../lib/project.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
 import { securityAssess, securityRecord } from "./security.ts";
 import { workCheck, workClose, workNew } from "./work.ts";
 
@@ -112,8 +112,17 @@ test("the assessor's answer becomes the project's report, and what comes next is
   const shown = capture((log) => securityRecord(repository, answer(head.slice(0, 7)), TODAY, log));
   assert.match(
     shown,
-    /^wrote {4}docs\/security\/assessment\.md: \(1 medium\)\n\nNext:\n1\. Commit the report\. Correct nothing/,
+    /^committed docs\/security\/assessment\.md: 1 medium\n\nNext: tell the person the findings from the gravest/,
   );
+  // The command leaves nothing for the session to write: the work's outcome is filled in and all is committed.
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  assert.match(mustGit(repository, "log", "-1", "--format=%s"), /^docs\(security\): assess [0-9a-f]{7}$/);
+  const work = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
+  assert.match(
+    work,
+    /### What changed\n\n`docs\/security\/assessment\.md` holds the assessment of commit [0-9a-f]{7}: 1 medium\./,
+  );
+  assert.match(work, /### Left over\n\nWhat was found waits for the person: each correction is a work of its own\./);
   const report = readFileSync(join(repository, REPORT), "utf8");
   assert.match(
     report,
@@ -141,7 +150,6 @@ test("an answer for another commit, or with no assessment begun, is refused and 
 test("the assessment's work closes as any work of the quick lane, with the report as its one change", () => {
   const { repository, head } = assessed();
   securityRecord(repository, answer(head), TODAY, () => {});
-  fillWork(repository, WORK);
   workCheck(repository, () => {});
   workClose(repository, TODAY, () => {});
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
@@ -158,8 +166,12 @@ test("the assessment's work closes as any work of the quick lane, with the repor
 test("a public repository commits the count of the findings and none of them, and this machine keeps the whole report", () => {
   const { repository, head } = assessed({ public: true });
   const shown = capture((log) => securityRecord(repository, answer(head), TODAY, log));
-  assert.match(shown, /^The repository is public, so the report that is committed holds no finding\. The whole one: /m);
-  assert.match(shown, /nothing of what they are or where/);
+  assert.match(
+    shown,
+    /^The repository is public, so what is committed counts the findings and holds none\. Read them in /m,
+  );
+  assert.match(shown, /write of them in no committed file/);
+  assert.doesNotMatch(readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8"), /auth\.js/);
   const committed = readFileSync(join(repository, REPORT), "utf8");
   assert.match(committed, /^- Findings: 1 medium$/m);
   assert.match(committed, /^## Findings not committed$/m);
@@ -167,7 +179,6 @@ test("a public repository commits the count of the findings and none of them, an
   const kept = join(stateFolder(repository), "security", WORK, "report.md");
   assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
 
-  fillWork(repository, WORK);
   workClose(repository, TODAY, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
@@ -182,7 +193,6 @@ test("a public repository commits the count of the findings and none of them, an
 test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
   const { repository, head } = assessed();
   securityRecord(repository, answer(head), TODAY, () => {});
-  fillWork(repository, WORK);
   workClose(repository, TODAY, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);

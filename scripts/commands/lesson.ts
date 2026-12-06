@@ -7,7 +7,6 @@ import { join } from "node:path";
 import {
   addLesson,
   checkTopic,
-  holdsAll,
   isStore,
   LESSONS_FOLDER,
   parseFields,
@@ -15,6 +14,7 @@ import {
   shownLesson,
   STORES,
   TOPIC_CAP,
+  wordsHeld,
   type Store,
 } from "../lib/lessons.ts";
 import { currentWork, machineFolder, projectAt, type Log } from "../lib/project.ts";
@@ -70,7 +70,15 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
 
   const file = join(target, `${topic}.md`);
   const others = topicsOf(root, store).map((each) => each.topic);
-  const text = addLesson(existsSync(file) ? readFileSync(file, "utf8") : null, topic, { heading, ...lesson });
+  let text: string;
+  try {
+    text = addLesson(existsSync(file) ? readFileSync(file, "utf8") : null, topic, { heading, ...lesson });
+  } catch (error) {
+    // A refusal sends its reader to the topic's file, and the machine's is in no repository: say where it is.
+    throw new Error(`${error instanceof Error ? error.message : String(error)} (${file.replaceAll("\\", "/")})`, {
+      cause: error,
+    });
+  }
   mkdirSync(target, { recursive: true });
   writeFileSync(file, text);
 
@@ -82,7 +90,10 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   if (store === "project") log("Commit it with the work.");
 }
 
-/** With no word it names the topics; with words it prints the lessons that hold them all. */
+/** The most lessons that one search prints: what holds the most words is among them. */
+const SHOWN_LESSONS = 10;
+
+/** With no word it names the topics; with words it prints the lessons that hold any of them, the closest first. */
 export function lessonFind(folder: string, words: string[], log: Log): void {
   const { root } = projectAt(folder);
   if (words.length === 0) {
@@ -93,17 +104,25 @@ export function lessonFind(folder: string, words: string[], log: Log): void {
     for (const line of lines.length > 0 ? lines : ["No lesson is written yet."]) log(line);
     return;
   }
+  // The words are a request's own, so a lesson that holds any of them is found: the one that holds the most comes first.
   const found = STORES.flatMap((store) =>
     topicsOf(root, store).flatMap(({ topic, text }) =>
-      parseTopic(text)
-        .filter((lesson) => holdsAll(topic, lesson, words))
-        .map((lesson) => shownLesson(topic, store, lesson)),
+      parseTopic(text).map((lesson) => ({
+        held: wordsHeld(topic, lesson, words),
+        lines: shownLesson(topic, store, lesson),
+      })),
     ),
-  );
+  )
+    .filter(({ held }) => held > 0)
+    .toSorted((one, other) => other.held - one.held);
   if (found.length === 0)
-    return log(`No lesson holds all of: ${words.join(" ")}. \`honsha lesson find\` alone names the topics.`);
-  found.forEach((lines, index) => {
+    return log(`No lesson holds any of: ${words.join(" ")}. \`honsha lesson find\` alone names the topics.`);
+  found.slice(0, SHOWN_LESSONS).forEach(({ lines }, index) => {
     if (index > 0) log("");
     for (const line of lines) log(line);
   });
+  if (found.length > SHOWN_LESSONS) {
+    log("");
+    log(`And ${found.length - SHOWN_LESSONS} more that hold fewer of the words: give fewer words, or a topic's name.`);
+  }
 }
