@@ -1,0 +1,8 @@
+{
+  "name": "honsha",
+  "description": "One way of working for every repository that holds a honsha.json: a small start context, a workflow from intent to verified change, fresh-context reviewers, lessons and shared practice.",
+  "author": {
+    "name": "twoends"
+  },
+  "license": "MIT"
+}

@@ -1,0 +1,42 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { defaultProfile, parseProfile } from "./profile.ts";
+
+test("an empty profile takes every default, so that a new key breaks no project", () => {
+  assert.deepEqual(parseProfile("{}"), defaultProfile());
+});
+
+test("a key that is given replaces its default and leaves the others", () => {
+  const profile = parseProfile('{"language": "it", "verify": ["npm test"]}');
+  assert.equal(profile.language, "it");
+  assert.deepEqual(profile.verify, ["npm test"]);
+  assert.equal(profile.defaultBranch, "main");
+});
+
+test("an unknown key is refused by its name", () => {
+  assert.throws(() => parseProfile('{"defaultbranch": "main"}'), /"defaultbranch" is not a key of the profile/);
+});
+
+test("every wrong value is named in one error", () => {
+  const wrong = '{"language": "Italian", "provider": "gitlab", "verify": "npm test", "securityAssessmentDays": 0}';
+  assert.throws(() => parseProfile(wrong), (error: Error) => {
+    for (const key of ["language", "provider", "verify", "securityAssessmentDays"]) {
+      assert.match(error.message, new RegExp(`"${key}" must be`));
+    }
+    return true;
+  });
+});
+
+test("a list holds no empty entry", () => {
+  assert.throws(() => parseProfile('{"sensitivePaths": ["src/auth", " "]}'), /"sensitivePaths" must be/);
+});
+
+test("what is not one JSON object is refused", () => {
+  assert.throws(() => parseProfile("{"), /is not valid JSON/);
+  assert.throws(() => parseProfile("[]"), /must hold one JSON object/);
+  assert.throws(() => parseProfile("null"), /must hold one JSON object/);
+});
+
+test("a key of every object is no key of the profile", () => {
+  assert.throws(() => parseProfile('{"toString": "x"}'), /"toString" is not a key/);
+});

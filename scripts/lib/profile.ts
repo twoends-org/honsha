@@ -1,0 +1,79 @@
+// A project's profile, `honsha.json`: the few facts that the plugin cannot know by itself. Every key is optional, so
+// that a new key of a later version breaks no project; a key that the plugin does not know is refused, so that a typo
+// is not silently ignored.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { PROFILE_FILE } from "./paths.ts";
+
+export type Provider = "github" | "other" | "none";
+
+export interface Profile {
+  /** The language of the project's documents, as a tag: `en`, `it`. */
+  language: string;
+  defaultBranch: string;
+  /** Where the repository is hosted: it decides whether a change ends in a pull request. */
+  provider: Provider;
+  /** The commands that check the project, in order. */
+  verify: string[];
+  /** The paths whose changes the security reviewer always reads. */
+  sensitivePaths: string[];
+  /** How many days a security assessment of the whole project stays current. */
+  securityAssessmentDays: number;
+}
+
+export function defaultProfile(): Profile {
+  return {
+    language: "en",
+    defaultBranch: "main",
+    provider: "none",
+    verify: [],
+    sensitivePaths: [],
+    securityAssessmentDays: 30,
+  };
+}
+
+const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
+
+/** For each key, what a valid value is and how to say it to the person. */
+const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } = {
+  language: [
+    (value) => typeof value === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value),
+    'a language tag, such as "en" or "it"',
+  ],
+  defaultBranch: [isText, "a branch name"],
+  provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
+  verify: [isTextList, "a list of commands"],
+  sensitivePaths: [isTextList, "a list of paths"],
+  securityAssessmentDays: [(value) => Number.isInteger(value) && (value as number) > 0, "a whole number of days, 1 or more"],
+};
+
+/** Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go. */
+export function parseProfile(text: string): Profile {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch (error) {
+    throw new Error(`${PROFILE_FILE} is not valid JSON: ${(error as Error).message}`);
+  }
+  if (typeof data !== "object" || data === null || Array.isArray(data)) {
+    throw new Error(`${PROFILE_FILE} must hold one JSON object`);
+  }
+  const given = data as Record<string, unknown>;
+  const problems: string[] = [];
+  for (const [key, value] of Object.entries(given)) {
+    if (!Object.hasOwn(CHECKS, key)) {
+      problems.push(`"${key}" is not a key of the profile`);
+      continue;
+    }
+    const [isValid, expected] = CHECKS[key as keyof Profile];
+    if (!isValid(value)) problems.push(`"${key}" must be ${expected}`);
+  }
+  if (problems.length > 0) throw new Error(`${PROFILE_FILE}: ${problems.join("; ")}`);
+  return { ...defaultProfile(), ...(given as Partial<Profile>) };
+}
+
+export function readProfile(root: string): Profile {
+  return parseProfile(readFileSync(join(root, PROFILE_FILE), "utf8"));
+}

@@ -1,0 +1,41 @@
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { CONTEXT_LIMIT, startContext } from "./context.ts";
+import { PLUGIN_ROOT } from "./paths.ts";
+import { defaultProfile } from "./profile.ts";
+
+const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
+
+test("the start context of a new project stays under its limit", () => {
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
+});
+
+test("it holds the principles under the plugin's own title", () => {
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  assert.equal(context.match(/^# /gm)?.length, 1);
+  assert.match(context, /^## First principles$/m);
+  assert.match(context, /^11\. /m);
+});
+
+test("it names the project's branch, language and commands", () => {
+  const profile = { ...defaultProfile(), defaultBranch: "trunk", language: "it", verify: ["npm run lint", "npm test"] };
+  const context = startContext({ profile, principles, guard: "current" });
+  assert.match(context, /never push to `trunk`/);
+  assert.match(context, /in the language `it`/);
+  assert.match(context, /`npm run lint`, then `npm test`/);
+});
+
+test("it asks for the commands where none is set", () => {
+  const context = startContext({ profile: defaultProfile(), principles, guard: "current" });
+  assert.match(context, /No command that checks the project is set/);
+});
+
+test("it says so where the guard is not in place, and only there", () => {
+  const without = startContext({ profile: defaultProfile(), principles, guard: "foreign" });
+  const withGuard = startContext({ profile: defaultProfile(), principles, guard: "placed" });
+  assert.match(without, /pre-push guard is not in place/);
+  assert.doesNotMatch(withGuard, /pre-push guard/);
+});

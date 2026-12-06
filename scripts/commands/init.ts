@@ -1,0 +1,74 @@
+// `honsha init`: makes a repository join. It writes only what is missing, so it is safe to run again, and it is also
+// how a project receives a document that a later version of the plugin adds.
+
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { dirname, join, relative } from "node:path";
+import { git } from "../lib/git.ts";
+import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
+import { ensurePrePush, PRE_PUSH_TEMPLATE, type GuardState } from "../lib/pre-push.ts";
+import { defaultProfile, parseProfile, type Profile, type Provider } from "../lib/profile.ts";
+
+const PROJECT_TEMPLATES = join(PLUGIN_ROOT, "templates", "project");
+const PROJECT_DOCS = "docs/project";
+
+type Log = (line: string) => void;
+
+function detectDefaultBranch(root: string): string {
+  const remoteHead = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
+  if (remoteHead) return remoteHead.replace(/^origin\//, "");
+  for (const usual of ["main", "master"]) {
+    if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${usual}`) !== null) return usual;
+  }
+  return git(root, "branch", "--show-current") || defaultProfile().defaultBranch;
+}
+
+function detectProvider(root: string): Provider {
+  const address = git(root, "remote", "get-url", "origin");
+  if (!address) return "none";
+  return /github\.com[:/]/.test(address) ? "github" : "other";
+}
+
+function detectedProfile(root: string): Profile {
+  return { ...defaultProfile(), defaultBranch: detectDefaultBranch(root), provider: detectProvider(root) };
+}
+
+/** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. */
+function place(root: string, path: string, content: () => string, log: Log): void {
+  const file = join(root, path);
+  const shown = path.replaceAll("\\", "/");
+  if (existsSync(file)) {
+    log(`kept     ${shown}`);
+    return;
+  }
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, content());
+  log(`created  ${shown}`);
+}
+
+const GUARD_LINES: Record<GuardState, string> = {
+  placed: "created  the pre-push guard",
+  updated: "updated  the pre-push guard",
+  current: "kept     the pre-push guard",
+  foreign: `skipped  the pre-push guard: another pre-push hook is there. Add to it the lines of ${PRE_PUSH_TEMPLATE}`,
+  "hooks-path": `skipped  the pre-push guard: core.hooksPath is set. Add a pre-push hook there with the lines of ${PRE_PUSH_TEMPLATE}`,
+  "not-a-repository": "skipped  the pre-push guard: not a git repository",
+};
+
+export function init(folder: string, log: Log): void {
+  if (!existsSync(folder)) throw new Error(`${folder} does not exist`);
+  const root = git(folder, "rev-parse", "--show-toplevel");
+  if (root === null) throw new Error(`${folder} is not in a git repository: run \`git init\` first`);
+
+  const profileFile = join(root, PROFILE_FILE);
+  if (existsSync(profileFile)) parseProfile(readFileSync(profileFile, "utf8"));
+  place(root, PROFILE_FILE, () => `${JSON.stringify(detectedProfile(root), null, 2)}\n`, log);
+
+  for (const name of readdirSync(PROJECT_TEMPLATES).sort()) {
+    place(root, join(PROJECT_DOCS, name), () => readFileSync(join(PROJECT_TEMPLATES, name), "utf8"), log);
+  }
+
+  log(GUARD_LINES[ensurePrePush(root)]);
+  log("");
+  log(`Next, in ${relative(process.cwd(), root) || "this folder"}: set \`verify\` in ${PROFILE_FILE} to the commands that check`);
+  log(`the project, and fill ${PROJECT_DOCS}/ in.`);
+}

@@ -1,0 +1,17 @@
+{
+  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules and the project's profile, and keeps the pre-push guard in place.",
+  "hooks": {
+    "SessionStart": [
+      {
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-start.ts"],
+            "timeout": 15
+          }
+        ]
+      }
+    ]
+  }
+}

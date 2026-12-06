@@ -1,0 +1,46 @@
+# Honsha
+
+A Claude Code plugin that gives every repository the same way of working: a small start context, a workflow from intent
+to verified change, reviewers that read a change with a fresh context, lessons that are written down once, and a shared
+core of practice. It acts only in a repository that holds a `honsha.json`.
+
+It is being built step by step. This file names only what exists.
+
+## What exists
+
+- **The start context.** When a session starts in a repository that has joined, it receives the first principles
+  (`core/first-principles.md`), three rules and the project's profile. A test keeps it under 2,000 characters.
+- **`honsha init [folder]`.** Makes a repository join: it writes `honsha.json`, the project's documents under
+  `docs/project/` and the pre-push guard. It writes only what is missing, so it is safe to run again.
+- **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
+  is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
+  It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control.
+
+## The profile
+
+`honsha.json`, at the repository's root. Every key is optional, and a key that the plugin does not know is refused.
+
+| Key                      | Default  | What                                                                |
+| ------------------------ | -------- | ------------------------------------------------------------------- |
+| `language`               | `"en"`   | the language of the project's documents                             |
+| `defaultBranch`          | `"main"` | the branch that only the person moves                               |
+| `provider`               | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted   |
+| `verify`                 | `[]`     | the commands that check the project, in order                       |
+| `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads          |
+| `securityAssessmentDays` | `30`     | how many days an assessment of the whole project stays current      |
+
+## Try it
+
+It needs Node.js 26 or later and git. From a checkout:
+
+```
+claude --plugin-dir <this folder>
+```
+
+## Work on it
+
+The scripts are TypeScript that Node.js runs directly, with no package to install.
+
+```
+node --test
+```

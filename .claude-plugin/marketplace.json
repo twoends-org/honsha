@@ -1,0 +1,13 @@
+{
+  "name": "honsha",
+  "owner": {
+    "name": "twoends"
+  },
+  "plugins": [
+    {
+      "name": "honsha",
+      "source": "./",
+      "description": "One way of working for every repository that holds a honsha.json."
+    }
+  ]
+}

@@ -1,0 +1,45 @@
+// The SessionStart hook: what it prints is the session's start context. Outside a project that has joined it prints
+// nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
+
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { startContext } from "./lib/context.ts";
+import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
+import { ensurePrePush } from "./lib/pre-push.ts";
+import { readProfile, type Profile } from "./lib/profile.ts";
+
+/** The folder that the platform names in the hook's input, or the current one when the hook is started by hand. */
+function sessionFolder(): string {
+  if (process.stdin.isTTY) return process.cwd();
+  try {
+    const input: unknown = JSON.parse(readFileSync(0, "utf8"));
+    const folder = (input as { cwd?: unknown } | null)?.cwd;
+    if (typeof folder === "string" && folder !== "") return folder;
+  } catch {
+    // No input, or one that is not JSON: the current folder is the best answer left.
+  }
+  return process.cwd();
+}
+
+function start(): string {
+  const root = findProjectRoot(sessionFolder());
+  if (root === null) return "";
+  let profile: Profile;
+  try {
+    profile = readProfile(root);
+  } catch (error) {
+    return `# Honsha\n\nThis repository's profile cannot be read, so the Honsha workflow is not loaded. Tell the person: ${(error as Error).message}\n`;
+  }
+  return startContext({
+    profile,
+    principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
+    guard: ensurePrePush(root),
+  });
+}
+
+try {
+  process.stdout.write(start());
+} catch (error) {
+  process.stderr.write(`honsha: the start hook failed: ${error instanceof Error ? error.message : String(error)}\n`);
+  process.exitCode = 1;
+}

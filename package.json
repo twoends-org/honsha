@@ -1,0 +1,13 @@
+{
+  "name": "honsha-plugin",
+  "private": true,
+  "license": "MIT",
+  "description": "The plugin needs no package to run: its scripts are TypeScript that Node.js runs directly.",
+  "type": "module",
+  "engines": {
+    "node": ">=26"
+  },
+  "scripts": {
+    "test": "node --test"
+  }
+}

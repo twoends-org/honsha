@@ -1,0 +1,33 @@
+#!/bin/sh
+# honsha:pre-push
+# Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
+# Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+branch=$(sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/honsha.json" 2>/dev/null | head -n 1)
+[ -n "$branch" ] || branch=main
+
+is_zero() {
+  case "$1" in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if is_zero "$remote_sha"; then
+    continue
+  fi
+  if [ "$remote_ref" = "refs/heads/$branch" ]; then
+    echo "honsha: a push to $branch is refused. Push a work branch: the person merges." >&2
+    exit 1
+  fi
+  if is_zero "$local_sha"; then
+    continue
+  fi
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "honsha: a push to $remote_ref that is not a fast-forward is refused. If the remote moved, fetch first." >&2
+    exit 1
+  fi
+done
+exit 0
