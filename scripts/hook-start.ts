@@ -7,7 +7,7 @@ import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
-import { ensurePrePush } from "./lib/pre-push.ts";
+import { ensureHook } from "./lib/git-hooks.ts";
 import { recordMachineFolder } from "./lib/project.ts";
 import { readProfile, type Profile } from "./lib/profile.ts";
 
@@ -33,7 +33,8 @@ function start(): string {
   } catch (error) {
     return `# Honsha\n\nThis repository's profile cannot be read, so the Honsha workflow is not loaded. Tell the person: ${(error as Error).message}\n`;
   }
-  const guard = ensurePrePush(root);
+  const guard = ensureHook(root, "pre-push");
+  ensureHook(root, "commit-msg");
   const report = (kind: Kind): string | null => {
     const file = join(root, KIND[kind].report);
     return existsSync(file) ? readFileSync(file, "utf8") : null;

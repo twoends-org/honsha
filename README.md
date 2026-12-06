@@ -79,12 +79,18 @@ It is being built step by step. This file names only what exists.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
   project on GitHub, `honsha doctor` asks `gh` whether the default branch is protected there, and says whether a
   workflow runs the project's checks.
+- **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
+  of Conventional Commits: `<type>(<scope>): <subject>`, the scope where it helps, the subject with a lower-case
+  start and no full stop. What git writes by itself passes: a merge, a revert, the commits that a rebase folds. It is
+  refused as the commit is made, when the message costs nothing to write again; it too stops a mistake, and
+  `--no-verify` gets past it. Where a repository has a hook of its own in either place, or keeps its hooks elsewhere,
+  the plugin touches nothing and `honsha doctor` says so.
 
 ## Commands
 
 | Command                                | What it does                                                                     |
 | -------------------------------------- | -------------------------------------------------------------------------------- |
-| `honsha init [folder]`                 | Makes a repository join: profile, `docs/project/`, the guard. Safe to run again. |
+| `honsha init [folder]`                 | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again. |
 | `honsha work new <slug> --lane <lane>` | Opens a work from the default branch: its file and its branch.                   |
 | `honsha verify`                        | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
 | `honsha review`                        | Runs the checks, builds the round's pack and names the reviewers to start.       |

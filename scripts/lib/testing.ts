@@ -50,7 +50,7 @@ export function commitFile(repository: string, name: string, content: string): v
   mkdirSync(dirname(join(repository, name)), { recursive: true });
   writeFileSync(join(repository, name), content);
   mustGit(repository, "add", name);
-  mustGit(repository, "commit", "--message", `add ${name}`);
+  mustGit(repository, "commit", "--message", `chore: add ${name}`);
 }
 
 /** A command of a profile's `verify` that passes on every host. */
@@ -78,5 +78,5 @@ export function fillWork(repository: string, name: string): void {
     .replace(/^<what is not done.*>$/m, "nothing");
   writeFileSync(file, text);
   mustGit(repository, "add", "--all");
-  mustGit(repository, "commit", "--message", "fill the work's file in");
+  mustGit(repository, "commit", "--message", "docs(work): fill the work's file in");
 }

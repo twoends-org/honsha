@@ -1,0 +1,27 @@
+#!/bin/sh
+# honsha:commit-msg
+# Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
+# Refuses a commit whose first line is not in the form of Conventional Commits. What git writes by itself passes: a
+# merge, a revert, and the fixup, squash and amend commits that a rebase folds.
+
+subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')
+case "$subject" in
+  "" | "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+esac
+
+types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
+if printf '%s\n' "$subject" | LC_ALL=C grep -Eq "^($types)(\([^()[:space:]]+\))?!?: [^A-Z[:space:]]"; then
+  case "$subject" in
+    *.) ;;
+    *) exit 0 ;;
+  esac
+fi
+
+{
+  echo "honsha: the commit is refused. Its first line is not in the form of Conventional Commits:"
+  printf '  %s\n' "$subject"
+  echo "Write \`<type>(<scope>): <subject>\`, or \`<type>: <subject>\` where no scope helps. The type is one of feat, fix,"
+  echo "docs, style, refactor, perf, test, build, ci, chore, revert. The subject starts in lower case and ends with no"
+  echo "full stop."
+} >&2
+exit 1

@@ -43,7 +43,7 @@ const COMMANDS = new Map<string, Command>([
     "init",
     {
       usage: "init [folder]",
-      summary: "Make a repository join: its profile, its documents, the pre-push guard. Safe to run again.",
+      summary: "Make a repository join: its profile, its documents, the git hooks. Safe to run again.",
       run(args) {
         if (args.length > 1) throw new Error("init takes one folder at most");
         init(args[0] ?? here(), log);

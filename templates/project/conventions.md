@@ -11,7 +11,8 @@
 
 ## Commits
 
-Conventional Commits: `<type>(<scope>): <subject>`, the subject imperative, lower case, with no full stop.
+Conventional Commits: `<type>(<scope>): <subject>`, the subject imperative, lower case, with no full stop; the scope
+is left out where it says nothing. The `commit-msg` hook that the plugin places refuses a first line in another form.
 
 ## Rules
 

@@ -24,7 +24,8 @@ test("it writes the profile, the documents and the guard", () => {
   for (const name of ["vision.md", "architecture.md", "conventions.md", "data-model.md"]) {
     assert.ok(existsSync(join(repository, "docs", "project", name)), name);
   }
-  assert.ok(existsSync(join(repository, ".git", "hooks", "pre-push")));
+  for (const hook of ["pre-push", "commit-msg"]) assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
+  assert.ok(lines.includes("created  the pre-push guard") && lines.includes("created  the commit check"));
 });
 
 test("run again, it changes nothing that the project wrote", () => {

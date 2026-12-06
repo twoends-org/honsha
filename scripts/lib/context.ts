@@ -4,7 +4,7 @@
 import { assessmentLine, type Kind } from "./assessment.ts";
 import { cardNames } from "./cards.ts";
 import { lessonsLine } from "./lessons.ts";
-import type { GuardState } from "./pre-push.ts";
+import type { HookState } from "./git-hooks.ts";
 import type { Profile } from "./profile.ts";
 
 /**
@@ -17,7 +17,7 @@ export interface StartInput {
   profile: Profile;
   /** The text of `core/first-principles.md`. */
   principles: string;
-  guard: GuardState;
+  guard: HookState;
   /** The topics that hold a lesson, the project's and the machine's. */
   lessons: { project: string[]; machine: string[] };
   /** The text of the project's last report of each kind, or null where it has none, and the day as `2026-12-06`. */
@@ -25,7 +25,7 @@ export interface StartInput {
 }
 
 /** A guard that is not in place is `honsha doctor`'s to say: rule 3 holds with it and without it. */
-function guardNote(guard: GuardState): string[] {
+function guardNote(guard: HookState): string[] {
   return guard === "not-a-repository" ? ["- This folder is not a git repository: tell the person."] : [];
 }
 

@@ -7,7 +7,7 @@ import { join } from "node:path";
 import { git } from "../lib/git.ts";
 import { protectionLine, protectionOf, workflowLine } from "../lib/host.ts";
 import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
-import { ensurePrePush } from "../lib/pre-push.ts";
+import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
@@ -24,15 +24,17 @@ function tool(each: Tool, log: Log): boolean {
   return version !== null;
 }
 
-const GUARD: Record<ReturnType<typeof ensurePrePush>, string> = {
-  placed: "ok       the pre-push guard, which was missing and is now in place",
-  updated: "ok       the pre-push guard, which was old and is now the plugin's",
-  current: "ok       the pre-push guard",
-  foreign:
-    "missing  the pre-push guard: the repository has a pre-push hook of its own, which the plugin does not touch",
-  "hooks-path": "missing  the pre-push guard: the repository keeps its hooks elsewhere (`core.hooksPath`)",
-  "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
-};
+function hookLine(name: HookName, title: string, state: HookState): string {
+  const lines: Record<HookState, string> = {
+    placed: `ok       ${title}, which was missing and is now in place`,
+    updated: `ok       ${title}, which was old and is now the plugin's`,
+    current: `ok       ${title}`,
+    foreign: `missing  ${title}: the repository has a ${name} hook of its own, which the plugin does not touch`,
+    "hooks-path": `missing  ${title}: the repository keeps its hooks elsewhere (\`core.hooksPath\`)`,
+    "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
+  };
+  return lines[state];
+}
 
 /** The lockfiles of the package managers that the practice does not use, among the tracked files. */
 function otherManagers(tracked: string[]): string[] {
@@ -65,9 +67,11 @@ export function doctor(folder: string, log: Log): void {
   log(`ok       ${PROFILE_FILE}`);
   if (profile.verify.length === 0)
     log("missing  the commands that check the project: `verify` in the profile is empty");
-  const guard = ensurePrePush(root);
-  log(GUARD[guard]);
-  if (guard === "not-a-repository") return;
+  for (const { name, title } of HOOKS) {
+    const state = ensureHook(root, name);
+    log(hookLine(name, title, state));
+    if (state === "not-a-repository") return;
+  }
   if (machineFolder(root) === null) {
     log("missing  the machine's folder: it is known once a session with the plugin has started in this repository");
   } else {

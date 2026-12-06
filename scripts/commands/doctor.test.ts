@@ -31,13 +31,13 @@ test("in a project it says the profile, the guard that it puts in place, and the
   const first = shown(project);
   assert.match(
     first,
-    /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place$/m,
+    /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place\nok {7}the commit check, which was missing and is now in place$/m,
   );
   assert.match(first, /^missing {2}the machine's folder: it is known once a session with the plugin has started/m);
 
   recordMachineFolder(project, temporaryFolder());
   const second = shown(project);
-  assert.match(second, /^ok {7}the pre-push guard$/m);
+  assert.match(second, /^ok {7}the pre-push guard\nok {7}the commit check$/m);
   assert.match(second, /^ok {7}the machine's folder/m);
 });
 

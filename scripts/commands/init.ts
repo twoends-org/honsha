@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from 
 import { dirname, join, relative } from "node:path";
 import { git } from "../lib/git.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
-import { ensurePrePush, PRE_PUSH_TEMPLATE, type GuardState } from "../lib/pre-push.ts";
+import { ensureHook, HOOKS, hookTemplate, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { defaultProfile, parseProfile, type Profile, type Provider } from "../lib/profile.ts";
 
 const PROJECT_TEMPLATES = join(PLUGIN_ROOT, "templates", "project");
@@ -60,14 +60,17 @@ function place(root: string, path: string, content: () => string, log: Log): boo
   return true;
 }
 
-const GUARD_LINES: Record<GuardState, string> = {
-  placed: "created  the pre-push guard",
-  updated: "updated  the pre-push guard",
-  current: "kept     the pre-push guard",
-  foreign: `skipped  the pre-push guard: another pre-push hook is there. Add to it the lines of ${PRE_PUSH_TEMPLATE}`,
-  "hooks-path": `skipped  the pre-push guard: core.hooksPath is set. Add a pre-push hook there with the lines of ${PRE_PUSH_TEMPLATE}`,
-  "not-a-repository": "skipped  the pre-push guard: not a git repository",
-};
+function hookLine(name: HookName, title: string, state: HookState): string {
+  const lines: Record<HookState, string> = {
+    placed: `created  ${title}`,
+    updated: `updated  ${title}`,
+    current: `kept     ${title}`,
+    foreign: `skipped  ${title}: another ${name} hook is there. Add to it the lines of ${hookTemplate(name)}`,
+    "hooks-path": `skipped  ${title}: core.hooksPath is set. Add a ${name} hook there with the lines of ${hookTemplate(name)}`,
+    "not-a-repository": `skipped  ${title}: not a git repository`,
+  };
+  return lines[state];
+}
 
 export function init(folder: string, log: Log): void {
   if (!existsSync(folder)) throw new Error(`${folder} does not exist`);
@@ -84,7 +87,7 @@ export function init(folder: string, log: Log): void {
       added += 1;
   }
 
-  log(GUARD_LINES[ensurePrePush(root)]);
+  for (const { name, title } of HOOKS) log(hookLine(name, title, ensureHook(root, name)));
   if (!joined && added === 0) return;
   // From here on the project's files change in a work alone, and what was just written is the first one's change.
   log("");
