@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: join-when-asked
+description: Asked to make a repository join, the session follows the skill that does it.
+tags: [join]
+context:
+  scaffold_script: fixture.sh

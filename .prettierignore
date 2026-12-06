@@ -1,2 +1,4 @@
 # The lockfile is the package manager's own.
 pnpm-lock.yaml
+# What a run of the evals wrote.
+evals/results/

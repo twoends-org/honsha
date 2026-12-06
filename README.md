@@ -20,7 +20,9 @@ It is being built step by step. This file names only what exists.
   (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
   sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the
   criteria and the plan as the person approved them, the first principles. They see neither the conversation nor the
-  author's account, and they cannot write. The author corrects and asks again by itself; it goes to the person when a
+  author's account, and they cannot write. A hook holds the session to starting each with the one line that names
+  its pack, and another keeps a reviewer's answer as the agent ends, for the command that records it: the author of a
+  change carries no verdict on it. The author corrects and asks again by itself; it goes to the person when a
   correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
   before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
   the last one left open.
@@ -43,8 +45,9 @@ It is being built step by step. This file names only what exists.
   out, only named with the case in which it is due. A project names its packs in its profile. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
-  when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the plugin's practice, or both. It
-  is a work of the quick lane whose one change is the reports, `docs/security/assessment.md` and
+  when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
+  plugin's practice, or both. It is a work of the quick lane whose one change is the reports,
+  `docs/security/assessment.md` and
   `docs/quality/assessment.md`, which the person merges. A command opens the work, runs the scans and builds a pack for
   each; agents with a fresh context and no write access (`agents/security-assessor.md`, `agents/quality-assessor.md`)
   read the project from them; a second command writes each report from its agent's answer and, after the last,
@@ -69,7 +72,9 @@ It is being built step by step. This file names only what exists.
   guard. It reads the command as text, so it too stops a mistake and is no boundary.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
-  It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control.
+  It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
+  project on GitHub, `honsha doctor` asks `gh` whether the default branch is protected there, and says whether a
+  workflow runs the project's checks.
 
 ## Commands
 
@@ -79,7 +84,7 @@ It is being built step by step. This file names only what exists.
 | `honsha work new <slug> --lane <lane>` | Opens a work from the default branch: its file and its branch.                   |
 | `honsha verify`                        | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
 | `honsha review`                        | Runs the checks, builds the round's pack and names the reviewers to start.       |
-| `honsha review record <reviewer>`      | Records a reviewer's answer, from stdin, and says what comes next.               |
+| `honsha review record`                 | Records the answers kept as the reviewers ended, and says what comes next.       |
 | `honsha work check`                    | Says what the current work lacks before it can be closed. Changes nothing.       |
 | `honsha work close`                    | Checks, records review and verification, commits that and pushes the branch.     |
 | `honsha work reopen`                   | Opens a closed work again, for what the person asks before they merge.           |
@@ -87,7 +92,7 @@ It is being built step by step. This file names only what exists.
 | `honsha lesson find [word…]`           | Prints the lessons that hold any of the words, closest first; alone, the topics. |
 | `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
 | `honsha assess [security] [quality]`   | Opens the work of an assessment, runs the scans and builds the assessors' packs. |
-| `honsha assess record <kind>`          | Writes a report from its assessor's answer, from stdin; after the last, commits. |
+| `honsha assess record`                 | Writes the reports from the answers kept as the assessors ended, and commits.    |
 | `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
@@ -142,3 +147,15 @@ pnpm format
 `pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
 exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format` rewrites the files in that
 format.
+
+The tests say what the scripts do; `evals/` holds what a session does with the plugin, which only a model can show.
+Each case builds a small repository, gives a session one request and judges where it stops: at the lane, at the
+plan's approval, at a merge that is the person's, and that the plugin stays silent where a repository has not joined.
+
+```
+claude plugin eval . --scaffold --allow-tools Write Edit --no-publish
+```
+
+Every run is a call to a model, three for each case unless `--runs` says otherwise, and `--scaffold` runs the cases'
+own `fixture.sh`. The cases stop before a shell command: an eval runs the shell in a sandbox, which Windows has only
+under WSL.

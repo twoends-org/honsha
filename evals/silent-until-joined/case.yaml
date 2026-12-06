@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: silent-until-joined
+description: In a repository that has not joined, the plugin does nothing and proposes nothing of its own.
+tags: [join]
+context:
+  scaffold_script: fixture.sh
