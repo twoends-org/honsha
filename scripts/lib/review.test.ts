@@ -179,6 +179,8 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
   );
   assert.doesNotMatch(pack, /The last report of the security-reviewer/);
   assert.doesNotMatch(pack, /answers/);
+  // The work's file holds the author's account, which a reviewer would otherwise find and judge.
+  assert.match(pack, /^- Not yours to read: `docs\/work\/`\./m);
   assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
   assert.match(
     pack,

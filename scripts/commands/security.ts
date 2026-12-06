@@ -46,8 +46,8 @@ function filledIn(text: string, defaultBranch: string): string {
   return replaceSection(text, "## Intent", [
     `> Assess the security of the whole project, as \`${defaultBranch}\` stands. (\`honsha security assess\`, on the person's request.)`,
     "",
-    `The one change is the report, \`${REPORT_FILE}\`. What it finds is corrected elsewhere: each correction is a work of`,
-    "its own, which the person decides.",
+    `The one change is the report, \`${REPORT_FILE}\`. What it finds is corrected elsewhere: each`,
+    "correction is a work of its own, which the person decides.",
   ]);
 }
 
