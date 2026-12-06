@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
+import {
+  commitFile,
+  fillWork,
+  isolateGit,
+  joinedProject,
+  mustGit,
+  temporaryFolder,
+  temporaryRepository,
+} from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
 import { workCheck, workClose, workNew, workReopen } from "./work.ts";
 
@@ -12,35 +20,10 @@ const TODAY = "2026-12-06";
 const PASSES = 'node -e "process.exit(0)"';
 const FAILS = 'node -e "process.exit(1)"';
 
-/** A repository that has joined, with one commit on `main`. */
-function project(profile: object = { verify: [PASSES] }): string {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", `${JSON.stringify(profile)}\n`);
-  return repository;
-}
-
 function open(repository: string, slug: string, lane = "quick"): string[] {
   const lines: string[] = [];
   workNew(repository, { slug, lane, today: TODAY }, (line) => lines.push(line));
   return lines;
-}
-
-/** Writes in the work's file all that a session and a person write, and commits it. */
-function complete(repository: string, name: string): void {
-  const file = join(repository, "docs", "work", `${name}.md`);
-  const text = readFileSync(file, "utf8")
-    .replace("> <the person's request, in their words>", "> Do it.")
-    .replace("- <what the work changes>", "- one file")
-    .replace("- <what it leaves alone, though a reader could expect otherwise>", "- the rest")
-    .replace(/^1\. <.*>$/m, "1. It is done.")
-    .replace(/^<standard: .*>$/m, "One step.")
-    .replace(/^Approved: <.*>$/m, `Approved: "ok" (${TODAY})`)
-    .replace(/^<what is true now.*>$/m, "It is done.")
-    .replace(/^<what departed.*>$/m, "none")
-    .replace(/^<what is not done.*>$/m, "nothing");
-  writeFileSync(file, text);
-  mustGit(repository, "add", "--all");
-  mustGit(repository, "commit", "--message", "do the work");
 }
 
 function capture(run: (log: (line: string) => void) => void): string {
@@ -50,7 +33,7 @@ function capture(run: (log: (line: string) => void) => void): string {
 }
 
 test("a work is opened as a file and a branch of one name", () => {
-  const repository = project();
+  const repository = joinedProject();
   const lines = open(repository, "add-login", "standard").join("\n");
   assert.equal(mustGit(repository, "branch", "--show-current"), "work/0001-add-login");
   const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8"));
@@ -61,7 +44,7 @@ test("a work is opened as a file and a branch of one name", () => {
 });
 
 test("the quick lane's file holds the intent and the outcome alone, and closes with the intent and what changed written", () => {
-  const repository = project();
+  const repository = joinedProject();
   const lines = open(repository, "fix-typo", "quick").join("\n");
   const file = join(repository, "docs", "work", "0001-fix-typo.md");
   const work = parseWork(readFileSync(file, "utf8"));
@@ -83,7 +66,7 @@ test("the quick lane's file holds the intent and the outcome alone, and closes w
 });
 
 test("the number is the next after every work's, a file's or a branch's", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "first");
   mustGit(repository, "add", "--all");
   mustGit(repository, "commit", "--message", "open the first");
@@ -106,7 +89,7 @@ test("the number is the next after every work's, a file's or a branch's", () => 
 });
 
 test("a work starts from the default branch, in a repository that has a commit", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "first");
   assert.throws(() => open(repository, "second"), /a work starts from main, and this is work\/0001-first/);
   const empty = temporaryRepository();
@@ -115,7 +98,7 @@ test("a work starts from the default branch, in a repository that has a commit",
 });
 
 test("a wrong slug or lane opens nothing", () => {
-  const repository = project();
+  const repository = joinedProject();
   assert.throws(() => open(repository, "Add Login"), /is no name for a work/);
   assert.throws(() => open(repository, "add-login", "fast"), /the lane must be/);
   assert.equal(mustGit(repository, "branch", "--show-current"), "main");
@@ -123,11 +106,11 @@ test("a wrong slug or lane opens nothing", () => {
 
 test("outside a project, or off a work's branch, the commands say so", () => {
   assert.throws(() => open(temporaryFolder(), "x"), /no honsha\.json at or above/);
-  assert.throws(() => workCheck(project(), () => {}), /main is no work's branch/);
+  assert.throws(() => workCheck(joinedProject(), () => {}), /main is no work's branch/);
 });
 
 test("a check names what the file lacks and what is not committed, and runs no command", () => {
-  const repository = project({ verify: [FAILS] });
+  const repository = joinedProject({ verify: [FAILS] });
   open(repository, "add-login");
   const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
   assert.match(shown, /missing {2}docs\/work\/0001-add-login\.md: "Intent" is not filled in/);
@@ -136,9 +119,9 @@ test("a check names what the file lacks and what is not committed, and runs no c
 });
 
 test("a complete work whose checks fail cannot be closed", () => {
-  const repository = project({ verify: [FAILS] });
+  const repository = joinedProject({ verify: [FAILS] });
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   assert.throws(() => workClose(repository, TODAY, () => {}), /the project's checks fail/);
   assert.equal(
     parseWork(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8")).header.get("Status"),
@@ -147,9 +130,9 @@ test("a complete work whose checks fail cannot be closed", () => {
 });
 
 test("a check of a complete work passes and changes nothing", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   const before = mustGit(repository, "rev-parse", "HEAD");
   assert.match(
     capture((log) => workCheck(repository, log)),
@@ -160,9 +143,9 @@ test("a check of a complete work passes and changes nothing", () => {
 });
 
 test("closing records the verification in one commit of the file alone", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   const verified = mustGit(repository, "rev-parse", "--short", "HEAD");
   const shown = capture((log) => workClose(repository, TODAY, log));
 
@@ -184,7 +167,7 @@ test("closing records the verification in one commit of the file alone", () => {
 });
 
 test("a close says nothing of an assessment where the project holds a report of each kind", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "add-login");
   for (const kind of ["security", "quality"]) {
     mkdirSync(join(repository, "docs", kind), { recursive: true });
@@ -193,15 +176,15 @@ test("a close says nothing of an assessment where the project holds a report of 
       `# Assessment\n\n- Assessed: ${TODAY}\n- Commit: abcdef1\n`,
     );
   }
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   const shown = capture((log) => workClose(repository, TODAY, log));
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do\.$/);
 });
 
 test("closing again does nothing more", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   workClose(repository, TODAY, () => {});
   const closed = mustGit(repository, "rev-parse", "HEAD");
   assert.match(
@@ -214,11 +197,11 @@ test("closing again does nothing more", () => {
 test("where the repository has a host, closing pushes the branch and says how the change is proposed", () => {
   const remote = temporaryFolder();
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
-  const repository = project({ verify: [PASSES], provider: "github" });
+  const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
   workNew(repository, { slug: "add-login", lane: "quick", title: 'Add "login"', today: TODAY }, () => {});
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   const shown = capture((log) => workClose(repository, TODAY, log));
 
   assert.equal(
@@ -235,7 +218,7 @@ test("where the repository has a host, closing pushes the branch and says how th
 test("a work starts from where the host has the default branch, which follows the person's merge there", () => {
   const remote = temporaryFolder();
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
-  const repository = project({ verify: [PASSES], provider: "github" });
+  const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
   // What the person merges on the host reaches it from elsewhere.
@@ -258,10 +241,10 @@ test("a work starts from where the host has the default branch, which follows th
 
 test("a push that fails leaves the work closed, and closing again pushes it", () => {
   const remote = temporaryFolder();
-  const repository = project({ verify: [PASSES], provider: "other" });
+  const repository = joinedProject({ verify: [PASSES], provider: "other" });
   mustGit(repository, "remote", "add", "origin", remote);
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   assert.throws(() => workClose(repository, TODAY, () => {}), /the work is closed, and its push failed/);
 
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
@@ -272,9 +255,9 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
 });
 
 test("a closed work is reopened, worked on and closed again with a new verification", () => {
-  const repository = project();
+  const repository = joinedProject();
   open(repository, "add-login");
-  complete(repository, "0001-add-login");
+  fillWork(repository, "0001-add-login");
   assert.throws(() => workReopen(repository, () => {}), /is open already/);
   workClose(repository, TODAY, () => {});
   workReopen(repository, () => {});

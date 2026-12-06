@@ -6,6 +6,7 @@
 import { readFileSync } from "node:fs";
 import { shellRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
+import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { readProfile } from "./lib/profile.ts";
 
@@ -27,15 +28,4 @@ function refusal(): string | null {
   });
 }
 
-try {
-  const reason = refusal();
-  if (reason !== null) {
-    process.stderr.write(`honsha: ${reason}\n`);
-    process.exitCode = 2;
-  }
-} catch (error) {
-  process.stderr.write(
-    `honsha: the shell hook failed, and the command goes on: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
-}
+endHook("the shell hook failed, and the command goes on", refusal);

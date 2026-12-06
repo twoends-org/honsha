@@ -6,6 +6,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { editRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
+import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { readProfile } from "./lib/profile.ts";
 
@@ -39,15 +40,4 @@ function refusal(): string | null {
   });
 }
 
-try {
-  const reason = refusal();
-  if (reason !== null) {
-    process.stderr.write(`honsha: ${reason}\n`);
-    process.exitCode = 2;
-  }
-} catch (error) {
-  process.stderr.write(
-    `honsha: the edit hook failed, and the edit goes on: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
-}
+endHook("the edit hook failed, and the edit goes on", refusal);

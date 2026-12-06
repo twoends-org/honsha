@@ -13,6 +13,10 @@ const REPORT = "# Security assessment\n\n- Assessed: 2026-12-01\n- Commit: abcde
 const CURRENT = { reports: { security: REPORT, quality: REPORT }, today: TODAY };
 const NEVER = { reports: { security: null, quality: null }, today: TODAY };
 
+/** The context of a project whose profile is all defaults, with nothing to say of its guard, lessons or assessments. */
+const plain = (): string =>
+  startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE, assessment: CURRENT });
+
 test("the start context of a new project stays under its limit", () => {
   const context = startContext({
     profile: defaultProfile(),
@@ -25,13 +29,7 @@ test("the start context of a new project stays under its limit", () => {
 });
 
 test("it holds the principles under the plugin's own title", () => {
-  const context = startContext({
-    profile: defaultProfile(),
-    principles,
-    guard: "current",
-    lessons: NONE,
-    assessment: CURRENT,
-  });
+  const context = plain();
   assert.equal(context.match(/^# /gm)?.length, 1);
   assert.match(context, /^## First principles$/m);
   assert.match(context, /^11\. /m);
@@ -59,13 +57,7 @@ test("it names the project's branch and language, and the command that runs its 
 });
 
 test("it asks for the commands where none is set", () => {
-  const context = startContext({
-    profile: defaultProfile(),
-    principles,
-    guard: "current",
-    lessons: NONE,
-    assessment: CURRENT,
-  });
+  const context = plain();
   assert.match(context, /No command that checks the project is set/);
 });
 

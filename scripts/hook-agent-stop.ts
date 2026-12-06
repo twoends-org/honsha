@@ -7,6 +7,7 @@ import { readFileSync } from "node:fs";
 import { assessKeep } from "./commands/assess.ts";
 import { reviewKeep } from "./commands/review.ts";
 import { KIND, KINDS } from "./lib/assessment.ts";
+import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { isReviewer } from "./lib/review.ts";
 
@@ -35,15 +36,4 @@ function complaint(): string | null {
   return input.stop_hook_active === true ? null : said;
 }
 
-try {
-  const said = complaint();
-  if (said !== null) {
-    process.stderr.write(`honsha: ${said}\n`);
-    process.exitCode = 2;
-  }
-} catch (error) {
-  process.stderr.write(
-    `honsha: the hook of an agent's end failed: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
-}
+endHook("the hook of an agent's end failed", complaint);
