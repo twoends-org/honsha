@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
+import { randomBytes } from "node:crypto";
+import { readFileSync } from "node:fs";
 import { test } from "node:test";
-import { GITLEAKS, installHint, readAudit, readGitleaks, scanDependencies, scanLine, scanSecrets } from "./scan.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import {
+  GITLEAKS,
+  installHint,
+  readAudit,
+  readGitleaks,
+  scanDependencies,
+  scanLine,
+  scanSecrets,
+  toolVersion,
+} from "./scan.ts";
+import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 
 isolateGit();
 
@@ -90,4 +101,52 @@ test("a repository with no lockfile has no scan of its dependencies, and says so
   assert.equal(results.length, 1);
   assert.equal(results[0]?.state, "nothing");
   assert.match(scanLine(results[0]!), /^dependencies: no lockfile that a scanner here reads is tracked/);
+});
+
+// The tests below run gitleaks itself, on the machines that have it.
+const withGitleaks = { skip: toolVersion(GITLEAKS) === null ? "gitleaks is not installed" : false };
+
+/** A token in the form that gitleaks knows, made anew at each run: this file holds nothing that a scan would find. */
+function madeUpToken(): string {
+  const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
+  const body = [...randomBytes(36)].map((byte) => letters[byte % letters.length]).join("");
+  return ["ghp", body].join("_");
+}
+
+test("gitleaks finds no secret in a repository that holds none", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  const result = scanSecrets(repository, temporaryFolder());
+  assert.deepEqual([result.state, result.detail], ["clean", "no secret in the history"]);
+});
+
+test(
+  "gitleaks finds a secret that a later commit removed, on a branch that is not checked out, and its report does not hold the value",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "a.txt", "a\n");
+    const token = madeUpToken();
+    mustGit(repository, "switch", "--create", "side");
+    commitFile(repository, "settings.js", `export const token = "${token}";\n`);
+    mustGit(repository, "rm", "settings.js");
+    mustGit(repository, "commit", "--message", "remove settings.js");
+    mustGit(repository, "switch", "main");
+
+    const result = scanSecrets(repository, temporaryFolder());
+    assert.equal(result.state, "findings");
+    assert.match(result.detail, /^1 finding, by the rule /);
+    const report = readFileSync(result.log ?? "", "utf8");
+    assert.match(report, /"File": "settings\.js"/);
+    assert.ok(!report.includes(token), "the report holds the secret's value");
+  },
+);
+
+test("gitleaks that cannot read its configuration failed, and what it printed is kept", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, ".gitleaks.toml", "this is [not toml\n");
+  const result = scanSecrets(repository, temporaryFolder());
+  assert.deepEqual([result.state, result.detail], ["failed", "it ended with code 1"]);
+  assert.match(result.log ?? "", /gitleaks\.log$/);
+  assert.match(readFileSync(result.log ?? "", "utf8"), /config/i);
 });

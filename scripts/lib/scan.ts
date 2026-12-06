@@ -176,7 +176,9 @@ const slashes = (path: string): string => path.replaceAll("\\", "/");
 export function scanSecrets(root: string, folder: string, command = GITLEAKS.name): ScanResult {
   const report = join(folder, "gitleaks.json");
   rmSync(report, { force: true });
-  const args = ["git", "--no-banner", "--redact", "--report-format", "json", "--report-path", report];
+  const said = join(folder, "gitleaks.log");
+  rmSync(said, { force: true });
+  const args = ["git", "--no-banner", "--no-color", "--redact", "--report-format", "json", "--report-path", report];
   const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], { cwd: root, encoding: "utf8" });
   if (result.error) {
     return {
@@ -187,14 +189,16 @@ export function scanSecrets(root: string, folder: string, command = GITLEAKS.nam
       log: null,
     };
   }
+  // A run that ends before its scan writes no report: what it printed says why.
   let written: string | null;
   try {
     written = readFileSync(report, "utf8");
   } catch {
     written = null;
-    writeFileSync(report, `${result.stdout}${result.stderr}`);
+    writeFileSync(said, `${result.stdout}${result.stderr}`);
   }
-  return { what: "secrets", scanner: GITLEAKS.name, ...readGitleaks(result.status, written), log: slashes(report) };
+  const log = slashes(written === null ? said : report);
+  return { what: "secrets", scanner: GITLEAKS.name, ...readGitleaks(result.status, written), log };
 }
 
 /** Has each tracked lockfile read by its package manager's own audit, which asks the registry that the packages come from. */
