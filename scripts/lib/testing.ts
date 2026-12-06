@@ -1,9 +1,9 @@
 // What the tests share: git kept apart from the host's own configuration, and repositories in temporary folders.
 
 import { randomBytes } from "node:crypto";
-import { mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { mustGit } from "./git.ts";
 import { GITLEAKS, toolVersion } from "./scan.ts";
 
@@ -44,6 +44,7 @@ export function temporaryRepository(): string {
 }
 
 export function commitFile(repository: string, name: string, content: string): void {
+  mkdirSync(dirname(join(repository, name)), { recursive: true });
   writeFileSync(join(repository, name), content);
   mustGit(repository, "add", name);
   mustGit(repository, "commit", "--message", `add ${name}`);

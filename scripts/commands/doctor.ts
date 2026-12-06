@@ -1,12 +1,16 @@
 // `honsha doctor`: says what the plugin finds on this machine and in this project, and for what is missing, what it
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
+import { spawnSync } from "node:child_process";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
 import { git } from "../lib/git.ts";
+import { protectionLine, protectionOf, workflowLine } from "../lib/host.ts";
 import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensurePrePush } from "../lib/pre-push.ts";
 import { readProfile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
-import { AUDITS, GIT, GITLEAKS, installHint, isTooOld, toolVersion, type Tool } from "../lib/scan.ts";
+import { AUDITS, GH, GIT, GITLEAKS, installHint, isTooOld, toolVersion, type Tool } from "../lib/scan.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, log: Log): boolean {
@@ -50,9 +54,12 @@ export function doctor(folder: string, log: Log): void {
     if (tracked.some((file) => file === lockfile || file.endsWith(`/${lockfile}`))) tool(manager, log);
   }
 
+  const profile = readProfile(root);
+  const onGitHub = profile.provider === "github";
+  const hasGh = onGitHub && tool(GH, log);
+
   log("");
   log(`In this project, ${root.replaceAll("\\", "/")}:`);
-  const profile = readProfile(root);
   log(`ok       ${PROFILE_FILE}`);
   if (profile.verify.length === 0)
     log("missing  the commands that check the project: `verify` in the profile is empty");
@@ -64,4 +71,18 @@ export function doctor(folder: string, log: Log): void {
   } else {
     log("ok       the machine's folder, where the lessons of this machine are kept");
   }
+  if (!onGitHub) return;
+  // The host is the one place that a session cannot get around: say whether it holds.
+  if (hasGh) {
+    const asked = spawnSync(
+      "gh",
+      ["api", `repos/{owner}/{repo}/branches/${profile.defaultBranch}`, "--jq", ".protected"],
+      { cwd: root, encoding: "utf8" },
+    );
+    log(protectionLine(profile.defaultBranch, protectionOf(asked)));
+  }
+  const workflows = tracked
+    .filter((file) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file))
+    .map((file) => readFileSync(join(root, file), "utf8"));
+  for (const line of workflowLine(profile.verify, workflows)) log(line);
 }

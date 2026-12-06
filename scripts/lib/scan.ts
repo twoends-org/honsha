@@ -44,6 +44,15 @@ export const GITLEAKS: Tool = {
   oldest: [8, 19],
 };
 
+/** GitHub's own tool, which `honsha doctor` asks whether the host protects the default branch. */
+export const GH: Tool = {
+  name: "gh",
+  version: "gh --version",
+  without: "nothing here says whether GitHub protects the default branch",
+  install: { win32: "winget install --id GitHub.cli --exact", darwin: "brew install gh" },
+  page: "https://cli.github.com",
+};
+
 /** The package managers whose own audit reads a lockfile. They come with the project's tools, so they have no install line. */
 export const AUDITS: { lockfile: string; tool: Tool; command: string }[] = [
   {

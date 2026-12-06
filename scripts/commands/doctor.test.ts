@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { recordMachineFolder } from "../lib/project.ts";
-import { isolateGit, joinedProject, temporaryFolder } from "../lib/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../lib/testing.ts";
 import { doctor } from "./doctor.ts";
 
 isolateGit();
@@ -39,4 +39,17 @@ test("in a project it says the profile, the guard that it puts in place, and the
 
 test("it says so where the profile names no command that checks the project", () => {
   assert.match(shown(joinedProject({})), /^missing {2}the commands that check the project/m);
+});
+
+test("of a project on GitHub it says whether the host protects the default branch and runs the checks", () => {
+  const project = joinedProject({ provider: "github", verify: ["npm test"] });
+  const text = shown(project);
+  // The repository has no remote, so a gh that is installed cannot read the branch, and one that is not is said.
+  assert.match(text, /^(unknown {2}whether GitHub protects `main`: gh could not read it \(.+\)|missing {2}gh: )/m);
+  assert.match(text, /^missing {2}a workflow on GitHub that runs the project's checks: none under/m);
+
+  commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: npm test\n");
+  assert.match(shown(project), /^ok {7}a workflow on GitHub runs `npm test`$/m);
+  // A project that is on no host is told nothing of one.
+  assert.doesNotMatch(shown(joinedProject({ verify: ["npm test"] })), /GitHub|gh/);
 });
