@@ -89,11 +89,14 @@ A work can be closed when its file is complete, nothing is uncommitted, the last
 change as it stands, no secret is found in its commits, and `verify` passes. Closing pushes the branch where the
 profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
 
-A repository joins in its first work: `honsha init` writes the profile and the documents, and they are the change of
-a work of the quick lane, in which `verify` is set. Once the person has merged it, the session assesses the project's
-security and the quality of its code, unless they say no: the close of a work says that this comes next for as long
-as the project was never assessed. Where the profile names a host, `honsha work new` first brings the
-default branch to where the host has it, so that a work starts from what the person last merged there.
+A repository joins when the person asks a session for it (the skill `honsha:join`): until then the plugin does
+nothing there. It joins in its first work: `honsha init` writes the profile and the documents, and they are the change
+of a work of the quick lane, in which the session sets the profile with the person's answers and fills the documents
+in. Once the person has merged it, the session assesses the project's security and the quality of its code, unless
+they say no: the close of a work says that this comes next for as long as the project was never assessed.
+
+Where the profile names a host, `honsha work new` first brings the default branch to where the host has it, so that a
+work starts from what the person last merged there.
 
 ## The profile
 
