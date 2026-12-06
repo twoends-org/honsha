@@ -3,7 +3,7 @@
 // is not silently ignored.
 
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { isAbsolute, join } from "node:path";
 import { knownPacks } from "./cards.ts";
 import { PROFILE_FILE } from "./paths.ts";
 
@@ -27,6 +27,15 @@ export interface Profile {
   qualityAssessmentDays: number;
   /** Whether anyone can read the repository: where they can, the findings of a security assessment are not committed. */
   public: boolean;
+  /**
+   * The coverage report, in LCOV, that a command of `verify` writes, as a path from the root; empty where the lines
+   * that a work adds are not held to a coverage.
+   */
+  coverageReport: string;
+  /** How many in a hundred of the lines that a work adds, among those that the report counts, the tests must run. */
+  coverageMinimum: number;
+  /** The folders and files that are read for duplicated code among the lines that a work adds; none, and none is. */
+  duplicates: string[];
 }
 
 export function defaultProfile(): Profile {
@@ -40,12 +49,18 @@ export function defaultProfile(): Profile {
     securityAssessmentDays: 30,
     qualityAssessmentDays: 90,
     public: false,
+    coverageReport: "",
+    coverageMinimum: 90,
+    duplicates: [],
   };
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
+/** A path that stays in the repository: the plugin removes the report of an earlier run, and reads the files named. */
+const isInside = (value: unknown): boolean =>
+  isText(value) && !isAbsolute(value as string) && !(value as string).split(/[\\/]/).includes("..");
 
 /** For each key, what a valid value is and how to say it to the person. */
 const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } = {
@@ -64,6 +79,18 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   securityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
   qualityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
   public: [(value) => typeof value === "boolean", "true or false"],
+  coverageReport: [
+    (value) => value === "" || isInside(value),
+    "the path of a file, from the repository's root and inside it, or empty where there is none",
+  ],
+  coverageMinimum: [
+    (value) => typeof value === "number" && value > 0 && value <= 100,
+    "a number of lines in a hundred, over 0 and 100 at most",
+  ],
+  duplicates: [
+    (value) => Array.isArray(value) && value.every(isInside),
+    "a list of paths, from the repository's root and inside it",
+  ],
 };
 
 /** Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go. */

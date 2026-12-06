@@ -25,6 +25,9 @@ With the evidence for each: a file and a line, or what you read that shows it.
    where the breach has a consequence that you can name.
 6. A lesson that the change adds under `docs/lessons/`: whether it is true, and whether a later reader could follow it
    into a mistake. Lessons belong to every work's scope, whatever the scope names.
+7. What the pack says of the lines that the change adds, where the project has them measured: a line that no test
+   runs and whose behaviour matters; a file that the coverage report does not name and that is code, not a test; a
+   duplicate, which is a finding unless the code says at one of the two places why they stay apart.
 
 Do not report style that a tool checks, nor a preference that no rule states. Name a secret or a person's data by its
 place, never by its value.
@@ -39,7 +42,8 @@ By what the change does once it is merged. Between two, take the higher.
 - **critical**: it loses or exposes data, or stops the project, with no simple way back;
 - **high**: in ordinary use a result is wrong, or a check or a refusal lets through what it is there to stop;
 - **medium**: a case that can arise goes wrong; a changed behaviour or the correction of a finding has no test that would
-  fail without it; a document or a comment tells its reader to rely on what is not so;
+  fail without it; a document or a comment tells its reader to rely on what is not so; code that the change writes a
+  second time, where it could have used the first;
 - **low**: the rest, such as names, form, a comment, how a test is written.
 
 ## Rounds

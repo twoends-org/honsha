@@ -35,12 +35,18 @@ import {
   type Round,
 } from "../lib/review.ts";
 import { scanLine } from "../lib/scan.ts";
-import { runVerify } from "../lib/verify.ts";
-import { ASKED_SECTIONS, isClosed, isLane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "../lib/work.ts";
+import {
+  ASKED_SECTIONS,
+  isClosed,
+  isLane,
+  LANES,
+  nameOfBranch,
+  parseWork,
+  REVIEWED,
+  WORK_FOLDER,
+} from "../lib/work.ts";
+import { verifyAfresh, workCoverage, workDuplicates } from "./measures.ts";
 import { packedScans, workAudits, workSecrets } from "./scans.ts";
-
-/** The work's files are left out of what is reviewed: they hold the author's account, which the reviewers do not read. */
-const REVIEWED = [".", `:(exclude)${WORK_FOLDER}`];
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
@@ -234,7 +240,7 @@ export function review(folder: string, log: Log): void {
   if (failedAlone(root) >= ROUND_LIMIT) throw new Error(STOP);
 
   // The reviewers cannot run anything, so the pack tells them what was run for them, on the commit that they read.
-  if (!runVerify(root, profile.verify, log).passed) {
+  if (!verifyAfresh({ root, profile }, log).passed) {
     throw new Error(
       "the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first",
     );
@@ -245,6 +251,13 @@ export function review(folder: string, log: Log): void {
   log(secrets.line);
   const audits = workAudits(root, work.name, paths);
   for (const audit of audits) log(scanLine(audit));
+  // The lines that no test runs are too many: the reviewers read a change that its tests cover as the profile asks.
+  const coverage = workCoverage({ root, profile }, base);
+  if (coverage !== null && coverage.problem !== null) throw new Error(`${coverage.problem}. Add the tests first`);
+  if (coverage !== null) log(coverage.line);
+  // A duplicate does not stop the review: the author sees it here, and the reviewer judges what is left of it.
+  const duplicates = workDuplicates({ root, profile }, base);
+  for (const line of duplicates) log(line);
 
   const round: Round = {
     round: number,
@@ -284,6 +297,7 @@ export function review(folder: string, log: Log): void {
       securityReasons: reasons,
       checks: profile.verify,
       scans: packedScans(secrets, audits),
+      measures: [...(coverage?.packed ?? []), ...duplicates],
       files,
       sections,
       changed: sinceApproval(root, profile.defaultBranch, work),

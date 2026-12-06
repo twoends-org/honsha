@@ -182,6 +182,8 @@ export interface PackInput {
   checks: string[];
   /** What each scan of the work said, one line each: its commits for secrets, the lockfiles that it changes. */
   scans: string[];
+  /** What the lines that the change adds were measured by, one line each: their coverage, their duplicates. */
+  measures: string[];
   files: string;
   /** The sections of the work's file that the person wrote or approved, by heading. */
   sections: [string, string][];
@@ -216,6 +218,12 @@ export function renderPack(input: PackInput): string {
     `- The project's checks, which passed on this commit when the pack was built: ${input.checks.map((check) => `\`${check}\``).join(", ")}`,
     ...(input.scans.length > 0
       ? ["- The scans of the work, run when the pack was built:", ...input.scans.map((scan) => `  - ${scan}`)]
+      : []),
+    ...(input.measures.length > 0
+      ? [
+          "- The lines that the change adds, as they were measured when the pack was built:",
+          ...input.measures.map((measure) => `  - ${measure}`),
+        ]
       : []),
     "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
     "- Not yours to read: `docs/work/`. What the person asked and approved is below, and the rest is the author's account, which is written after you",

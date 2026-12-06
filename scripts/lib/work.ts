@@ -6,6 +6,11 @@ export const LANES = ["quick", "standard", "planned"] as const;
 export type Lane = (typeof LANES)[number];
 
 export const WORK_FOLDER = "docs/work";
+/**
+ * What of a work's branch is its change, as git takes paths: the work's files are left out of what is reviewed and
+ * measured, since they hold the author's account, which the reviewers do not read.
+ */
+export const REVIEWED = [".", `:(exclude)${WORK_FOLDER}`];
 export const BRANCH_PREFIX = "work/";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;

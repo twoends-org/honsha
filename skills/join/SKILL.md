@@ -18,7 +18,10 @@ session here starts with the workflow.
 3. Put the profile to the person in one message. Show what was detected, the default branch, the host and the packs,
    for their yes. Ask what nothing detects, each with the answer that you recommend: the language of the project's
    documents (`language`), the commands that check the project (`verify`), whether anyone can read the repository
-   (`public`), and the paths that are always read for security (`sensitivePaths`). Where the project keeps its
+   (`public`), and the paths that are always read for security (`sensitivePaths`). Where the project's tests can
+   write a coverage report in LCOV, ask whether a work's added lines are held to it (`coverageReport`, written by a
+   command of `verify` and ignored by git, and `coverageMinimum`), and which folders of code are read for duplicates
+   (`duplicates`). Where the project keeps its
    packages with npm, yarn or bun, say in the same message that the practice here is pnpm alone, and that the move to
    it is a work of its own, after this one: it changes the lockfile, which a work of the quick lane cannot close.
    `honsha doctor` names it until it is done.

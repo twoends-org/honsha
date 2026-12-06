@@ -15,7 +15,7 @@ import {
   type Project,
   type SinceApproval,
 } from "../lib/project.ts";
-import { runVerify, type VerifyRun } from "../lib/verify.ts";
+import type { VerifyRun } from "../lib/verify.ts";
 import {
   BRANCH_PREFIX,
   checkSlug,
@@ -36,6 +36,7 @@ import {
   workProblems,
 } from "../lib/work.ts";
 import { lessonsForWork } from "./lesson.ts";
+import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
 import { reviewStanding, type ReviewStanding } from "./review.ts";
 import { secretsVerified, workSecrets, type WorkSecrets } from "./scans.ts";
 
@@ -125,6 +126,8 @@ interface Examined {
   run: VerifyRun;
   review: ReviewStanding;
   secrets: WorkSecrets;
+  /** How many of the lines that the change adds the tests run, or null where the profile names no coverage report. */
+  coverage: WorkCoverage | null;
   /** What the work asks now and did not when its plan was approved: the person is shown it before they say yes. */
   changed: SinceApproval | null;
 }
@@ -151,9 +154,14 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
     );
   }
   log(secrets.line);
-  const run = runVerify(root, profile.verify, log);
+  const run = verifyAfresh(project, log);
   if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
-  return { run, review, secrets, changed: sinceApproval(root, profile.defaultBranch, work) };
+  // In every lane, like the checks: the quick one has no reviewer to see a line that no test runs.
+  const coverage = workCoverage(project, mustGit(root, "merge-base", profile.defaultBranch, "HEAD"));
+  if (coverage !== null && coverage.problem !== null)
+    throw new Error(`the work cannot be closed yet: ${coverage.problem}`);
+  if (coverage !== null) log(coverage.line);
+  return { run, review, secrets, coverage, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
 export function workCheck(folder: string, log: Log): void {
@@ -215,12 +223,13 @@ export function workClose(folder: string, today: string, log: Log): void {
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    const { run, review, secrets, changed } = examine(project, work, log);
+    const { run, review, secrets, coverage, changed } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const verification = [
       ...run.results.map((result) => `- \`${result.command}\`: passed`),
       secretsVerified(secrets),
+      ...(coverage === null ? [] : [coverage.verified]),
       ...(changed === null
         ? []
         : [`- changed since the plan was approved, in commit ${changed.commit}: ${sections.join(", ")}`]),

@@ -41,6 +41,32 @@ test("a repository is public only where its profile says so, with true or false"
   assert.throws(() => parseProfile('{"public": "yes"}'), /"public" must be true or false/);
 });
 
+test("the measures of a work's lines are asked for by the profile, and by none where it says nothing", () => {
+  const none = parseProfile("{}");
+  assert.equal(none.coverageReport, "");
+  assert.equal(none.coverageMinimum, 90);
+  assert.deepEqual(none.duplicates, []);
+  // The profile that `honsha init` writes holds every key at its default.
+  assert.deepEqual(parseProfile(JSON.stringify(defaultProfile())), defaultProfile());
+  const asked = parseProfile(
+    '{"coverageReport": "coverage/lcov.info", "coverageMinimum": 82.5, "duplicates": ["src"]}',
+  );
+  assert.equal(asked.coverageReport, "coverage/lcov.info");
+  assert.equal(asked.coverageMinimum, 82.5);
+  assert.deepEqual(asked.duplicates, ["src"]);
+});
+
+test("a report and the places read for duplicates stay inside the repository, and the minimum is a share of a hundred", () => {
+  for (const path of ["../lcov.info", "coverage/../../lcov.info", "/tmp/lcov.info", "C:\\lcov.info", " "]) {
+    assert.throws(() => parseProfile(JSON.stringify({ coverageReport: path })), /"coverageReport" must be/, path);
+    assert.throws(() => parseProfile(JSON.stringify({ duplicates: ["src", path] })), /"duplicates" must be/, path);
+  }
+  assert.throws(() => parseProfile('{"duplicates": "src"}'), /"duplicates" must be a list of paths/);
+  for (const minimum of [0, -1, 101, "90"]) {
+    assert.throws(() => parseProfile(JSON.stringify({ coverageMinimum: minimum })), /"coverageMinimum" must be/);
+  }
+});
+
 test("what is not one JSON object is refused", () => {
   assert.throws(() => parseProfile("{"), /is not valid JSON/);
   assert.throws(() => parseProfile("[]"), /must hold one JSON object/);

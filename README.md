@@ -77,6 +77,16 @@ It is being built step by step. This file names only what exists.
   the review's pack, for the security reviewer to judge what the change brings in. A scanner that is missing is said, in the report or in the work's
   verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
   on the machine and how the person installs it: the plugin installs nothing.
+- **The lines that a work adds.** Where the profile asks for it, a work is measured on the lines that its change
+  adds, by the plugin's own reading and with no tool of its own to install. Their coverage: a command of `verify`
+  writes a coverage report in LCOV, which the tools of most languages can write, the profile names it
+  (`coverageReport`), and the tests must run nine in ten of the added lines that the report counts, or the share that
+  the profile sets (`coverageMinimum`): under it `honsha review` builds no pack and the work does not close, in any
+  lane. The report of an earlier run is removed before the checks run, so only theirs counts. Their duplicates: in the
+  folders that the profile names (`duplicates`), a row of six lines or more that the change adds and that is written
+  elsewhere too, white space apart, goes to the author and into the review's pack, where the reviewer judges it,
+  since two places can be alike for a reason. No option skips either: the profile is the one place that sets them, and
+  a change of the profile is always read for security.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -142,6 +152,9 @@ work starts from what the person last merged there.
 | `securityAssessmentDays` | `30`     | how many days an assessment of the project's security is current  |
 | `qualityAssessmentDays`  | `90`     | how many days an assessment of the code's quality is current      |
 | `public`                 | `false`  | whether anyone can read the repository: no finding is committed   |
+| `coverageReport`         | `""`     | the coverage report, in LCOV, that a command of `verify` writes   |
+| `coverageMinimum`        | `90`     | how many in a hundred of a work's added lines the tests must run  |
+| `duplicates`             | `[]`     | the folders read for duplicates among a work's added lines        |
 
 ## Try it
 
@@ -157,16 +170,21 @@ The scripts are TypeScript that Node.js runs directly: the plugin needs no packa
 `package.json` only check the scripts, and nobody who uses the plugin installs them.
 
 ```
-node --test
 pnpm install --frozen-lockfile
+pnpm test
+pnpm measures
 pnpm check
 pnpm format
 ```
 
-`pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the lint (`oxlint`), what is
-exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format` rewrites the files in that
-format. On GitHub a workflow (`.github/workflows/check.yml`) runs the tests and `pnpm check` on Linux and on Windows,
-for every pull request and every change of `main`.
+`pnpm test` runs the tests (`node --test`) and writes their coverage report, `lcov.info`. `pnpm measures` holds the
+plugin's own code to what the plugin asks of a project's work, by the same reading of that report: the tests run
+nine in ten of its lines, every file of the code is loaded by a test, and no row of six lines is written twice under
+`scripts/`. With a branch or a commit after it (`pnpm measures origin/main`) it reads the lines added since, as it
+does for a pull request. `pnpm check` runs four checks and stops at the first that fails: the types (`tsc`), the
+lint (`oxlint`), what is exported or installed and never used (`knip`), and the format (`prettier`). `pnpm format`
+rewrites the files in that format. On GitHub a workflow (`.github/workflows/check.yml`) runs all of them on Linux and
+on Windows, for every pull request and every change of `main`.
 
 The tests say what the scripts do; `evals/` holds what a session does with the plugin, which only a model can show.
 Each case builds a small repository, gives a session one request and judges where it stops: at the lane, at the

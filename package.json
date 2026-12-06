@@ -9,7 +9,8 @@
     "node": ">=26"
   },
   "scripts": {
-    "test": "node --test",
+    "test": "node --test --experimental-test-coverage --test-coverage-include=scripts/** --test-reporter=spec --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=lcov.info",
+    "measures": "node scripts/dev-measures.ts",
     "check": "tsc && oxlint scripts && knip && prettier --check .",
     "format": "prettier --write .",
     "evals": "node scripts/dev-evals.ts"
