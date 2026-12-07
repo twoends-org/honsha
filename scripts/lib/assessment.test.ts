@@ -99,12 +99,9 @@ test("no line is due while every last assessment is current", () => {
 
 test("a line is due from the day an assessment stops being current, and names each one that is due with its age", () => {
   assert.deepEqual(due(REPORT, REPORT, "2026-12-01"), [
-    "- Assessment due: security (30 days old, current for 30). Tell the person: `/honsha:assessment` starts it.",
+    "- Assessment due: security (30 days old). Tell the person: `/honsha:assessment` starts it.",
   ]);
-  assert.match(
-    due(REPORT, REPORT, "2027-02-01")[0] ?? "",
-    /due: security \(92 days old, current for 30\), quality \(92 days old, current for 90\)\./,
-  );
+  assert.match(due(REPORT, REPORT, "2027-02-01")[0] ?? "", /due: security \(92 days old\), quality \(92 days old\)\./);
 });
 
 test("a project that was never assessed, or whose report cannot be read, is said so, for each kind", () => {

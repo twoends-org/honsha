@@ -74,21 +74,26 @@ test("it names the project's branch and language, and the command that runs its 
 
 test("it asks for the commands where none is set", () => {
   const context = plain();
-  assert.match(context, /No command that checks the project is set/);
+  assert.match(context, /^- `verify` in `honsha\.json` is empty: ask the person which commands check the project/m);
 });
 
-test("the start context of a full project, with every line that can enter it, stays under its limit", () => {
+test("the start context of a project of two packs, with every line that can enter it at its longest, stays under its limit", () => {
+  // An upper bound: the hook reads no lesson in a folder that is no repository, and so never gives all of these at once.
   const context = startContext({
-    profile: { ...defaultProfile(), verify: ["pnpm check", "node --test"], packs: ["alpha", "beta"] },
+    // The line that asks for the commands is longer than the one that names `honsha verify`.
+    profile: { ...defaultProfile(), verify: [], packs: ["alpha", "beta"] },
     principles,
     packs: ["alpha", "beta"],
-    guard: "foreign",
+    // The one state of the guard that adds a line.
+    guard: "not-a-repository",
     lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] },
-    // Both reports are old, which is the longest that the line of the assessments gets.
-    assessment: { reports: CURRENT.reports, today: "2027-06-01" },
+    // Both reports are ten years old: "never made" is shorter, and an age gains a digit only after twenty-seven years.
+    assessment: { reports: CURRENT.reports, today: "2036-12-01" },
   });
-  assert.match(context, /lessons, of this project and of this machine: /);
-  assert.match(context, /^- Assessment due: security \(182 days old, current for 30\), quality \(182 days old/m);
+  assert.match(context, /^- `verify` in `honsha\.json` is empty: /m);
+  assert.match(context, /^- Earlier work left lessons: /m);
+  assert.match(context, /^- Assessment due: security \(3653 days old\), quality \(3653 days old\)\. /m);
+  assert.match(context, /^- This folder is not a git repository: /m);
   assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
 });
 
@@ -102,7 +107,8 @@ test("it says that there are lessons, where there are, and names no topic", () =
   const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, assessment: CURRENT };
   assert.doesNotMatch(startContext({ ...input, lessons: NONE }), /lesson/i);
   const context = startContext({ ...input, lessons: { project: ["auth", "build"], machine: [] } });
-  assert.match(context, /^- Earlier work left lessons, of this project: `honsha lesson find` names their topics/m);
+  assert.match(context, /^- Earlier work left lessons: `honsha lesson find` names their topics/m);
+  assert.equal(startContext({ ...input, lessons: { project: [], machine: ["git"] } }), context);
   assert.doesNotMatch(context, /auth|build/);
 });
 
@@ -118,11 +124,12 @@ test("it names the cards of the practice, and among them the packs of the projec
   });
   assert.match(
     context,
-    /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, alpha, beta\./,
+    /^- `honsha topics` says when to consider what, and prints a card: code, security, alpha, beta\.$/m,
   );
 });
 
 test("it says which assessments are due, each by its own days, and nothing of them while the last ones are current", () => {
+  // How long a report is current is the profile's to say: the line names the age alone.
   const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, lessons: NONE };
   assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/i);
   assert.match(
@@ -132,10 +139,10 @@ test("it says which assessments are due, each by its own days, and nothing of th
   const old = { reports: CURRENT.reports, today: "2027-02-01" };
   assert.match(
     startContext({ ...input, assessment: old }),
-    /^- Assessment due: security \(62 days old, current for 30\)\. Tell the person/m,
+    /^- Assessment due: security \(62 days old\)\. Tell the person/m,
   );
   const patient = { ...input, profile: { ...defaultProfile(), securityAssessmentDays: 90 } };
   assert.doesNotMatch(startContext({ ...patient, assessment: old }), /assess/i);
   const eager = { ...input, profile: { ...defaultProfile(), qualityAssessmentDays: 60 } };
-  assert.match(startContext({ ...eager, assessment: old }), /, quality \(62 days old, current for 60\)\./);
+  assert.match(startContext({ ...eager, assessment: old }), /, quality \(62 days old\)\./);
 });

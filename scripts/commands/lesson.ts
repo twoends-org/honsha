@@ -37,7 +37,7 @@ function topicsOf(root: string, store: Store): { topic: string; text: string }[]
     .map((file) => ({ topic: file.replace(/\.md$/, ""), text: readFileSync(join(folder, file), "utf8") }));
 }
 
-/** The names of the topics that hold a lesson, by store: what the start context names. */
+/** The names of the topics that hold a lesson, by store: the start context says whether there is any. */
 export function lessonTopics(root: string): Record<Store, string[]> {
   const named = (store: Store): string[] =>
     topicsOf(root, store)

@@ -8,8 +8,9 @@ import type { HookState } from "./git-hooks.ts";
 import type { Profile } from "./profile.ts";
 
 /**
- * The most that the start context may weigh, for a profile as full as a project's gets and with every line that can
- * enter it. A test holds it.
+ * The most that the start context may weigh with every line that can enter it at its longest, for a project of two
+ * packs under the branch and the language of a new profile: the names that a profile holds have no bound of their
+ * own. A test holds it.
  */
 export const CONTEXT_LIMIT = 2000;
 
@@ -33,7 +34,7 @@ function guardNote(guard: HookState): string[] {
 
 function verifyLine(commands: string[]): string {
   if (commands.length === 0) {
-    return "- No command that checks the project is set (`verify` in `honsha.json`): ask the person which ones do, and add them.";
+    return "- `verify` in `honsha.json` is empty: ask the person which commands check the project, and add them.";
   }
   // The commands are the profile's to name: a line that listed them would grow with them.
   return "- `honsha verify` runs the project's checks.";
@@ -58,7 +59,7 @@ export function startContext({ profile, packs, principles, guard, lessons, asses
     "",
     verifyLine(profile.verify),
     "- `docs/project/` says what the project is and how it is built: read what your work touches.",
-    `- \`honsha topics\` says when to consider what, and prints the cards of the practice: ${cardNames(packs).join(", ")}.`,
+    `- \`honsha topics\` says when to consider what, and prints a card: ${cardNames(packs).join(", ")}.`,
     ...lessonsLine(lessons.project, lessons.machine),
     ...assessmentLine(
       [

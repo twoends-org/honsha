@@ -65,19 +65,19 @@ test("it names the cards of the packs that the machine has, and starts all the s
   placeHub();
   const here = startIn(repository);
   assert.equal(here.status, 0);
-  assert.match(here.context, /prints the cards of the practice: code, security, alpha\.$/m);
+  assert.match(here.context, /prints a card: code, security, alpha\.$/m);
 
   removeHub();
   const nowhere = startIn(repository);
   assert.equal(nowhere.status, 0);
-  assert.match(nowhere.context, /prints the cards of the practice: code, security\.$/m);
+  assert.match(nowhere.context, /prints a card: code, security\.$/m);
 
   // A file of the hub's that cannot be read keeps no session from its start: `honsha doctor` says what is wrong.
   writeFileSync(join(homeFolder(), "hub.json"), "folder = here\n");
   const wrong = startIn(repository);
   assert.equal(wrong.status, 0);
   assert.equal(wrong.errors, "");
-  assert.match(wrong.context, /prints the cards of the practice: code, security\.$/m);
+  assert.match(wrong.context, /prints a card: code, security\.$/m);
   removeHub();
 });
 
@@ -96,7 +96,7 @@ test("a folder with a profile and no repository is said to be so", () => {
   assert.match(startIn(folder).context, /not a git repository/);
 });
 
-test("it writes down the machine's folder for the commands, and says which stores hold lessons", () => {
+test("it writes down the machine's folder for the commands, and says that there are lessons where it holds one", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), "{}\n");
   const machine = temporaryFolder();
@@ -105,11 +105,8 @@ test("it writes down the machine's folder for the commands, and says which store
     join(machine, "lessons", "shell.md"),
     "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n",
   );
+  // The project has a topic and no lesson in it: what the context says of lessons is of the machine's.
   mkdirSync(join(repository, "docs", "lessons"), { recursive: true });
-  writeFileSync(
-    join(repository, "docs", "lessons", "build.md"),
-    "# Lessons: build\n\n## 2026-12-06, 0001-x\n\n- Symptom: a\n- Cause: b\n- Do: c\n",
-  );
   writeFileSync(join(repository, "docs", "lessons", "empty.md"), "# Lessons: empty\n");
 
   const hook = join(PLUGIN_ROOT, "scripts", "hook-start.ts");
@@ -119,7 +116,7 @@ test("it writes down the machine's folder for the commands, and says which store
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PLUGIN_DATA: "" },
   });
-  assert.match(byArgument.stdout, /left lessons, of this project and of this machine: /);
+  assert.match(byArgument.stdout, /Earlier work left lessons: /);
   assert.equal(machineFolder(repository), machine);
 
   // An argument that the platform left as it was written is no folder: the environment names it then.
@@ -129,6 +126,7 @@ test("it writes down the machine's folder for the commands, and says which store
     encoding: "utf8",
     env: { ...process.env, CLAUDE_PLUGIN_DATA: other },
   });
-  assert.match(byEnvironment.stdout, /left lessons, of this project: /);
+  assert.match(byEnvironment.stdout, /# Honsha/);
+  assert.doesNotMatch(byEnvironment.stdout, /lessons/);
   assert.equal(machineFolder(repository), other);
 });

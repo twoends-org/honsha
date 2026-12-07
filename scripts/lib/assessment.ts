@@ -101,7 +101,8 @@ export function assessmentLine(standings: Standing[], today: string): string[] {
     const last = report === null ? null : lastAssessment(report);
     if (last === null) return [`${kind} (never made)`];
     const age = daysBetween(last.date, today);
-    return age < days ? [] : [`${kind} (${age} days old, current for ${days})`];
+    // For how many days a report is current is the profile's to say: the line names the age alone.
+    return age < days ? [] : [`${kind} (${age} days old)`];
   });
   if (due.length === 0) return [];
   return [`- Assessment due: ${due.join(", ")}. Tell the person: \`/honsha:assessment\` starts it.`];

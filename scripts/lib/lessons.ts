@@ -136,17 +136,11 @@ export function shownLesson(topic: string, store: Store, lesson: Lesson): string
 }
 
 /**
- * The line of the start context that says that there are lessons and of which store, or none where there is no lesson
- * yet. It names no topic, so that it weighs the same however many a project gathers: a work is shown its own lessons
- * as it opens, and the command names the topics.
+ * The line of the start context that says that there are lessons, or none where there is no lesson yet. It names no
+ * topic and no store, so that it weighs the same however many a project gathers and wherever they are: a work is
+ * shown its own lessons as it opens, and the command names the topics, each with its store.
  */
 export function lessonsLine(project: string[], machine: string[]): string[] {
-  const stores = [
-    ...(project.length > 0 ? ["of this project"] : []),
-    ...(machine.length > 0 ? ["of this machine"] : []),
-  ];
-  if (stores.length === 0) return [];
-  return [
-    `- Earlier work left lessons, ${stores.join(" and ")}: \`honsha lesson find\` names their topics, and with words it searches them.`,
-  ];
+  if (project.length === 0 && machine.length === 0) return [];
+  return ["- Earlier work left lessons: `honsha lesson find` names their topics, and with words it searches them."];
 }
