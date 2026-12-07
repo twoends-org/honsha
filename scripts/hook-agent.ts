@@ -1,12 +1,13 @@
 // The PreToolUse hook of the tool that starts an agent. It ends with code 2, and the reason on stderr, to refuse the
 // start of a reviewer or an assessor of the plugin's with a prompt that is more than the path of its pack: the
-// platform then gives the reason to the session. An agent of the plugin's that starts is given the model that
-// `honsha models` wrote for its level on this machine, where it wrote one. Every other agent goes on as it was asked,
-// and so does an error of the hook's own, which ends it with code 1 and is shown without stopping the start.
+// platform then gives the reason to the session. An agent of the plugin's that starts is given the model and the
+// effort that `honsha levels` wrote for its level on this machine, where it wrote any. Every other agent goes on as
+// it was asked, and so does an error of the hook's own, which ends it with code 1 and is shown without stopping the
+// start.
 
 import { existsSync, readFileSync } from "node:fs";
 import { agentRefusal } from "./lib/gate.ts";
-import { modelOf, readModels } from "./lib/models.ts";
+import { readLevels, settingOf } from "./lib/levels.ts";
 import { homeFolder } from "./lib/paths.ts";
 
 interface HookInput {
@@ -24,11 +25,11 @@ try {
     process.stderr.write(`honsha: ${reason}\n`);
     process.exitCode = 2;
   } else if (agent !== null) {
-    const model = modelOf(agent, readModels(homeFolder()));
-    // It decides no permission: the start is allowed or asked as it would be without the model.
-    if (model !== null) {
+    const setting = settingOf(agent, readLevels(homeFolder()));
+    // It decides no permission: the start is allowed or asked as it would be without what the level says.
+    if (Object.keys(setting).length > 0) {
       process.stdout.write(
-        JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...asked, model } } }),
+        JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput: { ...asked, ...setting } } }),
       );
     }
   }

@@ -6,7 +6,7 @@ import { assess, assessRecordKept } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
-import { models, modelsSet, modelsUnset } from "./commands/models.ts";
+import { levels, levelsSet, levelsUnset } from "./commands/levels.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
@@ -199,39 +199,42 @@ const COMMANDS = new Map<string, Command>([
     },
   ],
   [
-    "models set",
+    "levels set",
     {
-      usage: "models set light|standard|strong <model>",
-      summary: "On the person's word: give a level of the plugin's agents a model on this machine, for every project.",
+      usage: "levels set light|standard|strong model|effort <name>",
+      summary:
+        "On the person's word: give a level of the plugin's agents a model or an effort on this machine, for every project.",
       run(args) {
-        const [level, model, ...more] = args;
-        if (level === undefined || model === undefined || more.length > 0) {
-          throw new Error("models set takes a level and the name of a model, such as strong and the model's name");
+        const [level, part, name, ...more] = args;
+        if (level === undefined || part === undefined || name === undefined || more.length > 0) {
+          throw new Error("levels set takes a level, model or effort, and its name: strong effort high, for instance");
         }
-        modelsSet(level, model, log);
+        levelsSet(level, part, name, log);
       },
     },
   ],
   [
-    "models unset",
+    "levels unset",
     {
-      usage: "models unset light|standard|strong",
-      summary: "On the person's word: have a level of the plugin's agents run on the session's model again.",
+      usage: "levels unset light|standard|strong model|effort",
+      summary: "On the person's word: have a level of the plugin's agents leave its model or its effort unsaid again.",
       run(args) {
-        const [level, ...more] = args;
-        if (level === undefined || more.length > 0) throw new Error("models unset takes one level, such as strong");
-        modelsUnset(level, log);
+        const [level, part, ...more] = args;
+        if (level === undefined || part === undefined || more.length > 0) {
+          throw new Error("levels unset takes a level and model or effort: strong effort, for instance");
+        }
+        levelsUnset(level, part, log);
       },
     },
   ],
   [
-    "models",
+    "levels",
     {
-      usage: "models",
-      summary: "Say which model each level of the plugin's agents is on this machine.",
+      usage: "levels",
+      summary: "Say which model and which effort each level of the plugin's agents is on this machine.",
       run(args) {
-        nothingMore("models", args);
-        models(log);
+        nothingMore("levels", args);
+        levels(log);
       },
     },
   ],

@@ -34,13 +34,14 @@ It is being built step by step. This file names only what exists.
   correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
   before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
   the last one left open.
-- **The agents' model.** The plugin names no model. Its reviewers and assessors have a level, `strong`, and run on
-  the session's model unless the machine gives that level another: `honsha models set strong <a model>`, with a name
-  that the platform takes for an agent's model, and `honsha models unset strong` to go back. It holds for every
-  project on the machine, and is kept in `.honsha/models.json` in the person's home. The hook that starts an agent
-  passes the model on, and `honsha models` and `honsha doctor` say which it is. The two commands that change it are
-  the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads its
-  work, and no hook stops it.
+- **The agents' model and effort.** The plugin names no model and no effort. Its reviewers and assessors have a
+  level, `strong`, and start as the platform would start them unless the machine says what that level is:
+  `honsha levels set strong model <a model>` and `honsha levels set strong effort <an effort>`, each with a name that
+  the platform takes for an agent's, and `honsha levels unset strong model` or `effort` to go back. It holds for
+  every project on the machine, and is kept in `.honsha/levels.json` in the person's home. The hook that starts an
+  agent passes both on, and `honsha levels` and `honsha doctor` say what they are. The two commands that change them
+  are the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads
+  its work, and no hook stops it.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -124,26 +125,26 @@ It is being built step by step. This file names only what exists.
 
 ## Commands
 
-| Command                                | What it does                                                                     |
-| -------------------------------------- | -------------------------------------------------------------------------------- |
-| `honsha init [folder]`                 | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again. |
-| `honsha work new <slug> --lane <lane>` | Opens a work from the default branch: its file and its branch.                   |
-| `honsha verify`                        | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
-| `honsha review`                        | Runs the checks, builds the round's pack and names the reviewers to start.       |
-| `honsha review record`                 | Records the answers kept as the reviewers ended, and says what comes next.       |
-| `honsha work lane <lane>`              | Has the current work take a larger lane. A lane is never made smaller.           |
-| `honsha work check`                    | Says what the current work lacks before it can be closed. Changes nothing.       |
-| `honsha work close`                    | On the person's word: checks, records review and verification, commits, pushes.  |
-| `honsha work reopen`                   | Opens a closed work again, for what the person asks before they merge.           |
-| `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
-| `honsha lesson find [word…]`           | Prints the lessons that hold any of the words, closest first; alone, the topics. |
-| `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
-| `honsha assess [security] [quality]`   | Opens the work of an assessment, runs the scans and builds the assessors' packs. |
-| `honsha assess record`                 | Writes the reports from the answers kept as the assessors ended, and commits.    |
-| `honsha models`                        | Says which model each level of the plugin's agents is on this machine.           |
-| `honsha models set <level> <model>`    | On the person's word: gives a level a model on this machine, for every project.  |
-| `honsha models unset <level>`          | On the person's word: has a level run on the session's model again.              |
-| `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
+| Command                                   | What it does                                                                      |
+| ----------------------------------------- | --------------------------------------------------------------------------------- |
+| `honsha init [folder]`                    | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again.  |
+| `honsha work new <slug> --lane <lane>`    | Opens a work from the default branch: its file and its branch.                    |
+| `honsha verify`                           | Runs the profile's `verify` commands, in the system's shell. One line per pass.   |
+| `honsha review`                           | Runs the checks, builds the round's pack and names the reviewers to start.        |
+| `honsha review record`                    | Records the answers kept as the reviewers ended, and says what comes next.        |
+| `honsha work lane <lane>`                 | Has the current work take a larger lane. A lane is never made smaller.            |
+| `honsha work check`                       | Says what the current work lacks before it can be closed. Changes nothing.        |
+| `honsha work close`                       | On the person's word: checks, records review and verification, commits, pushes.   |
+| `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
+| `honsha lesson add <store> <topic>`       | Writes a lesson, from stdin, in the store `project` or `machine`.                 |
+| `honsha lesson find [word…]`              | Prints the lessons that hold any of the words, closest first; alone, the topics.  |
+| `honsha topics [card]`                    | Prints when to consider what, or one card: `code`, `security`, or a pack.         |
+| `honsha assess [security] [quality]`      | Opens the work of an assessment, runs the scans and builds the assessors' packs.  |
+| `honsha assess record`                    | Writes the reports from the answers kept as the assessors ended, and commits.     |
+| `honsha levels`                           | Says which model and effort each level of the plugin's agents is on the machine.  |
+| `honsha levels set <level> <part> <name>` | On the person's word: gives a level a `model` or an `effort`, on this machine.    |
+| `honsha levels unset <level> <part>`      | On the person's word: has a level leave its `model` or its `effort` unsaid again. |
+| `honsha doctor`                           | Says which tools are on the machine, what the project lacks, and how to install.  |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
 change as it stands, no secret is found in its commits, and `verify` passes. Closing pushes the branch where the

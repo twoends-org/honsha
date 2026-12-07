@@ -44,22 +44,24 @@ test("in a project it says the profile, the guard that it puts in place, and the
   assert.match(second, /^ok {7}the machine's folder/m);
 });
 
-test("it says which model the reviewers and assessors run on, in a project and outside one", () => {
+test("it says which model and effort the reviewers and assessors run on, in a project and outside one", () => {
   const home = temporaryFolder();
-  const session =
-    /^ok {7}the reviewers and assessors run on the session's model: `honsha models set strong <a model>` gives them another$/m;
-  assert.match(shown(temporaryFolder(), home), session);
-  assert.match(shown(joinedProject(), home), session);
+  const unsaid =
+    /^ok {7}the reviewers and assessors run on model: the session's, effort: the platform's own: `honsha levels set strong model\|effort <name>` gives them another$/m;
+  assert.match(shown(temporaryFolder(), home), unsaid);
+  assert.match(shown(joinedProject(), home), unsaid);
 
-  writeFileSync(join(home, "models.json"), '{"strong": "model-x"}\n');
+  writeFileSync(join(home, "levels.json"), '{"strong": {"model": "model-x"}}\n');
   assert.match(
     shown(temporaryFolder(), home),
-    /^ok {7}the reviewers and assessors run on `model-x`, which .+\/models\.json names for `strong`$/m,
+    /^ok {7}the reviewers and assessors run on model: `model-x`, effort: the platform's own: /m,
   );
-  writeFileSync(join(home, "models.json"), '{"light": "model-y"}\n');
-  assert.match(shown(temporaryFolder(), home), session);
-  writeFileSync(join(home, "models.json"), "strong = model-x\n");
-  assert.match(shown(temporaryFolder(), home), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
+  writeFileSync(join(home, "levels.json"), '{"strong": {"model": "model-x", "effort": "high"}}\n');
+  assert.match(shown(temporaryFolder(), home), /run on model: `model-x`, effort: `high`: /);
+  writeFileSync(join(home, "levels.json"), '{"light": {"model": "model-y"}}\n');
+  assert.match(shown(temporaryFolder(), home), unsaid);
+  writeFileSync(join(home, "levels.json"), "strong = model-x\n");
+  assert.match(shown(temporaryFolder(), home), /^wrong {4}levels\.json is not JSON: .+\(.+\/levels\.json\)$/m);
 });
 
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {

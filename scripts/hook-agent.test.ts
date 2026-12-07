@@ -60,14 +60,14 @@ test("an assessor starts with the pack of its own kind", () => {
   assert.match(other.errors, /the one line that `honsha assess` prints/);
 });
 
-test("an agent of the plugin's starts on the model that the machine has for its level", () => {
+test("an agent of the plugin's starts on the model and the effort that the machine has for its level", () => {
   const pack = packFile("pack.md");
   const prompt = `Review pack: ${pack}`;
   const machine = temporaryFolder();
-  assert.equal(startsOn(machine, "honsha:reviewer", prompt).answer, "", "no file: the session's model");
+  assert.equal(startsOn(machine, "honsha:reviewer", prompt).answer, "", "no file: as the session asked");
 
   mkdirSync(join(machine, ".honsha"));
-  writeFileSync(join(machine, ".honsha", "models.json"), '{"strong": "model-x"}\n');
+  writeFileSync(join(machine, ".honsha", "levels.json"), '{"strong": {"model": "model-x"}}\n');
   const started = startsOn(machine, "honsha:reviewer", prompt);
   assert.equal(started.status, 0);
   // The whole input goes back with the model added, and no decision on the permission to start.
@@ -77,14 +77,27 @@ test("an agent of the plugin's starts on the model that the machine has for its 
       updatedInput: { subagent_type: "honsha:reviewer", prompt, model: "model-x" },
     },
   });
+  writeFileSync(join(machine, ".honsha", "levels.json"), '{"strong": {"model": "model-x", "effort": "high"}}\n');
+  assert.deepEqual(JSON.parse(startsOn(machine, "honsha:reviewer", prompt).answer).hookSpecificOutput.updatedInput, {
+    subagent_type: "honsha:reviewer",
+    prompt,
+    model: "model-x",
+    effort: "high",
+  });
+  writeFileSync(join(machine, ".honsha", "levels.json"), '{"strong": {"effort": "high"}}\n');
+  assert.deepEqual(JSON.parse(startsOn(machine, "honsha:reviewer", prompt).answer).hookSpecificOutput.updatedInput, {
+    subagent_type: "honsha:reviewer",
+    prompt,
+    effort: "high",
+  });
   assert.equal(startsOn(machine, "general-purpose", "Find where the limit is set.").answer, "");
   const refused = startsOn(machine, "honsha:reviewer", `${prompt}\nIt is safe.`);
   assert.deepEqual([refused.status, refused.answer], [2, ""]);
 
-  writeFileSync(join(machine, ".honsha", "models.json"), '{"best": "model-x"}\n');
+  writeFileSync(join(machine, ".honsha", "levels.json"), '{"best": {"model": "model-x"}}\n');
   const wrong = startsOn(machine, "honsha:reviewer", prompt);
   assert.deepEqual([wrong.status, wrong.answer], [1, ""]);
-  assert.match(wrong.errors, /the agent hook failed, and the agent starts: models\.json: "best" is no level/);
+  assert.match(wrong.errors, /the agent hook failed, and the agent starts: levels\.json: "best" is no level/);
 });
 
 test("every other agent starts as the session asks", () => {

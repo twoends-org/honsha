@@ -15,11 +15,12 @@ import {
   protectionLine,
   protectionOf,
 } from "../lib/host.ts";
-import { JUDGING, MODELS_FILE, readModels } from "../lib/models.ts";
+import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
+import { settingLine } from "./levels.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
@@ -46,15 +47,13 @@ function hookLine(name: HookName, title: string, state: HookState): string {
   return lines[state];
 }
 
-/** Which model the plugin's reviewers and assessors run on here, and the command that gives them another. */
-function modelsLine(home: string): string {
-  const file = join(home, MODELS_FILE).replaceAll("\\", "/");
+/** Which model and effort the plugin's reviewers and assessors run on here, and the command that gives them another. */
+function levelsLine(home: string): string {
   try {
-    const model = readModels(home)[JUDGING];
-    return model === undefined
-      ? `ok       the reviewers and assessors run on the session's model: \`honsha models set ${JUDGING} <a model>\` gives them another`
-      : `ok       the reviewers and assessors run on \`${model}\`, which ${file} names for \`${JUDGING}\``;
+    const setting = readLevels(home)[JUDGING] ?? {};
+    return `ok       the reviewers and assessors run on ${settingLine(setting)}: \`honsha levels set ${JUDGING} model|effort <name>\` gives them another`;
   } catch (error) {
+    const file = join(home, LEVELS_FILE).replaceAll("\\", "/");
     return `wrong    ${error instanceof Error ? error.message : String(error)} (${file})`;
   }
 }
@@ -75,7 +74,7 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);
   tool(OSV, log);
-  log(modelsLine(home));
+  log(levelsLine(home));
 
   const root = findProjectRoot(folder);
   if (root === null) {

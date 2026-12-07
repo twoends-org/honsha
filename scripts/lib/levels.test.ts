@@ -1,0 +1,35 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { JUDGING, parseLevels, settingOf } from "./levels.ts";
+
+test("the file gives a level its model, its effort or both, and nothing else", () => {
+  assert.deepEqual(parseLevels('{"strong": {"model": " model-x ", "effort": "high"}, "light": {"effort": "low"}}'), {
+    strong: { model: "model-x", effort: "high" },
+    light: { effort: "low" },
+  });
+  assert.deepEqual(parseLevels("{}"), {});
+  assert.deepEqual(parseLevels('{"strong": {}}'), {}, "a level that says nothing is no level of the file");
+  assert.throws(() => parseLevels("strong: model-x"), /levels\.json is not JSON/);
+  assert.throws(() => parseLevels('["model-x"]'), /must hold one JSON object/);
+  assert.throws(
+    () => parseLevels('{"best": {"model": "x"}}'),
+    /"best" is no level: the levels are light, standard, strong/,
+  );
+  assert.throws(() => parseLevels('{"strong": "model-x"}'), /"strong" must hold an object, with model, effort/);
+  assert.throws(
+    () => parseLevels('{"strong": {"tools": "all"}}'),
+    /"strong" holds "tools", and a level holds model, effort alone/,
+  );
+  assert.throws(() => parseLevels('{"strong": {"model": ""}}'), /the model of "strong" must be a name/);
+  assert.throws(() => parseLevels('{"strong": {"effort": 5}}'), /the effort of "strong" must be a name/);
+});
+
+test("an agent of the plugin's starts as the level of who judges says, and another's as it was asked", () => {
+  const levels = parseLevels(`{"${JUDGING}": {"model": "model-x", "effort": "high"}, "light": {"model": "model-y"}}`);
+  for (const agent of ["reviewer", "security-reviewer", "security-assessor", "quality-assessor"]) {
+    assert.deepEqual(settingOf(`honsha:${agent}`, levels), { model: "model-x", effort: "high" }, agent);
+  }
+  assert.deepEqual(settingOf("general-purpose", levels), {});
+  assert.deepEqual(settingOf("other:reviewer", levels), {});
+  assert.deepEqual(settingOf("honsha:reviewer", { light: { model: "model-y" } }), {});
+});
