@@ -5,7 +5,7 @@
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { cardNames, readCard } from "../lib/cards.ts";
+import { absentLines, cardNames, packsFolder, packsHere, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
@@ -255,6 +255,10 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   const coverage = workCoverage({ root, profile }, base);
   if (coverage !== null && coverage.problem !== null) throw new Error(`${coverage.problem}. Add the tests first`);
   if (coverage !== null) log(coverage.line);
+  // A pack that this machine lacks stops no review: it is said here and in the pack, which keeps what was read.
+  const packsAt = packsFolder();
+  const packs = packsHere(profile.packs, packsAt);
+  for (const line of absentLines(packs.absent)) log(line);
 
   const round: Round = {
     round: number,
@@ -299,9 +303,10 @@ export function review(folder: string, log: Log, scan?: Scan): void {
       sections,
       changed: sinceApproval(root, profile.defaultBranch, work),
       principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
-      cards: cardNames(profile.packs)
+      cards: cardNames(packs.found)
         .filter((card) => card !== "security" || wanted.has("security-reviewer"))
-        .map(readCard),
+        .map((card) => readCard(card, packsAt)),
+      absent: packs.absent,
     }),
   );
   writeFileSync(

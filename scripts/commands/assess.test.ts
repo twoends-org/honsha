@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { test } from "node:test";
 import { stateFolder } from "../lib/project.ts";
-import { closeOnYes, commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { closeOnYes, commitFile, isolateGit, joinedProject, mustGit, placeHub, removeHub } from "../lib/testing.ts";
 import { assess, assessRecord } from "./assess.ts";
 import { workClose, workNew } from "./work.ts";
 import { personWrote } from "../lib/project.ts";
@@ -127,6 +127,20 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
     /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Assessment pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Assessment pack: .+\/quality-pack\.md\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.equal(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), `?? docs/work/${WORK}.md`);
+});
+
+test("the packs carry the cards of the project's packs that the machine has, and name one that it lacks, which is said", (t) => {
+  t.after(removeHub);
+  placeHub();
+  const { repository, shown } = assessed([], { packs: ["alpha", "python"] });
+  for (const kind of ["security", "quality"]) {
+    const pack = readFileSync(join(folderOf(repository), `${kind}-pack.md`), "utf8");
+    assert.match(pack, /^## Card: Alpha$/m, kind);
+    assert.match(pack, /\n## Cards that are not here\n[\s\S]+\n- `python`\n$/, kind);
+  }
+  assert.match(shown, /^The pack `python`, which the profile names, is not found on this machine/m);
+  assert.doesNotMatch(shown, /The pack `alpha`/);
+  assert.match(shown, /honsha:security-assessor {3}Assessment pack: /);
 });
 
 test("one kind is assessed alone where it is named, and runs no scan where it is not security", () => {

@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { isAbsolute, join } from "node:path";
-import { knownPacks } from "./cards.ts";
+import { CORE_CARDS, PACK_NAME } from "./cards.ts";
 import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
@@ -27,7 +27,10 @@ export interface Profile {
   provider: Provider;
   /** The commands that check the project, in order. */
   verify: string[];
-  /** The packs of the project: the cards of its languages and platforms, among those that the plugin has. */
+  /**
+   * The packs of the project, by name: the cards of its languages and platforms. The hub of a machine holds them, and
+   * one that a machine lacks is said there and stops nothing.
+   */
   packs: string[];
   /** The paths whose changes the security reviewer always reads. */
   sensitivePaths: string[];
@@ -95,9 +98,12 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   defaultBranch: [isText, "a branch name"],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
+  // A name alone is asked of a pack, and not that this machine has it: the profile is the same on every machine.
   packs: [
-    (value) => Array.isArray(value) && value.every((pack) => knownPacks().includes(pack)),
-    `a list of packs, among ${knownPacks().join(", ")}`,
+    (value) =>
+      Array.isArray(value) &&
+      value.every((pack) => typeof pack === "string" && PACK_NAME.test(pack) && !CORE_CARDS.includes(pack)),
+    `a list of packs, each by its name: small letters, digits and hyphens, and none of ${CORE_CARDS.join(", ")}, which every project has`,
   ],
   sensitivePaths: [isTextList, "a list of paths"],
   securityAssessmentDays: [isDays, "a whole number of days, 1 or more"],

@@ -3,8 +3,8 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { join } from "node:path";
-import { oldFiles } from "../lib/cards.ts";
+import { dirname, join } from "node:path";
+import { cardProblem, factsProblem, knownPacks, oldFiles, packsFolder, packsHere, readCard } from "../lib/cards.ts";
 import { git } from "../lib/git.ts";
 import {
   alertsLine,
@@ -15,7 +15,7 @@ import {
   protectionLine,
   protectionOf,
 } from "../lib/host.ts";
-import { HUB_FILE } from "../lib/hub.ts";
+import { HUB_FILE, isFolder } from "../lib/hub.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
@@ -65,6 +65,32 @@ function orWrong(line: () => string, file: string): string {
 }
 
 /**
+ * The packs that the hub of this machine holds, and what is wrong with the file of what one knows. Nothing where the
+ * machine names no hub, or names a folder that is gone: the line of the hub says that already.
+ */
+function hubPacksLines(folder: string | null): string[] {
+  if (folder === null || !isFolder(dirname(folder))) return [];
+  const packs = knownPacks(folder);
+  if (packs.length === 0) {
+    return [
+      "off      the packs of the hub: it holds none. A pack is a card, `packs/<name>.md` in the hub, with a name in small letters, digits and hyphens, and beside it what the pack knows of a repository, `packs/<name>.json`",
+    ];
+  }
+  const at = (file: string): string => join(folder, file).replaceAll("\\", "/");
+  const wrong = packs.flatMap((pack) => {
+    const card = cardProblem(readCard(pack, folder));
+    const facts = factsProblem(pack, folder);
+    return [
+      ...(card === null ? [] : [`wrong    the card of the pack \`${pack}\`: ${card} (${at(`${pack}.md`)})`]),
+      ...(facts === null
+        ? []
+        : [`wrong    ${facts}: until it is corrected the pack knows nothing of a repository (${at(`${pack}.json`)})`]),
+    ];
+  });
+  return [`ok       the packs of the hub: ${packs.join(", ")}`, ...wrong];
+}
+
+/**
  * Whether the lines that a work adds are held to a coverage in this project, and by which key of the profile they are
  * where they are not: a project that joined before the measure was there has no other way to learn of it.
  */
@@ -82,6 +108,8 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   tool(OSV, log);
   log(orWrong(() => levelsLine(home), join(home, LEVELS_FILE)));
   log(orWrong(() => hubLine(home), join(home, HUB_FILE)));
+  const packs = packsFolder(home);
+  for (const line of hubPacksLines(packs)) log(line);
 
   const root = findProjectRoot(folder);
   if (root === null) {
@@ -113,8 +141,15 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
       : "ok       the machine's folder, where the lessons of this machine are kept",
   );
   log(coverageLine(profile));
+  // A pack that the profile names and this machine lacks stops nothing, and is said.
+  const { found, absent } = packsHere(profile.packs, packs);
+  for (const pack of absent) {
+    log(
+      `missing  the pack \`${pack}\`, which the profile names: not found on this machine. Its card is read by nobody here, and the work goes on without it`,
+    );
+  }
   // What a pack of the project asks of the repository as it is: the pack says it, and a project without it hears nothing.
-  for (const line of oldFiles(profile.packs, tracked)) log(`old      ${line}`);
+  for (const line of oldFiles(found, tracked, packs)) log(`old      ${line}`);
   if (profile.provider === "none") return;
   // The host is the one place that a session cannot get around, and the one that watches while no session runs: say
   // whether it holds where the plugin can ask it, and what the person sees to where it cannot.

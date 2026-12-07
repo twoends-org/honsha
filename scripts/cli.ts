@@ -169,7 +169,7 @@ const COMMANDS = new Map<string, Command>([
     {
       usage: "topics [card]",
       summary:
-        "Print when to consider what, or one card of the plugin's practice: code, security, or a pack of the project.",
+        "Print when to consider what, or one card of the practice: code, security, or a pack of this machine's hub.",
       run(args) {
         if (args.length > 1) throw new Error("topics takes one card at most, such as code");
         topics(here(), args[0], log);

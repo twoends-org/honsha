@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
+import { isolateGit, mustGit, placeHub, removeHub, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
 import { parseProfile } from "../lib/profile.ts";
 import { init } from "./init.ts";
 
@@ -83,23 +83,31 @@ test("it refuses a folder that is no repository, or is not there", () => {
   assert.throws(() => runInit(join(temporaryFolder(), "missing")), /does not exist/);
 });
 
-test("it names the packs that the files at the root show", () => {
-  const plain = temporaryRepository();
-  runInit(plain);
-  assert.deepEqual(JSON.parse(readFileSync(join(plain, "honsha.json"), "utf8")).packs, []);
+/** The packs of the profile that it writes in a new repository whose root holds these files. */
+function packsWith(files: Record<string, string>): unknown {
+  const repository = temporaryRepository();
+  for (const [name, text] of Object.entries(files)) writeFileSync(join(repository, name), text);
+  runInit(repository);
+  return (JSON.parse(readFileSync(join(repository, "honsha.json"), "utf8")) as { packs?: unknown }).packs;
+}
 
-  const node = temporaryRepository();
-  writeFileSync(join(node, "package.json"), '{"name": "x"}\n');
-  runInit(node);
-  assert.deepEqual(JSON.parse(readFileSync(join(node, "honsha.json"), "utf8")).packs, ["node"]);
+test("it names the packs of the machine's hub that the files at the root show", () => {
+  placeHub();
+  assert.deepEqual(packsWith({}), []);
+  assert.deepEqual(packsWith({ "alpha.toml": "name = 1\n" }), ["alpha"]);
+  assert.deepEqual(packsWith({ "alpha.toml": "beta = 1\n" }), ["alpha", "beta"]);
+  assert.deepEqual(packsWith({ "beta.json": "{}\n" }), ["beta"]);
+});
 
-  const typescript = temporaryRepository();
-  writeFileSync(join(typescript, "package.json"), '{"devDependencies": {"typescript": "7.0.2"}}\n');
-  runInit(typescript);
-  assert.deepEqual(JSON.parse(readFileSync(join(typescript, "honsha.json"), "utf8")).packs, ["node", "typescript"]);
+test("on a machine that names no hub it names no pack, whatever the root holds, and says that it looked for none", () => {
+  const skipped = /^skipped {2}the project's packs: this machine names no hub, so none was looked for\. /m;
+  removeHub();
+  assert.deepEqual(packsWith({ "alpha.toml": "beta = 1\n", "beta.json": "{}\n" }), []);
+  const repository = temporaryRepository();
+  assert.match(runInit(repository).join("\n"), skipped);
+  // Run again it writes no profile, and has nothing to say of the packs.
+  assert.doesNotMatch(runInit(repository).join("\n"), skipped);
 
-  const compiled = temporaryRepository();
-  writeFileSync(join(compiled, "tsconfig.json"), "{}\n");
-  runInit(compiled);
-  assert.deepEqual(JSON.parse(readFileSync(join(compiled, "honsha.json"), "utf8")).packs, ["typescript"]);
+  placeHub();
+  assert.doesNotMatch(runInit(temporaryRepository()).join("\n"), skipped);
 });

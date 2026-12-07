@@ -181,6 +181,23 @@ export function findingsLine(findings: Record<Severity, number>): string {
   return parts.length > 0 ? ` (${parts.join(", ")})` : "";
 }
 
+/**
+ * What a pack of a review or of an assessment says of the packs that the profile names and the machine that built it
+ * lacks, after the cards that it carries: whoever reads it knows what the project was not held against.
+ */
+export function absentCards(absent: string[]): string[] {
+  if (absent.length === 0) return [];
+  return [
+    "## Cards that are not here",
+    "",
+    "The profile names these packs, and the machine that built this pack does not have them: no card above is theirs,",
+    "and nothing was held against them here.",
+    "",
+    ...absent.map((pack) => `- \`${pack}\``),
+    "",
+  ];
+}
+
 export interface PackInput {
   work: string;
   round: number;
@@ -209,6 +226,8 @@ export interface PackInput {
   principles: string;
   /** The texts of the cards that the change is held against: the core's and those of the project's packs. */
   cards: string[];
+  /** The packs that the profile names and the machine that built the pack lacks: their cards are not among those. */
+  absent: string[];
 }
 
 /**
@@ -272,6 +291,7 @@ export function renderPack(input: PackInput): string {
     input.principles.trim().replace(/^# /, "## "),
     "",
     ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),
+    ...absentCards(input.absent),
   ].join("\n");
 }
 

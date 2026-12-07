@@ -3,7 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { recordMachineFolder } from "../lib/project.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../lib/testing.ts";
+import { commitFile, isolateGit, joinedProject, placeHub, temporaryFolder, TEST_PACKS } from "../lib/testing.ts";
 import { doctor } from "./doctor.ts";
 
 isolateGit();
@@ -100,25 +100,106 @@ test("it says so where the profile names no command that checks the project", ()
   assert.match(shown(joinedProject({})), /^missing {2}the commands that check the project/m);
 });
 
-test("with the node pack it names the lockfile of a package manager that is not pnpm, in any folder, and says nothing of pnpm's", () => {
-  const project = joinedProject({ verify: ["pnpm test"], packs: ["node"] });
-  commitFile(project, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
-  assert.doesNotMatch(shown(project), /pnpm alone/);
-  commitFile(project, "package-lock.json", "{}\n");
-  commitFile(project, "web/yarn.lock", "\n");
-  const text = shown(project);
+/** A home of the plugin's whose hub holds these packs, the tests' own where none is given. */
+function homeWithHub(packs?: Record<string, object | null>): string {
+  const home = temporaryFolder();
+  placeHub(packs, home);
+  return home;
+}
+
+test("it names the packs that the hub holds, and says so of a hub that holds none", () => {
+  assert.match(shown(temporaryFolder(), homeWithHub()), /^ok {7}the packs of the hub: alpha, beta$/m);
   assert.match(
-    text,
-    /^old {6}package-lock\.json: with the `node` pack the package manager is pnpm alone\. Move the project to it in a work of its own, which the quick lane cannot close/m,
+    shown(temporaryFolder(), homeWithHub({})),
+    /^off {6}the packs of the hub: it holds none\. A pack is a card, `packs\/<name>\.md` in the hub, /m,
   );
-  assert.match(text, /^old {6}web\/yarn\.lock: with the `node` pack the package manager is pnpm alone/m);
-  assert.doesNotMatch(text, /pnpm-lock\.yaml: with/);
+  // A machine that names no hub is told so in the hub's own line, and nothing of packs.
+  assert.doesNotMatch(shown(temporaryFolder()), /the packs of the hub/);
 });
 
-test("a project without the node pack is told nothing of pnpm, whatever lockfile it holds", () => {
+test("of a hub without its folder of packs it says that it holds none, and of a hub that is gone the hub's line alone", () => {
+  const home = temporaryFolder();
+  const hub = placeHub(TEST_PACKS, home);
+  rmSync(join(hub, "packs"), { recursive: true });
+  assert.match(shown(temporaryFolder(), home), /^off {6}the packs of the hub: it holds none\. /m);
+  rmSync(hub, { recursive: true });
+  const gone = shown(temporaryFolder(), home);
+  assert.match(gone, /^missing {2}the hub: /m);
+  assert.doesNotMatch(gone, /the packs of the hub/);
+});
+
+test("it says what is wrong with a pack of the hub, its card or the file of what it knows, with the file's path", () => {
+  const home = temporaryFolder();
+  const hub = placeHub({ alpha: { detects: [] }, beta: null }, home);
+  writeFileSync(join(hub, "packs", "beta.md"), "Beta\n\nWhen: always.\n");
+  const text = shown(temporaryFolder(), home);
+  assert.match(text, /^ok {7}the packs of the hub: alpha, beta$/m);
+  assert.match(
+    text,
+    /^wrong {4}packs\/alpha\.json holds "detects", and it holds `detect` and `old` alone: until it is corrected the pack knows nothing of a repository \(.+\/packs\/alpha\.json\)$/m,
+  );
+  assert.match(
+    text,
+    /^wrong {4}the card of the pack `beta`: it must open with its title, `# <title>`, .+ \(.+\/packs\/beta\.md\)$/m,
+  );
+  assert.equal(text.match(/^wrong /gm)?.length, 2);
+});
+
+test("with a file of the hub's that cannot be read it says so, and every pack of the profile is one that the machine lacks", () => {
+  const home = homeWithHub();
+  writeFileSync(join(home, "hub.json"), "folder = here\n");
+  const text = shown(joinedProject({ verify: ["mvn verify"], packs: ["alpha"] }), home);
+  assert.match(text, /^wrong {4}hub\.json is not JSON: /m);
+  assert.doesNotMatch(text, /the packs of the hub/);
+  assert.match(text, absent("alpha"));
+});
+
+/** The line that says of a pack that the profile names it and this machine lacks it. */
+function absent(pack: string): RegExp {
+  return new RegExp(`^missing {2}the pack \`${pack}\`, which the profile names: not found on this machine\\. `, "m");
+}
+
+test("a pack that the profile names and the machine lacks is said, and stops nothing", () => {
+  const project = joinedProject({ verify: ["mvn verify"], packs: ["alpha", "python"] });
+  const here = shown(project, homeWithHub());
+  assert.match(here, absent("python"));
+  assert.doesNotMatch(here, absent("alpha"));
+  // The rest of the project is said all the same.
+  assert.match(here, /^off {6}the coverage of the lines that a work adds/m);
+
+  // Without a hub every pack of the profile is one that the machine lacks.
+  const nowhere = shown(project);
+  assert.match(nowhere, absent("alpha"));
+  assert.match(nowhere, absent("python"));
+});
+
+test("with a pack it names the tracked files that the pack calls old, in any folder, and no other", () => {
+  const home = homeWithHub();
+  const project = joinedProject({ verify: ["mvn verify"], packs: ["alpha"] });
+  commitFile(project, "alpha.sum", "\n");
+  assert.doesNotMatch(shown(project, home), /^old /m);
+  commitFile(project, "alpha.lock", "\n");
+  commitFile(project, "web/alpha.lock", "\n");
+  const text = shown(project, home);
+  assert.match(text, /^old {6}alpha\.lock: with the `alpha` pack the lockfile is `alpha\.sum` alone$/m);
+  assert.match(text, /^old {6}web\/alpha\.lock: with the `alpha` pack the lockfile is `alpha\.sum` alone$/m);
+  assert.doesNotMatch(text, /alpha\.sum: with/);
+});
+
+test("a project without the pack, or on a machine that lacks it, is told nothing of what the pack calls old", () => {
   const project = joinedProject({ verify: ["mvn verify"] });
-  commitFile(project, "tools/package-lock.json", "{}\n");
-  assert.doesNotMatch(shown(project), /pnpm/);
+  commitFile(project, "tools/alpha.lock", "\n");
+  assert.doesNotMatch(shown(project, homeWithHub()), /^old /m);
+  const named = joinedProject({ verify: ["mvn verify"], packs: ["alpha"] });
+  commitFile(named, "alpha.lock", "\n");
+  assert.doesNotMatch(shown(named), /^old /m);
+
+  // A pack is its card: what is left of one whose card is gone speaks for no pack.
+  const home = temporaryFolder();
+  rmSync(join(placeHub(TEST_PACKS, home), "packs", "alpha.md"));
+  const cardless = shown(named, home);
+  assert.match(cardless, absent("alpha"));
+  assert.doesNotMatch(cardless, /^old /m);
 });
 
 test("of a project on GitHub it says whether the host protects the default branch and runs the checks", () => {

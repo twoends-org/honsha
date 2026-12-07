@@ -15,6 +15,8 @@ export const CONTEXT_LIMIT = 2000;
 
 export interface StartInput {
   profile: Profile;
+  /** The packs of the project that this machine has: one that it lacks is `honsha topics`'s and `honsha doctor`'s to say. */
+  packs: string[];
   /** The text of `core/first-principles.md`. */
   principles: string;
   guard: HookState;
@@ -37,7 +39,7 @@ function verifyLine(commands: string[]): string {
   return "- `honsha verify` runs the project's checks.";
 }
 
-export function startContext({ profile, principles, guard, lessons, assessment }: StartInput): string {
+export function startContext({ profile, packs, principles, guard, lessons, assessment }: StartInput): string {
   return [
     "# Honsha",
     "",
@@ -56,7 +58,7 @@ export function startContext({ profile, principles, guard, lessons, assessment }
     "",
     verifyLine(profile.verify),
     "- `docs/project/` says what the project is and how it is built: read what your work touches.",
-    `- \`honsha topics\` says when to consider what, and prints the cards of the practice: ${cardNames(profile.packs).join(", ")}.`,
+    `- \`honsha topics\` says when to consider what, and prints the cards of the practice: ${cardNames(packs).join(", ")}.`,
     ...lessonsLine(lessons.project, lessons.machine),
     ...assessmentLine(
       [

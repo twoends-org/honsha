@@ -46,8 +46,8 @@ It is being built step by step. This file names only what exists.
   it, and refuses what is no folder; `honsha hub` and `honsha doctor` say where it is, and whether the folder is
   still there. The path holds for every project on the machine and is kept in `.honsha/hub.json` in the person's
   home: it is a fact of one machine, and so it is never in a profile, which is committed. Naming the hub is the
-  person's to ask for, as the command says of itself, and no hook stops a session that does it on its own. Nothing
-  of the plugin reads the hub yet.
+  person's to ask for, as the command says of itself, and no hook stops a session that does it on its own. The
+  plugin reads the packs from it, and nothing else yet.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -62,16 +62,22 @@ It is being built step by step. This file names only what exists.
   that hold a word of its name, so that nobody has to remember to look. A lesson that every project should have is moved into the
   plugin by hand.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
-  for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
-  `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
-  out, only named with the case in which it is due. A project names its packs in its profile, and what a pack
-  asks holds for the projects that name it and for no other. A pack is its card and, beside it, a file of what it
-  knows of a repository (`packs/<name>.json`): the files that show it to `honsha init`, and those that
-  `honsha doctor` calls old. No command names a pack. With the `node` pack the package manager is pnpm alone:
-  a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its own, and
-  `honsha doctor` names that lockfile until it is; and pnpm's own wait before it installs a version that was
-  just published is never shortened. None of this enters the
+  for every project (`core/code.md`, `core/security.md`) and an index of when to consider what (`core/index.md`): the
+  rest of good practice is not written out, only named with the case in which it is due. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
+- **The packs.** A language or a platform has a card of its own, a pack, and the packs are not the plugin's: they
+  are in the hub of the machine, in its folder `packs`, and a machine that names no hub has none. A project names
+  its packs in its profile, and what a pack asks holds for the projects that name it and for no other. A pack is its
+  card (`packs/<name>.md`) and, beside it, a file of what it knows of a repository (`packs/<name>.json`): the files
+  that show it to `honsha init`, and those that `honsha doctor` calls old. No command names a pack, so a new one is
+  those two files in the hub, under a name of small letters, digits and hyphens that is not `code` or `security`.
+  On a machine that names no hub `honsha init` looks for no pack, and says so. A pack that the profile names and the machine lacks stops nothing: the profile is the
+  same on every machine, and `honsha topics`, `honsha review`, `honsha assess` and `honsha doctor` say that the pack
+  is not found on this one, the pack of a review or of an assessment names it after the cards that it carries, and
+  the work goes on with the cards that are there. `honsha doctor` also says which packs the hub holds, and what is
+  wrong with one: a card that does not open with its title and say when it is due, or is longer than 70 lines, and
+  a file of what the pack knows that cannot be read. The two packs that the plugin still carries in its own `packs/` folder are
+  read by no command.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
   when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
   plugin's practice, or both. It is a work of the quick lane whose one change is the reports,
@@ -177,7 +183,7 @@ work starts from what the person last merged there.
 | `defaultBranch`           | `"main"` | the branch that only the person moves                                                            |
 | `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                |
 | `verify`                  | `[]`     | the commands that check the project, in order                                                    |
-| `packs`                   | `[]`     | the project's packs, among `typescript` and `node`                                               |
+| `packs`                   | `[]`     | the project's packs, by name: the hub of a machine holds them                                    |
 | `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                       |
 | `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                 |
 | `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                     |

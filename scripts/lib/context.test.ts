@@ -15,12 +15,20 @@ const NEVER = { reports: { security: null, quality: null }, today: TODAY };
 
 /** The context of a project whose profile is all defaults, with nothing to say of its guard, lessons or assessments. */
 const plain = (): string =>
-  startContext({ profile: defaultProfile(), principles, guard: "current", lessons: NONE, assessment: CURRENT });
+  startContext({
+    profile: defaultProfile(),
+    principles,
+    packs: [],
+    guard: "current",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
 
 test("the start context of a new project stays under its limit", () => {
   const context = startContext({
     profile: defaultProfile(),
     principles,
+    packs: [],
     guard: "current",
     lessons: NONE,
     assessment: NEVER,
@@ -42,7 +50,14 @@ test("it names the project's branch and language, and the command that runs its 
     language: "it",
     verify: ["pnpm run lint", "pnpm test"],
   };
-  const context = startContext({ profile, principles, guard: "current", lessons: NONE, assessment: CURRENT });
+  const context = startContext({
+    profile,
+    principles,
+    packs: [],
+    guard: "current",
+    lessons: NONE,
+    assessment: CURRENT,
+  });
   assert.match(context, /never push to `trunk`/);
   assert.match(context, /in the language `it`/);
   assert.match(context, /^- `honsha verify` runs the project's checks\.$/m);
@@ -51,7 +66,8 @@ test("it names the project's branch and language, and the command that runs its 
   // However many commands the profile names, the context weighs the same.
   const longer = { ...profile, verify: [...profile.verify, "pnpm run build", "pnpm run e2e"] };
   assert.equal(
-    startContext({ profile: longer, principles, guard: "current", lessons: NONE, assessment: CURRENT }).length,
+    startContext({ profile: longer, principles, packs: [], guard: "current", lessons: NONE, assessment: CURRENT })
+      .length,
     context.length,
   );
 });
@@ -65,6 +81,7 @@ test("the start context of a full project, with every line that can enter it, st
   const context = startContext({
     profile: { ...defaultProfile(), verify: ["pnpm check", "node --test"], packs: ["typescript", "node"] },
     principles,
+    packs: ["typescript", "node"],
     guard: "foreign",
     lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] },
     // Both reports are old, which is the longest that the line of the assessments gets.
@@ -76,23 +93,25 @@ test("the start context of a full project, with every line that can enter it, st
 });
 
 test("a guard that is not in place adds nothing, and a folder that is no repository is said", () => {
-  const input = { profile: defaultProfile(), principles, lessons: NONE, assessment: CURRENT };
+  const input = { profile: defaultProfile(), principles, packs: [], lessons: NONE, assessment: CURRENT };
   assert.equal(startContext({ ...input, guard: "foreign" }), startContext({ ...input, guard: "current" }));
   assert.match(startContext({ ...input, guard: "not-a-repository" }), /not a git repository: tell the person/);
 });
 
 test("it says that there are lessons, where there are, and names no topic", () => {
-  const input = { profile: defaultProfile(), principles, guard: "current" as const, assessment: CURRENT };
+  const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, assessment: CURRENT };
   assert.doesNotMatch(startContext({ ...input, lessons: NONE }), /lesson/i);
   const context = startContext({ ...input, lessons: { project: ["auth", "build"], machine: [] } });
   assert.match(context, /^- Earlier work left lessons, of this project: `honsha lesson find` names their topics/m);
   assert.doesNotMatch(context, /auth|build/);
 });
 
-test("it names the cards of the practice, the project's packs among them", () => {
+test("it names the cards of the practice, and among them the packs of the project that the machine has", () => {
   const context = startContext({
-    profile: { ...defaultProfile(), packs: ["typescript", "node"] },
+    // The profile names a third pack, which this machine lacks: its card cannot be printed here, and is not named.
+    profile: { ...defaultProfile(), packs: ["typescript", "node", "python"] },
     principles,
+    packs: ["typescript", "node"],
     guard: "current",
     lessons: NONE,
     assessment: CURRENT,
@@ -104,7 +123,7 @@ test("it names the cards of the practice, the project's packs among them", () =>
 });
 
 test("it says which assessments are due, each by its own days, and nothing of them while the last ones are current", () => {
-  const input = { profile: defaultProfile(), principles, guard: "current" as const, lessons: NONE };
+  const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, lessons: NONE };
   assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/i);
   assert.match(
     startContext({ ...input, assessment: NEVER }),

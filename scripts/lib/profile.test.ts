@@ -92,9 +92,17 @@ test("a key of every object is no key of the profile", () => {
   assert.throws(() => parseProfile('{"toString": "x"}'), /"toString" is not a key/);
 });
 
-test("the packs are among those that the plugin has", () => {
-  assert.deepEqual(parseProfile('{"packs": ["typescript", "node"]}').packs, ["typescript", "node"]);
+test("the packs are named, whether or not this machine has them, by names that are no path", () => {
+  // No machine is asked whether it has them: the profile is the same on every machine.
+  assert.deepEqual(parseProfile('{"packs": ["typescript", "node-22"]}').packs, ["typescript", "node-22"]);
   assert.deepEqual(parseProfile("{}").packs, []);
-  assert.throws(() => parseProfile('{"packs": ["python"]}'), /"packs" must be a list of packs, among node, typescript/);
-  assert.throws(() => parseProfile('{"packs": "node"}'), /"packs" must be/);
+  // A card of the core's is every project's, and no pack.
+  const wrongs = ['"node"', "[5]", '[""]', '["Node"]', '["../core/index"]', '["a/b"]', '["a.b"]', '["-a"]', '["code"]'];
+  for (const wrong of wrongs) {
+    assert.throws(
+      () => parseProfile(`{"packs": ${wrong}}`),
+      /"packs" must be a list of packs, each by its name: small letters, digits and hyphens, and none of code, security, which every project has/,
+      wrong,
+    );
+  }
 });

@@ -13,6 +13,8 @@ import {
   isolateGit,
   joinedProject,
   mustGit,
+  placeHub,
+  removeHub,
   temporaryRepository,
 } from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
@@ -24,8 +26,8 @@ const TODAY = "2026-12-06";
 const NAME = "0001-add-login";
 
 /** An open work, of the standard lane unless another is named, its file complete, with one committed change of the project. */
-function workWithChange(file = "src.txt", lane = "standard"): string {
-  const repository = joinedProject();
+function workWithChange(file = "src.txt", lane = "standard", profile?: object): string {
+  const repository = joinedProject(profile);
   workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, file, "one\n");
@@ -83,6 +85,21 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(pack, /A\tsrc\.txt/);
   assert.doesNotMatch(pack, /What changed|It is done\.\n\n### Deviations/);
   assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
+});
+
+test("the pack carries the card of a pack that the machine has and names one that it lacks, which is said and stops no review", (t) => {
+  t.after(removeHub);
+  placeHub();
+  const profile = { verify: ['node -e "process.exit(0)"'], packs: ["alpha", "python"] };
+  const repository = workWithChange("src.txt", "standard", profile);
+  const shown = runReview(repository);
+  assert.match(shown, /^The pack `python`, which the profile names, is not found on this machine/m);
+  assert.doesNotMatch(shown, /The pack `alpha`/);
+  assert.match(shown, /honsha:reviewer {3}Review pack: /);
+  const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
+  assert.match(pack, /^## Card: Code$/m);
+  assert.match(pack, /^## Card: Alpha\n\nWhen: the project is of alpha\.$/m);
+  assert.match(pack, /\n## Cards that are not here\n[\s\S]+\n- `python`\n$/);
 });
 
 test("a review runs the project's checks first, and the pack says that they passed on the commit", () => {

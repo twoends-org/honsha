@@ -248,6 +248,7 @@ test("the pack says so where the last report's findings were not committed and a
     sensitive: [],
     last: { ...LAST, whole: false, readAt: null },
     cards: [],
+    absent: [],
   });
   assert.match(
     pack,
@@ -266,6 +267,7 @@ test("the pack of security names the commit, the scans with their logs, the fold
     sensitive: ["authentication, sessions or permissions: src/auth.js"],
     last: { ...LAST, readAt: "docs/security/assessment.md" },
     cards: ["# Security\n\nWhen: always.\n"],
+    absent: ["python"],
   });
   assert.match(
     pack,
@@ -282,6 +284,7 @@ test("the pack of security names the commit, the scans with their logs, the fold
       sensitive: [],
       last: null,
       cards: [],
+      absent: [],
     }),
     /that the person took/,
   );
@@ -292,6 +295,8 @@ test("the pack of security names the commit, the scans with their logs, the fold
   assert.match(pack, /## Files by folder\n\n- `\.` \(1\)\n- `src\/` \(1\)\n/);
   assert.match(pack, /- authentication, sessions or permissions: src\/auth\.js/);
   assert.match(pack, /^## Card: Security$/m);
+  // A pack that the machine which built this one lacks is named after the cards.
+  assert.match(pack, /\n## Card: Security\n[\s\S]+\n## Cards that are not here\n\n.+\n.+\n\n- `python`\n$/);
   assert.doesNotMatch(pack, /First principles|When to consider what/);
 });
 
@@ -306,6 +311,7 @@ test("the pack of quality names the checks and carries the principles, when to c
     principles: "# First principles\n\n1. Correctness first.\n",
     index: "# When to consider what\n\n## The shape of the system\n\n- A new store.\n",
     cards: ["# Code\n\nWhen: always.\n"],
+    absent: [],
   });
   assert.match(pack, /^# Assessment pack: 0006-assessment, quality$/m);
   assert.match(pack, /^- The project's checks, which nobody ran for you: `pnpm test`, `pnpm lint`$/m);
@@ -325,6 +331,7 @@ test("the pack of quality names the checks and carries the principles, when to c
       principles: "",
       index: "",
       cards: [],
+      absent: [],
     }),
     /^- The project's checks, which nobody ran for you: none is set$/m,
   );

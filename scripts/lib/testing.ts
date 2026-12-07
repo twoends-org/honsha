@@ -1,11 +1,14 @@
-// What the tests share: git kept apart from the host's own configuration, and repositories in temporary folders.
+// What the tests share: a home of their own, git kept apart from the host's own configuration, repositories in
+// temporary folders, and a hub with packs of their own.
 
 import { randomBytes } from "node:crypto";
-import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { workClose } from "../commands/work.ts";
 import { mustGit } from "./git.ts";
+import { HUB_FILE, writeHub } from "./hub.ts";
+import { homeFolder } from "./paths.ts";
 import { awaitWord, personWrote } from "./project.ts";
 import { GITLEAKS, OSV, toolVersion } from "./scan.ts";
 
@@ -13,6 +16,42 @@ export { mustGit, tryGit } from "./git.ts";
 
 export function temporaryFolder(): string {
   return mkdtempSync(join(tmpdir(), "honsha-test-"));
+}
+
+// Every test that takes anything from this file runs with a home of its own, an empty folder, and so does every
+// command and hook that it starts: no test reads or writes what the plugin keeps on the machine of whoever runs it,
+// and none finds a hub that it did not place.
+const HOME = temporaryFolder();
+Object.assign(process.env, { HOME, USERPROFILE: HOME });
+
+/** Two packs of the tests' own, by what each knows of a repository: the plugin holds no pack. */
+export const TEST_PACKS = {
+  alpha: {
+    detect: [{ file: "alpha.toml" }],
+    old: [{ files: "(^|/)alpha\\.lock$", says: "with the `alpha` pack the lockfile is `alpha.sum` alone" }],
+  },
+  beta: { detect: [{ file: "beta.json" }, { file: "alpha.toml", holds: "beta\\s*=" }] },
+};
+
+/**
+ * Makes a hub that holds these packs, each a card and, where it is given any, the file of what it knows of a
+ * repository, and names it as the hub of a home: the tests' own, where none is given. Gives the hub's folder.
+ */
+export function placeHub(packs: Record<string, object | null> = TEST_PACKS, home = homeFolder()): string {
+  const hub = temporaryFolder();
+  mkdirSync(join(hub, "packs"));
+  for (const [name, facts] of Object.entries(packs)) {
+    const title = `${name.slice(0, 1).toUpperCase()}${name.slice(1)}`;
+    writeFileSync(join(hub, "packs", `${name}.md`), `# ${title}\n\nWhen: the project is of ${name}.\n\n1. A rule.\n`);
+    if (facts !== null) writeFileSync(join(hub, "packs", `${name}.json`), `${JSON.stringify(facts, null, 2)}\n`);
+  }
+  writeHub(home, hub);
+  return hub;
+}
+
+/** Has the tests' home name no hub, as a machine where `honsha hub` never ran. */
+export function removeHub(): void {
+  rmSync(join(homeFolder(), HUB_FILE), { force: true });
 }
 
 /** For the tests that run gitleaks itself: they are skipped on a machine that does not have it. */

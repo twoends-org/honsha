@@ -4,7 +4,7 @@
 // alone.
 
 import { asSection } from "./cards.ts";
-import { countFindings, findingsLine, reportText, withoutRoot, type Severity } from "./review.ts";
+import { absentCards, countFindings, findingsLine, reportText, withoutRoot, type Severity } from "./review.ts";
 import { scanLine, type ScanResult } from "./scan.ts";
 
 export const KINDS = ["security", "quality"] as const;
@@ -122,6 +122,8 @@ interface PackBase {
   last: (LastAssessment & { readAt: string | null }) | null;
   /** The texts of the cards that the project is held against. */
   cards: string[];
+  /** The packs that the profile names and the machine that built the pack lacks: their cards are not among those. */
+  absent: string[];
 }
 
 interface SecurityPack extends PackBase {
@@ -226,6 +228,7 @@ export function renderAssessmentPack(input: AssessmentPack): string {
     "",
     ...(input.kind === "security" ? securityParts(input) : qualityParts(input)),
     ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),
+    ...absentCards(input.absent),
   ].join("\n");
 }
 
