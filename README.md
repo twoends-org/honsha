@@ -2,7 +2,8 @@
 
 A Claude Code plugin that gives every repository the same way of working: a small start context, a workflow from intent
 to verified change, reviewers that read a change with a fresh context, lessons that are written down once, and a shared
-core of practice. It acts only in a repository that holds a `honsha.json`.
+core of practice. It acts only in a repository that holds a `honsha.json`. Its own scripts run on Node.js 26 or later,
+which the machine of whoever uses it needs, whatever the language of the project.
 
 It is being built step by step. This file names only what exists.
 
@@ -13,7 +14,10 @@ It is being built step by step. This file names only what exists.
   profile as full as a project's gets and with every line that can enter it.
 - **The workflow.** The skill `honsha:work` (`skills/work/SKILL.md`) takes a request to a change that the person can
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
-  and before the work is closed. The steps that need no judgement are the commands below.
+  and before the work is closed. Two of the stops have a script behind them: no file but the work's own is edited
+  before the plan's approval is in it, and `honsha work close` runs only on a message that the person wrote after
+  `honsha work check` passed on that very commit, which a hook of their message records and no command can. The steps
+  that need no judgement are the commands below.
 - **One file for each work.** `docs/work/<number>-<slug>.md`, from `templates/work.md`: intent, scope, acceptance
   criteria, plan with its approval, outcome. The quick lane's file holds the intent and the outcome alone. Its branch
   is `work/<number>-<slug>`.
@@ -92,19 +96,22 @@ It is being built step by step. This file names only what exists.
   that sets it, and a change of the profile is always read for security. `honsha doctor` says whether the project has
   it, and which key turns it on.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
-  and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
-  edit tools alone, so it stops a mistake: what a shell command writes gets past it.
+  and in the standard and planned lanes until the plan is approved; the work's own file is always open. Git's own
+  folder, where the commands keep the reviewers' verdicts, is never the session's to edit. It judges the edit tools
+  alone, so it stops a mistake: what a shell command writes gets past it.
 - **The shell guard.** A hook refuses the session's shell command that would do what is the person's alone:
   `gh pr merge`, a merge into the default branch, a push to it, a forced push, and a push that skips the pre-push
-  guard. It reads the command as text, so it too stops a mistake and is no boundary.
+  guard. It reads the command as text, so it too stops a mistake and is no boundary. Of the profile, this guard and
+  the edit gate read the default branch alone: a profile that another key makes invalid does not switch them off.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
-  project on GitHub, `honsha doctor` asks `gh` whether the default branch is protected there, and says whether a
-  workflow runs the project's checks. It also asks whether GitHub warns of vulnerable dependencies: a vulnerability
-  that is found in a dependency the project holds already comes with time, and no work brings it in, so between two
-  assessments only the host tells of it. Of another host the plugin can ask nothing, and says so.
-- **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
+  project on GitHub, github.com or an Enterprise server, `honsha doctor` asks `gh` whether the default branch is
+  protected there. It also asks whether GitHub warns of vulnerable dependencies: a vulnerability that is found in a
+  dependency the project holds already comes with time, and no work brings it in, so between two assessments only the
+  host tells of it. Of another host the plugin can ask neither, and says that both are the person's to see to. On any
+  host it says whether a pipeline that the repository holds runs the project's checks: a workflow of GitHub or Gitea,
+  `.gitlab-ci.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, a `Jenkinsfile` and the like.- **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
   of Conventional Commits: `<type>(<scope>): <subject>`, the scope where it helps, the subject with a lower-case
   start and no full stop. What git writes by itself passes: a merge, a revert, the commits that a rebase folds. It is
   refused as the commit is made, when the message costs nothing to write again; it too stops a mistake, and
@@ -120,8 +127,9 @@ It is being built step by step. This file names only what exists.
 | `honsha verify`                        | Runs the profile's `verify` commands, in the system's shell. One line per pass.  |
 | `honsha review`                        | Runs the checks, builds the round's pack and names the reviewers to start.       |
 | `honsha review record`                 | Records the answers kept as the reviewers ended, and says what comes next.       |
+| `honsha work lane <lane>`              | Has the current work take a larger lane. A lane is never made smaller.           |
 | `honsha work check`                    | Says what the current work lacks before it can be closed. Changes nothing.       |
-| `honsha work close`                    | Checks, records review and verification, commits that and pushes the branch.     |
+| `honsha work close`                    | On the person's word: checks, records review and verification, commits, pushes.  |
 | `honsha work reopen`                   | Opens a closed work again, for what the person asks before they merge.           |
 | `honsha lesson add <store> <topic>`    | Writes a lesson, from stdin, in the store `project` or `machine`.                |
 | `honsha lesson find [word…]`           | Prints the lessons that hold any of the words, closest first; alone, the topics. |
@@ -161,6 +169,13 @@ work starts from what the person last merged there.
 | `coverageReport`          | `""`     | the coverage report, in LCOV, that a command of `verify` writes                                  |
 | `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                 |
 | `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted` |
+
+`honsha init` reads `provider` from the address of `origin`: github.com, a server whose name holds `github`, and
+`ghe.com` are GitHub, and any other host is `"other"`. A GitHub Enterprise server under another name is the person's
+to set to `"github"`.
+
+The commands of `verify` run in the system's shell, which is `cmd.exe` on Windows and `sh` elsewhere. A check that
+must behave alike on every machine of a team belongs in a script of the project, which `verify` then names.
 
 ## Try it
 
