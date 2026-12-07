@@ -7,9 +7,8 @@ import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
 import { packsHere } from "./lib/cards.ts";
 import { startContext } from "./lib/context.ts";
-import { findProjectRoot, givenMachineFolder, PLUGIN_ROOT } from "./lib/paths.ts";
+import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensureHook } from "./lib/git-hooks.ts";
-import { recordMachineFolder } from "./lib/project.ts";
 import { readProfile, type Profile } from "./lib/profile.ts";
 
 /** The folder that the platform names in the hook's input, or the current one when the hook is started by hand. */
@@ -40,14 +39,12 @@ function start(): string {
     const file = join(root, KIND[kind].report);
     return existsSync(file) ? readFileSync(file, "utf8") : null;
   };
-  const machine = givenMachineFolder(process.argv[2]);
-  if (guard !== "not-a-repository" && machine !== null) recordMachineFolder(root, machine);
   return startContext({
     profile,
     packs: packsHere(profile.packs).found,
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
-    lessons: guard === "not-a-repository" ? { project: [], machine: [] } : lessonTopics(root),
+    lessons: guard === "not-a-repository" ? { project: [], machine: [], hub: [] } : lessonTopics(root),
     assessment: { reports: { security: report("security"), quality: report("quality") }, today: dayOf(new Date()) },
   });
 }

@@ -141,13 +141,13 @@ const COMMANDS = new Map<string, Command>([
   [
     "lesson add",
     {
-      usage: "lesson add project|machine <topic>   (on stdin, one line each: Symptom: … / Cause: … / Do: …)",
+      usage: "lesson add project|machine|hub <topic>   (on stdin, one line each: Symptom: … / Cause: … / Do: …)",
       summary:
-        "Write a lesson down: the project's, committed with the current work, or this machine's, for what is true of its tools.",
+        "Write a lesson down: the project's, committed with the current work; this machine's, for what is true of its tools; or, in the hub's own repository, the hub's.",
       run(args) {
         const [store, topic, ...more] = args;
         if (store === undefined || topic === undefined || more.length > 0) {
-          throw new Error("lesson add takes the store, project or machine, and one topic, such as build");
+          throw new Error("lesson add takes the store, project, machine or hub, and one topic, such as build");
         }
         lessonAdd(here(), store, topic, piped("the lesson"), today(), log);
       },
@@ -158,7 +158,7 @@ const COMMANDS = new Map<string, Command>([
     {
       usage: "lesson find [word…]",
       summary:
-        "Print the lessons, the project's and the machine's, that hold any of the words, the closest first. With no word, name the topics.",
+        "Print the lessons, the project's, the machine's and the hub's, that hold any of the words, the closest first. With no word, name the topics.",
       run(args) {
         lessonFind(here(), args, log);
       },

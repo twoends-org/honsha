@@ -2,7 +2,6 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { recordMachineFolder } from "../lib/project.ts";
 import { commitFile, isolateGit, joinedProject, placeHub, temporaryFolder, TEST_PACKS } from "../lib/testing.ts";
 import { doctor } from "./doctor.ts";
 
@@ -29,19 +28,14 @@ test("outside a project it says the tools of this machine, each present or missi
   assert.match(text, /No honsha\.json at or above .+: no project to look at\.$/);
 });
 
-test("in a project it says the profile, the guard that it puts in place, and the machine's folder", () => {
+test("in a project it says the profile and the guard that it puts in place", () => {
   const project = joinedProject();
   const first = shown(project);
   assert.match(
     first,
     /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place\nok {7}the commit check, which was missing and is now in place$/m,
   );
-  assert.match(first, /^missing {2}the machine's folder: it is known once a session with the plugin has started/m);
-
-  recordMachineFolder(project, temporaryFolder());
-  const second = shown(project);
-  assert.match(second, /^ok {7}the pre-push guard\nok {7}the commit check$/m);
-  assert.match(second, /^ok {7}the machine's folder/m);
+  assert.match(shown(project), /^ok {7}the pre-push guard\nok {7}the commit check$/m);
 });
 
 test("it says which model and effort the reviewers and assessors run on, in a project and outside one", () => {

@@ -23,8 +23,9 @@ With the evidence for each: a file and a line, or what you read that shows it.
 4. Code, comments or documents that the change makes untrue, the files of `docs/project/` among them.
 5. What breaks the project's conventions (`docs/project/conventions.md`), the first principles or a card in the pack,
    where the breach has a consequence that you can name.
-6. A lesson that the change adds under `docs/lessons/`: whether it is true, and whether a later reader could follow it
-   into a mistake. Lessons belong to every work's scope, whatever the scope names.
+6. A lesson that the change adds under `docs/lessons/`, or in a hub's repository under `lessons/`: whether it is
+   true, and whether a later reader could follow it into a mistake. Lessons belong to every work's scope, whatever
+   the scope names.
 7. What the pack says of the lines that the change adds, where the project has them measured: a line that no test
    runs and whose behaviour matters; a file that the coverage report does not name and that is code, not a test.
 

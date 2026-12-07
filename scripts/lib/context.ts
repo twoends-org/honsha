@@ -3,7 +3,7 @@
 
 import { assessmentLine, type Kind } from "./assessment.ts";
 import { cardNames } from "./cards.ts";
-import { lessonsLine } from "./lessons.ts";
+import { lessonsLine, type Store } from "./lessons.ts";
 import type { HookState } from "./git-hooks.ts";
 import type { Profile } from "./profile.ts";
 
@@ -21,8 +21,8 @@ export interface StartInput {
   /** The text of `core/first-principles.md`. */
   principles: string;
   guard: HookState;
-  /** The topics that hold a lesson, the project's and the machine's. */
-  lessons: { project: string[]; machine: string[] };
+  /** The topics that hold a lesson, by store. */
+  lessons: Record<Store, string[]>;
   /** The text of the project's last report of each kind, or null where it has none, and the day as `2026-12-06`. */
   assessment: { reports: Record<Kind, string | null>; today: string };
 }
@@ -60,7 +60,7 @@ export function startContext({ profile, packs, principles, guard, lessons, asses
     verifyLine(profile.verify),
     "- `docs/project/` says what the project is and how it is built: read what your work touches.",
     `- \`honsha topics\` says when to consider what, and prints a card: ${cardNames(packs).join(", ")}.`,
-    ...lessonsLine(lessons.project, lessons.machine),
+    ...lessonsLine(lessons),
     ...assessmentLine(
       [
         { kind: "security", report: assessment.reports.security, days: profile.securityAssessmentDays },

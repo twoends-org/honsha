@@ -5,6 +5,7 @@
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, normalize, parse, resolve } from "node:path";
 import { parseObject } from "./json.ts";
+import { homeFolder } from "./paths.ts";
 
 /** The file of the plugin's folder in the person's home that says where the hub is. */
 export const HUB_FILE = "hub.json";
@@ -46,6 +47,28 @@ export function readHub(home: string): string | null {
 export function writeHub(home: string, folder: string): void {
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, HUB_FILE), `${JSON.stringify({ folder }, null, 2)}\n`);
+}
+
+/**
+ * The hub that this machine names, or null where it names none. A file that cannot be read names none here: what is
+ * wrong with it is `honsha hub`'s and `honsha doctor`'s to say, and no work stops for it.
+ */
+export function hubHere(home?: string): string | null {
+  try {
+    // A machine that can name no home is one of those that name no hub.
+    return readHub(home ?? homeFolder());
+  } catch {
+    return null;
+  }
+}
+
+/** Whether a path is a file that is there, or a link to one: a folder of that name is not. */
+export function isFile(path: string): boolean {
+  try {
+    return statSync(path).isFile();
+  } catch {
+    return false;
+  }
 }
 
 /** Whether a path is a folder that is there, which a file, and a path that cannot be read, are not. */

@@ -62,7 +62,9 @@ approved again.
   assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
   this project, `honsha lesson add machine <topic>` for what is true of the tools on this machine and of no project;
   the lesson goes on stdin as three lines, `Symptom:`, `Cause:` and `Do:`. A project's lesson is a part of the change:
-  the reviewers read it, and one that is written after a round passed takes another round.
+  the reviewers read it, and one that is written after a round passed takes another round. In the repository of the
+  machine's hub, and there alone, `honsha lesson add hub <topic>` writes what holds for more projects than one, and it
+  is a part of the change as a project's is.
 
 ## 6. Have it reviewed (standard and planned)
 

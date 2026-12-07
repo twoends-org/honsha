@@ -16,17 +16,6 @@ export function homeFolder(): string {
   return join(homedir(), ".honsha");
 }
 
-/**
- * The plugin's own folder on this machine, which the platform gives a hook as its argument and in its environment, or
- * null where it gave neither. An argument that the platform did not fill in still opens with `${`.
- */
-export function givenMachineFolder(argument: string | undefined): string | null {
-  const given = [argument, process.env.CLAUDE_PLUGIN_DATA].find(
-    (value) => value !== undefined && value !== "" && !value.startsWith("${"),
-  );
-  return given ?? null;
-}
-
 /** The nearest folder at or above `start` that holds a profile, or null: the plugin acts nowhere else. */
 export function findProjectRoot(start: string): string | null {
   let folder = resolve(start);

@@ -7,7 +7,7 @@ import { PLUGIN_ROOT } from "./paths.ts";
 import { defaultProfile } from "./profile.ts";
 
 const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
-const NONE = { project: [], machine: [] };
+const NONE = { project: [], machine: [], hub: [] };
 const TODAY = "2026-12-06";
 const REPORT = "# Security assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n";
 const CURRENT = { reports: { security: REPORT, quality: REPORT }, today: TODAY };
@@ -86,7 +86,7 @@ test("the start context of a project of two packs, with every line that can ente
     packs: ["alpha", "beta"],
     // The one state of the guard that adds a line.
     guard: "not-a-repository",
-    lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] },
+    lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"], hub: [] },
     // Both reports are ten years old: "never made" is shorter, and an age gains a digit only after twenty-seven years.
     assessment: { reports: CURRENT.reports, today: "2036-12-01" },
   });
@@ -106,9 +106,9 @@ test("a guard that is not in place adds nothing, and a folder that is no reposit
 test("it says that there are lessons, where there are, and names no topic", () => {
   const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, assessment: CURRENT };
   assert.doesNotMatch(startContext({ ...input, lessons: NONE }), /lesson/i);
-  const context = startContext({ ...input, lessons: { project: ["auth", "build"], machine: [] } });
+  const context = startContext({ ...input, lessons: { project: ["auth", "build"], machine: [], hub: [] } });
   assert.match(context, /^- Earlier work left lessons: `honsha lesson find` names their topics/m);
-  assert.equal(startContext({ ...input, lessons: { project: [], machine: ["git"] } }), context);
+  assert.equal(startContext({ ...input, lessons: { project: [], machine: ["git"], hub: [] } }), context);
   assert.doesNotMatch(context, /auth|build/);
 });
 

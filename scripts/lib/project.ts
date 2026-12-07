@@ -125,19 +125,3 @@ export function personWrote(root: string): void {
   writeFileSync(join(state, ANSWERED), readFileSync(awaited, "utf8"));
   rmSync(awaited);
 }
-
-// The machine's own folder for the plugin, which outlives the plugin's updates. The platform names it to the hooks
-// alone, so the start hook writes it down here for the commands, which a session starts from its shell.
-const MACHINE_FOLDER = "machine-folder";
-
-export function recordMachineFolder(root: string, folder: string): void {
-  mkdirSync(stateFolder(root), { recursive: true });
-  writeFileSync(join(stateFolder(root), MACHINE_FOLDER), `${folder}\n`);
-}
-
-/** The machine's folder, or null where no session with the plugin has started in this repository yet. */
-export function machineFolder(root: string): string | null {
-  const file = join(stateFolder(root), MACHINE_FOLDER);
-  const folder = existsSync(file) ? readFileSync(file, "utf8").trim() : "";
-  return folder === "" ? null : folder;
-}

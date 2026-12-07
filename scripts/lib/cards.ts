@@ -4,11 +4,11 @@
 // which its machine lacks is told so and goes on without it. None of this enters a session's start: a session asks for
 // a card when its work calls for it, and a review's pack carries the cards to the reviewers.
 
-import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
-import { readHub } from "./hub.ts";
+import { hubHere, isFile } from "./hub.ts";
 import { isObject, parseObject } from "./json.ts";
-import { homeFolder, PLUGIN_ROOT } from "./paths.ts";
+import { PLUGIN_ROOT } from "./paths.ts";
 
 /** The cards that hold for every project. */
 export const CORE_CARDS = ["code", "security"];
@@ -26,22 +26,8 @@ export const PACK_NAME = /^[a-z0-9][a-z0-9-]*$/;
  * none here: what is wrong with it is `honsha hub`'s and `honsha doctor`'s to say, and no work stops for it.
  */
 export function packsFolder(home?: string): string | null {
-  try {
-    // A machine that can name no home is one of those that name no hub.
-    const hub = readHub(home ?? homeFolder());
-    return hub === null ? null : join(hub, PACKS_FOLDER);
-  } catch {
-    return null;
-  }
-}
-
-/** Whether a path is a file that is there, or a link to one: a folder of that name is not. */
-function isFile(path: string): boolean {
-  try {
-    return statSync(path).isFile();
-  } catch {
-    return false;
-  }
+  const hub = hubHere(home);
+  return hub === null ? null : join(hub, PACKS_FOLDER);
 }
 
 /** A file's text as its author wrote it, whatever their editor put around it: no mark of its encoding, and one kind of line end. */

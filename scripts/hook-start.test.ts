@@ -1,11 +1,10 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT } from "./lib/context.ts";
 import { homeFolder, PLUGIN_ROOT } from "./lib/paths.ts";
-import { machineFolder } from "./lib/project.ts";
 import { isolateGit, placeHub, removeHub, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 
 isolateGit();
@@ -96,37 +95,28 @@ test("a folder with a profile and no repository is said to be so", () => {
   assert.match(startIn(folder).context, /not a git repository/);
 });
 
-test("it writes down the machine's folder for the commands, and says that there are lessons where it holds one", () => {
+test("it says that there are lessons where the hub of the machine holds one, and nothing of them where it names none", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), "{}\n");
-  const machine = temporaryFolder();
-  mkdirSync(join(machine, "lessons"));
-  writeFileSync(
-    join(machine, "lessons", "shell.md"),
-    "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n",
-  );
-  // The project has a topic and no lesson in it: what the context says of lessons is of the machine's.
+  // The project has a topic and no lesson in it: what the context says of lessons is of the hub's.
   mkdirSync(join(repository, "docs", "lessons"), { recursive: true });
   writeFileSync(join(repository, "docs", "lessons", "empty.md"), "# Lessons: empty\n");
+  const lesson = "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
 
-  const hook = join(PLUGIN_ROOT, "scripts", "hook-start.ts");
-  const input = JSON.stringify({ cwd: repository, source: "startup" });
-  const byArgument = spawnSync(process.execPath, [hook, machine], {
-    input,
-    encoding: "utf8",
-    env: { ...process.env, CLAUDE_PLUGIN_DATA: "" },
-  });
-  assert.match(byArgument.stdout, /Earlier work left lessons: /);
-  assert.equal(machineFolder(repository), machine);
+  const hub = placeHub();
+  assert.doesNotMatch(startIn(repository).context, /lessons/);
+  // The machine's lessons, which git does not read there.
+  mkdirSync(join(hub, "lessons", "machine"), { recursive: true });
+  writeFileSync(join(hub, "lessons", "machine", "shell.md"), lesson);
+  assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);
+  // The hub's own, which its repository holds.
+  rmSync(join(hub, "lessons", "machine"), { recursive: true });
+  assert.doesNotMatch(startIn(repository).context, /lessons/);
+  writeFileSync(join(hub, "lessons", "shell.md"), lesson);
+  assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);
 
-  // An argument that the platform left as it was written is no folder: the environment names it then.
-  const other = temporaryFolder();
-  const byEnvironment = spawnSync(process.execPath, [hook, "${CLAUDE_PLUGIN_DATA}"], {
-    input,
-    encoding: "utf8",
-    env: { ...process.env, CLAUDE_PLUGIN_DATA: other },
-  });
-  assert.match(byEnvironment.stdout, /# Honsha/);
-  assert.doesNotMatch(byEnvironment.stdout, /lessons/);
-  assert.equal(machineFolder(repository), other);
+  removeHub();
+  const without = startIn(repository);
+  assert.match(without.context, /^# Honsha\n/);
+  assert.doesNotMatch(without.context, /lessons/);
 });

@@ -20,7 +20,7 @@ import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
-import { machineFolder, type Log } from "../lib/project.ts";
+import type { Log } from "../lib/project.ts";
 import { hubLine } from "./hub.ts";
 import { settingLine } from "./levels.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
@@ -135,11 +135,6 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
     log(hookLine(name, title, state));
     if (state === "not-a-repository") return;
   }
-  log(
-    machineFolder(root) === null
-      ? "missing  the machine's folder: it is known once a session with the plugin has started in this repository"
-      : "ok       the machine's folder, where the lessons of this machine are kept",
-  );
   log(coverageLine(profile));
   // A pack that the profile names and this machine lacks stops nothing, and is said.
   const { found, absent } = packsHere(profile.packs, packs);
