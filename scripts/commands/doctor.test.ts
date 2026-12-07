@@ -134,8 +134,12 @@ test("of a project on GitHub it says whether the host protects the default branc
 
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
   assert.match(shown(project), /^ok {7}a pipeline of the repository runs `pnpm test`$/m);
-  // A project that is on no host is told nothing of one.
-  assert.doesNotMatch(shown(joinedProject({ verify: ["pnpm test"] })), /GitHub|gh|pipeline|host/);
+  // A project that is on no host is told nothing of one. Its own folder is named too, and the path of a temporary
+  // folder may hold any letters: it is left out of what is read.
+  const hostless = joinedProject({ verify: ["pnpm test"] });
+  const told = shown(hostless).replace(hostless.replaceAll("\\", "/"), "<the project>");
+  assert.match(told, /^In this project, <the project>:$/m);
+  assert.doesNotMatch(told, /GitHub|gh|pipeline|host/);
 });
 
 test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {
