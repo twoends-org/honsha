@@ -54,9 +54,9 @@ approved again.
 - `honsha verify` runs the project's checks; run it as you go.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
-  smaller one: the work then takes the larger lane. Put the lane's name, alone, on the `Lane` line of its file, say
-  why under Deviations, and go on from the plan and its approval; a quick work first gains the sections that its file
-  lacks, `## Scope`, `## Acceptance criteria` and `## Plan` with its `Approved:` line. A lane is never made smaller.
+  smaller one: the work then takes the larger lane. `honsha work lane <lane>` raises it, and gives a quick work the
+  sections that its file lacks: say why under Deviations, and go on from the plan and its approval. A lane is never
+  made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
 - Write a lesson when you learn it, and before the review: what the next work would pay for again, such as an
   assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
@@ -94,9 +94,10 @@ says where their words go; you never write them there before their yes.
 
 ## 8. Close
 
-On the person's yes, run `honsha work close`, and do what it prints. It checks again, writes how the work was reviewed
-and verified, commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You
-never merge.
+On the person's yes, run `honsha work close`, and do what it prints. It runs only on a message of theirs that came
+after the check passed on this commit: a yes that they gave earlier, or to something else, closes nothing. It checks
+again, writes how the work was reviewed and verified, commits that and, where the repository has a host, pushes the
+branch. Tell the person what it did. You never merge.
 
 When the person asks for more on a closed work before they merge it, `honsha work reopen` opens it again; it then
 goes through review, finish and close as before.

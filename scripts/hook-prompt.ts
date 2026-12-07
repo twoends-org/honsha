@@ -1,5 +1,6 @@
 // The UserPromptSubmit hook: the person wrote in the session. It records only that, for the commands that let the
-// session go on by itself up to a limit, and prints nothing: what it printed would be added to the person's message.
+// session go on by itself up to a limit and for the close of a work, which runs on the person's word alone, and
+// prints nothing: what it printed would be added to the person's message.
 // It never ends with code 2, which would refuse the message.
 
 import { readFileSync } from "node:fs";

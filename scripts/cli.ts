@@ -9,7 +9,7 @@ import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
-import { workCheck, workClose, workNew, workReopen } from "./commands/work.ts";
+import { workCheck, workClose, workLane, workNew, workReopen } from "./commands/work.ts";
 import { dayOf } from "./lib/assessment.ts";
 
 interface Command {
@@ -65,6 +65,18 @@ const COMMANDS = new Map<string, Command>([
         if (slug === undefined || more.length > 0) throw new Error("work new takes one slug, such as add-login");
         if (values.lane === undefined) throw new Error("work new needs --lane quick, standard or planned");
         workNew(here(), { slug, lane: values.lane, title: values.title, today: today() }, log);
+      },
+    },
+  ],
+  [
+    "work lane",
+    {
+      usage: "work lane standard|planned",
+      summary: "Have the current work take a larger lane. A lane is never made smaller.",
+      run(args) {
+        const [lane, ...more] = args;
+        if (lane === undefined || more.length > 0) throw new Error("work lane takes one lane, standard or planned");
+        workLane(here(), lane, log);
       },
     },
   ],

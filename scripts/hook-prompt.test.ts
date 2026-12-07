@@ -4,8 +4,8 @@ import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
-import { countFailedAlone, failedAlone } from "./lib/project.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
+import { answeredOn, awaitWord, countFailedAlone, failedAlone } from "./lib/project.ts";
+import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 
 isolateGit();
 
@@ -31,6 +31,25 @@ test("the person's message sets the failed rounds back to none, from any folder 
   assert.deepEqual(prompt(from(join(repository, "src"))), { status: 0, output: "", errors: "" });
   assert.equal(failedAlone(repository), 0);
   assert.deepEqual(prompt(from(repository)), { status: 0, output: "", errors: "" });
+});
+
+test("the person's message is their word on the commit that waited for it, and the platform's own is not", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  // A message that comes before a commit waits is a word on nothing.
+  prompt(from(repository));
+  assert.equal(answeredOn(repository, head), false);
+
+  awaitWord(repository, head);
+  prompt(JSON.stringify({ cwd: repository, prompt: "<task-notification>done</task-notification>" }));
+  assert.equal(answeredOn(repository, head), false);
+  prompt(from(repository));
+  assert.equal(answeredOn(repository, head), true);
+  assert.equal(answeredOn(repository, "0".repeat(40)), false);
+  // What they answered stands while they write of other things.
+  prompt(from(repository));
+  assert.equal(answeredOn(repository, head), true);
 });
 
 test("a message of the platform's, as the notice that the session's own agent has finished, is not the person's", () => {

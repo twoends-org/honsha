@@ -4,7 +4,9 @@ import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
+import { workClose } from "../commands/work.ts";
 import { mustGit } from "./git.ts";
+import { awaitWord, personWrote } from "./project.ts";
 import { GITLEAKS, OSV, toolVersion } from "./scan.ts";
 
 export { mustGit, tryGit } from "./git.ts";
@@ -62,6 +64,18 @@ export function joinedProject(profile: object = { verify: [PASSES] }): string {
   commitFile(repository, "honsha.json", `${JSON.stringify(profile)}\n`);
   return repository;
 }
+
+/** The person's word on the commit that a repository is on, as the hook of their message leaves it once the commit was ready for them. */
+function personAnswers(repository: string): void {
+  awaitWord(repository, mustGit(repository, "rev-parse", "HEAD"));
+  personWrote(repository);
+}
+
+/** `honsha work close`, on the person's yes to the commit that the repository is on. */
+export const closeOnYes: typeof workClose = (repository, ...rest) => {
+  personAnswers(repository);
+  workClose(repository, ...rest);
+};
 
 /** Writes in a work's file, as the template gave it, all that a session and a person write, and commits everything. */
 export function fillWork(repository: string, name: string): void {

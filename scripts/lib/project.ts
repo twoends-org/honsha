@@ -89,9 +89,41 @@ export function countFailedAlone(root: string): number {
   return count;
 }
 
-/** The person wrote in the session: the rounds that failed before are no longer the session's alone. */
+// The close of a work is on the person's word. A command that ends with "stop for their word" writes down the commit
+// that waits for it: `honsha work check` that passes, and the record of an assessment. The hook of the person's own
+// message makes of it the commit that they answered on, and `honsha work close` closes that commit alone. No command
+// writes the second file, so that the plugin gives the session no way to say yes for the person.
+const AWAITED = "awaited-commit";
+const ANSWERED = "answered-commit";
+
+/** This commit is ready for the person: their next message is their word on it. */
+export function awaitWord(root: string, head: string): void {
+  mkdirSync(stateFolder(root), { recursive: true });
+  writeFileSync(join(stateFolder(root), AWAITED), `${head}\n`);
+}
+
+/** Whether the person wrote in the session after this commit was ready for them. */
+export function answeredOn(root: string, head: string): boolean {
+  const file = join(stateFolder(root), ANSWERED);
+  return existsSync(file) && readFileSync(file, "utf8").trim() === head;
+}
+
+/** The work is closed: what waited and what was answered belong to no other. */
+export function forgetAnswer(root: string): void {
+  for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
+}
+
+/**
+ * The person wrote in the session: the rounds that failed before are no longer the session's alone, and a commit that
+ * waited for their word has it.
+ */
 export function personWrote(root: string): void {
-  rmSync(join(stateFolder(root), FAILED_ALONE), { force: true });
+  const state = stateFolder(root);
+  rmSync(join(state, FAILED_ALONE), { force: true });
+  const awaited = join(state, AWAITED);
+  if (!existsSync(awaited)) return;
+  writeFileSync(join(state, ANSWERED), readFileSync(awaited, "utf8"));
+  rmSync(awaited);
 }
 
 // The machine's own folder for the plugin, which outlives the plugin's updates. The platform names it to the hooks

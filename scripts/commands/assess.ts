@@ -24,7 +24,15 @@ import {
 import { readCard, readIndex } from "../lib/cards.ts";
 import { git, mustGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
-import { currentWork, projectAt, stateFolder, type CurrentWork, type Log, type Project } from "../lib/project.ts";
+import {
+  awaitWord,
+  currentWork,
+  projectAt,
+  stateFolder,
+  type CurrentWork,
+  type Log,
+  type Project,
+} from "../lib/project.ts";
 import { sensitiveReasons } from "../lib/review.ts";
 import { runScans, scanLine, type ScanResult } from "../lib/scan.ts";
 import { acceptedSaid, readHoles, type Hole } from "../lib/vulnerabilities.ts";
@@ -247,8 +255,8 @@ export function assessRecordKept(folder: string, today: string, log: Log): void 
 }
 
 /**
- * `honsha assess record <kind>`: writes a report from its assessor's answer. Once every answer of the assessment is
- * recorded it writes the work's outcome, commits, and says what comes next.
+ * Writes a report from an answer that was kept as its assessor ended. Once every answer of the assessment is recorded
+ * it writes the work's outcome, commits, and says what comes next.
  */
 export function assessRecord(folder: string, kind: string, answer: string, today: string, log: Log): void {
   const { root, profile } = projectAt(folder);
@@ -303,6 +311,8 @@ export function assessRecord(folder: string, kind: string, answer: string, today
     mustGit(root, "commit", "--message", `docs(assessment): assess ${short}`);
   }
   log(`committed ${files.slice(0, -1).join(", ")}`);
+  // The reports are ready for the person: their next message is their word on them, and the close runs on that.
+  awaitWord(root, mustGit(root, "rev-parse", "HEAD"));
   log("");
   if (profile.public && meta.kinds.includes("security")) {
     log(

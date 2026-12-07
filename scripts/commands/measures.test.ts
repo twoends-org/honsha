@@ -2,9 +2,9 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitFile, fillWork, isolateGit, joinedProject } from "../lib/testing.ts";
+import { closeOnYes, commitFile, fillWork, isolateGit, joinedProject } from "../lib/testing.ts";
 import { review } from "./review.ts";
-import { workCheck, workClose, workNew } from "./work.ts";
+import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
@@ -57,7 +57,7 @@ test("a work whose added lines the tests run as the profile asks can close, and 
     capture((log) => workCheck(repository, log)),
     new RegExp(`^passed {3}coverage: ${said}, and the profile asks for 90%$`, "m"),
   );
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   const file = readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8");
   assert.match(file, new RegExp(`^- coverage: ${said}, and the profile asks for 90%$`, "m"));
 });

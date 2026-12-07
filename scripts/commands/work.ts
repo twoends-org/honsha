@@ -1,4 +1,4 @@
-// `honsha work new`, `check`, `close` and `reopen`: the steps of a piece of work that need no judgement. A work is one
+// `honsha work new`, `lane`, `check`, `close` and `reopen`: the steps of a piece of work that need no judgement. A work is one
 // file under `docs/work/` and one branch, `work/<the file's name>`, so that each is found from the other.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -7,7 +7,10 @@ import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import {
+  answeredOn,
+  awaitWord,
   currentWork,
+  forgetAnswer,
   projectAt,
   sinceApproval,
   type CurrentWork,
@@ -26,6 +29,7 @@ import {
   LANES,
   NOT_IN_QUICK,
   parseWork,
+  raiseLane,
   removeSection,
   renderWork,
   reopenWork,
@@ -49,6 +53,8 @@ import {
 } from "./scans.ts";
 
 /** The names that works already have, as files here and as branches here or on a remote. */
+const TEMPLATE = join(PLUGIN_ROOT, "templates", "work.md");
+
 function takenNames(root: string): string[] {
   const folder = join(root, WORK_FOLDER);
   const files = existsSync(folder) ? readdirSync(folder).map((file) => file.replace(/\.md$/, "")) : [];
@@ -105,7 +111,7 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
   const name = workName(highestNumber(takenNames(root)) + 1, slug);
   const branch = `${BRANCH_PREFIX}${name}`;
   const path = `${WORK_FOLDER}/${name}.md`;
-  let text = renderWork(readFileSync(join(PLUGIN_ROOT, "templates", "work.md"), "utf8"), {
+  let text = renderWork(readFileSync(TEMPLATE, "utf8"), {
     number: name.slice(0, 4),
     title: title?.trim() || titleOfSlug(slug),
     lane,
@@ -128,6 +134,30 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
       ? "Next: write the person's request under Intent, then do the work."
       : "Next: fill Intent, Scope, Acceptance criteria and Plan in, then stop for the person's approval of the plan.",
   );
+}
+
+/**
+ * `honsha work lane <lane>`: the current work takes a larger lane, as it does when a case of that lane appears in it.
+ * A work that was quick gains the sections that its file lacks, and its plan then waits for the person's approval as
+ * any other does: the edit gate reads the same file.
+ */
+export function workLane(folder: string, lane: string, log: Log): void {
+  const { root } = projectAt(folder);
+  const work = currentWork(root);
+  if (!isLane(lane)) throw new Error(`the lane must be ${LANES.join(", ")}: it is "${lane}"`);
+  if (isClosed(work.text)) throw new Error(`${work.path} is closed: \`honsha work reopen\` comes first`);
+  const was = parseWork(work.text).header.get("Lane") ?? "";
+  writeFileSync(join(root, work.path), raiseLane(work.text, lane, readFileSync(TEMPLATE, "utf8")));
+  log(`raised   ${work.path}: ${was} to ${lane}`);
+  log("");
+  log("Next: say why under Deviations.");
+  if (was === "quick") {
+    log("Fill Scope, Acceptance criteria and Plan in, then stop for the person's approval of the plan: until then");
+    log("only the work's file may be edited.");
+  } else {
+    log("Bring the plan to what the planned lane asks; a plan that changes is approved again. The review now reads");
+    log("the change for security too.");
+  }
 }
 
 interface Examined {
@@ -189,6 +219,8 @@ export function workCheck(folder: string, log: Log, scan?: Scan): void {
     return;
   }
   const { changed } = examine(project, work, log, scan);
+  // The person's next message is their word on this commit, and the close runs on that alone.
+  awaitWord(project.root, mustGit(project.root, "rev-parse", "HEAD"));
   log("");
   if (changed !== null) {
     log(`What the work asks has changed since its plan was approved, in commit ${changed.commit}:`);
@@ -233,13 +265,21 @@ function nextSteps(project: Project, work: CurrentWork): string[] {
   ];
 }
 
-/** `today` is the day, as `2026-12-06`. */
+const WAITS =
+  "the close waits for the person: they have not written since this commit was ready for them. Run " +
+  "`honsha work check`, tell them what it says to tell, and stop: `honsha work close` runs after their answer";
+
+/**
+ * It closes on the person's word alone: a commit that was ready for them, by `honsha work check` or by the record of
+ * an assessment, and that they answered after. `today` is the day, as `2026-12-06`.
+ */
 export function workClose(folder: string, today: string, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
   const { root, profile } = project;
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
+    if (!answeredOn(root, mustGit(root, "rev-parse", "HEAD"))) throw new Error(WAITS);
     const { run, review, secrets, coverage, dependencies, changed } = examine(project, work, log, scan);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
@@ -256,6 +296,7 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
     ];
     const reviewed = replaceSection(work.text, "### Review", review.section);
     writeFileSync(join(root, work.path), closeWork(reviewed, verification, today));
+    forgetAnswer(root);
   }
   // A close that was cut short after it wrote the file finds the file closed and not committed: it goes on from there.
   if (mustGit(root, "status", "--porcelain", "--", work.path) !== "") {

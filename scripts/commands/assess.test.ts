@@ -3,9 +3,10 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { test } from "node:test";
 import { stateFolder } from "../lib/project.ts";
-import { commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { closeOnYes, commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
 import { assess, assessRecord } from "./assess.ts";
-import { workCheck, workClose, workNew } from "./work.ts";
+import { workClose, workNew } from "./work.ts";
+import { personWrote } from "../lib/project.ts";
 
 isolateGit();
 
@@ -227,7 +228,9 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   const { repository, head } = assessed();
   assessRecord(repository, "security", security(head), TODAY, () => {});
   assessRecord(repository, "quality", quality(head), TODAY, () => {});
-  workCheck(repository, () => {});
+  // The record leaves the reports ready for the person, and the close waits for their message.
+  assert.throws(() => workClose(repository, TODAY, () => {}), /the close waits for the person/);
+  personWrote(repository);
   workClose(repository, TODAY, () => {});
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(mustGit(repository, "show", "--stat", "--format=%s", "HEAD"), /^docs\(work\): close 0001-assessment/);
@@ -264,7 +267,7 @@ test("a public repository commits the count of the security findings and none of
   const kept = join(folderOf(repository), "security-report.md");
   assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
 
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
   assess(repository, ["security"], "2027-01-10", () => {});
@@ -278,7 +281,7 @@ test("a public repository commits the count of the security findings and none of
 test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
   const { repository, head } = assessed(["security"]);
   assessRecord(repository, "security", security(head), TODAY, () => {});
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
   rmSync(folderOf(repository), { recursive: true });

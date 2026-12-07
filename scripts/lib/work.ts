@@ -185,6 +185,39 @@ export function removeSection(text: string, heading: string): string {
   return [...lines.slice(0, start), ...lines.slice(next === -1 ? lines.length : next)].join("\n");
 }
 
+/** A `## ` section with all that is under it, as lines, or null where the text has none of that heading. */
+function wholeSection(text: string, heading: string): string[] | null {
+  const lines = text.split(/\r?\n/);
+  const start = lines.indexOf(heading);
+  if (start === -1) return null;
+  const next = lines.findIndex((line, index) => index > start && line.startsWith("## "));
+  return lines.slice(start, next === -1 ? lines.length : next);
+}
+
+/**
+ * The file of a work that takes a larger lane: the lane's name on its line and, for a work that was quick, the
+ * sections that its file lacks, as the template gives them, before the outcome. A lane is never made smaller.
+ */
+export function raiseLane(text: string, lane: Lane, template: string): string {
+  const now = parseWork(text).header.get("Lane") ?? "";
+  if (!isLane(now)) throw new Error(`"Lane" must be ${LANES.join(", ")}, alone on its line: it is "${now}"`);
+  if (now === lane) throw new Error(`the work is in the ${lane} lane already`);
+  if (LANES.indexOf(lane) < LANES.indexOf(now))
+    throw new Error(`a lane is never made smaller: the work is in the ${now} lane`);
+  let lines = text
+    .replaceAll("\r\n", "\n")
+    .replace(/^- Lane: .*$/m, `- Lane: ${lane}`)
+    .split("\n");
+  for (const section of NOT_IN_QUICK) {
+    const added = lines.includes(`## ${section}`) ? null : wholeSection(template, `## ${section}`);
+    if (added === null) continue;
+    const outcome = lines.indexOf("## Outcome");
+    const at = outcome === -1 ? lines.length : outcome;
+    lines = [...lines.slice(0, at), ...added, ...lines.slice(at)];
+  }
+  return lines.join("\n");
+}
+
 /** Replaces what is under a heading, up to the next heading of any level, and adds the section where it is missing. */
 export function replaceSection(text: string, heading: string, body: string[]): string {
   const lines = text.split(/\r?\n/);

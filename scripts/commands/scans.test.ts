@@ -3,7 +3,16 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { projectAt, stateFolder } from "../lib/project.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, madeUpToken, mustGit, withGitleaks } from "../lib/testing.ts";
+import {
+  closeOnYes,
+  commitFile,
+  fillWork,
+  isolateGit,
+  joinedProject,
+  madeUpToken,
+  mustGit,
+  withGitleaks,
+} from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
 import { review, reviewRecord } from "./review.ts";
 import {
@@ -14,7 +23,7 @@ import {
   type Scan,
   type WorkDependencies,
 } from "./scans.ts";
-import { workCheck, workClose, workNew } from "./work.ts";
+import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
@@ -118,6 +127,28 @@ test("a work that changes no file of dependencies has no scan of them, and a sca
   );
 });
 
+const nothing: Scan = () => ({
+  ...SCANNED,
+  state: "nothing",
+  detail: "the repository holds no file of dependencies that osv-scanner reads",
+  log: null,
+});
+
+test("a manifest of any language has the dependencies scanned, and a scan that finds none to read says so", () => {
+  const { repository, name } = withWork();
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", "main", "HEAD");
+  for (const manifest of ["app/build.gradle.kts", "pyproject.toml", "Api/Api.csproj", "package.json"]) {
+    const found = workDependencies(project, base, name, ["settings.js", manifest], nothing);
+    assert.equal(found?.problem, null, manifest);
+    assert.equal(
+      found?.line,
+      "skipped  osv-scanner: the repository holds no file of dependencies that osv-scanner reads, so nothing read the dependencies that the work changes",
+      manifest,
+    );
+  }
+});
+
 test("a vulnerability that a work brings in with a dependency keeps it from its review, corrected or not", () => {
   const repository = withLockfile([], [IP, LODASH]);
   const refused = dependencies(repository)?.problem ?? "";
@@ -177,7 +208,7 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
   for (const reviewer of ["reviewer", "security-reviewer"])
     reviewRecord(repository, reviewer, `pass ${head}\n\n## Findings\n\nnone\n`, () => {});
-  workClose(repository, TODAY, () => {}, scanHoles);
+  closeOnYes(repository, TODAY, () => {}, scanHoles);
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
@@ -220,7 +251,7 @@ test("the scan of a work's commits says that it passed, or that the scanner is m
 
 test("closing writes how the scan for secrets ended among what was verified", () => {
   const { repository, name } = withWork();
-  const shown = capture((log) => workClose(repository, TODAY, log));
+  const shown = capture((log) => closeOnYes(repository, TODAY, log));
   assert.match(shown, /^(passed {3}gitleaks|skipped {2}gitleaks)/);
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${name}.md`), "utf8"));
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /^- gitleaks: /m);
@@ -238,7 +269,7 @@ test(
     assert.match(shown, /^missing {2}gitleaks found a secret in the work's commits \(1 finding, by the rule /);
     assert.match(shown, /stop and tell the person/);
     assert.ok(!shown.includes(token));
-    assert.throws(() => workClose(repository, TODAY, () => {}), /cannot be closed yet/);
+    assert.throws(() => closeOnYes(repository, TODAY, () => {}), /cannot be closed yet/);
   },
 );
 

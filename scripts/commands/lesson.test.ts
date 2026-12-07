@@ -3,9 +3,9 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { recordMachineFolder } from "../lib/project.ts";
-import { fillWork, isolateGit, joinedProject, mustGit, temporaryFolder } from "../lib/testing.ts";
+import { closeOnYes, fillWork, isolateGit, joinedProject, mustGit, temporaryFolder } from "../lib/testing.ts";
 import { lessonAdd, lessonFind, lessonTopics } from "./lesson.ts";
-import { workClose, workNew } from "./work.ts";
+import { workNew } from "./work.ts";
 
 isolateGit();
 
@@ -47,7 +47,7 @@ test("a project's lesson needs an open work, since nothing changes in the reposi
 
   const { repository } = projectWithWork();
   fillWork(repository, "0001-add-login");
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   assert.throws(
     () => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {}),
     /is closed, and a project's lesson is committed with an open work/,

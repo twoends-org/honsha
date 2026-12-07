@@ -6,9 +6,17 @@ import { test } from "node:test";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { personWrote } from "../lib/project.ts";
 import { parseWork } from "../lib/work.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, mustGit, temporaryRepository } from "../lib/testing.ts";
+import {
+  closeOnYes,
+  commitFile,
+  fillWork,
+  isolateGit,
+  joinedProject,
+  mustGit,
+  temporaryRepository,
+} from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
-import { workCheck, workClose, workNew } from "./work.ts";
+import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
@@ -213,7 +221,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
       `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed\\.[\\s\\S]*Show them the lines above as they are`,
     ),
   );
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
@@ -363,7 +371,7 @@ test("a passed review closes the work, also after a commit of the work's file al
     readFileSync(file, "utf8").replace("It is done.\n\n### Deviations", "It is done, and fixed.\n\n### Deviations"),
   );
 
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   const work = parseWork(readFileSync(file, "utf8"));
   assert.equal(work.header.get("Status"), "closed");
   const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
@@ -381,7 +389,7 @@ test("a review that failed closes no work", () => {
   const repository = workWithChange();
   runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
-  const shown = capture((log) => assert.throws(() => workClose(repository, TODAY, log), /cannot be closed yet/));
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
   assert.match(shown, /round 1 of the review failed: correct what fails it/);
   assert.equal(
     parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
@@ -394,7 +402,7 @@ test("the quick lane is no way around the review of a sensitive file", () => {
   workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "auth.js", "one\n");
-  const shown = capture((log) => assert.throws(() => workClose(repository, TODAY, log), /cannot be closed yet/));
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
   assert.match(
     shown,
     /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: set `Lane` to planned/,
@@ -433,7 +441,7 @@ test("the quick lane closes with no review, and says so", () => {
   const repository = joinedProject();
   workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
   fillWork(repository, NAME);
-  workClose(repository, TODAY, () => {});
+  closeOnYes(repository, TODAY, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.deepEqual(
     work.sections.get("Outcome/Review")?.filter((line) => line !== ""),
