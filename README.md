@@ -56,7 +56,9 @@ It is being built step by step. This file names only what exists.
   for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
   out, only named with the case in which it is due. A project names its packs in its profile, and what a pack
-  asks holds for the projects that name it and for no other. With the `node` pack the package manager is pnpm alone:
+  asks holds for the projects that name it and for no other. A pack is its card and, beside it, a file of what it
+  knows of a repository (`packs/<name>.json`): the files that show it to `honsha init`, and those that
+  `honsha doctor` calls old. No command names a pack. With the `node` pack the package manager is pnpm alone:
   a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its own, and
   `honsha doctor` names that lockfile until it is; and pnpm's own wait before it installs a version that was
   just published is never shortened. None of this enters the

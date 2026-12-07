@@ -96,5 +96,10 @@ test("it names the packs that the files at the root show", () => {
   const typescript = temporaryRepository();
   writeFileSync(join(typescript, "package.json"), '{"devDependencies": {"typescript": "7.0.2"}}\n');
   runInit(typescript);
-  assert.deepEqual(JSON.parse(readFileSync(join(typescript, "honsha.json"), "utf8")).packs, ["typescript", "node"]);
+  assert.deepEqual(JSON.parse(readFileSync(join(typescript, "honsha.json"), "utf8")).packs, ["node", "typescript"]);
+
+  const compiled = temporaryRepository();
+  writeFileSync(join(compiled, "tsconfig.json"), "{}\n");
+  runInit(compiled);
+  assert.deepEqual(JSON.parse(readFileSync(join(compiled, "honsha.json"), "utf8")).packs, ["typescript"]);
 });

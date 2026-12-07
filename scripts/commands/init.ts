@@ -3,6 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
+import { detectedPacks } from "../lib/cards.ts";
 import { git } from "../lib/git.ts";
 import { isGitHub } from "../lib/host.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
@@ -30,21 +31,12 @@ function detectProvider(root: string): Provider {
   return isGitHub(address) ? "github" : "other";
 }
 
-/** The packs that the files at the project's root show. The person corrects the list in the profile where it is wrong. */
-function detectPacks(root: string): string[] {
-  const manifest = join(root, "package.json");
-  const node = existsSync(manifest);
-  const typescript =
-    existsSync(join(root, "tsconfig.json")) || (node && /"typescript"\s*:/.test(readFileSync(manifest, "utf8")));
-  return [...(typescript ? ["typescript"] : []), ...(node ? ["node"] : [])];
-}
-
 function detectedProfile(root: string): Profile {
   return {
     ...defaultProfile(),
     defaultBranch: detectDefaultBranch(root),
     provider: detectProvider(root),
-    packs: detectPacks(root),
+    packs: detectedPacks(root),
   };
 }
 

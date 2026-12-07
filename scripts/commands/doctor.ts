@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
+import { oldFiles } from "../lib/cards.ts";
 import { git } from "../lib/git.ts";
 import {
   alertsLine,
@@ -70,20 +71,6 @@ function coverageLine({ coverageReport, coverageMinimum }: Profile): string {
     : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`;
 }
 
-/**
- * What the `node` pack asks of the repository as it is: pnpm alone, so the lockfile of another package manager, among
- * the tracked files, is named until the project has moved. A project without the pack is told nothing of it.
- */
-function nodeLines({ packs }: Profile, tracked: string[]): string[] {
-  if (!packs.includes("node")) return [];
-  return tracked
-    .filter((file) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/.test(file))
-    .map(
-      (lockfile) =>
-        `old      ${lockfile}: with the \`node\` pack the package manager is pnpm alone. Move the project to it in a work of its own, which the quick lane cannot close since it changes the lockfile (\`pnpm import\` makes the lockfile from npm's or yarn's)`,
-    );
-}
-
 export function doctor(folder: string, log: Log): void {
   log("On this machine:");
   log(`ok       Node.js ${process.versions.node}`);
@@ -123,7 +110,8 @@ export function doctor(folder: string, log: Log): void {
     log(modelsLine(machine));
   }
   log(coverageLine(profile));
-  for (const line of nodeLines(profile, tracked)) log(line);
+  // What a pack of the project asks of the repository as it is: the pack says it, and a project without it hears nothing.
+  for (const line of oldFiles(profile.packs, tracked)) log(`old      ${line}`);
   if (profile.provider === "none") return;
   // The host is the one place that a session cannot get around, and the one that watches while no session runs: say
   // whether it holds where the plugin can ask it, and what the person sees to where it cannot.
