@@ -35,6 +35,34 @@ test("a path shows a sensitive change by a whole word of it", () => {
   for (const path of sensitive) assert.equal(sensitiveReasons([path], []).length, 1, path);
 });
 
+test("a word is found however a language names its files, and the pipelines of any host are sensitive", () => {
+  const sensitive = [
+    "src/main/java/com/acme/AuthService.java",
+    "src/main/java/com/acme/LoginController.java",
+    "Api/TokenValidator.cs",
+    "web/LoginForm.tsx",
+    "app/userSession.ts",
+    "core/JWTValidator.kt",
+    "core/OAuth2Client.go",
+    "Jenkinsfile",
+    "ci/Jenkinsfile.release",
+    "azure-pipelines.yml",
+    "bitbucket-pipelines.yml",
+    ".circleci/config.yml",
+    ".gitlab/ci/build.yml",
+    "buildspec.yml",
+    "Api/Api.csproj",
+    "Directory.Packages.props",
+    "NuGet.Config",
+    "gradle/libs.versions.toml",
+    "mix.exs",
+  ];
+  for (const path of sensitive) assert.equal(sensitiveReasons([path], []).length, 1, path);
+  for (const path of ["src/Author.java", "src/AuthorService.java", "src/Tokenizer.cs", "src/RoleplayGame.kt"]) {
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
+  }
+});
+
 test("a path that only resembles a sensitive word is not sensitive", () => {
   for (const path of [
     "src/author.ts",

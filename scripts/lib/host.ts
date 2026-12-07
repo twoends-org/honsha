@@ -1,5 +1,6 @@
-// What `honsha doctor` says of a repository's host: whether GitHub protects the default branch, whether a workflow
-// there runs the project's checks, and whether the host warns of vulnerable dependencies. The guards of the plugin
+// What `honsha doctor` says of a repository's host: whether it protects the default branch, whether a pipeline there
+// runs the project's checks, and whether the host warns of vulnerable dependencies. GitHub is the one host that the
+// plugin can ask; of another it says what it cannot know, and reads the pipelines that the repository holds. The guards of the plugin
 // stop a mistake on this machine; the host is the one place that a session cannot get around, and the one that
 // watches while no session runs, so the person should know whether it holds. Everything here works on what was read:
 // the command does the reading.
@@ -45,8 +46,32 @@ export function alertsOf(result: { status: number | null; stdout: string; stderr
 const BETWEEN =
   "between two assessments nothing else tells of a vulnerability that is found in a dependency the project holds already";
 
-/** Of a host that is not GitHub the plugin can ask nothing: the line says what the person sees to by hand. */
-export const ALERTS_ELSEWHERE = `unknown  whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone, and ${BETWEEN}. The person sees that the host, or a job that it runs by the clock, does`;
+/** Of a host that is not GitHub the plugin can ask nothing: the lines say what the person sees to by hand. */
+export function elsewhereLines(branch: string): string[] {
+  return [
+    `unknown  whether the repository's host protects \`${branch}\`: the plugin can ask GitHub alone, and nothing but the host stops a push or a merge that the guards here miss. The person sees that the host has a rule for the branch`,
+    `unknown  whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone, and ${BETWEEN}. The person sees that the host, or a job that it runs by the clock, does`,
+  ];
+}
+
+/** The folders where the hosts, and the services that run pipelines for them, look for their own files. */
+export const HOST_FOLDER =
+  /^\.(github|gitlab|gitea|forgejo|circleci|buildkite|teamcity|woodpecker|azure-pipelines|azuredevops)\//;
+
+/** The pipelines that are one file, by name and in any folder. */
+export const PIPELINE_FILE =
+  /(^|\/)(\.gitlab-ci\.yml|Jenkinsfile(?!\.md$)[^/]*|azure-pipelines[^/]*\.ya?ml|bitbucket-pipelines\.yml|\.travis\.yml|\.drone\.yml|\.woodpecker\.ya?ml|appveyor\.yml|cloudbuild\.ya?ml|buildspec\.ya?ml)$/;
+
+/** Whether a file is a pipeline of some host: the one list for the review, which reads a change to one for security. */
+export function isPipeline(path: string): boolean {
+  return PIPELINE_FILE.test(path) || (HOST_FOLDER.test(path) && /\.ya?ml$/.test(path));
+}
+
+/** Whether a remote's address is of GitHub: github.com, a GitHub Enterprise server whose name says so, or `ghe.com`. */
+export function isGitHub(address: string): boolean {
+  const host = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^:/]+)/i.exec(address.trim())?.[1]?.toLowerCase() ?? "";
+  return /(^|\.)github\./.test(host) || /(^|\.)ghe\.com$/.test(host);
+}
 
 /** Whether GitHub warns of a vulnerability that is found in a dependency after the project took it. */
 export function alertsLine(alerts: Alerts): string {
@@ -58,17 +83,19 @@ export function alertsLine(alerts: Alerts): string {
 }
 
 /**
- * Whether a workflow of the repository names one of the project's checks. It reads the workflows as text, so a
- * workflow that runs a check under another name is not seen: the line says what was looked for.
+ * Whether a pipeline of the repository, on whatever host, names one of the project's checks. It reads the pipelines
+ * as text, so one that runs a check under another name is not seen: the line says what was looked for.
  */
-export function workflowLine(verify: string[], workflows: string[]): string[] {
+export function pipelineLine(verify: string[], pipelines: string[]): string[] {
   if (verify.length === 0) return [];
-  const run = verify.filter((command) => workflows.some((text) => text.includes(command)));
+  const run = verify.filter((command) => pipelines.some((text) => text.includes(command)));
   if (run.length > 0)
-    return [`ok       a workflow on GitHub runs ${run.map((command) => `\`${command}\``).join(", ")}`];
+    return [`ok       a pipeline of the repository runs ${run.map((command) => `\`${command}\``).join(", ")}`];
+  const found =
+    pipelines.length === 0
+      ? "the repository holds none that the plugin knows"
+      : `none of the repository's names ${verify.map((command) => `\`${command}\``).join(" or ")}`;
   return [
-    `missing  a workflow on GitHub that runs the project's checks: none under \`.github/workflows/\` names ${verify
-      .map((command) => `\`${command}\``)
-      .join(" or ")}, so they run on this machine alone`,
+    `missing  a pipeline on the host that runs the project's checks: ${found}, so they run on this machine alone`,
   ];
 }

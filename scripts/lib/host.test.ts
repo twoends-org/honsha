@@ -1,6 +1,15 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { ALERTS_ELSEWHERE, alertsLine, alertsOf, protectionLine, protectionOf, workflowLine } from "./host.ts";
+import {
+  alertsLine,
+  alertsOf,
+  elsewhereLines,
+  isGitHub,
+  isPipeline,
+  pipelineLine,
+  protectionLine,
+  protectionOf,
+} from "./host.ts";
 
 test("what gh says of the default branch is a protection, and anything else is said not to be known", () => {
   assert.equal(protectionOf({ status: 0, stdout: "true\n", stderr: "" }), "protected");
@@ -39,23 +48,71 @@ test("the line says whether the host warns of vulnerable dependencies, and of an
     alertsLine({ unknown: "gh: Forbidden (HTTP 403)" }),
     "unknown  whether GitHub warns of vulnerable dependencies: gh could not read it (gh: Forbidden (HTTP 403))",
   );
+  const [protection = "", alerts = ""] = elsewhereLines("trunk");
   assert.match(
-    ALERTS_ELSEWHERE,
+    protection,
+    /^unknown {2}whether the repository's host protects `trunk`: the plugin can ask GitHub alone, .+ The person sees that the host has a rule for the branch$/,
+  );
+  assert.match(
+    alerts,
     /^unknown {2}whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone, .+ The person sees that the host, or a job that it runs by the clock, does$/,
   );
 });
 
-test("a workflow that names one of the project's checks is said to run it, and none is said to be missing", () => {
-  const workflow =
+test("a pipeline that names one of the project's checks is said to run it, and none is said to be missing", () => {
+  const pipeline =
     "jobs:\n  check:\n    steps:\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm check\n";
-  assert.deepEqual(workflowLine(["pnpm check", "node --test"], [workflow]), [
-    "ok       a workflow on GitHub runs `pnpm check`",
+  assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [pipeline]), [
+    "ok       a pipeline of the repository runs `pnpm check`",
   ]);
-  assert.match(
-    workflowLine(["pnpm test"], [workflow])[0] ?? "",
-    /^missing {2}a workflow on GitHub that runs the project's checks: none under `\.github\/workflows\/` names `pnpm test`, so they run on this machine alone$/,
+  assert.equal(
+    pipelineLine(["pnpm test", "pnpm run lint"], [pipeline])[0],
+    "missing  a pipeline on the host that runs the project's checks: none of the repository's names `pnpm test` or `pnpm run lint`, so they run on this machine alone",
   );
-  assert.match(workflowLine(["pnpm test", "pnpm run lint"], [])[0] ?? "", /names `pnpm test` or `pnpm run lint`,/);
+  assert.equal(
+    pipelineLine(["mvn verify"], [])[0],
+    "missing  a pipeline on the host that runs the project's checks: the repository holds none that the plugin knows, so they run on this machine alone",
+  );
   // Where the profile names no check, the line about `verify` says so already.
-  assert.deepEqual(workflowLine([], [workflow]), []);
+  assert.deepEqual(pipelineLine([], [pipeline]), []);
+});
+
+test("a pipeline is known on whatever host runs it, and what is not one is not read as one", () => {
+  for (const path of [
+    ".github/workflows/check.yml",
+    ".gitlab-ci.yml",
+    ".gitlab/ci/build.yaml",
+    "azure-pipelines.yml",
+    "build/azure-pipelines.release.yml",
+    "bitbucket-pipelines.yml",
+    ".circleci/config.yml",
+    "Jenkinsfile",
+    ".gitea/workflows/check.yaml",
+  ]) {
+    assert.equal(isPipeline(path), true, path);
+  }
+  for (const path of [".github/CODEOWNERS", "docs/Jenkinsfile.md", "src/pipeline.yml", ".gitignore"]) {
+    assert.equal(isPipeline(path), false, path);
+  }
+});
+
+test("a remote of GitHub is known by its host, an Enterprise server's among them", () => {
+  for (const address of [
+    "git@github.com:example/example.git",
+    "https://github.com/example/example.git",
+    "https://someone@github.example.com/team/project.git",
+    "ssh://git@github.example.com:2222/team/project.git",
+    "git@example.ghe.com:team/project.git",
+  ]) {
+    assert.equal(isGitHub(address), true, address);
+  }
+  for (const address of [
+    "git@gitlab.com:example/github.com.git",
+    "https://dev.azure.com/example/github/_git/project",
+    "https://bitbucket.org/example/project.git",
+    "https://notgithub.example.com/team/project.git",
+    "../github.com/project",
+  ]) {
+    assert.equal(isGitHub(address), false, address);
+  }
 });

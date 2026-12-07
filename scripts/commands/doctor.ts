@@ -5,7 +5,15 @@ import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { git } from "../lib/git.ts";
-import { ALERTS_ELSEWHERE, alertsLine, alertsOf, protectionLine, protectionOf, workflowLine } from "../lib/host.ts";
+import {
+  alertsLine,
+  alertsOf,
+  elsewhereLines,
+  isPipeline,
+  pipelineLine,
+  protectionLine,
+  protectionOf,
+} from "../lib/host.ts";
 import { JUDGING, MODELS_FILE, parseModels } from "../lib/models.ts";
 import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
@@ -116,18 +124,17 @@ export function doctor(folder: string, log: Log): void {
   }
   log(coverageLine(profile));
   for (const line of nodeLines(profile, tracked)) log(line);
-  // A host that the plugin cannot ask is still the one that would warn of a dependency while no session runs.
-  if (profile.provider === "other") log(ALERTS_ELSEWHERE);
-  if (!onGitHub) return;
-  // The host is the one place that a session cannot get around: say whether it holds.
-  if (hasGh) {
+  if (profile.provider === "none") return;
+  // The host is the one place that a session cannot get around, and the one that watches while no session runs: say
+  // whether it holds where the plugin can ask it, and what the person sees to where it cannot.
+  if (!onGitHub) {
+    for (const line of elsewhereLines(profile.defaultBranch)) log(line);
+  } else if (hasGh) {
     const ask = (...args: string[]) => spawnSync("gh", ["api", ...args], { cwd: root, encoding: "utf8" });
     const branch = ask(`repos/{owner}/{repo}/branches/${profile.defaultBranch}`, "--jq", ".protected");
     log(protectionLine(profile.defaultBranch, protectionOf(branch)));
     log(alertsLine(alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"))));
   }
-  const workflows = tracked
-    .filter((file) => /^\.github\/workflows\/[^/]+\.ya?ml$/.test(file))
-    .map((file) => readFileSync(join(root, file), "utf8"));
-  for (const line of workflowLine(profile.verify, workflows)) log(line);
+  const pipelines = tracked.filter(isPipeline).map((file) => readFileSync(join(root, file), "utf8"));
+  for (const line of pipelineLine(profile.verify, pipelines)) log(line);
 }

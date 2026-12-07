@@ -67,16 +67,32 @@ export const OSV: Tool = {
   oldest: [2, 0],
 };
 
-/** The files that OSV-Scanner reads for dependencies, by name: a work that changes one has its dependencies scanned. */
-const DEPENDENCY_FILE = new RegExp(
+/**
+ * The files that name a project's dependencies or set its package manager, by name and in any ecosystem: manifests,
+ * lockfiles and the package manager's own settings. A work that changes one has the project's dependencies scanned,
+ * and is read for security: this is the one list for both.
+ */
+export const DEPENDENCY_FILE = new RegExp(
   "(^|/)(" +
     [
-      "package-lock\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lock",
-      "pom\\.xml|gradle\\.lockfile|buildscript-gradle\\.lockfile|verification-metadata\\.xml",
-      "requirements[^/]*\\.txt|Pipfile\\.lock|poetry\\.lock|pdm\\.lock|pylock\\.toml|uv\\.lock",
-      "go\\.mod|Cargo\\.lock|composer\\.lock|Gemfile\\.lock|gems\\.locked",
-      "packages\\.lock\\.json|packages\\.config|[^/]*deps\\.json",
-      "mix\\.lock|pubspec\\.lock|conan\\.lock|renv\\.lock|cabal\\.project\\.freeze|stack\\.yaml\\.lock",
+      // JavaScript
+      "package\\.json|package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|pnpm-workspace\\.yaml|yarn\\.lock",
+      "bun\\.lockb?|\\.npmrc|\\.yarnrc[^/]*",
+      // Python
+      "requirements[^/]*\\.txt|pyproject\\.toml|setup\\.(py|cfg)|Pipfile(\\.lock)?|poetry\\.lock|pdm\\.lock|uv\\.lock",
+      "pylock\\.toml",
+      // Java and Kotlin
+      "pom\\.xml|(build|settings)\\.gradle(\\.kts)?|(buildscript-)?gradle\\.lockfile|libs\\.versions\\.toml",
+      "verification-metadata\\.xml|gradle-wrapper\\.properties",
+      // .NET
+      "[^/]*\\.(cs|fs|vb)proj|Directory\\.(Packages|Build)\\.props|packages\\.lock\\.json|packages\\.config",
+      "[^/]*deps\\.json|[Nn]u[Gg]et\\.[Cc]onfig",
+      // Go, Rust, Ruby, PHP, Swift
+      "go\\.(mod|sum)|Cargo\\.(toml|lock)|Gemfile(\\.lock)?|gems\\.(rb|locked)|composer\\.(json|lock)",
+      "Package\\.(swift|resolved)",
+      // Elixir, Dart, C and C++, R, Haskell
+      "mix\\.(exs|lock)|pubspec\\.(yaml|lock)|conanfile\\.(txt|py)|conan\\.lock|renv\\.lock",
+      "cabal\\.project(\\.freeze)?|stack\\.yaml(\\.lock)?",
     ].join("|") +
     ")$",
 );
@@ -261,7 +277,7 @@ export function scanSecrets(
   return { what: "secrets", scanner: GITLEAKS.name, ...readGitleaks(result.status, written, read), log };
 }
 
-/** Whether a path is a file of dependencies that the scanner reads. */
+/** Whether a path is a file that names the project's dependencies. */
 export function isDependencyFile(path: string): boolean {
   return DEPENDENCY_FILE.test(path);
 }

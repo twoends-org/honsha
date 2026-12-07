@@ -237,23 +237,23 @@ export interface Assessment {
   body: string;
 }
 
-const AGAIN =
-  "record the assessor's answer whole and unchanged, or start the assessor again with the pack's path alone";
-
-/** Reads an assessor's answer. Its first line names the commit; its sections are the form's. */
+/**
+ * Reads an assessor's answer. Its first line names the commit; its sections are the form's. What it throws says what
+ * is wrong with the answer and nothing of what to do: the one who reads it is the assessor, as its agent ends.
+ */
 export function parseAssessment(answer: string, kind: Kind): Assessment {
   const text = reportText(answer);
   const [first = "", ...rest] = text.split("\n");
   const commit = /^`?assessment ([0-9a-f]{7,40})`?$/.exec(first.trim())?.[1];
   if (commit === undefined) {
     throw new Error(
-      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}": ${AGAIN}`,
+      `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}"`,
     );
   }
   const body = rest.join("\n").trim();
   const missing = KIND[kind].needed.filter((heading) => !new RegExp(`^## ${heading}\\s*$`, "im").test(body));
   if (missing.length > 0) {
-    throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}: ${AGAIN}`);
+    throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}`);
   }
   return { commit, findings: countFindings(body).findings, body };
 }

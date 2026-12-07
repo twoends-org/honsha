@@ -106,17 +106,25 @@ test("of a project on GitHub it says whether the host protects the default branc
     text,
     /^(unknown {2}whether GitHub warns of vulnerable dependencies: gh could not read it \(.+\)|missing {2}gh: )/m,
   );
-  assert.match(text, /^missing {2}a workflow on GitHub that runs the project's checks: none under/m);
+  assert.match(text, /^missing {2}a pipeline on the host that runs the project's checks: the repository holds none/m);
 
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
-  assert.match(shown(project), /^ok {7}a workflow on GitHub runs `pnpm test`$/m);
+  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `pnpm test`$/m);
   // A project that is on no host is told nothing of one.
-  assert.doesNotMatch(shown(joinedProject({ verify: ["pnpm test"] })), /GitHub|gh/);
-  // Of a host that is not GitHub the plugin can ask nothing, and says what is the person's to see to.
-  const elsewhere = shown(joinedProject({ provider: "other", verify: ["pnpm test"] }));
+  assert.doesNotMatch(shown(joinedProject({ verify: ["pnpm test"] })), /GitHub|gh|pipeline|host/);
+});
+
+test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {
+  const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
+  const text = shown(project);
+  assert.match(text, /^unknown {2}whether the repository's host protects `main`: the plugin can ask GitHub alone/m);
   assert.match(
-    elsewhere,
+    text,
     /^unknown {2}whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone/m,
   );
-  assert.doesNotMatch(elsewhere, /protects|workflow/);
+  assert.match(text, /^missing {2}a pipeline on the host that runs the project's checks: the repository holds none/m);
+  assert.doesNotMatch(text, /gh: |GitHub protects/);
+
+  commitFile(project, ".gitlab-ci.yml", "check:\n  script:\n    - mvn verify\n");
+  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
 });

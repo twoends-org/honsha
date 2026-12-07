@@ -121,10 +121,18 @@ test("a file of dependencies is known by its name, in any folder and of any lang
     "poetry.lock",
     "go.mod",
     "Cargo.lock",
+    "package.json",
+    "build.gradle",
+    "app/build.gradle.kts",
+    "pyproject.toml",
+    "Api/Api.csproj",
+    "Directory.Packages.props",
+    "composer.json",
+    "Gemfile",
   ]) {
     assert.equal(isDependencyFile(path), true, path);
   }
-  for (const path of ["package.json", "src/pom.xml.md", "docs/requirements.md", "build.gradle", "lock.js"]) {
+  for (const path of ["src/pom.xml.md", "docs/requirements.md", "lock.js", "src/package.json.ts", "gradle.md"]) {
     assert.equal(isDependencyFile(path), false, path);
   }
 });

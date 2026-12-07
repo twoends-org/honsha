@@ -2,6 +2,8 @@
 // report says, the pack that the reviewers read, and how the rounds are written in the work's file.
 
 import { asSection } from "./cards.ts";
+import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
+import { DEPENDENCY_FILE } from "./scan.ts";
 
 export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
 export type Reviewer = (typeof REVIEWERS)[number];
@@ -15,6 +17,19 @@ export function isReviewer(value: string): value is Reviewer {
 
 /** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
 const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|$)`, "i");
+
+/**
+ * A path with its words apart, whatever the language's way of naming a file: `AuthService.java` and `loginForm.tsx`
+ * hold the words that `auth_service.py` and `login-form.tsx` hold. A capital after a small letter or a digit opens a
+ * word, and so does the last capital of a run of them, as in `JWTValidator`; a digit after a letter closes one, as in
+ * `oauth2`.
+ */
+function worded(path: string): string {
+  return path
+    .replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2")
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1-$2")
+    .replaceAll(/([A-Za-z])(\d)/g, "$1-$2");
+}
 
 /** Prose and style: a word of such a file's name says what it is about, not what it does, as `docs/lessons/auth.md` and `tokens.css`. */
 const NAMED_ONLY = /^docs\/|\.(md|mdx|txt|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico)$/i;
@@ -38,15 +53,12 @@ const SENSITIVE_WORDS: [RegExp, string][] = [
 /** What a path can show of a sensitive change. What it cannot show belongs to the planned lane, which is always read for security. */
 const SENSITIVE: [RegExp, string][] = [
   [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
-  [
-    /^\.github\/|(^|\/)\.gitlab-ci\.yml$|(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/,
-    "CI or deployment",
-  ],
+  // What a host reads of the repository, and the pipelines, wherever the repository is kept.
+  [HOST_FOLDER, "CI or deployment"],
+  [PIPELINE_FILE, "CI or deployment"],
+  [/(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/, "CI or deployment"],
   [/(^|\/)(deploy|deployment|infra|infrastructure|terraform|k8s|kubernetes|helm)\//, "CI or deployment"],
-  [
-    /(^|\/)(package\.json|package-lock\.json|pnpm-lock\.yaml|pnpm-workspace\.yaml|yarn\.lock|\.npmrc|\.yarnrc[^/]*|bun\.lockb?|requirements[^/]*\.txt|pyproject\.toml|setup\.(py|cfg)|poetry\.lock|pdm\.lock|uv\.lock|pylock\.toml|Pipfile(\.lock)?|pom\.xml|(build|settings)\.gradle(\.kts)?|(buildscript-)?gradle\.lockfile|verification-metadata\.xml|gradle-wrapper\.properties|Cargo\.(toml|lock)|go\.(mod|sum)|Gemfile(\.lock)?|composer\.(json|lock)|Package\.(swift|resolved))$/,
-    "dependencies or the package manager",
-  ],
+  [DEPENDENCY_FILE, "dependencies or the package manager"],
   [/(^|\/)migrations?\/|\.sql$/, "a data schema"],
   [
     /(^|\/)(\.gitleaks[^/]*|\.betterleaks[^/]*|\.trivyignore|\.snyk|osv-scanner\.toml|CODEOWNERS)$/,
@@ -70,8 +82,10 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
   for (const path of paths) {
     const inProfile = listed.find((entry) => path === entry || path.startsWith(entry.replace(/\/*$/, "/")));
     if (inProfile !== undefined) add("listed in the profile's `sensitivePaths`", path);
-    const patterns = NAMED_ONLY.test(path) ? SENSITIVE : [...SENSITIVE_WORDS, ...SENSITIVE];
-    const builtIn = patterns.find(([pattern]) => pattern.test(path));
+    const words = worded(path);
+    const builtIn =
+      (NAMED_ONLY.test(path) ? undefined : SENSITIVE_WORDS.find(([pattern]) => pattern.test(words))) ??
+      SENSITIVE.find(([pattern]) => pattern.test(path));
     if (builtIn !== undefined) add(builtIn[1], path);
   }
   return [...byReason].map(
@@ -104,15 +118,18 @@ export function reportText(answer: string): string {
   return `${(fenced ? lines.slice(1, -1) : lines).join("\n").trim()}\n`;
 }
 
-/** Reads a reviewer's answer. Its first line is the verdict; a finding is a numbered line that opens with its severity. */
+/**
+ * Reads a reviewer's answer. Its first line is the verdict; a finding is a numbered line that opens with its severity.
+ * What it throws says what is wrong with the answer and nothing of what to do: the one who reads it is the reviewer,
+ * as its agent ends.
+ */
 export function parseReport(answer: string): Report {
   const text = reportText(answer);
   const first = text.split("\n")[0] ?? "";
   const [, verdict, commit] = /^`?(pass|fail) ([0-9a-f]{7,40})`?$/.exec(first.trim()) ?? [];
   if ((verdict !== "pass" && verdict !== "fail") || commit === undefined) {
     throw new Error(
-      `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}": record the ` +
-        "reviewer's answer whole and unchanged, or start the reviewer again with the pack's path alone",
+      `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}"`,
     );
   }
   const { findings, graveBefore, failing } = countFindings(text);

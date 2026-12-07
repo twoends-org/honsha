@@ -49,6 +49,19 @@ test("it reads the provider and the default branch from the repository", () => {
   assert.equal(profile.defaultBranch, "trunk");
 });
 
+/** The provider that a new profile takes from the address of `origin`. */
+function providerOf(address: string): string {
+  const repository = temporaryRepository();
+  mustGit(repository, "remote", "add", "origin", address);
+  runInit(repository);
+  return parseProfile(readFileSync(join(repository, "honsha.json"), "utf8")).provider;
+}
+
+test("a GitHub Enterprise server is GitHub, and a host that is not GitHub is another", () => {
+  assert.equal(providerOf("https://github.example.com/team/project.git"), "github");
+  assert.equal(providerOf("git@gitlab.com:example/project.git"), "other");
+});
+
 test("from a folder inside the repository it joins the whole repository", () => {
   const repository = temporaryRepository();
   const inside = join(repository, "src");

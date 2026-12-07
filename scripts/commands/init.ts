@@ -4,6 +4,7 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
 import { git } from "../lib/git.ts";
+import { isGitHub } from "../lib/host.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, hookTemplate, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { defaultProfile, parseProfile, type Profile, type Provider } from "../lib/profile.ts";
@@ -25,7 +26,8 @@ function detectDefaultBranch(root: string): string {
 function detectProvider(root: string): Provider {
   const address = git(root, "remote", "get-url", "origin");
   if (!address) return "none";
-  return /github\.com[:/]/.test(address) ? "github" : "other";
+  // A GitHub Enterprise server whose name does not say what it is reads as another host: the person corrects it.
+  return isGitHub(address) ? "github" : "other";
 }
 
 /** The packs that the files at the project's root show. The person corrects the list in the profile where it is wrong. */

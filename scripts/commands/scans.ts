@@ -119,6 +119,10 @@ export function workDependencies(
     const line = `skipped  osv-scanner is ${said} (\`honsha doctor\` says how to install it)`;
     return { result, line, problem: null, said, taken: [] };
   }
+  if (result.state === "nothing") {
+    const said = `${result.detail}, so nothing read the dependencies that the work changes`;
+    return { result, line: `skipped  osv-scanner: ${said}`, problem: null, said, taken: [] };
+  }
   if (result.state === "failed") return blocked(unknown("as the work leaves them", result));
   if (result.state !== "findings" || result.log === null) return passed(result.detail);
 
