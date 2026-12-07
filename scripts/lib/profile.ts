@@ -34,8 +34,6 @@ export interface Profile {
   coverageReport: string;
   /** How many in a hundred of the lines that a work adds, among those that the report counts, the tests must run. */
   coverageMinimum: number;
-  /** The folders and files that are read for duplicated code among the lines that a work adds; none, and none is. */
-  duplicates: string[];
 }
 
 export function defaultProfile(): Profile {
@@ -51,14 +49,13 @@ export function defaultProfile(): Profile {
     public: false,
     coverageReport: "",
     coverageMinimum: 90,
-    duplicates: [],
   };
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
-/** A path that stays in the repository: the plugin removes the report of an earlier run, and reads the files named. */
+/** A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. */
 const isInside = (value: unknown): boolean =>
   isText(value) && !isAbsolute(value as string) && !(value as string).split(/[\\/]/).includes("..");
 
@@ -86,10 +83,6 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   coverageMinimum: [
     (value) => typeof value === "number" && value > 0 && value <= 100,
     "a number of lines in a hundred, over 0 and 100 at most",
-  ],
-  duplicates: [
-    (value) => Array.isArray(value) && value.every(isInside),
-    "a list of paths, from the repository's root and inside it",
   ],
 };
 

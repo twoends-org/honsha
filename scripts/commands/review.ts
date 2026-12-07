@@ -45,7 +45,7 @@ import {
   REVIEWED,
   WORK_FOLDER,
 } from "../lib/work.ts";
-import { verifyAfresh, workCoverage, workDuplicates } from "./measures.ts";
+import { verifyAfresh, workCoverage } from "./measures.ts";
 import { packedScans, workAudits, workSecrets } from "./scans.ts";
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
@@ -255,9 +255,6 @@ export function review(folder: string, log: Log): void {
   const coverage = workCoverage({ root, profile }, base);
   if (coverage !== null && coverage.problem !== null) throw new Error(`${coverage.problem}. Add the tests first`);
   if (coverage !== null) log(coverage.line);
-  // A duplicate does not stop the review: the author sees it here, and the reviewer judges what is left of it.
-  const duplicates = workDuplicates({ root, profile }, base);
-  for (const line of duplicates) log(line);
 
   const round: Round = {
     round: number,
@@ -297,7 +294,7 @@ export function review(folder: string, log: Log): void {
       securityReasons: reasons,
       checks: profile.verify,
       scans: packedScans(secrets, audits),
-      measures: [...(coverage?.packed ?? []), ...duplicates],
+      measures: coverage?.packed ?? [],
       files,
       sections,
       changed: sinceApproval(root, profile.defaultBranch, work),

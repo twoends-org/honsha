@@ -62,20 +62,13 @@ test("it says which model the reviewers and assessors run on, from the file of t
   assert.match(shown(project), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
 });
 
-test("it says whether the lines that a work adds are measured, and by which keys of the profile where they are not", () => {
-  const off = shown(joinedProject());
+test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {
   assert.match(
-    off,
+    shown(joinedProject()),
     /^off {6}the coverage of the lines that a work adds: `coverageReport` in the profile names no report\. /m,
   );
-  assert.match(
-    off,
-    /^off {6}the duplicates among the lines that a work adds: `duplicates` in the profile names no folder/m,
-  );
-
-  const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85, duplicates: ["src", "lib"] }));
+  const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85 }));
   assert.match(on, /^ok {7}the tests must run 85% of the lines that a work adds, by lcov\.info$/m);
-  assert.match(on, /^ok {7}the lines that a work adds are read for duplicates under src, lib$/m);
   assert.doesNotMatch(on, /^off /m);
 });
 
@@ -83,16 +76,25 @@ test("it says so where the profile names no command that checks the project", ()
   assert.match(shown(joinedProject({})), /^missing {2}the commands that check the project/m);
 });
 
-test("it names the lockfile of a package manager that is not pnpm, in any folder, and says nothing of pnpm's", () => {
-  const project = joinedProject({ verify: ["pnpm test"] });
+test("with the node pack it names the lockfile of a package manager that is not pnpm, in any folder, and says nothing of pnpm's", () => {
+  const project = joinedProject({ verify: ["pnpm test"], packs: ["node"] });
   commitFile(project, "pnpm-lock.yaml", "lockfileVersion: '9.0'\n");
-  assert.doesNotMatch(shown(project), /the practice here is pnpm alone/);
+  assert.doesNotMatch(shown(project), /pnpm alone/);
   commitFile(project, "package-lock.json", "{}\n");
   commitFile(project, "web/yarn.lock", "\n");
   const text = shown(project);
-  assert.match(text, /^old {6}package-lock\.json: the practice here is pnpm alone\. Move the project to it/m);
-  assert.match(text, /^old {6}web\/yarn\.lock: the practice here is pnpm alone/m);
-  assert.doesNotMatch(text, /pnpm-lock\.yaml: the practice/);
+  assert.match(
+    text,
+    /^old {6}package-lock\.json: with the `node` pack the package manager is pnpm alone\. Move the project to it in a work of its own, which the quick lane cannot close/m,
+  );
+  assert.match(text, /^old {6}web\/yarn\.lock: with the `node` pack the package manager is pnpm alone/m);
+  assert.doesNotMatch(text, /pnpm-lock\.yaml: with/);
+});
+
+test("a project without the node pack is told nothing of pnpm, whatever lockfile it holds", () => {
+  const project = joinedProject({ verify: ["mvn verify"] });
+  commitFile(project, "tools/package-lock.json", "{}\n");
+  assert.doesNotMatch(shown(project), /pnpm/);
 });
 
 test("of a project on GitHub it says whether the host protects the default branch and runs the checks", () => {

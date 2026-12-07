@@ -1,6 +1,5 @@
 // What one work is measured by on the lines that its change adds, where the project's profile asks for it: how many
-// of them the tests run, which the work must reach before it is reviewed and before it closes, and which of them are
-// written elsewhere too, which the reviewer judges, since two places can be alike for a reason.
+// of them the tests run, which the work must reach before it is reviewed and before it closes.
 
 import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -9,9 +8,6 @@ import {
   asRanges,
   coverageOfChange,
   coverageReaches,
-  DUPLICATE_LINES,
-  duplicateLine,
-  findDuplicates,
   parseLcov,
   percentRun,
   type ChangeCoverage,
@@ -21,9 +17,9 @@ import {
 import { mustGit, tryGit } from "../lib/git.ts";
 import type { Log, Project } from "../lib/project.ts";
 import { runVerify, type VerifyRun } from "../lib/verify.ts";
-import { REVIEWED, WORK_FOLDER } from "../lib/work.ts";
+import { REVIEWED } from "../lib/work.ts";
 
-/** How many files, or duplicates, a list names before it says how many more there are. */
+/** How many files a list names before it says how many more there are. */
 const SHOWN = 20;
 
 /** The lines that the commits after `base` add, the work's files apart. */
@@ -119,38 +115,4 @@ export function workCoverage({ root, profile }: Project, base: string): WorkCove
     ? null
     : `${said} (\`coverageMinimum\`). Run by no test: ${missed.join("; ")}`;
   return { line: `passed   coverage: ${said}`, problem, packed, verified: `- coverage: ${said}` };
-}
-
-/** The files that git tracks under `paths`, by path and text. A file that is not text is left out. */
-function trackedTexts(root: string, paths: string[]): Map<string, string> {
-  const listed = mustGit(
-    root,
-    "-c",
-    "core.quotepath=false",
-    "ls-files",
-    "-z",
-    "--",
-    ...paths,
-    `:(exclude)${WORK_FOLDER}`,
-  );
-  const texts = new Map<string, string>();
-  for (const file of listed.split("\0").filter((each) => each !== "")) {
-    if (!existsSync(join(root, file))) continue;
-    const text = readFileSync(join(root, file), "utf8");
-    if (!text.includes("\0")) texts.set(file, text);
-  }
-  return texts;
-}
-
-/**
- * The duplicates among the lines that a work adds to `base`, as lines for the reviewers, or none where the profile
- * names no place to read for them.
- */
-export function workDuplicates({ root, profile }: Project, base: string): string[] {
-  if (profile.duplicates.length === 0) return [];
-  const found = findDuplicates(trackedTexts(root, profile.duplicates), linesAdded(root, base)).map(duplicateLine);
-  const where = `under ${profile.duplicates.join(", ")}, rows of ${DUPLICATE_LINES} lines or more that the change adds and that are written elsewhere too`;
-  return found.length === 0
-    ? [`duplicates: none ${where}`]
-    : [`duplicates ${where}:`, ...shown(found).map((each) => `duplicate: ${each}`)];
 }

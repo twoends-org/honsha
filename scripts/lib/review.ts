@@ -182,7 +182,7 @@ export interface PackInput {
   checks: string[];
   /** What each scan of the work said, one line each: its commits for secrets, the lockfiles that it changes. */
   scans: string[];
-  /** What the lines that the change adds were measured by, one line each: their coverage, their duplicates. */
+  /** What the lines that the change adds were measured by, one line each: how many of them the tests run. */
   measures: string[];
   files: string;
   /** The sections of the work's file that the person wrote or approved, by heading. */

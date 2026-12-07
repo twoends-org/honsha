@@ -6,8 +6,6 @@ import {
   asRanges,
   coverageOfChange,
   coverageReaches,
-  duplicateLine,
-  findDuplicates,
   parseLcov,
   percentRun,
   type Lines,
@@ -152,55 +150,4 @@ test("the minimum is reached by the lines themselves, and the share that is show
 test("line numbers are shown as ranges", () => {
   assert.equal(asRanges([3, 4, 5, 9, 11, 12]), "3-5, 9, 11-12");
   assert.equal(asRanges([]), "");
-});
-
-const row = (count: number, name = "step"): string[] =>
-  Array.from({ length: count }, (_, index) => `${name}${index + 1}();`);
-
-const said = (files: Record<string, string[]>, touched: Lines | null = null): string[] =>
-  findDuplicates(new Map(Object.entries(files).map(([file, text]) => [file, text.join("\n")])), touched).map(
-    duplicateLine,
-  );
-
-test("six lines in a row that are written in two places are one duplicate, and five are none", () => {
-  assert.deepEqual(said({ "a.ts": ["first();", ...row(6)], "b.ts": row(6) }), ["a.ts 2-7 is also b.ts 1-6"]);
-  assert.deepEqual(said({ "a.ts": row(5), "b.ts": row(5) }), []);
-});
-
-test("a longer row is one duplicate, with the lines of both places", () => {
-  const found = said({ "a.ts": ["only();", "here();", ...row(9), "end();"], "b.ts": [...row(9), "other();"] });
-  assert.deepEqual(found, ["a.ts 3-11 is also b.ts 1-9"]);
-});
-
-test("white space, lines with no word in them and lines that bring in another file do not tell two places apart", () => {
-  const one = ['import { a } from "./a.ts";', "if (ready) {", ...row(4), "}", "done();"];
-  const other = [
-    'import { b } from "./b.ts";',
-    "",
-    "  if  (ready)   {",
-    ...row(4).map((line) => `\t${line}`),
-    "done();",
-  ];
-  assert.deepEqual(said({ "a.ts": one, "b.ts": other }), ["a.ts 2-8 is also b.ts 3-8"]);
-  // Rows of such lines alone are no duplicate.
-  const brought = Array.from({ length: 8 }, (_, index) => `import { x${index} } from "./x${index}.ts";`);
-  assert.deepEqual(said({ "a.ts": brought, "b.ts": brought }), []);
-});
-
-test("a duplicate inside one file is found, and one line said over and over is none", () => {
-  assert.deepEqual(said({ "a.ts": [...row(6), "between();", ...row(6)] }), ["a.ts 1-6 is also its own 8-13"]);
-  assert.deepEqual(said({ "a.ts": Array.from({ length: 12 }, () => "null,") }), []);
-});
-
-test("with the lines of a change, only the duplicates that hold one of them are given", () => {
-  const files = {
-    "old.ts": [...row(6), ...row(6, "other")],
-    "twin.ts": row(6),
-    "new.ts": ["fresh();", ...row(6, "other")],
-  };
-  // The first two were alike before the change, which answers for its own lines alone.
-  assert.deepEqual(said(files, lines({ "new.ts": [1, 2, 3, 4, 5, 6, 7] })), ["new.ts 2-7 is also old.ts 7-12"]);
-  assert.deepEqual(said(files, lines({ "new.ts": [1] })), []);
-  assert.deepEqual(said(files, lines({ "README.md": [1] })), []);
-  assert.equal(said(files).length, 2);
 });

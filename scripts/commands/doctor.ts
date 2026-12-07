@@ -53,23 +53,27 @@ function modelsLine(machine: string): string {
 }
 
 /**
- * Whether the lines that a work adds are measured in this project, and by which keys of the profile they are where
- * they are not: a project that joined before the measures were there has no other way to learn of them.
+ * Whether the lines that a work adds are held to a coverage in this project, and by which key of the profile they are
+ * where they are not: a project that joined before the measure was there has no other way to learn of it.
  */
-function measuresLines({ coverageReport, coverageMinimum, duplicates }: Profile): string[] {
-  return [
-    coverageReport === ""
-      ? "off      the coverage of the lines that a work adds: `coverageReport` in the profile names no report. Have a command of `verify` write one in LCOV, a file that git ignores, and name it there"
-      : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`,
-    duplicates.length === 0
-      ? "off      the duplicates among the lines that a work adds: `duplicates` in the profile names no folder of code to read"
-      : `ok       the lines that a work adds are read for duplicates under ${duplicates.join(", ")}`,
-  ];
+function coverageLine({ coverageReport, coverageMinimum }: Profile): string {
+  return coverageReport === ""
+    ? "off      the coverage of the lines that a work adds: `coverageReport` in the profile names no report. Have a command of `verify` write one in LCOV, a file that git ignores, and name it there"
+    : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`;
 }
 
-/** The lockfiles of the package managers that the practice does not use, among the tracked files. */
-function otherManagers(tracked: string[]): string[] {
-  return tracked.filter((file) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/.test(file));
+/**
+ * What the `node` pack asks of the repository as it is: pnpm alone, so the lockfile of another package manager, among
+ * the tracked files, is named until the project has moved. A project without the pack is told nothing of it.
+ */
+function nodeLines({ packs }: Profile, tracked: string[]): string[] {
+  if (!packs.includes("node")) return [];
+  return tracked
+    .filter((file) => /(^|\/)(package-lock\.json|npm-shrinkwrap\.json|yarn\.lock|bun\.lockb?)$/.test(file))
+    .map(
+      (lockfile) =>
+        `old      ${lockfile}: with the \`node\` pack the package manager is pnpm alone. Move the project to it in a work of its own, which the quick lane cannot close since it changes the lockfile (\`pnpm import\` makes the lockfile from npm's or yarn's)`,
+    );
 }
 
 export function doctor(folder: string, log: Log): void {
@@ -110,12 +114,8 @@ export function doctor(folder: string, log: Log): void {
     log("ok       the machine's folder, where the lessons of this machine are kept");
     log(modelsLine(machine));
   }
-  for (const line of measuresLines(profile)) log(line);
-  for (const lockfile of otherManagers(tracked)) {
-    log(
-      `old      ${lockfile}: the practice here is pnpm alone. Move the project to it in a work of its own (\`pnpm import\` makes the lockfile from npm's or yarn's)`,
-    );
-  }
+  log(coverageLine(profile));
+  for (const line of nodeLines(profile, tracked)) log(line);
   if (!onGitHub) return;
   // The host is the one place that a session cannot get around: say whether it holds.
   if (hasGh) {

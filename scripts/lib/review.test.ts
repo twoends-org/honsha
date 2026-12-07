@@ -161,7 +161,7 @@ const pack = renderPack({
     "secrets, gitleaks: no secret in the work's commits",
     "dependencies, osv-scanner: 1 finding (1 high): `C:/repo/.git/honsha/scans/w/osv-scanner.json`",
   ],
-  measures: ["coverage: the tests run 95% of the 20 lines", "duplicate: src/auth.ts 3-9 is also src/login.ts 1-7"],
+  measures: ["coverage: the tests run 95% of the 20 lines", "run by no test: src/auth.ts 9"],
   files: "A\tsrc/auth.ts",
   sections: [
     ["Intent", "> Let people log in."],
@@ -205,7 +205,7 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
 test("the pack says how the lines that the change adds were measured, and nothing where they were not", () => {
   assert.match(
     pack,
-    /^- The lines that the change adds, as they were measured when the pack was built:\n {2}- coverage: the tests run 95% of the 20 lines\n {2}- duplicate: src\/auth\.ts 3-9 is also src\/login\.ts 1-7$/m,
+    /^- The lines that the change adds, as they were measured when the pack was built:\n {2}- coverage: the tests run 95% of the 20 lines\n {2}- run by no test: src\/auth\.ts 9$/m,
   );
   assert.doesNotMatch(renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] }), /measured/);
 });

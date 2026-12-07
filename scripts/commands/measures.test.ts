@@ -102,42 +102,32 @@ test("a report that git does not ignore is refused before anything is removed", 
 });
 
 test("a review does not start under the minimum, and its pack says what was measured", () => {
-  const profile = { duplicates: ["src"] };
-  const short = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": code(10) }, profile, "standard");
+  const short = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": code(10) }, {}, "standard");
   assert.throws(
     () => review(short, () => {}),
     /the tests run 40% of the 10 lines .*Run by no test: src\/a\.js 5-10\. Add the tests first$/,
   );
 
-  const added = { "src/a.js": code(10), "src/b.js": `fresh();\n${code(6)}`, "docs/notes.js": code(6) };
-  const repository = measured(lcov(["src/a.js"], 10, 10), added, profile, "standard");
+  const added = { "src/a.js": code(10), "src/b.js": code(6), "README.md": "Read me.\n" };
+  const repository = measured(lcov(["src/a.js"], 10, 10), added, {}, "standard");
   const shown = capture((log) => review(repository, log));
   assert.match(shown, /^passed {3}coverage: the tests run 90% of the 10 lines/m);
-  assert.match(shown, /^duplicate: src\/a\.js 1-6 is also src\/b\.js 2-7$/m);
   const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
+  // A file of a kind that the report knows and does not name is said; one of another kind is no code to it.
   assert.match(
     pack,
-    /^- The lines that the change adds, as they were measured when the pack was built:\n {2}- coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%\n {2}- run by no test: src\/a\.js 10\n {2}- not in the coverage report, which names other files of their kind: docs\/notes\.js, src\/b\.js\. .*\n {2}- duplicates under src, rows of 6 lines or more that the change adds and that are written elsewhere too:\n {2}- duplicate: src\/a\.js 1-6 is also src\/b\.js 2-7$/m,
+    /^- The lines that the change adds, as they were measured when the pack was built:\n {2}- coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%\n {2}- run by no test: src\/a\.js 10\n {2}- not in the coverage report, which names other files of their kind: src\/b\.js\. .*\n- The project's own rules/m,
   );
-  // Only what is under the profile's paths is read for duplicates.
-  assert.doesNotMatch(pack, /duplicate: docs\/notes\.js/);
 });
 
-test("a change with no duplicate says so to the reviewers, and a profile that asks for no measure says nothing", () => {
-  const profile = { duplicates: ["src"] };
-  const repository = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10) }, profile, "standard");
-  assert.match(
-    capture((log) => review(repository, log)),
-    /^duplicates: none under src, rows of 6 lines or more that the change adds and that are written elsewhere too$/m,
-  );
-
+test("a profile that names no coverage report has nothing measured", () => {
   const plain = joinedProject();
   workNew(plain, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
   fillWork(plain, NAME);
   commitFile(plain, "src/a.js", code(10));
   assert.doesNotMatch(
     capture((log) => review(plain, log)),
-    /coverage|duplicate/,
+    /coverage/,
   );
   assert.doesNotMatch(
     readFileSync(join(plain, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8"),

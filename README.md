@@ -51,9 +51,10 @@ It is being built step by step. This file names only what exists.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`), one card for each pack (`packs/typescript.md`,
   `packs/node.md`), and an index of when to consider what (`core/index.md`): the rest of good practice is not written
-  out, only named with the case in which it is due. A project names its packs in its profile. For Node.js the package
-  manager is pnpm alone: a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its
-  own, and `honsha doctor` names that lockfile until it is; and pnpm's own wait before it installs a version that was
+  out, only named with the case in which it is due. A project names its packs in its profile, and what a pack
+  asks holds for the projects that name it and for no other. With the `node` pack the package manager is pnpm alone:
+  a project that joins with the lockfile of npm, yarn or bun is moved to it in a work of its own, and
+  `honsha doctor` names that lockfile until it is; and pnpm's own wait before it installs a version that was
   just published is never shortened. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
@@ -77,17 +78,14 @@ It is being built step by step. This file names only what exists.
   the review's pack, for the security reviewer to judge what the change brings in. A scanner that is missing is said, in the report or in the work's
   verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
   on the machine and how the person installs it: the plugin installs nothing.
-- **The lines that a work adds.** Where the profile asks for it, a work is measured on the lines that its change
-  adds, by the plugin's own reading and with no tool of its own to install. Their coverage: a command of `verify`
-  writes a coverage report in LCOV, which the tools of most languages can write, the profile names it
-  (`coverageReport`), and the tests must run nine in ten of the added lines that the report counts, or the share that
-  the profile sets (`coverageMinimum`): under it `honsha review` builds no pack and the work does not close, in any
-  lane. The report of an earlier run is removed before the checks run, so only theirs counts. Their duplicates: in the
-  folders that the profile names (`duplicates`), a row of six lines or more that the change adds and that is written
-  elsewhere too, white space apart, goes to the author and into the review's pack, where the reviewer judges it,
-  since two places can be alike for a reason. No option skips either: the profile is the one place that sets them, and
-  a change of the profile is always read for security. `honsha doctor` says of each whether the project has it, and
-  which key turns it on.
+- **The coverage of the lines that a work adds.** Where the profile asks for it, a work is held to a coverage on the
+  lines that its change adds. A command of `verify` writes a coverage report in LCOV, with whatever tools the project
+  has, the profile names the file (`coverageReport`), and the tests must run nine in ten of the added lines that the
+  report counts, or the share that the profile sets (`coverageMinimum`): under it `honsha review` builds no pack and
+  the work does not close, in any lane. The report of an earlier run is removed before the checks run, so only theirs
+  counts, and the review's pack names the lines that no test runs. No option skips it: the profile is the one place
+  that sets it, and a change of the profile is always read for security. `honsha doctor` says whether the project has
+  it, and which key turns it on.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
@@ -155,7 +153,6 @@ work starts from what the person last merged there.
 | `public`                 | `false`  | whether anyone can read the repository: no finding is committed   |
 | `coverageReport`         | `""`     | the coverage report, in LCOV, that a command of `verify` writes   |
 | `coverageMinimum`        | `90`     | how many in a hundred of a work's added lines the tests must run  |
-| `duplicates`             | `[]`     | the folders read for duplicates among a work's added lines        |
 
 ## Try it
 
