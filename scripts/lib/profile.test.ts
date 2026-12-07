@@ -52,6 +52,27 @@ test("the coverage of a work's lines is asked for by the profile, and by none wh
   assert.equal(asked.coverageMinimum, 82.5);
 });
 
+test("the vulnerabilities that the person took are entries of three texts, and none where the profile says nothing", () => {
+  assert.deepEqual(parseProfile("{}").acceptedVulnerabilities, []);
+  const entry = { id: "GHSA-2p57-rm9w-gvfp", package: "ip", accepted: "we keep it until a version corrects it" };
+  assert.deepEqual(parseProfile(JSON.stringify({ acceptedVulnerabilities: [entry] })).acceptedVulnerabilities, [entry]);
+  const wrong = [
+    "GHSA-1",
+    [entry, "GHSA-1"],
+    [{ id: "GHSA-1", package: "ip" }],
+    [{ ...entry, accepted: " " }],
+    [{ ...entry, reason: "none" }],
+    [[]],
+  ];
+  for (const value of wrong) {
+    assert.throws(
+      () => parseProfile(JSON.stringify({ acceptedVulnerabilities: value })),
+      /"acceptedVulnerabilities" must be a list of \{"id", "package", "accepted"\}/,
+      JSON.stringify(value),
+    );
+  }
+});
+
 test("a coverage report stays inside the repository, and the minimum is a share of a hundred", () => {
   for (const path of ["../lcov.info", "coverage/../../lcov.info", "/tmp/lcov.info", "C:\\lcov.info", " "]) {
     assert.throws(() => parseProfile(JSON.stringify({ coverageReport: path })), /"coverageReport" must be/, path);

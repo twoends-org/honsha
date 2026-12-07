@@ -140,8 +140,9 @@ export function readGitleaks(status: number | null, report: string | null, read 
 
 /** The gravity of a vulnerability by its CVSS score, the gravest first, and `unrated` where the database gives none. */
 const GRAVITY = ["critical", "high", "medium", "low", "unrated"] as const;
+export type Gravity = (typeof GRAVITY)[number];
 
-function gravityOf(score: unknown): (typeof GRAVITY)[number] {
+export function gravityOf(score: unknown): Gravity {
   const number = typeof score === "string" && score.trim() !== "" ? Number(score) : NaN;
   if (Number.isNaN(number) || number <= 0) return "unrated";
   if (number >= 9) return "critical";

@@ -37,8 +37,16 @@ import {
 } from "../lib/work.ts";
 import { lessonsForWork } from "./lesson.ts";
 import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
-import { reviewStanding, type ReviewStanding } from "./review.ts";
-import { secretsVerified, workSecrets, type WorkSecrets } from "./scans.ts";
+import { changedPaths, reviewStanding, type ReviewStanding } from "./review.ts";
+import {
+  dependenciesVerified,
+  secretsVerified,
+  workDependencies,
+  workSecrets,
+  type Scan,
+  type WorkDependencies,
+  type WorkSecrets,
+} from "./scans.ts";
 
 /** The names that works already have, as files here and as branches here or on a remote. */
 function takenNames(root: string): string[] {
@@ -128,6 +136,8 @@ interface Examined {
   secrets: WorkSecrets;
   /** How many of the lines that the change adds the tests run, or null where the profile names no coverage report. */
   coverage: WorkCoverage | null;
+  /** How the scan of the dependencies ended, or null where the work changes no file that names them. */
+  dependencies: WorkDependencies | null;
   /** What the work asks now and did not when its plan was approved: the person is shown it before they say yes. */
   changed: SinceApproval | null;
 }
@@ -136,7 +146,7 @@ interface Examined {
  * Says whether the work can be closed: its file complete, nothing uncommitted, its review passed on this very change,
  * the project's checks passing. Nothing takes the place of one of them.
  */
-function examine(project: Project, work: CurrentWork, log: Log): Examined {
+function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Examined {
   const { root, profile } = project;
   const lane = parseWork(work.text).header.get("Lane") ?? "";
   const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
@@ -157,21 +167,28 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const run = verifyAfresh(project, log);
   if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
   // In every lane, like the checks: the quick one has no reviewer to see a line that no test runs.
-  const coverage = workCoverage(project, mustGit(root, "merge-base", profile.defaultBranch, "HEAD"));
+  const base = mustGit(root, "merge-base", profile.defaultBranch, "HEAD");
+  const coverage = workCoverage(project, base);
   if (coverage !== null && coverage.problem !== null)
     throw new Error(`the work cannot be closed yet: ${coverage.problem}`);
   if (coverage !== null) log(coverage.line);
-  return { run, review, secrets, coverage, changed: sinceApproval(root, profile.defaultBranch, work) };
+  // In every lane, and again after a review: what the database knows of a dependency changes with no commit.
+  const paths = changedPaths(root, profile.defaultBranch, "HEAD") ?? [];
+  const dependencies = workDependencies(project, base, work.name, paths, scan);
+  if (dependencies !== null && dependencies.problem !== null)
+    throw new Error(`the work cannot be closed yet: ${dependencies.problem}`);
+  if (dependencies !== null) log(dependencies.line);
+  return { run, review, secrets, coverage, dependencies, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
-export function workCheck(folder: string, log: Log): void {
+export function workCheck(folder: string, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
   const work = currentWork(project.root);
   if (isClosed(work.text)) {
     log(`${work.path} is closed already.`);
     return;
   }
-  const { changed } = examine(project, work, log);
+  const { changed } = examine(project, work, log, scan);
   log("");
   if (changed !== null) {
     log(`What the work asks has changed since its plan was approved, in commit ${changed.commit}:`);
@@ -217,18 +234,19 @@ function nextSteps(project: Project, work: CurrentWork): string[] {
 }
 
 /** `today` is the day, as `2026-12-06`. */
-export function workClose(folder: string, today: string, log: Log): void {
+export function workClose(folder: string, today: string, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
   const { root, profile } = project;
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    const { run, review, secrets, coverage, changed } = examine(project, work, log);
+    const { run, review, secrets, coverage, dependencies, changed } = examine(project, work, log, scan);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const verification = [
       ...run.results.map((result) => `- \`${result.command}\`: passed`),
       secretsVerified(secrets),
+      ...(dependencies === null ? [] : [dependenciesVerified(dependencies)]),
       ...(coverage === null ? [] : [coverage.verified]),
       ...(changed === null
         ? []

@@ -1,13 +1,15 @@
 // The scans of one work: its own commits for secrets, at every review and before every close, and the project's
-// dependencies for known vulnerabilities, for the reviewers, where it changes a file that names them. A secret blocks
-// the work, in every lane; a vulnerable dependency is the security reviewer's to judge, since a project often holds
-// some that the work did not bring in: one that the work brings in fails the review, until a version corrects it or,
-// where none does, the person takes it.
+// dependencies for known vulnerabilities, where it changes a file that names them. A secret blocks the work, in every
+// lane, and so does a vulnerability that the work brings in with a dependency, until a version corrects it or the
+// person takes it; one that the project held before the work blocks nothing, since a project often holds some.
 
+import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { git } from "../lib/git.ts";
-import { stateFolder } from "../lib/project.ts";
+import { git, mustGit, tryGit } from "../lib/git.ts";
+import { stateFolder, type Project } from "../lib/project.ts";
 import { isDependencyFile, scanDependencies, scanLine, scanSecrets, type ScanResult } from "../lib/scan.ts";
+import { broughtIn, holeSaid, readHoles, takenBy } from "../lib/vulnerabilities.ts";
 
 function scansFolder(root: string, work: string): string {
   return join(stateFolder(root), "scans", work);
@@ -53,15 +55,108 @@ export function secretsVerified({ result }: WorkSecrets): string {
     : "- gitleaks: not installed, so nothing read the work's commits for secrets";
 }
 
+export interface WorkDependencies {
+  result: ScanResult;
+  /** What the scan says to whoever runs the command, where it does not block. */
+  line: string;
+  /** Why the work cannot go on, or null where it brings in no vulnerability that the person did not take. */
+  problem: string | null;
+  /** What the scan says of what the work brings in, to the reviewers and in the work's `Verification`. */
+  said: string;
+  /** The vulnerabilities that the work brings in and the person took, for the reviewers, one line each. */
+  taken: string[];
+}
+
+/** What scans the dependencies of a folder: OSV-Scanner, and another in the tests. */
+export type Scan = (root: string, folder: string) => ScanResult;
+
 /**
- * The scan of the project's dependencies, where the work changes a file that names them, and none where it changes
- * no such file. It reads all of them, as they are with the change: the reviewer tells what the change brought in.
+ * Scans the project's dependencies as they were at `base`, in a copy of that commit that is removed afterwards. No
+ * hook of the project runs for the copy.
  */
-export function workAudits(root: string, work: string, changed: string[]): ScanResult[] {
-  return changed.some(isDependencyFile) ? [scanDependencies(root, scansFolder(root, work))] : [];
+function scanBefore(root: string, base: string, folder: string, scan: Scan): ScanResult {
+  const tree = mkdtempSync(join(tmpdir(), "honsha-before-"));
+  try {
+    mustGit(root, "-c", `core.hooksPath=${join(tree, ".no-hooks")}`, "worktree", "add", "--detach", tree, base);
+    return scan(tree, folder);
+  } finally {
+    tryGit(root, "worktree", "remove", "--force", tree);
+    rmSync(tree, { recursive: true, force: true });
+    tryGit(root, "worktree", "prune");
+  }
+}
+
+const unknown = (when: string, { detail, log }: ScanResult): string =>
+  `osv-scanner did not run to its end on the project's dependencies ${when}, so nothing is known (${detail}): \`${log}\``;
+
+const HOW_TO_TAKE =
+  "Take a version that corrects each. One that no version corrects, or whose correction this work cannot take, is " +
+  "the person's alone to take: stop and give it to them as it is here, with what you recommend. On their yes, and " +
+  "never before, add it to `acceptedVulnerabilities` in honsha.json, as " +
+  '{"id": "<its name>", "package": "<the package>", "accepted": "<their words>"}, and commit';
+
+/**
+ * The scan of the project's dependencies, where the work changes a file that names them, and null where it changes
+ * no such file. They are scanned as they are with the change and, where that finds a vulnerability, as they were at
+ * `base`: the work answers for what it brings in, which is corrected or taken by the person before anyone reads it.
+ */
+export function workDependencies(
+  { root, profile }: Project,
+  base: string,
+  work: string,
+  changed: string[],
+  scan: Scan = scanDependencies,
+): WorkDependencies | null {
+  if (!changed.some(isDependencyFile)) return null;
+  const folder = scansFolder(root, work);
+  const result = scan(root, folder);
+  const passed = (said: string, taken: string[] = []): WorkDependencies => {
+    return { result, line: `passed   osv-scanner: ${said}`, problem: null, said, taken };
+  };
+  const blocked = (problem: string): WorkDependencies => ({ result, line: "", problem, said: "", taken: [] });
+  if (result.state === "missing") {
+    const said = "not installed, so nothing read the dependencies that the work changes";
+    const line = `skipped  osv-scanner is ${said} (\`honsha doctor\` says how to install it)`;
+    return { result, line, problem: null, said, taken: [] };
+  }
+  if (result.state === "failed") return blocked(unknown("as the work leaves them", result));
+  if (result.state !== "findings" || result.log === null) return passed(result.detail);
+
+  const before = scanBefore(root, base, join(folder, "before"), scan);
+  if (before.state === "failed" || before.state === "missing")
+    return blocked(unknown("as they were before the work", before));
+  const held = before.state === "findings" && before.log !== null ? readHoles(readFileSync(before.log, "utf8")) : [];
+  const brought = broughtIn(held, readHoles(readFileSync(result.log, "utf8")));
+  const open = brought.filter((hole) => takenBy(hole, profile.acceptedVulnerabilities) === undefined);
+  if (open.length > 0) {
+    const count = `${open.length} known vulnerabilit${open.length === 1 ? "y" : "ies"}`;
+    return blocked(
+      `the work brings in ${count} with its dependencies, by osv-scanner (\`${result.log}\`):\n` +
+        `${open.map((hole) => `  ${holeSaid(hole)}`).join("\n")}\n${HOW_TO_TAKE}`,
+    );
+  }
+  if (brought.length === 0)
+    return passed("the work brings in no known vulnerability: the project held before it all that the scan found");
+  const taken = brought.map((hole) => {
+    return `${holeSaid(hole)}. The person: ${takenBy(hole, profile.acceptedVulnerabilities)?.accepted}`;
+  });
+  const names = brought.map((hole) => `${hole.package} ${hole.names[0]}`).join(", ");
+  return passed(`the work brings in what the person took in the profile, and nothing else: ${names}`, taken);
+}
+
+/** How the scan of the dependencies ended, as a line of the work's `Verification`. */
+export function dependenciesVerified({ said }: WorkDependencies): string {
+  return `- osv-scanner: ${said}`;
 }
 
 /** The scans of a work as the lines of a review's pack. */
-export function packedScans(secrets: WorkSecrets, audits: ScanResult[]): string[] {
-  return [secrets.result, ...audits].map(scanLine);
+export function packedScans(secrets: WorkSecrets, dependencies: WorkDependencies | null): string[] {
+  if (dependencies === null) return [scanLine(secrets.result)];
+  const { result, said, taken } = dependencies;
+  return [
+    scanLine(secrets.result),
+    scanLine(result),
+    ...(result.state === "findings" ? [`dependencies: ${said}`] : []),
+    ...taken.map((each) => `brought in by the work, and taken by the person: ${each}`),
+  ];
 }

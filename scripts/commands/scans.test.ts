@@ -1,12 +1,19 @@
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { stateFolder } from "../lib/project.ts";
+import { projectAt, stateFolder } from "../lib/project.ts";
 import { commitFile, fillWork, isolateGit, joinedProject, madeUpToken, mustGit, withGitleaks } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
-import { review } from "./review.ts";
-import { secretsVerified, workAudits, workSecrets } from "./scans.ts";
+import { review, reviewRecord } from "./review.ts";
+import {
+  dependenciesVerified,
+  secretsVerified,
+  workDependencies,
+  workSecrets,
+  type Scan,
+  type WorkDependencies,
+} from "./scans.ts";
 import { workCheck, workClose, workNew } from "./work.ts";
 
 isolateGit();
@@ -33,13 +40,168 @@ function commitSecret(repository: string): string {
   return token;
 }
 
-test("a work that changes no file of dependencies has no scan of them, and one that changes one has", () => {
+const SCANNED = { what: "dependencies", scanner: "osv-scanner" };
+
+/** A scanner for the tests: a folder holds the vulnerabilities that its `holes.json` names, and none without that file. */
+const scanHoles: Scan = (root, folder) => {
+  const file = join(root, "holes.json");
+  if (!existsSync(file))
+    return { ...SCANNED, state: "clean", detail: "no dependency with a known vulnerability", log: null };
+  mkdirSync(folder, { recursive: true });
+  const log = join(folder, "osv-scanner.json").replaceAll("\\", "/");
+  writeFileSync(log, readFileSync(file));
+  return { ...SCANNED, state: "findings", detail: "some findings", log };
+};
+
+/** A package of npm with one vulnerability, which a version corrects or none does. */
+type Held = [name: string, version: string, id: string, corrected?: string];
+
+/** What OSV-Scanner prints for these packages. */
+function holes(held: Held[]): string {
+  const packages = held.map(([name, version, id, corrected]) => ({
+    package: { name, version, ecosystem: "npm" },
+    groups: [{ ids: [id], max_severity: "8.1" }],
+    vulnerabilities: [
+      {
+        id,
+        affected: [
+          {
+            package: { name, ecosystem: "npm" },
+            ranges: [
+              { type: "SEMVER", events: [corrected === undefined ? { last_affected: version } : { fixed: corrected }] },
+            ],
+          },
+        ],
+      },
+    ],
+  }));
+  return `${JSON.stringify({ results: [{ packages }] })}\n`;
+}
+
+const PASSES = 'node -e "process.exit(0)"';
+const NAME = "0001-add-settings";
+
+/** A work of the standard lane that changes the lockfile of a project: what it held before the work, and holds with it. */
+function withLockfile(before: Held[], after: Held[]): string {
+  const repository = joinedProject({ verify: [PASSES] });
+  commitFile(repository, "package-lock.json", "{}\n");
+  if (before.length > 0) commitFile(repository, "holes.json", holes(before));
+  workNew(repository, { slug: "add-settings", lane: "standard", today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  commitFile(repository, "package-lock.json", '{ "lockfileVersion": 3 }\n');
+  commitFile(repository, "holes.json", holes(after));
+  return repository;
+}
+
+function dependencies(repository: string, scan: Scan = scanHoles): WorkDependencies | null {
+  const base = mustGit(repository, "merge-base", "main", "HEAD");
+  return workDependencies(projectAt(repository), base, NAME, ["package-lock.json"], scan);
+}
+
+const IP: Held = ["ip", "2.0.1", "GHSA-2p57-rm9w-gvfp"];
+const LODASH: Held = ["lodash", "4.17.20", "GHSA-35jh-r3h4-6jhm", "4.17.21"];
+
+const never: Scan = () => assert.fail("nothing is scanned");
+const missing: Scan = () => ({ ...SCANNED, state: "missing", detail: "osv-scanner is not installed", log: null });
+
+test("a work that changes no file of dependencies has no scan of them, and a scanner that is missing is said", () => {
   const { repository, name } = withWork();
-  assert.deepEqual(workAudits(repository, name, ["settings.js", "docs/notes.md", "src/pom.xml.md"]), []);
-  // Whether the scanner is installed or not, a changed manifest has the dependencies scanned, and the result says how.
-  const [scan] = workAudits(repository, name, ["settings.js", "service/pom.xml"]);
-  assert.equal(scan?.what, "dependencies");
-  assert.equal(scan?.scanner, "osv-scanner");
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", "main", "HEAD");
+  assert.equal(workDependencies(project, base, name, ["settings.js", "docs/notes.md", "src/pom.xml.md"], never), null);
+  const found = workDependencies(project, base, name, ["settings.js", "service/pom.xml"], missing);
+  assert.equal(found?.problem, null);
+  assert.match(found?.line ?? "", /^skipped {2}osv-scanner is not installed, so nothing read the dependencies/);
+  assert.equal(
+    found === null ? "" : dependenciesVerified(found),
+    "- osv-scanner: not installed, so nothing read the dependencies that the work changes",
+  );
+});
+
+test("a vulnerability that a work brings in with a dependency keeps it from its review, corrected or not", () => {
+  const repository = withLockfile([], [IP, LODASH]);
+  const refused = dependencies(repository)?.problem ?? "";
+  assert.match(
+    refused,
+    /^the work brings in 2 known vulnerabilities with its dependencies, by osv-scanner \(`.+`\):$/m,
+  );
+  assert.match(refused, /^ {2}ip 2\.0\.1, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it$/m);
+  assert.match(refused, /^ {2}lodash 4\.17\.20, GHSA-35jh-r3h4-6jhm \(high\): corrected in 4\.17\.21$/m);
+  assert.match(refused, /is the person's alone to take: stop and give it to them/);
+  assert.match(refused, /On their yes, and never before, add it to `acceptedVulnerabilities` in honsha\.json/);
+  assert.throws(() => review(repository, () => {}, scanHoles), /the work brings in 2 known vulnerabilities/);
+  assert.throws(() => readFileSync(join(stateFolder(repository), "review", NAME, "round-1", "pack.md")), /ENOENT/);
+});
+
+test("what the project held before a work, at any version of the package, is not the work's to answer for", () => {
+  const repository = withLockfile([["ip", "1.1.9", "GHSA-2p57-rm9w-gvfp"]], [IP]);
+  const found = dependencies(repository);
+  assert.equal(found?.problem, null);
+  assert.equal(
+    found?.line,
+    "passed   osv-scanner: the work brings in no known vulnerability: the project held before it all that the scan found",
+  );
+  // The copy of the commit before the work is gone, and git knows of no other tree than the repository's.
+  assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
+  assert.match(
+    dependencies(withLockfile([["ip", "1.1.9", "GHSA-1"]], [IP]))?.problem ?? "",
+    /brings in 1 known vulnerability /,
+  );
+});
+
+test("a vulnerability that the person took, in the profile, lets the work go on, and its review and its close say so", () => {
+  const repository = withLockfile([], [IP]);
+  assert.throws(() => review(repository, () => {}, scanHoles), /brings in 1 known vulnerability /);
+  const accepted = { id: "GHSA-2p57-rm9w-gvfp", package: "ip", accepted: "we keep it until a version corrects it" };
+  commitFile(
+    repository,
+    "honsha.json",
+    `${JSON.stringify({ verify: [PASSES], acceptedVulnerabilities: [accepted] })}\n`,
+  );
+  const shown = capture((log) => review(repository, log, scanHoles));
+  assert.match(
+    shown,
+    /^passed {3}osv-scanner: the work brings in what the person took in the profile, and nothing else: ip GHSA-2p57-rm9w-gvfp$/m,
+  );
+  const pack = readFileSync(join(stateFolder(repository), "review", NAME, "round-1", "pack.md"), "utf8");
+  assert.match(pack, /^ {2}- dependencies, osv-scanner: some findings: `.+`$/m);
+  assert.match(
+    pack,
+    /^ {2}- dependencies: the work brings in what the person took in the profile, and nothing else: /m,
+  );
+  assert.match(
+    pack,
+    /^ {2}- brought in by the work, and taken by the person: ip 2\.0\.1, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it\. The person: we keep it until a version corrects it$/m,
+  );
+
+  const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
+  for (const reviewer of ["reviewer", "security-reviewer"])
+    reviewRecord(repository, reviewer, `pass ${head}\n\n## Findings\n\nnone\n`, () => {});
+  workClose(repository, TODAY, () => {}, scanHoles);
+  const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
+  assert.match(
+    work.sections.get("Outcome/Verification")?.join("\n") ?? "",
+    /^- osv-scanner: the work brings in what the person took in the profile, and nothing else: ip GHSA-2p57-rm9w-gvfp$/m,
+  );
+});
+
+test("a scan of the dependencies that did not end, with the work or before it, leaves nothing known and blocks", () => {
+  const repository = withLockfile([], [IP]);
+  const failed = {
+    ...SCANNED,
+    state: "failed" as const,
+    detail: "it ended with code 127",
+    log: "C:/x/osv-scanner.log",
+  };
+  assert.match(
+    dependencies(repository, () => failed)?.problem ?? "",
+    /^osv-scanner did not run to its end on the project's dependencies as the work leaves them, so nothing is known \(it ended with code 127\): `C:\/x\/osv-scanner\.log`$/,
+  );
+  const before: Scan = (root, folder) => (root === repository ? scanHoles(root, folder) : failed);
+  assert.match(
+    dependencies(repository, before)?.problem ?? "",
+    /dependencies as they were before the work, so nothing is known/,
+  );
 });
 
 test("the scan of a work's commits says that it passed, or that the scanner is missing, and blocks in neither case", () => {

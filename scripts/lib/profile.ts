@@ -9,6 +9,16 @@ import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
 
+/** A known vulnerability of a dependency that the person took, since no version that the project can take corrects it. */
+export interface AcceptedVulnerability {
+  /** A name of the vulnerability, as the scanner's report gives it: `GHSA-…`, `CVE-…`. */
+  id: string;
+  /** The package that has it, at any version. */
+  package: string;
+  /** The person's words. */
+  accepted: string;
+}
+
 export interface Profile {
   /** The language of the project's documents, as a tag: `en`, `it`. */
   language: string;
@@ -34,6 +44,11 @@ export interface Profile {
   coverageReport: string;
   /** How many in a hundred of the lines that a work adds, among those that the report counts, the tests must run. */
   coverageMinimum: number;
+  /**
+   * The vulnerable dependencies that the person took. A work that brings in one that is not here is not reviewed and
+   * does not close: the session writes an entry on the person's yes, and never by itself.
+   */
+  acceptedVulnerabilities: AcceptedVulnerability[];
 }
 
 export function defaultProfile(): Profile {
@@ -49,6 +64,7 @@ export function defaultProfile(): Profile {
     public: false,
     coverageReport: "",
     coverageMinimum: 90,
+    acceptedVulnerabilities: [],
   };
 }
 
@@ -58,6 +74,17 @@ const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as
 /** A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. */
 const isInside = (value: unknown): boolean =>
   isText(value) && !isAbsolute(value as string) && !(value as string).split(/[\\/]/).includes("..");
+
+const ACCEPTED_KEYS = ["accepted", "id", "package"];
+
+/** An entry with its three keys and no other: a key that is misspelt is not silently ignored here either. */
+function isAccepted(value: unknown): boolean {
+  if (typeof value !== "object" || value === null || Array.isArray(value)) return false;
+  const entry = value as Record<string, unknown>;
+  return (
+    Object.keys(entry).toSorted().join() === ACCEPTED_KEYS.join() && ACCEPTED_KEYS.every((key) => isText(entry[key]))
+  );
+}
 
 /** For each key, what a valid value is and how to say it to the person. */
 const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } = {
@@ -83,6 +110,10 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   coverageMinimum: [
     (value) => typeof value === "number" && value > 0 && value <= 100,
     "a number of lines in a hundred, over 0 and 100 at most",
+  ],
+  acceptedVulnerabilities: [
+    (value) => Array.isArray(value) && value.every(isAccepted),
+    'a list of {"id", "package", "accepted"}: a name of the vulnerability, the package that has it, and the person\'s words',
   ],
 };
 

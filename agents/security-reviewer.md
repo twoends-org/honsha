@@ -37,19 +37,14 @@ cards that the change is held against: the security card says what to look for f
 
 The pack also says how the scans of the work ended. Its commits were read for secrets before you: where that scan
 was not made, say so under "Not judged". Where the change touches a file that names the project's dependencies, a
-lockfile or a manifest, all of them were scanned as they are with the change, and the pack names the scanner's
-report: read it with that file's diff. For a dependency with a known vulnerability that the change brings in, or
-moves into what is shipped:
+lockfile or a manifest, they were scanned as they are with the change and as they were before it, and the pack
+names the scanner's report. A known vulnerability that the change brings in was corrected, or taken by the person,
+before the pack was built:
 
-- where a version without it exists, it is a finding of the gravity that the report gives it, and of medium where
-  it gives none, whether or not any code reaches it today: to take that version costs less than to show that no
-  code ever will;
-- where none exists, the person alone can take it: it is a finding of the gravity that the report gives it, and of
-  medium where it gives none or less, whether or not any code reaches it today, until the work's scope names that
-  vulnerability and says in the person's words that they take it. From then on it is a weak point, in this round
-  and in every later one;
-- one that the project held before the change, in that package at any version, is `pre-existing`: it was taken or
-  missed before this work, and this work answers for neither.
+- the pack names each that the person took, with their words, as the profile's `acceptedVulnerabilities` holds
+  them: it is a weak point, and where the project reaches the vulnerable code you say how;
+- the others that the report names the project held before the change, in that package at any version: you report
+  one, as `pre-existing`, only where the change makes its vulnerable code reachable.
 
 A scan that did not run read nothing: say so under "Not judged".
 

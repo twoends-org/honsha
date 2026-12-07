@@ -74,12 +74,14 @@ It is being built step by step. This file names only what exists.
   Maven, Gradle, Python, Go and more). It asks the OSV database, and so sends it the names and versions of the
   dependencies. An assessment scans the whole history and all the dependencies. A work is scanned too, in every lane:
   `honsha review` and the check before a close read its own commits for secrets, and a secret keeps it from closing,
-  whatever a later commit removes; where it changes a file that names dependencies, the scanner's answer goes into
-  the review's pack, for the security reviewer to judge what the change brings in: a vulnerable dependency fails the
-  review where a version corrects it, and where none does until the person takes that vulnerability, in their words
-  in the work's scope; one that the project held already is reported, and fails nothing. A scanner that is missing is
-  said, in the report or in the work's verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
-  on the machine and how the person installs it: the plugin installs nothing.
+  whatever a later commit removes; where it changes a file that names dependencies, they are scanned as they are with
+  the change and as they were before it, and a known vulnerability that the work brings in keeps it from its review
+  and from closing. It goes on when a version that corrects it is taken, or when the person takes the vulnerability:
+  on their yes the session writes it in the profile (`acceptedVulnerabilities`) with their words, and from then on it
+  is only reported. What the project held before the work, in that package at any version, blocks nothing. A scanner
+  that is missing is said, in the report or in the work's verification, and blocks nothing; one that does not run to
+  its end blocks, since nothing is known. What a scanner printed stays in git's folder. `honsha doctor` says what is
+  missing on the machine and how the person installs it: the plugin installs nothing.
 - **The coverage of the lines that a work adds.** Where the profile asks for it, a work is held to a coverage on the
   lines that its change adds. A command of `verify` writes a coverage report in LCOV, with whatever tools the project
   has, the profile names the file (`coverageReport`), and the tests must run nine in ten of the added lines that the
@@ -142,19 +144,20 @@ work starts from what the person last merged there.
 
 `honsha.json`, at the repository's root. Every key is optional, and a key that the plugin does not know is refused.
 
-| Key                      | Default  | What                                                              |
-| ------------------------ | -------- | ----------------------------------------------------------------- |
-| `language`               | `"en"`   | the language of the project's documents                           |
-| `defaultBranch`          | `"main"` | the branch that only the person moves                             |
-| `provider`               | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted |
-| `verify`                 | `[]`     | the commands that check the project, in order                     |
-| `packs`                  | `[]`     | the project's packs, among `typescript` and `node`                |
-| `sensitivePaths`         | `[]`     | the paths whose changes the security reviewer always reads        |
-| `securityAssessmentDays` | `30`     | how many days an assessment of the project's security is current  |
-| `qualityAssessmentDays`  | `90`     | how many days an assessment of the code's quality is current      |
-| `public`                 | `false`  | whether anyone can read the repository: no finding is committed   |
-| `coverageReport`         | `""`     | the coverage report, in LCOV, that a command of `verify` writes   |
-| `coverageMinimum`        | `90`     | how many in a hundred of a work's added lines the tests must run  |
+| Key                       | Default  | What                                                                                             |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
+| `language`                | `"en"`   | the language of the project's documents                                                          |
+| `defaultBranch`           | `"main"` | the branch that only the person moves                                                            |
+| `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                |
+| `verify`                  | `[]`     | the commands that check the project, in order                                                    |
+| `packs`                   | `[]`     | the project's packs, among `typescript` and `node`                                               |
+| `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                       |
+| `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                 |
+| `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                     |
+| `public`                  | `false`  | whether anyone can read the repository: no finding is committed                                  |
+| `coverageReport`          | `""`     | the coverage report, in LCOV, that a command of `verify` writes                                  |
+| `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                 |
+| `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted` |
 
 ## Try it
 

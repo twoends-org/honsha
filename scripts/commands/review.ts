@@ -34,7 +34,6 @@ import {
   type Reviewer,
   type Round,
 } from "../lib/review.ts";
-import { scanLine } from "../lib/scan.ts";
 import {
   ASKED_SECTIONS,
   isClosed,
@@ -46,7 +45,7 @@ import {
   WORK_FOLDER,
 } from "../lib/work.ts";
 import { verifyAfresh, workCoverage } from "./measures.ts";
-import { packedScans, workAudits, workSecrets } from "./scans.ts";
+import { packedScans, workDependencies, workSecrets, type Scan } from "./scans.ts";
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
@@ -95,7 +94,7 @@ function markOf(sections: [string, string][]): string {
  * file that moved counts at both its places, so that one taken out of a sensitive path is seen. The profile counts
  * only where the base holds one: the work that makes a project join brings a profile, and changes none.
  */
-function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
+export function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
   const base = git(root, "merge-base", defaultBranch, head);
   if (base === null) return null;
   const paths = mustGit(root, "diff", "--name-only", "--no-renames", base, head, "--", ...REVIEWED);
@@ -180,7 +179,7 @@ export function reviewRecordKept(folder: string, log: Log): void {
 }
 
 /** It takes no option: there is one way to have a change reviewed, and none to make a review lighter. */
-export function review(folder: string, log: Log): void {
+export function review(folder: string, log: Log, scan?: Scan): void {
   const { root, profile } = projectAt(folder);
   const work = currentWork(root);
   const parsed = parseWork(work.text);
@@ -245,12 +244,13 @@ export function review(folder: string, log: Log): void {
       "the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first",
     );
   }
-  // A secret stops the work before anyone reads it; a vulnerable dependency is for the security reviewer to judge.
+  // A secret stops the work before anyone reads it, and so does a vulnerable dependency that the work brings in.
   const secrets = workSecrets(root, profile.defaultBranch, work.name);
   if (secrets.problem !== null) throw new Error(secrets.problem);
   log(secrets.line);
-  const audits = workAudits(root, work.name, paths);
-  for (const audit of audits) log(scanLine(audit));
+  const dependencies = workDependencies({ root, profile }, base, work.name, paths, scan);
+  if (dependencies !== null && dependencies.problem !== null) throw new Error(dependencies.problem);
+  if (dependencies !== null) log(dependencies.line);
   // The lines that no test runs are too many: the reviewers read a change that its tests cover as the profile asks.
   const coverage = workCoverage({ root, profile }, base);
   if (coverage !== null && coverage.problem !== null) throw new Error(`${coverage.problem}. Add the tests first`);
@@ -293,7 +293,7 @@ export function review(folder: string, log: Log): void {
             },
       securityReasons: reasons,
       checks: profile.verify,
-      scans: packedScans(secrets, audits),
+      scans: packedScans(secrets, dependencies),
       measures: coverage?.packed ?? [],
       files,
       sections,
