@@ -13,7 +13,7 @@ const plugin = resolve(import.meta.dirname, "..");
 
 /**
  * The folder of the bash that comes with Git for Windows, or null where it is not found. A case's fixture is a bash
- * script, and the `bash` that Windows finds first is WSL's launcher, which starts nothing where no distribution has one.
+ * script, and the `bash` that Windows finds first may be another, which does not run it.
  */
 function gitBashFolder(): string | null {
   const asked = spawnSync("git", ["--exec-path"], { encoding: "utf8" });
@@ -34,8 +34,8 @@ if (process.platform === "win32") {
 
 /**
  * The folder that the cases run on: the plugin as it is in the working folder, without what git ignores. With the
- * packages of `node_modules` beside the plugin, Windows refuses the start of a case whose name is long
- * (`ENAMETOOLONG`). It is inside the plugin's folder, which git ignores there: the eval runs only on a folder that
+ * packages of `node_modules` beside the plugin, the paths of a case grow past what Windows takes, and the case does
+ * not start (`ENAMETOOLONG`). It is inside the plugin's folder, which git ignores there: the eval runs only on a folder that
  * the person trusted, and it takes this one with the folder that holds it.
  */
 function copyOfPlugin(): string {
