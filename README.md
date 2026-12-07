@@ -75,8 +75,10 @@ It is being built step by step. This file names only what exists.
   dependencies. An assessment scans the whole history and all the dependencies. A work is scanned too, in every lane:
   `honsha review` and the check before a close read its own commits for secrets, and a secret keeps it from closing,
   whatever a later commit removes; where it changes a file that names dependencies, the scanner's answer goes into
-  the review's pack, for the security reviewer to judge what the change brings in. A scanner that is missing is said, in the report or in the work's
-  verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
+  the review's pack, for the security reviewer to judge what the change brings in: a vulnerable dependency fails the
+  review where a version corrects it, and where none does until the person takes that vulnerability, in their words
+  in the work's scope; one that the project held already is reported, and fails nothing. A scanner that is missing is
+  said, in the report or in the work's verification, and blocks nothing; what a scanner printed stays in git's folder. `honsha doctor` says what is missing
   on the machine and how the person installs it: the plugin installs nothing.
 - **The coverage of the lines that a work adds.** Where the profile asks for it, a work is held to a coverage on the
   lines that its change adds. A command of `verify` writes a coverage report in LCOV, with whatever tools the project

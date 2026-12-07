@@ -95,5 +95,6 @@ Order the findings from the gravest. Each opens with its severity in square brac
 says "none", and "Since the last assessment" is there only where the pack gives the path of the last report: read it
 there, and say of each of its findings whether it is closed or open.
 
-Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine. Keep
-each item to a few sentences, without lists inside it.
+Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine: the
+paths of the form are examples, and a project's files are in its own language. Keep each item to a few sentences,
+without lists inside it.

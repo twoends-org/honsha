@@ -44,8 +44,12 @@ moves into what is shipped:
 - where a version without it exists, it is a finding of the gravity that the report gives it, and of medium where
   it gives none, whether or not any code reaches it today: to take that version costs less than to show that no
   code ever will;
-- where none exists, it is a finding where the project reaches the vulnerable code, and a weak point otherwise;
-- one that the project held before the change is `pre-existing`.
+- where none exists, the person alone can take it: it is a finding of the gravity that the report gives it, and of
+  medium where it gives none or less, whether or not any code reaches it today, until the work's scope names that
+  vulnerability and says in the person's words that they take it. From then on it is a weak point, in this round
+  and in every later one;
+- one that the project held before the change, in that package at any version, is `pre-existing`: it was taken or
+  missed before this work, and this work answers for neither.
 
 A scan that did not run read nothing: say so under "Not judged".
 
@@ -98,6 +102,7 @@ Nothing else fails it: not a low one, a weak point, or a hole that was there bef
 after its severity. Each finding opens with its severity in square brackets. A section with nothing in it says "none",
 and "Earlier findings" is there in later rounds only.
 
-Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine. Keep
-each item to a few sentences, without lists inside it: the author reads the code too, and what is left open is copied
+Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine: the
+paths of the form are examples, and a project's files are in its own language. Keep each item to a few sentences,
+without lists inside it: the author reads the code too, and what is left open is copied
 into the work's record. A weak point that the work's scope already sets aside takes one line.

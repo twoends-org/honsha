@@ -1,7 +1,8 @@
 // The scans of one work: its own commits for secrets, at every review and before every close, and the project's
 // dependencies for known vulnerabilities, for the reviewers, where it changes a file that names them. A secret blocks
 // the work, in every lane; a vulnerable dependency is the security reviewer's to judge, since a project often holds
-// some that the work did not bring in.
+// some that the work did not bring in: one that the work brings in fails the review, until a version corrects it or,
+// where none does, the person takes it.
 
 import { join } from "node:path";
 import { git } from "../lib/git.ts";

@@ -81,6 +81,7 @@ The first line is `fail <commit>` when a criterion is not met or a finding is of
 does not fail the change. Each finding opens with its severity in square brackets. A section with nothing in it says
 "none", and "Earlier findings" is there in later rounds only.
 
-Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine. Keep
-each item to a few sentences, without lists inside it: the author reads the code too, and what is left open is copied
+Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine: the
+paths of the form are examples, and a project's files are in its own language. Keep each item to a few sentences,
+without lists inside it: the author reads the code too, and what is left open is copied
 into the work's record.

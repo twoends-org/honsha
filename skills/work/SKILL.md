@@ -72,10 +72,11 @@ answers are kept as they end: you carry none, and `honsha review record` records
 who reads the change, and takes no option.
 
 The rounds are yours to run, without the person, as the command says after each. You never set aside a finding of
-medium severity or more. Go to the person only when a correction needs something outside the scope, when a reviewer
-confirms a finding that you showed to be wrong, or when the command says to. Give them the finding in the reviewer's
-words, and what you recommend. What they decide about it, a limit that they take for instance, you write in their
-words in the work's Scope or criteria: the next round judges the change against that.
+medium severity or more. Go to the person only when a correction needs something outside the scope, when a finding is
+a dependency whose known vulnerability no version corrects, which they alone can take, when a reviewer confirms a
+finding that you showed to be wrong, or when the command says to. Give them the finding in the reviewer's words, and
+what you recommend. What they decide about it, a limit or a vulnerability that they take for instance, by its name,
+you write in their words in the work's Scope or criteria: the next round judges the change against that.
 
 ## 7. Finish, and stop
 
