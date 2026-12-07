@@ -8,7 +8,7 @@ import { shellRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
 import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
-import { readProfile } from "./lib/profile.ts";
+import { defaultBranchOf } from "./lib/profile.ts";
 
 interface HookInput {
   cwd?: unknown;
@@ -24,7 +24,7 @@ function refusal(): string | null {
   return shellRefusal({
     line,
     branch: git(root, "branch", "--show-current") ?? "",
-    defaultBranch: readProfile(root).defaultBranch,
+    defaultBranch: defaultBranchOf(root),
   });
 }
 

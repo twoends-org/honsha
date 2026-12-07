@@ -145,3 +145,19 @@ export function parseProfile(text: string): Profile {
 export function readProfile(root: string): Profile {
   return parseProfile(readFileSync(join(root, PROFILE_FILE), "utf8"));
 }
+
+/**
+ * The default branch that the profile names, read alone and whatever else the profile holds. The guards stand on it,
+ * and a profile that another key makes invalid must not switch them off: where it names no branch, or cannot be read
+ * at all, the branch is the default's. What is wrong with the profile is said by the commands that read it whole.
+ */
+export function defaultBranchOf(root: string): string {
+  try {
+    const data: unknown = JSON.parse(readFileSync(join(root, PROFILE_FILE), "utf8"));
+    const named = (data as { defaultBranch?: unknown } | null)?.defaultBranch;
+    if (typeof named === "string" && named.trim() !== "") return named;
+  } catch {
+    // The default's, below.
+  }
+  return defaultProfile().defaultBranch;
+}

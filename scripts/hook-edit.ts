@@ -8,7 +8,7 @@ import { editRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
 import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
-import { readProfile } from "./lib/profile.ts";
+import { defaultBranchOf } from "./lib/profile.ts";
 
 interface HookInput {
   cwd?: unknown;
@@ -29,13 +29,15 @@ function refusal(): string | null {
   const root = findProjectRoot(dirname(file));
   if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
   const path = relative(root, file).replaceAll("\\", "/");
-  // A file of git's own folder is no file of the project: the plugin's commands keep their state there.
-  if (path === ".git" || path.startsWith(".git/")) return null;
+  // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks.
+  if (path === ".git" || path.startsWith(".git/")) {
+    return "Git's own folder is never yours to edit: the commands of `honsha` and of git write there, and what they keep is read as theirs.";
+  }
   return editRefusal({
     path,
     hasCommit: git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null,
     branch: git(root, "branch", "--show-current") ?? "",
-    defaultBranch: readProfile(root).defaultBranch,
+    defaultBranch: defaultBranchOf(root),
     read: (wanted) => (existsSync(join(root, wanted)) ? readFileSync(join(root, wanted), "utf8") : null),
   });
 }

@@ -69,11 +69,28 @@ test("a file outside the project is not the project's, wherever the session is",
   assert.equal(edit(repository, { file_path: join(temporaryFolder(), "scratch.txt") }).status, 0);
 });
 
-test("a tool input that names no file, or a profile that is wrong, stops no edit", () => {
+test("a tool input that names no file stops no edit", () => {
+  assert.equal(edit(project(), {}).status, 0);
+});
+
+test("a profile that is wrong does not switch the guard off", () => {
+  for (const profile of ["{", '{"defaultBranch": "trunk", "notAKey": 1}', "[]"]) {
+    const repository = project();
+    writeFileSync(join(repository, "honsha.json"), profile);
+    const refused = edit(repository, { file_path: "src/new.ts" });
+    assert.equal(refused.status, 2, profile);
+    assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/, profile);
+  }
+});
+
+test("git's own folder, where the commands keep the verdicts, is never the session's to edit", () => {
   const repository = project();
-  assert.equal(edit(repository, {}).status, 0);
-  writeFileSync(join(repository, "honsha.json"), "{");
-  const failed = edit(repository, { file_path: "src/new.ts" });
-  assert.equal(failed.status, 1);
-  assert.match(failed.errors, /the edit hook failed, and the edit goes on/);
+  writeWork(repository, 'One step.\n\nApproved: "ok" (2026-12-06)');
+  for (const path of [".git/honsha/review/0001-add-login/reviewer.md", ".git/hooks/pre-push", ".git/config"]) {
+    const refused = edit(repository, { file_path: path });
+    assert.equal(refused.status, 2, path);
+    assert.match(refused.errors, /^honsha: Git's own folder is never yours to edit/, path);
+  }
+  assert.equal(edit(repository, { file_path: ".github/workflows/check.yml" }).status, 0);
+  assert.equal(edit(repository, { file_path: ".gitignore" }).status, 0);
 });

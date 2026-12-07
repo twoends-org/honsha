@@ -36,6 +36,15 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
 });
 
+test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "notAKey": 1}\n');
+  assert.equal(shell(repository, "git merge work/0001-add-login").status, 2);
+  assert.equal(shell(repository, "gh pr merge 3").status, 2);
+  commitFile(repository, "honsha.json", "{\n");
+  assert.equal(shell(repository, "git push origin main").status, 2);
+});
+
 test("an input that it cannot read lets the command go on", () => {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-shell.ts")], {
     input: "not json",
