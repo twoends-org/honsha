@@ -258,11 +258,11 @@ test("the pack names the packs that the machine which built it lacks, after the 
     earlier: null,
     securityReasons: [],
     cards,
-    absent: ["python", "go"],
+    absent: ["gamma", "delta"],
   });
   assert.match(
     lacking,
-    /\n## Card: Code\n[\s\S]+\n## Cards that are not here\n\nThe profile names these packs, and the machine that built this pack does not have them: no card above is theirs,\nand nothing was held against them here\.\n\n- `python`\n- `go`\n$/,
+    /\n## Card: Code\n[\s\S]+\n## Cards that are not here\n\nThe profile names these packs, and the machine that built this pack does not have them: no card above is theirs,\nand nothing was held against them here\.\n\n- `gamma`\n- `delta`\n$/,
   );
 });
 

@@ -1,9 +1,0 @@
-{
-  "detect": [{ "file": "package.json" }],
-  "old": [
-    {
-      "files": "(^|/)(package-lock\\.json|npm-shrinkwrap\\.json|yarn\\.lock|bun\\.lockb?)$",
-      "says": "with the `node` pack the package manager is pnpm alone. Move the project to it in a work of its own, which the quick lane cannot close since it changes the lockfile (`pnpm import` makes the lockfile from npm's or yarn's)"
-    }
-  ]
-}

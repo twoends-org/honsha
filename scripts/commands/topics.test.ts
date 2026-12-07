@@ -25,14 +25,14 @@ test("alone it names the cards of the project, its packs among them, and prints 
 
 test("a pack that the profile names and the machine lacks is said, and is none of the cards", () => {
   placeHub();
-  const project = joinedProject({ packs: ["alpha", "python"] });
+  const project = joinedProject({ packs: ["alpha", "gamma"] });
   assert.match(
     shown(project),
-    /^Cards: code, security, alpha\. `honsha topics <card>` prints one\.\nThe pack `python`, which the profile names, is not found on this machine: its card is not read here\. `honsha doctor` says which hub the machine has\.\n\n# When to consider what\n/,
+    /^Cards: code, security, alpha\. `honsha topics <card>` prints one\.\nThe pack `gamma`, which the profile names, is not found on this machine: its card is not read here\. `honsha doctor` says which hub the machine has\.\n\n# When to consider what\n/,
   );
   assert.throws(
-    () => shown(project, "python"),
-    /"python" is no card on this machine: the cards are code, security, alpha, beta$/,
+    () => shown(project, "gamma"),
+    /"gamma" is no card on this machine: the cards are code, security, alpha, beta$/,
   );
 
   // A machine that names no hub has the core's cards alone, and says so of every pack.
@@ -40,7 +40,7 @@ test("a pack that the profile names and the machine lacks is said, and is none o
   const text = shown(project);
   assert.match(text, /^Cards: code, security\. /);
   assert.match(text, /^The pack `alpha`, which the profile names, is not found on this machine/m);
-  assert.match(text, /^The pack `python`, which the profile names, is not found on this machine/m);
+  assert.match(text, /^The pack `gamma`, which the profile names, is not found on this machine/m);
 });
 
 test("outside a project it names the core's cards", () => {
@@ -53,5 +53,5 @@ test("with a name it prints that card, also a pack that the project does not nam
   const project = joinedProject();
   assert.match(shown(project, "security"), /^# Security\n\nWhen: /);
   assert.equal(shown(project, "alpha"), "# Alpha\n\nWhen: the project is of alpha.\n\n1. A rule.");
-  assert.throws(() => shown(project, "python"), /"python" is no card/);
+  assert.throws(() => shown(project, "gamma"), /"gamma" is no card/);
 });

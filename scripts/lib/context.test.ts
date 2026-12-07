@@ -79,9 +79,9 @@ test("it asks for the commands where none is set", () => {
 
 test("the start context of a full project, with every line that can enter it, stays under its limit", () => {
   const context = startContext({
-    profile: { ...defaultProfile(), verify: ["pnpm check", "node --test"], packs: ["typescript", "node"] },
+    profile: { ...defaultProfile(), verify: ["pnpm check", "node --test"], packs: ["alpha", "beta"] },
     principles,
-    packs: ["typescript", "node"],
+    packs: ["alpha", "beta"],
     guard: "foreign",
     lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"] },
     // Both reports are old, which is the longest that the line of the assessments gets.
@@ -109,16 +109,16 @@ test("it says that there are lessons, where there are, and names no topic", () =
 test("it names the cards of the practice, and among them the packs of the project that the machine has", () => {
   const context = startContext({
     // The profile names a third pack, which this machine lacks: its card cannot be printed here, and is not named.
-    profile: { ...defaultProfile(), packs: ["typescript", "node", "python"] },
+    profile: { ...defaultProfile(), packs: ["alpha", "beta", "gamma"] },
     principles,
-    packs: ["typescript", "node"],
+    packs: ["alpha", "beta"],
     guard: "current",
     lessons: NONE,
     assessment: CURRENT,
   });
   assert.match(
     context,
-    /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, typescript, node\./,
+    /`honsha topics` says when to consider what, and prints the cards of the practice: code, security, alpha, beta\./,
   );
 });
 

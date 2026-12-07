@@ -71,13 +71,13 @@ It is being built step by step. This file names only what exists.
   card (`packs/<name>.md`) and, beside it, a file of what it knows of a repository (`packs/<name>.json`): the files
   that show it to `honsha init`, and those that `honsha doctor` calls old. No command names a pack, so a new one is
   those two files in the hub, under a name of small letters, digits and hyphens that is not `code` or `security`.
-  On a machine that names no hub `honsha init` looks for no pack, and says so. A pack that the profile names and the machine lacks stops nothing: the profile is the
-  same on every machine, and `honsha topics`, `honsha review`, `honsha assess` and `honsha doctor` say that the pack
-  is not found on this one, the pack of a review or of an assessment names it after the cards that it carries, and
-  the work goes on with the cards that are there. `honsha doctor` also says which packs the hub holds, and what is
-  wrong with one: a card that does not open with its title and say when it is due, or is longer than 70 lines, and
-  a file of what the pack knows that cannot be read. The two packs that the plugin still carries in its own `packs/` folder are
-  read by no command.
+  The plugin carries none. On a machine that has no pack `honsha init` looks for none, and says so. A pack that
+  the profile names and the machine lacks stops nothing: the profile is the same on every machine, and
+  `honsha topics`, `honsha review`, `honsha assess` and `honsha doctor` say that the pack is not found on this one,
+  the pack of a review or of an assessment names it after the cards that it carries, and the work goes on with the
+  cards that are there. `honsha doctor` also says which packs the hub holds, and what is wrong with one: a card
+  that does not open with its title and say when it is due, or is longer than 70 lines, and a file of what the pack
+  knows that cannot be read.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
   when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
   plugin's practice, or both. It is a work of the quick lane whose one change is the reports,

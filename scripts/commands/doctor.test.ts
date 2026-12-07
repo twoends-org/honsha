@@ -160,9 +160,9 @@ function absent(pack: string): RegExp {
 }
 
 test("a pack that the profile names and the machine lacks is said, and stops nothing", () => {
-  const project = joinedProject({ verify: ["mvn verify"], packs: ["alpha", "python"] });
+  const project = joinedProject({ verify: ["mvn verify"], packs: ["alpha", "gamma"] });
   const here = shown(project, homeWithHub());
-  assert.match(here, absent("python"));
+  assert.match(here, absent("gamma"));
   assert.doesNotMatch(here, absent("alpha"));
   // The rest of the project is said all the same.
   assert.match(here, /^off {6}the coverage of the lines that a work adds/m);
@@ -170,7 +170,7 @@ test("a pack that the profile names and the machine lacks is said, and stops not
   // Without a hub every pack of the profile is one that the machine lacks.
   const nowhere = shown(project);
   assert.match(nowhere, absent("alpha"));
-  assert.match(nowhere, absent("python"));
+  assert.match(nowhere, absent("gamma"));
 });
 
 test("with a pack it names the tracked files that the pack calls old, in any folder, and no other", () => {

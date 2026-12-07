@@ -94,10 +94,20 @@ test("a key of every object is no key of the profile", () => {
 
 test("the packs are named, whether or not this machine has them, by names that are no path", () => {
   // No machine is asked whether it has them: the profile is the same on every machine.
-  assert.deepEqual(parseProfile('{"packs": ["typescript", "node-22"]}').packs, ["typescript", "node-22"]);
+  assert.deepEqual(parseProfile('{"packs": ["alpha", "beta-2"]}').packs, ["alpha", "beta-2"]);
   assert.deepEqual(parseProfile("{}").packs, []);
   // A card of the core's is every project's, and no pack.
-  const wrongs = ['"node"', "[5]", '[""]', '["Node"]', '["../core/index"]', '["a/b"]', '["a.b"]', '["-a"]', '["code"]'];
+  const wrongs = [
+    '"alpha"',
+    "[5]",
+    '[""]',
+    '["Alpha"]',
+    '["../core/index"]',
+    '["a/b"]',
+    '["a.b"]',
+    '["-a"]',
+    '["code"]',
+  ];
   for (const wrong of wrongs) {
     assert.throws(
       () => parseProfile(`{"packs": ${wrong}}`),

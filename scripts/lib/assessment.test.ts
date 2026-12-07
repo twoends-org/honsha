@@ -267,7 +267,7 @@ test("the pack of security names the commit, the scans with their logs, the fold
     sensitive: ["authentication, sessions or permissions: src/auth.js"],
     last: { ...LAST, readAt: "docs/security/assessment.md" },
     cards: ["# Security\n\nWhen: always.\n"],
-    absent: ["python"],
+    absent: ["gamma"],
   });
   assert.match(
     pack,
@@ -296,7 +296,7 @@ test("the pack of security names the commit, the scans with their logs, the fold
   assert.match(pack, /- authentication, sessions or permissions: src\/auth\.js/);
   assert.match(pack, /^## Card: Security$/m);
   // A pack that the machine which built this one lacks is named after the cards.
-  assert.match(pack, /\n## Card: Security\n[\s\S]+\n## Cards that are not here\n\n.+\n.+\n\n- `python`\n$/);
+  assert.match(pack, /\n## Card: Security\n[\s\S]+\n## Cards that are not here\n\n.+\n.+\n\n- `gamma`\n$/);
   assert.doesNotMatch(pack, /First principles|When to consider what/);
 });
 

@@ -16,13 +16,15 @@ session here starts with the workflow.
 2. Run `honsha init`. It writes `honsha.json` with what it could detect, the documents of `docs/project/` as
    templates and the pre-push guard, and says what comes next.
 3. Put the profile to the person in one message. Show what was detected, the default branch, the host and the packs,
-   for their yes. Ask what nothing detects, each with the answer that you recommend: the language of the project's
-   documents (`language`), the commands that check the project (`verify`), whether anyone can read the repository
-   (`public`), and the paths that are always read for security (`sensitivePaths`). Where the project's tests can
-   write a coverage report in LCOV, ask whether a work's added lines are held to it (`coverageReport`, written by a
-   command of `verify` and ignored by git, and `coverageMinimum`). Run `honsha doctor` too, and say in the same
-   message what it calls old: what a pack of the project asks of the repository as it is. Each is a work of its own,
-   after this one, and `honsha doctor` names it until it is done.
+   for their yes. The packs are those of the machine's hub that the repository shows: where the command said that it
+   looked for none, say so, and the packs are the person's to name. Ask what nothing detects, each with the answer
+   that you recommend: the language of the project's documents (`language`), the commands that check the project
+   (`verify`), whether anyone can read the repository (`public`), and the paths that are always read for security
+   (`sensitivePaths`). Where the project's tests can write a coverage report in LCOV, ask whether a work's added
+   lines are held to it (`coverageReport`, written by a command of `verify` and ignored by git, and
+   `coverageMinimum`). Run `honsha doctor` too, and say in the same message what it calls old: what a pack of the
+   project asks of the repository as it is. Each is a work of its own, after this one, and `honsha doctor` names it
+   until it is done.
 4. Open the work as the command said. In it, write their answers in the profile and fill `docs/project/` in from the
    code, in the profile's language: what is so today. A goal or a decision that you do not know you ask for, or you
    write that none is recorded: you invent none.

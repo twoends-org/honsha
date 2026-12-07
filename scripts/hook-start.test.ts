@@ -61,7 +61,7 @@ test("from a folder inside the project it finds the project", () => {
 
 test("it names the cards of the packs that the machine has, and starts all the same where it lacks one or names no hub", () => {
   const repository = temporaryRepository();
-  writeFileSync(join(repository, "honsha.json"), '{"packs": ["alpha", "python"]}\n');
+  writeFileSync(join(repository, "honsha.json"), '{"packs": ["alpha", "gamma"]}\n');
   placeHub();
   const here = startIn(repository);
   assert.equal(here.status, 0);

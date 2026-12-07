@@ -99,14 +99,18 @@ test("it names the packs of the machine's hub that the files at the root show", 
   assert.deepEqual(packsWith({ "beta.json": "{}\n" }), ["beta"]);
 });
 
-test("on a machine that names no hub it names no pack, whatever the root holds, and says that it looked for none", () => {
-  const skipped = /^skipped {2}the project's packs: this machine names no hub, so none was looked for\. /m;
+test("on a machine that has no pack it names none, whatever the root holds, and says that it looked for none", () => {
+  const skipped = /^skipped {2}the project's packs: this machine has no pack, so none was looked for\. /m;
   removeHub();
   assert.deepEqual(packsWith({ "alpha.toml": "beta = 1\n", "beta.json": "{}\n" }), []);
   const repository = temporaryRepository();
   assert.match(runInit(repository).join("\n"), skipped);
   // Run again it writes no profile, and has nothing to say of the packs.
   assert.doesNotMatch(runInit(repository).join("\n"), skipped);
+
+  // A hub that holds no pack is the same to a repository that joins as no hub.
+  placeHub({});
+  assert.match(runInit(temporaryRepository()).join("\n"), skipped);
 
   placeHub();
   assert.doesNotMatch(runInit(temporaryRepository()).join("\n"), skipped);

@@ -57,12 +57,12 @@ test("a pack is a card whose name a profile can hold: no other file of the folde
 
 test("the packs that a project names are those that the machine has and those that it lacks, each said in a line", () => {
   const folder = packsOf();
-  assert.deepEqual(packsHere(["beta", "python", "alpha"], folder), { found: ["beta", "alpha"], absent: ["python"] });
+  assert.deepEqual(packsHere(["beta", "gamma", "alpha"], folder), { found: ["beta", "alpha"], absent: ["gamma"] });
   assert.deepEqual(packsHere(["alpha"], null), { found: [], absent: ["alpha"] });
   assert.deepEqual(packsHere([], folder), { found: [], absent: [] });
   assert.deepEqual(absentLines([]), []);
-  assert.deepEqual(absentLines(["python"]), [
-    "The pack `python`, which the profile names, is not found on this machine: its card is not read here. `honsha doctor` says which hub the machine has.",
+  assert.deepEqual(absentLines(["gamma"]), [
+    "The pack `gamma`, which the profile names, is not found on this machine: its card is not read here. `honsha doctor` says which hub the machine has.",
   ]);
 });
 
@@ -168,8 +168,8 @@ test("a card is the core's or a pack's of the machine, and one that does not exi
   assert.match(readCard("code", folder), /^# Code\n/);
   assert.equal(readCard("alpha", folder), "# Alpha\n\nWhen: the project is of alpha.\n\n1. A rule.\n");
   assert.throws(
-    () => readCard("python", folder),
-    /"python" is no card on this machine: the cards are code, security, alpha, beta$/,
+    () => readCard("gamma", folder),
+    /"gamma" is no card on this machine: the cards are code, security, alpha, beta$/,
   );
   assert.throws(() => readCard("alpha", null), /"alpha" is no card on this machine: the cards are code, security$/);
   // A name leads to no file outside the two folders of the cards.

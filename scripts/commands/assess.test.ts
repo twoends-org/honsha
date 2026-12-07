@@ -132,13 +132,13 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
 test("the packs carry the cards of the project's packs that the machine has, and name one that it lacks, which is said", (t) => {
   t.after(removeHub);
   placeHub();
-  const { repository, shown } = assessed([], { packs: ["alpha", "python"] });
+  const { repository, shown } = assessed([], { packs: ["alpha", "gamma"] });
   for (const kind of ["security", "quality"]) {
     const pack = readFileSync(join(folderOf(repository), `${kind}-pack.md`), "utf8");
     assert.match(pack, /^## Card: Alpha$/m, kind);
-    assert.match(pack, /\n## Cards that are not here\n[\s\S]+\n- `python`\n$/, kind);
+    assert.match(pack, /\n## Cards that are not here\n[\s\S]+\n- `gamma`\n$/, kind);
   }
-  assert.match(shown, /^The pack `python`, which the profile names, is not found on this machine/m);
+  assert.match(shown, /^The pack `gamma`, which the profile names, is not found on this machine/m);
   assert.doesNotMatch(shown, /The pack `alpha`/);
   assert.match(shown, /honsha:security-assessor {3}Assessment pack: /);
 });

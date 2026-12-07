@@ -1,3 +1,0 @@
-{
-  "detect": [{ "file": "tsconfig.json" }, { "file": "package.json", "holds": "\"typescript\"\\s*:" }]
-}
