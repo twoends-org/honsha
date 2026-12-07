@@ -62,6 +62,23 @@ test("it says which model the reviewers and assessors run on, from the file of t
   assert.match(shown(project), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
 });
 
+test("it says whether the lines that a work adds are measured, and by which keys of the profile where they are not", () => {
+  const off = shown(joinedProject());
+  assert.match(
+    off,
+    /^off {6}the coverage of the lines that a work adds: `coverageReport` in the profile names no report\. /m,
+  );
+  assert.match(
+    off,
+    /^off {6}the duplicates among the lines that a work adds: `duplicates` in the profile names no folder/m,
+  );
+
+  const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85, duplicates: ["src", "lib"] }));
+  assert.match(on, /^ok {7}the tests must run 85% of the lines that a work adds, by lcov\.info$/m);
+  assert.match(on, /^ok {7}the lines that a work adds are read for duplicates under src, lib$/m);
+  assert.doesNotMatch(on, /^off /m);
+});
+
 test("it says so where the profile names no command that checks the project", () => {
   assert.match(shown(joinedProject({})), /^missing {2}the commands that check the project/m);
 });

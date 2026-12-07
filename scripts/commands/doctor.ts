@@ -9,7 +9,7 @@ import { protectionLine, protectionOf, workflowLine } from "../lib/host.ts";
 import { JUDGING, MODELS_FILE, parseModels } from "../lib/models.ts";
 import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
-import { readProfile } from "../lib/profile.ts";
+import { readProfile, type Profile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
 
@@ -50,6 +50,21 @@ function modelsLine(machine: string): string {
   } catch (error) {
     return `wrong    ${error instanceof Error ? error.message : String(error)} (${file})`;
   }
+}
+
+/**
+ * Whether the lines that a work adds are measured in this project, and by which keys of the profile they are where
+ * they are not: a project that joined before the measures were there has no other way to learn of them.
+ */
+function measuresLines({ coverageReport, coverageMinimum, duplicates }: Profile): string[] {
+  return [
+    coverageReport === ""
+      ? "off      the coverage of the lines that a work adds: `coverageReport` in the profile names no report. Have a command of `verify` write one in LCOV, a file that git ignores, and name it there"
+      : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`,
+    duplicates.length === 0
+      ? "off      the duplicates among the lines that a work adds: `duplicates` in the profile names no folder of code to read"
+      : `ok       the lines that a work adds are read for duplicates under ${duplicates.join(", ")}`,
+  ];
 }
 
 /** The lockfiles of the package managers that the practice does not use, among the tracked files. */
@@ -95,6 +110,7 @@ export function doctor(folder: string, log: Log): void {
     log("ok       the machine's folder, where the lessons of this machine are kept");
     log(modelsLine(machine));
   }
+  for (const line of measuresLines(profile)) log(line);
   for (const lockfile of otherManagers(tracked)) {
     log(
       `old      ${lockfile}: the practice here is pnpm alone. Move the project to it in a work of its own (\`pnpm import\` makes the lockfile from npm's or yarn's)`,

@@ -86,7 +86,8 @@ It is being built step by step. This file names only what exists.
   folders that the profile names (`duplicates`), a row of six lines or more that the change adds and that is written
   elsewhere too, white space apart, goes to the author and into the review's pack, where the reviewer judges it,
   since two places can be alike for a reason. No option skips either: the profile is the one place that sets them, and
-  a change of the profile is always read for security.
+  a change of the profile is always read for security. `honsha doctor` says of each whether the project has it, and
+  which key turns it on.
 - **The edit gate.** A hook refuses the session's edit of a project's file outside a work's branch, on a closed work,
   and in the standard and planned lanes until the plan is approved; the work's own file is always open. It judges the
   edit tools alone, so it stops a mistake: what a shell command writes gets past it.
