@@ -122,7 +122,8 @@ It is being built step by step. This file names only what exists.
   dependency the project holds already comes with time, and no work brings it in, so between two assessments only the
   host tells of it. Of another host the plugin can ask neither, and says that both are the person's to see to. On any
   host it says whether a pipeline that the repository holds runs the project's checks: a workflow of GitHub or Gitea,
-  `.gitlab-ci.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, a `Jenkinsfile` and the like.- **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
+  `.gitlab-ci.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, a `Jenkinsfile` and the like.
+- **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
   of Conventional Commits: `<type>(<scope>): <subject>`, the scope where it helps, the subject with a lower-case
   start and no full stop. What git writes by itself passes: a merge, a revert, the commits that a rebase folds. It is
   refused as the commit is made, when the message costs nothing to write again; it too stops a mistake, and
