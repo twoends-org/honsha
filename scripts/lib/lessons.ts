@@ -88,17 +88,21 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
   return { symptom: found.get("Symptom") ?? "", cause: found.get("Cause") ?? "", do: found.get("Do") ?? "" };
 }
 
+/** The two lines of a topic's file that its readers are shown: a lesson's heading, and a field of it. */
+const HEADING_LINE = /^## (.+)$/;
+const FIELD_LINE = /^- (Symptom|Cause|Do): (.*)$/;
+
 /** The lessons of a topic's file. A lesson is a `## ` heading and what follows it; a field that is not there is empty. */
 export function parseTopic(text: string): Lesson[] {
   const lessons: Lesson[] = [];
   for (const line of text.split(/\r?\n/)) {
-    const heading = /^## (.+)$/.exec(line)?.[1];
+    const heading = HEADING_LINE.exec(line)?.[1];
     if (heading !== undefined) {
       lessons.push({ heading: heading.trim(), symptom: "", cause: "", do: "" });
       continue;
     }
     const last = lessons.at(-1);
-    const [, field, value = ""] = /^- (Symptom|Cause|Do): (.*)$/.exec(line) ?? [];
+    const [, field, value = ""] = FIELD_LINE.exec(line) ?? [];
     if (last === undefined || field === undefined) continue;
     if (field === "Symptom") last.symptom = value.trim();
     else if (field === "Cause") last.cause = value.trim();
@@ -111,8 +115,58 @@ function renderLesson(lesson: Lesson): string[] {
   return [`## ${lesson.heading}`, "", `- Symptom: ${lesson.symptom}`, `- Cause: ${lesson.cause}`, `- Do: ${lesson.do}`];
 }
 
-const alike = (one: string, other: string): boolean =>
-  one.toLowerCase().replace(/\W+/g, " ").trim() === other.toLowerCase().replace(/\W+/g, " ").trim();
+/** A symptom by its letters and digits alone, of any script. */
+const bare = (symptom: string): string =>
+  symptom
+    .toLowerCase()
+    .replace(/[^\p{L}\p{N}]+/gu, " ")
+    .trim();
+
+/** Whether two symptoms are one, whatever their case, their spaces and their marks. One that says nothing is none. */
+export const sameSymptom = (one: string, other: string): boolean => bare(one) !== "" && bare(one) === bare(other);
+
+/**
+ * What is wrong with a topic's file, by what its readers would miss: the commands write a file that has none of
+ * this, and a hand may write one that does. What stands under the title, before the first lesson, is its author's.
+ */
+export function topicProblems(text: string): string[] {
+  const lessons = parseTopic(text);
+  if (lessons.length === 0) {
+    return ["it holds no lesson: a lesson is a `## ` heading and three lines, `- Symptom: `, `- Cause: ` and `- Do: `"];
+  }
+  // The lines of each lesson that are no field of it, in the order of the lessons.
+  const stray: string[][] = [];
+  for (const line of text.split(/\r?\n/)) {
+    if (HEADING_LINE.test(line)) stray.push([]);
+    else if (line.trim() !== "" && !FIELD_LINE.test(line)) stray.at(-1)?.push(line.trim());
+  }
+  const problems =
+    lessons.length > TOPIC_CAP ? [`it holds ${lessons.length} lessons, and ${TOPIC_CAP} is the most`] : [];
+  // A lesson is named by its place too: two of one day, or of one work, have one heading.
+  const named = (index: number): string => `lesson ${index + 1}, "${lessons[index]?.heading ?? ""}",`;
+  lessons.forEach((lesson, index) => {
+    const name = named(index);
+    const held: Record<Field, string> = { Symptom: lesson.symptom, Cause: lesson.cause, Do: lesson.do };
+    const lacking = FIELDS.filter((field) => held[field] === "");
+    if (lacking.length > 0) problems.push(`${name} lacks ${lacking.map((field) => `\`${field}\``).join(", ")}`);
+    const lines = stray[index] ?? [];
+    if (lines.length > 0) {
+      const count =
+        lines.length === 1
+          ? "1 line that is no field of it, and its readers are not shown it"
+          : `${lines.length} lines that are no field of it, and its readers are not shown them`;
+      problems.push(`${name} holds ${count}: "${(lines[0] ?? "").slice(0, 60)}"`);
+    }
+    for (const field of FIELDS.filter((each) => held[each].length > FIELD_LIMIT)) {
+      problems.push(
+        `in ${name} \`${field}\` is ${held[field].length} characters long, and its readers are shown the first ${FIELD_LIMIT}`,
+      );
+    }
+    const same = lessons.findIndex((earlier) => sameSymptom(earlier.symptom, lesson.symptom));
+    if (same !== -1 && same < index) problems.push(`${name} holds the symptom of ${named(same).slice(0, -1)}`);
+  });
+  return problems;
+}
 
 /** The text of a topic's file with one more lesson at its end. `text` is null where the topic has no file yet. */
 export function addLesson(text: string | null, topic: string, lesson: Lesson): string {
@@ -123,7 +177,7 @@ export function addLesson(text: string | null, topic: string, lesson: Lesson): s
         "lessons become one or one that no longer holds goes, then add this one",
     );
   }
-  const same = before.find((each) => alike(each.symptom, lesson.symptom));
+  const same = before.find((each) => sameSymptom(each.symptom, lesson.symptom));
   if (same !== undefined)
     throw new Error(
       `the topic "${topic}" holds this symptom already, under "${same.heading}": correct that lesson in its file instead`,
@@ -138,10 +192,10 @@ export function wordsHeld(topic: string, lesson: Lesson, words: string[]): numbe
   return words.filter((word) => text.includes(word.toLowerCase())).length;
 }
 
-/** A lesson as `honsha lesson find` prints it. */
-// A file that a hand wrote may hold a field longer than a lesson's: its reader is shown no more than a lesson holds.
-const cut = (field: string): string => (field.length > FIELD_LIMIT ? `${field.slice(0, FIELD_LIMIT)}…` : field);
+/** A field as its reader is shown it: a file that a hand wrote may hold one longer than a lesson's. */
+export const cut = (field: string): string => (field.length > FIELD_LIMIT ? `${field.slice(0, FIELD_LIMIT)}…` : field);
 
+/** A lesson as `honsha lesson find` prints it. */
 export function shownLesson(topic: string, store: Store, lesson: Lesson): string[] {
   return [
     `${topic} (${store}), ${lesson.heading}`,

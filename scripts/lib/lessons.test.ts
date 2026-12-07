@@ -7,8 +7,10 @@ import {
   lessonsLine,
   parseFields,
   parseTopic,
+  sameSymptom,
   shownLesson,
   TOPIC_CAP,
+  topicProblems,
   wordsHeld,
   type Lesson,
 } from "./lessons.ts";
@@ -83,6 +85,16 @@ test("a symptom that the topic holds already is not written twice", () => {
   );
 });
 
+test("two symptoms are one whatever their case and their marks, in any script, and none is one with nothing", () => {
+  assert.ok(sameSymptom("CI fails.", "ci  fails"));
+  assert.ok(sameSymptom("Il test è lento", "il test È lento!"));
+  assert.ok(!sameSymptom("Il test è lento", "Il test e lento"));
+  assert.ok(!sameSymptom("ビルドが失敗する", "テストが遅い"));
+  assert.ok(sameSymptom("ビルドが失敗する。", "ビルドが失敗する"));
+  assert.ok(!sameSymptom("", ""));
+  assert.ok(!sameSymptom("...", ""));
+});
+
 test("a file that a person rewrote by hand is still read", () => {
   const text =
     "# Lessons: build\n\nSome words of the person.\n\n## Lockfiles\n\n- Symptom: CI fails.\n- Do: Commit the lockfile.\n\n## Empty\n";
@@ -90,6 +102,54 @@ test("a file that a person rewrote by hand is still read", () => {
     { heading: "Lockfiles", symptom: "CI fails.", cause: "", do: "Commit the lockfile." },
     { heading: "Empty", symptom: "", cause: "", do: "" },
   ]);
+});
+
+test("a topic's file that a hand wrote is told what is wrong with it, by what its readers would miss", () => {
+  const written = addLesson(addLesson(null, "build", lesson(1)), "build", lesson(2));
+  assert.deepEqual(topicProblems(written), []);
+  // What a person says under the title, before the first lesson, is theirs to say.
+  assert.deepEqual(topicProblems(written.replace("\n\n## ", "\n\nSome words of the person.\n\n## ")), []);
+  assert.deepEqual(topicProblems(written.replaceAll("\n", "\r\n")), []);
+
+  assert.deepEqual(topicProblems("# Lessons: build\n\nNothing yet.\n"), [
+    "it holds no lesson: a lesson is a `## ` heading and three lines, `- Symptom: `, `- Cause: ` and `- Do: `",
+  ]);
+
+  const wrong = [
+    "# Lessons: build",
+    "",
+    "## First",
+    "",
+    "- Symptom: CI fails.",
+    "  It fails on the second run too.",
+    "- Cause: The lockfile was missing.",
+    "Do: Commit it.",
+    "",
+    "## Second",
+    "",
+    "- Symptom: ci  fails",
+    `- Cause: ${"x".repeat(FIELD_LIMIT + 1)}`,
+    "- Do: Commit it.",
+    "",
+  ].join("\n");
+  // A lesson is named by its place too: two of one day, or of one work, have one heading.
+  assert.deepEqual(topicProblems(wrong), [
+    'lesson 1, "First", lacks `Do`',
+    'lesson 1, "First", holds 2 lines that are no field of it, and its readers are not shown them: "It fails on the second run too."',
+    'in lesson 2, "Second", `Cause` is 301 characters long, and its readers are shown the first 300',
+    'lesson 2, "Second", holds the symptom of lesson 1, "First"',
+  ]);
+  // Two lessons that lack their symptom are not one lesson twice.
+  assert.deepEqual(topicProblems("# Lessons: build\n\n## 2026-12-01\n\n- Do: a\n---\n\n## 2026-12-01\n\n- Do: b\n"), [
+    'lesson 1, "2026-12-01", lacks `Symptom`, `Cause`',
+    'lesson 1, "2026-12-01", holds 1 line that is no field of it, and its readers are not shown it: "---"',
+    'lesson 2, "2026-12-01", lacks `Symptom`, `Cause`',
+  ]);
+
+  let full: string | null = null;
+  for (let number = 1; number <= TOPIC_CAP; number += 1) full = addLesson(full, "build", lesson(number));
+  const over = `${full ?? ""}\n## One more\n\n- Symptom: Another.\n- Cause: A cause.\n- Do: A thing to do.\n`;
+  assert.deepEqual(topicProblems(over), ["it holds 11 lessons, and 10 is the most"]);
 });
 
 test("a lesson is found by the words that it holds, in its topic or its text, whatever the case", () => {

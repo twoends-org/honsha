@@ -64,7 +64,11 @@ It is being built step by step. This file names only what exists.
   the hub's own repository, with a work of it, as a project's lesson is written in its own. A session that works
   on a project writes nothing in the hub. A topic holds ten lessons at most, and a field 300 characters: a full
   topic is rewritten before it grows. The session's start says that there are lessons, and `honsha work new` shows
-  a work the lessons that hold a word of its name, five at most, so that nobody has to remember to look.
+  a work the lessons that hold a word of its name, five at most, so that nobody has to remember to look. What
+  leads a lesson to the hub is the person: on a machine that names a hub, `honsha work check` names the lessons
+  that the work wrote, and the session says which would hold for other projects too. `honsha lesson add project`
+  says when the hub holds the same symptom already, and `honsha doctor` names the topics of the hub's lessons and
+  what is wrong with a file of them, as a hand may leave it.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`) and an index of when to consider what (`core/index.md`): the
   rest of good practice is not written out, only named with the case in which it is due. None of this enters the

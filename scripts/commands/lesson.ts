@@ -9,6 +9,7 @@ import { hubHere, isFile, isFolder } from "../lib/hub.ts";
 import {
   addLesson,
   checkTopic,
+  cut,
   HUB_LESSONS,
   isStore,
   isTopic,
@@ -16,6 +17,7 @@ import {
   MACHINE_LESSONS,
   parseFields,
   parseTopic,
+  sameSymptom,
   shownLesson,
   STORES,
   TOPIC_CAP,
@@ -46,13 +48,17 @@ function storeFolder(root: string, store: Store): string | null {
   return hub === null ? null : join(hub, HUB_LESSONS);
 }
 
+interface Topic {
+  topic: string;
+  text: string;
+}
+
 /**
- * The topics of a store, in order, each with the text of its file. A file whose name is no topic's is none: a hub's
+ * The topics of a folder, in order, each with the text of its file. A file whose name is no topic's is none: a hub's
  * folder of lessons may hold what its owner put there. Neither is what cannot be read: a session starts, and a work
  * opens, whatever a store holds.
  */
-function topicsOf(root: string, store: Store): { topic: string; text: string }[] {
-  const folder = storeFolder(root, store);
+function topicsIn(folder: string | null): Topic[] {
   if (folder === null || !isFolder(folder)) return [];
   return (read(() => readdirSync(folder)) ?? [])
     .filter((file) => file.endsWith(".md") && isTopic(file.slice(0, -".md".length)) && isFile(join(folder, file)))
@@ -61,6 +67,21 @@ function topicsOf(root: string, store: Store): { topic: string; text: string }[]
       const text = read(() => readFileSync(join(folder, file), "utf8"));
       return text === null ? [] : [{ topic: file.slice(0, -".md".length), text }];
     });
+}
+
+function topicsOf(root: string, store: Store): Topic[] {
+  return topicsIn(storeFolder(root, store));
+}
+
+/**
+ * The folder of the hub's lessons and its topics: null where the machine of this home names no hub, or one whose
+ * folder is gone, which `honsha doctor` says in the line of the hub.
+ */
+export function hubLessons(home?: string): { folder: string; topics: Topic[] } | null {
+  const hub = hubHere(home);
+  if (hub === null || !isFolder(hub)) return null;
+  const folder = join(hub, HUB_LESSONS);
+  return { folder, topics: topicsIn(folder) };
 }
 
 /** The names of the topics that hold a lesson, by store: the start context says whether there is any. */
@@ -138,7 +159,59 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   if (!others.includes(topic) && others.length > 0) {
     log(`"${topic}" is a new topic. If the lesson belongs to one of these, move it there: ${others.join(", ")}.`);
   }
+  // Every project reads the hub's lessons: one of the project's that says the same is read twice.
+  const held = store === "project" ? heldByHub(root, lesson.symptom) : null;
+  if (held !== null) {
+    log(
+      `The hub's lessons hold this symptom already, in \`${held.topic}\` under "${held.heading}", and every project ` +
+        "reads it there: keep this one only if it says more of this project, and take it out of its file before " +
+        "the commit if it does not.",
+    );
+  }
   if (store !== "machine") log("Commit it with the work.");
+}
+
+/** The lesson of the hub's that holds this symptom, or null. */
+function heldByHub(root: string, symptom: string): { topic: string; heading: string } | null {
+  for (const { topic, text } of topicsOf(root, "hub")) {
+    const same = parseTopic(text).find((each) => sameSymptom(each.symptom, symptom));
+    if (same !== undefined) return { topic, heading: same.heading };
+  }
+  return null;
+}
+
+/**
+ * What `honsha work check` says of the lessons that a work wrote in the project, which their headings name: the
+ * person hears of them before the close, and says which are for the hub. Nothing on a machine that has no hub, where
+ * there is nowhere else for a lesson to hold. The session is told to write nothing there: what it reads here it
+ * follows.
+ */
+export function lessonsOfWork(root: string, name: string): string[] {
+  if (hubLessons() === null) return [];
+  const written = topicsOf(root, "project").flatMap(({ topic, text }) =>
+    parseTopic(text)
+      .filter((lesson) => lesson.heading.endsWith(`, ${name}`))
+      .map((lesson) => {
+        const held = heldByHub(root, lesson.symptom);
+        const already = held === null ? "" : ` (the hub's lessons hold this symptom already, in \`${held.topic}\`)`;
+        return `- ${topic}: ${cut(lesson.symptom)}${already}`;
+      }),
+  );
+  if (written.length === 0) return [];
+  const hub =
+    "Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own " +
+    "repository, by a work of it, and taking one there is the person's to do.";
+  return written.length === 1
+    ? [
+        "The work wrote this lesson:",
+        ...written,
+        `Show it to the person, and say whether it would hold for other projects too. ${hub}`,
+      ]
+    : [
+        "The work wrote these lessons:",
+        ...written,
+        `Show them to the person, and say which would hold for other projects too. ${hub}`,
+      ];
 }
 
 /** The most lessons that one search prints: what holds the most words is among them. */

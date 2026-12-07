@@ -9,11 +9,14 @@ import {
   isolateGit,
   joinedProject,
   mustGit,
+  placeHub,
+  removeHub,
   temporaryFolder,
   temporaryRepository,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
 import { personWrote } from "../lib/project.ts";
+import { lessonAdd } from "./lesson.ts";
 import { workCheck, workClose, workLane, workNew, workReopen } from "./work.ts";
 
 isolateGit();
@@ -142,6 +145,31 @@ test("a check of a complete work passes and changes nothing", () => {
   );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
+});
+
+test("a check names the lessons that the work wrote, for the person to say which are for the hub", () => {
+  const repository = joinedProject();
+  placeHub();
+  open(repository, "add-login");
+  lessonAdd(
+    repository,
+    "project",
+    "build",
+    "Symptom: The build fails in CI.\nCause: No lockfile.\nDo: Commit it.\n",
+    TODAY,
+    () => {},
+  );
+  fillWork(repository, "0001-add-login");
+  assert.match(
+    capture((log) => workCheck(repository, log)),
+    /\n\nThe work wrote this lesson:\n- build: The build fails in CI\.\nShow it to the person, and say whether it would hold for other projects too\. Write nothing in the hub from here: .+\n\nThe work can be closed\. /,
+  );
+  // On a machine without a hub there is nowhere else for a lesson to hold, and the check says nothing of them.
+  removeHub();
+  assert.doesNotMatch(
+    capture((log) => workCheck(repository, log)),
+    /lesson/,
+  );
 });
 
 test("closing records the verification in one commit of the file alone", () => {

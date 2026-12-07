@@ -16,12 +16,14 @@ import {
   protectionOf,
 } from "../lib/host.ts";
 import { HUB_FILE, isFolder } from "../lib/hub.ts";
+import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
 import { hubLine } from "./hub.ts";
+import { hubLessons } from "./lesson.ts";
 import { settingLine } from "./levels.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
 
@@ -91,6 +93,28 @@ function hubPacksLines(folder: string | null): string[] {
 }
 
 /**
+ * The topics of the hub's lessons, and what is wrong with the file of one: a hand may write or rewrite it, and then
+ * no command has checked it. Nothing where the hub's own line says that there is no hub to read.
+ */
+function hubLessonsLines(home: string): string[] {
+  const held = hubLessons(home);
+  if (held === null) return [];
+  if (held.topics.length === 0) {
+    return [
+      "off      the lessons of the hub: it holds none. They are written in the hub's own repository, never from another project: a topic is a file, `lessons/<topic>.md`, with a name in small letters, digits and hyphens, that holds its title, `# Lessons: <topic>`, then each lesson as a `## ` heading and three lines, `- Symptom: `, `- Cause: ` and `- Do: `",
+    ];
+  }
+  const wrong = held.topics.flatMap(({ topic, text }) =>
+    topicProblems(text).map(
+      (problem) =>
+        `wrong    the hub's lessons of \`${topic}\`: ${problem} (${join(held.folder, `${topic}.md`).replaceAll("\\", "/")})`,
+    ),
+  );
+  const named = held.topics.map(({ topic, text }) => `${topic} (${parseTopic(text).length})`);
+  return [`ok       the lessons of the hub: ${named.join(", ")}`, ...wrong];
+}
+
+/**
  * Whether the lines that a work adds are held to a coverage in this project, and by which key of the profile they are
  * where they are not: a project that joined before the measure was there has no other way to learn of it.
  */
@@ -110,6 +134,7 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   log(orWrong(() => hubLine(home), join(home, HUB_FILE)));
   const packs = packsFolder(home);
   for (const line of hubPacksLines(packs)) log(line);
+  for (const line of hubLessonsLines(home)) log(line);
 
   const root = findProjectRoot(folder);
   if (root === null) {

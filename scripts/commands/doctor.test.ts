@@ -139,6 +139,36 @@ test("it says what is wrong with a pack of the hub, its card or the file of what
   assert.equal(text.match(/^wrong /gm)?.length, 2);
 });
 
+test("it names the topics of the hub's lessons, and says what is wrong with a file that a hand wrote", () => {
+  const home = temporaryFolder();
+  const hub = placeHub(TEST_PACKS, home);
+  assert.match(
+    shown(temporaryFolder(), home),
+    /^off {6}the lessons of the hub: it holds none\. They are written in the hub's own repository, never from another project: a topic is a file, `lessons\/<topic>\.md`, /m,
+  );
+
+  mkdirSync(join(hub, "lessons"));
+  writeFileSync(
+    join(hub, "lessons", "store.md"),
+    "# Lessons: store\n\n## 2026-12-01\n\n- Symptom: one\n- Cause: b\n- Do: c\n\n## 2026-12-02\n\n- Symptom: two\n- Cause: b\n- Do: c\n",
+  );
+  writeFileSync(join(hub, "lessons", "shell.md"), "# Lessons: shell\n\n## 2026-12-02\n\n- Symptom: a\n- Do: c\n");
+  // A file whose name is no topic's is the hub's own, and nothing is said of it.
+  writeFileSync(join(hub, "lessons", "README.md"), "# The lessons\n");
+  const text = shown(temporaryFolder(), home);
+  assert.match(text, /^ok {7}the lessons of the hub: shell \(1\), store \(2\)$/m);
+  assert.match(
+    text,
+    /^wrong {4}the hub's lessons of `shell`: lesson 1, "2026-12-02", lacks `Cause` \(.+\/lessons\/shell\.md\)$/m,
+  );
+  assert.equal(text.match(/^wrong /gm)?.length, 1);
+
+  // A machine that names no hub, or whose hub is gone, is told so in the hub's own line, and nothing of lessons.
+  assert.doesNotMatch(shown(temporaryFolder()), /the lessons of the hub/);
+  rmSync(hub, { recursive: true });
+  assert.doesNotMatch(shown(temporaryFolder(), home), /the lessons of the hub/);
+});
+
 test("with a file of the hub's that cannot be read it says so, and every pack of the profile is one that the machine lacks", () => {
   const home = homeWithHub();
   writeFileSync(join(home, "hub.json"), "folder = here\n");

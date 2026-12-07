@@ -92,7 +92,8 @@ says where their words go; you never write them there before their yes.
    work's commits, stop at once and tell the person: you never rewrite the branch and never silence the scanner by
    yourself.
 3. Tell the person what changed and how to try it, and what they would not expect: a deviation, a finding that the
-   reviewers left open, something left over. Stop for their verification.
+   reviewers left open, something left over. Where the check names lessons that the work wrote, show them, and say
+   which would hold for other projects too. Stop for their verification.
 
 ## 8. Close
 

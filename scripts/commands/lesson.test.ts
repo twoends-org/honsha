@@ -16,7 +16,7 @@ import {
   temporaryFolder,
   temporaryRepository,
 } from "../lib/testing.ts";
-import { lessonAdd, lessonFind, lessonTopics } from "./lesson.ts";
+import { lessonAdd, lessonFind, lessonsOfWork, lessonTopics } from "./lesson.ts";
 import { workNew } from "./work.ts";
 
 isolateGit();
@@ -198,6 +198,74 @@ test("a new topic names the ones that the store has, so that a lesson is not put
   );
   assert.doesNotMatch(again, /new topic/);
   assert.match(again, /\(2 of 10\)/);
+});
+
+test("a project's lesson whose symptom the hub holds already is written, and said to be there", () => {
+  const { repository, hub } = projectWithWork();
+  mkdirSync(join(hub, "lessons"));
+  writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
+  const same =
+    "Symptom: an install took a version that was published an hour before\nCause: No wait here.\nDo: Set it.\n";
+  const shown = capture((log) => lessonAdd(repository, "project", "install", same, TODAY, log));
+  assert.match(
+    shown,
+    /^added {4}docs\/lessons\/install\.md \(1 of 10\)\nThe hub's lessons hold this symptom already, in `store` under "2026-12-01", and every project reads it there: keep this one only if it says more of this project, and take it out of its file before the commit if it does not\.\nCommit it with the work\.$/,
+  );
+  assert.ok(existsSync(join(repository, "docs", "lessons", "install.md")));
+
+  // Another symptom, the machine's store, and a machine without the hub hear nothing of it.
+  assert.doesNotMatch(
+    capture((log) => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, log)),
+    /The hub's lessons/,
+  );
+  assert.doesNotMatch(
+    capture((log) => lessonAdd(repository, "machine", "install", same, TODAY, log)),
+    /The hub's lessons/,
+  );
+  removeHub();
+  const other = same.replace("Cause: No wait here.", "Cause: Another cause.");
+  assert.doesNotMatch(
+    capture((log) => lessonAdd(repository, "project", "store", other, TODAY, log)),
+    /The hub's lessons/,
+  );
+});
+
+test("the lessons that a work wrote are named to it, where the machine has a hub that they may be for", () => {
+  const { repository, hub } = projectWithWork();
+  assert.deepEqual(lessonsOfWork(repository, "0001-add-login"), []);
+  lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
+  lessonAdd(repository, "project", "shell", HEREDOC, TODAY, () => {});
+  // A lesson of another work, and the machine's, are none of this work's.
+  writeFileSync(
+    join(repository, "docs", "lessons", "ci.md"),
+    "# Lessons: ci\n\n## 2026-12-01, 0000-set-up\n\n- Symptom: The job hangs.\n- Cause: It waits.\n- Do: Pass --yes.\n",
+  );
+  lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
+  assert.deepEqual(lessonsOfWork(repository, "0001-add-login"), [
+    "The work wrote these lessons:",
+    "- build: The build passes here and fails in CI.",
+    "- shell: A script written in a heredoc lost its backslashes.",
+    "Show them to the person, and say which would hold for other projects too. Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own repository, by a work of it, and taking one there is the person's to do.",
+  ]);
+  assert.deepEqual(lessonsOfWork(repository, "0000-set-up").slice(0, 2), [
+    "The work wrote this lesson:",
+    "- ci: The job hangs.",
+  ]);
+  // A work whose name ends as this one's is another work.
+  assert.deepEqual(lessonsOfWork(repository, "add-login"), []);
+  // What the hub holds already is said, so that nobody proposes it for the hub again.
+  mkdirSync(join(hub, "lessons"));
+  writeFileSync(join(hub, "lessons", "ci.md"), "# Lessons: ci\n\n## 2026-11-30\n\n- Symptom: the job hangs\n");
+  assert.equal(
+    lessonsOfWork(repository, "0000-set-up")[1],
+    "- ci: The job hangs. (the hub's lessons hold this symptom already, in `ci`)",
+  );
+
+  // A hub whose folder is gone is no hub to take a lesson to, and neither is none.
+  rmSync(hub, { recursive: true });
+  assert.deepEqual(lessonsOfWork(repository, "0001-add-login"), []);
+  removeHub();
+  assert.deepEqual(lessonsOfWork(repository, "0001-add-login"), []);
 });
 
 test("the lessons of every store are found by their words, and the topics are named with no word", () => {

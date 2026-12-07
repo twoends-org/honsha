@@ -39,7 +39,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
-import { lessonsForWork } from "./lesson.ts";
+import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
 import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
 import { changedPaths, reviewStanding, type ReviewStanding } from "./review.ts";
 import {
@@ -222,6 +222,10 @@ export function workCheck(folder: string, log: Log, scan?: Scan): void {
   // The person's next message is their word on this commit, and the close runs on that alone.
   awaitWord(project.root, mustGit(project.root, "rev-parse", "HEAD"));
   log("");
+  const lessons = lessonsOfWork(project.root, work.name);
+  for (const line of lessons) log(line);
+  if (lessons.length > 0) log("");
+  // Last before the close's lines, which send the session to "the lines above".
   if (changed !== null) {
     log(`What the work asks has changed since its plan was approved, in commit ${changed.commit}:`);
     for (const line of changed.changes) log(line);
