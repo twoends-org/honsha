@@ -2,10 +2,13 @@ import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { test } from "node:test";
 import {
+  GH,
+  GIT,
   GITLEAKS,
   installHint,
   isDependencyFile,
   isTooOld,
+  OSV,
   readGitleaks,
   readOsv,
   scanDependencies,
@@ -155,7 +158,23 @@ test("a scan's line names its log where there is something to read, and never wh
 
 test("a tool's install line is the platform's, or the tool's page", () => {
   assert.equal(installHint(GITLEAKS, "win32"), "`winget install --id Gitleaks.Gitleaks --exact`");
-  assert.equal(installHint(GITLEAKS, "linux"), "see https://github.com/gitleaks/gitleaks/releases");
+  assert.equal(installHint(GITLEAKS, "freebsd"), "see https://github.com/gitleaks/gitleaks/releases");
+});
+
+/** A machine that has these programs and no other. */
+const having =
+  (...programs: string[]) =>
+  (program: string): boolean =>
+    programs.includes(program);
+
+test("on Linux the install line is of the package manager that the machine has, the distribution's first", () => {
+  assert.equal(installHint(GIT, "linux", having("brew", "dnf")), "`dnf install git`");
+  assert.equal(installHint(GIT, "linux", having("apt-get")), "`apt-get install git`");
+  assert.equal(installHint(OSV, "linux", having("apk")), "`apk add osv-scanner`");
+  assert.equal(installHint(OSV, "linux", having("apt-get", "brew")), "`brew install osv-scanner`");
+  // Where the tool's page names no command for the machine's package manager, the page says how.
+  assert.equal(installHint(GITLEAKS, "linux", having("apt-get")), "see https://github.com/gitleaks/gitleaks/releases");
+  assert.equal(installHint(GH, "linux", having()), "see https://cli.github.com");
 });
 
 test("a secret scanner that is not installed is said, with what its absence leaves unread", () => {

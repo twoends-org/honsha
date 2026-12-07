@@ -14,6 +14,11 @@ export interface Tool {
   without: string;
   /** How to install it, by platform; elsewhere the page says. */
   install: Partial<Record<NodeJS.Platform, string>>;
+  /**
+   * On Linux, the command for each package manager that the tool's own page names, the distribution's before
+   * Homebrew: the hint is the first whose package manager the machine has.
+   */
+  linux?: [manager: string, command: string][];
   page: string;
   /** The oldest version that has the commands the plugin runs, as major and minor, where an older one is about. */
   oldest?: [number, number];
@@ -30,6 +35,14 @@ export const GIT: Tool = {
   version: "git --version",
   without: "nothing of the plugin works",
   install: { win32: "winget install --id Git.Git --exact", darwin: "brew install git" },
+  linux: [
+    ["apt-get", "apt-get install git"],
+    ["dnf", "dnf install git"],
+    ["pacman", "pacman -S git"],
+    ["zypper", "zypper install git"],
+    ["apk", "apk add git"],
+    ["brew", "brew install git"],
+  ],
   page: "https://git-scm.com/downloads",
 };
 
@@ -38,6 +51,7 @@ export const GITLEAKS: Tool = {
   version: "gitleaks version",
   without: "no scan reads the repository's history for secrets",
   install: { win32: "winget install --id Gitleaks.Gitleaks --exact", darwin: "brew install gitleaks" },
+  linux: [["brew", "brew install gitleaks"]],
   page: "https://github.com/gitleaks/gitleaks/releases",
   // `gitleaks git`, which reads a range of commits, came with 8.19.
   oldest: [8, 19],
@@ -49,6 +63,8 @@ export const GH: Tool = {
   version: "gh --version",
   without: "nothing here says whether GitHub protects the default branch",
   install: { win32: "winget install --id GitHub.cli --exact", darwin: "brew install gh" },
+  // A distribution's package manager needs GitHub's repository added first, in several lines: the page gives them.
+  linux: [["brew", "brew install gh"]],
   page: "https://cli.github.com",
 };
 
@@ -62,6 +78,11 @@ export const OSV: Tool = {
   version: "osv-scanner --version",
   without: "no scan reads the project's dependencies for known vulnerabilities",
   install: { win32: "winget install --id Google.OSVScanner --exact", darwin: "brew install osv-scanner" },
+  linux: [
+    ["pacman", "pacman -S osv-scanner"],
+    ["apk", "apk add osv-scanner"],
+    ["brew", "brew install osv-scanner"],
+  ],
   page: "https://google.github.io/osv-scanner/installation/",
   // `scan source` came with 2.0.
   oldest: [2, 0],
@@ -104,8 +125,18 @@ export function toolVersion(tool: Tool): string | null {
   return /\d+\.\d+(?:\.\d+)?/.exec(result.stdout)?.[0] ?? result.stdout.trim().split(/\r?\n/)[0] ?? "";
 }
 
-export function installHint(tool: Tool, platform: NodeJS.Platform = process.platform): string {
-  const command = tool.install[platform];
+/** Whether the machine has a program, by whether it starts. */
+function isOnPath(program: string): boolean {
+  return spawnSync(program, ["--version"], { stdio: "ignore" }).error === undefined;
+}
+
+/** How the person installs a tool on this machine: a command where the tool's page gives one for it, or the page. */
+export function installHint(
+  tool: Tool,
+  platform: NodeJS.Platform = process.platform,
+  has: (program: string) => boolean = isOnPath,
+): string {
+  const command = platform === "linux" ? tool.linux?.find(([manager]) => has(manager))?.[1] : tool.install[platform];
   return command === undefined ? `see ${tool.page}` : `\`${command}\``;
 }
 
