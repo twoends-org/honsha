@@ -72,6 +72,14 @@ test("what is no folder is refused, and the hub stays what it was", () => {
   hubSet(from, from, quiet, home);
   assert.throws(() => hubSet(from, "nowhere", quiet, home), /is no folder/);
   assert.equal(written(home), from);
+
+  // The plugin's own folder of the home holds the machine's lessons under the name that a hub's have: as the hub it
+  // would make one store of the two, and a project would write in the hub.
+  assert.throws(
+    () => hubSet(from, home, quiet, home),
+    /\/\.honsha is the plugin's own folder on this machine, and the hub is another$/,
+  );
+  assert.equal(written(home), from);
 });
 
 test("a hub whose folder is gone is said to be missing, and another folder is named in its place", () => {

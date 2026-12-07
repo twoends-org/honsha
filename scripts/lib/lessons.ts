@@ -1,8 +1,9 @@
 // A lesson is what a piece of work paid to learn, written so that the next one does not pay again: what was seen, why
 // it happened, what to do. Lessons are kept by topic, one file for each, in three stores: the project's, committed
 // with the work that learnt it; the machine's, for what is true of the tools here and of no project; and the hub's,
-// for what holds for more projects than one. The last two are in the hub that the machine names, and a machine that
-// names none has neither. This file holds the parts that work on text alone.
+// for what holds for more projects than one. The machine's are in the plugin's folder of the person's home; the hub's
+// are in the hub that the machine names, and a machine that names none has none. This file holds the parts that work
+// on text alone.
 
 /** Where a project keeps its lessons, from its root. */
 export const LESSONS_FOLDER = "docs/lessons";
@@ -10,8 +11,8 @@ export const LESSONS_FOLDER = "docs/lessons";
 /** Where a hub keeps its lessons, from its folder: files of its repository, one for each topic. */
 export const HUB_LESSONS = "lessons";
 
-/** Where the machine's lessons are, in the hub's folder of lessons: git reads nothing there. */
-export const MACHINE_LESSONS = "machine";
+/** Where the machine's lessons are, in the plugin's folder of the person's home. */
+export const MACHINE_LESSONS = "lessons";
 
 /** The most lessons that a topic holds. A full topic is rewritten before it grows: two lessons become one, or one goes. */
 export const TOPIC_CAP = 10;

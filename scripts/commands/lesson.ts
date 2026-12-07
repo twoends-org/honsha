@@ -1,11 +1,10 @@
 // `honsha lesson add` and `honsha lesson find`: writing a lesson down in its fixed form, and finding the lessons that
 // bear on a piece of work. The project's lessons are files of the repository, committed with the work that learnt
-// them. The machine's and the hub's are in the hub that the machine names: the machine's in a folder that git does
-// not read, written from any project, and the hub's as files of the hub's repository, written there alone.
+// them. The machine's are in the plugin's folder of the person's home, written from any project. The hub's are files
+// of the repository of the hub that the machine names: every project reads them, and they are written there alone.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { join, relative } from "node:path";
-import { git } from "../lib/git.ts";
 import { hubHere, isFile, isFolder } from "../lib/hub.ts";
 import {
   addLesson,
@@ -23,16 +22,9 @@ import {
   wordsHeld,
   type Store,
 } from "../lib/lessons.ts";
+import { homeFolder } from "../lib/paths.ts";
 import { currentWork, projectAt, type Log } from "../lib/project.ts";
 import { isClosed } from "../lib/work.ts";
-
-/** The folder of a store's topics, or null for the machine's and the hub's where the machine names no hub. */
-function storeFolder(root: string, store: Store): string | null {
-  if (store === "project") return join(root, LESSONS_FOLDER);
-  const hub = hubHere();
-  if (hub === null) return null;
-  return store === "hub" ? join(hub, HUB_LESSONS) : join(hub, HUB_LESSONS, MACHINE_LESSONS);
-}
 
 /** What a reading gives, or null where it cannot be read. */
 function read<Read>(reading: () => Read): Read | null {
@@ -41,6 +33,17 @@ function read<Read>(reading: () => Read): Read | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * The folder of a store's topics, or null where there is none to read: for the hub's where the machine names no hub,
+ * and for the machine's where it can name no home.
+ */
+function storeFolder(root: string, store: Store): string | null {
+  if (store === "project") return join(root, LESSONS_FOLDER);
+  if (store === "machine") return read(() => join(homeFolder(), MACHINE_LESSONS));
+  const hub = hubHere();
+  return hub === null ? null : join(hub, HUB_LESSONS);
 }
 
 /**
@@ -70,19 +73,14 @@ export function lessonTopics(root: string): Record<Store, string[]> {
 }
 
 /**
- * The folder that a lesson of this store is written in, which is there for the machine's and the hub's only where the
- * machine names a hub whose folder is there. A lesson of the hub's is a file of the hub's repository, and so it is
- * written in that repository alone, as a project's is in its own.
+ * The folder that a lesson of this store is written in. A lesson of the hub's is a file of the hub's repository, and
+ * so it is written in that repository alone, as a project's is in its own: a session that works on another project
+ * writes nothing in the hub.
  */
-function writtenIn(root: string, store: Store, topic: string): string {
+function writtenIn(root: string, store: Store): string {
   if (store === "project") return join(root, LESSONS_FOLDER);
+  if (store === "machine") return join(homeFolder(), MACHINE_LESSONS);
   const hub = hubHere();
-  if (store === "machine") {
-    const kept = "the machine's lessons are kept in the hub";
-    if (hub === null) throw new Error(`${kept}, and this machine names none: \`honsha hub <folder>\` names one`);
-    if (!isFolder(hub)) throw new Error(`${kept}, and its folder is not there: \`honsha doctor\` says where it was`);
-    return machineStore(hub, topic);
-  }
   if (hub === null) throw new Error("this machine names no hub: `honsha hub <folder>` names one");
   // The two paths may name one folder in two ways, through a link or a short name: compare what they lead to.
   if (!isFolder(hub) || relative(realpathSync.native(root), realpathSync.native(hub)) !== "") {
@@ -92,32 +90,6 @@ function writtenIn(root: string, store: Store, topic: string): string {
     );
   }
   return join(hub, HUB_LESSONS);
-}
-
-/**
- * Makes the folder of the machine's lessons, and has git read nothing of it: what is true of one machine is no file
- * of the hub's repository, and a session that works on a project writes none there. It refuses a folder that leads
- * elsewhere, and a topic that git reads all the same.
- */
-function machineStore(hub: string, topic: string): string {
-  const folder = join(hub, HUB_LESSONS, MACHINE_LESSONS);
-  mkdirSync(folder, { recursive: true });
-  if (relative(join(realpathSync.native(hub), HUB_LESSONS, MACHINE_LESSONS), realpathSync.native(folder)) !== "") {
-    throw new Error(
-      `the machine's lessons are kept in ${folder.replaceAll("\\", "/")}, and that path leads to another folder`,
-    );
-  }
-  const ignore = join(folder, ".gitignore");
-  if (!existsSync(ignore)) writeFileSync(ignore, "*\n");
-  const file = `${HUB_LESSONS}/${MACHINE_LESSONS}/${topic}.md`;
-  const inRepository = git(hub, "rev-parse", "--is-inside-work-tree") === "true";
-  if (inRepository && git(hub, "check-ignore", "--quiet", file) === null) {
-    throw new Error(
-      `git reads ${file} in the hub, and the machine's lessons are no file of its repository: the \`.gitignore\` of ` +
-        "their folder must hold `*`, and git must track no file there",
-    );
-  }
-  return folder;
 }
 
 /** `fields` is the lesson as its author gives it, on three lines. `today` is the day, as `2026-12-06`. */
@@ -130,7 +102,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   }
   checkTopic(topic);
   const lesson = parseFields(fields);
-  const target = writtenIn(root, store, topic);
+  const target = writtenIn(root, store);
 
   let heading = today;
   if (store !== "machine") {

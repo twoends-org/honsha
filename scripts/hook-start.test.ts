@@ -95,23 +95,18 @@ test("a folder with a profile and no repository is said to be so", () => {
   assert.match(startIn(folder).context, /not a git repository/);
 });
 
-test("it says that there are lessons where the hub of the machine holds one, and nothing of them where it names none", () => {
+test("it says that there are lessons where the machine or its hub holds one, and nothing of them where neither does", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), "{}\n");
-  // The project has a topic and no lesson in it: what the context says of lessons is of the hub's.
+  // The project has a topic and no lesson in it: what the context says of lessons is of the other stores'.
   mkdirSync(join(repository, "docs", "lessons"), { recursive: true });
   writeFileSync(join(repository, "docs", "lessons", "empty.md"), "# Lessons: empty\n");
   const lesson = "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
 
   const hub = placeHub();
   assert.doesNotMatch(startIn(repository).context, /lessons/);
-  // The machine's lessons, which git does not read there.
-  mkdirSync(join(hub, "lessons", "machine"), { recursive: true });
-  writeFileSync(join(hub, "lessons", "machine", "shell.md"), lesson);
-  assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);
-  // The hub's own, which its repository holds.
-  rmSync(join(hub, "lessons", "machine"), { recursive: true });
-  assert.doesNotMatch(startIn(repository).context, /lessons/);
+  // The hub's, which its repository holds.
+  mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "shell.md"), lesson);
   assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);
 
@@ -119,4 +114,10 @@ test("it says that there are lessons where the hub of the machine holds one, and
   const without = startIn(repository);
   assert.match(without.context, /^# Honsha\n/);
   assert.doesNotMatch(without.context, /lessons/);
+  // The machine's, which are in the plugin's folder of the person's home and need no hub.
+  const machine = join(homeFolder(), "lessons");
+  mkdirSync(machine, { recursive: true });
+  writeFileSync(join(machine, "shell.md"), lesson);
+  assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);
+  rmSync(machine, { recursive: true });
 });

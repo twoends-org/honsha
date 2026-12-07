@@ -1,7 +1,8 @@
 // `honsha hub`: where the hub is on this machine. With a folder it names that folder as the hub, for every project on
 // the machine, and alone it says which folder is. What it writes is kept in the plugin's folder of the person's home.
 
-import { join, resolve } from "node:path";
+import { realpathSync } from "node:fs";
+import { join, relative, resolve } from "node:path";
 import { HUB_FILE, isFolder, readHub, writeHub } from "../lib/hub.ts";
 import { homeFolder } from "../lib/paths.ts";
 import type { Log } from "../lib/project.ts";
@@ -35,6 +36,11 @@ export function hubSet(from: string, given: string, log: Log, home = homeFolder(
   }
   const folder = resolve(from, given);
   if (!isFolder(folder)) throw new Error(`${shown(folder)} is no folder: the hub is a folder that is there`);
+  // The plugin keeps the machine's lessons there under the name that a hub's have: the two would be one store. The
+  // two paths may name one folder in two ways, so compare what they lead to.
+  if (isFolder(home) && relative(realpathSync.native(home), realpathSync.native(folder)) === "") {
+    throw new Error(`${shown(folder)} is the plugin's own folder on this machine, and the hub is another`);
+  }
   writeHub(home, folder);
   log(hubLine(home));
 }

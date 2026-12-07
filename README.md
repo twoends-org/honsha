@@ -44,11 +44,11 @@ It is being built step by step. This file names only what exists.
   are the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads
   its work, and no hook stops it.
 - **The hub.** A folder of the machine for what the person's projects have in common. `honsha hub <folder>` names
-  it, and refuses what is no folder; `honsha hub` and `honsha doctor` say where it is, and whether the folder is
-  still there. The path holds for every project on the machine and is kept in `.honsha/hub.json` in the person's
+  it, and refuses what is no folder and the plugin's own `.honsha`; `honsha hub` and `honsha doctor` say where it is,
+  and whether the folder is still there. The path holds for every project on the machine and is kept in `.honsha/hub.json` in the person's
   home: it is a fact of one machine, and so it is never in a profile, which is committed. Naming the hub is the
   person's to ask for, as the command says of itself, and no hook stops a session that does it on its own. The
-  plugin reads the packs from it, and the lessons that are not one project's.
+  plugin reads the packs from it, and the lessons that hold for more projects than one.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -57,15 +57,14 @@ It is being built step by step. This file names only what exists.
   finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
-  learnt them. Two more stores are in the hub of the machine, and a machine that names no hub has neither. The
-  machine's lessons, for what is true of the tools here and of no project, are written from any project into the
-  hub's `lessons/machine/`, which the command keeps from git: they are no file of the hub's repository. The hub's
-  lessons, for what holds for more projects than one, are files of that repository, `lessons/<topic>.md`: every
-  project reads them, and `honsha lesson add hub` writes one only in the hub's own repository, with a work of it,
-  as a project's lesson is written in its own. A session that works on a project writes nothing in the hub's
-  repository. A topic holds ten lessons at most, and a field 300 characters: a full topic is rewritten before it
-  grows. The session's start says that there are lessons, and `honsha work new` shows a work the lessons that hold
-  a word of its name, five at most, so that nobody has to remember to look.
+  learnt them. The machine's lessons, for what is true of the tools here and of no project, are written from any
+  project into `.honsha/lessons/` in the person's home, and every project of the machine reads them. The hub's
+  lessons, for what holds for more projects than one, are files of the hub's repository, `lessons/<topic>.md`, and
+  a machine that names no hub has none: every project reads them, and `honsha lesson add hub` writes one only in
+  the hub's own repository, with a work of it, as a project's lesson is written in its own. A session that works
+  on a project writes nothing in the hub. A topic holds ten lessons at most, and a field 300 characters: a full
+  topic is rewritten before it grows. The session's start says that there are lessons, and `honsha work new` shows
+  a work the lessons that hold a word of its name, five at most, so that nobody has to remember to look.
 - **The practice.** Beyond the first principles, which every session starts with, the plugin holds two short cards
   for every project (`core/code.md`, `core/security.md`) and an index of when to consider what (`core/index.md`): the
   rest of good practice is not written out, only named with the case in which it is due. None of this enters the

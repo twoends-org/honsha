@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { writeHub } from "../lib/hub.ts";
@@ -35,17 +36,29 @@ function capture(run: (log: (line: string) => void) => void): string {
   return lines.join("\n");
 }
 
-/** A project with an open work of the quick lane, on a machine that names a hub with no lesson yet. */
+/** The folder of the machine's lessons, in the tests' home. */
+const machineLessons = (): string => join(homeFolder(), "lessons");
+
+/** Has the tests' home hold no lesson of the machine's, as on a machine where none was written yet. */
+function forgetMachineLessons(): void {
+  // It removes a folder of a home: never of the home of whoever runs the tests.
+  assert.ok(machineLessons().startsWith(tmpdir()), `${machineLessons()} is not of the tests' home`);
+  rmSync(machineLessons(), { recursive: true, force: true });
+}
+
+/** A project with an open work of the quick lane, on a machine with no lesson of its own that names a hub with none. */
 function projectWithWork(): { repository: string; hub: string } {
   const repository = joinedProject();
+  forgetMachineLessons();
   const hub = placeHub();
   workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
   return { repository, hub };
 }
 
-/** A hub that is a repository and has joined, named as the hub of the tests' home. */
+/** A hub that is a repository and has joined, named as the hub of the tests' home, which holds no lesson of the machine's. */
 function joinedHub(): string {
   const hub = joinedProject();
+  forgetMachineLessons();
   writeHub(homeFolder(), hub);
   return hub;
 }
@@ -74,78 +87,40 @@ test("a project's lesson needs an open work, since nothing changes in the reposi
   );
 });
 
-test("the machine's lesson is written in the hub, in a folder that git does not read, from a project with no work open", () => {
+test("the machine's lesson is written in the plugin's folder of the person's home, with no work open and no hub", () => {
   const repository = joinedProject();
-  const hub = temporaryRepository();
-  writeHub(homeFolder(), hub);
+  forgetMachineLessons();
+  removeHub();
   const shown = capture((log) => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, log));
   assert.match(shown, /^added {4}shell\.md, in the machine's lessons \(1 of 10\)$/);
   assert.match(
-    readFileSync(join(hub, "lessons", "machine", "shell.md"), "utf8"),
+    readFileSync(join(machineLessons(), "shell.md"), "utf8"),
     /^# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: A script/,
   );
   assert.ok(!existsSync(join(repository, "docs", "lessons")));
-  // What is true of one machine is no file of the hub's repository, which other machines hold too.
-  assert.equal(mustGit(hub, "status", "--porcelain", "--untracked-files=all"), "");
+  assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], hub: [] });
+  // Every project of the machine reads it.
+  assert.deepEqual(lessonTopics(joinedProject()).machine, ["shell"]);
+
+  // A session that works on a project writes nothing in the hub, whatever the hub is.
+  const hub = temporaryRepository();
+  writeHub(homeFolder(), hub);
   lessonAdd(repository, "machine", "shell", LOCKFILE, TODAY, () => {});
   assert.equal(mustGit(hub, "status", "--porcelain", "--untracked-files=all"), "");
-  assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], hub: [] });
+  assert.ok(!existsSync(join(hub, "lessons")));
 });
 
-test("the machine's lesson is refused where it would be a file of the hub's repository, or of another folder", () => {
-  const repository = joinedProject();
-  const add = (): void => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
-  const reads =
-    /: git reads lessons\/machine\/shell\.md in the hub, and the machine's lessons are no file of its repository/;
+test("the hub's lessons are there with the hub: a machine whose hub is gone, or that names none, has the others", () => {
+  const { repository, hub } = projectWithWork();
+  lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
+  mkdirSync(join(hub, "lessons"));
+  writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
+  assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], hub: ["store"] });
 
-  // A folder that someone gave a `.gitignore` of their own, which keeps nothing from git.
-  const open = temporaryRepository();
-  writeHub(homeFolder(), open);
-  mkdirSync(join(open, "lessons", "machine"), { recursive: true });
-  writeFileSync(join(open, "lessons", "machine", ".gitignore"), "# nothing\n");
-  assert.throws(add, reads);
-  assert.ok(!existsSync(join(open, "lessons", "machine", "shell.md")));
-
-  // A topic that the hub's repository tracks already.
-  const tracked = temporaryRepository();
-  writeHub(homeFolder(), tracked);
-  mkdirSync(join(tracked, "lessons", "machine"), { recursive: true });
-  writeFileSync(join(tracked, "lessons", "machine", "shell.md"), "# Lessons: shell\n");
-  mustGit(tracked, "add", "--all");
-  mustGit(tracked, "commit", "--message", "chore: track a lesson");
-  assert.throws(add, reads);
-  assert.equal(mustGit(tracked, "status", "--porcelain"), "");
-
-  // A link in the place of the folder, which leads to the hub's root.
-  const linked = temporaryRepository();
-  writeHub(homeFolder(), linked);
-  mkdirSync(join(linked, "lessons"));
-  symlinkSync(linked, join(linked, "lessons", "machine"), "junction");
-  assert.throws(
-    add,
-    /: the machine's lessons are kept in .+\/lessons\/machine, and that path leads to another folder$/,
-  );
-  assert.ok(!existsSync(join(linked, ".gitignore")));
-  assert.ok(!existsSync(join(linked, "shell.md")));
-});
-
-test("on a machine that names no hub, or one that is gone, the machine has no lessons and none can be written", () => {
-  const repository = joinedProject();
-  removeHub();
-  assert.throws(
-    () => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {}),
-    /the machine's lessons are kept in the hub, and this machine names none: `honsha hub <folder>` names one$/,
-  );
-  assert.deepEqual(lessonTopics(repository), { project: [], machine: [], hub: [] });
-
-  const hub = placeHub();
   rmSync(hub, { recursive: true });
-  assert.throws(
-    () => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {}),
-    /the machine's lessons are kept in the hub, and its folder is not there: `honsha doctor` says where it was$/,
-  );
-  assert.ok(!existsSync(hub));
-  assert.deepEqual(lessonTopics(repository), { project: [], machine: [], hub: [] });
+  assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], hub: [] });
+  removeHub();
+  assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], hub: [] });
 });
 
 test("a lesson of the hub's is written in the hub's own repository alone, with a work of it", () => {
@@ -234,8 +209,9 @@ test("the lessons of every store are found by their words, and the topics are na
   lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
   lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
   // The hub's lessons are files that its own repository holds, whoever wrote them there.
+  mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
-  // A file whose name is no topic's is no topic, and neither is the folder of the machine's lessons.
+  // A file whose name is no topic's is no topic, and neither is a folder.
   writeFileSync(join(hub, "lessons", "README.md"), "# The lessons\n");
   mkdirSync(join(hub, "lessons", "notes.md"));
 
@@ -275,17 +251,18 @@ test("the lessons of every store are found by their words, and the topics are na
   const long = capture((log) => lessonFind(repository, ["kubernetes"], log));
   assert.match(long, /^long \(hub\), 2026-12-02\n {2}Symptom: (kubernetes ){27}kub…\n {2}Cause: b\n {2}Do: c$/);
 
-  // Without the hub the project's lessons are all that there is.
+  // Without the hub the project's lessons and the machine's are all that there is.
   removeHub();
   assert.equal(
     capture((log) => lessonFind(repository, [], log)),
-    "project: build (1)",
+    "project: build (1)\nmachine: shell (1)",
   );
 });
 
 test("a work is shown, as it opens, the lessons that hold a word of its name", () => {
   const { repository, hub } = projectWithWork();
   lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
+  mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
   const open = (slug: string, title?: string): string =>
     capture((log) => workNew(joinedProject(), { slug, lane: "quick", title, today: TODAY }, log));
@@ -302,6 +279,7 @@ test("a work is shown, as it opens, the lessons that hold a word of its name", (
   );
   // Where no lesson is written yet, a work is told nothing of them.
   removeHub();
+  forgetMachineLessons();
   const fresh = capture((log) => workNew(joinedProject(), { slug: "add-login", lane: "quick", today: TODAY }, log));
   assert.match(fresh, /switched to work\/0001-add-login\n\nNext: /);
 });
