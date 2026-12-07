@@ -35,10 +35,12 @@ It is being built step by step. This file names only what exists.
   before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
   the last one left open.
 - **The agents' model.** The plugin names no model. Its reviewers and assessors have a level, `strong`, and run on
-  the session's model unless a file of the person's on the machine gives that level another: `models.json` in the
-  plugin's folder there, as `{"strong": "<a model>"}`, with a name that the platform takes for an agent's model. The
-  hook that starts an agent passes it on, and `honsha doctor` says where the file is and what it holds. No command
-  writes it: the session has no part in choosing who reads its work.
+  the session's model unless the machine gives that level another: `honsha models set strong <a model>`, with a name
+  that the platform takes for an agent's model, and `honsha models unset strong` to go back. It holds for every
+  project on the machine, and is kept in `.honsha/models.json` in the person's home. The hook that starts an agent
+  passes the model on, and `honsha models` and `honsha doctor` say which it is. The two commands that change it are
+  the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads its
+  work, and no hook stops it.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -138,6 +140,9 @@ It is being built step by step. This file names only what exists.
 | `honsha topics [card]`                 | Prints when to consider what, or one card: `code`, `security`, or a pack.        |
 | `honsha assess [security] [quality]`   | Opens the work of an assessment, runs the scans and builds the assessors' packs. |
 | `honsha assess record`                 | Writes the reports from the answers kept as the assessors ended, and commits.    |
+| `honsha models`                        | Says which model each level of the plugin's agents is on this machine.           |
+| `honsha models set <level> <model>`    | On the person's word: gives a level a model on this machine, for every project.  |
+| `honsha models unset <level>`          | On the person's word: has a level run on the session's model again.              |
 | `honsha doctor`                        | Says which tools are on the machine, what the project lacks, and how to install. |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the

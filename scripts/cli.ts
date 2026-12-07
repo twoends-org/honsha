@@ -6,6 +6,7 @@ import { assess, assessRecordKept } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
+import { models, modelsSet, modelsUnset } from "./commands/models.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
@@ -194,6 +195,43 @@ const COMMANDS = new Map<string, Command>([
         "Open the work of an assessment of the whole project, of its security, of the quality of its code, or of both where none is named; run the scans and build the assessors' packs.",
       run(args) {
         assess(here(), args, today(), log);
+      },
+    },
+  ],
+  [
+    "models set",
+    {
+      usage: "models set light|standard|strong <model>",
+      summary: "On the person's word: give a level of the plugin's agents a model on this machine, for every project.",
+      run(args) {
+        const [level, model, ...more] = args;
+        if (level === undefined || model === undefined || more.length > 0) {
+          throw new Error("models set takes a level and the name of a model, such as strong and the model's name");
+        }
+        modelsSet(level, model, log);
+      },
+    },
+  ],
+  [
+    "models unset",
+    {
+      usage: "models unset light|standard|strong",
+      summary: "On the person's word: have a level of the plugin's agents run on the session's model again.",
+      run(args) {
+        const [level, ...more] = args;
+        if (level === undefined || more.length > 0) throw new Error("models unset takes one level, such as strong");
+        modelsUnset(level, log);
+      },
+    },
+  ],
+  [
+    "models",
+    {
+      usage: "models",
+      summary: "Say which model each level of the plugin's agents is on this machine.",
+      run(args) {
+        nothingMore("models", args);
+        models(log);
       },
     },
   ],

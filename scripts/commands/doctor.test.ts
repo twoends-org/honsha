@@ -8,9 +8,10 @@ import { doctor } from "./doctor.ts";
 
 isolateGit();
 
-function shown(folder: string): string {
+/** What it says of this folder, on a machine whose home holds this folder of the plugin's: an empty one by default. */
+function shown(folder: string, home = temporaryFolder()): string {
   const lines: string[] = [];
-  doctor(folder, (line) => lines.push(line));
+  doctor(folder, (line) => lines.push(line), home);
   return lines.join("\n");
 }
 
@@ -43,23 +44,22 @@ test("in a project it says the profile, the guard that it puts in place, and the
   assert.match(second, /^ok {7}the machine's folder/m);
 });
 
-test("it says which model the reviewers and assessors run on, from the file of the machine's folder", () => {
-  const project = joinedProject();
-  const machine = temporaryFolder();
-  recordMachineFolder(project, machine);
+test("it says which model the reviewers and assessors run on, in a project and outside one", () => {
+  const home = temporaryFolder();
+  const session =
+    /^ok {7}the reviewers and assessors run on the session's model: `honsha models set strong <a model>` gives them another$/m;
+  assert.match(shown(temporaryFolder(), home), session);
+  assert.match(shown(joinedProject(), home), session);
+
+  writeFileSync(join(home, "models.json"), '{"strong": "model-x"}\n');
   assert.match(
-    shown(project),
-    /^ok {7}the reviewers and assessors run on the session's model: write `\{"strong": "<a model>"\}` in .+\/models\.json to give them another$/m,
-  );
-  writeFileSync(join(machine, "models.json"), '{"strong": "model-x"}\n');
-  assert.match(
-    shown(project),
+    shown(temporaryFolder(), home),
     /^ok {7}the reviewers and assessors run on `model-x`, which .+\/models\.json names for `strong`$/m,
   );
-  writeFileSync(join(machine, "models.json"), '{"light": "model-y"}\n');
-  assert.match(shown(project), /run on the session's model: .+\/models\.json names no model for `strong`$/m);
-  writeFileSync(join(machine, "models.json"), "strong = model-x\n");
-  assert.match(shown(project), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
+  writeFileSync(join(home, "models.json"), '{"light": "model-y"}\n');
+  assert.match(shown(temporaryFolder(), home), session);
+  writeFileSync(join(home, "models.json"), "strong = model-x\n");
+  assert.match(shown(temporaryFolder(), home), /^wrong {4}models\.json is not JSON: .+\(.+\/models\.json\)$/m);
 });
 
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {

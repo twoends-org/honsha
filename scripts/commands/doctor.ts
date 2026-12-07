@@ -2,7 +2,7 @@
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { oldFiles } from "../lib/cards.ts";
 import { git } from "../lib/git.ts";
@@ -15,8 +15,8 @@ import {
   protectionLine,
   protectionOf,
 } from "../lib/host.ts";
-import { JUDGING, MODELS_FILE, parseModels } from "../lib/models.ts";
-import { findProjectRoot, PROFILE_FILE } from "../lib/paths.ts";
+import { JUDGING, MODELS_FILE, readModels } from "../lib/models.ts";
+import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
@@ -46,15 +46,13 @@ function hookLine(name: HookName, title: string, state: HookState): string {
   return lines[state];
 }
 
-/** Which model the plugin's reviewers and assessors run on here, and the file where the person says so. */
-function modelsLine(machine: string): string {
-  const file = join(machine, MODELS_FILE).replaceAll("\\", "/");
-  const session = "ok       the reviewers and assessors run on the session's model";
-  if (!existsSync(file)) return `${session}: write \`{"${JUDGING}": "<a model>"}\` in ${file} to give them another`;
+/** Which model the plugin's reviewers and assessors run on here, and the command that gives them another. */
+function modelsLine(home: string): string {
+  const file = join(home, MODELS_FILE).replaceAll("\\", "/");
   try {
-    const model = parseModels(readFileSync(file, "utf8"))[JUDGING];
+    const model = readModels(home)[JUDGING];
     return model === undefined
-      ? `${session}: ${file} names no model for \`${JUDGING}\``
+      ? `ok       the reviewers and assessors run on the session's model: \`honsha models set ${JUDGING} <a model>\` gives them another`
       : `ok       the reviewers and assessors run on \`${model}\`, which ${file} names for \`${JUDGING}\``;
   } catch (error) {
     return `wrong    ${error instanceof Error ? error.message : String(error)} (${file})`;
@@ -71,12 +69,13 @@ function coverageLine({ coverageReport, coverageMinimum }: Profile): string {
     : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`;
 }
 
-export function doctor(folder: string, log: Log): void {
+export function doctor(folder: string, log: Log, home = homeFolder()): void {
   log("On this machine:");
   log(`ok       Node.js ${process.versions.node}`);
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);
   tool(OSV, log);
+  log(modelsLine(home));
 
   const root = findProjectRoot(folder);
   if (root === null) {
@@ -102,13 +101,11 @@ export function doctor(folder: string, log: Log): void {
     log(hookLine(name, title, state));
     if (state === "not-a-repository") return;
   }
-  const machine = machineFolder(root);
-  if (machine === null) {
-    log("missing  the machine's folder: it is known once a session with the plugin has started in this repository");
-  } else {
-    log("ok       the machine's folder, where the lessons of this machine are kept");
-    log(modelsLine(machine));
-  }
+  log(
+    machineFolder(root) === null
+      ? "missing  the machine's folder: it is known once a session with the plugin has started in this repository"
+      : "ok       the machine's folder, where the lessons of this machine are kept",
+  );
   log(coverageLine(profile));
   // What a pack of the project asks of the repository as it is: the pack says it, and a project without it hears nothing.
   for (const line of oldFiles(profile.packs, tracked)) log(`old      ${line}`);

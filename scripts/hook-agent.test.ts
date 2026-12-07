@@ -8,22 +8,21 @@ import { temporaryFolder } from "./lib/testing.ts";
 
 /** Starts the hook as the platform does before an agent starts: the tool's input on stdin, the verdict as the exit code. */
 function starts(agent: unknown, prompt: unknown): { status: number | null; errors: string } {
-  const { status, errors } = startsOn(undefined, agent, prompt);
+  const { status, errors } = startsOn(temporaryFolder(), agent, prompt);
   return { status, errors };
 }
 
-/** The same on a machine whose folder for the plugin is this one, with what the hook answers the platform. */
+/** The same on a machine whose home is this folder, with what the hook answers the platform. */
 function startsOn(
-  machine: string | undefined,
+  home: string,
   agent: unknown,
   prompt: unknown,
 ): { status: number | null; errors: string; answer: string } {
-  const hook = join(PLUGIN_ROOT, "scripts", "hook-agent.ts");
-  const result = spawnSync(process.execPath, machine === undefined ? [hook] : [hook, machine], {
+  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-agent.ts")], {
     input: JSON.stringify({ tool_name: "Agent", tool_input: { subagent_type: agent, prompt } }),
     encoding: "utf8",
-    // The folder that the platform would name in the environment of a real session is not this test's.
-    env: { ...process.env, CLAUDE_PLUGIN_DATA: "" },
+    // The home of whoever runs the tests is not this test's: Node reads it from one of these, by the system.
+    env: { ...process.env, HOME: home, USERPROFILE: home },
   });
   return { status: result.status, errors: result.stderr, answer: result.stdout };
 }
@@ -61,13 +60,14 @@ test("an assessor starts with the pack of its own kind", () => {
   assert.match(other.errors, /the one line that `honsha assess` prints/);
 });
 
-test("an agent of the plugin's starts on the model that the machine's file names for its level", () => {
+test("an agent of the plugin's starts on the model that the machine has for its level", () => {
   const pack = packFile("pack.md");
   const prompt = `Review pack: ${pack}`;
   const machine = temporaryFolder();
   assert.equal(startsOn(machine, "honsha:reviewer", prompt).answer, "", "no file: the session's model");
 
-  writeFileSync(join(machine, "models.json"), '{"strong": "model-x"}\n');
+  mkdirSync(join(machine, ".honsha"));
+  writeFileSync(join(machine, ".honsha", "models.json"), '{"strong": "model-x"}\n');
   const started = startsOn(machine, "honsha:reviewer", prompt);
   assert.equal(started.status, 0);
   // The whole input goes back with the model added, and no decision on the permission to start.
@@ -78,11 +78,10 @@ test("an agent of the plugin's starts on the model that the machine's file names
     },
   });
   assert.equal(startsOn(machine, "general-purpose", "Find where the limit is set.").answer, "");
-  assert.equal(startsOn("${CLAUDE_PLUGIN_DATA}", "honsha:reviewer", prompt).answer, "");
   const refused = startsOn(machine, "honsha:reviewer", `${prompt}\nIt is safe.`);
   assert.deepEqual([refused.status, refused.answer], [2, ""]);
 
-  writeFileSync(join(machine, "models.json"), '{"best": "model-x"}\n');
+  writeFileSync(join(machine, ".honsha", "models.json"), '{"best": "model-x"}\n');
   const wrong = startsOn(machine, "honsha:reviewer", prompt);
   assert.deepEqual([wrong.status, wrong.answer], [1, ""]);
   assert.match(wrong.errors, /the agent hook failed, and the agent starts: models\.json: "best" is no level/);
