@@ -233,7 +233,8 @@ export function cardProblem(card: string): string | null {
     return "it must open with its title, `# <title>`, and after an empty line say when it is due, `When: …`";
   }
   if (card.match(/^# /gm)?.length !== 1) return "it must hold one title, with its headings one level down";
-  const lines = card.split("\n").length;
+  // The newline that ends the last line opens no other.
+  const lines = card.replace(/\n$/, "").split("\n").length;
   return lines > CARD_LINES ? `it is ${lines} lines long, and a card is ${CARD_LINES} at most` : null;
 }
 

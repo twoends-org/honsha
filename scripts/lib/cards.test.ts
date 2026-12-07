@@ -80,11 +80,14 @@ test("a card opens with its one title and says when it is due, and stays short: 
     cardProblem("# Alpha\n\nWhen: always.\n\n# Beta\n") ?? "",
     /^it must hold one title, with its headings one level down$/,
   );
-  assert.equal(cardProblem(`# Alpha\n\nWhen: always.\n${"\n1. One.".repeat(66)}`), null);
-  assert.equal(
-    cardProblem(`# Alpha\n\nWhen: always.\n${"\n1. One.".repeat(67)}`),
-    "it is 71 lines long, and a card is 70 at most",
-  );
+  // The lines are those of the file as an editor counts them: the newline that ends the last one opens no other.
+  for (const end of ["", "\n"]) {
+    assert.equal(cardProblem(`# Alpha\n\nWhen: always.\n${"\n1. One.".repeat(66)}${end}`), null);
+    assert.equal(
+      cardProblem(`# Alpha\n\nWhen: always.\n${"\n1. One.".repeat(67)}${end}`),
+      "it is 71 lines long, and a card is 70 at most",
+    );
+  }
 });
 
 test("a file of the hub is read as its author wrote it, whatever their editor put around the text", () => {
