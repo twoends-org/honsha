@@ -6,7 +6,7 @@
 ## Key facts
 
 - **Naming**: <how files, modules and symbols are named>
-- **Boundaries**: <what may import what>
+- **Boundaries**: <what may depend on what>
 - **Validation**: <where untrusted input is checked, and with what>
 
 ## Commits

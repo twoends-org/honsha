@@ -1,12 +1,12 @@
 # Data model
 
 > Replace each placeholder and delete this note once the file holds real content, or say in one line that the project
-> stores no data. This file describes the model as it is now: a change updates it when it is done.
+> holds no data of its own. This file describes the model as it is now: a change updates it when it is done.
 
 ## Key facts
 
-- **Storage**: <where the data lives and who owns the schema>
-- **Types**: <where the typed form of the model is in the repository>
+- **Storage**: <where the data lives, as a database, files or messages, and who owns its shape>
+- **Definitions**: <where the model is written down in the repository: types, schemas, migrations>
 
 ## Entities
 
