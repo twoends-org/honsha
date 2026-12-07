@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { protectionLine, protectionOf, workflowLine } from "./host.ts";
+import { ALERTS_ELSEWHERE, alertsLine, alertsOf, protectionLine, protectionOf, workflowLine } from "./host.ts";
 
 test("what gh says of the default branch is a protection, and anything else is said not to be known", () => {
   assert.equal(protectionOf({ status: 0, stdout: "true\n", stderr: "" }), "protected");
@@ -17,6 +17,31 @@ test("the line says whether the host protects the branch, and what its absence l
   assert.equal(
     protectionLine("trunk", { unknown: "gh: Not Found (HTTP 404)" }),
     "unknown  whether GitHub protects `trunk`: gh could not read it (gh: Not Found (HTTP 404))",
+  );
+});
+
+test("what gh says of the alerts on vulnerable dependencies is on, off, or not known", () => {
+  assert.equal(alertsOf({ status: 0, stdout: "", stderr: "" }), "on");
+  assert.equal(alertsOf({ status: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)\n" }), "off");
+  assert.deepEqual(alertsOf({ status: 1, stdout: "", stderr: "gh: Forbidden (HTTP 403)\nmore\n" }), {
+    unknown: "gh: Forbidden (HTTP 403)",
+  });
+  assert.deepEqual(alertsOf({ status: null, stdout: "", stderr: "" }), { unknown: "it gave no answer" });
+});
+
+test("the line says whether the host warns of vulnerable dependencies, and of another host that nothing can ask it", () => {
+  assert.equal(alertsLine("on"), "ok       GitHub warns of vulnerable dependencies (Dependabot alerts)");
+  assert.match(
+    alertsLine("off"),
+    /^missing {2}GitHub's alerts on vulnerable dependencies: gh found none for this repository, or its user may not read the repository's settings, and between two assessments nothing else tells of a vulnerability that is found in a dependency the project holds already\. The person turns Dependabot alerts on/,
+  );
+  assert.equal(
+    alertsLine({ unknown: "gh: Forbidden (HTTP 403)" }),
+    "unknown  whether GitHub warns of vulnerable dependencies: gh could not read it (gh: Forbidden (HTTP 403))",
+  );
+  assert.match(
+    ALERTS_ELSEWHERE,
+    /^unknown {2}whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone, .+ The person sees that the host, or a job that it runs by the clock, does$/,
   );
 });
 

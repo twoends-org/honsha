@@ -102,10 +102,21 @@ test("of a project on GitHub it says whether the host protects the default branc
   const text = shown(project);
   // The repository has no remote, so a gh that is installed cannot read the branch, and one that is not is said.
   assert.match(text, /^(unknown {2}whether GitHub protects `main`: gh could not read it \(.+\)|missing {2}gh: )/m);
+  assert.match(
+    text,
+    /^(unknown {2}whether GitHub warns of vulnerable dependencies: gh could not read it \(.+\)|missing {2}gh: )/m,
+  );
   assert.match(text, /^missing {2}a workflow on GitHub that runs the project's checks: none under/m);
 
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
   assert.match(shown(project), /^ok {7}a workflow on GitHub runs `pnpm test`$/m);
   // A project that is on no host is told nothing of one.
   assert.doesNotMatch(shown(joinedProject({ verify: ["pnpm test"] })), /GitHub|gh/);
+  // Of a host that is not GitHub the plugin can ask nothing, and says what is the person's to see to.
+  const elsewhere = shown(joinedProject({ provider: "other", verify: ["pnpm test"] }));
+  assert.match(
+    elsewhere,
+    /^unknown {2}whether the repository's host warns of vulnerable dependencies: the plugin can ask GitHub alone/m,
+  );
+  assert.doesNotMatch(elsewhere, /protects|workflow/);
 });

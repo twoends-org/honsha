@@ -99,6 +99,22 @@ export function takenBy(hole: Hole, accepted: AcceptedVulnerability[]): Accepted
   );
 }
 
+/**
+ * How each vulnerability that the person took stands against a scan of all the project's dependencies, one line for
+ * each: still there, with the versions that correct it now, or gone. `holes` is null where no scan read them.
+ */
+export function acceptedSaid(accepted: AcceptedVulnerability[], holes: Hole[] | null): string[] {
+  return accepted.flatMap((entry) => {
+    const person = `The person: ${entry.accepted}`;
+    const named = `${entry.id} in ${entry.package}`;
+    if (holes === null) return [`${named}: no scan read the dependencies, so nothing is known of it. ${person}`];
+    const found = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
+    if (found.length === 0)
+      return [`${named}: the scan does not find it any more, and its entry can leave the profile. ${person}`];
+    return found.map((hole) => `${holeSaid(hole)}. ${person}`);
+  });
+}
+
 /** A hole in one line: `lodash 4.17.20, GHSA-35jh-r3h4-6jhm (high): corrected in 4.17.21`. */
 export function holeSaid({ package: name, version, names, gravity, corrected }: Hole): string {
   const way = corrected.length > 0 ? `corrected in ${corrected.join(", ")}` : "no version corrects it";

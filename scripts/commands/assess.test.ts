@@ -93,6 +93,17 @@ test("an assessment opens a work of the quick lane, with all that is the same fo
   assert.match(shown, /^created {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n/);
 });
 
+test("the pack of security says how each vulnerability that the person took stands against the scan", () => {
+  const accepted = { id: "GHSA-1", package: "ip", accepted: "we keep it" };
+  const { repository } = assessed(["security"], { acceptedVulnerabilities: [accepted] });
+  const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
+  // The repository names no dependency: a scanner that is there finds the vulnerability no more, and one that is missing knows nothing.
+  assert.match(
+    pack,
+    /^## Vulnerable dependencies that the person took\n\n.+\n\n- GHSA-1 in ip: (the scan does not find it any more, and its entry can leave the profile|no scan read the dependencies, so nothing is known of it)\. The person: we keep it$/m,
+  );
+});
+
 test("it runs the scans, builds a pack for each kind in git's folder and names the agents to start together", () => {
   const { repository, head, shown } = assessed();
   const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");

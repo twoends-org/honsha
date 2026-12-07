@@ -244,6 +244,7 @@ test("the pack says so where the last report's findings were not committed and a
     language: "en",
     tracked: [],
     scans: [],
+    accepted: [],
     sensitive: [],
     last: { ...LAST, whole: false, readAt: null },
     cards: [],
@@ -261,10 +262,29 @@ test("the pack of security names the commit, the scans with their logs, the fold
     language: "it",
     tracked: ["src/auth.js", "README.md"],
     scans: SCANS,
+    accepted: ["ip 2.0.1, GHSA-1 (high): no version corrects it. The person: we keep it"],
     sensitive: ["authentication, sessions or permissions: src/auth.js"],
     last: { ...LAST, readAt: "docs/security/assessment.md" },
     cards: ["# Security\n\nWhen: always.\n"],
   });
+  assert.match(
+    pack,
+    /\n## Vulnerable dependencies that the person took\n\nFrom the profile's `acceptedVulnerabilities`, as each stands against the scan of the dependencies\.\n\n- ip 2\.0\.1, GHSA-1 \(high\): no version corrects it\. The person: we keep it\n\n## Files that their path marks as sensitive\n/,
+  );
+  assert.doesNotMatch(
+    renderAssessmentPack({
+      ...PACK,
+      kind: "security",
+      language: "en",
+      tracked: [],
+      scans: SCANS,
+      accepted: [],
+      sensitive: [],
+      last: null,
+      cards: [],
+    }),
+    /that the person took/,
+  );
   assert.match(pack, /^# Assessment pack: 0006-assessment, security\n\n- Commit: abcdef1234567890, the tip of `main`/);
   assert.match(pack, /- The last assessment: `docs\/security\/assessment\.md`, made on 2026-11-01 on commit 1234567/);
   assert.match(pack, /- The language of the report's text: `it`\./);

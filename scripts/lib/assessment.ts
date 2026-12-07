@@ -127,6 +127,8 @@ interface PackBase {
 interface SecurityPack extends PackBase {
   kind: "security";
   scans: ScanResult[];
+  /** The vulnerable dependencies that the person took, each as it stands against the scan, one line each. */
+  accepted: string[];
   /** The files that a path marks as sensitive, one line for each reason. */
   sensitive: string[];
 }
@@ -176,6 +178,16 @@ function securityParts(input: SecurityPack): string[] {
     "",
     ...input.scans.map((scan) => `- ${scanLine(scan)}`),
     "",
+    ...(input.accepted.length > 0
+      ? [
+          "## Vulnerable dependencies that the person took",
+          "",
+          "From the profile's `acceptedVulnerabilities`, as each stands against the scan of the dependencies.",
+          "",
+          ...input.accepted.map((line) => `- ${line}`),
+          "",
+        ]
+      : []),
     "## Files that their path marks as sensitive",
     "",
     ...(input.sensitive.length > 0

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { broughtIn, holeSaid, readHoles, takenBy, type Hole } from "./vulnerabilities.ts";
+import { acceptedSaid, broughtIn, holeSaid, readHoles, takenBy, type Hole } from "./vulnerabilities.ts";
 
 /** An entry of the database for one package of npm: corrected in a version, or in none. */
 function entry(id: string, name: string, fixed?: string): object {
@@ -116,6 +116,22 @@ test("the person took a hole where the profile names it for that package, under 
   assert.equal(takenBy(hole({ names: ["GHSA-1", "CVE-1"] }), accepted)?.accepted, "we keep it");
   assert.equal(takenBy(hole({ names: ["GHSA-1"] }), accepted), undefined);
   assert.equal(takenBy(hole({ package: "ip-regex", names: ["CVE-1"] }), accepted), undefined);
+});
+
+test("what the person took is said as it stands against a scan: still there, corrected now, gone, or not known", () => {
+  const accepted = [
+    { id: "GHSA-1", package: "ip", accepted: "we keep it" },
+    { id: "CVE-7", package: "ws", accepted: "until the next release" },
+  ];
+  assert.deepEqual(acceptedSaid(accepted, [hole({}), hole({ version: "1.1.9", corrected: ["2.0.2"] })]), [
+    "ip 2.0.1, GHSA-1 (high): no version corrects it. The person: we keep it",
+    "ip 1.1.9, GHSA-1 (high): corrected in 2.0.2. The person: we keep it",
+    "CVE-7 in ws: the scan does not find it any more, and its entry can leave the profile. The person: until the next release",
+  ]);
+  assert.deepEqual(acceptedSaid(accepted.slice(0, 1), null), [
+    "GHSA-1 in ip: no scan read the dependencies, so nothing is known of it. The person: we keep it",
+  ]);
+  assert.deepEqual(acceptedSaid([], [hole({})]), []);
 });
 
 test("a hole is said in one line, with the versions that correct it or that none does", () => {

@@ -24,7 +24,8 @@ A change is read for security when it is made. You read what no single change sh
 3. Read whole the files that the pack marks as sensitive, then those that your search for the surface found.
 4. Read what the scanners found, in the files that the pack names: say of each finding whether it is a hole here and
    why. A dependency with a known vulnerability is a finding where the project reaches the vulnerable code, and a weak
-   point where you cannot tell.
+   point where you cannot tell. One that the pack says the person took is their decision, and no finding again: it
+   is a weak point, with their words, and where the pack says that a version corrects it now, say so first.
 5. Consider at least: untrusted input and injection of any kind; authentication and sessions; the authorisation of
    every object and function; secrets in code, configuration, history and logs; dependencies and their install
    scripts; what CI and deployment may do and with which rights; data exposed in errors and logs; where personal data

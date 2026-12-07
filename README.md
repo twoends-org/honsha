@@ -78,7 +78,8 @@ It is being built step by step. This file names only what exists.
   the change and as they were before it, and a known vulnerability that the work brings in keeps it from its review
   and from closing. It goes on when a version that corrects it is taken, or when the person takes the vulnerability:
   on their yes the session writes it in the profile (`acceptedVulnerabilities`) with their words, and from then on it
-  is only reported. What the project held before the work, in that package at any version, blocks nothing. A scanner
+  is only reported: an assessment says how each one that the person took stands, still there, corrected by a version
+  now, or gone. What the project held before the work, in that package at any version, blocks nothing. A scanner
   that is missing is said, in the report or in the work's verification, and blocks nothing; one that does not run to
   its end blocks, since nothing is known. What a scanner printed stays in git's folder. `honsha doctor` says what is
   missing on the machine and how the person installs it: the plugin installs nothing.
@@ -100,7 +101,9 @@ It is being built step by step. This file names only what exists.
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
   project on GitHub, `honsha doctor` asks `gh` whether the default branch is protected there, and says whether a
-  workflow runs the project's checks.
+  workflow runs the project's checks. It also asks whether GitHub warns of vulnerable dependencies: a vulnerability
+  that is found in a dependency the project holds already comes with time, and no work brings it in, so between two
+  assessments only the host tells of it. Of another host the plugin can ask nothing, and says so.
 - **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
   of Conventional Commits: `<type>(<scope>): <subject>`, the scope where it helps, the subject with a lower-case
   start and no full stop. What git writes by itself passes: a merge, a revert, the commits that a rebase folds. It is

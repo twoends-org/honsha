@@ -27,6 +27,7 @@ import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { currentWork, projectAt, stateFolder, type CurrentWork, type Log, type Project } from "../lib/project.ts";
 import { sensitiveReasons } from "../lib/review.ts";
 import { runScans, scanLine, type ScanResult } from "../lib/scan.ts";
+import { acceptedSaid, readHoles, type Hole } from "../lib/vulnerabilities.ts";
 import { isClosed, nameOfBranch, replaceSection } from "../lib/work.ts";
 import { workNew } from "./work.ts";
 
@@ -112,6 +113,13 @@ function lastRead(root: string, kind: Kind): AssessmentPack["last"] {
   return { ...last, readAt: last.whole ? KIND[kind].report : null };
 }
 
+/** What the scan of all the dependencies found, or null where it did not read them. */
+function holesOf(scans: ScanResult[]): Hole[] | null {
+  const scan = scans.find((each) => each.what === "dependencies");
+  if (scan === undefined || scan.state === "missing" || scan.state === "failed") return null;
+  return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8")) : [];
+}
+
 /** The pack of one kind: what its assessor is given to start from. */
 function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: string[]): string {
   const base = {
@@ -127,6 +135,7 @@ function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: str
       ...base,
       kind,
       scans: meta.scans,
+      accepted: acceptedSaid(profile.acceptedVulnerabilities, holesOf(meta.scans)),
       sensitive: sensitiveReasons(tracked, profile.sensitivePaths, 40),
       cards: ["security", ...profile.packs].map(readCard),
     });
