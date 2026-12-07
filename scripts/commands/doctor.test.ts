@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { recordMachineFolder } from "../lib/project.ts";
@@ -64,6 +64,28 @@ test("it says which model and effort the reviewers and assessors run on, in a pr
   assert.match(shown(temporaryFolder(), home), /^wrong {4}levels\.json is not JSON: .+\(.+\/levels\.json\)$/m);
 });
 
+test("it says where the hub of this machine is, in a project and outside one, and whether its folder is there", () => {
+  const home = temporaryFolder();
+  const off = /^off {6}the hub: no folder of this machine is named as it\. `honsha hub <folder>` names one$/m;
+  assert.match(shown(temporaryFolder(), home), off);
+  assert.match(shown(joinedProject(), home), off);
+
+  const hub = join(temporaryFolder(), "hub");
+  mkdirSync(hub);
+  writeFileSync(join(home, "hub.json"), `${JSON.stringify({ folder: hub })}\n`);
+  const ok = /^ok {7}the hub of this machine is .+\/hub, by .+\/hub\.json$/m;
+  assert.match(shown(temporaryFolder(), home), ok);
+  assert.match(shown(joinedProject(), home), ok);
+
+  rmSync(hub, { recursive: true });
+  assert.match(
+    shown(temporaryFolder(), home),
+    /^missing {2}the hub: .+\/hub\.json names .+\/hub, and no folder is there\. `honsha hub <folder>` names another$/m,
+  );
+  writeFileSync(join(home, "hub.json"), `folder = ${hub}\n`);
+  assert.match(shown(temporaryFolder(), home), /^wrong {4}hub\.json is not JSON: .+\(.+\/hub\.json\)$/m);
+});
+
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {
   assert.match(
     shown(joinedProject()),
@@ -71,7 +93,7 @@ test("it says whether the lines that a work adds are held to a coverage, and by 
   );
   const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85 }));
   assert.match(on, /^ok {7}the tests must run 85% of the lines that a work adds, by lcov\.info$/m);
-  assert.doesNotMatch(on, /^off /m);
+  assert.doesNotMatch(on, /^off {6}the coverage/m);
 });
 
 test("it says so where the profile names no command that checks the project", () => {

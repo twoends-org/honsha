@@ -4,6 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isObject, parseObject } from "./json.ts";
 
 export const LEVELS = ["light", "standard", "strong"] as const;
 export type Level = (typeof LEVELS)[number];
@@ -29,24 +30,9 @@ const AGENT_LEVEL: Record<string, Level> = {
 export type Setting = Partial<Record<Part, string>>;
 export type Levels = Partial<Record<Level, Setting>>;
 
-function isObject(value: unknown): value is Record<string, unknown> {
-  return typeof value === "object" && value !== null && !Array.isArray(value);
-}
-
 /** Reads the file's text: one JSON object, from a level to its model, its effort, or both. */
 export function parseLevels(text: string): Levels {
-  let parsed: unknown;
-  try {
-    parsed = JSON.parse(text);
-  } catch (error) {
-    throw new Error(
-      `${LEVELS_FILE} is not JSON: ${(error instanceof Error ? error.message : String(error)).replaceAll(/\s+/g, " ")}`,
-      {
-        cause: error,
-      },
-    );
-  }
-  if (!isObject(parsed)) throw new Error(`${LEVELS_FILE} must hold one JSON object, from a level to what it is`);
+  const parsed = parseObject(text, LEVELS_FILE, "from a level to what it is");
   const levels: Levels = {};
   for (const [key, value] of Object.entries(parsed)) {
     const level = LEVELS.find((each) => each === key);

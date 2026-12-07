@@ -42,6 +42,12 @@ It is being built step by step. This file names only what exists.
   agent passes both on, and `honsha levels` and `honsha doctor` say what they are. The two commands that change them
   are the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads
   its work, and no hook stops it.
+- **The hub.** A folder of the machine for what the person's projects have in common. `honsha hub <folder>` names
+  it, and refuses what is no folder; `honsha hub` and `honsha doctor` say where it is, and whether the folder is
+  still there. The path holds for every project on the machine and is kept in `.honsha/hub.json` in the person's
+  home: it is a fact of one machine, and so it is never in a profile, which is committed. Naming the hub is the
+  person's to ask for, as the command says of itself, and no hook stops a session that does it on its own. Nothing
+  of the plugin reads the hub yet.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -144,6 +150,7 @@ It is being built step by step. This file names only what exists.
 | `honsha levels`                           | Says which model and effort each level of the plugin's agents is on the machine.  |
 | `honsha levels set <level> <part> <name>` | On the person's word: gives a level a `model` or an `effort`, on this machine.    |
 | `honsha levels unset <level> <part>`      | On the person's word: has a level leave its `model` or its `effort` unsaid again. |
+| `honsha hub [folder]`                     | Says where the machine's hub is; with a folder, on the person's word, names it.   |
 | `honsha doctor`                           | Says which tools are on the machine, what the project lacks, and how to install.  |
 
 A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the

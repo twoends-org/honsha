@@ -15,11 +15,13 @@ import {
   protectionLine,
   protectionOf,
 } from "../lib/host.ts";
+import { HUB_FILE } from "../lib/hub.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import { machineFolder, type Log } from "../lib/project.ts";
+import { hubLine } from "./hub.ts";
 import { settingLine } from "./levels.ts";
 import { GH, GIT, GITLEAKS, installHint, isTooOld, OSV, toolVersion, type Tool } from "../lib/scan.ts";
 
@@ -49,12 +51,16 @@ function hookLine(name: HookName, title: string, state: HookState): string {
 
 /** Which model and effort the plugin's reviewers and assessors run on here, and the command that gives them another. */
 function levelsLine(home: string): string {
+  const setting = readLevels(home)[JUDGING] ?? {};
+  return `ok       the reviewers and assessors run on ${settingLine(setting)}: \`honsha levels set ${JUDGING} model|effort <name>\` gives them another`;
+}
+
+/** A line that reads a file of the plugin's folder in the person's home, or what is wrong with that file. */
+function orWrong(line: () => string, file: string): string {
   try {
-    const setting = readLevels(home)[JUDGING] ?? {};
-    return `ok       the reviewers and assessors run on ${settingLine(setting)}: \`honsha levels set ${JUDGING} model|effort <name>\` gives them another`;
+    return line();
   } catch (error) {
-    const file = join(home, LEVELS_FILE).replaceAll("\\", "/");
-    return `wrong    ${error instanceof Error ? error.message : String(error)} (${file})`;
+    return `wrong    ${error instanceof Error ? error.message : String(error)} (${file.replaceAll("\\", "/")})`;
   }
 }
 
@@ -74,7 +80,8 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);
   tool(OSV, log);
-  log(levelsLine(home));
+  log(orWrong(() => levelsLine(home), join(home, LEVELS_FILE)));
+  log(orWrong(() => hubLine(home), join(home, HUB_FILE)));
 
   const root = findProjectRoot(folder);
   if (root === null) {

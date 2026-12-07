@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { parseArgs } from "node:util";
 import { assess, assessRecordKept } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
+import { hub, hubSet } from "./commands/hub.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { levels, levelsSet, levelsUnset } from "./commands/levels.ts";
@@ -235,6 +236,20 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         nothingMore("levels", args);
         levels(log);
+      },
+    },
+  ],
+  [
+    "hub",
+    {
+      usage: "hub [folder]",
+      summary:
+        "Say where the hub is on this machine. With a folder, on the person's word: name it as the hub, for every project.",
+      run(args) {
+        const [folder, ...more] = args;
+        if (more.length > 0) throw new Error("hub takes one folder at most");
+        if (folder === undefined) hub(log);
+        else hubSet(here(), folder, log);
       },
     },
   ],
