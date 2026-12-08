@@ -15,7 +15,8 @@ rest and say so under "Not judged".
 
 ## What you judge
 
-With the evidence for each: a file and a line, or what you read that shows it.
+With the evidence for each: a file and a line, or what you read that shows it. A line is the file's own, as the file
+stands at the commit, and never a line of the diff: whoever follows it opens the file.
 
 1. Each acceptance criterion: met, not met, or not verifiable from the code.
 2. What the change does beyond the work's scope and its approved plan.

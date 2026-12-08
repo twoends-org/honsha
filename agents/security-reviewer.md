@@ -28,7 +28,8 @@ reads its data, which configuration depends on it. Consider at least:
 - content that reaches a language model, or instructions that an agent follows.
 
 For each finding say what an attacker does, through which input or path, what they gain, where (file and line), and
-whether the change brings it in (adds it, makes it reachable or widens it) or it was there before. A weakness for which
+whether the change brings it in (adds it, makes it reachable or widens it) or it was there before. A line is the
+file's own, as the file stands at the commit, and never a line of the diff. A weakness for which
 you cannot show an attack is a weak point, and goes under "Weak points". Name a secret or a person's data by its place,
 never by its value.
 
