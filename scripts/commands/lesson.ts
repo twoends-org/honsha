@@ -102,9 +102,9 @@ function writtenIn(root: string, store: Store): string {
   if (store === "project") return join(root, LESSONS_FOLDER);
   if (store === "machine") return join(homeFolder(), MACHINE_LESSONS);
   const hub = hubHere();
-  if (hub === null) throw new Error("this machine names no hub: `honsha hub <folder>` names one");
+  // A machine that names no hub hears what one with a hub does: how a hub is named is the person's, and no next step.
   // The two paths may name one folder in two ways, through a link or a short name: compare what they lead to.
-  if (!isFolder(hub) || relative(realpathSync.native(root), realpathSync.native(hub)) !== "") {
+  if (hub === null || !isFolder(hub) || relative(realpathSync.native(root), realpathSync.native(hub)) !== "") {
     throw new Error(
       "the hub's lessons are written in the hub's own repository, with a work of it. Write this one as the project's " +
         "(`honsha lesson add project <topic>`), and tell the person that it may hold for other projects",

@@ -130,10 +130,11 @@ test("a lesson of the hub's is written in the hub's own repository alone, with a
     /the hub's lessons are written in the hub's own repository, with a work of it\. Write this one as the project's/,
   );
   assert.ok(!existsSync(join(hub, "lessons")));
+  // A machine that names no hub hears the same, and nothing of how a hub is named: that is the person's to do.
   removeHub();
   assert.throws(
     () => lessonAdd(repository, "hub", "build", LOCKFILE, TODAY, () => {}),
-    /this machine names no hub: `honsha hub <folder>` names one$/,
+    /^Error: the hub's lessons are written in the hub's own repository, with a work of it\. Write this one as the project's \(`honsha lesson add project <topic>`\), and tell the person that it may hold for other projects$/,
   );
 
   // In the hub it is a lesson as a project's is: a file of the repository, committed with the work that wrote it.
