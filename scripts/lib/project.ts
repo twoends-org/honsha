@@ -1,7 +1,8 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
-import { join, resolve } from "node:path";
+import { createHash } from "node:crypto";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
@@ -111,6 +112,41 @@ export function answeredOn(root: string, head: string): boolean {
 /** The work is closed: what waited and what was answered belong to no other. */
 export function forgetAnswer(root: string): void {
   for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
+}
+
+// A session can schedule a message for itself: a wake, or a prompt that the platform sends it at a time. It reaches
+// the hook of the person's message as plain text, with nothing that tells it from theirs. So the hook of the tools
+// that schedule one writes its text down, and a message with that text is not the person's, in whatever session of
+// the repository: a wake may reach a session under another name than the one it was scheduled under.
+//
+// Each text has a file of its own, named by the text and empty, so that hooks that run at once lose no note and a
+// write that was stopped leaves none to misread; and no number of later notes puts an earlier one out.
+const SCHEDULED = "scheduled";
+/** A prompt that the platform repeats ends by itself after thirty days: an older note is of no message that may still come. */
+const SCHEDULED_DAYS = 31;
+
+/** Where a text's note is. In the repository's own folder of git, not a worktree's: a session may be woken in another. */
+function noteOf(root: string, text: string): string {
+  const common = git(root, "rev-parse", "--git-common-dir");
+  if (common === null) throw new Error(`${root} is not a git repository`);
+  // The words, whatever space is between them and whatever does not show among them.
+  const words = text.replace(/[\s\u200B\u2060\u180E]+/gu, " ").trim();
+  return resolve(root, common, "honsha", SCHEDULED, createHash("sha256").update(words).digest("hex"));
+}
+
+/** A session scheduled a message with this text for itself. Written again, the note is of today. */
+export function noteScheduled(root: string, text: string): void {
+  const note = noteOf(root, text);
+  mkdirSync(dirname(note), { recursive: true });
+  writeFileSync(note, "");
+  const now = new Date();
+  utimesSync(note, now, now);
+}
+
+/** Whether a message is one that a session of the repository scheduled for itself, and that may still come. */
+export function isScheduled(root: string, text: string): boolean {
+  const noted = statSync(noteOf(root, text), { throwIfNoEntry: false });
+  return noted !== undefined && Date.now() - noted.mtimeMs < SCHEDULED_DAYS * 86_400_000;
 }
 
 /**

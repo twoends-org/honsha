@@ -1,5 +1,5 @@
 {
-  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules, the project's profile and whether earlier work left lessons, and keeps the pre-push guard and the commit check in place; when the person writes, records that they did, which lets a review that failed three times go on; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved; before the session runs a shell command, refuses one that would merge, push to the default branch, force a push or skip the pre-push guard; before the session starts a reviewer or an assessor, refuses a prompt that is more than the path of its pack, gives it the model and the effort that `honsha levels` wrote for it on the machine, and when that agent hands its report back or ends keeps its answer for the command that records it.",
+  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules, the project's profile and whether earlier work left lessons, and keeps the pre-push guard and the commit check in place; when the person writes, records that they did, which lets a review that failed three times go on; before the session schedules a message for itself, writes its text down, so that it is not taken for the person's, and refuses the wake whose text the platform writes; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved; before the session runs a shell command, refuses one that would merge, push to the default branch, force a push or skip the pre-push guard; before the session starts a reviewer or an assessor, refuses a prompt that is more than the path of its pack, gives it the model and the effort that `honsha levels` wrote for it on the machine, and when that agent hands its report back or ends keeps its answer for the command that records it.",
   "hooks": {
     "SessionStart": [
       {
@@ -56,6 +56,17 @@
             "command": "node",
             "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-agent-stop.ts"],
             "timeout": 15
+          }
+        ]
+      },
+      {
+        "matcher": "ScheduleWakeup|CronCreate",
+        "hooks": [
+          {
+            "type": "command",
+            "command": "node",
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-schedule.ts"],
+            "timeout": 10
           }
         ]
       },

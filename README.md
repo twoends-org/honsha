@@ -52,8 +52,12 @@ It is being built step by step. This file names only what exists.
   nothing in it from a project.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
-  the session, which a hook of their own message records: the platform's notice that an agent or a command of the
-  session's own has finished is not one. The quick lane, which has no review, cannot close a change of a file that is
+  the session, which a hook of their own message records. The platform starts that hook for messages that no person
+  wrote too, and says of none who wrote it, so the hook goes by the text: a message that opens with `<` is not the
+  person's, as the notice that an agent or a command of the session's own has finished and what another session
+  sends, and neither is one that a session scheduled for itself, whose text a second hook writes down when it is
+  scheduled. That hook refuses the one wake whose text the platform writes in its place, the loop that has no prompt
+  of its own. The quick lane, which has no review, cannot close a change of a file that is
   read for security, and a work whose review has begun cannot move to it. A report that says "pass" and names a
   finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
