@@ -215,23 +215,30 @@ function keptAnswer(root: string, work: string, kind: Kind): string {
 }
 
 /**
- * Keeps what an assessor's agent answered, as the agent ends, so that the session carries no report. It gives what to
- * tell the agent where the answer is not an assessment of this commit, and null where the answer is kept, or where no
- * assessment waits for it.
+ * Keeps what an assessor's agent answered, as the agent gives it, so that the session carries no report. It gives
+ * what to tell the agent where the answer is not an assessment of this commit, and null where the answer is kept,
+ * where no assessment waits for it, or where an answer is kept already and this one, which is no assessment, comes
+ * after the agent delivered.
  */
 export function assessKeep(folder: string, kind: Kind, answer: string): string | null {
   const { root } = projectAt(folder);
   const work = nameOfBranch(git(root, "branch", "--show-current") ?? "");
   const meta = work === null || !isAssessment(work) ? null : readMeta(assessmentFolder(root, work));
   if (work === null || meta === null || !notRecorded(root, meta).includes(kind)) return null;
+  const file = keptAnswer(root, work, kind);
+  const wrong = (said: string): string | null => (existsSync(file) ? null : said);
   try {
     const { commit } = parseAssessment(answer, kind);
     if (!meta.head.startsWith(commit))
-      return `Your assessment names commit ${commit}, and the pack names ${meta.head.slice(0, 7)}. Answer again, in the form that your instructions give.`;
+      return wrong(
+        `Your assessment names commit ${commit}, and the pack names ${meta.head.slice(0, 7)}. Answer again, in the form that your instructions give.`,
+      );
   } catch (error) {
-    return `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`;
+    return wrong(
+      `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`,
+    );
   }
-  writeFileSync(keptAnswer(root, work, kind), answer);
+  writeFileSync(file, answer);
   return null;
 }
 

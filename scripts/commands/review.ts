@@ -135,9 +135,10 @@ function keptAnswer(root: string, work: string, round: number, reviewer: Reviewe
 }
 
 /**
- * Keeps what a reviewer's agent answered, as the agent ends, so that the author of the change never carries the
+ * Keeps what a reviewer's agent answered, as the agent gives it, so that the author of the change never carries the
  * verdict on it. It gives what to tell the agent where the answer is not a report of the round, and null where the
- * answer is kept, or where no round waits for this reviewer.
+ * answer is kept, where no round waits for this reviewer, or where an answer is kept already and this one, which is
+ * not a report, comes after the agent delivered.
  */
 export function reviewKeep(folder: string, reviewer: Reviewer, answer: string): string | null {
   const { root } = projectAt(folder);
@@ -145,14 +146,20 @@ export function reviewKeep(folder: string, reviewer: Reviewer, answer: string): 
   const round = work === null ? undefined : readRounds(root, work).at(-1);
   if (work === null || round === undefined) return null;
   if (!round.reviewers.includes(reviewer) || round.reports[reviewer] !== undefined) return null;
+  const file = keptAnswer(root, work, round.round, reviewer);
+  const wrong = (said: string): string | null => (existsSync(file) ? null : said);
   try {
     const { commit } = parseReport(answer);
     if (!round.head.startsWith(commit))
-      return `Your report names commit ${commit}, and the pack names ${round.head.slice(0, 7)}. Answer again, in the form that your instructions give.`;
+      return wrong(
+        `Your report names commit ${commit}, and the pack names ${round.head.slice(0, 7)}. Answer again, in the form that your instructions give.`,
+      );
   } catch (error) {
-    return `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`;
+    return wrong(
+      `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`,
+    );
   }
-  writeFileSync(keptAnswer(root, work, round.round, reviewer), answer);
+  writeFileSync(file, answer);
   return null;
 }
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync } from "node:fs";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { assess, assessRecordKept } from "./commands/assess.ts";
@@ -23,6 +23,39 @@ function ends(folder: string, agent: string, answer: string, again = false): { s
       last_assistant_message: answer,
       stop_hook_active: again,
     }),
+    encoding: "utf8",
+  });
+  return { status: result.status, errors: result.stderr };
+}
+
+/**
+ * Starts the hook as the platform does where an agent delivers its report through the hand-back tool, before the
+ * tool runs: the report is the tool's message, and nothing says whether the agent was sent back before.
+ */
+function handsBack(
+  folder: string,
+  agent: string,
+  answer: unknown,
+  id: string | null = "a1",
+): { status: number | null; errors: string } {
+  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-agent-stop.ts")], {
+    input: JSON.stringify({
+      cwd: folder,
+      agent_id: id ?? undefined,
+      agent_type: agent,
+      hook_event_name: "PreToolUse",
+      tool_name: "SubagentHandback",
+      tool_input: { message: answer },
+    }),
+    encoding: "utf8",
+  });
+  return { status: result.status, errors: result.stderr };
+}
+
+/** Starts the hook as the platform does when an agent that handed its report back ends: the input holds no answer. */
+function endsSilent(folder: string, agent: string): { status: number | null; errors: string } {
+  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-agent-stop.ts")], {
+    input: JSON.stringify({ cwd: folder, agent_id: "a1", agent_type: agent, stop_hook_active: false }),
     encoding: "utf8",
   });
   return { status: result.status, errors: result.stderr };
@@ -125,10 +158,64 @@ test("an assessor's answer is kept and recorded the same way", () => {
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
 
+test("a report that an agent hands back is kept as it is handed, and the agent's end then changes nothing", () => {
+  const { repository, head, round } = inReview();
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", passes(head)), { status: 0, errors: "" });
+  assert.ok(existsSync(join(round, "reviewer.answer")));
+  assert.deepEqual(endsSilent(repository, "honsha:reviewer"), { status: 0, errors: "" });
+  // An end that holds a last message all the same sends nobody back: the report is kept and delivered already.
+  assert.deepEqual(ends(repository, "honsha:reviewer", "Report delivered."), { status: 0, errors: "" });
+  assert.equal(readFileSync(join(round, "reviewer.answer"), "utf8"), passes(head));
+  assert.match(
+    capture((log) => reviewRecordKept(repository, log)),
+    /^recorded reviewer: pass\n\nRound 1 passed/,
+  );
+
+  const assessed = joinedProject({ verify: ['node -e "process.exit(0)"'] });
+  commitFile(assessed, "src.js", "export const ok = true;\n");
+  const commit = mustGit(assessed, "rev-parse", "HEAD").slice(0, 7);
+  assess(assessed, ["quality"], TODAY, () => {});
+  const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n`;
+  const loose = handsBack(assessed, "honsha:quality-assessor", answer.replace("## Not read", "## Rest"));
+  assert.equal(loose.status, 2);
+  assert.match(loose.errors, /the quality assessment lacks "## Not read"/);
+  assert.deepEqual(handsBack(assessed, "honsha:quality-assessor", answer), { status: 0, errors: "" });
+  assert.deepEqual(ends(assessed, "honsha:quality-assessor", "Report delivered."), { status: 0, errors: "" });
+  assert.match(
+    capture((log) => assessRecordKept(assessed, TODAY, log)),
+    /^recorded quality: no finding\n/,
+  );
+});
+
+test("a report handed back out of form is refused once for each agent, and nothing is kept of it", () => {
+  const { repository, head, round } = inReview();
+  const loose = handsBack(repository, "honsha:reviewer", "Here is what I found: all good.");
+  assert.equal(loose.status, 2);
+  assert.match(loose.errors, /^honsha: .+ Answer again, in the form that your instructions give/);
+  // The same agent hands its report back as it is the second time, and the command then says that none is kept.
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", "Still loose."), { status: 0, errors: "" });
+  assert.ok(!existsSync(join(round, "reviewer.answer")));
+  assert.throws(() => reviewRecordKept(repository, () => {}), /no answer is kept for round 1/);
+  // Another agent, started for the same round, is sent back in its turn, and its report in form is kept.
+  // An agent that the platform does not name cannot be told from the next one: it is not sent back, and leaves no
+  // mark that would let a later agent through.
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", "Loose, from nobody.", null), { status: 0, errors: "" });
+  assert.equal(readFileSync(join(stateFolder(repository), "sent-back"), "utf8"), "a1\n");
+  assert.equal(handsBack(repository, "honsha:reviewer", "Loose too.", "a2").status, 2);
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", passes(head), "a2"), { status: 0, errors: "" });
+  assert.ok(existsSync(join(round, "reviewer.answer")));
+});
+
 test("another agent, and any agent outside a project that has joined, is left alone", () => {
   const { repository, head, round } = inReview();
   assert.deepEqual(ends(repository, "general-purpose", passes(head)), { status: 0, errors: "" });
   assert.deepEqual(ends(repository, "other:reviewer", passes(head)), { status: 0, errors: "" });
+  assert.deepEqual(handsBack(repository, "general-purpose", passes(head)), { status: 0, errors: "" });
+  assert.deepEqual(handsBack(repository, "other:reviewer", "anything"), { status: 0, errors: "" });
+  // A hand-back that holds no text is none to keep, and none to refuse.
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", undefined), { status: 0, errors: "" });
+  assert.deepEqual(handsBack(repository, "honsha:reviewer", null), { status: 0, errors: "" });
   assert.ok(!existsSync(join(round, "reviewer.answer")));
   assert.deepEqual(ends(temporaryFolder(), "honsha:reviewer", "anything"), { status: 0, errors: "" });
+  assert.deepEqual(handsBack(temporaryFolder(), "honsha:reviewer", "anything"), { status: 0, errors: "" });
 });
