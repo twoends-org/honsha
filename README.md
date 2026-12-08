@@ -31,10 +31,10 @@ It is being built step by step. This file names only what exists.
   was approved, read from the first commit that holds the approval, and so does `honsha work check` to the person
   before they say yes: a criterion that was worded afterwards to fit what was built is seen. A hook holds the session
   to starting each with the one line that names its pack, and another keeps a reviewer's answer as the agent gives it,
-  for the command that records it: the author of a change carries no verdict on it. The author corrects and asks again by itself; it goes to the person when a
-  correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
-  before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
-  the last one left open.
+  for the command that records it: the author of a change carries no verdict on it. The author corrects and asks again
+  by itself; it goes to the person when a correction leaves the scope, a contested finding is confirmed, three rounds
+  have failed, or a grave hole was there before the change. The rounds are kept in `.git/honsha/review/`; the work's
+  file receives one line for each and what the last one left open.
 - **The agents' model and effort.** The plugin names no model and no effort. Its reviewers and assessors have a
   level, `strong`, and start as the platform would start them unless the machine says what that level is:
   `honsha levels set strong model <a model>` and `honsha levels set strong effort <an effort>`, each with a name that
