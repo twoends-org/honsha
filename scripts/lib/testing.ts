@@ -1,5 +1,5 @@
 // What the tests share: a home of their own, git kept apart from the host's own configuration, repositories in
-// temporary folders, and a hub with packs of their own.
+// temporary folders, and a hub of their own.
 
 import { randomBytes } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -24,27 +24,9 @@ export function temporaryFolder(): string {
 const HOME = temporaryFolder();
 Object.assign(process.env, { HOME, USERPROFILE: HOME });
 
-/** Two packs of the tests' own, by what each knows of a repository: the plugin holds no pack. */
-export const TEST_PACKS = {
-  alpha: {
-    detect: [{ file: "alpha.toml" }],
-    old: [{ files: "(^|/)alpha\\.lock$", says: "with the `alpha` pack the lockfile is `alpha.sum` alone" }],
-  },
-  beta: { detect: [{ file: "beta.json" }, { file: "alpha.toml", holds: "beta\\s*=" }] },
-};
-
-/**
- * Makes a hub that holds these packs, each a card and, where it is given any, the file of what it knows of a
- * repository, and names it as the hub of a home: the tests' own, where none is given. Gives the hub's folder.
- */
-export function placeHub(packs: Record<string, object | null> = TEST_PACKS, home = homeFolder()): string {
+/** Makes an empty hub and names it as the hub of a home: the tests' own, where none is given. Gives the hub's folder. */
+export function placeHub(home = homeFolder()): string {
   const hub = temporaryFolder();
-  mkdirSync(join(hub, "packs"));
-  for (const [name, facts] of Object.entries(packs)) {
-    const title = `${name.slice(0, 1).toUpperCase()}${name.slice(1)}`;
-    writeFileSync(join(hub, "packs", `${name}.md`), `# ${title}\n\nWhen: the project is of ${name}.\n\n1. A rule.\n`);
-    if (facts !== null) writeFileSync(join(hub, "packs", `${name}.json`), `${JSON.stringify(facts, null, 2)}\n`);
-  }
   writeHub(home, hub);
   return hub;
 }

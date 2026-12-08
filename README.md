@@ -11,8 +11,8 @@ It is being built step by step. This file names only what exists.
 
 - **The start context.** When a session starts in a repository that has joined, it receives the first principles
   (`core/first-principles.md`), four rules and the project's profile. A test keeps it under 2,000 characters with
-  every line that can enter it at its longest, for a project of two packs: the names that a profile holds, its
-  packs and its branch, have no bound of their own.
+  every line that can enter it at its longest: the names that a profile holds, its branch and its language, have no
+  bound of their own.
 - **The workflow.** The skill `honsha:work` (`skills/work/SKILL.md`) takes a request to a change that the person can
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
   and before the work is closed. Two of the stops have a script behind them: no file but the work's own is edited
@@ -48,8 +48,8 @@ It is being built step by step. This file names only what exists.
   and whether the folder is still there. The path holds for every project on the machine and is kept in
   `.honsha/hub.json` in the person's home: it is a fact of one machine, and so it is never in a profile, which is
   committed. Naming the hub is the person's to ask for, as the command says of itself, and no hook stops a session
-  that does it on its own. The plugin reads the packs from it, and the lessons that hold for more projects than
-  one, and writes nothing in it from a project.
+  that does it on its own. The plugin reads from it the lessons that hold for more projects than one, and writes
+  nothing in it from a project.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -74,19 +74,6 @@ It is being built step by step. This file names only what exists.
   for every project (`core/code.md`, `core/security.md`) and an index of when to consider what (`core/index.md`): the
   rest of good practice is not written out, only named with the case in which it is due. None of this enters the
   start context: `honsha topics` prints it on request, and a review's pack carries the cards to the reviewers.
-- **The packs.** A language or a platform has a card of its own, a pack, and the packs are not the plugin's: they
-  are in the hub of the machine, in its folder `packs`, and a machine that names no hub has none. A project names
-  its packs in its profile, and what a pack asks holds for the projects that name it and for no other. A pack is its
-  card (`packs/<name>.md`) and, beside it, a file of what it knows of a repository (`packs/<name>.json`): the files
-  that show it to `honsha init`, and those that `honsha doctor` calls old. No command names a pack, so a new one is
-  those two files in the hub, under a name of small letters, digits and hyphens that is not `code` or `security`.
-  The plugin carries none. On a machine that has no pack `honsha init` looks for none, and says so. A pack that
-  the profile names and the machine lacks stops nothing: the profile is the same on every machine, and
-  `honsha topics`, `honsha review`, `honsha assess` and `honsha doctor` say that the pack is not found on this one,
-  the pack of a review or of an assessment names it after the cards that it carries, and the work goes on with the
-  cards that are there. `honsha doctor` also says which packs the hub holds, and what is wrong with one: a card
-  that does not open with its title and say when it is due, or is longer than 70 lines, and a file of what the pack
-  knows that cannot be read.
 - **The assessments.** A review reads one change; an assessment reads the whole project, when it has just joined and
   when the person asks for it (the skill `honsha:assessment`): its security, the quality of its code against the
   plugin's practice, or both. It is a work of the quick lane whose one change is the reports,
@@ -160,7 +147,7 @@ It is being built step by step. This file names only what exists.
 | `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
 | `honsha lesson add <store> <topic>`       | Writes a lesson, from stdin, in the store `project`, `machine` or `hub`.          |
 | `honsha lesson find [word…]`              | Prints the lessons that hold any of the words, closest first; alone, the topics.  |
-| `honsha topics [card]`                    | Prints when to consider what, or one card: `code`, `security`, or a pack.         |
+| `honsha topics [card]`                    | Prints when to consider what, or one card: `code` or `security`.                  |
 | `honsha assess [security] [quality]`      | Opens the work of an assessment, runs the scans and builds the assessors' packs.  |
 | `honsha assess record`                    | Writes the reports from the answers kept as the assessors ended, and commits.     |
 | `honsha levels`                           | Says which model and effort each level of the plugin's agents is on the machine.  |
@@ -192,7 +179,6 @@ work starts from what the person last merged there.
 | `defaultBranch`           | `"main"` | the branch that only the person moves                                                            |
 | `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                |
 | `verify`                  | `[]`     | the commands that check the project, in order                                                    |
-| `packs`                   | `[]`     | the project's packs, by name: the hub of a machine holds them                                    |
 | `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                       |
 | `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                 |
 | `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                     |

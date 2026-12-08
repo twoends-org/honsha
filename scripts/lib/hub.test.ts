@@ -14,8 +14,8 @@ test("the file names one folder by its whole path, and nothing else", () => {
     /hub\.json must hold one JSON object, with the hub's `folder`/,
   );
   assert.throws(
-    () => parseHub(JSON.stringify({ folder, packs: "packs" })),
-    /hub\.json holds "packs", and it holds `folder` alone/,
+    () => parseHub(JSON.stringify({ folder, lessons: "lessons" })),
+    /hub\.json holds "lessons", and it holds `folder` alone/,
   );
   // On Windows a path that names no drive is read from the drive of where a command runs.
   const driveless = process.platform === "win32" ? [{ folder: "/hub" }, { folder: "\\hub" }] : [];

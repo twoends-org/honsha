@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isolateGit, mustGit, placeHub, removeHub, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
+import { isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
 import { parseProfile } from "../lib/profile.ts";
 import { init } from "./init.ts";
 
@@ -81,37 +81,4 @@ test("it stops at a profile that is wrong, and writes nothing", () => {
 test("it refuses a folder that is no repository, or is not there", () => {
   assert.throws(() => runInit(temporaryFolder()), /is not in a git repository/);
   assert.throws(() => runInit(join(temporaryFolder(), "missing")), /does not exist/);
-});
-
-/** The packs of the profile that it writes in a new repository whose root holds these files. */
-function packsWith(files: Record<string, string>): unknown {
-  const repository = temporaryRepository();
-  for (const [name, text] of Object.entries(files)) writeFileSync(join(repository, name), text);
-  runInit(repository);
-  return (JSON.parse(readFileSync(join(repository, "honsha.json"), "utf8")) as { packs?: unknown }).packs;
-}
-
-test("it names the packs of the machine's hub that the files at the root show", () => {
-  placeHub();
-  assert.deepEqual(packsWith({}), []);
-  assert.deepEqual(packsWith({ "alpha.toml": "name = 1\n" }), ["alpha"]);
-  assert.deepEqual(packsWith({ "alpha.toml": "beta = 1\n" }), ["alpha", "beta"]);
-  assert.deepEqual(packsWith({ "beta.json": "{}\n" }), ["beta"]);
-});
-
-test("on a machine that has no pack it names none, whatever the root holds, and says that it looked for none", () => {
-  const skipped = /^skipped {2}the project's packs: this machine has no pack, so none was looked for\. /m;
-  removeHub();
-  assert.deepEqual(packsWith({ "alpha.toml": "beta = 1\n", "beta.json": "{}\n" }), []);
-  const repository = temporaryRepository();
-  assert.match(runInit(repository).join("\n"), skipped);
-  // Run again it writes no profile, and has nothing to say of the packs.
-  assert.doesNotMatch(runInit(repository).join("\n"), skipped);
-
-  // A hub that holds no pack is the same to a repository that joins as no hub.
-  placeHub({});
-  assert.match(runInit(temporaryRepository()).join("\n"), skipped);
-
-  placeHub();
-  assert.doesNotMatch(runInit(temporaryRepository()).join("\n"), skipped);
 });

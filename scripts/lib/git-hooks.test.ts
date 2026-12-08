@@ -109,7 +109,7 @@ test("a commit in the form of Conventional Commits passes", () => {
   const repository = checkedRepository();
   for (const subject of [
     "feat(login): add the form",
-    "fix: read a profile that has no packs",
+    "fix: read a profile that names no branch",
     "feat(api)!: drop the old route",
     "docs(work): close 0007-count-notes",
     "chore(deps): bump pnpm to 12.25.1",

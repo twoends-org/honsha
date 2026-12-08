@@ -201,7 +201,6 @@ const pack = renderPack({
   },
   principles: "# First principles\n\n1. Correctness first.\n",
   cards: ["# Code\n\nWhen: always.\n\n## Names\n\n1. A name says what the thing is for.\n"],
-  absent: [],
 });
 
 test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
@@ -250,22 +249,6 @@ test("the pack carries the cards, each under the pack's title with its headings 
   assert.match(pack, /^## Card: Code\n\nWhen: always\.\n\n### Names\n\n1\. A name says what the thing is for\.$/m);
 });
 
-test("the pack names the packs that the machine which built it lacks, after the cards, and nothing where it has them all", () => {
-  assert.doesNotMatch(pack, /Cards that are not here/);
-  const cards = ["# Code\n\nWhen: always.\n"];
-  const lacking = renderPack({
-    ...parsePackInput(),
-    earlier: null,
-    securityReasons: [],
-    cards,
-    absent: ["gamma", "delta"],
-  });
-  assert.match(
-    lacking,
-    /\n## Card: Code\n[\s\S]+\n## Cards that are not here\n\nThe profile names these packs, and the machine that built this pack does not have them: no card above is theirs,\nand nothing was held against them here\.\n\n- `gamma`\n- `delta`\n$/,
-  );
-});
-
 test("a first round's pack names no earlier round", () => {
   const first = renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] });
   assert.doesNotMatch(first, /since\.patch|last report|Security is reviewed/);
@@ -297,7 +280,6 @@ function parsePackInput() {
     changed: null,
     principles: "# First principles\n",
     cards: [] as string[],
-    absent: [] as string[],
   };
 }
 

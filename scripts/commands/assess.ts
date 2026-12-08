@@ -21,7 +21,7 @@ import {
   type AssessmentPack,
   type Kind,
 } from "../lib/assessment.ts";
-import { absentLines, packsFolder, packsHere, readCard, readIndex } from "../lib/cards.ts";
+import { readCard, readIndex } from "../lib/cards.ts";
 import { git, mustGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import {
@@ -128,11 +128,8 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
   return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8")) : [];
 }
 
-/** The packs that the profile names, as the machine has them, and the folder that their cards are read from. */
-type ProjectPacks = ReturnType<typeof packsHere> & { folder: string | null };
-
 /** The pack of one kind: what its assessor is given to start from. */
-function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: string[], packs: ProjectPacks): string {
+function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: string[]): string {
   const base = {
     work: meta.work,
     head: meta.head,
@@ -140,7 +137,6 @@ function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: str
     language: profile.language,
     tracked,
     last: lastRead(root, kind),
-    absent: packs.absent,
   };
   if (kind === "security") {
     return renderAssessmentPack({
@@ -149,7 +145,7 @@ function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: str
       scans: meta.scans,
       accepted: acceptedSaid(profile.acceptedVulnerabilities, holesOf(meta.scans)),
       sensitive: sensitiveReasons(tracked, profile.sensitivePaths, 40),
-      cards: ["security", ...packs.found].map((card) => readCard(card, packs.folder)),
+      cards: [readCard("security")],
     });
   }
   return renderAssessmentPack({
@@ -158,7 +154,7 @@ function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: str
     checks: profile.verify,
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     index: readIndex(),
-    cards: ["code", ...packs.found].map((card) => readCard(card, packs.folder)),
+    cards: [readCard("code")],
   });
 }
 
@@ -193,15 +189,11 @@ export function assess(folder: string, named: string[], today: string, log: Log)
       .split("\n")
       .filter((file) => file !== "");
     meta = { work: work.name, head, kinds, scans: kinds.includes("security") ? runScans(root, target) : [] };
-    // A pack that this machine lacks stops no assessment: it is said here and in the packs, which keep what was read.
-    const packsAt = packsFolder();
-    const packs: ProjectPacks = { ...packsHere(profile.packs, packsAt), folder: packsAt };
     for (const kind of kinds) {
-      writeFileSync(join(target, `${kind}-pack.md`), packOf(kind, project, meta, tracked, packs));
+      writeFileSync(join(target, `${kind}-pack.md`), packOf(kind, project, meta, tracked));
     }
     writeFileSync(join(target, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`);
     for (const scan of meta.scans) log(scanLine(scan));
-    for (const line of absentLines(packs.absent)) log(line);
   }
   const missing = notRecorded(root, meta);
   log("");

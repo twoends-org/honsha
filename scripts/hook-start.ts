@@ -5,7 +5,6 @@ import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
-import { packsHere } from "./lib/cards.ts";
 import { startContext } from "./lib/context.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensureHook } from "./lib/git-hooks.ts";
@@ -41,7 +40,6 @@ function start(): string {
   };
   return startContext({
     profile,
-    packs: packsHere(profile.packs).found,
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
     lessons: guard === "not-a-repository" ? { project: [], machine: [], hub: [] } : lessonTopics(root),

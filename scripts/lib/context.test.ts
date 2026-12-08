@@ -18,7 +18,6 @@ const plain = (): string =>
   startContext({
     profile: defaultProfile(),
     principles,
-    packs: [],
     guard: "current",
     lessons: NONE,
     assessment: CURRENT,
@@ -28,7 +27,6 @@ test("the start context of a new project stays under its limit", () => {
   const context = startContext({
     profile: defaultProfile(),
     principles,
-    packs: [],
     guard: "current",
     lessons: NONE,
     assessment: NEVER,
@@ -53,7 +51,6 @@ test("it names the project's branch and language, and the command that runs its 
   const context = startContext({
     profile,
     principles,
-    packs: [],
     guard: "current",
     lessons: NONE,
     assessment: CURRENT,
@@ -66,8 +63,7 @@ test("it names the project's branch and language, and the command that runs its 
   // However many commands the profile names, the context weighs the same.
   const longer = { ...profile, verify: [...profile.verify, "pnpm run build", "pnpm run e2e"] };
   assert.equal(
-    startContext({ profile: longer, principles, packs: [], guard: "current", lessons: NONE, assessment: CURRENT })
-      .length,
+    startContext({ profile: longer, principles, guard: "current", lessons: NONE, assessment: CURRENT }).length,
     context.length,
   );
 });
@@ -77,13 +73,12 @@ test("it asks for the commands where none is set", () => {
   assert.match(context, /^- `verify` in `honsha\.json` is empty: ask the person which commands check the project/m);
 });
 
-test("the start context of a project of two packs, with every line that can enter it at its longest, stays under its limit", () => {
+test("the start context with every line that can enter it at its longest stays under its limit", () => {
   // An upper bound: the hook reads no lesson in a folder that is no repository, and so never gives all of these at once.
   const context = startContext({
     // The line that asks for the commands is longer than the one that names `honsha verify`.
-    profile: { ...defaultProfile(), verify: [], packs: ["alpha", "beta"] },
+    profile: { ...defaultProfile(), verify: [] },
     principles,
-    packs: ["alpha", "beta"],
     // The one state of the guard that adds a line.
     guard: "not-a-repository",
     lessons: { project: ["auth", "build", "database", "deploy", "tests"], machine: ["git", "windows-shell"], hub: [] },
@@ -98,13 +93,13 @@ test("the start context of a project of two packs, with every line that can ente
 });
 
 test("a guard that is not in place adds nothing, and a folder that is no repository is said", () => {
-  const input = { profile: defaultProfile(), principles, packs: [], lessons: NONE, assessment: CURRENT };
+  const input = { profile: defaultProfile(), principles, lessons: NONE, assessment: CURRENT };
   assert.equal(startContext({ ...input, guard: "foreign" }), startContext({ ...input, guard: "current" }));
   assert.match(startContext({ ...input, guard: "not-a-repository" }), /not a git repository: tell the person/);
 });
 
 test("it says that there are lessons, where there are, and names no topic", () => {
-  const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, assessment: CURRENT };
+  const input = { profile: defaultProfile(), principles, guard: "current" as const, assessment: CURRENT };
   assert.doesNotMatch(startContext({ ...input, lessons: NONE }), /lesson/i);
   const context = startContext({ ...input, lessons: { project: ["auth", "build"], machine: [], hub: [] } });
   assert.match(context, /^- Earlier work left lessons: `honsha lesson find` names their topics/m);
@@ -112,25 +107,13 @@ test("it says that there are lessons, where there are, and names no topic", () =
   assert.doesNotMatch(context, /auth|build/);
 });
 
-test("it names the cards of the practice, and among them the packs of the project that the machine has", () => {
-  const context = startContext({
-    // The profile names a third pack, which this machine lacks: its card cannot be printed here, and is not named.
-    profile: { ...defaultProfile(), packs: ["alpha", "beta", "gamma"] },
-    principles,
-    packs: ["alpha", "beta"],
-    guard: "current",
-    lessons: NONE,
-    assessment: CURRENT,
-  });
-  assert.match(
-    context,
-    /^- `honsha topics` says when to consider what, and prints a card: code, security, alpha, beta\.$/m,
-  );
+test("it names the cards of the practice", () => {
+  assert.match(plain(), /^- `honsha topics` says when to consider what, and prints a card: code, security\.$/m);
 });
 
 test("it says which assessments are due, each by its own days, and nothing of them while the last ones are current", () => {
   // How long a report is current is the profile's to say: the line names the age alone.
-  const input = { profile: defaultProfile(), principles, packs: [], guard: "current" as const, lessons: NONE };
+  const input = { profile: defaultProfile(), principles, guard: "current" as const, lessons: NONE };
   assert.doesNotMatch(startContext({ ...input, assessment: CURRENT }), /assess/i);
   assert.match(
     startContext({ ...input, assessment: NEVER }),

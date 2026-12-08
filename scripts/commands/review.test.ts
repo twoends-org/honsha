@@ -13,8 +13,6 @@ import {
   isolateGit,
   joinedProject,
   mustGit,
-  placeHub,
-  removeHub,
   temporaryRepository,
 } from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
@@ -84,22 +82,10 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(pack, /### Plan\n\nOne step\.\n\nApproved: "ok"/);
   assert.match(pack, /A\tsrc\.txt/);
   assert.doesNotMatch(pack, /What changed|It is done\.\n\n### Deviations/);
-  assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
-});
-
-test("the pack carries the card of a pack that the machine has and names one that it lacks, which is said and stops no review", (t) => {
-  t.after(removeHub);
-  placeHub();
-  const profile = { verify: ['node -e "process.exit(0)"'], packs: ["alpha", "gamma"] };
-  const repository = workWithChange("src.txt", "standard", profile);
-  const shown = runReview(repository);
-  assert.match(shown, /^The pack `gamma`, which the profile names, is not found on this machine/m);
-  assert.doesNotMatch(shown, /The pack `alpha`/);
-  assert.match(shown, /honsha:reviewer {3}Review pack: /);
-  const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
+  // The card of security is for the reviewer of security, who does not read this change.
   assert.match(pack, /^## Card: Code$/m);
-  assert.match(pack, /^## Card: Alpha\n\nWhen: the project is of alpha\.$/m);
-  assert.match(pack, /\n## Cards that are not here\n[\s\S]+\n- `gamma`\n$/);
+  assert.doesNotMatch(pack, /^## Card: Security$/m);
+  assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
 });
 
 test("a review runs the project's checks first, and the pack says that they passed on the commit", () => {
@@ -128,7 +114,10 @@ test("a sensitive file, or the planned lane, adds the security reviewer", () => 
   const shown = runReview(byPath);
   assert.match(shown, /Security is reviewed too: authentication, sessions or permissions: auth\.js/);
   assert.match(shown, /honsha:security-reviewer/);
-  assert.match(readFileSync(roundFile(byPath, 1, "pack.md"), "utf8"), /Security is reviewed because of:/);
+  const pack = readFileSync(roundFile(byPath, 1, "pack.md"), "utf8");
+  assert.match(pack, /Security is reviewed because of:/);
+  assert.match(pack, /^## Card: Code$/m);
+  assert.match(pack, /^## Card: Security$/m);
 
   const byLane = workWithChange("src.txt", "planned");
   assert.match(

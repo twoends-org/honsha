@@ -2,22 +2,19 @@
 // the rest is, and a line enters it only when the thing that it names exists.
 
 import { assessmentLine, type Kind } from "./assessment.ts";
-import { cardNames } from "./cards.ts";
+import { CARDS } from "./cards.ts";
 import { lessonsLine, type Store } from "./lessons.ts";
 import type { HookState } from "./git-hooks.ts";
 import type { Profile } from "./profile.ts";
 
 /**
- * The most that the start context may weigh with every line that can enter it at its longest, for a project of two
- * packs under the branch and the language of a new profile: the names that a profile holds have no bound of their
- * own. A test holds it.
+ * The most that the start context may weigh with every line that can enter it at its longest, under the branch and
+ * the language of a new profile: the names that a profile holds have no bound of their own. A test holds it.
  */
 export const CONTEXT_LIMIT = 2000;
 
 export interface StartInput {
   profile: Profile;
-  /** The packs of the project that this machine has: one that it lacks is `honsha topics`'s and `honsha doctor`'s to say. */
-  packs: string[];
   /** The text of `core/first-principles.md`. */
   principles: string;
   guard: HookState;
@@ -40,7 +37,7 @@ function verifyLine(commands: string[]): string {
   return "- `honsha verify` runs the project's checks.";
 }
 
-export function startContext({ profile, packs, principles, guard, lessons, assessment }: StartInput): string {
+export function startContext({ profile, principles, guard, lessons, assessment }: StartInput): string {
   return [
     "# Honsha",
     "",
@@ -59,7 +56,7 @@ export function startContext({ profile, packs, principles, guard, lessons, asses
     "",
     verifyLine(profile.verify),
     "- `docs/project/` says what the project is and how it is built: read what your work touches.",
-    `- \`honsha topics\` says when to consider what, and prints a card: ${cardNames(packs).join(", ")}.`,
+    `- \`honsha topics\` says when to consider what, and prints a card: ${CARDS.join(", ")}.`,
     ...lessonsLine(lessons),
     ...assessmentLine(
       [

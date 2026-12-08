@@ -168,11 +168,10 @@ const COMMANDS = new Map<string, Command>([
     "topics",
     {
       usage: "topics [card]",
-      summary:
-        "Print when to consider what, or one card of the practice: code, security, or a pack of this machine's hub.",
+      summary: "Print when to consider what, or one card of the practice: code or security.",
       run(args) {
         if (args.length > 1) throw new Error("topics takes one card at most, such as code");
-        topics(here(), args[0], log);
+        topics(args[0], log);
       },
     },
   ],

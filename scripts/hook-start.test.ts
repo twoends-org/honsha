@@ -58,20 +58,11 @@ test("from a folder inside the project it finds the project", () => {
   assert.match(startIn(join(repository, "src", "deep")).context, /never push to `trunk`/);
 });
 
-test("it names the cards of the packs that the machine has, and starts all the same where it lacks one or names no hub", () => {
+test("a file of the hub's that cannot be read keeps no session from its start", () => {
   const repository = temporaryRepository();
-  writeFileSync(join(repository, "honsha.json"), '{"packs": ["alpha", "gamma"]}\n');
-  placeHub();
-  const here = startIn(repository);
-  assert.equal(here.status, 0);
-  assert.match(here.context, /prints a card: code, security, alpha\.$/m);
-
-  removeHub();
-  const nowhere = startIn(repository);
-  assert.equal(nowhere.status, 0);
-  assert.match(nowhere.context, /prints a card: code, security\.$/m);
-
-  // A file of the hub's that cannot be read keeps no session from its start: `honsha doctor` says what is wrong.
+  writeFileSync(join(repository, "honsha.json"), "{}\n");
+  // `honsha doctor` says what is wrong with it.
+  mkdirSync(homeFolder(), { recursive: true });
   writeFileSync(join(homeFolder(), "hub.json"), "folder = here\n");
   const wrong = startIn(repository);
   assert.equal(wrong.status, 0);

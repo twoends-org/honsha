@@ -3,7 +3,6 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { detectedPacks, knownPacks } from "../lib/cards.ts";
 import { git } from "../lib/git.ts";
 import { isGitHub } from "../lib/host.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
@@ -36,7 +35,6 @@ function detectedProfile(root: string): Profile {
     ...defaultProfile(),
     defaultBranch: detectDefaultBranch(root),
     provider: detectProvider(root),
-    packs: detectedPacks(root),
   };
 }
 
@@ -74,12 +72,6 @@ export function init(folder: string, log: Log): void {
   const profileFile = join(root, PROFILE_FILE);
   if (existsSync(profileFile)) parseProfile(readFileSync(profileFile, "utf8"));
   const joined = place(root, PROFILE_FILE, () => `${JSON.stringify(detectedProfile(root), null, 2)}\n`, log);
-  // The profile is the same on every machine, and its packs were looked for on this one alone: say so where it has none.
-  if (joined && knownPacks().length === 0) {
-    log(
-      "skipped  the project's packs: this machine has no pack, so none was looked for. `honsha doctor` says what its hub holds, and the person names the packs in the profile",
-    );
-  }
 
   let added = 0;
   for (const name of readdirSync(PROJECT_TEMPLATES).toSorted()) {

@@ -3,8 +3,7 @@
 
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
-import { dirname, join } from "node:path";
-import { cardProblem, factsProblem, knownPacks, oldFiles, packsFolder, packsHere, readCard } from "../lib/cards.ts";
+import { join } from "node:path";
 import { git } from "../lib/git.ts";
 import {
   alertsLine,
@@ -15,7 +14,7 @@ import {
   protectionLine,
   protectionOf,
 } from "../lib/host.ts";
-import { HUB_FILE, isFolder } from "../lib/hub.ts";
+import { HUB_FILE } from "../lib/hub.ts";
 import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
@@ -67,32 +66,6 @@ function orWrong(line: () => string, file: string): string {
 }
 
 /**
- * The packs that the hub of this machine holds, and what is wrong with the file of what one knows. Nothing where the
- * machine names no hub, or names a folder that is gone: the line of the hub says that already.
- */
-function hubPacksLines(folder: string | null): string[] {
-  if (folder === null || !isFolder(dirname(folder))) return [];
-  const packs = knownPacks(folder);
-  if (packs.length === 0) {
-    return [
-      "off      the packs of the hub: it holds none. A pack is a card, `packs/<name>.md` in the hub, with a name in small letters, digits and hyphens, and beside it what the pack knows of a repository, `packs/<name>.json`",
-    ];
-  }
-  const at = (file: string): string => join(folder, file).replaceAll("\\", "/");
-  const wrong = packs.flatMap((pack) => {
-    const card = cardProblem(readCard(pack, folder));
-    const facts = factsProblem(pack, folder);
-    return [
-      ...(card === null ? [] : [`wrong    the card of the pack \`${pack}\`: ${card} (${at(`${pack}.md`)})`]),
-      ...(facts === null
-        ? []
-        : [`wrong    ${facts}: until it is corrected the pack knows nothing of a repository (${at(`${pack}.json`)})`]),
-    ];
-  });
-  return [`ok       the packs of the hub: ${packs.join(", ")}`, ...wrong];
-}
-
-/**
  * The topics of the hub's lessons, and what is wrong with the file of one: a hand may write or rewrite it, and then
  * no command has checked it. Nothing where the hub's own line says that there is no hub to read.
  */
@@ -132,8 +105,6 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   tool(OSV, log);
   log(orWrong(() => levelsLine(home), join(home, LEVELS_FILE)));
   log(orWrong(() => hubLine(home), join(home, HUB_FILE)));
-  const packs = packsFolder(home);
-  for (const line of hubPacksLines(packs)) log(line);
   for (const line of hubLessonsLines(home)) log(line);
 
   const root = findProjectRoot(folder);
@@ -145,7 +116,6 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   }
   if (!hasGit) throw new Error("git is missing");
 
-  const tracked = (git(root, "ls-files") ?? "").split("\n");
   const profile = readProfile(root);
   const onGitHub = profile.provider === "github";
   const hasGh = onGitHub && tool(GH, log);
@@ -161,15 +131,6 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
     if (state === "not-a-repository") return;
   }
   log(coverageLine(profile));
-  // A pack that the profile names and this machine lacks stops nothing, and is said.
-  const { found, absent } = packsHere(profile.packs, packs);
-  for (const pack of absent) {
-    log(
-      `missing  the pack \`${pack}\`, which the profile names: not found on this machine. Its card is read by nobody here, and the work goes on without it`,
-    );
-  }
-  // What a pack of the project asks of the repository as it is: the pack says it, and a project without it hears nothing.
-  for (const line of oldFiles(found, tracked, packs)) log(`old      ${line}`);
   if (profile.provider === "none") return;
   // The host is the one place that a session cannot get around, and the one that watches while no session runs: say
   // whether it holds where the plugin can ask it, and what the person sees to where it cannot.
@@ -181,6 +142,7 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
     log(protectionLine(profile.defaultBranch, protectionOf(branch)));
     log(alertsLine(alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"))));
   }
+  const tracked = (git(root, "ls-files") ?? "").split("\n");
   const pipelines = tracked.filter(isPipeline).map((file) => readFileSync(join(root, file), "utf8"));
   for (const line of pipelineLine(profile.verify, pipelines)) log(line);
 }
