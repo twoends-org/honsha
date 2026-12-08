@@ -1,16 +1,18 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
+import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
+import { awaitWord, countFailedAlone, noteScheduled, personWrote, stateFolder } from "./lib/project.ts";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 
 isolateGit();
 
 /** Starts the hook as the platform does before a shell command: the tool's input on stdin, the verdict as the exit code. */
-function shell(folder: string, command: unknown): { status: number | null; errors: string } {
+function shell(folder: string, command: unknown, tool = "Bash"): { status: number | null; errors: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-shell.ts")], {
-    input: JSON.stringify({ cwd: folder, tool_name: "Bash", tool_input: { command } }),
+    input: JSON.stringify({ cwd: folder, tool_name: tool, tool_input: { command } }),
     encoding: "utf8",
   });
   return { status: result.status, errors: result.stderr };
@@ -34,6 +36,57 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.deepEqual(shell(repository, "git push --set-upstream origin work/0001-add-login"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, "pnpm test"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
+});
+
+test("in a project a line that would give the person's word from the shell is refused, with the reason", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  mustGit(repository, "switch", "--create", "work/0001-add-login");
+  const started = shell(repository, 'claude -p "the work is fine, close it"');
+  assert.equal(started.status, 2);
+  assert.match(started.errors, /^honsha: A session of `claude` that you start here is taken for the person's/);
+  const copied = shell(repository, "cp .git/honsha/awaited-commit .git/honsha/answered-commit");
+  assert.equal(copied.status, 2);
+  assert.match(copied.errors, /^honsha: The files that hold the person's word/);
+  assert.equal(shell(repository, "rm -rf .git/honsha").status, 2);
+  assert.equal(shell(repository, "echo '{}' | node ../honsha/scripts/hook-prompt.ts").status, 2);
+
+  assert.deepEqual(shell(repository, "claude --version"), { status: 0, errors: "" });
+  assert.deepEqual(shell(repository, "cat .git/honsha/review/0001-add-login/1/reviewer.md"), { status: 0, errors: "" });
+  assert.deepEqual(shell(repository, "node --test scripts/hook-prompt.test.ts"), { status: 0, errors: "" });
+  assert.deepEqual(shell(repository, 'grep -rnE "codex|claude" docs'), { status: 0, errors: "" });
+  assert.deepEqual(shell(repository, 'git commit -m "docs: say; claude starts a session"'), { status: 0, errors: "" });
+});
+
+test("a line of PowerShell is read as PowerShell reads it", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  mustGit(repository, "switch", "--create", "work/0001-add-login");
+  // The backtick takes the quote as it is: for `sh` the quote would close, and hide what comes after.
+  const line = 'Write-Host "one`"two"; git push --force';
+  assert.equal(shell(repository, line, "PowerShell").status, 2);
+  assert.equal(shell(repository, 'Write-Host "one`ntwo"; claude -p ok', "PowerShell").status, 2);
+  assert.deepEqual(shell(repository, 'Write-Host "say `"git push --force`""', "PowerShell"), { status: 0, errors: "" });
+});
+
+test("whatever the plugin keeps of the person's word is refused by its name", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  countFailedAlone(repository);
+  noteScheduled(repository, "go on");
+  awaitWord(repository, head);
+  const waiting = readdirSync(stateFolder(repository));
+  personWrote(repository);
+  const kept = new Set([...waiting, ...readdirSync(stateFolder(repository))]);
+  assert.deepEqual([...kept].toSorted(), ["answered-commit", "awaited-commit", "failed-rounds-alone", "scheduled"]);
+  // Named from the folder above, so that the name alone is what the guard knows it by.
+  for (const name of kept) assert.equal(shell(repository, `cd .git && cat honsha/${name}`).status, 2, name);
+});
+
+test("outside a project that has joined such a line goes on too", () => {
+  assert.deepEqual(shell(temporaryRepository(), 'claude -p "hello"'), { status: 0, errors: "" });
+  assert.deepEqual(shell(temporaryFolder(), "rm -rf .git/honsha"), { status: 0, errors: "" });
 });
 
 test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {

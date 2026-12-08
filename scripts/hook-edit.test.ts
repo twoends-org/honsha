@@ -91,6 +91,12 @@ test("git's own folder, where the commands keep the verdicts, is never the sessi
     assert.equal(refused.status, 2, path);
     assert.match(refused.errors, /^honsha: Git's own folder is never yours to edit/, path);
   }
+  // Where the names of files have no case, `.GIT` is git's own folder too.
+  for (const path of [".GIT/honsha/answered-commit", ".Git\\honsha\\answered-commit", ".GIT"]) {
+    const refused = edit(repository, { file_path: path });
+    assert.equal(refused.status, 2, path);
+    assert.match(refused.errors, /^honsha: Git's own folder is never yours to edit/, path);
+  }
   assert.equal(edit(repository, { file_path: ".github/workflows/check.yml" }).status, 0);
   assert.equal(edit(repository, { file_path: ".gitignore" }).status, 0);
 });

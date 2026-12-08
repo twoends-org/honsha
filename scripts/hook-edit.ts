@@ -29,8 +29,9 @@ function refusal(): string | null {
   const root = findProjectRoot(dirname(file));
   if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
   const path = relative(root, file).replaceAll("\\", "/");
-  // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks.
-  if (path === ".git" || path.startsWith(".git/")) {
+  // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks. Where
+  // the names of files have no case it is the same folder under any.
+  if (/^\.git(\/|$)/i.test(path)) {
     return "Git's own folder is never yours to edit: the commands of `honsha` and of git write there, and what they keep is read as theirs.";
   }
   return editRefusal({

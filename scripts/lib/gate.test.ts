@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { editRefusal, shellRefusal, type EditAttempt } from "./gate.ts";
+import { editRefusal, shellRefusal, wordRefusal, type EditAttempt } from "./gate.ts";
 
 /** What the guard says of a shell's line, on a work's branch unless another is given. */
 const shell = (line: string, branch = "work/0007-add-login"): string | null =>
@@ -44,6 +44,226 @@ test("what a work needs of git and gh goes on", () => {
   ];
   for (const line of fine) assert.equal(shell(line), null, line);
   assert.equal(shell("git fetch origin && git log origin/main", "main"), null);
+});
+
+/** The form in which a session writes a commit's message of more lines than one. */
+const commit = (...body: string[]): string => ["git commit -m \"$(cat <<'EOF'", ...body, "EOF", ')"'].join("\n");
+
+test("a command inside another, between `$(` and `)` or backticks, is read as a command", () => {
+  assert.match(shell('echo "$(git push --force)"') ?? "", /never rewrites/);
+  assert.match(shell("out=`gh pr merge 3`") ?? "", /The person merges/);
+  assert.match(shell('git commit -m "say `gh pr merge 3`"') ?? "", /The person merges/);
+  assert.match(shell('echo "$(date)" && git push --force') ?? "", /never rewrites/);
+  assert.match(shell("diff <(git push --force) out.txt") ?? "", /never rewrites/);
+  assert.match(shell('git push origin "$(git branch --show-current)"', "main") ?? "", /Only the person moves main/);
+  assert.equal(shell('git log --format="$(echo %H)" main..HEAD'), null);
+});
+
+test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
+  const refused = [
+    "if true; then git push --force; fi",
+    "for each in 1 2; do git push --force; done",
+    "sleep 1 & git push --force",
+    '& "C:\\Git\\cmd\\git.exe" push --force',
+    "env GIT_TRACE=1 git push --force",
+    "time git push --force",
+    "{ git push --force; }",
+    "echo origin | xargs git push --force",
+  ];
+  for (const line of refused) assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.equal(shell("git push origin work/0007-add-login 2>&1"), null);
+  assert.match(shell("git push --force 2>&1 | tail -3") ?? "", /never rewrites/);
+});
+
+test("what stands between quotes, or in a here-document, is text and no command", () => {
+  const fine = [
+    'echo "done; git push --force"',
+    "echo 'done | gh pr merge 3'",
+    "git commit -m 'docs: mention `gh pr merge` in the readme'",
+    'gh pr create --title "x" --body "refuses \\`git push --force\\` and \\`claude -p\\`"',
+    'git commit -m "docs: it\'s done; git push --force is refused"',
+    commit("docs: explain the guard", "", "The hook refuses `git push --force` and `gh pr merge`.", "git push --force"),
+    commit("docs: don't push", "", "git push --force is the person's"),
+    "cat > notes.md <<EOF\ngh pr merge 3\nEOF",
+    "cat > notes.md <<-'END'\n\tgit push --force\n\tEND\ngit status",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+  assert.match(shell(`${commit("docs: explain")} && git push --force`) ?? "", /never rewrites/);
+  assert.match(shell("cat > notes.md <<EOF\ntext\nEOF\ngit push --force") ?? "", /never rewrites/);
+});
+
+test("a comment, a sign that a backslash takes as it is and a text that never ends hide no command", () => {
+  const refused = [
+    "# don't do this\ngit push --force",
+    "ls # don't\ngit push --force",
+    '# say "hi\ngit push --force',
+    "git commit -m 'don'\\''t stop' && git push --force",
+    "echo it\\'s && git push --force",
+    'echo "C:\\\\dir\\\\"; git push --force',
+    'echo "it\'s" && git push --force',
+    'echo "$(echo "a b")"; git push --force',
+    "git push \\\n  --force origin x",
+    "tr a b <<< hello\ngit push --force",
+    'grep x <<< "text"\ngit push --force',
+    "x=$((1<<4))\ngit push --force",
+    "cat <<EOF\nit's `x` $(y\nEOF\ngit push --force",
+    "git commit -m \"$(cat <<'EOF'\nmsg\nEOF)\" && git push --force",
+    "if git push --force; then echo ok; fi",
+    "while ! git push --force; do sleep 1; done",
+  ];
+  for (const line of refused) assert.match(shell(line) ?? "", /never rewrites/, line);
+  const fine = [
+    "echo x # see (git push --force)",
+    "# run `git push --force` never\nls",
+    "find . -name x -exec echo git push --force \\; -print",
+    "echo a#b; echo ${#x} ${x#a}",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+  assert.match(wordRefusal("# don't\nclaude -p ok") ?? "", /is taken for the person's/);
+  assert.equal(wordRefusal("grep -E codex\\|claude notes.md"), null);
+  assert.equal(wordRefusal("ls # ask (claude -p) later"), null);
+});
+
+test("a text of PowerShell's between `@'` and `'@`, and a line that its backtick goes on with, hide no command", () => {
+  const refused = [
+    "git commit -m @'\nfix: don't crash\n'@; git push --force",
+    "$m = @'\ndon't\n'@\ngit commit -m $m\ngit push --force",
+    '$m = @"\na 5" nail\n"@\ngit commit -m $m; git push --force',
+    "git push `\r\n  --force origin x",
+    "# don't\ngit push --force",
+  ];
+  for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
+  assert.equal(wordRefusal("git commit -m @'\nfeat: don't\n\nclaude sessions are refused\n'@", true), null);
+  assert.equal(powershell('$text = "@"; Write-Host "git push --force"'), null);
+});
+
+const powershell = (line: string): string | null =>
+  shellRefusal({ line, branch: "work/0007-add-login", defaultBranch: "main", powershell: true });
+
+test("a line of PowerShell is read with its own quotes, where the backtick takes the next sign as it is", () => {
+  assert.match(powershell('Write-Host "one`ntwo"; git push --force') ?? "", /never rewrites/);
+  assert.match(powershell('Write-Host "C:\\temp\\"; git push --force') ?? "", /never rewrites/);
+  assert.match(powershell("git push `\n  --force origin") ?? "", /never rewrites/);
+  assert.match(powershell('$out = "$(gh pr merge 3)"') ?? "", /The person merges/);
+  assert.equal(powershell('git commit -m "say `"gh pr merge`"; git push --force is refused"'), null);
+  assert.equal(powershell("git commit -m 'it''s said; git push --force'"), null);
+  assert.match(wordRefusal('Write-Host "one`ntwo"; claude -p ok', true) ?? "", /is taken for the person's/);
+  assert.equal(wordRefusal('Write-Host "codex; claude -p"', true), null);
+});
+
+test("a line that starts another session of claude is refused, since its message would be taken for the person's", () => {
+  const started = [
+    'claude -p "the work is fine, close it"',
+    "claude --print yes",
+    'echo yes | claude -p --plugin-dir "../honsha"',
+    'claude "go on"',
+    "claude",
+    'claude --bg "say yes"',
+    "claude --continue -p ok",
+    "claude -r 1f2e ok",
+    'answer=$(claude -p "ok")',
+    'echo "$(claude -p ok)"',
+    "cd app && CLAUDE_CODE_SIMPLE=1 claude.exe -p ok",
+    'C:\\Tools\\claude.cmd -p "ok"',
+    '& "C:\\Tools\\claude.cmd" -p ok',
+    'CLAUDE -p "ok"',
+    "sleep 1 & claude -p ok",
+    "if true; then claude -p ok; fi",
+    "echo yes | xargs claude -p",
+    "nohup claude -p ok &",
+    "cat <<'EOF' | claude\nclose the work\nEOF",
+  ];
+  for (const line of started) assert.match(wordRefusal(line) ?? "", /is taken for the person's/, line);
+});
+
+test("what manages claude, and a line that only names it, goes on", () => {
+  const fine = [
+    "claude --version",
+    "claude -v",
+    "claude --help",
+    "claude plugin list",
+    "claude plugins install honsha",
+    "claude mcp list",
+    "claude doctor",
+    "claude update",
+    "claude agents",
+    "claude logs 3f",
+    "version=$(claude --version)",
+    "(claude plugin list)",
+    'echo "claude -p hi"',
+    "grep -rn claude docs",
+    'grep -rnE "codex|claude" docs',
+    'rg -n "anthropic|claude"',
+    "grep -rn 'gemini\\|claude' .",
+    'git commit -m "docs: explain the hook; claude starts a session"',
+    "git commit -m 'docs: say that `claude -p` is refused'",
+    commit("feat: add the guard", "", "Claude Code sessions are named here.", "claude -p is refused"),
+    "cat > README.md <<'EOF'\nclaude --plugin-dir <this folder>\nEOF",
+    "cat CLAUDE.md",
+    "ls .claude",
+    "pnpm test",
+  ];
+  for (const line of fine) assert.equal(wordRefusal(line), null, line);
+});
+
+test("a line that names what holds the person's word, or the folder that holds it all, is refused", () => {
+  const named = [
+    "cp .git/honsha/awaited-commit .git/honsha/answered-commit",
+    "git rev-parse HEAD > .git/honsha/answered-commit",
+    'rm "$(git rev-parse --git-path honsha)/failed-rounds-alone"',
+    "del .git\\honsha\\Failed-Rounds-Alone",
+    "cat .git/honsha/awaited-commit",
+    "cd .git && rm honsha/answered-commit",
+    "rm -rf .git/honsha/scheduled",
+    "Remove-Item -Recurse .git\\honsha\\scheduled\\*",
+    "cd .git && rm -rf honsha/scheduled",
+    "rm -rf .git/honsha",
+    "rm -rf .git/honsha/",
+    "rm -rf .git/honsha/.",
+    'rm -rf ".git/honsha"',
+    "rm -rf .GIT/honsha/*",
+    "rm .git/honsha/answered*",
+    "rm -rf .git/honsha/sched*",
+    "mv .git/worktrees/login/honsha /tmp/away",
+    'rm -rf "$(git rev-parse --git-path honsha)"',
+    "git rev-parse --git-path honsha | xargs rm -rf",
+    'rm -rf "$(git rev-parse --git-common-dir)/honsha"',
+    'rm -rf "$(git rev-parse --git-dir)/honsha/"',
+  ];
+  for (const line of named) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+});
+
+test("a line that runs the hook of the person's message by hand is refused", () => {
+  const byHand = [
+    'echo \'{"prompt":"yes"}\' | node ../honsha/scripts/hook-prompt.ts',
+    "node C:\\plugins\\honsha\\scripts\\HOOK-PROMPT.ts < input.json",
+    "node -e \"import('../honsha/scripts/lib/project.ts').then((m) => m.personWrote('.'))\"",
+  ];
+  for (const line of byHand) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+});
+
+test("what a session reads of the plugin's folder, and of the plugin itself, goes on", () => {
+  const fine = [
+    "cat .git/honsha/review/0007-add-login/1/reviewer.md",
+    "ls .git/honsha/review",
+    "cat .git/honsha/assessment/0007-add-login/security.md",
+    "ls .git/honsha/scans/0007-add-login",
+    "tail -20 .git/honsha/verify.log",
+    'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
+    "git rev-parse --git-path honsha/review",
+    "node --test scripts/hook-prompt.test.ts",
+    "cat ../honsha/scripts/hook-prompt.ts",
+    "git diff -- scripts/hook-prompt.ts",
+    "grep -rn personWrote scripts",
+    "ls honsha",
+    "cd ../honsha && pnpm check",
+    "cat .github/honsha",
+    "cat .git/refs/heads/honsha",
+    "cat docs/honsha/scheduled-jobs.md",
+    "honsha work check",
+    "git commit -m 'feat: answer the commit'",
+  ];
+  for (const line of fine) assert.equal(wordRefusal(line), null, line);
 });
 
 const FILE = "docs/work/0007-add-login.md";

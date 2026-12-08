@@ -51,29 +51,168 @@ export interface ShellAttempt {
   /** The current branch, empty where HEAD is on none. */
   branch: string;
   defaultBranch: string;
+  /** Whether the shell is PowerShell, which reads quotes its own way. */
+  powershell?: boolean;
 }
 
-/** The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|` and line ends. */
-function commandsOf(line: string): string[][] {
-  return line
-    .split(/&&|\|\||[;|\n]/)
-    .map((part) => {
-      const words = part
-        .trim()
-        .replace(/^[({]\s*/, "")
-        .split(/\s+/)
-        .map((word) => word.replace(/^["']|["']$/g, ""));
-      // A variable that is set for the command alone comes before its name.
-      while (/^\w+=/.test(words[0] ?? "")) words.shift();
-      return words;
-    })
-    .filter((words) => words.length > 0 && words[0] !== "");
+/** What may come before a command's name and is not it: a variable set for it alone, a word of the shell's own, a program that only starts another. */
+const BEFORE_NAME = /^(\w+=.*|[{!]|if|while|until|then|do|else|elif|time|exec|command|env|nohup|xargs)$/i;
+
+/** Where the text of a here-document ends, at the end of the line that is its last: null where no line is. */
+function heredocEnd(line: string, from: number, last: string): number | null {
+  let start = from + 1;
+  while (start <= line.length) {
+    const end = line.indexOf("\n", start);
+    const stop = end === -1 ? line.length : end;
+    if (line.slice(start, stop).trim() === last) return stop;
+    if (end === -1) break;
+    start = end + 1;
+  }
+  return null;
+}
+
+/**
+ * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
+ * ends, and one for a command that stands inside another, between brackets or backticks. What is between quotes is
+ * one word and is not read for commands, but for one inside `"` that the shell would run; a comment, and the text of
+ * a here-document, are not read at all. It follows the quotes as `sh` reads them, or as PowerShell does, where the
+ * backtick runs nothing and is what takes the next sign as it is.
+ */
+function commandsOf(line: string, powershell = false): string[][] {
+  const commands: string[][] = [];
+  let words: string[] = [];
+  let word = "";
+  // What the place is inside of, the innermost last: `"`, a bracket or a pair of backticks.
+  const inside: string[] = [];
+  let single = false;
+  // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
+  // after it none is looked for, so that the text is read once.
+  let heredoc: string | null = null;
+  let heredocs = !powershell;
+  const endWord = (): void => {
+    if (word !== "") words.push(word);
+    word = "";
+  };
+  const endCommand = (): void => {
+    endWord();
+    const name = words.findIndex((each) => !BEFORE_NAME.test(each));
+    if (name !== -1) commands.push(words.slice(name));
+    words = [];
+  };
+  for (let at = 0; at < line.length; at++) {
+    const char = line.charAt(at);
+    const next = line.charAt(at + 1);
+    const top = inside.at(-1);
+    if (single) {
+      if (char === "'") single = false;
+      else word += char;
+    } else if (char === "#" && word === "" && top !== '"') {
+      const end = line.indexOf("\n", at);
+      at = end === -1 ? line.length : end - 1;
+    } else if (powershell && char === "@" && top !== '"' && /^["']\r?\n/.test(line.slice(at + 1, at + 4))) {
+      // PowerShell's text of more lines than one, which ends at the line that begins with the same quote and `@`.
+      const end = line.indexOf(`\n${next}@`, at);
+      at = end === -1 ? line.length : end + 2;
+      word += "@";
+    } else if (char === (powershell ? "`" : "\\")) {
+      // It takes the next sign as it is, no quote and the start of no command; before a line end, the line goes on.
+      const lineEnd = /^\r?\n/.exec(line.slice(at + 1, at + 3));
+      if (lineEnd === null) word += powershell || /["'`$\\]/.test(next) ? next : char + next;
+      at += lineEnd === null ? 1 : lineEnd[0].length;
+    } else if (char === "`") {
+      endCommand();
+      if (top === "`") inside.pop();
+      else inside.push("`");
+    } else if (char === "$" && next === "(") {
+      endCommand();
+      inside.push("(");
+      at++;
+    } else if (char === '"') {
+      if (top === '"') inside.pop();
+      else inside.push('"');
+    } else if (top === '"') {
+      word += char;
+    } else if (char === "'") {
+      single = true;
+    } else if (char === "(" || char === ")") {
+      endCommand();
+      if (char === "(") inside.push("(");
+      else if (top === "(") inside.pop();
+    } else if (char === "\n") {
+      endCommand();
+      const end = heredoc === null ? null : heredocEnd(line, at, heredoc);
+      if (heredoc !== null && end === null) heredocs = false;
+      heredoc = null;
+      at = end ?? at;
+    } else if (char === ";" || char === "|" || (char === "&" && line.charAt(at - 1) !== ">" && next !== ">")) {
+      endCommand();
+    } else if (/\s/.test(char)) {
+      endWord();
+    } else {
+      // `<<` and a name begin a here-document: `<<<` gives a text, and is none.
+      const begins = heredocs && char === "<" && next === "<" && line.charAt(at - 1) !== "<";
+      const named = begins ? /^<<-?\s*(["']?)([\w.-]+)\1/.exec(line.slice(at, at + 200)) : null;
+      if (named === null) word += char;
+      else {
+        heredoc = named[2] ?? null;
+        at += named[0].length - 1;
+      }
+    }
+  }
+  endCommand();
+  return commands;
 }
 
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
 function runs(words: string[], program: string): boolean {
   const name = (words[0] ?? "").split(/[\\/]/).at(-1) ?? "";
-  return name.toLowerCase().replace(/\.exe$/, "") === program;
+  return name.toLowerCase().replace(/\.(exe|cmd)$/, "") === program;
+}
+
+// The person's word is their own message in the session: the hook of that message writes it down, in the plugin's
+// folder inside git's own. A line of the shell has three plain ways to write it in their place: to start another
+// session, whose first message the same hook takes for the person's; to write or remove the files themselves; and to
+// run the hook by hand.
+
+/** What `claude` may be given first to manage itself: anything else starts a session, or reaches one. */
+const CLAUDE_MANAGES =
+  /^(--version|-v|--help|-h|accept-program|agents|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugins?|purge|rm|setup-token|stop|kill|update|upgrade)$/;
+
+const WORD_HOLDERS = [
+  // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
+  /\b(awaited-commit|answered-commit|failed-rounds-alone)\b/i,
+  /\bhonsha[\\/]+scheduled(?![\w-])/i,
+  // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
+  // reads there: the reports of the reviews, of the assessments and of the scans, and the log of the checks.
+  /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log)\b)/i,
+];
+
+/** Whether the command runs by hand the hook of the person's message, or what it calls: not the hook's tests. */
+function runsTheHook(words: string[]): boolean {
+  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|personWrote/i.test(word));
+}
+
+/**
+ * Why a shell's line is refused, in words for the session, or null where it may go on: it would write the person's
+ * word in their place. It reads the line as text, so it stops a mistake and is no boundary.
+ */
+export function wordRefusal(line: string, powershell = false): string | null {
+  const commands = commandsOf(line, powershell);
+  if (WORD_HOLDERS.some((holder) => holder.test(line)) || commands.some(runsTheHook)) {
+    return (
+      "The files that hold the person's word, in the plugin's folder inside git's own, are written by the hooks and " +
+      "the commands of `honsha` alone: a line that names them, or that runs the hook of the person's message by " +
+      "hand, is not run. Where their word is due, stop and wait for it."
+    );
+  }
+  if (commands.some((words) => runs(words, "claude") && !CLAUDE_MANAGES.test(words[1] ?? ""))) {
+    return (
+      "A session of `claude` that you start here is taken for the person's: its message would count as their word " +
+      "on a work that waits for it. Of `claude` the shell runs only what manages it, as `claude plugin list`: hand " +
+      "work to an agent, and where the person's word is due stop and wait for it."
+    );
+  }
+  return null;
 }
 
 /** What comes after git's own options: the subcommand, and its arguments. */
@@ -104,7 +243,7 @@ function pushRefusal(words: string[], rest: string[], { branch, defaultBranch }:
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
   let onDefault = branch === defaultBranch;
-  for (const words of commandsOf(attempt.line)) {
+  for (const words of commandsOf(attempt.line, attempt.powershell)) {
     if (runs(words, "gh") && words[1] === "pr" && words[2] === "merge")
       return "The person merges: you never do. Tell them that the work is ready.";
     if (!runs(words, "git")) continue;
