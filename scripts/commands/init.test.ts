@@ -31,7 +31,18 @@ test("it writes the profile, the documents and the guard", () => {
     "docs/project/data-model.md",
     "docs/project/vision.md",
   ]);
-  writeFileSync(join(repository, "docs", "project", "vision.md"), "# Vision\n\nA library of one function.\n");
+  const vision = join(repository, "docs", "project", "vision.md");
+  // A formatter that wraps the note anew leaves it the note.
+  writeFileSync(
+    vision,
+    "# Vision\n\n> Replace each placeholder and delete this note once the file holds real\n> content.\n",
+  );
+  assert.equal(templateDocuments(repository).length, 4);
+  // A written document is one whose opening note is gone, whatever it quotes further down.
+  writeFileSync(
+    vision,
+    "# Vision\n\nA library of one function.\n\n> delete this note once the file holds real content\n",
+  );
   assert.equal(templateDocuments(repository).length, 3);
   assert.deepEqual(templateDocuments(temporaryRepository()), []);
   for (const hook of ["pre-push", "commit-msg"]) assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);

@@ -144,36 +144,19 @@ export function askedChanges(before: string, now: string): string[] {
   });
 }
 
-const ALWAYS_FILLED = [
-  "Intent",
-  "Scope",
-  "Acceptance criteria",
-  "Outcome/What changed",
-  "Outcome/Deviations",
-  "Outcome/Left over",
-];
+/** The sections, beside the plan, that are filled in before the work is done, and those that are after it. */
+const ASKED_FILLED = ["Intent", "Scope", "Acceptance criteria"];
+const OUTCOME_FILLED = ["Outcome/What changed", "Outcome/Deviations", "Outcome/Left over"];
 
 /** What the quick lane's file does not hold: a change of a few lines is said by its intent and by what changed. */
 export const NOT_IN_QUICK = ["Scope", "Acceptance criteria", "Plan"];
 
-/** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
-export function workProblems(text: string): string[] {
-  const work = parseWork(text);
-  const problems: string[] = [];
-  const lane = work.header.get("Lane") ?? "";
-  if (!isLane(lane)) problems.push(`"Lane" must be ${LANES.join(", ")}: it is "${lane}"`);
-
-  for (const section of ALWAYS_FILLED) {
-    if (lane === "quick" && NOT_IN_QUICK.includes(section)) continue;
-    if (!isFilled(work.sections.get(section))) problems.push(`"${section.replace("/", ": ")}" is not filled in`);
-  }
-  const criteria = work.sections.get("Acceptance criteria");
-  if (isFilled(criteria) && !criteria?.some((line) => /^\d+\.\s+\S/.test(line))) {
-    problems.push('"Acceptance criteria" holds no numbered criterion');
-  }
-
-  problems.push(...planProblems(work));
-  return problems;
+/** Which of these sections a work's file has not filled in, without those that the quick lane's file does not hold. */
+function notFilled(work: Work, sections: string[]): string[] {
+  const quick = work.header.get("Lane") === "quick";
+  return sections
+    .filter((section) => !(quick && NOT_IN_QUICK.includes(section)) && !isFilled(work.sections.get(section)))
+    .map((section) => `"${section.replace("/", ": ")}" is not filled in`);
 }
 
 /**
@@ -181,7 +164,21 @@ export function workProblems(text: string): string[] {
  * outcome is none of it: it is written after the review.
  */
 export function askedProblems(text: string): string[] {
-  return workProblems(text).filter((problem) => ASKED_SECTIONS.some((section) => problem.startsWith(`"${section}"`)));
+  const work = parseWork(text);
+  const problems = notFilled(work, ASKED_FILLED);
+  const criteria = work.sections.get("Acceptance criteria");
+  if (isFilled(criteria) && !criteria?.some((line) => /^\d+\.\s+\S/.test(line))) {
+    problems.push('"Acceptance criteria" holds no numbered criterion');
+  }
+  return [...problems, ...planProblems(work)];
+}
+
+/** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
+export function workProblems(text: string): string[] {
+  const work = parseWork(text);
+  const lane = work.header.get("Lane") ?? "";
+  const wrong = isLane(lane) ? [] : [`"Lane" must be ${LANES.join(", ")}: it is "${lane}"`];
+  return [...wrong, ...askedProblems(text), ...notFilled(work, OUTCOME_FILLED)];
 }
 
 /** Takes a `## ` section out, with all that is under it. */

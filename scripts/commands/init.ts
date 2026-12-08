@@ -68,14 +68,28 @@ function hookLine(name: HookName, title: string, state: HookState): string {
 const TEMPLATE_NOTE = "delete this note once the file holds real content";
 
 /**
+ * The quote that opens a document, right under its title, on one line: the note of a template, however a formatter
+ * has wrapped it. Nothing where the document opens with something else.
+ */
+function openingNote(text: string): string {
+  const written = text.split(/\r?\n/).filter((line) => line.trim() !== "");
+  const body = written[0]?.startsWith("#") === true ? written.slice(1) : written;
+  const end = body.findIndex((line) => !line.startsWith(">"));
+  const note = end === -1 ? body : body.slice(0, end);
+  return note.map((line) => line.replace(/^>\s*/, "").trim()).join(" ");
+}
+
+/**
  * The project's documents that are still their templates, as paths from the root: `honsha work check` closes no work
- * while there is one. It reads the note alone: what a written document says is for the person and the reviewers.
+ * while there is one. It reads the note that opens a document, and nothing else: what a written document says is for
+ * the person and the reviewers.
  */
 export function templateDocuments(root: string): string[] {
   return readdirSync(PROJECT_TEMPLATES)
     .toSorted()
     .map((name) => `${PROJECT_DOCS}/${name}`)
-    .filter((path) => existsSync(join(root, path)) && readFileSync(join(root, path), "utf8").includes(TEMPLATE_NOTE));
+    .filter((path) => existsSync(join(root, path)))
+    .filter((path) => openingNote(readFileSync(join(root, path), "utf8")).includes(TEMPLATE_NOTE));
 }
 
 export function init(folder: string, log: Log): void {

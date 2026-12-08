@@ -438,7 +438,7 @@ test("the quick lane is no way around the review of a sensitive file", () => {
   const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
   assert.match(
     shown,
-    /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: set `Lane` to planned/,
+    /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: raise the lane with `honsha work lane planned`, and go on from its plan$/m,
   );
 });
 

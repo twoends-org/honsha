@@ -402,7 +402,7 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
     const reasons = sensitiveReasons(paths ?? [], profile.sensitivePaths);
     const problems = reasons.map(
       (reason) =>
-        `the quick lane has no review, and the change touches ${reason}: set \`Lane\` to planned in the work's file, and go on from its plan`,
+        `the quick lane has no review, and the change touches ${reason}: raise the lane with \`honsha work lane planned\`, and go on from its plan`,
     );
     if (paths === null) problems.push(noBase(profile.defaultBranch));
     if (rounds.length > 0)

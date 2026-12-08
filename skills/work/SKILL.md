@@ -94,7 +94,7 @@ says where their words go; you never write them there before their yes.
    yourself.
 3. Tell the person what changed and how to try it, and what they would not expect: a deviation, a finding that the
    reviewers left open, something left over. Where the check names lessons that the work wrote, show them, and say
-   which would hold for other projects too. Stop for their verification.
+   of them what the check asks. Stop for their verification.
 
 ## 8. Close
 

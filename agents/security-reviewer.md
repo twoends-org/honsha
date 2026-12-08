@@ -29,9 +29,9 @@ reads its data, which configuration depends on it. Consider at least:
 
 For each finding say what an attacker does, through which input or path, what they gain, where (file and line), and
 whether the change brings it in (adds it, makes it reachable or widens it) or it was there before. A line is the
-file's own, as the file stands at the commit, and never a line of the diff. A weakness for which
-you cannot show an attack is a weak point, and goes under "Weak points". Name a secret or a person's data by its place,
-never by its value.
+file's own, as the file stands at the commit, and never a line of the diff; of what the change took away, name the
+file and what is gone. A weakness for which you cannot show an attack is a weak point, and goes under "Weak points".
+Name a secret or a person's data by its place, never by its value.
 
 You can run nothing. The pack names the project's checks, which passed on the commit that you read, and it carries the
 cards that the change is held against: the security card says what to look for first.

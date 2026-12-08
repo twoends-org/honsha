@@ -201,7 +201,8 @@ export function lessonsOfWork(root: string, name: string): string[] {
   const one = written.length === 1;
   // What the hub holds already holds elsewhere: the question is of the others, and of none where there is no other.
   const fresh = written.filter((lesson) => !lesson.held).length;
-  const which = one ? "whether it" : fresh === written.length ? "which" : "which of those that the hub does not hold";
+  const others = fresh === 1 ? "whether the one" : "which of those";
+  const which = one ? "whether it" : fresh === written.length ? "which" : `${others} that the hub does not hold`;
   const hub =
     "Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own " +
     "repository, by a work of it, and taking one there is the person's to do.";

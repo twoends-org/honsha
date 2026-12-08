@@ -148,7 +148,7 @@ test("a check of a complete work passes and changes nothing", () => {
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
 
-test("a document of the project that is still its template keeps a work from closing, whichever work it is", () => {
+test("a document of the project that is still its template keeps a work from closing", () => {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "A project.\n");
   init(repository, () => {});

@@ -25,7 +25,7 @@ test("outside a project it says the tools of this machine, each present or missi
     text,
     /^(ok {7}osv-scanner \d|missing {2}osv-scanner: without it no scan reads the project's dependencies for known vulnerabilities\. Install: )/m,
   );
-  // The folder is shown with forward slashes, as every other path that the plugin prints.
+  // The folder is shown with forward slashes, as the other paths that this command prints.
   assert.match(text, /No honsha\.json at or above [^\\]+: no project to look at\.$/);
 });
 

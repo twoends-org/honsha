@@ -270,8 +270,16 @@ test("the lessons that a work wrote are named to it, where the machine has a hub
     "The work wrote these lessons:",
     "- build: The build passes here and fails in CI. (the hub's lessons hold this symptom already, in `build`)",
     "- shell: A script written in a heredoc lost its backslashes.",
-    "Show them to the person, and say which of those that the hub does not hold would hold for other projects too. Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own repository, by a work of it, and taking one there is the person's to do.",
+    "Show them to the person, and say whether the one that the hub does not hold would hold for other projects too. Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own repository, by a work of it, and taking one there is the person's to do.",
   ]);
+  const third =
+    "# Lessons: ci\n\n## 2026-12-06, 0001-add-login\n\n- Symptom: The cache is stale.\n- Cause: c\n- Do: d\n";
+  writeFileSync(join(repository, "docs", "lessons", "cache.md"), third.replace("Lessons: ci", "Lessons: cache"));
+  assert.match(
+    lessonsOfWork(repository, "0001-add-login").at(-1) ?? "",
+    /^Show them to the person, and say which of those that the hub does not hold would hold for other projects too\. /,
+  );
+  rmSync(join(repository, "docs", "lessons", "cache.md"));
   const both = `${held}\n## 2026-11-29\n\n- Symptom: a script written in a heredoc lost its backslashes\n`;
   writeFileSync(join(hub, "lessons", "build.md"), both);
   assert.equal(lessonsOfWork(repository, "0001-add-login").at(-1), "Show them to the person.");

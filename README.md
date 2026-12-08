@@ -25,14 +25,13 @@ It is being built step by step. This file names only what exists.
 - **The reviewers.** In the standard and planned lanes a change is read by an agent that starts with a fresh context
   (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
   sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the
-  criteria and the plan as the person approved them, the first principles: for a work whose file lacks one of them, or
-  the approval, `honsha review` builds no pack. They see neither the conversation nor the author's account, and they
-  cannot write. The pack also shows what the work asks now and did not when its plan was
-  approved, read from the first commit that holds the approval, and so does `honsha work check` to the person before
-  they say yes: a criterion that was worded afterwards to fit what was built is seen. A hook holds the session to
-  starting each with the one line that names
-  its pack, and another keeps a reviewer's answer as the agent gives it, for the command that records it: the author of a
-  change carries no verdict on it. The author corrects and asks again by itself; it goes to the person when a
+  criteria and the plan as the person approved them, the first principles: for a work whose file lacks its intent, its
+  scope, its criteria, its plan or the approval, `honsha review` builds no pack. They see neither the conversation nor
+  the author's account, and they cannot write. The pack also shows what the work asks now and did not when its plan
+  was approved, read from the first commit that holds the approval, and so does `honsha work check` to the person
+  before they say yes: a criterion that was worded afterwards to fit what was built is seen. A hook holds the session
+  to starting each with the one line that names its pack, and another keeps a reviewer's answer as the agent gives it,
+  for the command that records it: the author of a change carries no verdict on it. The author corrects and asks again by itself; it goes to the person when a
   correction leaves the scope, a contested finding is confirmed, three rounds have failed, or a grave hole was there
   before the change. The rounds are kept in `.git/honsha/review/`; the work's file receives one line for each and what
   the last one left open.
@@ -158,8 +157,9 @@ It is being built step by step. This file names only what exists.
 | `honsha hub [folder]`                     | Says where the machine's hub is; with a folder, on the person's word, names it.   |
 | `honsha doctor`                           | Says which tools are on the machine, what the project lacks, and how to install.  |
 
-A work can be closed when its file is complete, nothing is uncommitted, the last round of its review passed on the
-change as it stands, no secret is found in its commits, and `verify` passes. Closing pushes the branch where the
+A work can be closed when its file is complete, no document of `docs/project/` is still its template, nothing is
+uncommitted, the last round of its review passed on the change as it stands, no secret is found in its commits, and
+`verify` passes. Closing pushes the branch where the
 profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
 
 A repository joins when the person asks a session for it (the skill `honsha:join`): until then the plugin does

@@ -174,7 +174,7 @@ interface Examined {
 }
 
 /**
- * Says whether the work can be closed: its file complete, nothing uncommitted, its review passed on this very change,
+ * Says whether the work can be closed: its file complete, the project's documents written, nothing uncommitted, its review passed on this very change,
  * the project's checks passing. Nothing takes the place of one of them.
  */
 function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Examined {
