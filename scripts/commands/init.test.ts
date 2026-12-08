@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { isolateGit, mustGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
 import { parseProfile } from "../lib/profile.ts";
-import { init } from "./init.ts";
+import { init, templateDocuments } from "./init.ts";
 
 isolateGit();
 
@@ -24,6 +24,16 @@ test("it writes the profile, the documents and the guard", () => {
   for (const name of ["vision.md", "architecture.md", "conventions.md", "data-model.md"]) {
     assert.ok(existsSync(join(repository, "docs", "project", name)), name);
   }
+  // Each is its template until someone writes it, and is known as one by the note that opens it.
+  assert.deepEqual(templateDocuments(repository), [
+    "docs/project/architecture.md",
+    "docs/project/conventions.md",
+    "docs/project/data-model.md",
+    "docs/project/vision.md",
+  ]);
+  writeFileSync(join(repository, "docs", "project", "vision.md"), "# Vision\n\nA library of one function.\n");
+  assert.equal(templateDocuments(repository).length, 3);
+  assert.deepEqual(templateDocuments(temporaryRepository()), []);
   for (const hook of ["pre-push", "commit-msg"]) assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
   assert.ok(lines.includes("created  the pre-push guard") && lines.includes("created  the commit check"));
 });

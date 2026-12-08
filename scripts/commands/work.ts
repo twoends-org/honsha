@@ -39,6 +39,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
+import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
 import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
 import { changedPaths, reviewStanding, type ReviewStanding } from "./review.ts";
@@ -181,6 +182,11 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   const lane = parseWork(work.text).header.get("Lane") ?? "";
   const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
+  for (const document of templateDocuments(root)) {
+    problems.push(
+      `${document} is still its template: write what holds of this project, and delete the note that opens it`,
+    );
+  }
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") problems.push(`there are changes that are not committed:\n${uncommitted}`);
   problems.push(...review.problems);

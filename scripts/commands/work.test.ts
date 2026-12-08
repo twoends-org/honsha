@@ -16,6 +16,7 @@ import {
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
 import { personWrote } from "../lib/project.ts";
+import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
 import { workCheck, workClose, workLane, workNew, workReopen } from "./work.ts";
 
@@ -145,6 +146,33 @@ test("a check of a complete work passes and changes nothing", () => {
   );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
+});
+
+test("a document of the project that is still its template keeps a work from closing, whichever work it is", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "A project.\n");
+  init(repository, () => {});
+  writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: [PASSES] })}\n`);
+  open(repository, "join-honsha");
+  fillWork(repository, "0001-join-honsha");
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet: 4 things/));
+  for (const name of ["architecture", "conventions", "data-model", "vision"]) {
+    assert.ok(
+      shown.includes(
+        `missing  docs/project/${name}.md is still its template: write what holds of this project, and delete the note that opens it`,
+      ),
+      name,
+    );
+  }
+  // A document is written when the note is gone: what it then says is the project's to judge, and no command's.
+  for (const name of ["architecture", "conventions", "vision"])
+    writeFileSync(join(repository, "docs", "project", `${name}.md`), `# ${name}\n\nWhat holds here.\n`);
+  writeFileSync(join(repository, "docs", "project", "data-model.md"), "# Data model\n\nThe project holds no data.\n");
+  mustGit(repository, "commit", "--all", "--message", "docs: describe the project");
+  assert.match(
+    capture((log) => workCheck(repository, log)),
+    /The work can be closed/,
+  );
 });
 
 test("a check names the lessons that the work wrote, for the person to say which are for the hub", () => {

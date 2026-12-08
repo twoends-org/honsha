@@ -64,6 +64,20 @@ function hookLine(name: HookName, title: string, state: HookState): string {
   return lines[state];
 }
 
+/** What the note that opens each template says of itself: a document that still holds it was not written. */
+const TEMPLATE_NOTE = "delete this note once the file holds real content";
+
+/**
+ * The project's documents that are still their templates, as paths from the root: `honsha work check` closes no work
+ * while there is one. It reads the note alone: what a written document says is for the person and the reviewers.
+ */
+export function templateDocuments(root: string): string[] {
+  return readdirSync(PROJECT_TEMPLATES)
+    .toSorted()
+    .map((name) => `${PROJECT_DOCS}/${name}`)
+    .filter((path) => existsSync(join(root, path)) && readFileSync(join(root, path), "utf8").includes(TEMPLATE_NOTE));
+}
+
 export function init(folder: string, log: Log): void {
   if (!existsSync(folder)) throw new Error(`${folder} does not exist`);
   const root = git(folder, "rev-parse", "--show-toplevel");
