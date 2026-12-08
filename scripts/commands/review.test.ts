@@ -165,12 +165,18 @@ test("a report is recorded for its round's reviewer and commit alone, once", () 
 
 test("with two reviewers the round waits for both reports", () => {
   const repository = workWithChange("auth.js");
-  runReview(repository);
+  assert.match(
+    runReview(repository),
+    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:reviewer /,
+  );
   assert.match(
     record(repository, "reviewer", "pass"),
     /Still to come in round 1: security-reviewer\. Start it as `honsha review` says/,
   );
-  assert.match(runReview(repository), /Start this agent.*\n {2}honsha:security-reviewer/);
+  assert.match(
+    runReview(repository),
+    /Start this agent, with this prompt and nothing more:\n {2}honsha:security-reviewer /,
+  );
   assert.match(record(repository, "security-reviewer", "pass"), /Round 1 passed/);
   assert.match(runReview(repository), /The review passed already on this change, in round 1/);
 });

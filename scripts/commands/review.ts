@@ -121,9 +121,8 @@ function instructions(root: string, work: string, round: Round, reasons: string[
   if (reasons.length > 0 && round.reviewers.includes("security-reviewer"))
     log(`Security is reviewed too: ${reasons.join("; ")}.`);
   log("");
-  log(
-    `Start ${missing.length === 1 ? "this agent" : "these agents together"}, each with this prompt and nothing more:`,
-  );
+  const one = missing.length === 1;
+  log(`Start ${one ? "this agent, with" : "these agents together, each with"} this prompt and nothing more:`);
   for (const reviewer of missing) log(`  honsha:${reviewer}   Review pack: ${pack}`);
   log("");
   log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha review record`.");
