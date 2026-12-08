@@ -110,7 +110,7 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
   const root = findProjectRoot(folder);
   if (root === null) {
     log("");
-    log(`No ${PROFILE_FILE} at or above ${folder}: no project to look at.`);
+    log(`No ${PROFILE_FILE} at or above ${folder.replaceAll("\\", "/")}: no project to look at.`);
     if (!hasGit) throw new Error("git is missing");
     return;
   }
