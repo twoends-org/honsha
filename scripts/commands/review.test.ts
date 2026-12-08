@@ -146,6 +146,27 @@ test("the reviewers read a commit: uncommitted changes stop the review", () => {
   assert.throws(() => runReview(repository), /changes that are not committed/);
 });
 
+test("the reviewers read the change against what was asked and approved: a work that lacks it is not reviewed", () => {
+  // The file as the template gives it, with a change committed all the same.
+  const repository = joinedProject();
+  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  commitFile(repository, "src.txt", "one\n");
+  assert.throws(
+    () => runReview(repository),
+    /^Error: the reviewers read the change against what the person asked and approved, and docs\/work\/0001-add-login\.md lacks it:\n"Intent" is not filled in\n"Scope" is not filled in\n"Acceptance criteria" is not filled in\n"Plan" is not filled in\n"Plan" is not approved: /,
+  );
+  assert.ok(!existsSync(roundFile(repository, 1, "pack.md")));
+
+  // A plan that is written and not approved is no better, and the outcome, which comes after the review, is not asked.
+  const unapproved = workWithChange();
+  editWork(unapproved, (text) =>
+    text.replace(/^Approved: .*$/m, "Approved:").replace(/^It is done\.$/m, "<what is true now>"),
+  );
+  assert.throws(() => runReview(unapproved), /lacks it:\n"Plan" is not approved: [^\n]+$/);
+  editWork(unapproved, (text) => text.replace(/^Approved:$/m, 'Approved: "ok" (2026-12-06)'));
+  assert.match(runReview(unapproved), /Start this agent, with this prompt and nothing more:/);
+});
+
 test("a report is recorded for its round's reviewer and commit alone, once", () => {
   const repository = workWithChange();
   assert.throws(() => record(repository, "reviewer", "pass"), /no round is open/);

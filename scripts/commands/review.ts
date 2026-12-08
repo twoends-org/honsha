@@ -36,6 +36,7 @@ import {
 } from "../lib/review.ts";
 import {
   ASKED_SECTIONS,
+  askedProblems,
   isClosed,
   isLane,
   LANES,
@@ -198,6 +199,12 @@ export function review(folder: string, log: Log, scan?: Scan): void {
     return;
   }
   if (isClosed(work.text)) throw new Error(`${work.path} is closed: \`honsha work reopen\` comes first`);
+  const lacking = askedProblems(work.text);
+  if (lacking.length > 0) {
+    throw new Error(
+      `the reviewers read the change against what the person asked and approved, and ${work.path} lacks it:\n${lacking.join("\n")}`,
+    );
+  }
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "")
     throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);

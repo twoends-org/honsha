@@ -25,8 +25,9 @@ It is being built step by step. This file names only what exists.
 - **The reviewers.** In the standard and planned lanes a change is read by an agent that starts with a fresh context
   (`agents/reviewer.md`), and by a second one (`agents/security-reviewer.md`) in the planned lane, when a path shows a
   sensitive change, and when the profile lists it. They read a pack that a command builds: the commit, the diff, the
-  criteria and the plan as the person approved them, the first principles. They see neither the conversation nor the
-  author's account, and they cannot write. The pack also shows what the work asks now and did not when its plan was
+  criteria and the plan as the person approved them, the first principles: for a work whose file lacks one of them, or
+  the approval, `honsha review` builds no pack. They see neither the conversation nor the author's account, and they
+  cannot write. The pack also shows what the work asks now and did not when its plan was
   approved, read from the first commit that holds the approval, and so does `honsha work check` to the person before
   they say yes: a criterion that was worded afterwards to fit what was built is seen. A hook holds the session to
   starting each with the one line that names

@@ -176,6 +176,14 @@ export function workProblems(text: string): string[] {
   return problems;
 }
 
+/**
+ * What a work's file lacks of what the person asked and approved, which a review reads the change against. The
+ * outcome is none of it: it is written after the review.
+ */
+export function askedProblems(text: string): string[] {
+  return workProblems(text).filter((problem) => ASKED_SECTIONS.some((section) => problem.startsWith(`"${section}"`)));
+}
+
 /** Takes a `## ` section out, with all that is under it. */
 export function removeSection(text: string, heading: string): string {
   const lines = text.split(/\r?\n/);

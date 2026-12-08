@@ -5,6 +5,7 @@ import { test } from "node:test";
 import { PLUGIN_ROOT } from "./paths.ts";
 import {
   askedChanges,
+  askedProblems,
   checkSlug,
   closeWork,
   highestNumber,
@@ -168,6 +169,23 @@ test("a plan that nobody approved is missing, but for the quick lane", () => {
   assert.match(workProblems(unapproved).join("\n"), /"Plan" is not approved/);
   assert.match(workProblems(complete("planned").replace(/^Approved: .*\n/m, "")).join("\n"), /"Plan" is not approved/);
   assert.deepEqual(workProblems(complete("quick").replace(/^Approved: .*$/m, "Approved:")), []);
+});
+
+test("what a review reads the change against is what the person asked and approved, and not the outcome", () => {
+  assert.deepEqual(askedProblems(fresh("standard")), [
+    '"Intent" is not filled in',
+    '"Scope" is not filled in',
+    '"Acceptance criteria" is not filled in',
+    '"Plan" is not filled in',
+    '"Plan" is not approved: once the person has said yes, write their words after "Approved:"',
+  ]);
+  // The outcome is written after the review, and the quick lane has no review.
+  const before = complete("planned").replace(/^People log in\.$/m, "<what is true now>");
+  assert.notDeepEqual(workProblems(before), []);
+  assert.deepEqual(askedProblems(before), []);
+  assert.deepEqual(askedProblems(complete("standard").replace(/^Approved: .*$/m, "Approved:")), [
+    '"Plan" is not approved: once the person has said yes, write their words after "Approved:"',
+  ]);
 });
 
 test("an approval alone is no plan", () => {
