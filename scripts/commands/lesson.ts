@@ -194,24 +194,23 @@ export function lessonsOfWork(root: string, name: string): string[] {
       .map((lesson) => {
         const held = heldByHub(root, lesson.symptom);
         const already = held === null ? "" : ` (the hub's lessons hold this symptom already, in \`${held.topic}\`)`;
-        return `- ${topic}: ${cut(lesson.symptom)}${already}`;
+        return { line: `- ${topic}: ${cut(lesson.symptom)}${already}`, held: held !== null };
       }),
   );
   if (written.length === 0) return [];
+  const one = written.length === 1;
+  // What the hub holds already holds elsewhere: the question is of the others, and of none where there is no other.
+  const fresh = written.filter((lesson) => !lesson.held).length;
+  const which = one ? "whether it" : fresh === written.length ? "which" : "which of those that the hub does not hold";
   const hub =
     "Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own " +
     "repository, by a work of it, and taking one there is the person's to do.";
-  return written.length === 1
-    ? [
-        "The work wrote this lesson:",
-        ...written,
-        `Show it to the person, and say whether it would hold for other projects too. ${hub}`,
-      ]
-    : [
-        "The work wrote these lessons:",
-        ...written,
-        `Show them to the person, and say which would hold for other projects too. ${hub}`,
-      ];
+  const asked = fresh === 0 ? "." : `, and say ${which} would hold for other projects too. ${hub}`;
+  return [
+    one ? "The work wrote this lesson:" : "The work wrote these lessons:",
+    ...written.map((lesson) => lesson.line),
+    `Show ${one ? "it" : "them"} to the person${asked}`,
+  ];
 }
 
 /** The most lessons that one search prints: what holds the most words is among them. */

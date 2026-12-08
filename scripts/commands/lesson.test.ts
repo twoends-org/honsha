@@ -257,10 +257,24 @@ test("the lessons that a work wrote are named to it, where the machine has a hub
   // What the hub holds already is said, so that nobody proposes it for the hub again.
   mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "ci.md"), "# Lessons: ci\n\n## 2026-11-30\n\n- Symptom: the job hangs\n");
-  assert.equal(
-    lessonsOfWork(repository, "0000-set-up")[1],
+  // A lesson that the hub holds is shown, and nobody is asked whether it would hold elsewhere: it does already.
+  assert.deepEqual(lessonsOfWork(repository, "0000-set-up"), [
+    "The work wrote this lesson:",
     "- ci: The job hangs. (the hub's lessons hold this symptom already, in `ci`)",
-  );
+    "Show it to the person.",
+  ]);
+  // Among several the question is of those that the hub does not hold, and of none where it holds them all.
+  const held = "# Lessons: build\n\n## 2026-11-30\n\n- Symptom: the build passes here and fails in CI\n";
+  writeFileSync(join(hub, "lessons", "build.md"), held);
+  assert.deepEqual(lessonsOfWork(repository, "0001-add-login"), [
+    "The work wrote these lessons:",
+    "- build: The build passes here and fails in CI. (the hub's lessons hold this symptom already, in `build`)",
+    "- shell: A script written in a heredoc lost its backslashes.",
+    "Show them to the person, and say which of those that the hub does not hold would hold for other projects too. Write nothing in the hub from here: a lesson for more projects than one is written in the hub's own repository, by a work of it, and taking one there is the person's to do.",
+  ]);
+  const both = `${held}\n## 2026-11-29\n\n- Symptom: a script written in a heredoc lost its backslashes\n`;
+  writeFileSync(join(hub, "lessons", "build.md"), both);
+  assert.equal(lessonsOfWork(repository, "0001-add-login").at(-1), "Show them to the person.");
 
   // A hub whose folder is gone is no hub to take a lesson to, and neither is none.
   rmSync(hub, { recursive: true });
