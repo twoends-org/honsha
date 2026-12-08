@@ -75,9 +75,10 @@ who reads the change, and takes no option.
 
 The rounds are yours to run, without the person, as the command says after each. You never set aside a finding of
 medium severity or more. Go to the person only when a correction needs something outside the scope, when a reviewer
-confirms a finding that you showed to be wrong, or when the command says to. Give them the finding in the reviewer's
-words, and what you recommend. What they decide about it, a limit that they take for instance, you write in their
-words in the work's Scope or criteria: the next round judges the change against that.
+confirms a finding that you showed to be wrong, or when the command says to. A correction that needs the Scope
+rewritten to fit it is outside the scope, whatever the reviewer says of it: stop before you rewrite it. Give the
+person the finding in the reviewer's words, and what you recommend. What they decide about it, a limit that they take
+for instance, you write in their words in the work's Scope or criteria: the next round judges the change against that.
 
 Where the work changes the project's dependencies, the command reads them for known vulnerabilities, and so does
 the check before the close. One that the work brings in stops both: take the version that corrects it, and where
