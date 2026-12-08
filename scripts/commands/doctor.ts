@@ -4,6 +4,7 @@
 import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";
 import { git } from "../lib/git.ts";
 import {
   alertsLine,
@@ -21,6 +22,7 @@ import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
+import { lastReports } from "../lib/reports.ts";
 import { hubLine } from "./hub.ts";
 import { hubLessons } from "./lesson.ts";
 import { settingLine } from "./levels.ts";
@@ -97,7 +99,30 @@ function coverageLine({ coverageReport, coverageMinimum }: Profile): string {
     : `ok       the tests must run ${coverageMinimum}% of the lines that a work adds, by ${coverageReport}`;
 }
 
-export function doctor(folder: string, log: Log, home = homeFolder()): void {
+const days = (count: number): string => `${count} ${count === 1 ? "day" : "days"}`;
+
+/**
+ * How the last assessment of each kind stands on a day: current, past the days that the profile gives it, or not
+ * there. The start of a session names the ones that are due, to that session alone; this is said with no session, by
+ * the reports of the branch that is checked out. A report dated after the day is no age to count from: the clock of
+ * the machine that made it was ahead, or a hand wrote the date.
+ */
+function assessmentLines(root: string, profile: Profile, today: string): string[] {
+  return standingsOf(profile, lastReports(root)).map((standing) => {
+    const what = `the ${standing.kind} assessment`;
+    const age = ageOf(standing, today);
+    if (age === null) {
+      return `missing  ${what}: the branch that is checked out holds no report of one. \`/honsha:assessment\` starts one, in a session`;
+    }
+    if (age < 0) return `wrong    ${what}: its report is dated ${days(-age)} after today`;
+    const stands = `${what} is ${days(age)} old, and current for ${standing.days}`;
+    return age < standing.days
+      ? `ok       ${stands}`
+      : `old      ${stands}: \`/honsha:assessment\` starts another, in a session`;
+  });
+}
+
+export function doctor(folder: string, log: Log, home = homeFolder(), today = dayOf(new Date())): void {
   log("On this machine:");
   log(`ok       Node.js ${process.versions.node}`);
   const hasGit = tool(GIT, log);
@@ -131,6 +156,7 @@ export function doctor(folder: string, log: Log, home = homeFolder()): void {
     if (state === "not-a-repository") return;
   }
   log(coverageLine(profile));
+  for (const line of assessmentLines(root, profile, today)) log(line);
   if (profile.provider === "none") return;
   // The host is the one place that a session cannot get around, and the one that watches while no session runs: say
   // whether it holds where the plugin can ask it, and what the person sees to where it cannot.

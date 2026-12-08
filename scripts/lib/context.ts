@@ -1,7 +1,7 @@
 // What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where
 // the rest is, and a line enters it only when the thing that it names exists.
 
-import { assessmentLine, type Kind } from "./assessment.ts";
+import { assessmentLine, standingsOf, type Kind } from "./assessment.ts";
 import { CARDS } from "./cards.ts";
 import { lessonsLine, type Store } from "./lessons.ts";
 import type { HookState } from "./git-hooks.ts";
@@ -58,13 +58,7 @@ export function startContext({ profile, principles, guard, lessons, assessment }
     "- `docs/project/` says what the project is and how it is built: read what your work touches.",
     `- \`honsha topics\` says when to consider what, and prints a card: ${CARDS.join(", ")}.`,
     ...lessonsLine(lessons),
-    ...assessmentLine(
-      [
-        { kind: "security", report: assessment.reports.security, days: profile.securityAssessmentDays },
-        { kind: "quality", report: assessment.reports.quality, days: profile.qualityAssessmentDays },
-      ],
-      assessment.today,
-    ),
+    ...assessmentLine(standingsOf(profile, assessment.reports), assessment.today),
     ...guardNote(guard),
     "",
   ].join("\n");

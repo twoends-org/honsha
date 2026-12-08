@@ -84,9 +84,10 @@ It is being built step by step. This file names only what exists.
   read the project from them; a second command writes each report from its agent's answer and, after the last,
   commits them with the work's outcome. Nothing is corrected in that work: each correction is a work of its own. The
   session's start says when the project was never assessed, or when a last report is older than the profile's
-  `securityAssessmentDays` or `qualityAssessmentDays`. Where the profile says that anyone can read the repository
-  (`public`), the security report that is committed counts the findings and holds none of them: the whole one stays
-  on the machine that made it, inside git's folder.
+  `securityAssessmentDays` or `qualityAssessmentDays`, and `honsha doctor` says how each last report stands, with or
+  without a session. Where the profile says that anyone can read the repository (`public`), the security report that
+  is committed counts the findings and holds none of them: the whole one stays on the machine that made it, inside
+  git's folder.
 - **The scans.** Tools that the plugin does not carry: gitleaks reads commits for secrets, and OSV-Scanner reads the
   project's dependencies for known vulnerabilities, from the lockfiles and manifests of any language (npm, pnpm,
   Maven, Gradle, Python, Go and more). It asks the OSV database, and so sends it the names and versions of the

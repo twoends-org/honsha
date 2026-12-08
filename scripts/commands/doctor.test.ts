@@ -7,10 +7,13 @@ import { doctor } from "./doctor.ts";
 
 isolateGit();
 
-/** What it says of this folder, on a machine whose home holds this folder of the plugin's: an empty one by default. */
-function shown(folder: string, home = temporaryFolder()): string {
+/**
+ * What it says of this folder, on a machine whose home holds this folder of the plugin's, an empty one by default, and
+ * on a day, today by default.
+ */
+function shown(folder: string, home = temporaryFolder(), today?: string): string {
   const lines: string[] = [];
-  doctor(folder, (line) => lines.push(line), home);
+  doctor(folder, (line) => lines.push(line), home, today);
   return lines.join("\n");
 }
 
@@ -94,6 +97,64 @@ test("it says whether the lines that a work adds are held to a coverage, and by 
   const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85 }));
   assert.match(on, /^ok {7}the tests must run 85% of the lines that a work adds, by lcov\.info$/m);
   assert.doesNotMatch(on, /^off {6}the coverage/m);
+});
+
+/** The opening of an assessment's report, which says when it was made. */
+function report(title: string, day: string): string {
+  return `# ${title}\n\n- Assessed: ${day}\n- Commit: abcdef1234\n`;
+}
+
+test("it says of each assessment whether the project's last one is current, past its days, or was never made", () => {
+  const project = joinedProject();
+  const never = shown(project, undefined, "2026-12-08");
+  assert.match(
+    never,
+    /^missing {2}the security assessment: the branch that is checked out holds no report of one\. `\/honsha:assessment` starts one, in a session$/m,
+  );
+  assert.match(never, /^missing {2}the quality assessment: the branch that is checked out holds no report of one\. /m);
+
+  // A report is current for the days that the profile gives its kind, 30 and 90 where it says nothing, and stops
+  // being so on the day that it is that old.
+  commitFile(project, "docs/security/assessment.md", report("Security assessment", "2026-11-08"));
+  commitFile(project, "docs/quality/assessment.md", report("Quality assessment", "2026-11-08"));
+  const text = shown(project, undefined, "2026-12-08");
+  assert.match(
+    text,
+    /^old {6}the security assessment is 30 days old, and current for 30: `\/honsha:assessment` starts another, in a session$/m,
+  );
+  assert.match(text, /^ok {7}the quality assessment is 30 days old, and current for 90$/m);
+  assert.match(
+    shown(project, undefined, "2026-12-07"),
+    /^ok {7}the security assessment is 29 days old, and current for 30$/m,
+  );
+
+  const strict = joinedProject({ securityAssessmentDays: 7, qualityAssessmentDays: 400 });
+  commitFile(strict, "docs/security/assessment.md", report("Security assessment", "2026-12-01"));
+  // A file that is there and is no report says nothing of when the project was assessed.
+  commitFile(strict, "docs/quality/assessment.md", "# Notes\n");
+  const held = shown(strict, undefined, "2026-12-08");
+  assert.match(held, /^old {6}the security assessment is 7 days old, and current for 7: /m);
+  assert.match(held, /^missing {2}the quality assessment: the branch that is checked out holds no report of one\. /m);
+  assert.match(
+    shown(strict, undefined, "2026-12-02"),
+    /^ok {7}the security assessment is 1 day old, and current for 7$/m,
+  );
+
+  // A report dated after the day is not taken for a current one: the machine that made it had its clock ahead, or
+  // a hand wrote the date. And a date that is no day of the calendar says nothing of when the report was made.
+  assert.match(
+    shown(strict, undefined, "2026-11-29"),
+    /^wrong {4}the security assessment: its report is dated 2 days after today$/m,
+  );
+  assert.match(
+    shown(strict, undefined, "2026-11-30"),
+    /^wrong {4}the security assessment: its report is dated 1 day after today$/m,
+  );
+  commitFile(strict, "docs/security/assessment.md", report("Security assessment", "2026-13-45"));
+  assert.match(
+    shown(strict, undefined, "2026-12-08"),
+    /^missing {2}the security assessment: the branch that is checked out holds no report of one\. /m,
+  );
 });
 
 test("it says so where the profile names no command that checks the project", () => {

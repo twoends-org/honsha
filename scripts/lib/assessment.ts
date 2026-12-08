@@ -95,14 +95,34 @@ export interface Standing {
   days: number;
 }
 
+/** How each kind stands in a project: its last report, and the days that the project's profile gives the kind. */
+export function standingsOf(
+  profile: { securityAssessmentDays: number; qualityAssessmentDays: number },
+  reports: Record<Kind, string | null>,
+): Standing[] {
+  return [
+    { kind: "security", report: reports.security, days: profile.securityAssessmentDays },
+    { kind: "quality", report: reports.quality, days: profile.qualityAssessmentDays },
+  ];
+}
+
+/**
+ * How many days old the last assessment of a kind is on a day, or null where none was made. A report whose date is no
+ * day of the calendar, which only a hand can write, says nothing of when it was made.
+ */
+export function ageOf({ report }: Standing, today: string): number | null {
+  const last = report === null ? null : lastAssessment(report);
+  const age = last === null ? Number.NaN : daysBetween(last.date, today);
+  return Number.isNaN(age) ? null : age;
+}
+
 /** The line of the start context that says which assessments are due, or none while every last one is current. */
 export function assessmentLine(standings: Standing[], today: string): string[] {
-  const due = standings.flatMap(({ kind, report, days }) => {
-    const last = report === null ? null : lastAssessment(report);
-    if (last === null) return [`${kind} (never made)`];
-    const age = daysBetween(last.date, today);
+  const due = standings.flatMap((standing) => {
+    const age = ageOf(standing, today);
+    if (age === null) return [`${standing.kind} (never made)`];
     // For how many days a report is current is the profile's to say: the line names the age alone.
-    return age < days ? [] : [`${kind} (${age} days old)`];
+    return age < standing.days ? [] : [`${standing.kind} (${age} days old)`];
   });
   if (due.length === 0) return [];
   return [`- Assessment due: ${due.join(", ")}. Tell the person: \`/honsha:assessment\` starts it.`];

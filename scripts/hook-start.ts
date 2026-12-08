@@ -1,14 +1,15 @@
 // The SessionStart hook: what it prints is the session's start context. Outside a project that has joined it prints
 // nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
 
-import { existsSync, readFileSync } from "node:fs";
+import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { lessonTopics } from "./commands/lesson.ts";
-import { dayOf, KIND, type Kind } from "./lib/assessment.ts";
+import { dayOf } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensureHook } from "./lib/git-hooks.ts";
 import { readProfile, type Profile } from "./lib/profile.ts";
+import { lastReports } from "./lib/reports.ts";
 
 /** The folder that the platform names in the hook's input, or the current one when the hook is started by hand. */
 function sessionFolder(): string {
@@ -34,16 +35,12 @@ function start(): string {
   }
   const guard = ensureHook(root, "pre-push");
   ensureHook(root, "commit-msg");
-  const report = (kind: Kind): string | null => {
-    const file = join(root, KIND[kind].report);
-    return existsSync(file) ? readFileSync(file, "utf8") : null;
-  };
   return startContext({
     profile,
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
     lessons: guard === "not-a-repository" ? { project: [], machine: [], hub: [] } : lessonTopics(root),
-    assessment: { reports: { security: report("security"), quality: report("quality") }, today: dayOf(new Date()) },
+    assessment: { reports: lastReports(root), today: dayOf(new Date()) },
   });
 }
 
