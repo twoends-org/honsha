@@ -85,7 +85,9 @@ It is being built step by step. This file names only what exists.
   commits them with the work's outcome. Nothing is corrected in that work: each correction is a work of its own. The
   session's start says when the project was never assessed, or when a last report is older than the profile's
   `securityAssessmentDays` or `qualityAssessmentDays`, and `honsha doctor` says how each last report stands, with or
-  without a session. Where the profile says that anyone can read the repository (`public`), the security report that
+  without a session. Both take, of the report in the folder and the one on the default branch, the one of the later
+  day: a branch cut before an assessment was merged does not hold its report, and a default branch that is behind its
+  host's does not hold it yet. Where the profile says that anyone can read the repository (`public`), the security report that
   is committed counts the findings and holds none of them: the whole one stays on the machine that made it, inside
   git's folder.
 - **The scans.** Tools that the plugin does not carry: gitleaks reads commits for secrets, and OSV-Scanner reads the

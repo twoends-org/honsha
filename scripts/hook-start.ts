@@ -40,7 +40,7 @@ function start(): string {
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
     guard,
     lessons: guard === "not-a-repository" ? { project: [], machine: [], hub: [] } : lessonTopics(root),
-    assessment: { reports: lastReports(root), today: dayOf(new Date()) },
+    assessment: { reports: lastReports(root, profile.defaultBranch), today: dayOf(new Date()) },
   });
 }
 

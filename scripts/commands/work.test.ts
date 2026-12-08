@@ -239,6 +239,19 @@ test("a close says nothing of an assessment where the project holds a report of 
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do\.$/);
 });
 
+test("a close says nothing of an assessment that was merged after the work's branch was cut", () => {
+  const repository = joinedProject();
+  open(repository, "add-login");
+  mustGit(repository, "switch", "main");
+  for (const kind of ["security", "quality"]) {
+    commitFile(repository, `docs/${kind}/assessment.md`, `# Assessment\n\n- Assessed: ${TODAY}\n- Commit: abcdef1\n`);
+  }
+  mustGit(repository, "switch", "work/0001-add-login");
+  fillWork(repository, "0001-add-login");
+  const shown = capture((log) => closeOnYes(repository, TODAY, log));
+  assert.match(shown, /The person merges work\/0001-add-login into main: you never do\.$/);
+});
+
 test("closing again does nothing more", () => {
   const repository = joinedProject();
   open(repository, "add-login");

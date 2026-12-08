@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitFile, isolateGit, joinedProject, placeHub, temporaryFolder } from "../lib/testing.ts";
+import { commitFile, isolateGit, joinedProject, mustGit, placeHub, temporaryFolder } from "../lib/testing.ts";
 import { doctor } from "./doctor.ts";
 
 isolateGit();
@@ -109,9 +109,11 @@ test("it says of each assessment whether the project's last one is current, past
   const never = shown(project, undefined, "2026-12-08");
   assert.match(
     never,
-    /^missing {2}the security assessment: the branch that is checked out holds no report of one\. `\/honsha:assessment` starts one, in a session$/m,
+    /^missing {2}the security assessment: the project holds no report of one\. `\/honsha:assessment` starts one, in a session$/m,
   );
-  assert.match(never, /^missing {2}the quality assessment: the branch that is checked out holds no report of one\. /m);
+  assert.match(never, /^missing {2}the quality assessment: the project holds no report of one\. /m);
+  mustGit(project, "switch", "--create", "work/0001-early");
+  mustGit(project, "switch", "main");
 
   // A report is current for the days that the profile gives its kind, 30 and 90 where it says nothing, and stops
   // being so on the day that it is that old.
@@ -128,13 +130,22 @@ test("it says of each assessment whether the project's last one is current, past
     /^ok {7}the security assessment is 29 days old, and current for 30$/m,
   );
 
+  // A branch cut before the reports were merged says the same of them, by those of the default branch. A later
+  // report that only the branch holds counts too: its merge may be on the host, and not on this machine yet.
+  mustGit(project, "switch", "work/0001-early");
+  assert.equal(shown(project, undefined, "2026-12-08"), text);
+  commitFile(project, "docs/security/assessment.md", report("Security assessment", "2026-12-08"));
+  const later = shown(project, undefined, "2026-12-08");
+  assert.match(later, /^ok {7}the security assessment is 0 days old, and current for 30$/m);
+  assert.match(later, /^ok {7}the quality assessment is 30 days old, and current for 90$/m);
+
   const strict = joinedProject({ securityAssessmentDays: 7, qualityAssessmentDays: 400 });
   commitFile(strict, "docs/security/assessment.md", report("Security assessment", "2026-12-01"));
   // A file that is there and is no report says nothing of when the project was assessed.
   commitFile(strict, "docs/quality/assessment.md", "# Notes\n");
   const held = shown(strict, undefined, "2026-12-08");
   assert.match(held, /^old {6}the security assessment is 7 days old, and current for 7: /m);
-  assert.match(held, /^missing {2}the quality assessment: the branch that is checked out holds no report of one\. /m);
+  assert.match(held, /^missing {2}the quality assessment: the project holds no report of one\. /m);
   assert.match(
     shown(strict, undefined, "2026-12-02"),
     /^ok {7}the security assessment is 1 day old, and current for 7$/m,
@@ -153,7 +164,7 @@ test("it says of each assessment whether the project's last one is current, past
   commitFile(strict, "docs/security/assessment.md", report("Security assessment", "2026-13-45"));
   assert.match(
     shown(strict, undefined, "2026-12-08"),
-    /^missing {2}the security assessment: the branch that is checked out holds no report of one\. /m,
+    /^missing {2}the security assessment: the project holds no report of one\. /m,
   );
 });
 

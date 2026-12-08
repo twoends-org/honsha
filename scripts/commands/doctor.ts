@@ -104,15 +104,15 @@ const days = (count: number): string => `${count} ${count === 1 ? "day" : "days"
 /**
  * How the last assessment of each kind stands on a day: current, past the days that the profile gives it, or not
  * there. The start of a session names the ones that are due, to that session alone; this is said with no session, by
- * the reports of the branch that is checked out. A report dated after the day is no age to count from: the clock of
- * the machine that made it was ahead, or a hand wrote the date.
+ * the same reports. A report dated after the day is no age to count from: the clock of the machine that made it was
+ * ahead, or a hand wrote the date.
  */
 function assessmentLines(root: string, profile: Profile, today: string): string[] {
-  return standingsOf(profile, lastReports(root)).map((standing) => {
+  return standingsOf(profile, lastReports(root, profile.defaultBranch)).map((standing) => {
     const what = `the ${standing.kind} assessment`;
     const age = ageOf(standing, today);
     if (age === null) {
-      return `missing  ${what}: the branch that is checked out holds no report of one. \`/honsha:assessment\` starts one, in a session`;
+      return `missing  ${what}: the project holds no report of one. \`/honsha:assessment\` starts one, in a session`;
     }
     if (age < 0) return `wrong    ${what}: its report is dated ${days(-age)} after today`;
     const stands = `${what} is ${days(age)} old, and current for ${standing.days}`;

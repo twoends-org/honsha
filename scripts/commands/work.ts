@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
+import { lastReports } from "../lib/reports.ts";
 import {
   answeredOn,
   awaitWord,
@@ -247,9 +248,10 @@ export function workCheck(folder: string, log: Log, scan?: Scan): void {
  * assessment, which needs no asking. It starts from the default branch, so it waits for the person's merge.
  */
 function firstAssessment({ root, profile }: Project): string[] {
+  const reports = lastReports(root, profile.defaultBranch);
   const never = KINDS.filter((kind) => {
-    const file = join(root, KIND[kind].report);
-    return !existsSync(file) || lastAssessment(readFileSync(file, "utf8")) === null;
+    const report = reports[kind];
+    return report === null || lastAssessment(report) === null;
   });
   if (never.length === 0) return [];
   return [

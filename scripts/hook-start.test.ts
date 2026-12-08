@@ -5,7 +5,16 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT } from "./lib/context.ts";
 import { homeFolder, PLUGIN_ROOT } from "./lib/paths.ts";
-import { isolateGit, placeHub, removeHub, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
+import {
+  commitFile,
+  isolateGit,
+  joinedProject,
+  mustGit,
+  placeHub,
+  removeHub,
+  temporaryFolder,
+  temporaryRepository,
+} from "./lib/testing.ts";
 
 isolateGit();
 
@@ -36,6 +45,7 @@ test("in a project that has joined it gives the context and places the guard", (
 });
 
 test("it says which assessments are due, until the project holds a report of each that is current", () => {
+  // A repository with no commit has no default branch yet: the reports are read from its files.
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), '{"securityAssessmentDays": 36500, "qualityAssessmentDays": 36500}\n');
   assert.match(
@@ -49,6 +59,29 @@ test("it says which assessments are due, until the project holds a report of eac
   mkdirSync(join(repository, "docs", "quality"), { recursive: true });
   writeFileSync(join(repository, "docs", "quality", "assessment.md"), report.replace("Security", "Quality"));
   assert.doesNotMatch(startIn(repository).context, /assess/i);
+});
+
+test("an assessment counts where the default branch holds its report, or the branch that the session starts on", () => {
+  const repository = joinedProject({
+    defaultBranch: "trunk",
+    securityAssessmentDays: 36500,
+    qualityAssessmentDays: 36500,
+  });
+  const report = "# Security assessment\n\n- Assessed: 2026-12-06\n- Commit: abcdef1\n";
+  mustGit(repository, "branch", "--move", "trunk");
+  mustGit(repository, "switch", "--create", "work/0001-early");
+  mustGit(repository, "switch", "trunk");
+  commitFile(repository, "docs/security/assessment.md", report);
+
+  // A branch cut before the assessment was merged does not hold its report, and the project was assessed all the same.
+  mustGit(repository, "switch", "work/0001-early");
+  assert.match(startIn(repository).context, /^- Assessment due: quality \(never made\)\. Tell the person/m);
+
+  // A report that only this branch holds counts: its merge may be on the host, and not on this machine yet.
+  commitFile(repository, "docs/quality/assessment.md", report.replace("Security", "Quality"));
+  assert.doesNotMatch(startIn(repository).context, /assess/i);
+  mustGit(repository, "switch", "trunk");
+  assert.match(startIn(repository).context, /^- Assessment due: quality \(never made\)\. Tell the person/m);
 });
 
 test("from a folder inside the project it finds the project", () => {
