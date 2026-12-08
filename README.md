@@ -45,10 +45,11 @@ It is being built step by step. This file names only what exists.
   its work, and no hook stops it.
 - **The hub.** A folder of the machine for what the person's projects have in common. `honsha hub <folder>` names
   it, and refuses what is no folder and the plugin's own `.honsha`; `honsha hub` and `honsha doctor` say where it is,
-  and whether the folder is still there. The path holds for every project on the machine and is kept in `.honsha/hub.json` in the person's
-  home: it is a fact of one machine, and so it is never in a profile, which is committed. Naming the hub is the
-  person's to ask for, as the command says of itself, and no hook stops a session that does it on its own. The
-  plugin reads the packs from it, and the lessons that hold for more projects than one.
+  and whether the folder is still there. The path holds for every project on the machine and is kept in
+  `.honsha/hub.json` in the person's home: it is a fact of one machine, and so it is never in a profile, which is
+  committed. Naming the hub is the person's to ask for, as the command says of itself, and no hook stops a session
+  that does it on its own. The plugin reads the packs from it, and the lessons that hold for more projects than
+  one, and writes nothing in it from a project.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records: the platform's notice that an agent or a command of the
@@ -65,7 +66,7 @@ It is being built step by step. This file names only what exists.
   on a project writes nothing in the hub. A topic holds ten lessons at most, and a field 300 characters: a full
   topic is rewritten before it grows. The session's start says that there are lessons, and `honsha work new` shows
   a work the lessons that hold a word of its name, five at most, so that nobody has to remember to look. What
-  leads a lesson to the hub is the person: on a machine that names a hub, `honsha work check` names the lessons
+  leads a lesson to the hub is the person: on a machine that has a hub, `honsha work check` names the lessons
   that the work wrote, and the session says which would hold for other projects too. `honsha lesson add project`
   says when the hub holds the same symptom already, and `honsha doctor` names the topics of the hub's lessons and
   what is wrong with a file of them, as a hand may leave it.
