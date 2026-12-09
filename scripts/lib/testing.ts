@@ -14,9 +14,25 @@ import { GITLEAKS, OSV, toolVersion } from "./scan.ts";
 
 export { mustGit, tryGit } from "./git.ts";
 
+const made: string[] = [];
+
 export function temporaryFolder(): string {
-  return mkdtempSync(join(tmpdir(), "honsha-test-"));
+  const folder = mkdtempSync(join(tmpdir(), "honsha-test-"));
+  made.push(folder);
+  return folder;
 }
+
+// A file of tests is a process of its own, and at its end it removes the folders that it made. One that the host
+// still holds is left there: it is no reason for a file of tests to fail.
+process.on("exit", () => {
+  for (const folder of made) {
+    try {
+      rmSync(folder, { recursive: true, force: true });
+    } catch {
+      // Left where it is.
+    }
+  }
+});
 
 // Every test that takes anything from this file runs with a home of its own, an empty folder, and so does every
 // command and hook that it starts: no test reads or writes what the plugin keeps on the machine of whoever runs it,
