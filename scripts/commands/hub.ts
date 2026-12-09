@@ -2,9 +2,9 @@
 // the machine, and alone it says which folder is. What it writes is kept in the plugin's folder of the person's home.
 
 import { realpathSync } from "node:fs";
-import { join, relative, resolve } from "node:path";
+import { dirname, isAbsolute, join, relative, resolve, sep } from "node:path";
 import { HUB_FILE, isFolder, readHub, writeHub } from "../lib/hub.ts";
-import { homeFolder } from "../lib/paths.ts";
+import { findProjectRoot, homeFolder, PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Log } from "../lib/project.ts";
 
 function shown(path: string): string {
@@ -40,6 +40,17 @@ export function hubSet(from: string, given: string, log: Log, home = homeFolder(
   // two paths may name one folder in two ways, so compare what they lead to.
   if (isFolder(home) && relative(realpathSync.native(home), realpathSync.native(folder)) === "") {
     throw new Error(`${shown(folder)} is the plugin's own folder on this machine, and the hub is another`);
+  }
+  // What is the hub's is the person's own: inside the plugin or inside a project it would lie in that one's
+  // repository. A folder that holds a profile of its own is taken, since the hub works with the plugin as a project.
+  const real = realpathSync.native(folder);
+  const fromPlugin = relative(realpathSync.native(PLUGIN_ROOT), real);
+  if (fromPlugin !== ".." && !fromPlugin.startsWith(`..${sep}`) && !isAbsolute(fromPlugin)) {
+    throw new Error(`${shown(folder)} is inside the plugin, ${shown(PLUGIN_ROOT)}: the hub is a folder of its own`);
+  }
+  const project = findProjectRoot(dirname(real));
+  if (project !== null) {
+    throw new Error(`${shown(folder)} is inside the project of ${shown(project)}: the hub is a folder of its own`);
   }
   writeHub(home, folder);
   log(hubLine(home));

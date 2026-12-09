@@ -44,7 +44,8 @@ It is being built step by step. This file names only what exists.
   are the person's to ask for, as they say of themselves: a session that ran one on its own would choose who reads
   its work, and no hook stops it.
 - **The hub.** A folder of the machine for what the person's projects have in common. `honsha hub <folder>` names
-  it, and refuses what is no folder and the plugin's own `.honsha`; `honsha hub` and `honsha doctor` say where it is,
+  it, and refuses what is no folder, the plugin's own `.honsha`, and a folder inside the plugin or inside a project,
+  since the hub is a folder of its own beside them; `honsha hub` and `honsha doctor` say where it is,
   and whether the folder is still there. The path holds for every project on the machine and is kept in
   `.honsha/hub.json` in the person's home: it is a fact of one machine, and so it is never in a profile, which is
   committed. Naming the hub is the person's to ask for, as the command says of itself, and no hook stops a session

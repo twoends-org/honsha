@@ -3,6 +3,7 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join, sep } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder } from "../lib/testing.ts";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { hub, hubSet } from "./hub.ts";
 
 /** What a command says. */
@@ -108,4 +109,27 @@ test("a file that cannot be read is said by its name, and naming the hub writes 
   const folder = temporaryFolder();
   hubSet(folder, folder, quiet, home);
   assert.equal(written(home), folder);
+});
+
+test("a folder inside the plugin or inside a project is refused, and a project's own folder is taken", () => {
+  const home = join(temporaryFolder(), ".honsha");
+  // What is the hub's would lie in the repository of the plugin, or in a project's.
+  for (const inside of [PLUGIN_ROOT, join(PLUGIN_ROOT, "scripts")]) {
+    assert.throws(
+      () => hubSet(inside, inside, quiet, home),
+      /is inside the plugin, .+: the hub is a folder of its own$/,
+    );
+  }
+  const project = temporaryFolder();
+  writeFileSync(join(project, "honsha.json"), "{}\n");
+  mkdirSync(join(project, "docs", "hub"), { recursive: true });
+  assert.throws(
+    () => hubSet(project, join("docs", "hub"), quiet, home),
+    /\/docs\/hub is inside the project of .+: the hub is a folder of its own$/,
+  );
+  assert.ok(!existsSync(home), "a refusal wrote something");
+
+  // The hub works with the plugin as a project does: a folder that holds a profile of its own is a hub like another.
+  hubSet(project, ".", quiet, home);
+  assert.equal(written(home), project);
 });
