@@ -103,6 +103,16 @@ test("a work starts from the default branch, in a repository that has a commit",
   assert.throws(() => open(empty, "first"), /has no commit yet/);
 });
 
+test("where the profile names a default branch that the repository does not have, it says so and opens nothing", () => {
+  const repository = joinedProject();
+  commitFile(repository, "honsha.json", '{"defaultBranch": "trunk"}\n');
+  assert.throws(
+    () => open(repository, "first"),
+    /`trunk`, the default branch that honsha\.json names, is not a branch of this repository: the person corrects `defaultBranch` there/,
+  );
+  assert.equal(mustGit(repository, "branch", "--show-current"), "main");
+});
+
 test("a wrong slug or lane opens nothing", () => {
   const repository = joinedProject();
   assert.throws(() => open(repository, "Add Login"), /is no name for a work/);

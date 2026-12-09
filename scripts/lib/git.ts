@@ -24,6 +24,13 @@ export function git(folder: string, ...args: string[]): string | null {
   return outcome.ok ? outcome.answer : null;
 }
 
+/** Whether the repository has a branch of this name: its own, or origin's, which a clone may not have taken out yet. */
+export function hasBranch(folder: string, name: string): boolean {
+  return [`refs/heads/${name}`, `refs/remotes/origin/${name}`].some(
+    (ref) => git(folder, "rev-parse", "--verify", "--quiet", ref) !== null,
+  );
+}
+
 /** Runs a git that has to succeed, and throws what it printed when it does not. */
 export function mustGit(folder: string, ...args: string[]): string {
   const outcome = run(folder, args);

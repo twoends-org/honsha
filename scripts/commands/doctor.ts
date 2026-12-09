@@ -5,7 +5,7 @@ import { spawnSync } from "node:child_process";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";
-import { git } from "../lib/git.ts";
+import { git, hasBranch } from "../lib/git.ts";
 import {
   alertsLine,
   alertsOf,
@@ -154,6 +154,13 @@ export function doctor(folder: string, log: Log, home = homeFolder(), today = da
     const state = ensureHook(root, name);
     log(hookLine(name, title, state));
     if (state === "not-a-repository") return;
+  }
+  // The guards protect the branch that the profile names: one that is not there, in a repository that has a commit,
+  // is a name written wrong, or `main` where the profile names none and the repository calls it otherwise.
+  if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null && !hasBranch(root, profile.defaultBranch)) {
+    log(
+      `wrong    the default branch: \`${profile.defaultBranch}\` is not a branch of this repository, and it is the one that the guards protect. Correct \`defaultBranch\` in ${PROFILE_FILE}`,
+    );
   }
   log(coverageLine(profile));
   for (const line of assessmentLines(root, profile, today)) log(line);

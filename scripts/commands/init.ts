@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
-import { git } from "../lib/git.ts";
+import { git, hasBranch } from "../lib/git.ts";
 import { isGitHub } from "../lib/host.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, HOOKS, hookTemplate, type HookName, type HookState } from "../lib/git-hooks.ts";
@@ -18,7 +18,7 @@ function detectDefaultBranch(root: string): string {
   const remoteHead = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
   if (remoteHead) return remoteHead.replace(/^origin\//, "");
   for (const usual of ["main", "master"]) {
-    if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${usual}`) !== null) return usual;
+    if (hasBranch(root, usual)) return usual;
   }
   return git(root, "branch", "--show-current") || defaultProfile().defaultBranch;
 }

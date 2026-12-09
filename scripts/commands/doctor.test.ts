@@ -2,7 +2,15 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { commitFile, isolateGit, joinedProject, mustGit, placeHub, temporaryFolder } from "../lib/testing.ts";
+import {
+  commitFile,
+  isolateGit,
+  joinedProject,
+  mustGit,
+  placeHub,
+  temporaryFolder,
+  temporaryRepository,
+} from "../lib/testing.ts";
 import { doctor } from "./doctor.ts";
 
 isolateGit();
@@ -40,6 +48,22 @@ test("in a project it says the profile and the guard that it puts in place", () 
     /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place\nok {7}the commit check, which was missing and is now in place$/m,
   );
   assert.match(shown(project), /^ok {7}the pre-push guard\nok {7}the commit check$/m);
+});
+
+test("it says so where the profile names a default branch that the repository does not have", () => {
+  const project = joinedProject();
+  assert.doesNotMatch(shown(project), /the default branch:/);
+  commitFile(project, "honsha.json", '{"defaultBranch": "trunk"}\n');
+  assert.match(
+    shown(project),
+    /^wrong {4}the default branch: `trunk` is not a branch of this repository, and it is the one that the guards protect\. Correct `defaultBranch` in honsha\.json$/m,
+  );
+  // A clone may hold the branch as origin's alone, and a repository with no commit yet has no branch to miss.
+  mustGit(project, "update-ref", "refs/remotes/origin/trunk", "HEAD");
+  assert.doesNotMatch(shown(project), /the default branch:/);
+  const empty = temporaryRepository();
+  writeFileSync(join(empty, "honsha.json"), "{}\n");
+  assert.doesNotMatch(shown(empty), /the default branch:/);
 });
 
 test("it says which model and effort the reviewers and assessors run on, in a project and outside one", () => {

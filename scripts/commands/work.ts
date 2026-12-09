@@ -4,8 +4,8 @@
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
-import { git, mustGit, tryGit } from "../lib/git.ts";
-import { PLUGIN_ROOT } from "../lib/paths.ts";
+import { git, hasBranch, mustGit, tryGit } from "../lib/git.ts";
+import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { lastReports } from "../lib/reports.ts";
 import {
   answeredOn,
@@ -101,6 +101,11 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
   if (!isLane(lane)) throw new Error(`the lane must be ${LANES.join(", ")}: it is "${lane}"`);
   if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") === null) {
     throw new Error(`the repository has no commit yet: make the first one on ${profile.defaultBranch}`);
+  }
+  if (!hasBranch(root, profile.defaultBranch)) {
+    throw new Error(
+      `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch of this repository: the person corrects \`defaultBranch\` there`,
+    );
   }
   const current = git(root, "branch", "--show-current");
   if (current !== profile.defaultBranch) {
