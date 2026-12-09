@@ -281,7 +281,10 @@ test("where the repository has a host, closing pushes the branch and says how th
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
-  workNew(repository, { slug: "add-login", lane: "quick", title: 'Add "login"', today: TODAY }, () => {});
+  // A title with the signs that a shell reads: on the line it is between single quotes, where none of them is read.
+  // PowerShell ends such quotes at a typographic apostrophe too.
+  const title = `Don't say \`gh pr merge\` or $(x) to "login", it${String.fromCodePoint(0x2019)}s done`;
+  workNew(repository, { slug: "add-login", lane: "quick", title, today: TODAY }, () => {});
   fillWork(repository, "0001-add-login");
   const shown = capture((log) => closeOnYes(repository, TODAY, log));
 
@@ -290,9 +293,11 @@ test("where the repository has a host, closing pushes the branch and says how th
     mustGit(repository, "rev-parse", "HEAD"),
   );
   assert.match(shown, /pushed {3}work\/0001-add-login/);
-  assert.match(
+  assert.ok(
+    shown.includes(
+      "gh pr create --base main --head work/0001-add-login --title '0001 Don''t say `gh pr merge` or $(x) to \"login\", it''s done' --body-file docs/work/0001-add-login.md",
+    ),
     shown,
-    /gh pr create --base main --head work\/0001-add-login --title "0001 Add \\"login\\"" --body-file docs\/work\/0001-add-login\.md/,
   );
 });
 

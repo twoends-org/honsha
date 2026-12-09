@@ -274,10 +274,12 @@ function nextSteps(project: Project, work: CurrentWork): string[] {
   if (profile.provider === "none") return merge;
   if (profile.provider === "other")
     return ["Open the merge request on the repository's host, with the work's file as its text.", ...merge];
-  const title = parseWork(work.text).title.replaceAll('"', '\\"');
+  // Between single quotes a shell reads no sign of the title, and runs none of it. The sign that ends them is written
+  // as two: PowerShell reads the two as one, and `sh` leaves it out. PowerShell ends them at a typographic one too.
+  const title = parseWork(work.text).title.replaceAll(/['\u2018\u2019\u201A\u201B]/g, "''");
   return [
     "Open the pull request:",
-    `  gh pr create --base ${profile.defaultBranch} --head ${work.branch} --title "${title}" --body-file ${work.path}`,
+    `  gh pr create --base ${profile.defaultBranch} --head ${work.branch} --title '${title}' --body-file ${work.path}`,
     ...merge,
   ];
 }
