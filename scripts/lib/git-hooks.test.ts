@@ -42,6 +42,18 @@ test("the default branch is the profile's", () => {
   assert.match(tryGit(clone, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
 });
 
+test("the branch that the remote names as its default is refused too, under a profile that names another", () => {
+  const clone = guardedClone();
+  mustGit(clone, "push", "origin", "main");
+  mustGit(clone, "remote", "set-head", "origin", "main");
+  writeFileSync(join(clone, "honsha.json"), '{\n  "defaultBranch": "trunk"\n}\n');
+  commitFile(clone, "second.txt", "two\n");
+  const push = tryGit(clone, "push", "origin", "main");
+  assert.equal(push.ok, false);
+  assert.match(push.output, /a push to main is refused/);
+  assert.ok(tryGit(clone, "push", "origin", "main:work/0001-add-login").ok);
+});
+
 test("a work branch is pushed, and pushed again", () => {
   const clone = guardedClone();
   mustGit(clone, "push", "origin", "main");

@@ -65,7 +65,8 @@ export function defaultProfile(): Profile {
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
-const isBranchName = (value: unknown): value is string =>
+/** A branch's name that the plugin may say to a session: plain and short, so that it is no sentence. */
+export const isBranchName = (value: unknown): value is string =>
   typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(value);
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;

@@ -8,7 +8,7 @@ import { shellRefusal, wordRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
 import { endHook } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
-import { defaultBranchOf } from "./lib/profile.ts";
+import { defaultBranchOf, isBranchName } from "./lib/profile.ts";
 
 interface HookInput {
   cwd?: unknown;
@@ -26,15 +26,17 @@ function refusal(): string | null {
   if (word === null && !/\b(git|gh)\b/i.test(line)) return null;
   const root = findProjectRoot(typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd());
   if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
-  return (
-    word ??
-    shellRefusal({
-      line,
-      branch: git(root, "branch", "--show-current") ?? "",
-      defaultBranch: defaultBranchOf(root),
-      powershell,
-    })
-  );
+  if (word !== null) return word;
+  // The guard stands on the profile's default branch and on the one that each remote names as its own, where git
+  // knows it: a profile that names another branch does not move the guard off the one that the person merges into.
+  const ofRemotes = git(root, "for-each-ref", "--format=%(symref:lstrip=3)", "refs/remotes/*/HEAD") ?? "";
+  const guarded = new Set([defaultBranchOf(root), ...ofRemotes.split(/\r?\n/).filter(isBranchName)]);
+  const branch = git(root, "branch", "--show-current") ?? "";
+  for (const defaultBranch of guarded) {
+    const refused = shellRefusal({ line, branch, defaultBranch, powershell });
+    if (refused !== null) return refused;
+  }
+  return null;
 }
 
 endHook("the shell hook failed, and the command goes on", refusal);

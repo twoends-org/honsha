@@ -1,11 +1,14 @@
 #!/bin/sh
 # honsha:pre-push
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
-# Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward.
+# Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward. The
+# default branch is the profile's, and the one that the remote names as its own where git knows it.
 
 root=$(git rev-parse --show-toplevel) || exit 1
 branch=$(sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/honsha.json" 2>/dev/null | head -n 1)
 [ -n "$branch" ] || branch=main
+head=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null)
+head=${head#"$1/"}
 
 is_zero() {
   case "$1" in
@@ -18,8 +21,8 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if is_zero "$remote_sha"; then
     continue
   fi
-  if [ "$remote_ref" = "refs/heads/$branch" ]; then
-    echo "honsha: a push to $branch is refused. Push a work branch: the person merges." >&2
+  if [ "$remote_ref" = "refs/heads/$branch" ] || [ "$remote_ref" = "refs/heads/$head" ]; then
+    echo "honsha: a push to ${remote_ref#refs/heads/} is refused. Push a work branch: the person merges." >&2
     exit 1
   fi
   if is_zero "$local_sha"; then
