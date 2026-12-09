@@ -8,9 +8,9 @@ import type { HookState } from "./git-hooks.ts";
 import type { Profile } from "./profile.ts";
 
 /**
- * The most that the start context may weigh with every line that can enter it at its longest, under the branch and
- * the language of a new profile: the two names that a profile gives it are short, by the profile's own checks. A test
- * holds it.
+ * The most that the start context may weigh with every line that can enter it at its longest, and with the two names
+ * that a profile gives it, its branch and its language, as long as the profile's own checks take them. A test holds
+ * it.
  */
 export const CONTEXT_LIMIT = 2000;
 

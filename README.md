@@ -11,8 +11,8 @@ It is being built step by step. This file names only what exists.
 
 - **The start context.** When a session starts in a repository that has joined, it receives the first principles
   (`core/first-principles.md`), four rules and the project's profile. A test keeps it under 2,000 characters with
-  every line that can enter it at its longest: the names that a profile holds, its branch and its language, have no
-  bound of their own.
+  every line that can enter it at its longest, and with the two names that a profile gives it as long as a profile may
+  hold them: a default branch of 30 signs and a language tag of 10.
 - **The workflow.** The skill `honsha:work` (`skills/work/SKILL.md`) takes a request to a change that the person can
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
   and before the work is closed. Two of the stops have a script behind them: no file but the work's own is edited

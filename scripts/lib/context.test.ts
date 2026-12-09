@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT, startContext } from "./context.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
-import { defaultProfile } from "./profile.ts";
+import { BRANCH_LIMIT, defaultProfile, LANGUAGE_LIMIT, parseProfile } from "./profile.ts";
 
 const principles = readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8");
 const NONE = { project: [], machine: [], hub: [] };
@@ -75,9 +75,14 @@ test("it asks for the commands where none is set", () => {
 
 test("the start context with every line that can enter it at its longest stays under its limit", () => {
   // An upper bound: the hook reads no lesson in a folder that is no repository, and so never gives all of these at once.
+  // The two names that a profile gives it, each as long as the profile takes: read as a profile, so that they are.
+  const names = {
+    defaultBranch: "b".repeat(BRANCH_LIMIT),
+    language: "en-abcdefgh-abcdefgh-abcdefgh-abcdefgh".slice(0, LANGUAGE_LIMIT),
+  };
   const context = startContext({
     // The line that asks for the commands is longer than the one that names `honsha verify`.
-    profile: { ...defaultProfile(), verify: [] },
+    profile: parseProfile(JSON.stringify({ ...names, verify: [] })),
     principles,
     // The one state of the guard that adds a line.
     guard: "not-a-repository",

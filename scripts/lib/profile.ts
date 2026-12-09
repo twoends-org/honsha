@@ -65,9 +65,15 @@ export function defaultProfile(): Profile {
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+/**
+ * How long the two names may be that a profile gives to the start context, which a test holds under its limit with
+ * both at their longest: a longer name here asks for a shorter context there.
+ */
+export const BRANCH_LIMIT = 30;
+export const LANGUAGE_LIMIT = 10;
 /** A branch's name that the plugin may say to a session: plain and short, so that it is no sentence. */
 export const isBranchName = (value: unknown): value is string =>
-  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(value);
+  typeof value === "string" && value.length <= BRANCH_LIMIT && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
 /** A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. */
@@ -90,12 +96,13 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   // The language and the branch are told to a session in the plugin's own voice, when it starts: they are plain
   // names and short, so that a profile cannot write a sentence there.
   language: [
-    (value) => typeof value === "string" && value.length <= 35 && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value),
-    'a language tag, such as "en" or "it"',
+    (value) =>
+      typeof value === "string" && value.length <= LANGUAGE_LIMIT && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value),
+    `a language tag, such as "en" or "it", of ${LANGUAGE_LIMIT} signs at most`,
   ],
   defaultBranch: [
     isBranchName,
-    "a branch name of letters, digits, `.`, `_`, `/` and `-`, 100 at most, that begins with a letter or a digit",
+    `a branch name of letters, digits, \`.\`, \`_\`, \`/\` and \`-\`, ${BRANCH_LIMIT} at most, that begins with a letter or a digit`,
   ],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
