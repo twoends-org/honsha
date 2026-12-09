@@ -45,9 +45,9 @@ test("in a project it says the profile and the guard that it puts in place", () 
   const first = shown(project);
   assert.match(
     first,
-    /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place\nok {7}the commit check, which was missing and is now in place$/m,
+    /^In this project, .+:\nok {7}honsha\.json\nok {7}the pre-push guard, which was missing and is now in place\nok {7}the commit check, which was missing and is now in place\nok {7}the secret check, which was missing and is now in place$/m,
   );
-  assert.match(shown(project), /^ok {7}the pre-push guard\nok {7}the commit check$/m);
+  assert.match(shown(project), /^ok {7}the pre-push guard\nok {7}the commit check\nok {7}the secret check$/m);
 });
 
 test("it says so where the profile names a default branch that the repository does not have", () => {

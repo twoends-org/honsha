@@ -41,7 +41,9 @@ test("in a project that has joined it gives the context and places the guard", (
   assert.equal(started.status, 0);
   assert.match(started.context, /^# Honsha\n/);
   assert.ok(started.context.length <= CONTEXT_LIMIT);
-  for (const hook of ["pre-push", "commit-msg"]) assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
+  for (const hook of ["pre-push", "commit-msg", "pre-commit"]) {
+    assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
+  }
 });
 
 test("it says which assessments are due, until the project holds a report of each that is current", () => {

@@ -1,9 +1,19 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { ensureHook } from "./git-hooks.ts";
-import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository, tryGit } from "./testing.ts";
+import {
+  commitFile,
+  isolateGit,
+  madeUpToken,
+  mustGit,
+  temporaryFolder,
+  temporaryRepository,
+  tryGit,
+  withGitleaks,
+} from "./testing.ts";
 
 isolateGit();
 
@@ -171,4 +181,72 @@ test("the commit check is placed beside the guard, each known by its own line", 
   const file = join(repository, ".git", "hooks", "commit-msg");
   writeFileSync(file, readFileSync(join(repository, ".git", "hooks", "pre-push"), "utf8"));
   assert.equal(ensureHook(repository, "commit-msg"), "foreign");
+});
+
+/** A repository with the secret check, one commit, and a file that holds a made-up token and is not staged yet. */
+function scannedRepository(): { repository: string; token: string } {
+  const repository = temporaryRepository();
+  assert.equal(ensureHook(repository, "pre-commit"), "placed");
+  assert.equal(ensureHook(repository, "pre-commit"), "current");
+  commitFile(repository, "first.txt", "one\n");
+  const token = madeUpToken();
+  writeFileSync(join(repository, "settings.js"), `export const token = "${token}";\n`);
+  return { repository, token };
+}
+
+test("a commit that would bring a secret in is refused, and its value is not printed", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  mustGit(repository, "add", "settings.js");
+  const refused = tryGit(repository, "commit", "--message", "feat: add the settings");
+  assert.equal(refused.ok, false);
+  assert.match(refused.output, /honsha: gitleaks found a secret in what this commit would add/);
+  assert.match(refused.output, /settings\.js/);
+  assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
+  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
+});
+
+test("a commit passes where the secret is in a file that it does not hold", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  commitFile(repository, "second.txt", "two\n");
+  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "2");
+});
+
+test("gitleaks that does not run to its end lets the commit through, and says so", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  writeFileSync(join(repository, ".gitleaks.toml"), "this is [not toml\n");
+  mustGit(repository, "add", "settings.js");
+  const made = tryGit(repository, "commit", "--message", "feat: add the settings");
+  assert.ok(made.ok, made.output);
+  assert.match(made.output, /honsha: gitleaks did not run to its end, so nothing read this commit for secrets/);
+});
+
+test("where gitleaks is not installed the secret check lets the commit through", () => {
+  const { repository } = scannedRepository();
+  mustGit(repository, "add", "settings.js");
+  // The folders of the PATH but for those that hold gitleaks, under the name that the PATH has on this host.
+  const key = Object.keys(process.env).find((each) => each.toUpperCase() === "PATH") ?? "PATH";
+  const without = (process.env[key] ?? "")
+    .split(delimiter)
+    .filter((folder) => !["gitleaks", "gitleaks.exe"].some((name) => existsSync(join(folder, name))))
+    .join(delimiter);
+  const made = spawnSync("git", ["commit", "--message", "feat: add the settings"], {
+    cwd: repository,
+    encoding: "utf8",
+    env: { ...process.env, [key]: without },
+  });
+  assert.equal(made.status, 0, made.stderr);
+  assert.ok(!made.stderr.includes("honsha:"), made.stderr);
+  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "2");
+});
+
+test("a commit that holds no secret passes, and the secret check says nothing", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  writeFileSync(join(repository, "second.txt"), "two\n");
+  mustGit(repository, "add", "second.txt");
+  const made = spawnSync("git", ["commit", "--message", "feat: add the second file"], {
+    cwd: repository,
+    encoding: "utf8",
+  });
+  assert.equal(made.status, 0, made.stderr);
+  assert.equal(made.stderr, "");
 });

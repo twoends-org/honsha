@@ -45,8 +45,12 @@ test("it writes the profile, the documents and the guard", () => {
   );
   assert.equal(templateDocuments(repository).length, 3);
   assert.deepEqual(templateDocuments(temporaryRepository()), []);
-  for (const hook of ["pre-push", "commit-msg"]) assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
-  assert.ok(lines.includes("created  the pre-push guard") && lines.includes("created  the commit check"));
+  for (const hook of ["pre-push", "commit-msg", "pre-commit"]) {
+    assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
+  }
+  for (const title of ["the pre-push guard", "the commit check", "the secret check"]) {
+    assert.ok(lines.includes(`created  ${title}`), title);
+  }
 });
 
 test("run again, it changes nothing that the project wrote", () => {

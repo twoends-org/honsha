@@ -1,0 +1,22 @@
+#!/bin/sh
+# honsha:pre-commit
+# Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
+# Refuses a commit that would bring a secret in: gitleaks reads what is staged, and prints no secret's value. Where
+# gitleaks is not installed, or does not run to its end, the commit goes on: a tool that is missing or broken keeps no
+# commit from being made.
+
+command -v gitleaks >/dev/null 2>&1 || exit 0
+
+# Gitleaks is asked for a code of its own for a leak, since by itself it gives 1 for a leak and for an error alike.
+gitleaks git --pre-commit --staged --redact --no-banner --no-color --verbose --log-level warn --exit-code 3 . >&2
+case "$?" in
+  0) exit 0 ;;
+  3)
+    echo "honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read; a value that is no secret is silenced by its Fingerprint, on a line of .gitleaksignore." >&2
+    exit 1
+    ;;
+  *)
+    echo "honsha: gitleaks did not run to its end, so nothing read this commit for secrets." >&2
+    exit 0
+    ;;
+esac

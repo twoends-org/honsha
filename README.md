@@ -143,8 +143,14 @@ It is being built step by step. This file names only what exists.
   of Conventional Commits: `<type>(<scope>): <subject>`, the scope where it helps, the subject with a lower-case
   start and no full stop. What git writes by itself passes: a merge, a revert, the commits that a rebase folds. It is
   refused as the commit is made, when the message costs nothing to write again; it too stops a mistake, and
-  `--no-verify` gets past it. Where a repository has a hook of its own in either place, or keeps its hooks elsewhere,
-  the plugin touches nothing and `honsha doctor` says so.
+  `--no-verify` gets past it.
+- **The secret check.** A third git hook has gitleaks read what a commit would add, and refuses the commit where it
+  finds a secret, before the secret is in the history: taking it out of there afterwards means a new secret and a
+  history written again. It prints the file and the line, never the value. Where gitleaks is not installed, or does
+  not run to its end, the commit goes on: a tool that is missing or broken keeps no commit from being made, and
+  `honsha doctor` says how to install it. It too stops a mistake, and `--no-verify` gets past it. Where a repository has a hook of its
+  own in any of the three places, or keeps its hooks elsewhere, the plugin touches nothing and `honsha doctor` says
+  so.
 
 ## Commands
 

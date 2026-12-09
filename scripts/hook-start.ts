@@ -35,6 +35,7 @@ function start(): string {
   }
   const guard = ensureHook(root, "pre-push");
   ensureHook(root, "commit-msg");
+  ensureHook(root, "pre-commit");
   return startContext({
     profile,
     principles: readFileSync(join(PLUGIN_ROOT, "core", "first-principles.md"), "utf8"),
