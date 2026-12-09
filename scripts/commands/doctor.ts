@@ -1,7 +1,7 @@
 // `honsha doctor`: says what the plugin finds on this machine and in this project, and for what is missing, what it
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "../lib/programs.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";

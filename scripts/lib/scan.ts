@@ -2,7 +2,7 @@
 // OSV-Scanner its lockfiles and manifests, of any language, for dependencies with a known vulnerability. A tool that is not installed is said, never passed over in silence, and
 // what a tool printed stays in git's folder: a finding is read there, and no secret reaches a committed file.
 
-import { spawnSync } from "node:child_process";
+import { spawnSync } from "./programs.ts";
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 

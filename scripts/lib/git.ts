@@ -1,6 +1,6 @@
 // The one place that starts git.
 
-import { spawnSync } from "node:child_process";
+import { hostEnvironment, spawnSync } from "./programs.ts";
 
 export interface GitOutcome {
   ok: boolean;
@@ -9,7 +9,13 @@ export interface GitOutcome {
 }
 
 function run(folder: string, args: string[]): GitOutcome & { answer: string } {
-  const result = spawnSync("git", args, { cwd: folder, encoding: "utf8", maxBuffer: 64 * 1024 * 1024 });
+  // Git hands its environment on to the hooks of the project, which are its own: it gets the host's.
+  const result = spawnSync("git", args, {
+    cwd: folder,
+    encoding: "utf8",
+    maxBuffer: 64 * 1024 * 1024,
+    env: hostEnvironment(),
+  });
   if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
   return {
     ok: result.status === 0,

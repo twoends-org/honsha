@@ -2,10 +2,10 @@
 // in the repository's git folder, never committed: a command that passes costs the session one line, and one that
 // fails shows only its last lines.
 
-import { spawnSync } from "node:child_process";
 import { closeSync, mkdirSync, openSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./git.ts";
+import { hostEnvironment, spawnSync } from "./programs.ts";
 
 const SHOWN_LINES = 40;
 
@@ -44,7 +44,13 @@ export function runVerify(root: string, commands: string[], log: Log): VerifyRun
     const before = statSync(logFile).size;
     const output = openSync(logFile, "a");
     const started = Date.now();
-    const result = spawnSync(command, { cwd: root, shell: true, stdio: ["ignore", output, output] });
+    // A command of the profile is the project's own: it runs as the host's shell would run it.
+    const result = spawnSync(command, {
+      cwd: root,
+      shell: true,
+      stdio: ["ignore", output, output],
+      env: hostEnvironment(),
+    });
     closeSync(output);
     const passed = result.status === 0;
     run.results.push({ command, passed });
