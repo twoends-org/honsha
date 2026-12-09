@@ -94,8 +94,11 @@ export function parseWork(text: string): Work {
   return work;
 }
 
-/** A line that the template gave and nobody replaced: nothing but `<words>`, after a list's or a quote's mark. */
-const PLACEHOLDER = /^[\s>*-]*(?:\d+\.\s+)?<[^<>]*>\s*$/;
+/**
+ * A line that the template gave and nobody replaced: nothing but `<words>`, after a list's or a quote's mark. A link
+ * written in angle brackets, as `<https://example.com>`, is none: it opens with a scheme and holds no space.
+ */
+const PLACEHOLDER = /^[\s>*-]*(?:\d+\.\s+)?<(?![a-z][a-z0-9+.-]*:\S*>)[^<>]*>\s*$/i;
 
 function isFilled(lines: string[] | undefined): boolean {
   const written = (lines ?? []).filter((line) => line.trim() !== "");

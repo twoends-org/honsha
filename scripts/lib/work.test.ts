@@ -204,6 +204,17 @@ test("one placeholder left in a section leaves it not filled in, and text with a
   assert.deepEqual(workProblems(markup), []);
 });
 
+test("a line that is nothing but a link in angle brackets is written, and a placeholder that names a kind is not", () => {
+  const linked = complete("standard").replace(
+    "- the login form",
+    "- the login form\n- <https://example.com/login?next=1>\n\n<mailto:someone@example.com>",
+  );
+  assert.deepEqual(workProblems(linked), []);
+  // The template's own line for the plan opens as a link does, with a word and a colon.
+  const plan = complete("standard").replace("Add the form, then the session.", "<standard: a few lines>");
+  assert.deepEqual(workProblems(plan), ['"Plan" is not filled in']);
+});
+
 test("a heading inside a code block opens no section", () => {
   const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
   assert.ok(!parseWork(fenced).sections.has("Not a section"));
