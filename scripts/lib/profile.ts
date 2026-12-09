@@ -65,6 +65,8 @@ export function defaultProfile(): Profile {
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
+const isBranchName = (value: unknown): value is string =>
+  typeof value === "string" && /^[A-Za-z0-9][A-Za-z0-9._/-]{0,99}$/.test(value);
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
 /** A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. */
@@ -84,11 +86,16 @@ function isAccepted(value: unknown): boolean {
 
 /** For each key, what a valid value is and how to say it to the person. */
 const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } = {
+  // The language and the branch are told to a session in the plugin's own voice, when it starts: they are plain
+  // names and short, so that a profile cannot write a sentence there.
   language: [
-    (value) => typeof value === "string" && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value),
+    (value) => typeof value === "string" && value.length <= 35 && /^[a-z]{2,3}(-[A-Za-z0-9]{2,8})*$/.test(value),
     'a language tag, such as "en" or "it"',
   ],
-  defaultBranch: [isText, "a branch name"],
+  defaultBranch: [
+    isBranchName,
+    "a branch name of letters, digits, `.`, `_`, `/` and `-`, 100 at most, that begins with a letter or a digit",
+  ],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
   sensitivePaths: [isTextList, "a list of paths"],
@@ -124,7 +131,9 @@ export function parseProfile(text: string): Profile {
   const problems: string[] = [];
   for (const [key, value] of Object.entries(given)) {
     if (!Object.hasOwn(CHECKS, key)) {
-      problems.push(`"${key}" is not a key of the profile: correct its name, or take it out`);
+      // The key's name is the repository's text, and this error is told to a session: only a plain word is repeated.
+      const named = /^\w{1,40}$/.test(key) ? `"${key}"` : "a key whose name is no plain word";
+      problems.push(`${named} is not a key of the profile: correct its name, or take it out`);
       continue;
     }
     const [isValid, expected] = CHECKS[key as keyof Profile];
@@ -140,14 +149,15 @@ export function readProfile(root: string): Profile {
 
 /**
  * The default branch that the profile names, read alone and whatever else the profile holds. The guards stand on it,
- * and a profile that another key makes invalid must not switch them off: where it names no branch, or cannot be read
- * at all, the branch is the default's. What is wrong with the profile is said by the commands that read it whole.
+ * and a profile that another key makes invalid must not switch them off: where it names no branch, or one that is no
+ * branch's name, or cannot be read at all, the branch is the default's. What is wrong with the profile is said by the
+ * commands that read it whole.
  */
 export function defaultBranchOf(root: string): string {
   try {
     const data: unknown = JSON.parse(readFileSync(join(root, PROFILE_FILE), "utf8"));
     const named = (data as { defaultBranch?: unknown } | null)?.defaultBranch;
-    if (typeof named === "string" && named.trim() !== "") return named;
+    if (isBranchName(named)) return named;
   } catch {
     // The default's, below.
   }

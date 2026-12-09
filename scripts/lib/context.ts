@@ -9,7 +9,8 @@ import type { Profile } from "./profile.ts";
 
 /**
  * The most that the start context may weigh with every line that can enter it at its longest, under the branch and
- * the language of a new profile: the names that a profile holds have no bound of their own. A test holds it.
+ * the language of a new profile: the two names that a profile gives it are short, by the profile's own checks. A test
+ * holds it.
  */
 export const CONTEXT_LIMIT = 2000;
 
