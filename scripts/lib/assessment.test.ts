@@ -93,6 +93,16 @@ test("a report says when it was made and on which commit, and another text says 
   assert.equal(lastAssessment("# Notes\n"), null);
 });
 
+test("a report whose date is no day of the calendar is no report, for whoever reads it", () => {
+  // A day that a month has not would be read as one of the next: the thirtieth of February as the second of March.
+  for (const date of ["2026-13-45", "2026-02-30", "2026-00-10", "2025-02-29"]) {
+    const report = REPORT.replace("2026-11-01", date);
+    assert.equal(lastAssessment(report), null, date);
+    assert.match(due(report, REPORT, "2026-11-02")[0] ?? "", /due: security \(never made\)\./, date);
+  }
+  assert.equal(lastAssessment(REPORT.replace("2026-11-01", "2024-02-29"))?.date, "2024-02-29");
+});
+
 test("no line is due while every last assessment is current", () => {
   assert.deepEqual(due(REPORT, REPORT, "2026-11-30"), []);
 });

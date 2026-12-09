@@ -21,13 +21,9 @@ function inFolder(root: string, file: string): string | null {
   return existsSync(path) ? readFileSync(path, "utf8") : null;
 }
 
-/**
- * The day that a text gives as the one of its assessment, or "" where it gives none: it is no report, or its date is
- * no day of the calendar, which says nothing of when it was made. Any day comes after "".
- */
+/** The day that a text gives as the one of its assessment, or "" where it is no report. Any day comes after "". */
 function dayIn(text: string | null): string {
-  const date = text === null ? undefined : lastAssessment(text)?.date;
-  return date === undefined || Number.isNaN(Date.parse(date)) ? "" : date;
+  return (text === null ? null : lastAssessment(text))?.date ?? "";
 }
 
 /**

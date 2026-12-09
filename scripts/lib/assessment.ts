@@ -64,11 +64,20 @@ export interface LastAssessment {
   whole: boolean;
 }
 
-/** What a report says of itself in its first lines, or null for a text that is no report. */
+/** Whether a text is a day of the calendar, as `2026-11-30`: a day that a month has not is read as one of the next. */
+function isDay(text: string): boolean {
+  const time = Date.parse(`${text}T00:00:00Z`);
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text);
+}
+
+/**
+ * What a report says of itself in its first lines, or null for a text that is no report. One whose date is no day of
+ * the calendar, which only a hand can write, says nothing of when it was made, and is none for whoever reads it.
+ */
 export function lastAssessment(report: string): LastAssessment | null {
   const date = /^- Assessed: (\d{4}-\d{2}-\d{2})\s*$/m.exec(report)?.[1];
   const commit = /^- Commit: ([0-9a-f]{7,40})\s*$/m.exec(report)?.[1];
-  if (date === undefined || commit === undefined) return null;
+  if (date === undefined || commit === undefined || !isDay(date)) return null;
   const work = /^- Work: (\S+)\s*$/m.exec(report)?.[1] ?? null;
   return { date, commit, work, whole: /^## Findings\s*$/m.test(report) };
 }
@@ -106,14 +115,10 @@ export function standingsOf(
   ];
 }
 
-/**
- * How many days old the last assessment of a kind is on a day, or null where none was made. A report whose date is no
- * day of the calendar, which only a hand can write, says nothing of when it was made.
- */
+/** How many days old the last assessment of a kind is on a day, or null where none was made. */
 export function ageOf({ report }: Standing, today: string): number | null {
   const last = report === null ? null : lastAssessment(report);
-  const age = last === null ? Number.NaN : daysBetween(last.date, today);
-  return Number.isNaN(age) ? null : age;
+  return last === null ? null : daysBetween(last.date, today);
 }
 
 /** The line of the start context that says which assessments are due, or none while every last one is current. */
