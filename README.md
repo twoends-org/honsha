@@ -122,12 +122,14 @@ It is being built step by step. This file names only what exists.
   folder, where the commands keep the reviewers' verdicts, is never the session's to edit. It judges the edit tools
   alone, so it stops a mistake: what a shell command writes gets past it.
 - **The shell guard.** A hook refuses the session's shell command that would do what is the person's alone:
-  `gh pr merge`, a merge into the default branch, a push to it, a forced push, and a push that skips the pre-push
-  guard. It refuses as well a line that would write the person's word in their place: one that starts another session
+  `gh pr merge` and a merge asked of `gh api`, the approval of a pull request, a merge into the default branch, a push
+  to it, a forced push, and a push that skips the pre-push guard. It refuses as well a line that would write the person's word in their place: one that starts another session
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
   and one that runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is
   no boundary. Of the profile, this guard and the edit gate read the default branch alone: a profile that another key
-  makes invalid does not switch them off.
+  makes invalid does not switch them off. This guard and the pre-push one stand also on the branch that a remote
+  names as its default, where git knows it, as it does in a clone: a profile that names another branch does not open
+  that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a

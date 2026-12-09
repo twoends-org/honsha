@@ -14,6 +14,22 @@ test("a shell's line that merges on the host, or into the default branch, is ref
   assert.match(shell("git checkout main; git -C . merge work/0007-add-login") ?? "", /merges into main/);
 });
 
+test("a merge and an approval that reach the host through gh by another way are refused", () => {
+  const merges = [
+    "gh api repos/{owner}/{repo}/pulls/12/merge -X PUT",
+    "gh api --method PUT /repos/acme/app/pulls/12/merge -f merge_method=squash",
+    "gh api repos/acme/app/merges -f base=main -f head=work/0007-add-login",
+    "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'",
+  ];
+  for (const line of merges) assert.match(shell(line) ?? "", /The person merges: you never do/, line);
+  const approvals = [
+    "gh pr review 12 --approve",
+    "gh pr review -a -b fine",
+    "gh api repos/acme/app/pulls/12/reviews -f event=APPROVE",
+  ];
+  for (const line of approvals) assert.match(shell(line) ?? "", /The person approves a pull request/, line);
+});
+
 test("a push to the default branch, a forced one and one past the guard are refused", () => {
   assert.match(shell("git push origin main") ?? "", /Only the person moves main/);
   assert.match(shell("git push origin work/0007-add-login:main") ?? "", /Only the person moves main/);
@@ -39,6 +55,10 @@ test("what a work needs of git and gh goes on", () => {
     "git merge --abort",
     "gh pr create --base main --head work/0007-add-login",
     "gh pr view 12",
+    "gh pr view 12 --json mergedAt,reviewDecision",
+    "gh pr review 12 --comment -b 'see the note on the second file'",
+    "gh api repos/{owner}/{repo}/pulls/12",
+    "gh api repos/{owner}/{repo}/pulls/12/comments",
     'echo "git push --force"',
     "FORCE=1 pnpm test",
   ];

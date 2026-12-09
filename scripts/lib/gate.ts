@@ -235,17 +235,36 @@ function pushRefusal(words: string[], rest: string[], { branch, defaultBranch }:
   return toDefault ? `Only the person moves ${defaultBranch}: you never push to it.` : null;
 }
 
+/** What `gh api` is given to merge: the address of a pull request's merge or of a branch's, or the action's name. */
+const API_MERGES =
+  /\/pulls\/\d+\/merge\b|\brepos\/[^/\s]+\/[^/\s]+\/merges\b|mergePullRequest|enablePullRequestAutoMerge/i;
+
+/** Why a command of `gh` is refused, or null: it merges, or approves a pull request, by its own command or through `gh api`. */
+function ghRefusal(words: string[]): string | null {
+  const [, group, action] = words;
+  const given = words.slice(2).join(" ");
+  if ((group === "pr" && action === "merge") || (group === "api" && API_MERGES.test(given)))
+    return "The person merges: you never do. Tell them that the work is ready.";
+  const approves =
+    group === "pr" && action === "review" && words.some((word) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)$/.test(word));
+  if (approves || (group === "api" && /\bAPPROVE\b/.test(given)))
+    return "The person approves a pull request: you never do. Say what you found, and leave the approval to them.";
+  return null;
+}
+
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to move the default branch on the remote, or to push past the guard. It reads the line as
- * text, so it stops a mistake and is no boundary.
+ * person's alone, to merge, to approve a pull request, to move the default branch on the remote, or to push past the
+ * guard. It reads the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
   let onDefault = branch === defaultBranch;
   for (const words of commandsOf(attempt.line, attempt.powershell)) {
-    if (runs(words, "gh") && words[1] === "pr" && words[2] === "merge")
-      return "The person merges: you never do. Tell them that the work is ready.";
+    if (runs(words, "gh")) {
+      const refusal = ghRefusal(words);
+      if (refusal !== null) return refusal;
+    }
     if (!runs(words, "git")) continue;
     const { subcommand, rest } = gitCommand(words);
     if (subcommand === "push") {
