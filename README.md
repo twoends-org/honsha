@@ -148,7 +148,9 @@ It is being built step by step. This file names only what exists.
   `--no-verify` gets past it.
 - **The secret check.** A third git hook has gitleaks read what a commit would add, and refuses the commit where it
   finds a secret, before the secret is in the history: taking it out of there afterwards means a new secret and a
-  history written again. It prints the file and the line, never the value. Where gitleaks is not installed, or does
+  history written again. It prints the file and the line, never the value. A `gitleaks:allow` comment on the line is
+  not heard, here and in the scans: a value that is no secret is silenced in `.gitleaksignore`, which the security
+  reviewer always reads. Where gitleaks is not installed, or does
   not run to its end, the commit goes on: a tool that is missing or broken keeps no commit from being made, and
   `honsha doctor` says how to install it. It too stops a mistake, and `--no-verify` gets past it.
 - **A repository's own git hooks.** Where a repository has a hook of its own in any of the three places, the plugin
@@ -211,7 +213,7 @@ entry; the plugin writes the number it is given, in four digits or more, and rea
 | `defaultBranch`           | `"main"` | the branch that only the person moves                                                                 |
 | `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                     |
 | `verify`                  | `[]`     | the commands that check the project, in order                                                         |
-| `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                            |
+| `sensitivePaths`          | `[]`     | the files and folders that the security reviewer always reads: paths from the root, no patterns       |
 | `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                      |
 | `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                          |
 | `public`                  | `false`  | whether anyone can read the repository: what the security reviewer and assessor find is not committed |
