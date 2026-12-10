@@ -163,7 +163,7 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
   const branch = `${BRANCH_PREFIX}${name}`;
   const path = `${WORK_FOLDER}/${name}.md`;
   let text = renderWork(readFileSync(TEMPLATE, "utf8"), {
-    number: name.slice(0, 4),
+    number: name.slice(0, name.indexOf("-")),
     title: title?.trim() || titleOfSlug(slug),
     lane,
     branch,

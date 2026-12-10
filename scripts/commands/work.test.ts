@@ -94,6 +94,24 @@ test("the number is the next after every work's, a file's or a branch's", () => 
   );
 });
 
+test("past 9999 the number takes five digits, and the work is a work as any other", () => {
+  const repository = joinedProject();
+  mustGit(repository, "branch", "work/9999-old");
+  open(repository, "next");
+  assert.equal(mustGit(repository, "branch", "--show-current"), "work/10000-next");
+  const file = join(repository, "docs", "work", "10000-next.md");
+  assert.equal(parseWork(readFileSync(file, "utf8")).title, "10000 Next");
+  // Its commands know it: the check reads its file, and says what it lacks.
+  const said = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(said, /"Intent" is not filled in/);
+  // The number after it is the next, and not the same again.
+  mustGit(repository, "add", "--all");
+  mustGit(repository, "commit", "--message", "open the work");
+  mustGit(repository, "switch", "main");
+  open(repository, "after");
+  assert.equal(mustGit(repository, "branch", "--show-current"), "work/10001-after");
+});
+
 test("a work starts from the default branch, in a repository that has a commit", () => {
   const repository = joinedProject();
   open(repository, "first");

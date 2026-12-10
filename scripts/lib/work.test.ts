@@ -84,11 +84,16 @@ function complete(lane: string): string {
   ].join("\n");
 }
 
-test("a name is four digits and a slug, and a branch gives its work's name back", () => {
+test("a name is a number of four digits or more and a slug, and a branch gives its work's name back", () => {
   assert.equal(workName(7, "add-login"), "0007-add-login");
   assert.equal(nameOfBranch("work/0007-add-login"), "0007-add-login");
   assert.equal(nameOfBranch("main"), null);
   assert.equal(nameOfBranch("work/add-login"), null);
+  assert.equal(nameOfBranch("work/007-add-login"), null);
+  // Past 9999 the number takes the digits it needs, and is a work's all the same.
+  assert.equal(workName(10_000, "add-login"), "10000-add-login");
+  assert.equal(nameOfBranch("work/10000-add-login"), "10000-add-login");
+  assert.equal(highestNumber(["9999-old", "10000-add-login", "0003-first", "notes"]), 10_000);
 });
 
 test("a slug is lower-case words joined by hyphens", () => {

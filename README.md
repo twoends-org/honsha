@@ -192,7 +192,7 @@ work starts from what the person last merged there.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch. The hub reads that line in the project's folder, to show the work beside the
-entry; the plugin writes the number it is given, in four digits, and reads nothing of the hub for it.
+entry; the plugin writes the number it is given, in four digits or more, and reads nothing of the hub for it.
 
 ## The profile
 

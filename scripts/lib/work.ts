@@ -15,7 +15,8 @@ export const BRANCH_PREFIX = "work/";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SLUG_LIMIT = 50;
-const NAME = /^(\d{4})-[a-z0-9]+(-[a-z0-9]+)*$/;
+// The number is written in four digits, and in as many as it needs past 9999.
+const NAME = /^(\d{4,})-[a-z0-9]+(-[a-z0-9]+)*$/;
 
 export function isLane(value: string): value is Lane {
   return (LANES as readonly string[]).includes(value);
