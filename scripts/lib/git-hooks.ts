@@ -71,7 +71,9 @@ export function ensureHook(root: string, name: HookName, own?: OwnHookChoice): H
   // A link is the repository's own whatever it points to, a file that is not there included: the plugin's hook is a
   // file of its own, and what a link points to is shared with who knows what.
   const found = there.isSymbolicLink() ? null : readFileSync(file, "utf8");
-  if (found === wanted) return "current";
+  // Windows keeps no such mode, and git there runs a hook whatever it is: elsewhere git skips one that it cannot run.
+  const runs = process.platform === "win32" || (there.mode & 0o111) !== 0;
+  if (found === wanted && runs) return "current";
   if (found?.split("\n").includes(`# honsha:${name}`) === true) {
     place(file, wanted);
     return "updated";

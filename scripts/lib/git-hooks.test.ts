@@ -243,6 +243,12 @@ test(
     chmodSync(file, 0o644);
     assert.equal(ensureHook(repository, "pre-push"), "updated");
     assert.equal(statSync(file).mode & 0o111, 0o111);
+
+    // And where the text is the plugin's of today, and the mode is not: a copy of the folder can lose it.
+    chmodSync(file, 0o644);
+    assert.equal(ensureHook(repository, "pre-push"), "updated");
+    assert.equal(statSync(file).mode & 0o111, 0o111);
+    assert.equal(ensureHook(repository, "pre-push"), "current");
   },
 );
 
