@@ -6,7 +6,7 @@ import { dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
-import { askedChanges, isApproved, nameOfBranch, WORK_FOLDER } from "./work.ts";
+import { askedChanges, isApproved, isLane, type Lane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
 
@@ -63,6 +63,25 @@ export function sinceApproval(root: string, defaultBranch: string, work: Current
     return changes.length === 0 ? null : { commit: commit.slice(0, 7), changes };
   }
   return null;
+}
+
+/**
+ * What is wrong where the work's lane is smaller than one that a commit of the work held, or null. A lane is never
+ * made smaller, and the line is the author's to write: git holds what it was. A lane that was changed before the
+ * work's file was first committed is the one that the work was opened in.
+ */
+export function loweredLane(root: string, defaultBranch: string, work: CurrentWork): string | null {
+  const now = parseWork(work.text).header.get("Lane") ?? "";
+  const base = git(root, "merge-base", defaultBranch, "HEAD");
+  if (!isLane(now) || base === null) return null;
+  const commits = git(root, "log", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
+  let largest: Lane = now;
+  for (const commit of commits.split("\n").filter((each) => each !== "")) {
+    const then = parseWork(git(root, "show", `${commit}:${work.path}`) ?? "").header.get("Lane") ?? "";
+    if (isLane(then) && LANES.indexOf(then) > LANES.indexOf(largest)) largest = then;
+  }
+  if (largest === now) return null;
+  return `${work.path}: "Lane" is ${now}, and it was ${largest} in a commit of this work: a lane is never made smaller: set \`Lane\` back`;
 }
 
 /** The folder where the plugin keeps a project's state that is never committed: inside git's own folder. */
@@ -126,22 +145,35 @@ export function forgetAnswer(root: string): void {
 
 // A close that was cut short, or whose push failed, is run again and goes on from where it stopped, with no new word
 // of the person's: the work's file says that it is closed. The file is the author's to write, so what it says is not
-// enough: the close writes down the file that it left, and goes on only from that one. No other command writes it.
-const CLOSED = "closed-work";
+// enough: the close writes down the file that it left and the commit that it verified, and goes on only from that
+// file, over that commit. No other command writes it, and opening the work again takes it away. Its name holds a
+// full stop, which no work's name does: the shell guard knows the file by its name.
+const CLOSED = "closed-work.mark";
 
-const closeMark = (work: string, text: string): string =>
-  `${work} ${createHash("sha256").update(text.replaceAll("\r\n", "\n")).digest("hex")}\n`;
+const closedFile = (work: string, text: string): string =>
+  `${work} ${createHash("sha256").update(text.replaceAll("\r\n", "\n")).digest("hex")}`;
 
-/** `honsha work close` is about to leave this work's file with this text. */
-export function recordClose(root: string, work: string, text: string): void {
+/** `honsha work close` is about to leave this work's file with this text, having verified this commit. */
+export function recordClose(root: string, work: string, text: string, verified: string): void {
   mkdirSync(stateFolder(root), { recursive: true });
-  writeFileSync(join(stateFolder(root), CLOSED), closeMark(work, text));
+  writeFileSync(join(stateFolder(root), CLOSED), `${closedFile(work, text)} ${verified}\n`);
 }
 
-/** Whether this work's file, with this text, is the one that `honsha work close` left in this folder. */
-export function closedByCommand(root: string, work: string, text: string): boolean {
+/**
+ * The commit that `honsha work close` verified when it left this work's file with this text in this folder, or null
+ * where the file is not the one that it left.
+ */
+export function closedByCommand(root: string, work: string, text: string): string | null {
   const file = join(stateFolder(root), CLOSED);
-  return existsSync(file) && readFileSync(file, "utf8") === closeMark(work, text);
+  if (!existsSync(file)) return null;
+  const mark = readFileSync(file, "utf8").trim();
+  const verified = mark.slice(mark.lastIndexOf(" ") + 1);
+  return mark === `${closedFile(work, text)} ${verified}` && /^[0-9a-f]{40,}$/.test(verified) ? verified : null;
+}
+
+/** The work is open again: what the close left is no longer what closes it. */
+export function forgetClose(root: string): void {
+  rmSync(join(stateFolder(root), CLOSED), { force: true });
 }
 
 // A session can schedule a message for itself: a wake, or a prompt that the platform sends it at a time. It reaches

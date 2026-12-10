@@ -13,6 +13,7 @@ import {
   countFailedAlone,
   currentWork,
   failedAlone,
+  loweredLane,
   projectAt,
   sinceApproval,
   stateFolder,
@@ -194,6 +195,9 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   // The line is read as it is written: a lane with words after it would otherwise pass for none of the three.
   if (!isLane(lane))
     throw new Error(`${work.path}: "Lane" must be ${LANES.join(", ")}, alone on its line: it is "${lane}"`);
+  // Before the lane is taken at its word: a smaller one would have a lighter review, or none.
+  const lowered = loweredLane(root, profile.defaultBranch, work);
+  if (lowered !== null) throw new Error(lowered);
   if (lane === "quick") {
     log("The quick lane has no review.");
     return;

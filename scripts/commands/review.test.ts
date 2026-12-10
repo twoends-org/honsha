@@ -462,6 +462,25 @@ test("a review that failed closes no work", () => {
   );
 });
 
+test("a lane that a commit of the work held is not made smaller by hand, before any round either", () => {
+  for (const [opened, written] of [
+    ["standard", "quick"],
+    ["planned", "standard"],
+  ] as const) {
+    const repository = workWithChange("src.txt", opened);
+    // The line is the author's to write, and git holds what it was.
+    editWork(repository, (text) => text.replace(`- Lane: ${opened}`, `- Lane: ${written}`));
+    const refusal = new RegExp(`"Lane" is ${written}, and it was ${opened} in a commit of this work`);
+    assert.throws(() => runReview(repository), refusal, opened);
+    const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+    assert.match(shown, refusal, opened);
+    assert.match(shown, /a lane is never made smaller: set `Lane` back/);
+    // Set back, the work goes on as before.
+    editWork(repository, (text) => text.replace(`- Lane: ${written}`, `- Lane: ${opened}`));
+    assert.match(runReview(repository), /Round 1, on commit/, opened);
+  }
+});
+
 test("the quick lane is no way around the review of a sensitive file", () => {
   const repository = joinedProject();
   workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});

@@ -180,16 +180,19 @@ const CLAUDE_MANAGES =
 
 const WORD_HOLDERS = [
   // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
-  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work)\b/i,
+  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
   // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
   // reads there: the reports of the reviews, of the assessments and of the scans, and the log of the checks.
   /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log)\b)/i,
 ];
 
-/** Whether the command runs by hand the hook of the person's message, or what it calls: not the hook's tests. */
+/**
+ * Whether the command runs by hand the hook of the person's message, or what it calls, or what writes the close's
+ * mark: not the hook's tests.
+ */
 function runsTheHook(words: string[]): boolean {
-  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|personWrote/i.test(word));
+  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|personWrote|recordClose/i.test(word));
 }
 
 /**

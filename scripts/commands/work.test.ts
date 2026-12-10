@@ -538,6 +538,45 @@ test("a status that says closed, and that the close did not write, closes nothin
   );
   writeFileSync(file, `${readFileSync(file, "utf8")}\nA line added after the close.\n`);
   assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
+  assert.throws(() => workCheck(repository, () => {}), /`honsha work close` did not write it/);
+});
+
+test("a close is taken up again for the change that it verified, and for no commit made after it", () => {
+  const remote = temporaryFolder();
+  const repository = joinedProject({ verify: [PASSES], provider: "other" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  const file = join(repository, "docs", "work", "0001-add-login.md");
+  // The push fails, and the work is left closed.
+  assert.throws(() => closeOnYes(repository, TODAY, () => {}), /the work is closed, and its push failed/);
+  const closed = readFileSync(file, "utf8");
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+
+  // A commit that nobody verified came after: the close is not taken up again over it.
+  commitFile(repository, "more.txt", "nobody checked this\n");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /commits were made after the close/);
+  assert.equal(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
+
+  // Nor after the work was opened again and its file set back to what the close had left.
+  workReopen(repository, () => {});
+  writeFileSync(file, closed);
+  assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
+  assert.equal(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
+});
+
+test("a close that is taken up again commits the work's file alone, whatever else is staged", () => {
+  const repository = joinedProject();
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  closeOnYes(repository, TODAY, () => {});
+  // As a close that was cut short before its commit left it, with a file that someone staged meanwhile.
+  mustGit(repository, "reset", "--soft", "HEAD~1");
+  writeFileSync(join(repository, "staged.txt"), "nobody checked this\n");
+  mustGit(repository, "add", "staged.txt");
+  workClose(repository, TODAY, () => {});
+  assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
+  assert.match(mustGit(repository, "status", "--porcelain"), /^A {2}staged\.txt$/);
 });
 
 test("a work takes a larger lane by a command, and a quick one gains the sections that it lacks", () => {

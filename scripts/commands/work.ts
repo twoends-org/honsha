@@ -13,6 +13,8 @@ import {
   closedByCommand,
   currentWork,
   forgetAnswer,
+  forgetClose,
+  loweredLane,
   projectAt,
   recordClose,
   sinceApproval,
@@ -238,6 +240,8 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   const lane = parseWork(work.text).header.get("Lane") ?? "";
   const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
+  const lowered = loweredLane(root, profile.defaultBranch, work);
+  if (lowered !== null) problems.push(lowered);
   for (const document of templateDocuments(root)) {
     problems.push(
       `${document} is still its template: write what holds of this project, and delete the note that opens it`,
@@ -273,10 +277,35 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   return { run, review, secrets, coverage, dependencies, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
+/**
+ * A work's file that says `closed` is taken at its word only where the close itself left it so, and where nothing but
+ * that file was committed since the commit that the close verified. The status is a line that the author can write,
+ * and a commit made after the close is one that nobody checked.
+ */
+function heldClosed(root: string, work: CurrentWork): void {
+  const verified = closedByCommand(root, work.name, work.text);
+  if (verified === null) {
+    throw new Error(
+      `${work.path} says that the work is closed, and \`honsha work close\` did not write it so in this folder: a status is not set by hand, ` +
+        "nor a closed work's file changed. Where you changed it, set it back with `honsha work reopen` and finish as the skill says, " +
+        "on the person's word; where the work was closed in another folder or on another machine, tell the person",
+    );
+  }
+  const file = work.path.replaceAll("\\", "/");
+  const after = git(root, "diff", "--name-only", verified, "HEAD", "--", ":/", `:(exclude)${file}`);
+  if (after !== "") {
+    throw new Error(
+      `commits were made after the close of ${work.name} verified it, on ${verified.slice(0, 7)}: nobody checked them, and the close is not ` +
+        "taken up again over them. Open the work again with `honsha work reopen`, and finish as the skill says, on the person's word",
+    );
+  }
+}
+
 export function workCheck(folder: string, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
   const work = currentWork(project.root);
   if (isClosed(work.text)) {
+    heldClosed(project.root, work);
     log(`${work.path} is closed already.`);
     return;
   }
@@ -367,21 +396,17 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
     const reviewed = replaceSection(work.text, "### Review", review.section);
     const closed = closeWork(reviewed, verification, today);
     // Written down before the file, so that a close cut short between the two finds what it left.
-    recordClose(root, work.name, closed);
+    recordClose(root, work.name, closed, mustGit(root, "rev-parse", "HEAD"));
     writeFileSync(join(root, work.path), closed);
     forgetAnswer(root);
-  } else if (!closedByCommand(root, work.name, work.text)) {
-    // The status is a line that the author can write: only the file that the close itself left is closed.
-    throw new Error(
-      `${work.path} says that the work is closed, and \`honsha work close\` did not write it so in this folder: a status is not set by hand, ` +
-        "nor a closed work's file changed. Where you changed it, set it back with `honsha work reopen` and finish as the skill says, " +
-        "on the person's word; where the work was closed in another folder or on another machine, tell the person",
-    );
+  } else {
+    heldClosed(root, work);
   }
   // A close that was cut short after it wrote the file finds the file closed and not committed: it goes on from there.
+  // The commit holds the work's file alone, whatever else was staged meanwhile.
   if (mustGit(root, "status", "--porcelain", "--", work.path) !== "") {
     mustGit(root, "add", "--", work.path);
-    mustGit(root, "commit", "--message", `docs(work): close ${work.name}`);
+    mustGit(root, "commit", "--message", `docs(work): close ${work.name}`, "--", work.path);
     log(`closed   ${work.path}`);
   } else {
     log(`${work.path} is closed already.`);
@@ -406,6 +431,7 @@ export function workReopen(folder: string, log: Log): void {
   const work = currentWork(root);
   if (!isClosed(work.text)) throw new Error(`${work.path} is open already`);
   writeFileSync(join(root, work.path), reopenWork(work.text));
+  forgetClose(root);
   log(`reopened ${work.path}`);
   log("");
   log("Next: do what the person asked, inside the work's scope, and finish as before: check, their word, close.");

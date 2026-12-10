@@ -76,19 +76,27 @@ test("whatever the plugin keeps of the person's word is refused by its name", ()
   countFailedAlone(repository);
   noteScheduled(repository, "go on");
   awaitWord(repository, head);
-  recordClose(repository, "0001-add-login", "the work's file as the close left it\n");
+  recordClose(repository, "0001-add-login", "the work's file as the close left it\n", head);
   const waiting = readdirSync(stateFolder(repository));
   personWrote(repository);
   const kept = new Set([...waiting, ...readdirSync(stateFolder(repository))]);
   assert.deepEqual([...kept].toSorted(), [
     "answered-commit",
     "awaited-commit",
-    "closed-work",
+    "closed-work.mark",
     "failed-rounds-alone",
     "scheduled",
   ]);
   // Named from the folder above, so that the name alone is what the guard knows it by.
   for (const name of kept) assert.equal(shell(repository, `cd .git && cat honsha/${name}`).status, 2, name);
+  // A work may be named after what it changes: its branch is no file of the plugin's.
+  mustGit(repository, "switch", "--create", "work/0002-fix-closed-work");
+  assert.equal(shell(repository, "git push origin work/0002-fix-closed-work").status, 0);
+  // The functions that write the person's word and the close's mark are not run by hand either.
+  assert.equal(
+    shell(repository, "node -e \"import('./scripts/lib/project.ts').then((m) => m.recordClose())\"").status,
+    2,
+  );
 });
 
 test("outside a project that has joined such a line goes on too", () => {
