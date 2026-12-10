@@ -88,6 +88,15 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
 });
 
+test("the pack's patch is a patch, whatever the person's git is set to show a diff with", () => {
+  const repository = workWithChange();
+  // A tool of the person's own shows a diff in a form of its own, and colours are signs in a file.
+  mustGit(repository, "config", "diff.external", "node --version");
+  mustGit(repository, "config", "color.ui", "always");
+  runReview(repository);
+  assert.match(readFileSync(roundFile(repository, 1, "diff.patch"), "utf8"), /^\+\+\+ b\/src\.txt$/m);
+});
+
 test("a review runs the project's checks first, and the pack says that they passed on the commit", () => {
   const repository = workWithChange();
   const shown = runReview(repository);

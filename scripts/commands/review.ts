@@ -282,9 +282,22 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   const target = roundFolder(root, work.name, number);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
-  mustGit(root, "diff", `--output=${join(target, "diff.patch")}`, base, head, "--", ...REVIEWED);
-  if (earlier !== null)
-    mustGit(root, "diff", `--output=${join(target, "since.patch")}`, earlier.head, head, "--", ...REVIEWED);
+  // A patch as git itself writes one, whatever the person's own git is set to show a diff with: the reviewers read
+  // this file, and a tool's own form or the signs of colours are not what they are told to read.
+  const patch = (file: string, from: string): string =>
+    mustGit(
+      root,
+      "diff",
+      "--no-ext-diff",
+      "--no-color",
+      `--output=${join(target, file)}`,
+      from,
+      head,
+      "--",
+      ...REVIEWED,
+    );
+  patch("diff.patch", base);
+  if (earlier !== null) patch("since.patch", earlier.head);
   writeFileSync(
     join(target, "pack.md"),
     renderPack({
