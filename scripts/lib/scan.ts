@@ -272,7 +272,19 @@ export function scanSecrets(
   rmSync(report, { force: true });
   const said = join(folder, "gitleaks.log");
   rmSync(said, { force: true });
-  const args = ["git", "--no-banner", "--no-color", "--redact", "--report-format", "json", "--report-path", report];
+  // A comment on the secret's own line would silence gitleaks, in a file that nobody reads for security: what is no
+  // secret is silenced in `.gitleaksignore` alone, which the security reviewer always reads.
+  const args = [
+    "git",
+    "--no-banner",
+    "--no-color",
+    "--redact",
+    "--ignore-gitleaks-allow",
+    "--report-format",
+    "json",
+    "--report-path",
+    report,
+  ];
   if (commits !== undefined) args.push(`--log-opts=${commits}`);
   const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], { cwd: root, encoding: "utf8" });
   // Only a command that is not there is "not installed": one that is there and does not start has failed.

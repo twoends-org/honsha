@@ -239,6 +239,13 @@ test(
   },
 );
 
+test("a comment on the secret's line that tells gitleaks to look away silences nothing", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  commitFile(repository, "settings.js", `export const token = "${madeUpToken()}"; // gitleaks:allow\n`);
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
+});
+
 test("gitleaks that cannot read its configuration failed, and what it printed is kept", withGitleaks, () => {
   const repository = temporaryRepository();
   commitFile(repository, ".gitleaks.toml", "this is [not toml\n");

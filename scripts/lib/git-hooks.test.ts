@@ -360,6 +360,14 @@ test("the secret is refused also where nobody reads what the check says to its e
   assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
 });
 
+test("a comment on the secret's line that tells gitleaks to look away silences nothing", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  writeFileSync(join(repository, "settings.js"), `export const token = "${token}"; // gitleaks:allow\n`);
+  mustGit(repository, "add", "settings.js");
+  assert.equal(tryGit(repository, "commit", "--message", "feat: add the settings").ok, false);
+  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
+});
+
 test("a commit passes where the secret is in a file that it does not hold", withGitleaks, () => {
   const { repository } = scannedRepository();
   commitFile(repository, "second.txt", "two\n");

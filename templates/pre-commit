@@ -17,9 +17,10 @@ command -v gitleaks >/dev/null 2>&1 || pass "$@"
 # Gitleaks is asked for a code of its own for a leak, since by itself it gives 1 for a leak and for an error alike.
 # What it says is taken whole and printed after it ended: written straight to a reader that has gone, as the one of
 # `git commit | head` has, gitleaks would stop before its end and the secret would pass. For the same reason a line
-# that nobody reads ends this hook with its own code, and not before it.
+# that nobody reads ends this hook with its own code, and not before it. A comment on the secret's line that tells
+# gitleaks to look away is not heard: a value that is no secret is silenced in .gitleaksignore alone.
 trap '' PIPE
-found=$(gitleaks git --pre-commit --staged --redact --no-banner --no-color --verbose --log-level warn --exit-code 3 . 2>&1)
+found=$(gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --verbose --log-level warn --exit-code 3 . 2>&1)
 code=$?
 [ -z "$found" ] || printf '%s\n' "$found" >&2
 case "$code" in
