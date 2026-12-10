@@ -3,7 +3,7 @@
 // commit in which gitleaks finds a secret. Git does not clone hooks, so `honsha init` places them and every session's
 // start places them again where they are missing or old.
 
-import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
+import { lstatSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
@@ -62,28 +62,40 @@ export function ensureHook(root: string, name: HookName, own?: OwnHookChoice): H
   const wanted = readFileSync(hookTemplate(name), "utf8");
   const folder = resolve(root, hooks);
   const file = join(folder, name);
-  if (!existsSync(file)) {
+  const there = lstatSync(file, { throwIfNoEntry: false });
+  if (there === undefined) {
     mkdirSync(folder, { recursive: true });
-    writeFileSync(file, wanted, { mode: 0o755 });
+    place(file, wanted);
     return "placed";
   }
-  const found = readFileSync(file, "utf8");
+  // A link is the repository's own whatever it points to, a file that is not there included: the plugin's hook is a
+  // file of its own, and what a link points to is shared with who knows what.
+  const found = there.isSymbolicLink() ? null : readFileSync(file, "utf8");
   if (found === wanted) return "current";
-  if (found.split("\n").includes(`# honsha:${name}`)) {
-    writeFileSync(file, wanted, { mode: 0o755 });
+  if (found?.split("\n").includes(`# honsha:${name}`) === true) {
+    place(file, wanted);
     return "updated";
   }
   if (own === undefined) return "foreign";
   if (own === "integrate") {
     const kept = join(folder, ownHookName(name));
     // One was kept before, and a third hook came after it: which of the two runs is the person's to say.
-    if (existsSync(kept)) {
+    if (lstatSync(kept, { throwIfNoEntry: false }) !== undefined) {
       throw new Error(
         `${ownHookName(name)} is there already, beside a ${name} hook that is not the plugin's: tell the person, who keeps one of the two`,
       );
     }
     renameSync(file, kept);
   }
-  writeFileSync(file, wanted, { mode: 0o755 });
+  place(file, wanted);
   return own === "integrate" ? "integrated" : "replaced";
+}
+
+/**
+ * Writes the plugin's hook as a new file that git runs. What was there is taken away first: written over, a link
+ * would have the text go to the file that it points to, and a file would keep a mode under which git does not run it.
+ */
+function place(file: string, text: string): void {
+  rmSync(file, { force: true });
+  writeFileSync(file, text, { mode: 0o755 });
 }

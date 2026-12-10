@@ -1,7 +1,16 @@
 import assert from "node:assert/strict";
 import { spawn, spawnSync } from "node:child_process";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import {
+  chmodSync,
+  existsSync,
+  lstatSync,
+  mkdirSync,
+  readFileSync,
+  statSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
 import { ensureHook, hookTemplate } from "./git-hooks.ts";
@@ -186,6 +195,56 @@ test("a hook that was kept beside the plugin's is not written over by another", 
   assert.equal(readFileSync(`${file}.own`, "utf8"), kept);
   assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\n# a third one\nexit 0\n");
 });
+
+test("a hook that is a link is the repository's own, and what it points to is never written", (t) => {
+  const repository = temporaryRepository();
+  const hooks = join(repository, ".git", "hooks");
+  mkdirSync(hooks, { recursive: true });
+  // It holds the line by which the plugin knows its own hooks, and is still not the plugin's file.
+  const shared = join(repository, "shared-hook");
+  const text = "#!/bin/sh\n# honsha:pre-push\nexit 0\n";
+  writeFileSync(shared, text);
+  try {
+    symlinkSync(shared, join(hooks, "pre-push"));
+  } catch {
+    t.skip("this machine lets no link be made");
+    return;
+  }
+  assert.equal(ensureHook(repository, "pre-push"), "foreign");
+  assert.equal(readFileSync(shared, "utf8"), text);
+  assert.equal(ensureHook(repository, "pre-push", "replace"), "replaced");
+  assert.equal(readFileSync(shared, "utf8"), text);
+  assert.ok(!lstatSync(join(hooks, "pre-push")).isSymbolicLink());
+  assert.equal(readFileSync(join(hooks, "pre-push"), "utf8"), readFileSync(hookTemplate("pre-push"), "utf8"));
+
+  // A link to a file that is not there, on this branch for instance, is a hook all the same: nothing is made for it.
+  const missing = join(repository, "not-here");
+  symlinkSync(missing, join(hooks, "commit-msg"));
+  assert.equal(ensureHook(repository, "commit-msg"), "foreign");
+  assert.ok(!existsSync(missing));
+  assert.equal(ensureHook(repository, "commit-msg", "integrate"), "integrated");
+  assert.ok(lstatSync(join(hooks, "commit-msg.own")).isSymbolicLink());
+  assert.ok(!existsSync(missing));
+});
+
+test(
+  "the plugin's hook is a file that git runs, also where it takes the place of one that git did not",
+  { skip: process.platform === "win32" && "Windows keeps no such mode" },
+  () => {
+    const repository = temporaryRepository();
+    const file = join(repository, ".git", "hooks", "pre-push");
+    mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+    writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o644 });
+    assert.equal(ensureHook(repository, "pre-push", "replace"), "replaced");
+    assert.equal(statSync(file).mode & 0o111, 0o111);
+
+    // And where an older text of the plugin's own lost its mode.
+    writeFileSync(file, `${readFileSync(file, "utf8")}# an older text\n`);
+    chmodSync(file, 0o644);
+    assert.equal(ensureHook(repository, "pre-push"), "updated");
+    assert.equal(statSync(file).mode & 0o111, 0o111);
+  },
+);
 
 test("a repository that keeps its hooks elsewhere is left as it is", () => {
   const repository = temporaryRepository();
