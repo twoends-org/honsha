@@ -192,7 +192,7 @@ const WORD_HOLDERS = [
  * mark: not the hook's tests.
  */
 function runsTheHook(words: string[]): boolean {
-  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|personWrote|recordClose\b/i.test(word));
+  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose)\b/i.test(word));
 }
 
 /**

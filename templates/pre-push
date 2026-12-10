@@ -13,7 +13,9 @@ if [ ! -f "$root/honsha.json" ] && ! git cat-file -e HEAD:honsha.json 2>/dev/nul
   cat >/dev/null
   exit 0
 fi
-branch=$(sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/honsha.json" 2>/dev/null | head -n 1)
+# The profile of the folder, and the last commit's where the folder has lost it.
+branch=$({ cat "$root/honsha.json" 2>/dev/null || git show HEAD:honsha.json 2>/dev/null; } |
+  sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 [ -n "$branch" ] || branch=main
 head=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null)
 head=${head#"$1/"}

@@ -16,7 +16,7 @@ import {
   tryGit,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
-import { personWrote } from "../lib/project.ts";
+import { personWrote, recordClose } from "../lib/project.ts";
 import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
 import { workCheck, workClose, workLane, workNew, workReopen } from "./work.ts";
@@ -567,6 +567,39 @@ test("a close is taken up again for the change that it verified, and for no comm
   writeFileSync(file, closed);
   assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
   assert.equal(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
+});
+
+test("a close is taken up again only over the history that it verified, as it was", () => {
+  const repository = joinedProject({ verify: [PASSES], provider: "other" });
+  // No repository is there, so the push fails and the work is left closed.
+  mustGit(repository, "remote", "add", "origin", temporaryFolder());
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  assert.throws(() => closeOnYes(repository, TODAY, () => {}), /the work is closed, and its push failed/);
+  const close = mustGit(repository, "rev-parse", "HEAD");
+  const closed = readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8");
+  const pushFails = /the work is closed, and its push failed/;
+  assert.throws(() => workClose(repository, TODAY, () => {}), pushFails);
+
+  // The branch set back to before the commit that was verified: what would be pushed is not what was checked.
+  mustGit(repository, "reset", "--mixed", "HEAD~2");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /is not in this branch's history any more/);
+  mustGit(repository, "reset", "--mixed", close);
+  assert.throws(() => workClose(repository, TODAY, () => {}), pushFails);
+
+  // A verified commit that the repository does not hold.
+  recordClose(repository, "0001-add-login", closed, "0".repeat(40));
+  assert.throws(() => workClose(repository, TODAY, () => {}), /is not in this branch's history any more/);
+  recordClose(repository, "0001-add-login", closed, mustGit(repository, "rev-parse", "HEAD~1"));
+  assert.throws(() => workClose(repository, TODAY, () => {}), pushFails);
+
+  // Commits that a merge brings in, where one takes the other back and the merge itself changes nothing.
+  mustGit(repository, "switch", "--create", "side");
+  commitFile(repository, "more.txt", "nobody checked this\n");
+  mustGit(repository, "revert", "--no-edit", "HEAD");
+  mustGit(repository, "switch", "work/0001-add-login");
+  mustGit(repository, "merge", "--no-ff", "--no-edit", "side");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /commits were made after the close/);
 });
 
 test("a close that is taken up again commits the work's file alone, whatever else is staged", () => {

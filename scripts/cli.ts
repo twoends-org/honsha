@@ -1,6 +1,7 @@
 // The one entry point of the plugin's commands: `honsha <command>`, which `bin/honsha` starts.
 
 import { readFileSync } from "node:fs";
+import { isatty } from "node:tty";
 import { parseArgs } from "node:util";
 import { assess, assessRecordKept } from "./commands/assess.ts";
 import { doctor } from "./commands/doctor.ts";
@@ -30,7 +31,8 @@ const today = (): string => dayOf(new Date());
 
 /** What was piped to the command, which has to be something. */
 function piped(what: string): string {
-  const text = process.stdin.isTTY ? "" : readFileSync(0, "utf8");
+  // Asked of the descriptor: `process.stdin` would open it, and a pipe so opened may refuse a read that has to wait.
+  const text = isatty(0) ? "" : readFileSync(0, "utf8");
   if (text.trim() === "") throw new Error(`${what} is expected on stdin, and nothing was piped in`);
   return text;
 }

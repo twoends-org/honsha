@@ -3,6 +3,7 @@
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
+import { isatty } from "node:tty";
 import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
@@ -13,7 +14,8 @@ import { lastReports } from "./lib/reports.ts";
 
 /** The folder that the platform names in the hook's input, or the current one when the hook is started by hand. */
 function sessionFolder(): string {
-  if (process.stdin.isTTY) return process.cwd();
+  // Asked of the descriptor: `process.stdin` would open it, and a pipe so opened may refuse a read that has to wait.
+  if (isatty(0)) return process.cwd();
   try {
     const input: unknown = JSON.parse(readFileSync(0, "utf8"));
     const folder = (input as { cwd?: unknown } | null)?.cwd;

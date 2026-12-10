@@ -291,15 +291,26 @@ function heldClosed(root: string, work: CurrentWork): void {
         "on the person's word; where the work was closed in another folder or on another machine, tell the person",
     );
   }
-  // The commits and not what they leave: one that another took back is still in the history that the push sends.
-  const file = work.path.replaceAll("\\", "/");
-  const after = git(root, "log", "--format=%H", `${verified}..HEAD`, "--", ":/", `:(exclude)${file}`);
-  if (after === null) {
+  // What would be pushed holds the verified commit: a branch set back to before it is not what was checked.
+  if (!tryGit(root, "merge-base", "--is-ancestor", verified, "HEAD").ok) {
     throw new Error(
-      `the commit that the close of ${work.name} verified, ${verified.slice(0, 7)}, is not in this repository any more, so the close is not ` +
-        "taken up again. Open the work again with `honsha work reopen`, and finish as the skill says, on the person's word",
+      `the commit that the close of ${work.name} verified, ${verified.slice(0, 7)}, is not in this branch's history any more, so the close is ` +
+        "not taken up again. Open the work again with `honsha work reopen`, and finish as the skill says, on the person's word",
     );
   }
+  // The commits and not what they leave: one that another took back is still in the history that the push sends, and
+  // so is one that a merge brings in, which git's shorter history would leave out.
+  const file = work.path.replaceAll("\\", "/");
+  const after = mustGit(
+    root,
+    "log",
+    "--full-history",
+    "--format=%H",
+    `${verified}..HEAD`,
+    "--",
+    ":/",
+    `:(exclude)${file}`,
+  );
   if (after !== "") {
     throw new Error(
       `commits were made after the close of ${work.name} verified it, on ${verified.slice(0, 7)}: nobody checked them, and the close is not ` +

@@ -218,6 +218,12 @@ test("where the repository holds no profile the three hooks refuse nothing, and 
   rmSync(join(repository, "honsha.json"));
   assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
   assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
+  // And the branch that it names is still the one that only the person moves.
+  commitFile(repository, "honsha.json", '{\n  "defaultBranch": "trunk"\n}\n');
+  mustGit(repository, "push", "origin", "main:trunk");
+  rmSync(join(repository, "honsha.json"));
+  commitFile(repository, "third.txt", "three\n");
+  assert.match(tryGit(repository, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
 });
 
 test("a secret passes the check of a repository that holds no profile", withGitleaks, () => {
@@ -279,18 +285,21 @@ test(
     mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
     writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o644 });
     assert.equal(ensureHook(repository, "pre-push", "replace"), "replaced");
-    assert.equal(statSync(file).mode & 0o111, 0o111);
+    // The owner's bit: the others are the machine's to grant or withhold (its umask).
+    assert.equal(statSync(file).mode & 0o100, 0o100);
 
     // And where an older text of the plugin's own lost its mode.
     writeFileSync(file, `${readFileSync(file, "utf8")}# an older text\n`);
     chmodSync(file, 0o644);
     assert.equal(ensureHook(repository, "pre-push"), "updated");
-    assert.equal(statSync(file).mode & 0o111, 0o111);
+    // The owner's bit: the others are the machine's to grant or withhold (its umask).
+    assert.equal(statSync(file).mode & 0o100, 0o100);
 
     // And where the text is the plugin's of today, and the mode is not: a copy of the folder can lose it.
     chmodSync(file, 0o644);
     assert.equal(ensureHook(repository, "pre-push"), "updated");
-    assert.equal(statSync(file).mode & 0o111, 0o111);
+    // The owner's bit: the others are the machine's to grant or withhold (its umask).
+    assert.equal(statSync(file).mode & 0o100, 0o100);
     assert.equal(ensureHook(repository, "pre-push"), "current");
   },
 );
