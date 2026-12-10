@@ -53,7 +53,8 @@ approved again.
 ## 5. Do the work
 
 - Small commits, each one logical change, in the form that `docs/project/conventions.md` gives.
-- A behaviour that changes has a test that would fail without the change.
+- A behaviour that changes has a test that would fail without the change. Write the test first and see it fail, for the
+  reason that the change is to remove: a test that nobody saw fail may check nothing.
 - `honsha verify` runs the project's checks; run it as you go.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
