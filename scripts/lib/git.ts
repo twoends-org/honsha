@@ -9,8 +9,10 @@ export interface GitOutcome {
 }
 
 function run(folder: string, args: string[]): GitOutcome & { answer: string } {
+  // A path is read as its name is: left to itself, git writes one with letters beyond ASCII in quotes and escapes,
+  // and a path that is matched against a name would then match nothing.
   // Git hands its environment on to the hooks of the project, which are its own: it gets the host's.
-  const result = spawnSync("git", args, {
+  const result = spawnSync("git", ["-c", "core.quotepath=false", ...args], {
     cwd: folder,
     encoding: "utf8",
     maxBuffer: 64 * 1024 * 1024,

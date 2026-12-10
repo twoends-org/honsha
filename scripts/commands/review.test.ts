@@ -442,6 +442,18 @@ test("the quick lane is no way around the review of a sensitive file", () => {
   );
 });
 
+test("the quick lane knows a sensitive file by its name as it is, whatever letters the name holds", () => {
+  // Git writes a name with such letters in quotes and escapes, unless it is told not to.
+  const repository = joinedProject({ verify: ["node --version"], sensitivePaths: ["qualità/"] });
+  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  commitFile(repository, "qualità/a.txt", "one\n");
+  commitFile(repository, "più/schema.sql", "one\n");
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
+  assert.match(shown, /the change touches listed in the profile's `sensitivePaths`: qualità\/a\.txt: raise the lane/);
+  assert.match(shown, /the change touches a data schema: più\/schema\.sql: raise the lane/);
+});
+
 test("the quick lane sees a file that is moved out of a sensitive path, and a change of the profile", () => {
   const moved = joinedProject();
   commitFile(moved, "auth.js", "one\n");
