@@ -13,6 +13,7 @@ import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
 import { workCheck, workClose, workLane, workNew, workReopen } from "./commands/work.ts";
 import { dayOf } from "./lib/assessment.ts";
+import { OWN_HOOK_CHOICES } from "./lib/git-hooks.ts";
 
 interface Command {
   usage: string;
@@ -44,11 +45,20 @@ const COMMANDS = new Map<string, Command>([
   [
     "init",
     {
-      usage: "init [folder]",
-      summary: "Make a repository join: its profile, its documents, the git hooks. Safe to run again.",
+      usage: "init [folder] [--hooks replace|integrate]",
+      summary:
+        "Make a repository join: its profile, its documents, the git hooks. Safe to run again. With --hooks, on the person's word: what becomes of a git hook of the repository's own.",
       run(args) {
-        if (args.length > 1) throw new Error("init takes one folder at most");
-        init(args[0] ?? here(), log);
+        const { values, positionals } = parseArgs({
+          args,
+          options: { hooks: { type: "string" } },
+          allowPositionals: true,
+        });
+        if (positionals.length > 1) throw new Error("init takes one folder at most");
+        const hooks = OWN_HOOK_CHOICES.find((each) => each === values.hooks);
+        if (values.hooks !== undefined && hooks === undefined)
+          throw new Error(`--hooks takes ${OWN_HOOK_CHOICES.join(" or ")}, and "${values.hooks}" is neither`);
+        init(positionals[0] ?? here(), log, hooks);
       },
     },
   ],

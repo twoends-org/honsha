@@ -19,7 +19,7 @@ import { HUB_FILE } from "../lib/hub.ts";
 import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
 import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
-import { ensureHook, HOOKS, type HookName, type HookState } from "../lib/git-hooks.ts";
+import { ensureHook, type FoundHook, HOOKS, type HookName } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
 import { lastReports } from "../lib/reports.ts";
@@ -40,12 +40,12 @@ function tool(each: Tool, log: Log): boolean {
   return version !== null;
 }
 
-function hookLine(name: HookName, title: string, state: HookState): string {
-  const lines: Record<HookState, string> = {
+function hookLine(name: HookName, title: string, state: FoundHook): string {
+  const lines: Record<FoundHook, string> = {
     placed: `ok       ${title}, which was missing and is now in place`,
     updated: `ok       ${title}, which was old and is now the plugin's`,
     current: `ok       ${title}`,
-    foreign: `missing  ${title}: the repository has a ${name} hook of its own, which the plugin does not touch`,
+    foreign: `missing  ${title}: the repository has a ${name} hook of its own, which the plugin does not touch. \`honsha init\` says what the person can choose`,
     "hooks-path": `missing  ${title}: the repository keeps its hooks elsewhere (\`core.hooksPath\`)`,
     "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
   };

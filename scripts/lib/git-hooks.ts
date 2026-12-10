@@ -3,7 +3,7 @@
 // commit in which gitleaks finds a secret. Git does not clone hooks, so `honsha init` places them and every session's
 // start places them again where they are missing or old.
 
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
@@ -28,13 +28,33 @@ export type HookState =
   /** Rewritten, since the plugin's text changed. */
   | "updated"
   | "current"
-  /** Another hook is there, which the plugin does not touch. */
+  /** Another hook is there, the repository's own, which the plugin does not touch until the person chose. */
   | "foreign"
+  /** Written in the place of the repository's own, which is gone: the person chose so. */
+  | "replaced"
+  /** Written where the repository's own was, which is kept beside it and runs after it: the person chose so. */
+  | "integrated"
   /** The repository keeps its hooks elsewhere (`core.hooksPath`), which the plugin does not touch. */
   | "hooks-path"
   | "not-a-repository";
 
-export function ensureHook(root: string, name: HookName): HookState {
+/** How a hook is found by whoever brings no choice of the person's. */
+export type FoundHook = Exclude<HookState, "replaced" | "integrated">;
+
+/** What the person chose for a hook of the repository's own that is where the plugin's goes. */
+export const OWN_HOOK_CHOICES = ["replace", "integrate"] as const;
+export type OwnHookChoice = (typeof OWN_HOOK_CHOICES)[number];
+
+/** The name under which a hook of the repository's own is kept beside the plugin's, whose text runs it by that name. */
+export const ownHookName = (name: HookName): string => `${name}.own`;
+
+/**
+ * Has the plugin's hook in place, and says how it found the place. A hook that is not the plugin's is the
+ * repository's own: it stays as it is unless `own` says what the person chose for it.
+ */
+export function ensureHook(root: string, name: HookName): FoundHook;
+export function ensureHook(root: string, name: HookName, own?: OwnHookChoice): HookState;
+export function ensureHook(root: string, name: HookName, own?: OwnHookChoice): HookState {
   const hooks = git(root, "rev-parse", "--git-path", "hooks");
   if (hooks === null) return "not-a-repository";
   if (git(root, "config", "--get", "core.hooksPath")) return "hooks-path";
@@ -49,7 +69,21 @@ export function ensureHook(root: string, name: HookName): HookState {
   }
   const found = readFileSync(file, "utf8");
   if (found === wanted) return "current";
-  if (!found.split("\n").includes(`# honsha:${name}`)) return "foreign";
+  if (found.split("\n").includes(`# honsha:${name}`)) {
+    writeFileSync(file, wanted, { mode: 0o755 });
+    return "updated";
+  }
+  if (own === undefined) return "foreign";
+  if (own === "integrate") {
+    const kept = join(folder, ownHookName(name));
+    // One was kept before, and a third hook came after it: which of the two runs is the person's to say.
+    if (existsSync(kept)) {
+      throw new Error(
+        `${ownHookName(name)} is there already, beside a ${name} hook that is not the plugin's: tell the person, who keeps one of the two`,
+      );
+    }
+    renameSync(file, kept);
+  }
   writeFileSync(file, wanted, { mode: 0o755 });
-  return "updated";
+  return own === "integrate" ? "integrated" : "replaced";
 }

@@ -4,7 +4,7 @@ import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
-import { ensureHook } from "./git-hooks.ts";
+import { ensureHook, hookTemplate } from "./git-hooks.ts";
 import {
   commitFile,
   isolateGit,
@@ -104,6 +104,87 @@ test("a hook that is not the plugin's is left as it is", () => {
   writeFileSync(file, "#!/bin/sh\nexit 0\n");
   assert.equal(ensureHook(repository, "pre-push"), "foreign");
   assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\nexit 0\n");
+});
+
+/** A hook of the repository's own, which adds to `ran.txt` what git gave it and ends as it is told. */
+function ownHook(repository: string, name: string, ending = "exit 0"): string {
+  const file = join(repository, ".git", "hooks", name);
+  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+  writeFileSync(file, `#!/bin/sh\n# the repository's own\n{ echo "given: $*"; cat; } >> ran.txt\n${ending}\n`, {
+    mode: 0o755,
+  });
+  return file;
+}
+
+const ran = (repository: string): string =>
+  existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
+
+test("a hook of the repository's own is replaced on the person's choice, and not before", () => {
+  const repository = temporaryRepository();
+  const file = ownHook(repository, "pre-push");
+  const own = readFileSync(file, "utf8");
+  assert.equal(ensureHook(repository, "pre-push"), "foreign");
+  assert.equal(readFileSync(file, "utf8"), own);
+  assert.equal(ensureHook(repository, "pre-push", "replace"), "replaced");
+  assert.equal(readFileSync(file, "utf8"), readFileSync(hookTemplate("pre-push"), "utf8"));
+  assert.ok(!existsSync(`${file}.own`));
+  assert.equal(ensureHook(repository, "pre-push", "replace"), "current");
+});
+
+test("integrated, the repository's own hook is kept beside the guard and runs after it, with what git gave", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const clone = temporaryRepository();
+  mustGit(clone, "remote", "add", "origin", remote);
+  const file = ownHook(clone, "pre-push");
+  const own = readFileSync(file, "utf8");
+  assert.equal(ensureHook(clone, "pre-push", "integrate"), "integrated");
+  assert.equal(readFileSync(`${file}.own`, "utf8"), own);
+  assert.equal(ensureHook(clone, "pre-push"), "current");
+  assert.equal(ensureHook(clone, "pre-push", "integrate"), "current");
+
+  commitFile(clone, "first.txt", "one\n");
+  assert.ok(tryGit(clone, "push", "origin", "main").ok);
+  assert.match(ran(clone), /^given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main 0{40}\n$/);
+
+  // Where the guard refuses, the repository's own hook does not run.
+  commitFile(clone, "second.txt", "two\n");
+  const before = ran(clone);
+  assert.equal(tryGit(clone, "push", "origin", "main").ok, false);
+  assert.equal(ran(clone), before);
+
+  // And where its own hook refuses, the push is refused.
+  writeFileSync(`${file}.own`, own.replace("exit 0", "exit 1"), { mode: 0o755 });
+  mustGit(clone, "switch", "--create", "work");
+  assert.equal(tryGit(clone, "push", "origin", "work").ok, false);
+  assert.match(ran(clone).slice(before.length), /refs\/heads\/work/);
+});
+
+test("the commit check and the secret check run the repository's own hooks after themselves too", () => {
+  const repository = temporaryRepository();
+  ownHook(repository, "commit-msg");
+  ownHook(repository, "pre-commit");
+  assert.equal(ensureHook(repository, "commit-msg", "integrate"), "integrated");
+  assert.equal(ensureHook(repository, "pre-commit", "integrate"), "integrated");
+  writeFileSync(join(repository, ".gitignore"), "ran.txt\n");
+  mustGit(repository, "add", ".gitignore");
+
+  assert.equal(tryGit(repository, "commit", "--message", "add the list").ok, false);
+  assert.doesNotMatch(ran(repository), /COMMIT_EDITMSG/);
+  assert.ok(tryGit(repository, "commit", "--message", "chore: add the list").ok);
+  assert.match(ran(repository), /^given: \n/);
+  assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
+});
+
+test("a hook that was kept beside the plugin's is not written over by another", () => {
+  const repository = temporaryRepository();
+  const file = ownHook(repository, "pre-push");
+  ensureHook(repository, "pre-push", "integrate");
+  const kept = readFileSync(`${file}.own`, "utf8");
+  writeFileSync(file, "#!/bin/sh\n# a third one\nexit 0\n");
+  assert.throws(() => ensureHook(repository, "pre-push", "integrate"), /pre-push\.own is there already/);
+  assert.equal(readFileSync(`${file}.own`, "utf8"), kept);
+  assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\n# a third one\nexit 0\n");
 });
 
 test("a repository that keeps its hooks elsewhere is left as it is", () => {

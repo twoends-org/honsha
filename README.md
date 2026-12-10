@@ -150,15 +150,20 @@ It is being built step by step. This file names only what exists.
   finds a secret, before the secret is in the history: taking it out of there afterwards means a new secret and a
   history written again. It prints the file and the line, never the value. Where gitleaks is not installed, or does
   not run to its end, the commit goes on: a tool that is missing or broken keeps no commit from being made, and
-  `honsha doctor` says how to install it. It too stops a mistake, and `--no-verify` gets past it. Where a repository has a hook of its
-  own in any of the three places, or keeps its hooks elsewhere, the plugin touches nothing and `honsha doctor` says
-  so.
+  `honsha doctor` says how to install it. It too stops a mistake, and `--no-verify` gets past it.
+- **A repository's own git hooks.** Where a repository has a hook of its own in any of the three places, the plugin
+  touches nothing: `honsha init` says so and has the session ask the person, who chooses. `honsha init --hooks replace`
+  puts the plugin's hook in its place, and theirs is gone. `honsha init --hooks integrate` keeps theirs beside the
+  plugin's, as `pre-push.own` for instance, and the plugin's hook runs it after itself, with what git gave, where it
+  lets the push or the commit through. Where a repository keeps its hooks elsewhere (`core.hooksPath`), the plugin
+  touches nothing and `honsha doctor` says so.
 
 ## Commands
 
 | Command                                   | What it does                                                                      |
 | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | `honsha init [folder]`                    | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again.  |
+| `honsha init --hooks replace\|integrate`  | On the person's word: what becomes of a git hook of the repository's own.         |
 | `honsha work new <slug> --lane <lane>`    | Opens a work from the default branch: its file and its branch.                    |
 | `honsha verify`                           | Runs the profile's `verify` commands, in `sh` on every system. One line per pass. |
 | `honsha review`                           | Runs the checks, builds the round's pack and names the reviewers to start.        |

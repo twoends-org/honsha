@@ -14,7 +14,9 @@ session here starts with the workflow.
    `CLAUDE.md` for instance, describe another way of working, tell them too: two ways cannot both hold, and which one
    goes is theirs to decide.
 2. Run `honsha init`. It writes `honsha.json` with what it could detect, the documents of `docs/project/` as
-   templates and the pre-push guard, and says what comes next.
+   templates and the pre-push guard, and says what comes next. Where it says that a git hook of the repository's own
+   is there, it changed nothing of it: ask the person whether the plugin's replaces theirs or theirs is kept and
+   runs after the plugin's, and run `honsha init --hooks replace` or `honsha init --hooks integrate` as they said.
 3. Put the profile to the person in one message. Show what was detected, the default branch and the host, for their
    yes. Ask what nothing detects, each with the answer that you recommend: the language of the project's documents
    (`language`), the commands that check the project (`verify`, which run in `sh` on every machine, Windows

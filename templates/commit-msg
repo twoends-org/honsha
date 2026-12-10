@@ -2,18 +2,24 @@
 # honsha:commit-msg
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
 # Refuses a commit whose first line is not in the form of Conventional Commits. What git writes by itself passes: a
-# merge, a revert, and the fixup, squash and amend commits that a rebase folds.
+# merge, a revert, and the fixup, squash and amend commits that a rebase folds. A hook that the repository had before
+# this one is kept beside it as `commit-msg.own`, and runs after it where this one lets the commit through.
+
+pass() {
+  [ -x "$0.own" ] || exit 0
+  exec "$0.own" "$@"
+}
 
 subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')
 case "$subject" in
-  "" | "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) exit 0 ;;
+  "" | "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) pass "$@" ;;
 esac
 
 types='feat|fix|docs|style|refactor|perf|test|build|ci|chore|revert'
 if printf '%s\n' "$subject" | LC_ALL=C grep -Eq "^($types)(\([^()[:space:]]+\))?!?: [^A-Z[:space:]]"; then
   case "$subject" in
     *.) ;;
-    *) exit 0 ;;
+    *) pass "$@" ;;
   esac
 fi
 

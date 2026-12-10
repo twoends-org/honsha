@@ -2,7 +2,9 @@
 # honsha:pre-push
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
 # Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward. The
-# default branch is the profile's, and the one that the remote names as its own where git knows it.
+# default branch is the profile's, and the one that the remote names as its own where git knows it. A hook that the
+# repository had before this one is kept beside it as `pre-push.own`, and runs after it where this one lets the push
+# through, with what git gave.
 
 root=$(git rev-parse --show-toplevel) || exit 1
 branch=$(sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/honsha.json" 2>/dev/null | head -n 1)
@@ -17,6 +19,8 @@ is_zero() {
   esac
 }
 
+# What git says of the push is read once and kept, for the repository's own hook to read it too.
+pushed=$(cat)
 while read -r local_ref local_sha remote_ref remote_sha; do
   if is_zero "$remote_sha"; then
     continue
@@ -32,5 +36,9 @@ while read -r local_ref local_sha remote_ref remote_sha; do
     echo "honsha: a push to $remote_ref that is not a fast-forward is refused. If the remote moved, fetch first." >&2
     exit 1
   fi
-done
-exit 0
+done <<EOF
+$pushed
+EOF
+
+[ -x "$0.own" ] || exit 0
+if [ -n "$pushed" ]; then printf '%s\n' "$pushed"; fi | "$0.own" "$@"

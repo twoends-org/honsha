@@ -8,9 +8,9 @@ import { init, templateDocuments } from "./init.ts";
 
 isolateGit();
 
-function runInit(folder: string): string[] {
+function runInit(folder: string, hooks?: "replace" | "integrate"): string[] {
   const lines: string[] = [];
-  init(folder, (line) => lines.push(line));
+  init(folder, (line) => lines.push(line), hooks);
   return lines;
 }
 
@@ -51,6 +51,35 @@ test("it writes the profile, the documents and the guard", () => {
   for (const title of ["the pre-push guard", "the commit check", "the secret check"]) {
     assert.ok(lines.includes(`created  ${title}`), title);
   }
+});
+
+test("where a git hook of the repository's own is in the way it asks, and does what the person chose", () => {
+  const repository = temporaryRepository();
+  const file = join(repository, ".git", "hooks", "pre-push");
+  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+  writeFileSync(file, "#!/bin/sh\n# uploads the large files\nexit 0\n", { mode: 0o755 });
+
+  const asked = runInit(repository).find((line) => line.includes("the pre-push guard")) ?? "";
+  assert.match(asked, /^waiting {2}the pre-push guard: another pre-push hook is there/);
+  assert.match(asked, /Ask the person/);
+  assert.match(asked, /`honsha init --hooks replace`/);
+  assert.match(asked, /`honsha init --hooks integrate`/);
+  // It names no file whose lines the person should copy: a hook that holds the plugin's lines is taken for the plugin's.
+  assert.doesNotMatch(asked, /templates/);
+  assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\n# uploads the large files\nexit 0\n");
+
+  const done = runInit(repository, "integrate").find((line) => line.includes("the pre-push guard")) ?? "";
+  assert.match(done, /^created {2}the pre-push guard: .*pre-push\.own/);
+  assert.match(readFileSync(`${file}.own`, "utf8"), /uploads the large files/);
+  assert.match(readFileSync(file, "utf8"), /# honsha:pre-push/);
+  assert.ok(runInit(repository).includes("kept     the pre-push guard"));
+
+  const other = temporaryRepository();
+  mkdirSync(join(other, ".git", "hooks"), { recursive: true });
+  writeFileSync(join(other, ".git", "hooks", "pre-push"), "#!/bin/sh\nexit 0\n", { mode: 0o755 });
+  const replaced = runInit(other, "replace").find((line) => line.includes("the pre-push guard")) ?? "";
+  assert.match(replaced, /^replaced the pre-push guard: the pre-push hook that was there is gone/);
+  assert.ok(!existsSync(join(other, ".git", "hooks", "pre-push.own")));
 });
 
 test("run again, it changes nothing that the project wrote", () => {

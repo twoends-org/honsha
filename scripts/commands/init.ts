@@ -6,7 +6,15 @@ import { dirname, join, relative } from "node:path";
 import { git, hasBranch } from "../lib/git.ts";
 import { isGitHub } from "../lib/host.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
-import { ensureHook, HOOKS, hookTemplate, type HookName, type HookState } from "../lib/git-hooks.ts";
+import {
+  ensureHook,
+  HOOKS,
+  hookTemplate,
+  type HookName,
+  type HookState,
+  type OwnHookChoice,
+  ownHookName,
+} from "../lib/git-hooks.ts";
 import { defaultProfile, parseProfile, type Profile, type Provider } from "../lib/profile.ts";
 
 const PROJECT_TEMPLATES = join(PLUGIN_ROOT, "templates", "project");
@@ -57,7 +65,14 @@ function hookLine(name: HookName, title: string, state: HookState): string {
     placed: `created  ${title}`,
     updated: `updated  ${title}`,
     current: `kept     ${title}`,
-    foreign: `skipped  ${title}: another ${name} hook is there. Add to it the lines of ${hookTemplate(name)}`,
+    // No file is named whose lines to copy: a hook that holds the plugin's own line is taken for the plugin's.
+    foreign:
+      `waiting  ${title}: another ${name} hook is there, the repository's own, and nothing was changed. Ask the person ` +
+      "which they want, and run it again with their choice: `honsha init --hooks replace` puts the plugin's in its " +
+      `place, and theirs is gone; \`honsha init --hooks integrate\` keeps theirs beside it as ${ownHookName(name)}, and ` +
+      "runs it after the plugin's",
+    replaced: `replaced ${title}: the ${name} hook that was there is gone`,
+    integrated: `created  ${title}: the ${name} hook that was there is kept beside it as ${ownHookName(name)}, and runs after it`,
     "hooks-path": `skipped  ${title}: core.hooksPath is set. Add a ${name} hook there with the lines of ${hookTemplate(name)}`,
     "not-a-repository": `skipped  ${title}: not a git repository`,
   };
@@ -92,7 +107,8 @@ export function templateDocuments(root: string): string[] {
     .filter((path) => openingNote(readFileSync(join(root, path), "utf8")).includes(TEMPLATE_NOTE));
 }
 
-export function init(folder: string, log: Log): void {
+/** `hooks` is what the person chose for a git hook of the repository's own that is where one of the plugin's goes. */
+export function init(folder: string, log: Log, hooks?: OwnHookChoice): void {
   if (!existsSync(folder)) throw new Error(`${folder} does not exist`);
   const root = git(folder, "rev-parse", "--show-toplevel");
   if (root === null) throw new Error(`${folder} is not in a git repository: run \`git init\` first`);
@@ -107,7 +123,7 @@ export function init(folder: string, log: Log): void {
       added += 1;
   }
 
-  for (const { name, title } of HOOKS) log(hookLine(name, title, ensureHook(root, name)));
+  for (const { name, title } of HOOKS) log(hookLine(name, title, ensureHook(root, name, hooks)));
   if (!joined && added === 0) return;
   // From here on the project's files change in a work alone, and what was just written is the first one's change.
   log("");
