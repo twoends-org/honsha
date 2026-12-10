@@ -180,7 +180,7 @@ const CLAUDE_MANAGES =
 
 const WORD_HOLDERS = [
   // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
-  /\b(awaited-commit|answered-commit|failed-rounds-alone)\b/i,
+  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
   // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
   // reads there: the reports of the reviews, of the assessments and of the scans, and the log of the checks.

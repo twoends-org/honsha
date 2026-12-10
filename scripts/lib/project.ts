@@ -124,6 +124,26 @@ export function forgetAnswer(root: string): void {
   for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
 }
 
+// A close that was cut short, or whose push failed, is run again and goes on from where it stopped, with no new word
+// of the person's: the work's file says that it is closed. The file is the author's to write, so what it says is not
+// enough: the close writes down the file that it left, and goes on only from that one. No other command writes it.
+const CLOSED = "closed-work";
+
+const closeMark = (work: string, text: string): string =>
+  `${work} ${createHash("sha256").update(text.replaceAll("\r\n", "\n")).digest("hex")}\n`;
+
+/** `honsha work close` is about to leave this work's file with this text. */
+export function recordClose(root: string, work: string, text: string): void {
+  mkdirSync(stateFolder(root), { recursive: true });
+  writeFileSync(join(stateFolder(root), CLOSED), closeMark(work, text));
+}
+
+/** Whether this work's file, with this text, is the one that `honsha work close` left in this folder. */
+export function closedByCommand(root: string, work: string, text: string): boolean {
+  const file = join(stateFolder(root), CLOSED);
+  return existsSync(file) && readFileSync(file, "utf8") === closeMark(work, text);
+}
+
 // A session can schedule a message for itself: a wake, or a prompt that the platform sends it at a time. It reaches
 // the hook of the person's message as plain text, with nothing that tells it from theirs. So the hook of the tools
 // that schedule one writes its text down, and a message with that text is not the person's, in whatever session of

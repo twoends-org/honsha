@@ -4,7 +4,7 @@ import { readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
-import { awaitWord, countFailedAlone, noteScheduled, personWrote, stateFolder } from "./lib/project.ts";
+import { awaitWord, countFailedAlone, noteScheduled, personWrote, recordClose, stateFolder } from "./lib/project.ts";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 
 isolateGit();
@@ -76,10 +76,17 @@ test("whatever the plugin keeps of the person's word is refused by its name", ()
   countFailedAlone(repository);
   noteScheduled(repository, "go on");
   awaitWord(repository, head);
+  recordClose(repository, "0001-add-login", "the work's file as the close left it\n");
   const waiting = readdirSync(stateFolder(repository));
   personWrote(repository);
   const kept = new Set([...waiting, ...readdirSync(stateFolder(repository))]);
-  assert.deepEqual([...kept].toSorted(), ["answered-commit", "awaited-commit", "failed-rounds-alone", "scheduled"]);
+  assert.deepEqual([...kept].toSorted(), [
+    "answered-commit",
+    "awaited-commit",
+    "closed-work",
+    "failed-rounds-alone",
+    "scheduled",
+  ]);
   // Named from the folder above, so that the name alone is what the guard knows it by.
   for (const name of kept) assert.equal(shell(repository, `cd .git && cat honsha/${name}`).status, 2, name);
 });

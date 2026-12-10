@@ -10,9 +10,11 @@ import { lastReports } from "../lib/reports.ts";
 import {
   answeredOn,
   awaitWord,
+  closedByCommand,
   currentWork,
   forgetAnswer,
   projectAt,
+  recordClose,
   sinceApproval,
   type CurrentWork,
   type Log,
@@ -363,8 +365,18 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
       `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];
     const reviewed = replaceSection(work.text, "### Review", review.section);
-    writeFileSync(join(root, work.path), closeWork(reviewed, verification, today));
+    const closed = closeWork(reviewed, verification, today);
+    // Written down before the file, so that a close cut short between the two finds what it left.
+    recordClose(root, work.name, closed);
+    writeFileSync(join(root, work.path), closed);
     forgetAnswer(root);
+  } else if (!closedByCommand(root, work.name, work.text)) {
+    // The status is a line that the author can write: only the file that the close itself left is closed.
+    throw new Error(
+      `${work.path} says that the work is closed, and \`honsha work close\` did not write it so in this folder: a status is not set by hand, ` +
+        "nor a closed work's file changed. Where you changed it, set it back with `honsha work reopen` and finish as the skill says, " +
+        "on the person's word; where the work was closed in another folder or on another machine, tell the person",
+    );
   }
   // A close that was cut short after it wrote the file finds the file closed and not committed: it goes on from there.
   if (mustGit(root, "status", "--porcelain", "--", work.path) !== "") {

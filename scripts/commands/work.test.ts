@@ -13,6 +13,7 @@ import {
   removeHub,
   temporaryFolder,
   temporaryRepository,
+  tryGit,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
 import { personWrote } from "../lib/project.ts";
@@ -503,6 +504,40 @@ test("a work closes on the person's word alone: a message of theirs after a chec
     capture((log) => workClose(repository, TODAY, log)),
     /is closed already/,
   );
+});
+
+test("a status that says closed, and that the close did not write, closes nothing and pushes nothing", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const repository = joinedProject({ verify: [PASSES], provider: "other" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  const file = join(repository, "docs", "work", "0001-add-login.md");
+  const before = mustGit(repository, "rev-parse", "HEAD");
+
+  // Written by hand and not committed, as a close that was cut short would have left it.
+  writeFileSync(file, readFileSync(file, "utf8").replace("- Status: open", "- Status: closed"));
+  assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
+  assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
+  // Written by hand and committed, as a close whose push failed would have left it.
+  mustGit(repository, "commit", "--all", "--message", "docs(work): close 0001-add-login");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
+  assert.equal(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
+
+  // Set back to open, the work closes as any other: on the person's word, and after its checks.
+  workReopen(repository, () => {});
+  mustGit(repository, "commit", "--all", "--message", "docs(work): reopen 0001-add-login");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /the close waits for the person/);
+  closeOnYes(repository, TODAY, () => {});
+  assert.ok(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok);
+  // What the close wrote is closed already, and a file changed after it is not what the close wrote.
+  assert.match(
+    capture((log) => workClose(repository, TODAY, log)),
+    /is closed already/,
+  );
+  writeFileSync(file, `${readFileSync(file, "utf8")}\nA line added after the close.\n`);
+  assert.throws(() => workClose(repository, TODAY, () => {}), /`honsha work close` did not write it/);
 });
 
 test("a work takes a larger lane by a command, and a quick one gains the sections that it lacks", () => {
