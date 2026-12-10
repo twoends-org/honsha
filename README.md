@@ -34,7 +34,9 @@ It is being built step by step. This file names only what exists.
   for the command that records it: the author of a change carries no verdict on it. The author corrects and asks again
   by itself; it goes to the person when a correction leaves the scope, a contested finding is confirmed, three rounds
   have failed, or a grave hole was there before the change. The rounds are kept in `.git/honsha/review/`; the work's
-  file receives one line for each and what the last one left open.
+  file receives one line for each and what the last one left open. Where the profile says that anyone can read the
+  repository (`public`), of what the security reviewer left open it receives the count alone: the report stays on the
+  machine that made the review.
 - **The agents' model and effort.** The plugin names no model and no effort. Its reviewers and assessors have a
   level, `strong`, and start as the platform would start them unless the machine says what that level is:
   `honsha levels set strong model <a model>` and `honsha levels set strong effort <an effort>`, each with a name that
@@ -207,7 +209,7 @@ entry; the plugin writes the number it is given, in four digits or more, and rea
 | `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                       |
 | `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                 |
 | `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                     |
-| `public`                  | `false`  | whether anyone can read the repository: no finding is committed                                  |
+| `public`                  | `false`  | whether anyone can read the repository: no finding of security is committed                      |
 | `coverageReport`          | `""`     | the coverage report, in LCOV, that a command of `verify` writes                                  |
 | `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                 |
 | `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted` |

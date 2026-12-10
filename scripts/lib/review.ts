@@ -323,16 +323,26 @@ function partOf(report: string, heading: string): string[] {
 /**
  * The lines of the work's `Review` section: every round in one line, and what the last round left open in the
  * reviewers' words. The reports themselves stay in git's folder. `root` is the repository's folder, which a reviewer
- * may have written before a path: the work's file is committed, and a path of one machine has no place in it.
+ * may have written before a path: the work's file is committed, and a path of one machine has no place in it. Where
+ * anyone can read the repository, what the security reviewer left open is a way in for whoever reads it: the work's
+ * file says that there is something, and the report stays on the machine.
  */
-export function reviewSection(rounds: Round[], root = ""): string[] {
+export function reviewSection(rounds: Round[], root = "", anyoneReads = false): string[] {
   const last = rounds.at(-1);
   if (last === undefined) return ["None."];
   const fromRoot = (line: string): string => withoutRoot(line, root);
   // Quoted, so that nothing in a report is a heading of the work's file.
-  const open = last.reviewers.flatMap((reviewer) =>
-    LEFT_OPEN.flatMap((heading) => {
-      const part = partOf(last.reports[reviewer] ?? "", heading);
+  const open = last.reviewers.flatMap((reviewer) => {
+    const report = last.reports[reviewer] ?? "";
+    if (anyoneReads && reviewer === "security-reviewer") {
+      if (LEFT_OPEN.every((heading) => partOf(report, heading).length === 0)) return [];
+      return [
+        "",
+        `**${reviewer}**: what it left open is not written here, since anyone can read this repository (\`public\` in \`honsha.json\`). Its report is on the machine that made the review, in the plugin's folder inside git's own.`,
+      ];
+    }
+    return LEFT_OPEN.flatMap((heading) => {
+      const part = partOf(report, heading);
       if (part.length === 0) return [];
       return [
         "",
@@ -340,8 +350,8 @@ export function reviewSection(rounds: Round[], root = ""): string[] {
         "",
         ...part.map((line) => `> ${fromRoot(line)}`.trimEnd()),
       ];
-    }),
-  );
+    });
+  });
   return [
     ...rounds.map(roundLine),
     "",

@@ -425,7 +425,7 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
   const last = rounds.at(-1);
   const standing = (problem: string | null): ReviewStanding => ({
     problems: problem === null ? [] : [problem],
-    section: reviewSection(rounds, root),
+    section: reviewSection(rounds, root, profile.public),
   });
   if (last === undefined) return standing("the change has not been reviewed: run `honsha review`");
   if (!sameChange(root, last.head, head)) {

@@ -360,6 +360,38 @@ test("of a report the work's file keeps the findings and the weak points, and no
   ]);
 });
 
+test("where anyone can read the repository, the work's file says that the security reviewer left something open, and not what", () => {
+  const round: Round = {
+    round: 1,
+    head: "b".repeat(40),
+    reviewers: ["reviewer", "security-reviewer"],
+    reports: {
+      reviewer: "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\n",
+      "security-reviewer": [
+        "pass bbbbbbb",
+        "",
+        "## Findings",
+        "",
+        "1. [high, pre-existing] auth.ts:4 — anyone logs in",
+        "",
+        "## Weak points",
+        "",
+        "1. read.ts:3 — no bound on the input",
+      ].join("\n"),
+    },
+  };
+  const open = reviewSection([round], "", true).join("\n");
+  assert.match(open, /^- Round 1, on bbbbbbb: reviewer pass \(1 low\); security-reviewer pass \(1 high/);
+  assert.match(open, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] a\.ts:1 — a name/);
+  assert.match(open, /\*\*security-reviewer\*\*: .*anyone can read this repository \(`public` in `honsha\.json`\)/);
+  assert.doesNotMatch(open, /anyone logs in|no bound|auth\.ts|read\.ts/);
+  // The same round in a repository that only its people read is written whole.
+  assert.match(reviewSection([round]).join("\n"), /> 1\. \[high, pre-existing\] auth\.ts:4 — anyone logs in/);
+
+  const clean: Round = { ...round, reports: { ...round.reports, "security-reviewer": "pass bbbbbbb\n" } };
+  assert.doesNotMatch(reviewSection([clean], "", true).join("\n"), /security-reviewer\*\*/);
+});
+
 test("a last round with nothing open says so", () => {
   const clean: Round = {
     round: 1,

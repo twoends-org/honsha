@@ -427,6 +427,22 @@ test("a passed review closes the work, also after a commit of the work's file al
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /Verified on commit/);
 });
 
+test("in a repository that anyone can read, a close commits no word of what the security reviewer found", () => {
+  const repository = workWithChange("auth.js", "standard", { public: true, verify: ['node -e "process.exit(0)"'] });
+  runReview(repository);
+  record(repository, "reviewer", "pass", "1. [low] auth.js:1 — a name");
+  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+
+  closeOnYes(repository, TODAY, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.match(committed, /security-reviewer pass \(1 low\)/);
+  assert.match(committed, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] auth\.js:1 — a name/);
+  assert.match(committed, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
+  assert.doesNotMatch(committed, /compared loosely/);
+  // The report itself stays where the review kept it, on this machine.
+  assert.match(readFileSync(roundFile(repository, 1, "security-reviewer.md"), "utf8"), /compared loosely/);
+});
+
 test("a review that failed closes no work", () => {
   const repository = workWithChange();
   runReview(repository);
