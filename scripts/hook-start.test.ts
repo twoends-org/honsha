@@ -90,7 +90,7 @@ test("from a folder inside the project it finds the project", () => {
   const repository = temporaryRepository();
   writeFileSync(join(repository, "honsha.json"), '{"defaultBranch": "trunk"}\n');
   mkdirSync(join(repository, "src", "deep"), { recursive: true });
-  assert.match(startIn(join(repository, "src", "deep")).context, /never push to `trunk`/);
+  assert.match(startIn(join(repository, "src", "deep")).context, /Never merge, push to `trunk`/);
 });
 
 test("a file of the hub's that cannot be read keeps no session from its start", () => {

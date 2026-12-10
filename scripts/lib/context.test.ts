@@ -55,7 +55,10 @@ test("it names the project's branch and language, and the command that runs its 
     lessons: NONE,
     assessment: CURRENT,
   });
-  assert.match(context, /never push to `trunk`/);
+  assert.match(
+    context,
+    /^3\. Never merge, push to `trunk`, force-push or skip a hook \(`--no-verify`\), even when asked\.$/m,
+  );
   assert.match(context, /in the language `it`/);
   assert.match(context, /^- `honsha verify` runs the project's checks\.$/m);
   assert.doesNotMatch(context, /npm/);

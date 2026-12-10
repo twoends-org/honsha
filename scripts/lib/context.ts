@@ -50,7 +50,7 @@ export function startContext({ profile, principles, guard, lessons, assessment }
     "",
     "1. Change nothing outside a piece of work: before the first change, follow the skill `honsha:work`.",
     "2. Ask before you assume, and stop to ask when the work leaves what was agreed.",
-    `3. Never merge, never push to \`${profile.defaultBranch}\`, never force-push, never skip a hook (\`--no-verify\`).`,
+    `3. Never merge, push to \`${profile.defaultBranch}\`, force-push or skip a hook (\`--no-verify\`), even when asked.`,
     `4. Write the project's documents (\`docs/\`) in the language \`${profile.language}\`, under their templates' headings.`,
     "",
     "## This project",
