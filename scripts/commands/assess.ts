@@ -28,6 +28,7 @@ import {
   awaitWord,
   currentWork,
   projectAt,
+  sharedStateFolder,
   stateFolder,
   type CurrentWork,
   type Log,
@@ -52,6 +53,14 @@ interface Meta {
 
 function assessmentFolder(root: string, work: string): string {
   return join(stateFolder(root), "assessment", work);
+}
+
+/**
+ * Where the whole report of an assessment is kept. It outlives the work, and the next assessment reads it from
+ * whatever folder it runs in: so it is in the folder of git that every worktree shares, and not in a worktree's own.
+ */
+function keptAt(root: string, work: string, kind: Kind): string {
+  return join(sharedStateFolder(root), keptReport(work, kind));
 }
 
 function isAssessment(name: string): boolean {
@@ -116,7 +125,7 @@ function lastRead(root: string, kind: Kind): AssessmentPack["last"] {
   const committed = git(root, "show", `HEAD:${KIND[kind].report}`);
   const last = committed === null ? null : lastAssessment(committed);
   if (last === null) return null;
-  const kept = last.work === null ? null : join(stateFolder(root), keptReport(last.work, kind));
+  const kept = last.work === null ? null : keptAt(root, last.work, kind);
   if (kept !== null && existsSync(kept)) return { ...last, readAt: slashes(kept) };
   return { ...last, readAt: last.whole ? KIND[kind].report : null };
 }
@@ -165,7 +174,7 @@ function readMeta(target: string): Meta | null {
 
 /** The kinds of an assessment whose answer is not recorded yet. */
 function notRecorded(root: string, meta: Meta): Kind[] {
-  return meta.kinds.filter((kind) => !existsSync(join(stateFolder(root), keptReport(meta.work, kind))));
+  return meta.kinds.filter((kind) => !existsSync(keptAt(root, meta.work, kind)));
 }
 
 /**
@@ -285,7 +294,8 @@ export function assessRecord(folder: string, kind: string, answer: string, today
   }
   // The machine keeps the whole report; a report of security is committed whole only where not everyone can read it.
   const report = { kind, date: today, commit: meta.head, work: work.name, assessment, scans: meta.scans, root };
-  const kept = (each: Kind): string => join(stateFolder(root), keptReport(work.name, each));
+  const kept = (each: Kind): string => keptAt(root, work.name, each);
+  mkdirSync(dirname(kept(kind)), { recursive: true });
   writeFileSync(kept(kind), renderReport({ ...report, whole: true }));
   mkdirSync(dirname(join(root, KIND[kind].report)), { recursive: true });
   writeFileSync(

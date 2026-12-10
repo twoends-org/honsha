@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { test } from "node:test";
 import { stateFolder } from "../lib/project.ts";
-import { closeOnYes, commitFile, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { closeOnYes, commitFile, isolateGit, joinedProject, mustGit, temporaryFolder } from "../lib/testing.ts";
 import { assess, assessRecord } from "./assess.ts";
 import { workClose, workNew } from "./work.ts";
 import { personWrote } from "../lib/project.ts";
@@ -276,6 +276,28 @@ test("a public repository commits the count of the security findings and none of
     pack,
     /^- The last assessment: `.+\/assessment\/0001-assessment\/security-report\.md`, made on 2026-12-06/m,
   );
+});
+
+test("an assessment made in a worktree keeps its whole report for the next one, after the worktree is gone", () => {
+  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], public: true });
+  commitFile(repository, "auth.js", "export const ok = true;\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
+  assess(tree, ["security"], TODAY, () => {});
+  assessRecord(tree, "security", security(head), TODAY, () => {});
+  closeOnYes(tree, TODAY, () => {});
+  mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
+  mustGit(repository, "worktree", "remove", "--force", tree);
+
+  assess(repository, ["security"], "2027-01-10", () => {});
+  const pack = readFileSync(join(folderOf(repository, "0002-assessment"), "security-pack.md"), "utf8");
+  const kept =
+    /^- The last assessment: `(.+\/assessment\/0001-assessment\/security-report\.md)`, made on 2026-12-06/m.exec(
+      pack,
+    )?.[1];
+  assert.ok(kept !== undefined, `the next assessment was not given the whole report:\n${pack.slice(0, 600)}`);
+  assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
 });
 
 test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {

@@ -72,6 +72,16 @@ export function stateFolder(root: string): string {
   return resolve(root, folder);
 }
 
+/**
+ * The same folder for what outlives a worktree, or is read from another one: in the repository's own folder of git,
+ * which every worktree shares. Outside a worktree the two are one.
+ */
+export function sharedStateFolder(root: string): string {
+  const common = git(root, "rev-parse", "--git-common-dir");
+  if (common === null) throw new Error(`${root} is not a git repository`);
+  return resolve(root, common, "honsha");
+}
+
 // The rounds of review that failed since the person last wrote in the session. No command sets the count back: the
 // hook of the person's own message does, so that the plugin gives the session no way to grant itself one more round.
 const FAILED_ALONE = "failed-rounds-alone";
@@ -127,11 +137,9 @@ const SCHEDULED_DAYS = 31;
 
 /** Where a text's note is. In the repository's own folder of git, not a worktree's: a session may be woken in another. */
 function noteOf(root: string, text: string): string {
-  const common = git(root, "rev-parse", "--git-common-dir");
-  if (common === null) throw new Error(`${root} is not a git repository`);
   // The words, whatever space is between them and whatever does not show among them.
   const words = text.replace(/[\s\u200B\u2060\u180E]+/gu, " ").trim();
-  return resolve(root, common, "honsha", SCHEDULED, createHash("sha256").update(words).digest("hex"));
+  return join(sharedStateFolder(root), SCHEDULED, createHash("sha256").update(words).digest("hex"));
 }
 
 /** A session scheduled a message with this text for itself. Written again, the note is of today. */
