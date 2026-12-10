@@ -11,8 +11,11 @@ you ask, propose and do the work. The steps that need no judgement are commands,
 ## 1. Understand
 
 Read the request, the files of `docs/project/` that it touches, and the code. Put what you do not know to the person
-in one message, each question with the answer that you recommend. Read no other file of `docs/work/`: a past work is
-the record of its own change, and neither a model nor the truth about the project.
+in one message, each question with the answer that you recommend.
+
+Do not open other files of `docs/work/` to see how a work is written: the file that `honsha work new` creates gives the
+form, and its notes say what goes in each part. A past work is the record of its own change: read one only for why a
+choice that this work touches was made, and take the code and `docs/project/` as the truth about the project.
 
 ## 2. Choose the lane, and have it confirmed
 
