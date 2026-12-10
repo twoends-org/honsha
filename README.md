@@ -190,6 +190,10 @@ they say no: the close of a work says that this comes next for as long as the pr
 Where the profile names a host, `honsha work new` first brings the default branch to where the host has it, so that a
 work starts from what the person last merged there.
 
+A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
+`- Backlog: <number>` under its branch. The hub reads that line in the project's folder, to show the work beside the
+entry; the plugin writes the number it is given, in four digits, and reads nothing of the hub for it.
+
 ## The profile
 
 `honsha.json`, at the repository's root. Every key is optional, and a key that the plugin does not know is refused.

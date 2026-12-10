@@ -71,6 +71,8 @@ export interface NewWork {
   slug: string;
   lane: string;
   title?: string;
+  /** The number of the entry of the hub's backlog that the work carries out, as the person types it: `12`. */
+  backlog?: string;
   /** The day, as `2026-12-06`. */
   today: string;
 }
@@ -95,10 +97,13 @@ function catchUp(root: string, { defaultBranch, provider }: Project["profile"], 
   log(`updated  ${defaultBranch} to ${remote}`);
 }
 
-export function workNew(folder: string, { slug, lane, title, today }: NewWork, log: Log): void {
+export function workNew(folder: string, { slug, lane, title, backlog, today }: NewWork, log: Log): void {
   const { root, profile } = projectAt(folder);
   checkSlug(slug);
   if (!isLane(lane)) throw new Error(`the lane must be ${LANES.join(", ")}: it is "${lane}"`);
+  if (backlog !== undefined && !/^\d+$/.test(backlog)) {
+    throw new Error(`--backlog takes the number of an entry of the hub's backlog, such as 12: it is "${backlog}"`);
+  }
   if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") === null) {
     throw new Error(`the repository has no commit yet: make the first one on ${profile.defaultBranch}`);
   }
@@ -126,6 +131,10 @@ export function workNew(folder: string, { slug, lane, title, today }: NewWork, l
     date: today,
   });
   if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
+  // The hub reads this line to show the work beside the entry; the plugin reads nothing of the hub for it.
+  if (backlog !== undefined) {
+    text = text.replace(/^- Branch: .*$/m, (entry) => `${entry}\n- Backlog: ${backlog.padStart(4, "0")}`);
+  }
 
   mustGit(root, "switch", "--create", branch);
   mkdirSync(join(root, WORK_FOLDER), { recursive: true });

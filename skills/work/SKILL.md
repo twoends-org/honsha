@@ -31,8 +31,9 @@ Say which lane you take and why, and wait for the person's yes. When you hesitat
 ## 3. Open the work
 
 From the default branch: `honsha work new <slug> --lane <lane> --title "<title>"`. It prints the lessons that hold a
-word of the work's name: a lesson is what an earlier work paid to learn, so read them before you go on. In the file
-that it creates, fill in:
+word of the work's name: a lesson is what an earlier work paid to learn, so read them before you go on. A work that
+carries out an entry of the hub's backlog names it, `--backlog <number>`: the hub then shows the work beside the entry.
+In the file that it creates, fill in:
 
 - **Intent**: the person's words, as they wrote them. A criterion lost in a rewording is one that nobody checks.
 - **Scope**: what the work changes, and what it leaves alone though a reader could expect otherwise.

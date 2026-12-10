@@ -55,18 +55,19 @@ const COMMANDS = new Map<string, Command>([
   [
     "work new",
     {
-      usage: 'work new <slug> --lane quick|standard|planned [--title "<title>"]',
+      usage: 'work new <slug> --lane quick|standard|planned [--title "<title>"] [--backlog <number>]',
       summary: "Open a work from the default branch: its file under docs/work/ and its branch.",
       run(args) {
         const { values, positionals } = parseArgs({
           args,
-          options: { lane: { type: "string" }, title: { type: "string" } },
+          options: { lane: { type: "string" }, title: { type: "string" }, backlog: { type: "string" } },
           allowPositionals: true,
         });
         const [slug, ...more] = positionals;
         if (slug === undefined || more.length > 0) throw new Error("work new takes one slug, such as add-login");
         if (values.lane === undefined) throw new Error("work new needs --lane quick, standard or planned");
-        workNew(here(), { slug, lane: values.lane, title: values.title, today: today() }, log);
+        const { lane, title, backlog } = values;
+        workNew(here(), { slug, lane, title, backlog, today: today() }, log);
       },
     },
   ],

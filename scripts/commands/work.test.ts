@@ -120,6 +120,37 @@ test("a wrong slug or lane opens nothing", () => {
   assert.equal(mustGit(repository, "branch", "--show-current"), "main");
 });
 
+test("a work that carries out an entry of the hub's backlog names it in its file, and any other names none", () => {
+  const repository = joinedProject();
+  const file = join(repository, "docs", "work", "0001-add-login.md");
+  workNew(repository, { slug: "add-login", lane: "standard", backlog: "12", today: TODAY }, () => {});
+  assert.match(
+    readFileSync(file, "utf8"),
+    /\n- Branch: work\/0001-add-login\n- Backlog: 0012\n- Opened: 2026-12-06\n\n## Intent\n/,
+  );
+  assert.equal(parseWork(readFileSync(file, "utf8")).header.get("Backlog"), "0012");
+  // A command that rewrites the file keeps the line where it is.
+  workLane(repository, "planned", () => {});
+  assert.match(
+    readFileSync(file, "utf8"),
+    /\n- Lane: planned\n- Status: open\n- Branch: .*\n- Backlog: 0012\n- Opened: /,
+  );
+
+  const other = joinedProject();
+  open(other, "fix-typo");
+  assert.doesNotMatch(readFileSync(join(other, "docs", "work", "0001-fix-typo.md"), "utf8"), /Backlog/);
+
+  // What is no number of an entry opens nothing.
+  const wrong = joinedProject();
+  for (const backlog of ["soon", "-3", "1.5", ""]) {
+    assert.throws(
+      () => workNew(wrong, { slug: "add-login", lane: "quick", backlog, today: TODAY }, () => {}),
+      new RegExp(`--backlog takes the number of an entry of the hub's backlog, such as 12: it is "${backlog}"`),
+    );
+  }
+  assert.equal(mustGit(wrong, "branch", "--show-current"), "main");
+});
+
 test("outside a project, or off a work's branch, the commands say so", () => {
   assert.throws(() => open(temporaryFolder(), "x"), /no honsha\.json at or above/);
   assert.throws(() => workCheck(joinedProject(), () => {}), /main is no work's branch/);
