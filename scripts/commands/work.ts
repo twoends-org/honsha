@@ -28,6 +28,7 @@ import {
   isClosed,
   isLane,
   LANES,
+  nameOfBranch,
   NOT_IN_QUICK,
   parseWork,
   raiseLane,
@@ -54,17 +55,24 @@ import {
   type WorkSecrets,
 } from "./scans.ts";
 
-/** The names that works already have, as files here and as branches here or on a remote. */
 const TEMPLATE = join(PLUGIN_ROOT, "templates", "work.md");
 
-function takenNames(root: string): string[] {
+const named = (file: string): string => file.replace(/\.md$/, "");
+
+/** The names that works already have, as files here and on the default branch, and as branches here or on a remote. */
+function takenNames(root: string, defaultBranch: string): string[] {
   const folder = join(root, WORK_FOLDER);
-  const files = existsSync(folder) ? readdirSync(folder).map((file) => file.replace(/\.md$/, "")) : [];
+  const files = existsSync(folder) ? readdirSync(folder).map(named) : [];
+  // A folder that starts a work from another branch, as a worktree's, may be behind the default one, which holds the
+  // works that were merged: their branches may be gone.
+  const merged = (git(root, "ls-tree", "--name-only", `refs/heads/${defaultBranch}`, `${WORK_FOLDER}/`) ?? "")
+    .split("\n")
+    .map((path) => named(path.slice(WORK_FOLDER.length + 1)));
   const ofWork = new RegExp(`^refs/(?:heads|remotes/[^/]+)/${BRANCH_PREFIX}(.+)$`);
   const branches = (git(root, "for-each-ref", "--format=%(refname)", "refs/heads", "refs/remotes") ?? "")
     .split("\n")
     .map((ref) => ofWork.exec(ref)?.[1] ?? "");
-  return [...files, ...branches];
+  return [...files, ...merged, ...branches];
 }
 
 export interface NewWork {
@@ -87,14 +95,34 @@ function catchUp(root: string, { defaultBranch, provider }: Project["profile"], 
   const remote = `origin/${defaultBranch}`;
   if (!tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok)
     log(`warning  origin did not answer, so ${defaultBranch} may be behind it`);
-  const behind = Number(git(root, "rev-list", "--count", `HEAD..refs/remotes/${remote}`) ?? 0);
+  const local = `refs/heads/${defaultBranch}`;
+  const behind = Number(git(root, "rev-list", "--count", `${local}..refs/remotes/${remote}`) ?? 0);
   if (behind === 0) return;
-  if (!tryGit(root, "merge", "--ff-only", `refs/remotes/${remote}`).ok) {
+  // The branch moves in the folder that has it taken out, which is this one or another worktree's: its files follow
+  // it there. Where no folder has it, its name alone moves. Either way it only goes forward.
+  const folder = folderOf(root, local);
+  const followed =
+    folder === null
+      ? tryGit(root, "fetch", "--quiet", ".", `refs/remotes/${remote}:${local}`)
+      : tryGit(folder, "merge", "--ff-only", `refs/remotes/${remote}`);
+  if (!followed.ok) {
     throw new Error(
-      `${defaultBranch} is ${behind} commit${behind === 1 ? "" : "s"} behind ${remote} and cannot simply follow it: tell the person, who brings the two together`,
+      `${defaultBranch} is ${behind} commit${behind === 1 ? "" : "s"} behind ${remote} and cannot simply follow it${folder === null ? "" : `, in ${folder}`}: tell the person, who brings the two together`,
     );
   }
   log(`updated  ${defaultBranch} to ${remote}`);
+}
+
+/** The folder, this one or another worktree's, that has a branch taken out, or null where none has. */
+function folderOf(root: string, ref: string): string | null {
+  const trees = (git(root, "worktree", "list", "--porcelain") ?? "").split(/\r?\n\r?\n/);
+  const tree = trees.find((each) => each.split(/\r?\n/).includes(`branch ${ref}`));
+  return tree === undefined ? null : (/^worktree (.+)$/m.exec(tree)?.[1] ?? null);
+}
+
+/** What a session does where a work cannot start, in a folder that may be a worktree. */
+function startFrom(defaultBranch: string): string {
+  return `switch to ${defaultBranch} first, or, where another folder has it, to its commit: \`git switch --detach ${defaultBranch}\``;
 }
 
 export function workNew(folder: string, { slug, lane, title, backlog, today }: NewWork, log: Log): void {
@@ -112,15 +140,26 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
       `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch of this repository: the person corrects \`defaultBranch\` there`,
     );
   }
-  const current = git(root, "branch", "--show-current");
-  if (current !== profile.defaultBranch) {
+  // A work starts at the default branch's commit: from that branch, or from one that holds nothing of its own, as
+  // the branch of a new worktree does, where the default one cannot be taken out since another folder has it.
+  const { defaultBranch } = profile;
+  const current = git(root, "branch", "--show-current") ?? "";
+  const elsewhere = current !== defaultBranch;
+  const local = `refs/heads/${defaultBranch}`;
+  if (elsewhere && (nameOfBranch(current) !== null || git(root, "rev-parse", "--verify", "--quiet", local) === null)) {
     throw new Error(
-      `a work starts from ${profile.defaultBranch}, and this is ${current || "no branch"}: switch to it first`,
+      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}: ${startFrom(defaultBranch)}`,
     );
   }
   catchUp(root, profile, log);
+  const own = elsewhere ? Number(mustGit(root, "rev-list", "--count", `${local}..HEAD`)) : 0;
+  if (own > 0) {
+    throw new Error(
+      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}, with ${own} commit${own === 1 ? "" : "s"} that ${defaultBranch} lacks: ${startFrom(defaultBranch)}`,
+    );
+  }
 
-  const name = workName(highestNumber(takenNames(root)) + 1, slug);
+  const name = workName(highestNumber(takenNames(root, defaultBranch)) + 1, slug);
   const branch = `${BRANCH_PREFIX}${name}`;
   const path = `${WORK_FOLDER}/${name}.md`;
   let text = renderWork(readFileSync(TEMPLATE, "utf8"), {
@@ -136,7 +175,7 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
     text = text.replace(/^- Branch: .*$/m, (entry) => `${entry}\n- Backlog: ${backlog.padStart(4, "0")}`);
   }
 
-  mustGit(root, "switch", "--create", branch);
+  mustGit(root, "switch", "--create", branch, ...(elsewhere ? [local] : []));
   mkdirSync(join(root, WORK_FOLDER), { recursive: true });
   writeFileSync(join(root, path), text);
   log(`created  ${path}`);
@@ -270,7 +309,8 @@ function firstAssessment({ root, profile }: Project): string[] {
   if (never.length === 0) return [];
   return [
     `The project was never assessed for ${never.map((kind) => KIND[kind].what).join(" and for ")}. Tell the person that this comes next: when`,
-    `they say that the work is merged, and unless they say no, switch to ${profile.defaultBranch} and follow the skill \`honsha:assessment\`.`,
+    `they say that the work is merged, and unless they say no, switch to ${profile.defaultBranch}, or to its commit where another folder has it`,
+    `(\`git switch --detach ${profile.defaultBranch}\`), and follow the skill \`honsha:assessment\`.`,
   ];
 }
 

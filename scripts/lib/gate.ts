@@ -24,7 +24,7 @@ export function editRefusal({ path, hasCommit, branch, defaultBranch, read }: Ed
   if (name === null) {
     return (
       `No work is open: ${branch || "HEAD"} is not a work's branch (\`${BRANCH_PREFIX}<number>-<slug>\`). ` +
-      `Follow the skill \`honsha:work\` from its first step; \`honsha work new\`, from ${defaultBranch}, opens the work.`
+      `Follow the skill \`honsha:work\` from its first step; \`honsha work new\` opens the work, from ${defaultBranch} or from a branch that holds nothing of its own.`
     );
   }
   const file = `${WORK_FOLDER}/${name}.md`;

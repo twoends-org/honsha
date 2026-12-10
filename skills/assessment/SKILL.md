@@ -10,7 +10,8 @@ the quality of its code, or both. It is a work of the quick lane whose one chang
 `docs/security/assessment.md` and `docs/quality/assessment.md`, which the person merges. Agents with a fresh context
 read the project, and a command writes what they answer: your own view is not a report's.
 
-1. On the default branch, with nothing uncommitted, run `honsha assess`. Alone it assesses both; `honsha assess security`
+1. On the default branch, or on a branch that holds nothing of its own, with nothing uncommitted, run `honsha assess`.
+   Alone it assesses both; `honsha assess security`
    or `honsha assess quality` assesses the one that the person asked for, or that the session's start said is due.
 2. Start the agents that it names, together, each with the prompt that it prints and nothing more. Their answers are
    kept as they end: when they have ended, `honsha assess record` writes the reports and the work's outcome, and

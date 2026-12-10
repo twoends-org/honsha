@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { basename, join } from "node:path";
 import { test } from "node:test";
 import {
   closeOnYes,
@@ -101,6 +101,46 @@ test("a work starts from the default branch, in a repository that has a commit",
   const empty = temporaryRepository();
   writeFileSync(join(empty, "honsha.json"), "{}\n");
   assert.throws(() => open(empty, "first"), /has no commit yet/);
+});
+
+test("a work starts from a branch that holds nothing of its own, as a new worktree's, at the default branch's commit", () => {
+  const repository = joinedProject();
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
+  // The default branch went on after the worktree was made: the work starts from where it is now.
+  commitFile(repository, "later.txt", "one\n");
+  open(tree, "add-login");
+  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0001-add-login");
+  assert.equal(mustGit(tree, "rev-parse", "HEAD"), mustGit(repository, "rev-parse", "main"));
+  assert.ok(existsSync(join(tree, "later.txt")), "the work started behind the default branch");
+  assert.ok(existsSync(join(tree, "docs", "work", "0001-add-login.md")));
+  assert.equal(mustGit(repository, "branch", "--show-current"), "main");
+
+  // On no branch at all, at a commit of the default one.
+  const loose = join(temporaryFolder(), "loose");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", loose);
+  open(loose, "second");
+  assert.equal(mustGit(loose, "branch", "--show-current"), "work/0002-second");
+
+  // A branch with a commit of its own is no start: the work would hold what the default branch does not.
+  const busy = join(temporaryFolder(), "busy");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "busy", busy);
+  commitFile(busy, "own.txt", "one\n");
+  assert.throws(
+    () => open(busy, "third"),
+    /^Error: a work starts from main, and this is busy, with 1 commit that main lacks: .*`git switch --detach main`/,
+  );
+  assert.equal(mustGit(busy, "branch", "--show-current"), "busy");
+});
+
+test("the number counts the works that the default branch holds, from a folder that is behind it", () => {
+  const repository = joinedProject();
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
+  // A work was merged since, and its branch is gone: the default branch's files alone tell of it.
+  commitFile(repository, "docs/work/0001-first.md", "# 0001 First\n");
+  open(tree, "second");
+  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0002-second");
 });
 
 test("where the profile names a default branch that the repository does not have, it says so and opens nothing", () => {
@@ -261,7 +301,7 @@ test("closing records the verification in one commit of the file alone", () => {
   // A project that was never assessed, as one that has just joined, is assessed next, without anyone asking.
   assert.match(
     shown,
-    /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: when\nthey say that the work is merged, and unless they say no, switch to main and follow the skill `honsha:assessment`\.$/,
+    /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: when\nthey say that the work is merged, and unless they say no, switch to main, or to its commit where another folder has it\n\(`git switch --detach main`\), and follow the skill `honsha:assessment`\.$/,
   );
 });
 
@@ -352,8 +392,55 @@ test("a work starts from where the host has the default branch, which follows th
   commitFile(repository, "local.txt", "one\n");
   commitFile(elsewhere, "more.txt", "one\n");
   mustGit(elsewhere, "push", "origin", "main");
-  assert.throws(() => open(repository, "next"), /main is 1 commit behind origin\/main and cannot simply follow it/);
+  // The folder that has the branch is named: from a worktree it is another one.
+  assert.throws(
+    () => open(repository, "next"),
+    /main is 1 commit behind origin\/main and cannot simply follow it, in .+: tell the person/,
+  );
   assert.equal(mustGit(repository, "branch", "--show-current"), "main");
+});
+
+test("from a worktree the default branch follows the host in the folder that has it, or by its name where none has", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const repository = joinedProject({ verify: [PASSES], provider: "github" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  mustGit(repository, "push", "origin", "main");
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
+  const elsewhere = temporaryFolder();
+  mustGit(elsewhere, "clone", remote, ".");
+  commitFile(elsewhere, "merged.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+
+  assert.ok(open(tree, "add-login").includes("updated  main to origin/main"));
+  assert.ok(existsSync(join(repository, "merged.txt")), "the folder that has the default branch did not follow");
+  assert.ok(existsSync(join(tree, "merged.txt")), "the work started behind the host");
+
+  // What the folder that has the branch cannot follow is the person's to sort out there: the refusal names the folder.
+  commitFile(elsewhere, "merged.txt", "two\n");
+  mustGit(elsewhere, "push", "origin", "main");
+  writeFileSync(join(repository, "merged.txt"), "the person's\n");
+  const other = join(temporaryFolder(), "other");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "other", other);
+  assert.throws(
+    () => open(other, "next"),
+    new RegExp(`main is 1 commit behind origin/main and cannot simply follow it, in .*${basename(repository)}: tell`),
+  );
+  assert.equal(mustGit(other, "branch", "--show-current"), "other");
+  assert.equal(readFileSync(join(repository, "merged.txt"), "utf8"), "the person's\n");
+  mustGit(repository, "checkout", "--", "merged.txt");
+
+  // No folder has the default branch taken out: its name alone moves.
+  mustGit(repository, "switch", "--detach");
+  commitFile(elsewhere, "more.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+  const loose = join(temporaryFolder(), "loose");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", loose);
+  assert.ok(open(loose, "next").includes("updated  main to origin/main"));
+  assert.equal(mustGit(repository, "rev-parse", "main"), mustGit(repository, "rev-parse", "origin/main"));
+  assert.ok(existsSync(join(loose, "more.txt")));
+  assert.ok(!existsSync(join(repository, "more.txt")), "a folder that is on no branch was moved");
 });
 
 test("a push that fails leaves the work closed, and closing again pushes it", () => {
