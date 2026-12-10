@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { closeOnYes, commitFile, fillWork, isolateGit, joinedProject } from "../lib/testing.ts";
+import { closeOnYes, commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
 import { review } from "./review.ts";
 import { workCheck, workNew } from "./work.ts";
 
@@ -33,11 +33,18 @@ function lcov(files: string[], counted: number, missedFrom: number): string {
  * An open work, with its file complete, in a project whose checks write the coverage report: on its branch, each
  * file of `added` is committed.
  */
-function measured(report: string, added: Record<string, string>, profile: object = {}, lane = "quick"): string {
+function measured(
+  report: string,
+  added: Record<string, string>,
+  profile: object = {},
+  lane = "quick",
+  before: Record<string, string> = {},
+): string {
   const repository = joinedProject({ verify: ["node report.mjs"], coverageReport: REPORT, ...profile });
   commitFile(repository, ".gitignore", "coverage/\n");
   commitFile(repository, "report.mjs", WRITER);
   commitFile(repository, "lcov.txt", report);
+  for (const [file, text] of Object.entries(before)) commitFile(repository, file, text);
   workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
   fillWork(repository, NAME);
   for (const [file, text] of Object.entries(added)) commitFile(repository, file, text);
@@ -68,6 +75,18 @@ test("under the profile's minimum the work does not close, in the quick lane too
     () => workCheck(repository, () => {}),
     /cannot be closed yet: the tests run 84% of the 13 lines that the change adds and the coverage report counts, and the profile asks for 90% \(`coverageMinimum`\)\. Run by no test: src\/a\.js 9-10$/,
   );
+});
+
+test("the added lines are the same whatever form the person's git gives a diff", () => {
+  // Each of these changes what `git diff` prints for whoever set it: the names' prefixes, or what lies between hunks.
+  const bare = measured(lcov(["src/a.js"], 10, 9), { "src/a.js": code(10) });
+  mustGit(bare, "config", "diff.noprefix", "true");
+  assert.throws(() => workCheck(bare, () => {}), /the tests run 80% of the 10 lines/);
+
+  const changed = code(10).replace("step2();", "other2();").replace("step5();", "other5();");
+  const near = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": changed }, {}, "quick", { "src/a.js": code(10) });
+  mustGit(near, "config", "diff.interHunkContext", "3");
+  assert.throws(() => workCheck(near, () => {}), /the tests run 50% of the 2 lines/);
 });
 
 test("the minimum is the profile's own", () => {

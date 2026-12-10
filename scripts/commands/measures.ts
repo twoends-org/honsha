@@ -22,14 +22,19 @@ import { REVIEWED } from "../lib/work.ts";
 /** How many files a list names before it says how many more there are. */
 const SHOWN = 20;
 
-/** The lines that the commits after `base` add, the work's files apart. */
+/**
+ * The lines that the commits after `base` add, the work's files apart. The diff is asked for in the one form that is
+ * read here, whatever the person's own git is set to print: a form that is not read would count no line, and a work
+ * with no line to count passes.
+ */
 function linesAdded(root: string, base: string): Lines {
   const diff = mustGit(
     root,
-    "-c",
-    "core.quotepath=false",
     "diff",
     "--unified=0",
+    "--inter-hunk-context=0",
+    "--src-prefix=a/",
+    "--dst-prefix=b/",
     "--no-renames",
     "--no-color",
     "--no-ext-diff",
