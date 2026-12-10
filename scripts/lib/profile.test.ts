@@ -55,6 +55,19 @@ test("a list holds no empty entry", () => {
   assert.throws(() => parseProfile('{"sensitivePaths": ["src/auth", " "]}'), /"sensitivePaths" must be/);
 });
 
+test("a sensitive path is a file or a folder as git names it, and what would never match is refused", () => {
+  const read = ["src/auth", "src/auth/", "db/schema.sql", "config", "src/[id]/page.tsx".replaceAll(/[[\]]/g, "_")];
+  assert.deepEqual(parseProfile(JSON.stringify({ sensitivePaths: read })).sensitivePaths, read);
+  // A pattern, another system's separator, a path from somewhere else: none is read as the person meant it.
+  for (const path of ["src/billing/**", "*.sql", "src/au?h", "./src/auth", "/src/auth", "src\\auth", "../shared"]) {
+    assert.throws(
+      () => parseProfile(JSON.stringify({ sensitivePaths: ["src/auth", path] })),
+      /"sensitivePaths" must be a list of paths, each a file or a folder from the repository's root.*no pattern/,
+      path,
+    );
+  }
+});
+
 test("a repository is public only where its profile says so, with true or false", () => {
   assert.equal(parseProfile("{}").public, false);
   assert.equal(parseProfile('{"public": true}').public, true);

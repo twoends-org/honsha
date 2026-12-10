@@ -80,6 +80,14 @@ const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as
 const isInside = (value: unknown): boolean =>
   isText(value) && !isAbsolute(value as string) && !(value as string).split(/[\\/]/).includes("..");
 
+/**
+ * A path that a changed file can be under, as git names files: from the root, with `/`, and as it is written. The
+ * entries are compared and not matched, so a pattern would name nothing, and the security reviewer would silently
+ * never be called for what the person meant.
+ */
+const isListedPath = (value: unknown): boolean =>
+  isInside(value) && !/[*?\\]/.test(value as string) && !/^\.?\//.test(value as string);
+
 const ACCEPTED_KEYS = ["accepted", "id", "package"];
 
 /** An entry with its three keys and no other: a key that is misspelt is not silently ignored here either. */
@@ -106,7 +114,10 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
   ],
   provider: [(value) => value === "github" || value === "other" || value === "none", '"github", "other" or "none"'],
   verify: [isTextList, "a list of commands"],
-  sensitivePaths: [isTextList, "a list of paths"],
+  sensitivePaths: [
+    (value) => Array.isArray(value) && value.every(isListedPath),
+    "a list of paths, each a file or a folder from the repository's root, written with `/` as git names it: no pattern is read, `*` and `?` included",
+  ],
   securityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
   qualityAssessmentDays: [isDays, "a whole number of days, 1 or more"],
   public: [(value) => typeof value === "boolean", "true or false"],
