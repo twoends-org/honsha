@@ -1,6 +1,9 @@
 import assert from "node:assert/strict";
+import { readdirSync, readFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { JUDGING, parseLevels, settingOf } from "./levels.ts";
+import { AGENTS_EFFORT, JUDGING, parseLevels, settingOf } from "./levels.ts";
+import { PLUGIN_ROOT } from "./paths.ts";
 
 test("the file gives a level its model, its effort or both, and nothing else", () => {
   assert.deepEqual(parseLevels('{"strong": {"model": " model-x ", "effort": "high"}, "light": {"effort": "low"}}'), {
@@ -32,4 +35,14 @@ test("an agent of the plugin's starts as the level of who judges says, and anoth
   assert.deepEqual(settingOf("general-purpose", levels), {});
   assert.deepEqual(settingOf("other:reviewer", levels), {});
   assert.deepEqual(settingOf("honsha:reviewer", { light: { model: "model-y" } }), {});
+});
+
+test("the effort that the commands say the agents ask for is the one that each agent's file asks for", () => {
+  const agents = readdirSync(join(PLUGIN_ROOT, "agents")).filter((name) => name.endsWith(".md"));
+  assert.equal(agents.length, 4);
+  for (const name of agents) {
+    const header = readFileSync(join(PLUGIN_ROOT, "agents", name), "utf8").split("\n---")[0] ?? "";
+    assert.match(header, new RegExp(`^effort: ${AGENTS_EFFORT}$`, "m"), name);
+    assert.doesNotMatch(header, /^model:/m, name);
+  }
 });

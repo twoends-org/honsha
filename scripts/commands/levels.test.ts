@@ -23,7 +23,9 @@ test("with nothing written every level leaves its model and its effort unsaid", 
   const text = said((log) => levels(log, home));
   assert.match(text, /^The levels of the plugin's agents on this machine, by .+\/\.honsha\/levels\.json:$/m);
   const unsaid = "model: the session's, effort: the platform's own";
-  assert.ok(text.includes(`light    ${unsaid}\nstandard ${unsaid}\nstrong   ${unsaid}\n`), text);
+  // The level of the plugin's agents says the effort that their own files ask for, which is no word of the platform's.
+  const judging = "model: the session's, effort: the agents' own (`high`)";
+  assert.ok(text.includes(`light    ${unsaid}\nstandard ${unsaid}\nstrong   ${judging}\n`), text);
   assert.match(text, /^The reviewers and the assessors are `strong`\.$/m);
   assert.ok(!existsSync(home), "saying the levels wrote something");
 });
@@ -56,7 +58,12 @@ test("a level leaves a model or an effort unsaid again, and the file goes with t
   assert.deepEqual(written(home), { strong: { effort: "high" } });
   assert.equal(
     said((log) => levelsUnset("strong", "effort", log, home)),
-    "ok       the effort of `strong` is the platform's own on this machine",
+    "ok       the effort of `strong` is the agents' own (`high`) on this machine",
+  );
+  levelsSet("light", "effort", "low", quiet, home);
+  assert.equal(
+    said((log) => levelsUnset("light", "effort", log, home)),
+    "ok       the effort of `light` is the platform's own on this machine",
   );
   assert.ok(!existsSync(join(home, "levels.json")));
   // What was unsaid already is left as it was.

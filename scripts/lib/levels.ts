@@ -1,6 +1,7 @@
-// The levels of the plugin's agents. The plugin names no model and no effort: it gives each of its agents a level, and
-// a file in the plugin's folder of the person's home, which `honsha levels` writes, says which model and which effort
-// a level is on that machine. An agent runs as the platform would start it in what its level leaves unsaid.
+// The levels of the plugin's agents. The plugin names no model: it gives each of its agents a level, and a file in the
+// plugin's folder of the person's home, which `honsha levels` writes, says which model and which effort a level is on
+// that machine. Where the level leaves the model unsaid an agent runs on the session's; where it leaves the effort
+// unsaid, at the one that the agent's own file asks for.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -18,6 +19,9 @@ export const LEVELS_FILE = "levels.json";
 
 /** The level of whoever judges the work of another: a judgement is not given to less than the strongest. */
 export const JUDGING: Level = "strong";
+
+/** The effort that the file of each of the plugin's agents asks for, and that its level can change. A test holds it. */
+export const AGENTS_EFFORT = "high";
 
 /** Every agent of the plugin is a reviewer or an assessor. */
 const AGENT_LEVEL: Record<string, Level> = {

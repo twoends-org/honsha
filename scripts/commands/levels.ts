@@ -1,9 +1,11 @@
 // `honsha levels`: which model and which effort each level of the plugin's agents is on this machine. The plugin
-// names neither, and an agent runs as the platform would start it in what its level leaves unsaid. What the commands
-// write is kept in the plugin's folder of the person's home, for every project on the machine.
+// names no model, and its agents' own files ask for an effort: that is what an agent runs on where its level says
+// nothing. What the commands write is kept in the plugin's folder of the person's home, for every project on the
+// machine.
 
 import { join } from "node:path";
 import {
+  AGENTS_EFFORT,
   JUDGING,
   type Level,
   LEVELS,
@@ -17,8 +19,14 @@ import {
 import { homeFolder } from "../lib/paths.ts";
 import type { Log } from "../lib/project.ts";
 
-/** What an agent runs on where its level says nothing of it. */
-const UNSAID: Record<Part, string> = { model: "the session's", effort: "the platform's own" };
+/**
+ * What an agent runs on where its level says nothing of it. The plugin's agents are all of one level, and their own
+ * files ask for an effort; the other levels have no agent yet, and one of theirs would start as the platform starts it.
+ */
+function unsaid(level: Level, part: Part): string {
+  if (part === "model") return "the session's";
+  return level === JUDGING ? `the agents' own (\`${AGENTS_EFFORT}\`)` : "the platform's own";
+}
 
 function levelOf(word: string): Level {
   const level = LEVELS.find((each) => each === word);
@@ -37,16 +45,16 @@ function fileOf(home: string): string {
 }
 
 /** A level in a few words: `model: \`x\`, effort: the platform's own`. */
-export function settingLine(setting: Setting): string {
-  return PARTS.map((part) => `${part}: ${setting[part] === undefined ? UNSAID[part] : `\`${setting[part]}\``}`).join(
-    ", ",
-  );
+export function settingLine(level: Level, setting: Setting): string {
+  return PARTS.map(
+    (part) => `${part}: ${setting[part] === undefined ? unsaid(level, part) : `\`${setting[part]}\``}`,
+  ).join(", ");
 }
 
 export function levels(log: Log, home = homeFolder()): void {
   const given = readLevels(home);
   log(`The levels of the plugin's agents on this machine, by ${fileOf(home)}:`);
-  for (const level of LEVELS) log(`${level.padEnd(8)} ${settingLine(given[level] ?? {})}`);
+  for (const level of LEVELS) log(`${level.padEnd(8)} ${settingLine(level, given[level] ?? {})}`);
   log("");
   log(`The reviewers and the assessors are \`${JUDGING}\`.`);
 }
@@ -70,5 +78,5 @@ export function levelsUnset(levelWord: string, partWord: string, log: Log, home 
   const given = readLevels(home);
   const { [part]: gone, ...kept } = given[level] ?? {};
   if (gone !== undefined) writeLevels(home, { ...given, [level]: kept });
-  log(`ok       the ${part} of \`${level}\` is ${UNSAID[part]} on this machine`);
+  log(`ok       the ${part} of \`${level}\` is ${unsaid(level, part)} on this machine`);
 }

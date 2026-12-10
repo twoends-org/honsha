@@ -69,14 +69,14 @@ test("it says so where the profile names a default branch that the repository do
 test("it says which model and effort the reviewers and assessors run on, in a project and outside one", () => {
   const home = temporaryFolder();
   const unsaid =
-    /^ok {7}the reviewers and assessors run on model: the session's, effort: the platform's own: `honsha levels set strong model\|effort <name>` gives them another$/m;
+    /^ok {7}the reviewers and assessors run on model: the session's, effort: the agents' own \(`high`\): `honsha levels set strong model\|effort <name>` gives them another$/m;
   assert.match(shown(temporaryFolder(), home), unsaid);
   assert.match(shown(joinedProject(), home), unsaid);
 
   writeFileSync(join(home, "levels.json"), '{"strong": {"model": "model-x"}}\n');
   assert.match(
     shown(temporaryFolder(), home),
-    /^ok {7}the reviewers and assessors run on model: `model-x`, effort: the platform's own: /m,
+    /^ok {7}the reviewers and assessors run on model: `model-x`, effort: the agents' own \(`high`\): /m,
   );
   writeFileSync(join(home, "levels.json"), '{"strong": {"model": "model-x", "effort": "high"}}\n');
   assert.match(shown(temporaryFolder(), home), /run on model: `model-x`, effort: `high`: /);
@@ -244,7 +244,7 @@ test("of a project on GitHub it says whether the host protects the default branc
   const hostless = joinedProject({ verify: ["pnpm test"] });
   const told = shown(hostless).replace(hostless.replaceAll("\\", "/"), "<the project>");
   assert.match(told, /^In this project, <the project>:$/m);
-  assert.doesNotMatch(told, /GitHub|gh|pipeline|host/);
+  assert.doesNotMatch(told, /GitHub|\bgh\b|pipeline|host/);
 });
 
 test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {
