@@ -436,8 +436,13 @@ test("in a repository that anyone can read, a close commits no word of what the 
   // The author writes parts of the work's file itself, and is told what not to write there.
   const told = record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
   assert.match(told, /Anyone can read this repository/);
-  assert.match(told, /write of what the security reviewer found in no committed file, the work's file included/);
-  assert.match(told, /name it by its round and its number/);
+  assert.match(
+    told,
+    /this work does not correct, is written in no committed file,\nthe work's file and a lesson included/,
+  );
+  assert.match(told, /of what\nthe person decided about it too, name it by its round and its number/);
+  // What the lines after a failed round ask, a test, a comment, a lesson, is of the correction, and is not forbidden.
+  assert.match(told, /A finding that the work corrects is told by its correction/);
   assert.match(told, /of the security reviewer's the count alone/);
 
   closeOnYes(repository, TODAY, () => {});

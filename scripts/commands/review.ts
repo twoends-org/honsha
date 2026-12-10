@@ -378,11 +378,15 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   // The close keeps the security reviewer's words out of the work's file; the author writes the rest of that file.
   const guarded = profile.public && round.reviewers.includes("security-reviewer");
   if (guarded && reviewer === "security-reviewer") {
+    // What a work corrects is published with its correction; what it leaves open would be published alone.
     log(
-      "Anyone can read this repository (`public` in `honsha.json`): write of what the security reviewer found in no committed file, the work's file included,",
+      "Anyone can read this repository (`public` in `honsha.json`). What the security reviewer found, and this work does not correct, is written in no committed file,",
     );
     log(
-      "and in no commit's message. Tell it to the person in the session alone; where the work's file must speak of a finding, name it by its round and its number.",
+      "the work's file and a lesson included, and in no commit's message: tell it to the person in the session alone. Where the work's file must speak of it, of what",
+    );
+    log(
+      "the person decided about it too, name it by its round and its number. A finding that the work corrects is told by its correction, its test and its lesson, as any other.",
     );
   }
 
