@@ -557,6 +557,10 @@ test("a close is taken up again for the change that it verified, and for no comm
   commitFile(repository, "more.txt", "nobody checked this\n");
   assert.throws(() => workClose(repository, TODAY, () => {}), /commits were made after the close/);
   assert.equal(tryGit(remote, "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
+  // Taken back by another commit, it is still in the history that the push would send.
+  mustGit(repository, "revert", "--no-edit", "HEAD");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /commits were made after the close/);
+  assert.throws(() => workCheck(repository, () => {}), /commits were made after the close/);
 
   // Nor after the work was opened again and its file set back to what the close had left.
   workReopen(repository, () => {});

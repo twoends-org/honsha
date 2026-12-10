@@ -56,7 +56,8 @@ test("a list holds no empty entry", () => {
 });
 
 test("a sensitive path is a file or a folder as git names it, and what would never match is refused", () => {
-  const read = ["src/auth", "src/auth/", "db/schema.sql", "config", "src/[id]/page.tsx".replaceAll(/[[\]]/g, "_")];
+  // Folders are named with brackets, signs and spaces too: only what no file's path could begin with is refused.
+  const read = ["src/auth", "src/auth/", "db/schema.sql", "config", "src/[id]/page.tsx", "app/(auth)", "my docs/a+b"];
   assert.deepEqual(parseProfile(JSON.stringify({ sensitivePaths: read })).sensitivePaths, read);
   // A pattern, another system's separator, a path from somewhere else: none is read as the person meant it.
   for (const path of ["src/billing/**", "*.sql", "src/au?h", "./src/auth", "/src/auth", "src\\auth", "../shared"]) {

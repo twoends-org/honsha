@@ -291,8 +291,15 @@ function heldClosed(root: string, work: CurrentWork): void {
         "on the person's word; where the work was closed in another folder or on another machine, tell the person",
     );
   }
+  // The commits and not what they leave: one that another took back is still in the history that the push sends.
   const file = work.path.replaceAll("\\", "/");
-  const after = git(root, "diff", "--name-only", verified, "HEAD", "--", ":/", `:(exclude)${file}`);
+  const after = git(root, "log", "--format=%H", `${verified}..HEAD`, "--", ":/", `:(exclude)${file}`);
+  if (after === null) {
+    throw new Error(
+      `the commit that the close of ${work.name} verified, ${verified.slice(0, 7)}, is not in this repository any more, so the close is not ` +
+        "taken up again. Open the work again with `honsha work reopen`, and finish as the skill says, on the person's word",
+    );
+  }
   if (after !== "") {
     throw new Error(
       `commits were made after the close of ${work.name} verified it, on ${verified.slice(0, 7)}: nobody checked them, and the close is not ` +

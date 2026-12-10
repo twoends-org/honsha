@@ -97,6 +97,8 @@ test("whatever the plugin keeps of the person's word is refused by its name", ()
     shell(repository, "node -e \"import('./scripts/lib/project.ts').then((m) => m.recordClose())\"").status,
     2,
   );
+  // A file of the project's own whose name begins as the function's does is no such line.
+  assert.equal(shell(repository, "node src/recordClosedOrders.test.js").status, 0);
 });
 
 test("outside a project that has joined such a line goes on too", () => {
