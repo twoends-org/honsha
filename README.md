@@ -37,8 +37,9 @@ It is being built step by step. This file names only what exists.
   file receives one line for each and what the last one left open. Where the profile says that anyone can read the
   repository (`public`), of what the security reviewer left open it receives the count alone: the report stays on the
   machine that made the review.
-- **The agents' model and effort.** The plugin names no model and no effort. Its reviewers and assessors have a
-  level, `strong`, and start as the platform would start them unless the machine says what that level is:
+- **The agents' model and effort.** The plugin names no model. Its reviewers and assessors have a level, `strong`:
+  they run on the session's model, and at the effort that their own files ask for, `high`, unless the machine says
+  what that level is:
   `honsha levels set strong model <a model>` and `honsha levels set strong effort <an effort>`, each with a name that
   the platform takes for an agent's, and `honsha levels unset strong model` or `effort` to go back. It holds for
   every project on the machine, and is kept in `.honsha/levels.json` in the person's home. The hook that starts an
@@ -235,13 +236,36 @@ Git for Windows, and `verify` says so where it finds none. On Windows that `sh` 
 system's. It is `sh` and not bash: what bash alone reads, `[[ ]]` for instance, passes where `sh` is bash and fails
 where it is not.
 
-## Try it
+## Install it
 
-It needs Node.js 26 or later and git. From a checkout:
+It needs Node.js 26 or later and git. On an older Node.js the plugin cannot run and says so: `honsha` names the
+version that it needs, and in a repository that has joined the session is told at its start, and its edits are refused
+until a newer one is there. Elsewhere it stays silent.
+
+This repository is also the marketplace that holds the plugin. In a session of Claude Code, with the address of this
+repository on GitHub:
+
+```
+/plugin marketplace add <owner>/<repository>
+/plugin install honsha@honsha
+/reload-plugins
+```
+
+From a shell it is `claude plugin marketplace add <owner>/<repository>` and `claude plugin install honsha@honsha`,
+and a new session loads it. It is installed for the person, in every project of the machine, and does nothing in a
+repository that has not joined. `claude plugin update honsha@honsha` takes a newer version: by default nothing updates
+it by itself. `claude plugin uninstall honsha@honsha` removes it; the three git hooks that it placed in a repository
+stay, and act while that repository holds its `honsha.json`, until their files are deleted.
+
+To try it from a checkout, for one session and without installing it:
 
 ```
 claude --plugin-dir <this folder>
 ```
+
+`honsha` is a command of the session: Claude Code puts the plugin's `bin` folder on the path of the shell of its Bash
+tool, and that is where the commands of this file are run. A command that this file calls the person's is one that
+the session runs when they ask for it.
 
 ## Work on it
 
