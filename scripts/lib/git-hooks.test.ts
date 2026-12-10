@@ -1,5 +1,6 @@
 import assert from "node:assert/strict";
-import { spawnSync } from "node:child_process";
+import { spawn, spawnSync } from "node:child_process";
+import { once } from "node:events";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
 import { test } from "node:test";
@@ -202,6 +203,20 @@ test("a commit that would bring a secret in is refused, and its value is not pri
   assert.match(refused.output, /honsha: gitleaks found a secret in what this commit would add/);
   assert.match(refused.output, /settings\.js/);
   assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
+  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
+});
+
+test("the secret is refused also where nobody reads what the check says to its end", withGitleaks, async () => {
+  const { repository } = scannedRepository();
+  mustGit(repository, "add", "settings.js");
+  // As `git commit … | head -n 1` leaves it: whoever reads the commit's output has gone before gitleaks writes.
+  const unread = spawn("git", ["commit", "--message", "feat: add the settings"], {
+    cwd: repository,
+    stdio: ["ignore", "pipe", "pipe"],
+  });
+  unread.stdout.destroy();
+  unread.stderr.destroy();
+  await once(unread, "close");
   assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
 });
 
