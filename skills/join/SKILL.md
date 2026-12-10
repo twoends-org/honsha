@@ -17,7 +17,8 @@ session here starts with the workflow.
    templates and the pre-push guard, and says what comes next.
 3. Put the profile to the person in one message. Show what was detected, the default branch and the host, for their
    yes. Ask what nothing detects, each with the answer that you recommend: the language of the project's documents
-   (`language`), the commands that check the project (`verify`), whether anyone can read the repository (`public`),
+   (`language`), the commands that check the project (`verify`, which run in `sh` on every machine, Windows
+   included), whether anyone can read the repository (`public`),
    and the paths that are always read for security (`sensitivePaths`). Where the project's tests can write a
    coverage report in LCOV, ask whether a work's added lines are held to it (`coverageReport`, written by a command
    of `verify` and ignored by git, and `coverageMinimum`).

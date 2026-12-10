@@ -13,7 +13,7 @@ const HOST_SAYS = process.env[VARIABLE];
 // the process that starts the program, not from the one given to the program, so it is set here, for this process.
 process.env[VARIABLE] = "1";
 
-/** The environment for a command that is the project's own, as one of `verify`: the host's, as its shell runs it. */
+/** The environment for a command that is the project's own, as one of `verify`: the host's, as it is without the plugin. */
 export function hostEnvironment(): NodeJS.ProcessEnv {
   return { ...process.env, [VARIABLE]: HOST_SAYS };
 }

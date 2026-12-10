@@ -158,7 +158,7 @@ It is being built step by step. This file names only what exists.
 | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | `honsha init [folder]`                    | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again.  |
 | `honsha work new <slug> --lane <lane>`    | Opens a work from the default branch: its file and its branch.                    |
-| `honsha verify`                           | Runs the profile's `verify` commands, in the system's shell. One line per pass.   |
+| `honsha verify`                           | Runs the profile's `verify` commands, in `sh` on every system. One line per pass. |
 | `honsha review`                           | Runs the checks, builds the round's pack and names the reviewers to start.        |
 | `honsha review record`                    | Records the answers kept as the reviewers ended, and says what comes next.        |
 | `honsha work lane <lane>`                 | Has the current work take a larger lane. A lane is never made smaller.            |
@@ -216,8 +216,12 @@ entry; the plugin writes the number it is given, in four digits or more, and rea
 `ghe.com` are GitHub, and any other host is `"other"`. A GitHub Enterprise server under another name is the person's
 to set to `"github"`.
 
-The commands of `verify` run in the system's shell, which is `cmd.exe` on Windows and `sh` elsewhere. A check that
-must behave alike on every machine of a team belongs in a script of the project, which `verify` then names.
+The commands of `verify` run in `sh` on every system, so that a command written once holds alike on each machine
+and is read as a session's own shell reads it. Windows has no `sh` of its own: there it is the one that comes with
+Git for Windows, and `verify` says so where it finds none. On Windows that `sh` takes an argument that begins with
+`/` for a path and rewrites it, and finds the tools that come with git, `find` and `sort` among them, before the
+system's. It is `sh` and not bash: what bash alone reads, `[[ ]]` for instance, passes where `sh` is bash and fails
+where it is not.
 
 ## Try it
 
