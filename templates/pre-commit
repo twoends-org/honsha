@@ -4,13 +4,17 @@
 # Refuses a commit that would bring a secret in: gitleaks reads what is staged, and prints no secret's value. Where
 # gitleaks is not installed, or does not run to its end, the commit goes on: a tool that is missing or broken keeps no
 # commit from being made. A hook that the repository had before this one is kept beside it as `pre-commit.own`, and
-# runs after it where this one lets the commit through.
+# runs after it where this one lets the commit through. Where the repository holds no profile, in the folder or in the
+# last commit, the plugin has nothing to say.
 
 pass() {
   trap - PIPE
   [ -x "$0.own" ] || exit 0
   exec "$0.own" "$@"
 }
+
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -f "$root/honsha.json" ] || git cat-file -e HEAD:honsha.json 2>/dev/null || pass "$@"
 
 command -v gitleaks >/dev/null 2>&1 || pass "$@"
 

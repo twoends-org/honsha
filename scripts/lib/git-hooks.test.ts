@@ -7,6 +7,7 @@ import {
   lstatSync,
   mkdirSync,
   readFileSync,
+  rmSync,
   statSync,
   symlinkSync,
   writeFileSync,
@@ -27,11 +28,18 @@ import {
 
 isolateGit();
 
+/** A repository that has joined: the hooks act only where there is a profile. */
+function joinedRepository(): string {
+  const repository = temporaryRepository();
+  writeFileSync(join(repository, "honsha.json"), "{}\n");
+  return repository;
+}
+
 /** A repository with the guard, one commit on `main`, and a remote that holds it. */
 function guardedClone(): string {
   const remote = temporaryFolder();
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
-  const clone = temporaryRepository();
+  const clone = joinedRepository();
   mustGit(clone, "remote", "add", "origin", remote);
   assert.equal(ensureHook(clone, "pre-push"), "placed");
   commitFile(clone, "first.txt", "one\n");
@@ -143,7 +151,7 @@ test("a hook of the repository's own is replaced on the person's choice, and not
 test("integrated, the repository's own hook is kept beside the guard and runs after it, with what git gave", () => {
   const remote = temporaryFolder();
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
-  const clone = temporaryRepository();
+  const clone = joinedRepository();
   mustGit(clone, "remote", "add", "origin", remote);
   const file = ownHook(clone, "pre-push");
   const own = readFileSync(file, "utf8");
@@ -170,7 +178,7 @@ test("integrated, the repository's own hook is kept beside the guard and runs af
 });
 
 test("the commit check and the secret check run the repository's own hooks after themselves too", () => {
-  const repository = temporaryRepository();
+  const repository = joinedRepository();
   ownHook(repository, "commit-msg");
   ownHook(repository, "pre-commit");
   assert.equal(ensureHook(repository, "commit-msg", "integrate"), "integrated");
@@ -183,6 +191,41 @@ test("the commit check and the secret check run the repository's own hooks after
   assert.ok(tryGit(repository, "commit", "--message", "chore: add the list").ok);
   assert.match(ran(repository), /^given: \n/);
   assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
+});
+
+test("where the repository holds no profile the three hooks refuse nothing, and its own hooks still run", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  // As the default branch is before the work that joins is merged, and as a repository is after it left.
+  const repository = temporaryRepository();
+  mustGit(repository, "remote", "add", "origin", remote);
+  for (const name of ["pre-push", "commit-msg", "pre-commit"] as const) {
+    ownHook(repository, name);
+    assert.equal(ensureHook(repository, name, "integrate"), "integrated");
+  }
+  writeFileSync(join(repository, ".gitignore"), "ran.txt\n");
+  mustGit(repository, "add", ".gitignore");
+  assert.ok(tryGit(repository, "commit", "--message", "Add the list").ok);
+  mustGit(repository, "push", "origin", "main");
+  commitFile(repository, "second.txt", "two\n");
+  const push = tryGit(repository, "push", "origin", "main");
+  assert.ok(push.ok, push.output);
+  assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
+  assert.match(ran(repository), /given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main [0-9a-f]{40}\n/);
+
+  // A profile that the last commit holds counts where the folder has lost it: taking the file away opens nothing.
+  commitFile(repository, "honsha.json", "{}\n");
+  rmSync(join(repository, "honsha.json"));
+  assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
+  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
+});
+
+test("a secret passes the check of a repository that holds no profile", withGitleaks, () => {
+  const repository = temporaryRepository();
+  assert.equal(ensureHook(repository, "pre-commit"), "placed");
+  writeFileSync(join(repository, "settings.js"), `export const token = "${madeUpToken()}";\n`);
+  mustGit(repository, "add", "settings.js");
+  assert.ok(tryGit(repository, "commit", "--message", "feat: add the settings").ok);
 });
 
 test("a hook that was kept beside the plugin's is not written over by another", () => {
@@ -264,7 +307,7 @@ test("a folder that is no repository is said to be none", () => {
 
 /** A repository with the commit check and one commit. */
 function checkedRepository(): string {
-  const repository = temporaryRepository();
+  const repository = joinedRepository();
   assert.equal(ensureHook(repository, "commit-msg"), "placed");
   mustGit(repository, "commit", "--allow-empty", "--message", "chore: start");
   return repository;
@@ -332,7 +375,7 @@ test("the commit check is placed beside the guard, each known by its own line", 
 
 /** A repository with the secret check, one commit, and a file that holds a made-up token and is not staged yet. */
 function scannedRepository(): { repository: string; token: string } {
-  const repository = temporaryRepository();
+  const repository = joinedRepository();
   assert.equal(ensureHook(repository, "pre-commit"), "placed");
   assert.equal(ensureHook(repository, "pre-commit"), "current");
   commitFile(repository, "first.txt", "one\n");

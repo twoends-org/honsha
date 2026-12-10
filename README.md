@@ -159,6 +159,9 @@ It is being built step by step. This file names only what exists.
   plugin's, as `pre-push.own` for instance, and the plugin's hook runs it after itself, with what git gave, where it
   lets the push or the commit through. Where a repository keeps its hooks elsewhere (`core.hooksPath`), the plugin
   touches nothing and `honsha doctor` says so.
+- **Without a profile.** The three hooks are files in the repository's `.git/hooks`, which every branch shares. Where
+  there is no `honsha.json`, in the folder or in the last commit, they refuse nothing: on a branch from before the
+  project joined, and in a project that took its profile away. Deleting the three files removes them.
 
 ## Commands
 
@@ -221,8 +224,8 @@ entry; the plugin writes the number it is given, in four digits or more, and rea
 | `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                      |
 | `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted`      |
 
-`honsha init` reads `provider` from the address of `origin`: github.com, a server whose name holds `github`, and
-`ghe.com` are GitHub, and any other host is `"other"`. A GitHub Enterprise server under another name is the person's
+`honsha init` reads `provider` from the address of `origin`: github.com, a server whose name has `github` as one of its
+parts (`github.example.com`), and `ghe.com` are GitHub, and any other host is `"other"`. A GitHub Enterprise server under another name is the person's
 to set to `"github"`.
 
 The commands of `verify` run in `sh` on every system, so that a command written once holds alike on each machine

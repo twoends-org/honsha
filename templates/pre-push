@@ -4,9 +4,15 @@
 # Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward. The
 # default branch is the profile's, and the one that the remote names as its own where git knows it. A hook that the
 # repository had before this one is kept beside it as `pre-push.own`, and runs after it where this one lets the push
-# through, with what git gave.
+# through, with what git gave. Where the repository holds no profile, in the folder or in the last commit, the plugin
+# has nothing to say: a branch from before the project joined, or a project that left.
 
 root=$(git rev-parse --show-toplevel) || exit 1
+if [ ! -f "$root/honsha.json" ] && ! git cat-file -e HEAD:honsha.json 2>/dev/null; then
+  [ -x "$0.own" ] && exec "$0.own" "$@"
+  cat >/dev/null
+  exit 0
+fi
 branch=$(sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' "$root/honsha.json" 2>/dev/null | head -n 1)
 [ -n "$branch" ] || branch=main
 head=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null)

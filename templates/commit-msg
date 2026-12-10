@@ -3,12 +3,16 @@
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
 # Refuses a commit whose first line is not in the form of Conventional Commits. What git writes by itself passes: a
 # merge, a revert, and the fixup, squash and amend commits that a rebase folds. A hook that the repository had before
-# this one is kept beside it as `commit-msg.own`, and runs after it where this one lets the commit through.
+# this one is kept beside it as `commit-msg.own`, and runs after it where this one lets the commit through. Where the
+# repository holds no profile, in the folder or in the last commit, the plugin has nothing to say.
 
 pass() {
   [ -x "$0.own" ] || exit 0
   exec "$0.own" "$@"
 }
+
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+[ -f "$root/honsha.json" ] || git cat-file -e HEAD:honsha.json 2>/dev/null || pass "$@"
 
 subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')
 case "$subject" in
