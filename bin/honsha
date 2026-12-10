@@ -1,2 +1,2 @@
 #!/bin/sh
-exec node "$(dirname "$0")/../scripts/cli.ts" "$@"
+exec node "$(dirname "$0")/../scripts/start.mjs" cli "$@"

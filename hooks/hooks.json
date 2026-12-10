@@ -1,5 +1,5 @@
 {
-  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules, the project's profile and whether earlier work left lessons, and keeps the pre-push guard, the commit check and the secret check in place; when the person writes, records that they did, which lets a review that failed three times go on; before the session schedules a message for itself, writes its text down, so that it is not taken for the person's, and refuses the wake whose text the platform writes; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved; before the session runs a shell command, refuses one that would merge, approve a pull request, push to the default branch, force a push or skip the pre-push guard, and one that would write the person's word in their place;before the session starts a reviewer or an assessor, refuses a prompt that is more than the path of its pack, gives it the model and the effort that `honsha levels` wrote for it on the machine, and when that agent hands its report back or ends keeps its answer for the command that records it.",
+  "description": "In a repository that holds a honsha.json, and nowhere else: when a session starts, gives it the first principles, the rules, the project's profile and whether earlier work left lessons, and keeps the pre-push guard, the commit check and the secret check in place; when the person writes, records that they did, which lets a review that failed three times go on; before the session schedules a message for itself, writes its text down, so that it is not taken for the person's, and refuses the wake whose text the platform writes; before the session edits a file, refuses the edit outside a piece of work, and in the standard and planned lanes until the work's plan is approved; before the session runs a shell command, refuses one that would merge, approve a pull request, push to the default branch, force a push or skip the pre-push guard, and one that would write the person's word in their place; before the session starts a reviewer or an assessor, refuses a prompt that is more than the path of its pack, gives it the model and the effort that `honsha levels` wrote for it on the machine, and when that agent hands its report back or ends keeps its answer for the command that records it.",
   "hooks": {
     "SessionStart": [
       {
@@ -7,7 +7,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-start.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-start"],
             "timeout": 15
           }
         ]
@@ -19,7 +19,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-prompt.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-prompt"],
             "timeout": 10
           }
         ]
@@ -32,7 +32,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-edit.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-edit"],
             "timeout": 10
           }
         ]
@@ -43,7 +43,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-agent.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-agent"],
             "timeout": 10
           }
         ]
@@ -54,7 +54,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-agent-stop.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-agent-stop"],
             "timeout": 15
           }
         ]
@@ -65,7 +65,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-schedule.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-schedule"],
             "timeout": 10
           }
         ]
@@ -76,7 +76,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-shell.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-shell"],
             "timeout": 10
           }
         ]
@@ -88,7 +88,7 @@
           {
             "type": "command",
             "command": "node",
-            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/hook-agent-stop.ts"],
+            "args": ["${CLAUDE_PLUGIN_ROOT}/scripts/start.mjs", "hook-agent-stop"],
             "timeout": 15
           }
         ]

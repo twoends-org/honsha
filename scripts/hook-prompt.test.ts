@@ -284,9 +284,7 @@ test("the platform starts the hook of scheduled messages before each tool that s
   const { hooks } = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "hooks.json"), "utf8")) as {
     hooks: { PreToolUse: { matcher: string; hooks: { args: string[] }[] }[] };
   };
-  const mine = hooks.PreToolUse.filter((entry) =>
-    entry.hooks.some((hook) => hook.args.join(" ").endsWith("/hook-schedule.ts")),
-  );
+  const mine = hooks.PreToolUse.filter((entry) => entry.hooks.some((hook) => hook.args.at(-1) === "hook-schedule"));
   assert.deepEqual(
     mine.map((entry) => entry.matcher),
     ["ScheduleWakeup|CronCreate"],

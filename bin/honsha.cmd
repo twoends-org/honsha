@@ -1,1 +1,1 @@
-@node "%~dp0..\scripts\cli.ts" %*
+@node "%~dp0..\scripts\start.mjs" cli %*
