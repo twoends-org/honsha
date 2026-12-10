@@ -430,8 +430,15 @@ test("a passed review closes the work, also after a commit of the work's file al
 test("in a repository that anyone can read, a close commits no word of what the security reviewer found", () => {
   const repository = workWithChange("auth.js", "standard", { public: true, verify: ['node -e "process.exit(0)"'] });
   runReview(repository);
-  record(repository, "reviewer", "pass", "1. [low] auth.js:1 — a name");
-  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  const first = record(repository, "reviewer", "pass", "1. [low] auth.js:1 — a name");
+  assert.doesNotMatch(first, /Anyone can read this repository/);
+
+  // The author writes parts of the work's file itself, and is told what not to write there.
+  const told = record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  assert.match(told, /Anyone can read this repository/);
+  assert.match(told, /write of what the security reviewer found in no committed file, the work's file included/);
+  assert.match(told, /name it by its round and its number/);
+  assert.match(told, /of the security reviewer's the count alone/);
 
   closeOnYes(repository, TODAY, () => {});
   const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);

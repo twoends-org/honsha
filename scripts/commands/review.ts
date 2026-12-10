@@ -342,7 +342,7 @@ const STOP =
   "reviewers' words, and what you recommend. The next round runs after their answer";
 
 export function reviewRecord(folder: string, reviewer: string, answer: string, log: Log): void {
-  const { root } = projectAt(folder);
+  const { root, profile } = projectAt(folder);
   const work = currentWork(root);
   const round = readRounds(root, work.name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
@@ -371,6 +371,16 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
     );
   if (report.graveBefore)
     log("It names a critical or high hole that was there before this change: tell the person now.");
+  // The close keeps the security reviewer's words out of the work's file; the author writes the rest of that file.
+  const guarded = profile.public && round.reviewers.includes("security-reviewer");
+  if (guarded && reviewer === "security-reviewer") {
+    log(
+      "Anyone can read this repository (`public` in `honsha.json`): write of what the security reviewer found in no committed file, the work's file included,",
+    );
+    log(
+      "and in no commit's message. Tell it to the person in the session alone; where the work's file must speak of a finding, name it by its round and its number.",
+    );
+  }
 
   const missing = missingReports(round);
   if (missing.length > 0) {
@@ -383,7 +393,11 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Go on to finish the work.`);
-    log("What it left open is copied into the work's file when the work closes. A change of the code now is read by");
+    log(
+      guarded
+        ? "What it left open is copied into the work's file when the work closes, of the security reviewer's the count alone. A change of the code now is read by"
+        : "What it left open is copied into the work's file when the work closes. A change of the code now is read by",
+    );
     log("another round: correct a low finding only where that is worth it.");
   } else if (countFailedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);

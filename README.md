@@ -205,19 +205,19 @@ entry; the plugin writes the number it is given, in four digits or more, and rea
 
 `honsha.json`, at the repository's root. Every key is optional, and a key that the plugin does not know is refused.
 
-| Key                       | Default  | What                                                                                             |
-| ------------------------- | -------- | ------------------------------------------------------------------------------------------------ |
-| `language`                | `"en"`   | the language of the project's documents                                                          |
-| `defaultBranch`           | `"main"` | the branch that only the person moves                                                            |
-| `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                |
-| `verify`                  | `[]`     | the commands that check the project, in order                                                    |
-| `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                       |
-| `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                 |
-| `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                     |
-| `public`                  | `false`  | whether anyone can read the repository: no finding of security is committed                      |
-| `coverageReport`          | `""`     | the coverage report, in LCOV, that a command of `verify` writes                                  |
-| `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                 |
-| `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted` |
+| Key                       | Default  | What                                                                                                  |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------- |
+| `language`                | `"en"`   | the language of the project's documents                                                               |
+| `defaultBranch`           | `"main"` | the branch that only the person moves                                                                 |
+| `provider`                | `"none"` | `"github"`, `"other"` or `"none"`: where the repository is hosted                                     |
+| `verify`                  | `[]`     | the commands that check the project, in order                                                         |
+| `sensitivePaths`          | `[]`     | the paths whose changes the security reviewer always reads                                            |
+| `securityAssessmentDays`  | `30`     | how many days an assessment of the project's security is current                                      |
+| `qualityAssessmentDays`   | `90`     | how many days an assessment of the code's quality is current                                          |
+| `public`                  | `false`  | whether anyone can read the repository: what the security reviewer and assessor find is not committed |
+| `coverageReport`          | `""`     | the coverage report, in LCOV, that a command of `verify` writes                                       |
+| `coverageMinimum`         | `90`     | how many in a hundred of a work's added lines the tests must run                                      |
+| `acceptedVulnerabilities` | `[]`     | the vulnerable dependencies that the person took: `id`, `package`, and their words in `accepted`      |
 
 `honsha init` reads `provider` from the address of `origin`: github.com, a server whose name holds `github`, and
 `ghe.com` are GitHub, and any other host is `"other"`. A GitHub Enterprise server under another name is the person's
