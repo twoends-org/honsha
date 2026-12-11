@@ -1,0 +1,33 @@
+{
+  "language": "en",
+  "defaultBranch": "main",
+  "provider": "github",
+  "verify": [
+    "pnpm check",
+    "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+  ],
+  "sensitivePaths": [
+    "scripts/start.mjs",
+    "scripts/hook-edit.ts",
+    "scripts/hook-shell.ts",
+    "scripts/hook-prompt.ts",
+    "scripts/hook-schedule.ts",
+    "scripts/hook-agent.ts",
+    "scripts/hook-agent-stop.ts",
+    "scripts/lib/gate.ts",
+    "scripts/lib/hook.ts",
+    "scripts/lib/review.ts",
+    "scripts/lib/scan.ts",
+    "scripts/lib/git-hooks.ts",
+    "templates/pre-push",
+    "templates/pre-commit",
+    "templates/commit-msg",
+    "agents"
+  ],
+  "securityAssessmentDays": 30,
+  "qualityAssessmentDays": 90,
+  "public": true,
+  "coverageReport": "coverage/lcov.info",
+  "coverageMinimum": 90,
+  "acceptedVulnerabilities": []
+}

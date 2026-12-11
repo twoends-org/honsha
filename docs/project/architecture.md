@@ -1,0 +1,70 @@
+# Architecture
+
+## Key facts
+
+- **Kind**: a plugin of Claude Code: skills, agents, hooks of the session, git hooks and a command-line tool,
+  `honsha`.
+- **Stack**: TypeScript that Node.js 26 or later runs directly, with no build and no package at run time; one file of
+  plain JavaScript, `scripts/start.mjs`; shell for the git hooks and the launcher; Markdown for what a session reads.
+  pnpm 12 installs the development tools alone: TypeScript 7, oxlint, knip and Prettier.
+- **Entry points**: the platform starts the hooks of `hooks/hooks.json` on the events of a session; the session runs
+  `honsha <command>` (`bin/honsha`, `bin/honsha.cmd`), which the platform puts on the path of its shell; the session
+  loads the skills of `skills/` and starts the agents of `agents/`; git starts the hooks that `honsha init` places in
+  a repository's `.git/hooks`.
+- **Main path**: a hook or `bin/honsha` starts `scripts/start.mjs`, which checks the version of Node.js and imports
+  `scripts/cli.ts` or a `scripts/hook-*.ts`; that one reads the project from the nearest `honsha.json` at or above the
+  folder and does its step through `scripts/lib/`.
+- **State**: files alone. In the repository, the profile, the works' files, the lessons and the assessments' reports;
+  in git's own folder, what the plugin keeps of one clone (review rounds, scans, the output of `verify`, whole security
+  reports, the person's word); in `.honsha/` in the person's home, what holds for the machine (the hub's folder, the
+  agents' levels, the machine's lessons). `data-model.md` says what each holds.
+- **Trust**: whoever runs a session in a repository that holds a `honsha.json`. The plugin acts nowhere else. The
+  person approves, closes and merges; the session does the rest. The hooks and the shell guard stop the session's
+  mistakes and are no boundary: what a shell command writes gets past the edit gate, and `--no-verify` past the git
+  hooks. The control is the host's protection of the default branch and the person's approval of each pull request.
+
+## Structure
+
+- `scripts/start.mjs`: the one file that an older Node.js can read; it starts every other script, or says which
+  version is needed.
+- `scripts/cli.ts`: the commands of `honsha`, which `scripts/commands/` carry out, one file for each.
+- `scripts/hook-*.ts`: one file for each hook of the session: start, message, edit, shell, schedule, agent start and
+  agent end.
+- `scripts/lib/`: what the commands and the hooks share; it imports nothing of `scripts/commands/`. `git.ts` is the
+  one place that starts git, `programs.ts` starts any other program by the host's name.
+- `skills/`: what a session follows: `join`, `work`, `assessment`.
+- `agents/`: the reviewers and the assessors, which start with a fresh context, read a pack and cannot write.
+- `core/`: the first principles, the cards `code` and `security`, and the index of when to consider what.
+- `templates/`: the work's file, the documents of `docs/project/`, and the three git hooks.
+- `hooks/hooks.json`: which hook runs on which event of a session.
+- `evals/`: cases that give a session with the plugin one request and judge where it stops; each run is a call to a
+  model, so they are no part of the checks.
+- `.claude-plugin/`: the plugin's manifest, and the marketplace that this repository also is.
+
+## Flows
+
+- **A work**: `honsha work new` opens the file and the branch from the default branch; in the standard and planned
+  lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
+  checks and the scans and builds a pack, which the reviewers read; `honsha review record` records what they answered;
+  `honsha work check` says what is missing; `honsha work close` runs only on a message of the person's that came after
+  the check passed on that commit, writes review and verification, commits and pushes the branch. The person merges.
+- **An assessment**: `honsha assess` opens a quick work, runs gitleaks and OSV-Scanner on the whole project and builds
+  a pack for each assessor; `honsha assess record` writes the reports from their answers and commits them.
+- **The start of a session**: the start hook gives the session the first principles, the rules, the profile and what
+  lessons and assessments say, and places the git hooks again where they are missing or old.
+
+## Decisions
+
+- No package at run time: Node.js runs the TypeScript itself, so installing the plugin from its repository is enough,
+  and nothing has to be built or installed after it.
+- `scripts/start.mjs` is plain JavaScript in an old syntax, so that a Node.js too old for the plugin says so once,
+  instead of failing at every action of a session.
+- The plugin is neutral: it names no technology, no model, no person's project and no machine. What crosses projects
+  belongs to the hub, a folder of the person's beside the projects, which the plugin reads and from a project never
+  writes.
+- The steps that need no judgement are commands, and the commands that check a work take no option, so that nothing
+  skips a review or accepts one that failed.
+- The reviewers and the assessors read a pack that a command builds, not the session's account: the author of a change
+  carries no verdict on it.
+- The commands of `verify` run in `sh` on every system, so that a command written once reads alike on each machine.
+- The guards are a safety net against mistakes; protection of the default branch on the host is the control.
