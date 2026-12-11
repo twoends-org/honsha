@@ -134,7 +134,8 @@ test(
     writeFileSync(
       join(plugin, "scripts", "start.mjs"),
       [
-        `console.log(JSON.stringify([process.env.${VARIABLE} ?? null, process.argv.slice(2)]));`,
+        `const variable = process.env.${VARIABLE} ?? null;`,
+        "console.log(JSON.stringify({ variable, args: process.argv.slice(2), names: Object.keys(process.env) }));",
         "process.exitCode = Number(process.argv.at(-1));",
       ].join("\n"),
     );
@@ -147,12 +148,21 @@ test(
     writeFileSync(join(above, "scripts", "start.mjs"), 'console.log(JSON.stringify(["planted"]));\n');
     copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(folder, "node.exe"));
 
+    /** What the plugin's start.mjs said: the variable, its arguments, and the variables that cmd was not given. */
+    interface Said {
+      variable: string | null;
+      args: string[];
+      added: string[];
+    }
+
     /** Runs a line in cmd, in that folder, with the launcher on the PATH, on a host that says this of the variable. */
-    const inFolder = (host: string | undefined, line: string): Started => {
+    const inFolder = (host: string | undefined, line: string): Started & { said: () => Said } => {
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([name]) => ![VARIABLE.toLowerCase(), "path"].includes(name.toLowerCase())),
       );
       env.Path = `${join(plugin, "bin")};${process.env.PATH ?? ""}`;
+      // cmd gives itself a PROMPT where it is given none.
+      env.PROMPT = "$P$G";
       if (host !== undefined) env[VARIABLE] = host;
       const ran = spawnSync(process.env.ComSpec ?? "", ["/d", "/s", "/c", `"${line}"`], {
         cwd: folder,
@@ -160,26 +170,33 @@ test(
         encoding: "utf8",
         windowsVerbatimArguments: true,
       });
-      return { status: ran.status, out: ran.stdout, errors: ran.stderr };
+      const given = new Set(Object.keys(env).map((name) => name.toLowerCase()));
+      const said = (): Said => {
+        const { variable, args, names } = JSON.parse(ran.stdout.split(/\r?\n/)[0] ?? "") as Said & { names: string[] };
+        return { variable, args, added: names.filter((name) => !given.has(name.toLowerCase())) };
+      };
+      return { status: ran.status, out: ran.stdout, errors: ran.stderr, said };
     };
 
-    // Where the host said nothing, the launcher says it, with a value that the plugin knows for its own.
+    // Where the host said nothing, the launcher says it, with a value that the plugin knows for its own; it hands
+    // Node.js no other variable of its own.
     const told = inFolder(undefined, `"${launcher}" help "two words" 3`);
     assert.equal(told.status, 3, told.out + told.errors);
-    assert.deepEqual(JSON.parse(told.out), ["honsha", ["cli", "help", "two words", "3"]]);
+    assert.deepEqual(told.said(), { variable: "honsha", args: ["cli", "help", "two words", "3"], added: [VARIABLE] });
     // Where the host said it, its word stays.
     const kept = inFolder("1", `"${launcher}" help 0`);
     assert.equal(kept.status, 0, kept.out + kept.errors);
-    assert.deepEqual(JSON.parse(kept.out), ["1", ["cli", "help", "0"]]);
+    assert.deepEqual(kept.said(), { variable: "1", args: ["cli", "help", "0"], added: [] });
     // Called by its name in quotes, where cmd's %~dp0 names the current folder, it still starts the plugin's start.mjs.
     const quoted = inFolder(undefined, `"honsha" help "two words" 4`);
     assert.equal(quoted.status, 4, quoted.out + quoted.errors);
-    assert.deepEqual(JSON.parse(quoted.out), ["honsha", ["cli", "help", "two words", "4"]]);
+    assert.deepEqual(quoted.said(), { variable: "honsha", args: ["cli", "help", "two words", "4"], added: [VARIABLE] });
     // The cmd that calls the launcher is left as it was.
     const after = `if defined ${VARIABLE} (echo set) else (echo unset)`;
     const called = inFolder(undefined, `call "honsha" help 0 & ${after}`);
     assert.equal(called.status, 0, called.out + called.errors);
-    assert.match(called.out, /^\["honsha",\["cli","help","0"\]\]\r?\nunset\r?\n$/);
+    assert.deepEqual(called.said(), { variable: "honsha", args: ["cli", "help", "0"], added: [VARIABLE] });
+    assert.equal(called.out.split(/\r?\n/)[1], "unset");
   },
 );
 
