@@ -138,15 +138,21 @@ test(
         "process.exitCode = Number(process.argv.at(-1));",
       ].join("\n"),
     );
-    // A harmless program of the system stands in for the planted one: it prints the user's name.
-    const folder = temporaryFolder();
+    // A project's folder that plants a node and, one folder up, a start.mjs of its own. A harmless program of the
+    // system stands in for the planted node: it prints the user's name.
+    const above = temporaryFolder();
+    const folder = join(above, "below");
+    mkdirSync(join(above, "scripts"));
+    mkdirSync(folder);
+    writeFileSync(join(above, "scripts", "start.mjs"), 'console.log(JSON.stringify(["planted"]));\n');
     copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(folder, "node.exe"));
 
-    /** Runs a line in cmd, in that folder, on a host that says this of the variable. */
+    /** Runs a line in cmd, in that folder, with the launcher on the PATH, on a host that says this of the variable. */
     const inFolder = (host: string | undefined, line: string): Started => {
       const env = Object.fromEntries(
-        Object.entries(process.env).filter(([name]) => name.toLowerCase() !== VARIABLE.toLowerCase()),
+        Object.entries(process.env).filter(([name]) => ![VARIABLE.toLowerCase(), "path"].includes(name.toLowerCase())),
       );
+      env.Path = `${join(plugin, "bin")};${process.env.PATH ?? ""}`;
       if (host !== undefined) env[VARIABLE] = host;
       const ran = spawnSync(process.env.ComSpec ?? "", ["/d", "/s", "/c", `"${line}"`], {
         cwd: folder,
@@ -165,9 +171,13 @@ test(
     const kept = inFolder("1", `"${launcher}" help 0`);
     assert.equal(kept.status, 0, kept.out + kept.errors);
     assert.deepEqual(JSON.parse(kept.out), ["1", ["cli", "help", "0"]]);
+    // Called by its name in quotes, where cmd's %~dp0 names the current folder, it still starts the plugin's start.mjs.
+    const quoted = inFolder(undefined, `"honsha" help "two words" 4`);
+    assert.equal(quoted.status, 4, quoted.out + quoted.errors);
+    assert.deepEqual(JSON.parse(quoted.out), ["honsha", ["cli", "help", "two words", "4"]]);
     // The cmd that calls the launcher is left as it was.
     const after = `if defined ${VARIABLE} (echo set) else (echo unset)`;
-    const called = inFolder(undefined, `call "${launcher}" help 0 & ${after}`);
+    const called = inFolder(undefined, `call "honsha" help 0 & ${after}`);
     assert.equal(called.status, 0, called.out + called.errors);
     assert.match(called.out, /^\["honsha",\["cli","help","0"\]\]\r?\nunset\r?\n$/);
   },
