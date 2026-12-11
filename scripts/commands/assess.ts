@@ -105,15 +105,17 @@ function openAssessment(folder: string, today: string, kinds: Kind[], log: Log):
     );
   }
   const title = `${kinds.join(" and ")} assessment`;
+  // What opening the work says is the session's to read: that the default branch may be behind its host, the lessons.
+  // Its next step, to write the Intent, is not an assessment's, which writes the Intent itself.
   workNew(
     folder,
     { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), today },
-    () => {},
+    (line) => {
+      if (!line.startsWith("Next:")) log(line);
+    },
   );
   const work = currentWork(root);
   writeFileSync(join(root, work.path), filledIn(work.text, profile.defaultBranch, kinds));
-  log(`created  ${work.path}`);
-  log(`switched to ${work.branch}`);
   return work;
 }
 

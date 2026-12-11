@@ -94,6 +94,18 @@ test("an assessment opens a work of the quick lane, with all that is the same fo
   assert.match(shown, /^created {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n/);
 });
 
+test("opening an assessment passes on what opening its work says, but the next step of a work of its own", () => {
+  // The profile names a host, and the repository has no origin: the default branch cannot be brought up to it.
+  const { shown } = assessed(["quality"], { provider: "github" });
+  assert.match(
+    shown,
+    /^warning {2}origin did not answer, so main may be behind it\ncreated {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n/,
+  );
+  assert.equal(shown.match(/^created /gm)?.length, 1);
+  assert.equal(shown.match(/^switched to /gm)?.length, 1);
+  assert.doesNotMatch(shown, /^Next:/m);
+});
+
 test("the pack of security says how each vulnerability that the person took stands against the scan", () => {
   const accepted = { id: "GHSA-1", package: "ip", accepted: "we keep it" };
   const { repository } = assessed(["security"], { acceptedVulnerabilities: [accepted] });
