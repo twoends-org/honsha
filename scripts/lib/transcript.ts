@@ -1,35 +1,47 @@
-// What a session's transcript says of who wrote a message. The platform writes each message there, after the hooks of
-// the message have run, with the id that it gave them: `promptId`, and `turnPromptId` where the message started a
-// turn of its own. Its `origin.kind` says where it came from: `human` where a person typed it, another kind for what
-// the platform sends, as the report of an agent, the message of another session or the notice of a task. The form is
-// not documented, so what the transcript does not say plainly is not known, and is never taken for a person's.
+// What a session's transcript says of who wrote a message. The platform writes each message there after the hooks of
+// the message have run, with the id that it gave them: `promptId`, and `turnPromptId` where the message starts a turn
+// of its own. Its `origin.kind` says where it came from: `human` where a person typed it, another kind for what the
+// platform sends, as the report of an agent, the message of another session or the notice of a task. The form is not
+// documented, so what the transcript does not say plainly is not known, and is never taken for a person's.
 
-import { readFileSync } from "node:fs";
-import { extname, isAbsolute } from "node:path";
+import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { isObject } from "./json.ts";
 
 export type Writer = "person" | "other" | "unknown";
 
-/** The origin of an entry of the transcript, where it is a message and says one. */
-function originOf(entry: Record<string, unknown>): string | null {
-  const { origin } = entry;
-  return entry.type === "user" && isObject(origin) && typeof origin.kind === "string" ? origin.kind : null;
-}
-
-/** Who wrote the message with this id, as the transcript at this absolute path says. */
-export function writtenBy(transcript: string, prompt: string): Writer {
-  if (!isAbsolute(transcript) || extname(transcript) !== ".jsonl") return "unknown";
-  let text: string;
+/** What the transcript at this path holds past its first `from` bytes, or null where that cannot be read. */
+function readPast(transcript: string, from: number): string | null {
+  let descriptor: number | undefined;
   try {
-    text = readFileSync(transcript, "utf8");
+    descriptor = openSync(transcript, "r");
+    const size = fstatSync(descriptor).size;
+    if (!Number.isSafeInteger(from) || from < 0 || from > size) return null;
+    const bytes = Buffer.alloc(size - from);
+    let read = 0;
+    while (read < bytes.length) {
+      const got = readSync(descriptor, bytes, read, bytes.length - read, from + read);
+      if (got === 0) break;
+      read += got;
+    }
+    return bytes.subarray(0, read).toString("utf8");
   } catch {
     // Not written yet, or no file: nothing is said of the message.
-    return "unknown";
+    return null;
+  } finally {
+    if (descriptor !== undefined) closeSync(descriptor);
   }
-  // The lines of the message's own turn decide. A notice that came inside a turn has the turn's id and none of its
-  // own; a line that a resumed session copied keeps the turn that it was first written in, and says nothing of the
-  // message whose id it took.
-  const own: string[] = [];
+}
+
+/**
+ * Who wrote the message with this id, as the transcript at this path says past the `from` bytes that it held when the
+ * message's hook ran: the platform writes the message after.
+ */
+export function writtenBy(transcript: string, prompt: string, from: number): Writer {
+  const text = readPast(transcript, from);
+  if (text === null) return "unknown";
+  // The message's own line is the first that holds its id as the id of its turn too, and its origin decides. A notice
+  // that comes inside a turn carries the turn's id and none of its own, and a line that a resumed session copied keeps
+  // the turn that it was first written in.
   const inside: string[] = [];
   for (const line of text.split("\n")) {
     if (!line.includes(prompt)) continue;
@@ -39,11 +51,14 @@ export function writtenBy(transcript: string, prompt: string): Writer {
     } catch {
       continue;
     }
-    if (!isObject(entry) || entry.promptId !== prompt) continue;
-    const origin = originOf(entry);
-    if (origin === null) continue;
-    (entry.turnPromptId === prompt ? own : inside).push(origin);
+    if (!isObject(entry) || entry.type !== "user" || entry.promptId !== prompt) continue;
+    const { origin } = entry;
+    const kind = isObject(origin) && typeof origin.kind === "string" ? origin.kind : null;
+    if (entry.turnPromptId === prompt) {
+      if (kind === null) return "unknown";
+      return kind === "human" ? "person" : "other";
+    }
+    if (kind !== null) inside.push(kind);
   }
-  if (own.length > 0) return own.every((origin) => origin === "human") ? "person" : "other";
   return inside.length > 0 && !inside.includes("human") ? "other" : "unknown";
 }

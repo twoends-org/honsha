@@ -16,7 +16,7 @@ import {
   tryGit,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
-import { noteHeard, personWrote, recordClose } from "../lib/project.ts";
+import { countFailedAlone, noteHeard, personWrote, recordClose } from "../lib/project.ts";
 import { addLine, message, sessionTranscript } from "../lib/transcript-testing.ts";
 import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
@@ -512,19 +512,34 @@ test("a close says so where the transcript does not tell who wrote the messages 
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   workCheck(repository, () => {});
-  // A message whose line the platform has not written yet, and one that came with no transcript.
+  // A message whose line the platform has not written yet, and one that came with nothing to read it by.
   const transcript = sessionTranscript([]);
-  noteHeard(repository, "0b7f4c1e-0001", transcript);
+  noteHeard(repository, { prompt: "0b7f4c1e-0001", transcript, from: 0 });
   const unread =
     /^the close waits for the person: the session's transcript does not say who wrote the message that came after this commit was ready, so it is not taken for theirs\. Run `honsha work close` again in a moment: where it says this again, tell the person that the plugin cannot read who wrote their message in this session, and stop$/;
   assert.throws(() => workClose(repository, TODAY, () => {}), { message: unread });
-  noteHeard(repository, "0b7f4c1e-0002", undefined);
+  noteHeard(repository, null);
   assert.throws(() => workClose(repository, TODAY, () => {}), /does not say who wrote the 2 messages that came after/);
 
   // The transcript says that the person wrote one: the close goes on, and forgets the other.
   addLine(transcript, message("0b7f4c1e-0001", "human", "yes, close it"));
   workClose(repository, TODAY, () => {});
   assert.equal(existsSync(join(repository, ".git", "honsha", "heard-messages")), false);
+});
+
+test("a close of a commit that was never ready says so, whatever messages came before it", () => {
+  const repository = joinedProject();
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  // Messages came while rounds had failed alone, and no check passed on the commit.
+  countFailedAlone(repository);
+  noteHeard(repository, null);
+  assert.throws(() => workClose(repository, TODAY, () => {}), /they have not written since this commit was ready/);
+  // Nor on a commit after one that was ready.
+  workCheck(repository, () => {});
+  noteHeard(repository, null);
+  commitFile(repository, "more.txt", "more\n");
+  assert.throws(() => workClose(repository, TODAY, () => {}), /they have not written since this commit was ready/);
 });
 
 test("a status that says closed, and that the close did not write, closes nothing and pushes nothing", () => {

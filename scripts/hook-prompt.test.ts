@@ -192,6 +192,58 @@ test("a message that came before the commit was ready is not the word on it, tho
   assert.equal(answeredOn(repository, head), true);
 });
 
+test("a notice that comes inside a turn of the person's, with the turn's id, is not their word", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  // The person writes, and in that turn the session makes the commit ready.
+  const turn = send(repository, transcript, "go on");
+  awaitWord(repository, head);
+  // A task of the session's ends inside the turn: its hook gets the turn's id, and its line carries no id of its own.
+  const notice = "<task-notification>\n<task-id>b1</task-id>\n</task-notification>";
+  const input = { cwd: repository, prompt: notice, prompt_id: turn, transcript_path: transcript };
+  assert.deepEqual(prompt(JSON.stringify(input)), QUIET);
+  assert.equal(answeredOn(repository, head), false);
+  addLine(transcript, line({ type: "user", promptId: turn, origin: { kind: "task-notification" }, message: {} }));
+  assert.equal(answeredOn(repository, head), false);
+  assert.equal(unreadMessages(repository), 0);
+});
+
+test("a message noted while one commit waited is no word on the commit that waits after it", () => {
+  // The hook read which commit waited, and wrote its note after the next commit was ready.
+  const repository = joined();
+  const transcript = sessionTranscript([]);
+  const before = mustGit(repository, "rev-parse", "HEAD");
+  commitFile(repository, "more.txt", "more\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  countFailedAlone(repository);
+  awaitWord(repository, head);
+  const heard = join(repository, ".git", "honsha", "heard-messages");
+  mkdirSync(heard, { recursive: true });
+  writeFileSync(
+    join(heard, "0b7f4c1e-early"),
+    JSON.stringify({ prompt: "0b7f4c1e-early", transcript, from: 0, awaited: before }),
+  );
+  addLine(transcript, message("0b7f4c1e-early", "human", "yes, close it"));
+  assert.equal(answeredOn(repository, head), false);
+  // It is the person's all the same: the rounds that failed are no longer the session's alone.
+  assert.equal(failedAlone(repository), 0);
+});
+
+test("the notes that are read are twenty at most, and one that cannot be read is not the person's", () => {
+  const repository = joined();
+  awaitWord(repository, mustGit(repository, "rev-parse", "HEAD"));
+  for (let count = 0; count < 25; count += 1) assert.deepEqual(prompt(JSON.stringify({ cwd: repository })), QUIET);
+  assert.equal(unreadMessages(repository), 20);
+  const heard = join(repository, ".git", "honsha", "heard-messages");
+  assert.equal(readdirSync(heard).length, 20);
+  // A note that was cut short.
+  for (const name of readdirSync(heard)) writeFileSync(join(heard, name), '{"prompt":');
+  assert.equal(unreadMessages(repository), 20);
+  writeFileSync(join(heard, readdirSync(heard)[0] ?? ""), "[]");
+  assert.equal(unreadMessages(repository), 20);
+});
+
 test("a message that the session scheduled for itself is not the person's", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", "{}\n");

@@ -9,6 +9,7 @@ import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { lastReports } from "../lib/reports.ts";
 import {
   answeredOn,
+  awaitsWord,
   awaitWord,
   closedByCommand,
   currentWork,
@@ -409,8 +410,10 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    if (!answeredOn(root, mustGit(root, "rev-parse", "HEAD"))) {
-      const count = unreadMessages(root);
+    const head = mustGit(root, "rev-parse", "HEAD");
+    if (!answeredOn(root, head)) {
+      // Messages that the transcript does not tell of are named only where this commit was ready: else it is not yet.
+      const count = awaitsWord(root, head) ? unreadMessages(root) : 0;
       throw new Error(count === 0 ? WAITS : unread(count));
     }
     const { run, review, secrets, coverage, dependencies, changed } = examine(project, work, log, scan);

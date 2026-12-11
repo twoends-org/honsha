@@ -5,10 +5,22 @@
 // transcript (`scripts/lib/project.ts`). It prints nothing: what it printed would be added to the message. It never
 // ends with code 2, which would refuse the message.
 
-import { readFileSync } from "node:fs";
+import { readFileSync, statSync } from "node:fs";
+import { extname, isAbsolute } from "node:path";
 import { git } from "./lib/git.ts";
 import { findProjectRoot } from "./lib/paths.ts";
-import { isScheduled, noteHeard, noteScheduled, wordAwaited } from "./lib/project.ts";
+import { type Heard, isScheduled, noteHeard, noteScheduled } from "./lib/project.ts";
+
+/**
+ * The message as the platform gave it, where it can be read: an id that can name a file, and the absolute path of a
+ * transcript, with how many bytes it holds now. The message's own line is written after, past them.
+ */
+function heardOf(id: unknown, transcript: unknown): Heard | null {
+  if (typeof id !== "string" || !/^[\w-]{1,100}$/.test(id)) return null;
+  if (typeof transcript !== "string" || !isAbsolute(transcript) || extname(transcript) !== ".jsonl") return null;
+  const written = statSync(transcript, { throwIfNoEntry: false });
+  return { prompt: id, transcript, from: written?.isFile() === true ? written.size : 0 };
+}
 
 try {
   const input = JSON.parse(readFileSync(0, "utf8")) as {
@@ -23,7 +35,7 @@ try {
     // A message that a session scheduled for itself: the hook of the tools that schedule one noted it. It may come
     // again, so the note is made of today.
     if (typeof prompt === "string" && isScheduled(root, prompt)) noteScheduled(root, prompt);
-    else if (wordAwaited(root)) noteHeard(root, input.prompt_id, input.transcript_path);
+    else noteHeard(root, heardOf(input.prompt_id, input.transcript_path));
   }
 } catch (error) {
   process.stderr.write(`honsha: the prompt hook failed: ${error instanceof Error ? error.message : String(error)}\n`);
