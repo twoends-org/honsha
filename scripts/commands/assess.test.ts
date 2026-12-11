@@ -108,10 +108,25 @@ test("opening an assessment passes on what opening its work says, but the next s
   assert.doesNotMatch(shown, /\n\n\n/);
 });
 
-test("the default branch brought up to its host and the lessons reach the session, and the scans come apart from them", () => {
+test("an assessment says that it brought the default branch up to where its host has it", () => {
   const remote = temporaryFolder();
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], provider: "github" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  mustGit(repository, "push", "origin", "main");
+  // What the person merges on the host reaches it from elsewhere.
+  const elsewhere = temporaryFolder();
+  mustGit(elsewhere, "clone", remote, ".");
+  commitFile(elsewhere, "merged.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+
+  const shown = capture((log) => assess(repository, ["quality"], TODAY, log));
+  assert.match(shown, /^updated {2}main to origin\/main\ncreated {2}docs\/work\/0001-assessment\.md\n/);
+});
+
+/** A project with a lesson that holds a word of every assessment's name. */
+function withLesson(): string {
+  const repository = joinedProject();
   const lesson = [
     "# Lessons: reports",
     "",
@@ -123,22 +138,21 @@ test("the default branch brought up to its host and the lessons reach the sessio
     "",
   ];
   commitFile(repository, "docs/lessons/reports.md", lesson.join("\n"));
-  mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
-  // What the person merges on the host reaches it from elsewhere.
-  const elsewhere = temporaryFolder();
-  mustGit(elsewhere, "clone", remote, ".");
-  commitFile(elsewhere, "merged.txt", "one\n");
-  mustGit(elsewhere, "push", "origin", "main");
+  return repository;
+}
 
-  const shown = capture((log) => assess(repository, ["security"], TODAY, log));
+test("an assessment shows the lessons that hold a word of its name, as opening a work does", () => {
+  const shown = capture((log) => assess(withLesson(), ["quality"], TODAY, log));
   assert.match(
     shown,
-    /^updated {2}main to origin\/main\ncreated {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n\nEarlier work left these lessons/,
+    /^switched to work\/0001-assessment\n\nEarlier work left these lessons[^\n]*\n\nreports \(project\), 2026-12-01, 0001-reports\n {2}Symptom: an assessment's report failed the format check\.$/m,
   );
-  assert.match(shown, /^ {2}Symptom: an assessment's report failed the format check\.$/m);
+  assert.doesNotMatch(shown, /\n\n\n/);
+});
+
+test("the scans of an assessment come apart from what opening its work says", () => {
+  const shown = capture((log) => assess(withLesson(), ["security"], TODAY, log));
   assert.match(shown, /looks further, with the words of the person's request\.\n\nsecrets/);
-  assert.doesNotMatch(shown, /\n\n\n|^Next:/m);
 });
 
 test("the pack of security says how each vulnerability that the person took stands against the scan", () => {
