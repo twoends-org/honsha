@@ -121,15 +121,37 @@ Approved: Approved.
 
 ### What changed
 
-<what is true now, in a few lines>
+- The hook of a message judges no text. Where a commit waits for the person's word, or rounds failed alone, it notes
+  the message's id and transcript; it sets aside a scheduled message as before.
+- `scripts/lib/transcript.ts` says who wrote a message: a person where its own line's origin is `human`, another where
+  the transcript records it with any other origin, and nothing where it does not say so plainly.
+- `answeredOn()`, `failedAlone()` and `awaitWord()` settle the notes first: a message of the person's is their word,
+  one of another's is dropped, and one that the transcript does not tell of yet waits. A commit that becomes ready
+  drops what came before it, and a close forgets all.
+- Where the transcript does not say who wrote the messages that came after the check, `honsha work close` says so and
+  what to tell the person.
+- The shell guard knows the folder of the notes by its name, and refuses a line that runs `noteHeard` by hand.
+- The README and `docs/project/data-model.md` say how the word is taken; a project lesson, `transcript`, says which
+  line of the transcript is a message's own.
 
 ### Deviations
 
-none
+- The notes are a folder that holds one file for each message, named by its id, in place of one file of JSON lines,
+  twenty at most: hooks that run at once lose no note, as with the notes of scheduled messages, and a note is taken
+  away alone once it is settled.
+- A message's own line is the one whose `promptId` and `turnPromptId` are both its id, not the first that holds its
+  `promptId`: in this machine's transcripts a notice that comes inside a turn carries the turn's `promptId`, and a
+  resumed session copies earlier lines with a later one. A line with a person's origin that is not the message's own
+  says nothing of it.
+- The tests write a transcript with helpers of their own, in `scripts/lib/transcript-testing.ts`, so that
+  `scripts/lib/testing.ts` does not change.
 
 ### Left over
 
-nothing
+- The installed plugin runs the old hook until this work is merged and installed: in a session that another session
+  started, a work, this one included, is closed from a session of the person's own.
+- That the hook gets the message's id in a session of the app is seen in the documentation and in a session of
+  `claude -p` alone: it is tried there once the plugin is installed.
 
 ### Review
 
