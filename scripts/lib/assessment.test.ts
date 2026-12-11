@@ -241,6 +241,86 @@ test("the report that a public repository commits counts the findings and holds 
   });
 });
 
+/** The Summary of the report of quality that an answer with this Summary gives, as the report lays it out. */
+function summaryOf(summary: string): string {
+  const sections = ["## Summary", summary, "## Findings", "none", "## Not read", "none"];
+  const answer = ["assessment abcdef1", ...sections].join("\n\n");
+  const report = renderReport({
+    kind: "quality",
+    date: "2026-12-06",
+    commit: "abcdef1234567890",
+    work: "w",
+    assessment: parseAssessment(answer, "quality"),
+    scans: [],
+    root: "",
+    whole: true,
+  });
+  assert.match(report, /\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n$/);
+  return report.slice(report.indexOf("## Summary\n\n") + "## Summary\n\n".length, report.indexOf("\n\n## Findings"));
+}
+
+/** The lines of a text that hold anything, without the spaces around them: its words, line by line. */
+const wordsOf = (text: string): string[] =>
+  text
+    .split("\n")
+    .map((line) => line.trim())
+    .filter((line) => line !== "");
+
+test("a list that follows a line of text has a blank line before it, as the first report of quality needed", () => {
+  // The two places where the plugin's first assessment failed the format check, as its assessor wrote them.
+  assert.equal(
+    summaryOf("The shortfalls are structural:\n- The gates live in two functions.\n- The layering is not the code's."),
+    "The shortfalls are structural:\n\n- The gates live in two functions.\n- The layering is not the code's.",
+  );
+  assert.equal(summaryOf("To judge:\n1. one\n2. two"), "To judge:\n\n1. one\n2. two");
+  // A list of another mark is another list.
+  assert.equal(summaryOf("- a\n- b\n1. c\n2) d\n* e\n+ f"), "- a\n- b\n\n1. c\n\n2) d\n\n* e\n\n+ f");
+});
+
+test("a line of text right after a list is a paragraph of its own", () => {
+  assert.equal(summaryOf("- a\n- b\nI would correct a first."), "- a\n- b\n\nI would correct a first.");
+  assert.equal(summaryOf("1. a\n   more of a\nAfter."), "1. a\n   more of a\n\nAfter.");
+});
+
+test("a heading and a fenced block have a blank line around them, and blank lines never come two together", () => {
+  assert.equal(
+    summaryOf("Text\n### Detail\nMore\n\n\n\nText\n```ts\nconst a = 1;\n```\nAfter\n~~~\nx\n~~~"),
+    "Text\n\n### Detail\n\nMore\n\nText\n\n```ts\nconst a = 1;\n```\n\nAfter\n\n~~~\nx\n~~~",
+  );
+});
+
+test("no line of the report ends with a space or a tab, in a fenced block or out of it", () => {
+  assert.equal(summaryOf("Text  \n- a\t\n```\ncode \n```"), "Text\n\n- a\n\n```\ncode\n```");
+});
+
+test("a fenced block keeps its lines and its blank lines, at any indent", () => {
+  const fenced = "```\n- a\nText\n## not a heading\n\n\nend\n```";
+  assert.equal(summaryOf(`Text\n\n${fenced}\n\nAfter`), `Text\n\n${fenced}\n\nAfter`);
+  const inItem = "1. a\n   ````\n   x\n\n\n   ```\n   ````\n2. b";
+  assert.equal(summaryOf(inItem), inItem);
+});
+
+test("what is laid out already is kept as it is: a list nested under its item's text, an item of many paragraphs", () => {
+  const nested = [
+    "1. [medium] a.ts:1 — what is wrong:",
+    "   - the first place",
+    "   - the second place",
+    "",
+    "   To correct it: one function.",
+    "",
+    "2. [low] b.ts:2 — less.",
+    "3. [low] c.ts:3 — least.",
+    "",
+    "A paragraph, a [link](x), `code` and **strong** words.",
+  ].join("\n");
+  assert.equal(summaryOf(nested), nested);
+});
+
+test("the report says every word of the answer, line by line, and lays out only the blank lines and the line ends", () => {
+  const messy = "Text:  \n- a\n- b\nAfter.\n### H\n\n\n\n```\nx \n```\nEnd\n1. c\n   - d\ne";
+  assert.deepEqual(wordsOf(summaryOf(messy)), wordsOf(messy));
+});
+
 const LAST = { date: "2026-11-01", commit: "1234567", work: "0003-assessment", whole: true };
 const PACK = { work: "0006-assessment", head: "abcdef1234567890", defaultBranch: "main" };
 

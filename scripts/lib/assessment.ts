@@ -284,6 +284,84 @@ export function parseAssessment(answer: string, kind: Kind): Assessment {
   return { commit, findings: countFindings(body).findings, body };
 }
 
+/** A mark that opens a list at the start of a line, as CommonMark reads it; its kind is the bullet, or `.` or `)`. */
+const LIST_MARK = /^(?:([-*+])|\d{1,9}([.)]))(?:[ \t]|$)/;
+const HEADING = /^#{1,6}(?:[ \t]|$)/;
+const FENCE = /^[ \t]*(`{3,}|~{3,})/;
+
+/** Whether a line closes the fenced block that a mark opened: the mark's character alone, as many times or more. */
+function closesFence(line: string, mark: string): boolean {
+  const bare = line.trim();
+  return bare.length >= mark.length && [...bare].every((each) => each === mark[0]);
+}
+
+/**
+ * An assessor's text laid out as Markdown formatters agree to, so that the format check of a project keeps the report
+ * as it is, whatever formatter the project runs. A blank line comes before a list that follows text or a list of
+ * another mark, before text that follows a list, and around a heading and a fenced block at the start of a line; no
+ * two come together, and no line ends with a space. Only blank lines and the ends of lines change: every word stays
+ * on its line. What formatters disagree on, such as the mark of emphasis, stays as the assessor wrote it.
+ */
+function laidOut(text: string): string {
+  const lines: string[] = [];
+  /** Whether a blank line comes before the next line that is not blank. */
+  let gap = false;
+  /** The kind of the mark of the list that the lines above are in, or null where they are in none. */
+  let list: string | null = null;
+  /** The fenced block that the lines above are in, by the mark that closes it, and whether it is at a line's start. */
+  let fence: { mark: string; outer: boolean } | null = null;
+  const put = (line: string): void => {
+    if (gap && lines.length > 0) lines.push("");
+    gap = false;
+    lines.push(line);
+  };
+  for (const line of text.split("\n").map((each) => each.trimEnd())) {
+    if (fence !== null) {
+      lines.push(line);
+      if (closesFence(line, fence.mark)) {
+        gap = fence.outer;
+        fence = null;
+      }
+      continue;
+    }
+    if (line === "") {
+      gap = true;
+      continue;
+    }
+    const indented = line.startsWith(" ") || line.startsWith("\t");
+    const mark = FENCE.exec(line)?.[1];
+    if (mark !== undefined) {
+      if (!indented) {
+        gap = true;
+        list = null;
+      }
+      put(line);
+      fence = { mark, outer: !indented };
+      continue;
+    }
+    // An indented line goes on with the item above it, or with its paragraph.
+    if (indented) {
+      put(line);
+      continue;
+    }
+    if (HEADING.test(line)) {
+      gap = true;
+      put(line);
+      gap = true;
+      list = null;
+      continue;
+    }
+    // A line at the start begins a block of its own where it is not of the list above: an item after text or after a
+    // list of another mark, text after a list. Otherwise a formatter takes it into the block above.
+    const opens = LIST_MARK.exec(line);
+    const kind = opens === null ? null : (opens[1] ?? opens[2] ?? null);
+    if (kind !== list) gap = true;
+    list = kind;
+    put(line);
+  }
+  return lines.join("\n");
+}
+
 export interface ReportInput {
   kind: Kind;
   /** The day, as `2026-12-06`. */
@@ -301,14 +379,14 @@ export interface ReportInput {
 }
 
 /**
- * The report of an assessment: what was assessed and when, what the scanners said, and the assessor's own sections.
- * A repository that anyone can read commits a report of its security without those sections, which stay on the
- * machine.
+ * The report of an assessment: what was assessed and when, what the scanners said, and the assessor's own sections,
+ * laid out as formatters agree to. A repository that anyone can read commits a report of its security without those
+ * sections, which stay on the machine.
  */
 export function renderReport({ kind, date, commit, work, assessment, scans, root, whole }: ReportInput): string {
   const found = findingsLine(assessment.findings);
   const sections = whole
-    ? withoutRoot(assessment.body, root)
+    ? withoutRoot(laidOut(assessment.body), root)
     : [
         "## Findings not committed",
         "",
