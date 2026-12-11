@@ -50,6 +50,8 @@ test("the plugin starts programs with the variable set, and a command of the pro
   const folder = temporaryFolder();
   assert.equal(inFolder(folder, undefined, script), '["1",null]');
   assert.equal(inFolder(folder, "1", script), '["1","1"]');
+  // The launcher of Windows says "honsha" where the host said nothing: the host's word is still none.
+  assert.equal(inFolder(folder, "honsha", script), '["1",null]');
 
   // Git hands its environment on to the project's own hooks: what git gets is what the host says, too.
   const asked = `
@@ -58,4 +60,5 @@ test("the plugin starts programs with the variable set, and a command of the pro
   `;
   assert.equal(inFolder(folder, undefined, asked), "unset");
   assert.equal(inFolder(folder, "1", asked), "1");
+  assert.equal(inFolder(folder, "honsha", asked), "unset");
 });

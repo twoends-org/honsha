@@ -5,8 +5,11 @@ export { spawnSync } from "node:child_process";
 
 const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
 
+/** The value that the launcher of Windows, `bin/honsha.cmd`, gives the variable where the host has not set it. */
+const SET_BY_THE_LAUNCHER = "honsha";
+
 /** What the host itself says of where Windows looks for a program. */
-const HOST_SAYS = process.env[VARIABLE];
+const HOST_SAYS = process.env[VARIABLE] === SET_BY_THE_LAUNCHER ? undefined : process.env[VARIABLE];
 
 // Windows looks for a program that is named without a folder in the folder that the process runs in, before the
 // PATH: for a hook that folder is a project's. This variable turns the lookup off. It is read from the environment of
