@@ -131,7 +131,8 @@ Approved: "I approve" (2026-12-11)
   brought up to its host, the work's file and branch, the lessons. It leaves out the next step of a work of its own.
 - `honsha assess record` lays the assessor's sections out as formatters agree to: a blank line around a list, a
   heading and a fenced block, never two together, no space at the end of a line. Every word stays on its line.
-- A lesson of the project, `assessment`: how to try an assessment live.
+- A lesson of the project, `trial`: a live trial runs the change from the working folder, since `honsha` on the path
+  is the plugin as it was installed.
 - Tried live in a temporary repository whose `origin` does not answer, with a lesson of the topic `assessment`:
   `assess quality` printed the warning, the work's file and branch and the lesson, with no `Next:` line; then
   `assess record`, from an answer with the two defects of the plugin's first quality report, committed a report that
@@ -141,8 +142,9 @@ Approved: "I approve" (2026-12-11)
 
 - The Scope's limits name the character of a list's bullet too: the trial showed that prettier writes its own, as it
   does the mark of emphasis.
-- `openAssessment` passes a blank line of `workNew`'s on only before a line that follows it: the one before the next
-  step that is left out stood beside the one that `assess` writes, two blank lines together.
+- `openAssessment` passes a blank line of `workNew`'s on only before a line that follows it, and `assess` writes one
+  before the scans: the one before the next step that is left out stood beside the one before the agents to start,
+  and the scans followed the lessons with none.
 - The evals were not run: what `honsha assess` tells the session to do next is the same, and no case of `evals/`
   runs an assessment.
 

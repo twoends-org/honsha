@@ -287,7 +287,8 @@ export function parseAssessment(answer: string, kind: Kind): Assessment {
 /** A mark that opens a list at the start of a line, as CommonMark reads it; its kind is the bullet, or `.` or `)`. */
 const LIST_MARK = /^(?:([-*+])|\d{1,9}([.)]))(?:[ \t]|$)/;
 const HEADING = /^#{1,6}(?:[ \t]|$)/;
-const FENCE = /^[ \t]*(`{3,}|~{3,})/;
+/** A line that opens a fenced block, and its mark: one of backticks is followed by none, or it opens code in a line. */
+const FENCE = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})/;
 
 /** Whether a line closes the fenced block that a mark opened: the mark's character alone, as many times or more. */
 function closesFence(line: string, mark: string): boolean {
@@ -296,11 +297,12 @@ function closesFence(line: string, mark: string): boolean {
 }
 
 /**
- * An assessor's text laid out as Markdown formatters agree to, so that the format check of a project keeps the report
- * as it is, whatever formatter the project runs. A blank line comes before a list that follows text or a list of
+ * An assessor's text laid out as Markdown formatters agree to, for the blocks that the assessors' form is made of:
+ * paragraphs, lists, headings and fenced blocks. A blank line comes before a list that follows text or a list of
  * another mark, before text that follows a list, and around a heading and a fenced block at the start of a line; no
  * two come together, and no line ends with a space. Only blank lines and the ends of lines change: every word stays
- * on its line. What formatters disagree on, such as the mark of emphasis, stays as the assessor wrote it.
+ * on its line. What formatters disagree on, such as the mark of emphasis, stays as the assessor wrote it, and so do
+ * the blocks that the form has not, such as a quote, which a format check may still find wanting.
  */
 function laidOut(text: string): string {
   const lines: string[] = [];

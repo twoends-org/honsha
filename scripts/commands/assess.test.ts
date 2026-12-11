@@ -108,6 +108,39 @@ test("opening an assessment passes on what opening its work says, but the next s
   assert.doesNotMatch(shown, /\n\n\n/);
 });
 
+test("the default branch brought up to its host and the lessons reach the session, and the scans come apart from them", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], provider: "github" });
+  const lesson = [
+    "# Lessons: reports",
+    "",
+    "## 2026-12-01, 0001-reports",
+    "",
+    "- Symptom: an assessment's report failed the format check.",
+    "- Cause: a list came right after a line of text.",
+    "- Do: lay the report out.",
+    "",
+  ];
+  commitFile(repository, "docs/lessons/reports.md", lesson.join("\n"));
+  mustGit(repository, "remote", "add", "origin", remote);
+  mustGit(repository, "push", "origin", "main");
+  // What the person merges on the host reaches it from elsewhere.
+  const elsewhere = temporaryFolder();
+  mustGit(elsewhere, "clone", remote, ".");
+  commitFile(elsewhere, "merged.txt", "one\n");
+  mustGit(elsewhere, "push", "origin", "main");
+
+  const shown = capture((log) => assess(repository, ["security"], TODAY, log));
+  assert.match(
+    shown,
+    /^updated {2}main to origin\/main\ncreated {2}docs\/work\/0001-assessment\.md\nswitched to work\/0001-assessment\n\nEarlier work left these lessons/,
+  );
+  assert.match(shown, /^ {2}Symptom: an assessment's report failed the format check\.$/m);
+  assert.match(shown, /looks further, with the words of the person's request\.\n\nsecrets/);
+  assert.doesNotMatch(shown, /\n\n\n|^Next:/m);
+});
+
 test("the pack of security says how each vulnerability that the person took stands against the scan", () => {
   const accepted = { id: "GHSA-1", package: "ip", accepted: "we keep it" };
   const { repository } = assessed(["security"], { acceptedVulnerabilities: [accepted] });

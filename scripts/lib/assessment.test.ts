@@ -300,6 +300,10 @@ test("a fenced block keeps its lines and its blank lines, at any indent", () => 
   assert.equal(summaryOf(inItem), inItem);
 });
 
+test("a line that opens with code in backticks is no fence, and the lines after it are laid out", () => {
+  assert.equal(summaryOf("```x``` is the mark.\n- a\n- b"), "```x``` is the mark.\n\n- a\n- b");
+});
+
 test("what is laid out already is kept as it is: a list nested under its item's text, an item of many paragraphs", () => {
   const nested = [
     "1. [medium] a.ts:1 — what is wrong:",
