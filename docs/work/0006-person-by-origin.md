@@ -137,6 +137,8 @@ close` says so and what to tell the person.
 - The shell guard knows the folder of the notes by its name, and refuses a line that runs `noteHeard` by hand.
 - The README and `docs/project/data-model.md` say how the word is taken; a project lesson, `transcript`, says which
   line of the transcript is a message's own.
+- The close's new message tells the session what to do: the evals ran once for each case
+  (`pnpm evals --runs 1 --ablation none`), and five of five passed.
 
 ### Deviations
 
