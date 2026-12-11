@@ -1,0 +1,40 @@
+# Conventions
+
+## Key facts
+
+- **Naming**: files and folders in lower case with hyphens (`hook-agent-stop.ts`, `git-hooks.ts`); a test sits beside
+  its file as `<name>.test.ts`; imports name the `.ts` file itself. A command of `honsha` has its file in
+  `scripts/commands/`, a hook of the session its own `scripts/hook-<event>.ts`.
+- **Boundaries**: `scripts/lib/` imports nothing of `scripts/commands/` or of the hooks; the commands and the hooks
+  import `scripts/lib/`. Git is started only by `scripts/lib/git.ts`, and any other program only through
+  `scripts/lib/programs.ts`, by the host's name and never by one that a project's folder holds.
+  `scripts/start.mjs` imports nothing of the plugin's until it knows that Node.js can run it.
+- **Validation**: the profile in `scripts/lib/profile.ts`, which refuses a key that it does not know and a path that
+  climbs with `..`; the files of the person's home in `scripts/lib/json.ts`; what the platform gives a hook in the hook
+  that reads it; a reviewer's answer in `scripts/lib/review.ts`; a lesson's form and size in `scripts/lib/lessons.ts`;
+  the arguments of a command with `parseArgs` in `scripts/cli.ts`.
+
+## Commits
+
+Conventional Commits: `<type>(<scope>): <subject>`, the subject imperative, lower case, with no full stop; the scope
+is left out where it says nothing. The `commit-msg` hook that the plugin places refuses a first line in another form.
+
+## Rules
+
+- Every script opens with a comment that says what it is for: the code is read by sessions and by reviewers that
+  start with a fresh context.
+- TypeScript that Node.js strips and runs as it is (`erasableSyntaxOnly`, strict, no unchecked index): no syntax that
+  would need a build.
+- `pnpm check` must pass: the types (`tsc`), the lint (`oxlint`), nothing exported or installed and never used
+  (`knip`), and the format (`prettier`, lines of 120). `pnpm format` rewrites the files in that format.
+- The tests say what the scripts do. A test runs in a home and a git of its own (`scripts/lib/testing.ts`), never in
+  the person's.
+- A change of what a session reads (a skill, an agent, the start context, the first principles, or what a hook or a
+  command tells the session to do next) runs the evals once for each case before it is called done:
+  `pnpm evals --runs 1 --ablation none`. A version that is published runs them three times for each case, with and
+  without the plugin. Each run is a call to a model, so they are no part of `verify`.
+- What the plugin writes for sessions and for people is in English, and names no person's project, no client and no
+  machine.
+- The README names only what exists, and changes with the change that makes it untrue.
+- The pipeline (`.github/workflows/check.yml`) runs on Linux alone: each action is held to a commit, and each scanner
+  that it installs to the digest of its file.

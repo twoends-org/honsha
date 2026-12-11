@@ -1,0 +1,55 @@
+# Data model
+
+## Key facts
+
+- **Storage**: files alone, no database: in the repository of a project that has joined, in git's own folder of its
+  clone, and in `.honsha/` in the person's home. The plugin owns the shape of each.
+- **Definitions**: the types and parsers of `scripts/lib/`: `profile.ts`, `work.ts`, `lessons.ts`, `review.ts`,
+  `levels.ts`, `hub.ts`; the forms in `templates/`.
+
+## Entities
+
+**Profile**: `honsha.json` at the root of a project; every key optional, an unknown one refused. The README lists
+the keys and their defaults.
+
+**Work**: `docs/work/<number>-<slug>.md`, committed with its change.
+
+| Field               | Type                           | Note                                                        |
+| ------------------- | ------------------------------ | ----------------------------------------------------------- |
+| number, slug, title | text                           | the number counts up across the project's works             |
+| Lane                | `quick`, `standard`, `planned` | made larger, never smaller                                  |
+| Status              | `open`, `closed`               | `honsha work close` and `honsha work reopen` change it      |
+| Branch              | text                           | `work/<number>-<slug>`                                      |
+| Backlog             | number, optional               | the entry of the hub's backlog that the work carries out    |
+| sections            | Markdown                       | Intent, Scope, criteria, Plan with `Approved:`, and Outcome |
+
+**Lesson**: a `## ` heading and three fields, `Symptom`, `Cause`, `Do`, of 300 characters at most; a topic is one
+file of ten lessons at most. A project's in `docs/lessons/<topic>.md`, the machine's in `.honsha/lessons/` in the
+person's home, the hub's in its repository's `lessons/<topic>.md`.
+
+**Review round**: in git's own folder, under the work. Its number, the commit that it read, the reviewers that it
+called, and each reviewer's report as the agent gave it: `pass` or `fail`, the commit that it says it read, the count
+of findings by severity (`critical`, `high`, `medium`, `low`), and whether it names a grave hole that was there before
+the change.
+
+**Assessment report**: `docs/security/assessment.md` and `docs/quality/assessment.md`, committed. Where the profile
+says `public`, the committed security report counts its findings, and the whole one stays in git's own folder.
+
+**Machine settings**: in `.honsha/` in the person's home, each a file of one JSON object: `hub.json` (the hub's
+folder) and `levels.json` (the model and the effort of each level of the agents).
+
+## Relationships
+
+- A work has one branch and, in the standard and planned lanes, one or more review rounds.
+- A work may name one entry of the hub's backlog; the plugin writes the number and reads nothing of the hub for it.
+- A project reads its own lessons, the machine's and the hub's; it writes only its own and the machine's.
+
+## Invariants
+
+- A file of a project other than the work's own is edited only on a work's branch, and in the standard and planned
+  lanes only once the plan carries the person's approval: the edit gate, `scripts/lib/gate.ts`.
+- A work closes only when the last round passed on the commit that is closed, `verify` passes, no secret is in its
+  commits, and the person wrote after the check passed: `honsha work close`, `scripts/commands/work.ts`.
+- A topic of lessons holds ten lessons at most and a field 300 characters: `scripts/lib/lessons.ts`.
+- The person's word is written by the hooks and the commands alone: the shell guard refuses a line that names its
+  files.
