@@ -1,9 +1,10 @@
 # 0006 Know the person's word by where the platform says it came from
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0006-person-by-origin
 - Opened: 2026-12-11
+- Closed: 2026-12-11
 
 ## Intent
 
@@ -164,8 +165,20 @@ close` says so and what to tell the person.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 8bf38ab: reviewer fail (1 high, 1 medium, 5 low); security-reviewer pass
+- Round 2, on 5a5d680: reviewer fail (1 medium); security-reviewer pass
+- Round 3, on e8f86f2: reviewer pass (1 low); security-reviewer pass
+- Round 4, on 3075791: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 281 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 3075791, 2026-12-11, by `honsha work close`.
