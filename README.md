@@ -242,16 +242,15 @@ It needs Node.js 26 or later and git. On an older Node.js the plugin cannot run 
 version that it needs, and in a repository that has joined the session is told at its start, and its edits are refused
 until a newer one is there. Elsewhere it stays silent.
 
-This repository is also the marketplace that holds the plugin. In a session of Claude Code, with the address of this
-repository on GitHub:
+This repository is also the marketplace that holds the plugin. In a session of Claude Code:
 
 ```
-/plugin marketplace add <owner>/<repository>
+/plugin marketplace add twoends-org/honsha
 /plugin install honsha@honsha
 /reload-plugins
 ```
 
-From a shell it is `claude plugin marketplace add <owner>/<repository>` and `claude plugin install honsha@honsha`,
+From a shell it is `claude plugin marketplace add twoends-org/honsha` and `claude plugin install honsha@honsha`,
 and a new session loads it. It is installed for the person, in every project of the machine, and does nothing in a
 repository that has not joined. `claude plugin update honsha@honsha` takes a newer version: by default nothing updates
 it by itself. `claude plugin uninstall honsha@honsha` removes it; the three git hooks that it placed in a repository
