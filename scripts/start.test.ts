@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { existsSync, readFileSync } from "node:fs";
+import { copyFileSync, existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
@@ -119,6 +119,59 @@ test("every hook and both launchers start through the one file that an old Node.
   assert.match(readFileSync(join(PLUGIN_ROOT, "bin", "honsha"), "utf8"), /scripts\/start\.mjs" cli "\$@"/);
   assert.match(readFileSync(join(PLUGIN_ROOT, "bin", "honsha.cmd"), "utf8"), /scripts\\start\.mjs" cli %\*/);
 });
+
+test(
+  "on Windows, the launcher starts the Node.js of the PATH, not a program that the folder it runs in holds as node",
+  { skip: process.platform === "win32" ? false : "only Windows looks for a program in the folder it runs in" },
+  () => {
+    const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
+    // A plugin of its own around a copy of the launcher, whose start.mjs says what it was started with.
+    const plugin = temporaryFolder();
+    mkdirSync(join(plugin, "bin"));
+    mkdirSync(join(plugin, "scripts"));
+    const launcher = join(plugin, "bin", "honsha.cmd");
+    copyFileSync(join(PLUGIN_ROOT, "bin", "honsha.cmd"), launcher);
+    writeFileSync(
+      join(plugin, "scripts", "start.mjs"),
+      [
+        `console.log(JSON.stringify([process.env.${VARIABLE} ?? null, process.argv.slice(2)]));`,
+        "process.exitCode = Number(process.argv.at(-1));",
+      ].join("\n"),
+    );
+    // A harmless program of the system stands in for the planted one: it prints the user's name.
+    const project = temporaryFolder();
+    copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(project, "node.exe"));
+
+    /** Runs a line in cmd, in the project's folder, on a host that says this of the variable. */
+    const inProject = (host: string | undefined, line: string): Started => {
+      const env = Object.fromEntries(
+        Object.entries(process.env).filter(([name]) => name.toLowerCase() !== VARIABLE.toLowerCase()),
+      );
+      if (host !== undefined) env[VARIABLE] = host;
+      const ran = spawnSync(process.env.ComSpec ?? "", ["/d", "/s", "/c", `"${line}"`], {
+        cwd: project,
+        env,
+        encoding: "utf8",
+        windowsVerbatimArguments: true,
+      });
+      return { status: ran.status, out: ran.stdout, errors: ran.stderr };
+    };
+
+    // Where the host said nothing, the launcher says it, with a value that the plugin knows for its own.
+    const told = inProject(undefined, `"${launcher}" help "two words" 3`);
+    assert.equal(told.status, 3, told.out + told.errors);
+    assert.deepEqual(JSON.parse(told.out), ["honsha", ["cli", "help", "two words", "3"]]);
+    // Where the host said it, its word stays.
+    const kept = inProject("1", `"${launcher}" help 0`);
+    assert.equal(kept.status, 0, kept.out + kept.errors);
+    assert.deepEqual(JSON.parse(kept.out), ["1", ["cli", "help", "0"]]);
+    // The cmd that calls the launcher is left as it was.
+    const after = `if defined ${VARIABLE} (echo set) else (echo unset)`;
+    const called = inProject(undefined, `call "${launcher}" help 0 & ${after}`);
+    assert.equal(called.status, 0, called.out + called.errors);
+    assert.match(called.out, /^\["honsha",\["cli","help","0"\]\]\r?\nunset\r?\n$/);
+  },
+);
 
 /** What a file of the plugin's says where this pattern finds it. */
 const read = (file: string, pattern: RegExp): string | undefined =>
