@@ -120,15 +120,28 @@ Approved: I approve the plan; after round 1, yes, widen the scope, and I approve
 
 ### What changed
 
-<what is true now, in a few lines>
+- `bin/honsha.cmd` sets `NoDefaultCurrentDirectoryInExePath` inside `setlocal` before it names `node`, to `honsha`
+  where the host set nothing, and finds its own folder in a subroutine: neither the `node` nor the `start.mjs` that
+  it starts can come from the current folder or the one above it, and Node.js gets no other variable of its own.
+- `scripts/lib/programs.ts` reads `honsha` as a host that said nothing, so that the project's own commands keep the
+  host's environment whichever launcher started the plugin.
+- `honsha.json` lists seven more `sensitivePaths`: `bin`, `hooks/hooks.json`, `scripts/lib/git.ts`,
+  `scripts/lib/verify.ts`, `scripts/lib/programs.ts`, `scripts/lib/project.ts` and `scripts/commands/work.ts`.
+- `docs/lessons/windows.md` holds two lessons: how Claude Code starts the hooks on Windows, and why
+  `hooks/hooks.json` needs no change; and where `%~dp0` points when `cmd` calls a batch file by its name in quotes.
 
 ### Deviations
 
-none
+- After round 1, at the person's word, the scope grew by the launcher's own folder and by three sensitive paths,
+  `hooks/hooks.json`, `scripts/lib/git.ts` and `scripts/lib/verify.ts`; the plan grew by steps 7 to 10 and the
+  criteria by number 7, and the person approved them again.
 
 ### Left over
 
-nothing
+- The test of the launcher runs on Windows alone, and the pipeline runs on Linux: a later change of `bin/honsha.cmd`
+  is checked only where the tests run on Windows.
+- `hooks/hooks.json` names `node` without a folder, which holds as long as Claude Code sets the variable when it
+  starts; the lesson says how to check that again on a newer Claude Code.
 
 ### Review
 
