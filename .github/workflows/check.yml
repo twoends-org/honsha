@@ -28,6 +28,21 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+      # The tests that run gitleaks and OSV-Scanner are skipped where the two are missing, and a runner has neither.
+      # Each is taken at one version and held to the digest of its file, as an action is held to a commit.
+      - name: Install gitleaks 8.30.1 and OSV-Scanner 2.7.1
+        run: |
+          mkdir "$RUNNER_TEMP/scanners" && cd "$RUNNER_TEMP/scanners"
+          curl --fail --silent --show-error --location --output gitleaks.tar.gz \
+            https://github.com/gitleaks/gitleaks/releases/download/v8.30.1/gitleaks_8.30.1_linux_x64.tar.gz
+          curl --fail --silent --show-error --location --output osv-scanner \
+            https://github.com/google/osv-scanner/releases/download/v2.7.1/osv-scanner_linux_amd64
+          echo "551f6fc83ea457d62a0d98237cbad105af8d557003051f41f3e7ca7b3f2470eb  gitleaks.tar.gz" | sha256sum --check
+          echo "fb7dab19a8bd9bbe5c3189f09d4b7ee1820c9553a23bac202648a56efd2f6ee8  osv-scanner" | sha256sum --check
+          tar --extract --gzip --file gitleaks.tar.gz gitleaks
+          chmod +x osv-scanner
+          ./gitleaks version && ./osv-scanner --version
+          echo "$RUNNER_TEMP/scanners" >> "$GITHUB_PATH"
       - run: pnpm install --frozen-lockfile
       - run: pnpm check
       - run: node --test
