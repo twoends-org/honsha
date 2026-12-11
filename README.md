@@ -17,8 +17,9 @@ It is being built step by step. This file names only what exists.
   merge, in one of three lanes: quick, standard, planned. It stops for the person three times: on the lane, on the plan,
   and before the work is closed. Two of the stops have a script behind them: no file but the work's own is edited
   before the plan's approval is in it, and `honsha work close` runs only on a message that the person wrote after
-  `honsha work check` passed on that very commit, which a hook of their message records and no command can. The steps
-  that need no judgement are the commands below.
+  `honsha work check` passed on that very commit: a hook notes each message as it comes, the close takes for theirs
+  only one that the session's transcript says a person typed, and no command can write it. The steps that need no
+  judgement are the commands below.
 - **One file for each work.** `docs/work/<number>-<slug>.md`, from `templates/work.md`: intent, scope, acceptance
   criteria, plan with its approval, outcome. The quick lane's file holds the intent and the outcome alone. Its branch
   is `work/<number>-<slug>`.

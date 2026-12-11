@@ -1,11 +1,13 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
+import { isObject } from "./json.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
+import { type Writer, writtenBy } from "./transcript.ts";
 import { askedChanges, isApproved, isLane, type Lane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
@@ -101,11 +103,13 @@ export function sharedStateFolder(root: string): string {
   return resolve(root, common, "honsha");
 }
 
-// The rounds of review that failed since the person last wrote in the session. No command sets the count back: the
-// hook of the person's own message does, so that the plugin gives the session no way to grant itself one more round.
+// The rounds of review that failed since the person last wrote in the session. No command sets the count back but
+// from a message that the session's transcript says the person typed, so that the plugin gives the session no way to
+// grant itself one more round.
 const FAILED_ALONE = "failed-rounds-alone";
 
 export function failedAlone(root: string): number {
+  settleHeard(root);
   const file = join(stateFolder(root), FAILED_ALONE);
   const count = existsSync(file) ? Number(readFileSync(file, "utf8").trim()) : 0;
   return Number.isInteger(count) && count > 0 ? count : 0;
@@ -120,27 +124,43 @@ export function countFailedAlone(root: string): number {
 }
 
 // The close of a work is on the person's word. A command that ends with "stop for their word" writes down the commit
-// that waits for it: `honsha work check` that passes, and the record of an assessment. The hook of the person's own
-// message makes of it the commit that they answered on, and `honsha work close` closes that commit alone. No command
-// writes the second file, so that the plugin gives the session no way to say yes for the person.
+// that waits for it: `honsha work check` that passes, and the record of an assessment. A message that the session's
+// transcript says the person typed, and that came while that commit waited, makes of it the commit that they answered
+// on, and `honsha work close` closes that commit alone. No command writes the second file but from such a message, so
+// that the plugin gives the session no way to say yes for the person.
 const AWAITED = "awaited-commit";
 const ANSWERED = "answered-commit";
 
-/** This commit is ready for the person: their next message is their word on it. */
+/** This commit is ready for the person: their next message is their word on it, and none that came before. */
 export function awaitWord(root: string, head: string): void {
+  settleHeard(root);
+  forgetHeard(root);
   mkdirSync(stateFolder(root), { recursive: true });
   writeFileSync(join(stateFolder(root), AWAITED), `${head}\n`);
 }
 
+/** Whether this commit was ready for the person, and waits for their word still. */
+export function awaitsWord(root: string, head: string): boolean {
+  return awaitedCommit(stateFolder(root)) === head;
+}
+
+/** The commit that waits for the person's word, or null. */
+function awaitedCommit(state: string): string | null {
+  const file = join(state, AWAITED);
+  return existsSync(file) ? readFileSync(file, "utf8").trim() : null;
+}
+
 /** Whether the person wrote in the session after this commit was ready for them. */
 export function answeredOn(root: string, head: string): boolean {
+  settleHeard(root);
   const file = join(stateFolder(root), ANSWERED);
   return existsSync(file) && readFileSync(file, "utf8").trim() === head;
 }
 
-/** The work is closed: what waited and what was answered belong to no other. */
+/** The work is closed: what waited, what was answered and what was heard belong to no other. */
 export function forgetAnswer(root: string): void {
   for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
+  forgetHeard(root);
 }
 
 // A close that was cut short, or whose push failed, is run again and goes on from where it stopped, with no new word
@@ -209,15 +229,112 @@ export function isScheduled(root: string, text: string): boolean {
   return noted !== undefined && Date.now() - noted.mtimeMs < SCHEDULED_DAYS * 86_400_000;
 }
 
+// The person's word is a message of theirs. The platform starts the hook of the person's message for every message,
+// theirs and those that it sends itself, and tells it of none who wrote it: it writes that in the session's
+// transcript, after the hook has run. So the hook notes a message that comes while the word is awaited, with the
+// commit that waited then and how much of the transcript was written; and what reads or changes the word first
+// settles the notes, by what the transcript holds past that point. Each note is a file of its own, named by the
+// message's id, so that hooks that run at once lose none. The newest twenty are read, and older ones dropped unread.
+const HEARD = "heard-messages";
+const HEARD_MOST = 20;
+
+/** A message, as its hook got it: its id, its session's transcript, and how many bytes the transcript held then. */
+export interface Heard {
+  prompt: string;
+  transcript: string;
+  from: number;
+}
+
 /**
- * The person wrote in the session: the rounds that failed before are no longer the session's alone, and a commit that
- * waited for their word has it.
+ * A message came. It is noted where the person's word is awaited: a commit waits for it, or rounds failed alone.
+ * `heard` is null where the platform gave the hook nothing by which the message can be read. An id that is noted
+ * already keeps its first note: a notice that comes inside a turn gets the turn's id, and its later point in the
+ * transcript would pass over the line of the message that started the turn.
  */
-export function personWrote(root: string): void {
+export function noteHeard(root: string, heard: Heard | null): void {
+  const state = stateFolder(root);
+  const awaited = awaitedCommit(state);
+  if (awaited === null && !existsSync(join(state, FAILED_ALONE))) return;
+  const folder = join(state, HEARD);
+  mkdirSync(folder, { recursive: true });
+  const note = join(folder, heard?.prompt ?? `unread-${randomUUID()}`);
+  try {
+    writeFileSync(note, `${JSON.stringify({ ...heard, awaited })}\n`, { flag: "wx" });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  }
+}
+
+interface Settled {
+  writer: Writer;
+  /** The commit that waited for the person's word when the message came. */
+  awaited: string | null;
+}
+
+/** What a note says, read by its transcript. */
+function settledOf(note: string): Settled {
+  let parsed: unknown;
+  try {
+    parsed = JSON.parse(readFileSync(note, "utf8"));
+  } catch {
+    // Settled meanwhile by another command, or cut short: nothing is read of it.
+    return { writer: "unknown", awaited: null };
+  }
+  if (!isObject(parsed)) return { writer: "unknown", awaited: null };
+  const { prompt, transcript, from, awaited } = parsed;
+  const waited = typeof awaited === "string" ? awaited : null;
+  if (typeof prompt !== "string" || typeof transcript !== "string" || typeof from !== "number")
+    return { writer: "unknown", awaited: waited };
+  return { writer: writtenBy(transcript, prompt, from), awaited: waited };
+}
+
+/**
+ * Reads who wrote the messages noted: one of the person's is their word, one of another's is dropped, and one that
+ * the transcript does not tell of yet stays. Gives how many stay.
+ */
+function settleHeard(root: string): number {
+  const folder = join(stateFolder(root), HEARD);
+  if (!existsSync(folder)) return 0;
+  const notes = readdirSync(folder)
+    .map((name) => join(folder, name))
+    .map((note) => ({ note, time: statSync(note, { throwIfNoEntry: false })?.mtimeMs ?? 0 }))
+    .toSorted((one, other) => other.time - one.time)
+    .map(({ note }) => note);
+  for (const older of notes.slice(HEARD_MOST)) rmSync(older, { force: true });
+  const read = notes.slice(0, HEARD_MOST).map((note) => ({ note, ...settledOf(note) }));
+  const theirs = read.filter(({ writer }) => writer === "person").map(({ awaited }) => awaited);
+  if (theirs.length > 0) heardPerson(root, theirs);
+  for (const { note, writer } of read) if (writer !== "unknown") rmSync(note, { force: true });
+  return read.filter(({ writer }) => writer === "unknown").length;
+}
+
+/** How many messages came while the word was awaited, of which the transcript does not tell who wrote them. */
+export function unreadMessages(root: string): number {
+  return settleHeard(root);
+}
+
+/** What was noted before belongs to no later word. */
+function forgetHeard(root: string): void {
+  rmSync(join(stateFolder(root), HEARD), { recursive: true, force: true });
+}
+
+/**
+ * The person wrote, while these commits waited for their word: the rounds that failed before are no longer the
+ * session's alone, and the commit that waits has their word where it waited when they wrote.
+ */
+function heardPerson(root: string, waited: (string | null)[]): void {
   const state = stateFolder(root);
   rmSync(join(state, FAILED_ALONE), { force: true });
-  const awaited = join(state, AWAITED);
-  if (!existsSync(awaited)) return;
-  writeFileSync(join(state, ANSWERED), readFileSync(awaited, "utf8"));
-  rmSync(awaited);
+  const awaited = awaitedCommit(state);
+  if (awaited === null || !waited.includes(awaited)) return;
+  writeFileSync(join(state, ANSWERED), `${awaited}\n`);
+  rmSync(join(state, AWAITED));
+}
+
+/**
+ * The person wrote in the session: the rounds that failed before are no longer the session's alone, and a commit that
+ * waits for their word has it.
+ */
+export function personWrote(root: string): void {
+  heardPerson(root, [awaitedCommit(stateFolder(root))]);
 }

@@ -51,5 +51,6 @@ folder) and `levels.json` (the model and the effort of each level of the agents)
 - A work closes only when the last round passed on the commit that is closed, `verify` passes, no secret is in its
   commits, and the person wrote after the check passed: `honsha work close`, `scripts/commands/work.ts`.
 - A topic of lessons holds ten lessons at most and a field 300 characters: `scripts/lib/lessons.ts`.
-- The person's word is written by the hooks and the commands alone: the shell guard refuses a line that names its
-  files.
+- The person's word is a message that the session's transcript says a person typed, noted by a hook as it came:
+  `scripts/lib/project.ts`, `scripts/lib/transcript.ts`. It is written by the hooks and the commands alone: the shell
+  guard refuses a line that names its files.

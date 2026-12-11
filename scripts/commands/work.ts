@@ -9,6 +9,7 @@ import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { lastReports } from "../lib/reports.ts";
 import {
   answeredOn,
+  awaitsWord,
   awaitWord,
   closedByCommand,
   currentWork,
@@ -22,6 +23,7 @@ import {
   type Log,
   type Project,
   type SinceApproval,
+  unreadMessages,
 } from "../lib/project.ts";
 import type { VerifyRun } from "../lib/verify.ts";
 import {
@@ -386,6 +388,18 @@ const WAITS =
   "the close waits for the person: they have not written since this commit was ready for them. Run " +
   "`honsha work check`, tell them what it says to tell, and stop: `honsha work close` runs after their answer";
 
+/** Where messages came after the commit was ready, and the transcript does not say who wrote them. */
+function unread(count: number): string {
+  const messages = count === 1 ? "the message that came" : `the ${count} messages that came`;
+  const them = count === 1 ? "it is" : "none is";
+  const their = count === 1 ? "their message" : "their messages";
+  return (
+    `the close waits for the person: the session's transcript does not say who wrote ${messages} after this commit ` +
+    `was ready, so ${them} not taken for theirs. Run \`honsha work close\` again in a moment: where it says this ` +
+    `again, tell the person that the plugin cannot read who wrote ${their} in this session, and stop`
+  );
+}
+
 /**
  * It closes on the person's word alone: a commit that was ready for them, by `honsha work check` or by the record of
  * an assessment, and that they answered after. `today` is the day, as `2026-12-06`.
@@ -396,7 +410,12 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
   const work = currentWork(root);
 
   if (!isClosed(work.text)) {
-    if (!answeredOn(root, mustGit(root, "rev-parse", "HEAD"))) throw new Error(WAITS);
+    const head = mustGit(root, "rev-parse", "HEAD");
+    if (!answeredOn(root, head)) {
+      // Messages that the transcript does not tell of are named only where this commit was ready: else it is not yet.
+      const count = awaitsWord(root, head) ? unreadMessages(root) : 0;
+      throw new Error(count === 0 ? WAITS : unread(count));
+    }
     const { run, review, secrets, coverage, dependencies, changed } = examine(project, work, log, scan);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
