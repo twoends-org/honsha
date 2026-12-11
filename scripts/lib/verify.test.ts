@@ -76,9 +76,9 @@ test("a shell that cannot start says why, under the command that failed and in t
   const { passed, results, lines, logFile } = run(temporaryRepository(), [PASSES, PASSES], shell);
   assert.equal(passed, false);
   assert.deepEqual(results, [{ command: PASSES, passed: false }]);
-  const said = /^the shell did not start: .*no-such-shell-of-honsha.*ENOENT/m;
-  assert.match(lines.join("\n").replaceAll(/^ {2}/gm, ""), said);
-  assert.match(readFileSync(logFile, "utf8"), said);
+  assert.equal(lines[0], `failed   ${PASSES}`);
+  assert.match(lines[1] ?? "", /^ {2}the shell did not start: .*no-such-shell-of-honsha.*ENOENT/);
+  assert.match(readFileSync(logFile, "utf8"), /^the shell did not start: .*no-such-shell-of-honsha.*ENOENT/m);
 });
 
 test("on Windows the sh is the one that comes with git, found from where git keeps its own programs", () => {

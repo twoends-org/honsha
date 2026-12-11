@@ -51,7 +51,7 @@ export function passGates(project: Project, step: keyof typeof STOPPED, change: 
   if (dependencies !== null && dependencies.problem !== null) throw stop(dependencies.problem);
   if (dependencies !== null) log(dependencies.line);
   const run = verifyAfresh(project, log);
-  if (!run.passed) throw stop("the project's checks fail on this commit");
+  if (!run.passed) throw stop("the project's checks fail on this commit. Correct the change until they pass");
   const coverage = workCoverage(project, change.base);
   if (coverage !== null && coverage.problem !== null) throw stop(coverage.problem);
   if (coverage !== null) log(coverage.line);

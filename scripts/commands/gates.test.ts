@@ -85,7 +85,7 @@ test("a review and a check pass the gates in one order: secrets, dependencies, t
   assert.deepEqual(passed(checked.shown), ORDER);
 });
 
-test("the first gate that fails stops a review and a close in the same words, and no gate after it runs", () => {
+test("the first gate that fails stops a review and a check in the same words, and no gate after it runs", () => {
   const repository = gated();
   const reviewed = outcome((log) => review(repository, log, failed));
   const said = /^the change cannot be reviewed yet: (osv-scanner did not run to its end .+)$/s.exec(
@@ -104,10 +104,11 @@ test("the first gate that fails stops a review and a close in the same words, an
 });
 
 test("the project's checks that fail stop a review and a check in the same words, before the coverage", () => {
+  const said = "the project's checks fail on this commit. Correct the change until they pass";
   const reviewed = outcome((log) => review(gated("standard", [FAILS]), log, clean));
-  assert.equal(reviewed.stopped, "the change cannot be reviewed yet: the project's checks fail on this commit");
+  assert.equal(reviewed.stopped, `the change cannot be reviewed yet: ${said}`);
   assert.deepEqual(passed(reviewed.shown), ["secrets", "dependencies"]);
   const checked = outcome((log) => workCheck(gated("quick", [FAILS]), log, clean));
-  assert.equal(checked.stopped, "the work cannot be closed yet: the project's checks fail on this commit");
+  assert.equal(checked.stopped, `the work cannot be closed yet: ${said}`);
   assert.deepEqual(passed(checked.shown), ["secrets"]);
 });
