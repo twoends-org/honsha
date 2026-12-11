@@ -2,7 +2,7 @@
 // in the repository's git folder, never committed: a command that passes costs the session one line, and one that
 // fails shows only its last lines.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { appendFileSync, existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join, resolve, win32 } from "node:path";
 import { git } from "./git.ts";
 import { hostEnvironment, spawnSync } from "./programs.ts";
@@ -70,7 +70,8 @@ function shellOn(root: string): string {
   return found;
 }
 
-export function runVerify(root: string, commands: string[], log: Log): VerifyRun {
+/** `shell` is another than the host's in the tests alone. */
+export function runVerify(root: string, commands: string[], log: Log, shell?: string): VerifyRun {
   if (commands.length === 0) {
     throw new Error("no command that checks the project is set: add them to `verify` in honsha.json");
   }
@@ -83,17 +84,19 @@ export function runVerify(root: string, commands: string[], log: Log): VerifyRun
   const changed = (git(root, "status", "--porcelain") ?? "") === "" ? "" : ", with changes that are not committed";
   writeFileSync(logFile, `honsha verify, on ${commit}${changed}\n`);
 
-  const shell = shellOn(root);
+  const program = shell ?? shellOn(root);
   const run: VerifyRun = { passed: true, results: [], logFile };
   for (const command of commands) {
     const before = statSync(logFile).size;
     const started = Date.now();
     // A command of the profile is the project's own: it runs with the host's environment, as `sh` reads it.
-    const result = spawnSync(shell, ["-c", SCRIPT], {
+    const result = spawnSync(program, ["-c", SCRIPT], {
       cwd: root,
       stdio: "ignore",
       env: { ...hostEnvironment(), [COMMAND]: command, [LOG]: logFile },
     });
+    // A shell that did not start wrote nothing: the log says why, and the lines that it shows below show that.
+    if (result.error !== undefined) appendFileSync(logFile, `the shell did not start: ${result.error.message}\n`);
     const passed = result.status === 0;
     run.results.push({ command, passed });
     if (passed) {

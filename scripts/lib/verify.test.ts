@@ -10,9 +10,9 @@ isolateGit();
 const PASSES = 'node -e "console.log(123456)"';
 const FAILS = 'node -e "console.log(654321); process.exit(3)"';
 
-function run(root: string, commands: string[]) {
+function run(root: string, commands: string[], shell?: string) {
   const lines: string[] = [];
-  return { ...runVerify(root, commands, (line) => lines.push(line)), lines };
+  return { ...runVerify(root, commands, (line) => lines.push(line), shell), lines };
 }
 
 test("commands that pass print one line each, and their output stays in the log", () => {
@@ -69,6 +69,16 @@ test("what the shell itself writes is in the log and is shown, as what the progr
     /^ {2}.*no-such-program-of-honsha.*not found/m,
   );
   assert.match(run(repository, ["if then"]).lines.join("\n"), /^ {2}.*(syntax error|unexpected)/im);
+});
+
+test("a shell that cannot start says why, under the command that failed and in the log", () => {
+  const shell = join(temporaryFolder(), "no-such-shell-of-honsha");
+  const { passed, results, lines, logFile } = run(temporaryRepository(), [PASSES, PASSES], shell);
+  assert.equal(passed, false);
+  assert.deepEqual(results, [{ command: PASSES, passed: false }]);
+  const said = /^the shell did not start: .*no-such-shell-of-honsha.*ENOENT/m;
+  assert.match(lines.join("\n").replaceAll(/^ {2}/gm, ""), said);
+  assert.match(readFileSync(logFile, "utf8"), said);
 });
 
 test("on Windows the sh is the one that comes with git, found from where git keeps its own programs", () => {
