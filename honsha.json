@@ -8,6 +8,7 @@
   ],
   "sensitivePaths": [
     "bin",
+    "hooks/hooks.json",
     "scripts/start.mjs",
     "scripts/hook-edit.ts",
     "scripts/hook-shell.ts",
@@ -20,6 +21,8 @@
     "scripts/lib/review.ts",
     "scripts/lib/scan.ts",
     "scripts/lib/git-hooks.ts",
+    "scripts/lib/git.ts",
+    "scripts/lib/verify.ts",
     "scripts/lib/programs.ts",
     "scripts/lib/project.ts",
     "scripts/commands/work.ts",
