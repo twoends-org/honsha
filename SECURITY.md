@@ -1,0 +1,25 @@
+# Security
+
+## Reporting a vulnerability
+
+Report it in private: on this repository's page, open **Security** and then **Report a vulnerability**. Do not open an
+issue or a pull request for it, since both are public.
+
+Say what you found, in which file, command or hook, how to see it happen, and what it lets someone do. The report is
+read by whoever maintains the plugin. No time for an answer is promised.
+
+## Which version
+
+The plugin has no numbered versions: each commit of `main` is one. A report is read against the head of `main`, and a
+correction lands there. `claude plugin update honsha@honsha` takes it.
+
+## What counts
+
+The plugin's scripts run on the machine of whoever uses it, as that person, in the sessions of Claude Code and in the
+git hooks of a repository that has joined. What counts is anything that lets a repository, a file that a session reads,
+or an answer of a program make those scripts do what the person did not ask: run a command, write outside the
+repository, or show a secret.
+
+The guards are no boundary, and the [README](README.md) says so of each: they stop a mistake, and where the host
+protects a branch, that is the control. A way past a guard is a fault worth an ordinary issue, and no vulnerability by
+itself.
