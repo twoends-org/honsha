@@ -1,0 +1,115 @@
+# 0004 Start Node.js from the launcher by a path that a project's folder cannot supply, and list the launchers and the files of the person's word among the sensitive paths
+
+- Lane: planned
+- Status: open
+- Branch: work/0004-launcher-node-lookup
+- Backlog: 0033
+- Opened: 2026-12-11
+
+## Intent
+
+> 0033: High finding of the security assessment of 2026-12-11: bin/honsha.cmd starts node by its name, and cmd looks
+> in the current folder before PATH, so a repository that holds its own node.exe, node.cmd or node.bat at its root
+> runs it with the person's rights at any honsha command run there, as during a join. Close it as
+> scripts/lib/programs.ts does for the plugin's own programs (NoDefaultCurrentDirectoryInExePath inside setlocal).
+> Find out too how Claude Code starts the hooks of hooks/hooks.json on Windows, which also name node without a path:
+> if the session's folder is searched, the same file runs at every session start.
+
+> 0034: The security assessment of 2026-12-11 noted that the profile's sensitivePaths leaves out
+> scripts/lib/project.ts and scripts/commands/work.ts, which hold the person's word and the close; bin/honsha.cmd, the
+> launcher of the high finding, is not listed either.
+
+## Scope
+
+In:
+
+- `bin/honsha.cmd`: inside `setlocal`, it sets `NoDefaultCurrentDirectoryInExePath` before it names `node`, to the
+  value `honsha` where the host has not set it, and leaves the host's value where it has.
+- `scripts/lib/programs.ts`: it takes the value `honsha` for a host that said nothing, so that a command of the
+  project's own, as one of `verify`, keeps the host's environment whichever launcher started the plugin.
+- `honsha.json`: `sensitivePaths` lists `bin` (both launchers), `scripts/lib/project.ts`,
+  `scripts/commands/work.ts`, and `scripts/lib/programs.ts`, the launcher's counterpart for the plugin's own programs,
+  which the assessment did not name.
+- The tests of the launcher (`scripts/start.test.ts`) and of `programs.ts` (`scripts/lib/programs.test.ts`).
+- A lesson of the project on how Claude Code starts the hooks of `hooks/hooks.json` on Windows.
+
+Out:
+
+- `hooks/hooks.json`, which stays as it is. Claude Code 2.1.340 on Windows sets `NoDefaultCurrentDirectoryInExePath`
+  when it starts, and passes it to the hooks: with the variable taken out of the environment that started Claude
+  Code, a `node.exe`, a `node.cmd` or a `node.bat` in the session's folder was not started by a hook, in the form with
+  `args` nor in the form that goes through the shell. The plugin could not name `node` by a path there anyway.
+- `bin/honsha`: `sh` does not look for a program in the current folder.
+- `scripts/lib/project.ts` and `scripts/commands/work.ts` themselves: the work lists them and changes neither.
+
+## Acceptance criteria
+
+1. On Windows, `bin/honsha.cmd` run from a folder that holds a program named `node.exe` starts the Node.js of the
+   PATH, not that program, whether or not the host has set `NoDefaultCurrentDirectoryInExePath`.
+2. The launcher hands its arguments and its exit status through unchanged, and the variable does not stay set in a
+   `cmd` that called it.
+3. A command of the project's own runs with what the host says of the variable, whether the plugin was started
+   through `bin/honsha.cmd` or not.
+4. `sensitivePaths` lists `bin`, `scripts/lib/project.ts`, `scripts/commands/work.ts` and `scripts/lib/programs.ts`.
+5. How Claude Code starts the hooks of `hooks/hooks.json` on Windows, and why they need no change, is written down as
+   a lesson of the project.
+6. `honsha verify` passes.
+
+## Plan
+
+1. Test first, in `scripts/start.test.ts`, on Windows alone: copy `bin/honsha.cmd` into a temporary plugin folder
+   whose `scripts/start.mjs` prints the Node.js that runs it, the variable and its arguments, and ends with a status
+   that it is given. Run it with `cmd` from a folder that holds `whoami.exe` copied as `node.exe`, once with the
+   host's variable unset and once set, and once from a `cmd` that calls it and then says whether the variable is
+   still set. Watch it fail on the launcher of today: the planted program runs.
+2. `bin/honsha.cmd`: a comment that says why, `setlocal`, then
+   `if not defined NoDefaultCurrentDirectoryInExePath set "NoDefaultCurrentDirectoryInExePath=honsha"`, then the
+   line of today.
+3. Test first, in `scripts/lib/programs.test.ts`: on a host whose variable is `honsha`, the plugin's own programs run
+   with the variable set, and `hostEnvironment()` and what git hands on leave it unset. Then `programs.ts` reads
+   `honsha` as no value.
+4. `honsha.json`: the four paths in `sensitivePaths`.
+5. The lesson, with `honsha lesson add project windows`.
+6. `honsha verify`, the review rounds, the check.
+
+It assumes that `cmd` reads the variable from its own environment when it looks for a program named without a folder,
+and that any value turns that lookup off: both held when tried on this kind of host, and they are what Windows
+documents. It assumes too that no host sets the value `honsha` itself.
+
+What could go wrong: the test runs on Windows alone and the pipeline runs on Linux, so only a check on Windows sees it
+fail; a PATH that names `.` itself still finds a program in the current folder, which is the host's choice and not
+the plugin's; a program that the project's own command starts through `cmd` and that relies on the lookup in its
+folder would fail where the variable leaks to it, which step 3 prevents.
+
+Considered and set aside:
+
+- Always setting the variable to `1`: simpler, but a command of the project's own started through `bin/honsha.cmd`
+  would then run with it, unlike one started through `bin/honsha`.
+- Finding the full path of `node` first (`where $PATH:node`, or `%~$PATH:` of `for`) and starting it by that path:
+  more code, and `for` finds one extension alone, so a `node.cmd` on the PATH would be missed.
+- A change to `hooks/hooks.json`: nothing to close there, as the scope says.
+- Listing `bin/honsha.cmd` alone: `bin/honsha` is the same kind of file.
+
+Approved: I approve the plan
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
