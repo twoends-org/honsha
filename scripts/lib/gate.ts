@@ -180,7 +180,7 @@ const CLAUDE_MANAGES =
 
 const WORD_HOLDERS = [
   // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
-  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark)\b/i,
+  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
   // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
   // reads there: the reports of the reviews, of the assessments and of the scans, and the log of the checks.
@@ -192,7 +192,10 @@ const WORD_HOLDERS = [
  * mark: not the hook's tests.
  */
 function runsTheHook(words: string[]): boolean {
-  return runs(words, "node") && words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose)\b/i.test(word));
+  return (
+    runs(words, "node") &&
+    words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose|noteHeard)\b/i.test(word))
+  );
 }
 
 /**

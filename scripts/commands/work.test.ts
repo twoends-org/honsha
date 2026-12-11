@@ -16,7 +16,8 @@ import {
   tryGit,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
-import { personWrote, recordClose } from "../lib/project.ts";
+import { noteHeard, personWrote, recordClose } from "../lib/project.ts";
+import { addLine, message, sessionTranscript } from "../lib/transcript-testing.ts";
 import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
 import { workCheck, workClose, workLane, workNew, workReopen } from "./work.ts";
@@ -504,6 +505,26 @@ test("a work closes on the person's word alone: a message of theirs after a chec
     capture((log) => workClose(repository, TODAY, log)),
     /is closed already/,
   );
+});
+
+test("a close says so where the transcript does not tell who wrote the messages that came after the check", () => {
+  const repository = joinedProject();
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  workCheck(repository, () => {});
+  // A message whose line the platform has not written yet, and one that came with no transcript.
+  const transcript = sessionTranscript([]);
+  noteHeard(repository, "0b7f4c1e-0001", transcript);
+  const unread =
+    /^the close waits for the person: the session's transcript does not say who wrote the message that came after this commit was ready, so it is not taken for theirs\. Run `honsha work close` again in a moment: where it says this again, tell the person that the plugin cannot read who wrote their message in this session, and stop$/;
+  assert.throws(() => workClose(repository, TODAY, () => {}), { message: unread });
+  noteHeard(repository, "0b7f4c1e-0002", undefined);
+  assert.throws(() => workClose(repository, TODAY, () => {}), /does not say who wrote the 2 messages that came after/);
+
+  // The transcript says that the person wrote one: the close goes on, and forgets the other.
+  addLine(transcript, message("0b7f4c1e-0001", "human", "yes, close it"));
+  workClose(repository, TODAY, () => {});
+  assert.equal(existsSync(join(repository, ".git", "honsha", "heard-messages")), false);
 });
 
 test("a status that says closed, and that the close did not write, closes nothing and pushes nothing", () => {
