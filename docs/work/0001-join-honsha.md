@@ -1,10 +1,11 @@
 # 0001 Join the Honsha workflow
 
 - Lane: quick
-- Status: open
+- Status: closed
 - Branch: work/0001-join-honsha
 - Backlog: 0004
 - Opened: 2026-12-11
+- Closed: 2026-12-11
 
 ## Intent
 
@@ -32,8 +33,13 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+None: the quick lane has no review.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the change adds no line that the coverage report counts
+
+Verified on commit 1335322, 2026-12-11, by `honsha work close`.
