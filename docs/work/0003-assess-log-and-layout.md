@@ -34,8 +34,9 @@ Out:
 - The pack's line on the commit that is assessed, "the tip of `main` when the assessment began": the warning now
   reaches the session that starts the assessors, and the line stays.
 - What formatters do not agree on: the marks of emphasis (`*` or `_`), the padding of tables, the character of a
-  fence (`~~~` or three backticks). The record leaves it as the assessor wrote it, and so it leaves a fence that the
-  answer does not close, a tab after the mark of a list, and a list nested with less indent than its item's text.
+  fence (`~~~` or three backticks), the character of a list's bullet (`-`, `*` or `+`). The record leaves it as the
+  assessor wrote it, and so it leaves a fence that the answer does not close, a tab after the mark of a list, and a
+  list nested with less indent than its item's text.
 - The instructions of the assessors in `agents/`: the record lays out what they answer, whatever they write.
 - The reading of `meta.json` (entry 0044 of the backlog), and the reviewers' text that a work's file receives.
 
