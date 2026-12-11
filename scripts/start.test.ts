@@ -139,17 +139,17 @@ test(
       ].join("\n"),
     );
     // A harmless program of the system stands in for the planted one: it prints the user's name.
-    const project = temporaryFolder();
-    copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(project, "node.exe"));
+    const folder = temporaryFolder();
+    copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(folder, "node.exe"));
 
-    /** Runs a line in cmd, in the project's folder, on a host that says this of the variable. */
-    const inProject = (host: string | undefined, line: string): Started => {
+    /** Runs a line in cmd, in that folder, on a host that says this of the variable. */
+    const inFolder = (host: string | undefined, line: string): Started => {
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([name]) => name.toLowerCase() !== VARIABLE.toLowerCase()),
       );
       if (host !== undefined) env[VARIABLE] = host;
       const ran = spawnSync(process.env.ComSpec ?? "", ["/d", "/s", "/c", `"${line}"`], {
-        cwd: project,
+        cwd: folder,
         env,
         encoding: "utf8",
         windowsVerbatimArguments: true,
@@ -158,16 +158,16 @@ test(
     };
 
     // Where the host said nothing, the launcher says it, with a value that the plugin knows for its own.
-    const told = inProject(undefined, `"${launcher}" help "two words" 3`);
+    const told = inFolder(undefined, `"${launcher}" help "two words" 3`);
     assert.equal(told.status, 3, told.out + told.errors);
     assert.deepEqual(JSON.parse(told.out), ["honsha", ["cli", "help", "two words", "3"]]);
     // Where the host said it, its word stays.
-    const kept = inProject("1", `"${launcher}" help 0`);
+    const kept = inFolder("1", `"${launcher}" help 0`);
     assert.equal(kept.status, 0, kept.out + kept.errors);
     assert.deepEqual(JSON.parse(kept.out), ["1", ["cli", "help", "0"]]);
     // The cmd that calls the launcher is left as it was.
     const after = `if defined ${VARIABLE} (echo set) else (echo unset)`;
-    const called = inProject(undefined, `call "${launcher}" help 0 & ${after}`);
+    const called = inFolder(undefined, `call "${launcher}" help 0 & ${after}`);
     assert.equal(called.status, 0, called.out + called.errors);
     assert.match(called.out, /^\["honsha",\["cli","help","0"\]\]\r?\nunset\r?\n$/);
   },
