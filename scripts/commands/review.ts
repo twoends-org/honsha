@@ -46,8 +46,8 @@ import {
   REVIEWED,
   WORK_FOLDER,
 } from "../lib/work.ts";
-import { verifyAfresh, workCoverage } from "./measures.ts";
-import { packedScans, workDependencies, workSecrets, type Scan } from "./scans.ts";
+import { passGates } from "./gates.ts";
+import { packedScans, type Scan } from "./scans.ts";
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
@@ -255,23 +255,10 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   const number = (earlier?.round ?? 0) + 1;
   if (failedAlone(root) >= ROUND_LIMIT) throw new Error(STOP);
 
-  // The reviewers cannot run anything, so the pack tells them what was run for them, on the commit that they read.
-  if (!verifyAfresh({ root, profile }, log).passed) {
-    throw new Error(
-      "the project's checks fail on this commit, and the reviewers read a change that passes them: correct it first",
-    );
-  }
-  // A secret stops the work before anyone reads it, and so does a vulnerable dependency that the work brings in.
-  const secrets = workSecrets(root, profile.defaultBranch, work.name);
-  if (secrets.problem !== null) throw new Error(secrets.problem);
-  log(secrets.line);
-  const dependencies = workDependencies({ root, profile }, base, work.name, paths, scan);
-  if (dependencies !== null && dependencies.problem !== null) throw new Error(dependencies.problem);
-  if (dependencies !== null) log(dependencies.line);
-  // The lines that no test runs are too many: the reviewers read a change that its tests cover as the profile asks.
-  const coverage = workCoverage({ root, profile }, base);
-  if (coverage !== null && coverage.problem !== null) throw new Error(`${coverage.problem}. Add the tests first`);
-  if (coverage !== null) log(coverage.line);
+  // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
+  // ran for them, on the commit that they read.
+  const change = { work: work.name, base, paths };
+  const { secrets, dependencies, coverage } = passGates({ root, profile }, "review", change, log, scan);
 
   const round: Round = {
     round: number,

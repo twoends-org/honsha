@@ -73,7 +73,7 @@ test("under the profile's minimum the work does not close, in the quick lane too
   const repository = measured(lcov(["src/a.js", "src/b.js"], 10, 9), { "src/a.js": code(10), "src/b.js": code(3) });
   assert.throws(
     () => workCheck(repository, () => {}),
-    /cannot be closed yet: the tests run 84% of the 13 lines that the change adds and the coverage report counts, and the profile asks for 90% \(`coverageMinimum`\)\. Run by no test: src\/a\.js 9-10$/,
+    /cannot be closed yet: the tests run 84% of the 13 lines that the change adds and the coverage report counts, and the profile asks for 90% \(`coverageMinimum`\)\. Run by no test: src\/a\.js 9-10\. Add the tests first$/,
   );
 });
 

@@ -118,6 +118,6 @@ export function workCoverage({ root, profile }: Project, base: string): WorkCove
   }
   const problem = coverageReaches(found, profile.coverageMinimum)
     ? null
-    : `${said} (\`coverageMinimum\`). Run by no test: ${missed.join("; ")}`;
+    : `${said} (\`coverageMinimum\`). Run by no test: ${missed.join("; ")}. Add the tests first`;
   return { line: `passed   coverage: ${said}`, problem, packed, verified: `- coverage: ${said}` };
 }

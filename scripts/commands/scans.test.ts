@@ -264,12 +264,18 @@ test(
     const { repository } = withWork();
     const token = commitSecret(repository);
     const lines: string[] = [];
-    assert.throws(() => workCheck(repository, (line) => lines.push(line)), /cannot be closed yet: 1 thing missing/);
-    const shown = lines.join("\n");
-    assert.match(shown, /^missing {2}gitleaks found a secret in the work's commits \(1 finding, by the rule /);
-    assert.match(shown, /stop and tell the person/);
-    assert.ok(!shown.includes(token));
-    assert.throws(() => closeOnYes(repository, TODAY, () => {}), /cannot be closed yet/);
+    let stopped = "";
+    assert.throws(
+      () => workCheck(repository, (line) => lines.push(line)),
+      (error: Error) => ((stopped = error.message), true),
+    );
+    assert.match(
+      stopped,
+      /^the work cannot be closed yet: gitleaks found a secret in the work's commits \(1 finding, by the rule /,
+    );
+    assert.match(stopped, /stop and tell the person/);
+    assert.ok(![stopped, ...lines].join("\n").includes(token));
+    assert.throws(() => closeOnYes(repository, TODAY, () => {}), /cannot be closed yet: gitleaks found a secret/);
   },
 );
 

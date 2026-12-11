@@ -97,10 +97,10 @@ test("the pack's patch is a patch, whatever the person's git is set to show a di
   assert.match(readFileSync(roundFile(repository, 1, "diff.patch"), "utf8"), /^\+\+\+ b\/src\.txt$/m);
 });
 
-test("a review runs the project's checks first, and the pack says that they passed on the commit", () => {
+test("a review runs the project's checks, and the pack says that they passed on the commit", () => {
   const repository = workWithChange();
   const shown = runReview(repository);
-  assert.match(shown, /^passed {3}node -e/);
+  assert.match(shown, /^passed {3}node -e/m);
   assert.match(
     readFileSync(roundFile(repository, 1, "pack.md"), "utf8"),
     /checks, which passed on this commit when the pack was built: `node -e "process\.exit\(0\)"`/,
