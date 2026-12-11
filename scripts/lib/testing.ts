@@ -1,7 +1,7 @@
 // What the tests share: a home of their own, git kept apart from the host's own configuration, repositories in
 // temporary folders, and a hub of their own.
 
-import { randomBytes } from "node:crypto";
+import { randomInt } from "node:crypto";
 import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
@@ -61,7 +61,7 @@ export const withOsv = { skip: toolVersion(OSV) === null ? "osv-scanner is not i
 /** A token in the form that gitleaks knows, made anew at each run: no file here holds what a scan would find. */
 export function madeUpToken(): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
-  const body = [...randomBytes(36)].map((byte) => letters[byte % letters.length]).join("");
+  const body = Array.from({ length: 36 }, () => letters[randomInt(letters.length)]).join("");
   return ["ghp", body].join("_");
 }
 
