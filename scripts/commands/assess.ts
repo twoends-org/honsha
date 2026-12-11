@@ -106,12 +106,21 @@ function openAssessment(folder: string, today: string, kinds: Kind[], log: Log):
   }
   const title = `${kinds.join(" and ")} assessment`;
   // What opening the work says is the session's to read: that the default branch may be behind its host, the lessons.
-  // Its next step, to write the Intent, is not an assessment's, which writes the Intent itself.
+  // Its next step, to write the Intent, is not an assessment's, which writes the Intent itself. A blank line goes on
+  // only before a line that is passed on: the one before that step would stand beside the one that `assess` writes.
+  let blank = false;
   workNew(
     folder,
     { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), today },
     (line) => {
-      if (!line.startsWith("Next:")) log(line);
+      if (line.startsWith("Next:")) return;
+      if (line === "") {
+        blank = true;
+        return;
+      }
+      if (blank) log("");
+      blank = false;
+      log(line);
     },
   );
   const work = currentWork(root);

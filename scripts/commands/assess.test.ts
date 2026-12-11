@@ -104,6 +104,8 @@ test("opening an assessment passes on what opening its work says, but the next s
   assert.equal(shown.match(/^created /gm)?.length, 1);
   assert.equal(shown.match(/^switched to /gm)?.length, 1);
   assert.doesNotMatch(shown, /^Next:/m);
+  // The blank line that came before the next step that is left out does not stand beside the one that follows.
+  assert.doesNotMatch(shown, /\n\n\n/);
 });
 
 test("the pack of security says how each vulnerability that the person took stands against the scan", () => {
