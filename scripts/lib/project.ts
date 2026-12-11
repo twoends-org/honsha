@@ -247,7 +247,9 @@ export interface Heard {
 
 /**
  * A message came. It is noted where the person's word is awaited: a commit waits for it, or rounds failed alone.
- * `heard` is null where the platform gave the hook nothing by which the message can be read.
+ * `heard` is null where the platform gave the hook nothing by which the message can be read. An id that is noted
+ * already keeps its first note: a notice that comes inside a turn gets the turn's id, and its later point in the
+ * transcript would pass over the line of the message that started the turn.
  */
 export function noteHeard(root: string, heard: Heard | null): void {
   const state = stateFolder(root);
@@ -255,7 +257,12 @@ export function noteHeard(root: string, heard: Heard | null): void {
   if (awaited === null && !existsSync(join(state, FAILED_ALONE))) return;
   const folder = join(state, HEARD);
   mkdirSync(folder, { recursive: true });
-  writeFileSync(join(folder, heard?.prompt ?? `unread-${randomUUID()}`), `${JSON.stringify({ ...heard, awaited })}\n`);
+  const note = join(folder, heard?.prompt ?? `unread-${randomUUID()}`);
+  try {
+    writeFileSync(note, `${JSON.stringify({ ...heard, awaited })}\n`, { flag: "wx" });
+  } catch (error) {
+    if (!(error instanceof Error && "code" in error && error.code === "EEXIST")) throw error;
+  }
 }
 
 interface Settled {

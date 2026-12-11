@@ -192,6 +192,20 @@ test("a message that came before the commit was ready is not the word on it, tho
   assert.equal(answeredOn(repository, head), true);
 });
 
+test("a notice that comes inside the turn of the person's word, with the turn's id, does not take the word away", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  awaitWord(repository, head);
+  // The person answers; a task of the session's ends inside that turn before any command reads the note.
+  const turn = send(repository, transcript, "yes, close it");
+  const notice = "<task-notification>\n<task-id>b1</task-id>\n</task-notification>";
+  const input = { cwd: repository, prompt: notice, prompt_id: turn, transcript_path: transcript };
+  assert.deepEqual(prompt(JSON.stringify(input)), QUIET);
+  addLine(transcript, line({ type: "user", promptId: turn, origin: { kind: "task-notification" }, message: {} }));
+  assert.equal(answeredOn(repository, head), true);
+});
+
 test("a notice that comes inside a turn of the person's, with the turn's id, is not their word", () => {
   const repository = joined();
   const transcript = sessionTranscript([]);

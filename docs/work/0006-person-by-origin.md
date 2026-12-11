@@ -144,7 +144,8 @@ close` says so and what to tell the person.
 
 - The notes are a folder that holds one file for each message, named by its id, in place of one file of JSON lines:
   hooks that run at once lose no note, as with the notes of scheduled messages, and a note is taken away alone once
-  it is settled.
+  it is settled. An id that is noted already keeps its first note, which a notice inside the same turn would
+  otherwise write over.
 - A message's own line is the first, past the point where its hook ran, whose `promptId` and `turnPromptId` are both
   its id, not the first that holds its `promptId`: in this machine's transcripts a notice that comes inside a turn
   carries the turn's `promptId`, and a resumed session copies earlier lines with a later one. The hook's id may then
