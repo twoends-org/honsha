@@ -114,11 +114,22 @@ Approved: Approved.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `scripts/commands/gates.ts` holds `passGates()`, which `honsha review`, `honsha work check` and `honsha work close`
+  call: secrets, dependencies, the project's checks, coverage, in that order, stopping at the first that fails with
+  "the change cannot be reviewed yet: " or "the work cannot be closed yet: " and the same words after it.
+- In the check and the close, a secret is a gate that fails, and no longer an item of what is missing.
+- Under the coverage's minimum, the close too says "Add the tests first".
+- Where the shell of `verify` cannot start, the message of its error is in `verify.log` and shown under the command
+  that failed.
+- A lesson of the project: the `honsha` on the path is the installed plugin, which judges a work on the plugin with
+  the commands as they were.
+- The evals ran once for each case, since what a command says when a gate fails changed: the five passed.
 
 ### Deviations
 
-none
+- The Scope says that a gate's own message is unchanged apart from the advice that moves. The project's checks had
+  one message in each step, and the two differed, so they became one: "the project's checks fail on this commit.
+  Correct the change until they pass".
 
 ### Left over
 
