@@ -3,7 +3,7 @@
 // is not silently ignored.
 
 import { readFileSync } from "node:fs";
-import { isAbsolute, join } from "node:path";
+import { join, posix, win32 } from "node:path";
 import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
@@ -76,9 +76,15 @@ export const isBranchName = (value: unknown): value is string =>
   typeof value === "string" && value.length <= BRANCH_LIMIT && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
 const isTextList = (value: unknown): boolean => Array.isArray(value) && value.every(isText);
 const isDays = (value: unknown): boolean => Number.isInteger(value) && (value as number) > 0;
-/** A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. */
+/**
+ * A path that stays in the repository: the plugin removes the report of an earlier run that it finds there. The
+ * profile is one file for every machine of the project, so a path that is absolute on any system is refused on all.
+ */
 const isInside = (value: unknown): boolean =>
-  isText(value) && !isAbsolute(value as string) && !(value as string).split(/[\\/]/).includes("..");
+  isText(value) &&
+  !posix.isAbsolute(value as string) &&
+  !win32.isAbsolute(value as string) &&
+  !(value as string).split(/[\\/]/).includes("..");
 
 /**
  * A path that a changed file can be under, as git names files: from the root, with `/`, and as it is written. The
