@@ -1,10 +1,11 @@
 # 0005 One function for the gates of a review and a close
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0005-one-function-for-the-gates
 - Backlog: 0040
 - Opened: 2026-12-11
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -137,8 +138,18 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on b41e76b: reviewer pass (3 low); security-reviewer pass
+- Round 2, on 9c7ea33: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 80 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 9c7ea33, 2026-12-12, by `honsha work close`.
