@@ -1,11 +1,13 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
-import { createHash } from "node:crypto";
-import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { createHash, randomUUID } from "node:crypto";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
+import { isObject } from "./json.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
+import { type Writer, writtenBy } from "./transcript.ts";
 import { askedChanges, isApproved, isLane, type Lane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
@@ -101,11 +103,12 @@ export function sharedStateFolder(root: string): string {
   return resolve(root, common, "honsha");
 }
 
-// The rounds of review that failed since the person last wrote in the session. No command sets the count back: the
-// hook of the person's own message does, so that the plugin gives the session no way to grant itself one more round.
+// The rounds of review that failed since the person last wrote in the session. No command sets the count back: a
+// message of the person's own does, so that the plugin gives the session no way to grant itself one more round.
 const FAILED_ALONE = "failed-rounds-alone";
 
 export function failedAlone(root: string): number {
+  settleHeard(root);
   const file = join(stateFolder(root), FAILED_ALONE);
   const count = existsSync(file) ? Number(readFileSync(file, "utf8").trim()) : 0;
   return Number.isInteger(count) && count > 0 ? count : 0;
@@ -120,27 +123,31 @@ export function countFailedAlone(root: string): number {
 }
 
 // The close of a work is on the person's word. A command that ends with "stop for their word" writes down the commit
-// that waits for it: `honsha work check` that passes, and the record of an assessment. The hook of the person's own
-// message makes of it the commit that they answered on, and `honsha work close` closes that commit alone. No command
-// writes the second file, so that the plugin gives the session no way to say yes for the person.
+// that waits for it: `honsha work check` that passes, and the record of an assessment. A message of the person's own
+// makes of it the commit that they answered on, and `honsha work close` closes that commit alone. No command writes
+// the second file, so that the plugin gives the session no way to say yes for the person.
 const AWAITED = "awaited-commit";
 const ANSWERED = "answered-commit";
 
-/** This commit is ready for the person: their next message is their word on it. */
+/** This commit is ready for the person: their next message is their word on it, and none that came before. */
 export function awaitWord(root: string, head: string): void {
+  settleHeard(root);
+  forgetHeard(root);
   mkdirSync(stateFolder(root), { recursive: true });
   writeFileSync(join(stateFolder(root), AWAITED), `${head}\n`);
 }
 
 /** Whether the person wrote in the session after this commit was ready for them. */
 export function answeredOn(root: string, head: string): boolean {
+  settleHeard(root);
   const file = join(stateFolder(root), ANSWERED);
   return existsSync(file) && readFileSync(file, "utf8").trim() === head;
 }
 
-/** The work is closed: what waited and what was answered belong to no other. */
+/** The work is closed: what waited, what was answered and what was heard belong to no other. */
 export function forgetAnswer(root: string): void {
   for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
+  forgetHeard(root);
 }
 
 // A close that was cut short, or whose push failed, is run again and goes on from where it stopped, with no new word
@@ -207,6 +214,72 @@ export function noteScheduled(root: string, text: string): void {
 export function isScheduled(root: string, text: string): boolean {
   const noted = statSync(noteOf(root, text), { throwIfNoEntry: false });
   return noted !== undefined && Date.now() - noted.mtimeMs < SCHEDULED_DAYS * 86_400_000;
+}
+
+// The person's word is a message of theirs. The platform starts the hook of the person's message for every message,
+// theirs and those that it sends itself, and tells it of none who wrote it: it writes that in the session's
+// transcript, after the hook has run. So the hook notes a message that comes while the word is awaited, and what
+// reads or changes the word first settles the notes, by the transcript. Each note is a file of its own, named by the
+// message's id, so that hooks that run at once lose none.
+const HEARD = "heard-messages";
+
+/** Whether a message that comes now may be the person's word: a commit waits for it, or rounds failed alone. */
+export function wordAwaited(root: string): boolean {
+  const state = stateFolder(root);
+  return existsSync(join(state, AWAITED)) || existsSync(join(state, FAILED_ALONE));
+}
+
+/**
+ * A message came, with this id and this transcript of its session, as the platform gave them to the hook. One whose
+ * id cannot name a file is noted under a name of its own, and nothing is read of it.
+ */
+export function noteHeard(root: string, prompt: unknown, transcript: unknown): void {
+  const id = typeof prompt === "string" && /^[\w-]{1,100}$/.test(prompt) ? prompt : null;
+  const folder = join(stateFolder(root), HEARD);
+  mkdirSync(folder, { recursive: true });
+  const note = { prompt: id, transcript: typeof transcript === "string" ? transcript : null };
+  writeFileSync(join(folder, id ?? `unread-${randomUUID()}`), `${JSON.stringify(note)}\n`);
+}
+
+/** Who wrote the message of a note, by its transcript. */
+function writerOf(note: string): Writer {
+  let text: string;
+  let parsed: unknown;
+  try {
+    text = readFileSync(note, "utf8");
+    parsed = JSON.parse(text);
+  } catch {
+    // Settled meanwhile by another command, or cut short.
+    return "unknown";
+  }
+  if (!isObject(parsed) || typeof parsed.prompt !== "string" || typeof parsed.transcript !== "string") return "unknown";
+  return writtenBy(parsed.transcript, parsed.prompt);
+}
+
+/**
+ * Reads who wrote the messages noted: one of the person's is their word, one of another's is dropped, and one that
+ * the transcript does not tell of yet stays. Gives how many stay.
+ */
+function settleHeard(root: string): number {
+  const folder = join(stateFolder(root), HEARD);
+  if (!existsSync(folder)) return 0;
+  const notes = readdirSync(folder).map((name) => join(folder, name));
+  const writers = notes.map(writerOf);
+  if (writers.includes("person")) personWrote(root);
+  notes.forEach((note, index) => {
+    if (writers[index] !== "unknown") rmSync(note, { force: true });
+  });
+  return writers.filter((writer) => writer === "unknown").length;
+}
+
+/** How many messages came while the word was awaited, of which the transcript does not tell who wrote them. */
+export function unreadMessages(root: string): number {
+  return settleHeard(root);
+}
+
+/** What was noted before belongs to no later word. */
+function forgetHeard(root: string): void {
+  rmSync(join(stateFolder(root), HEARD), { recursive: true, force: true });
 }
 
 /**

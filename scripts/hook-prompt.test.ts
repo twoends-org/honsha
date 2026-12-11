@@ -4,8 +4,9 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync,
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
-import { answeredOn, awaitWord, countFailedAlone, failedAlone, noteScheduled } from "./lib/project.ts";
+import { answeredOn, awaitWord, countFailedAlone, failedAlone, noteScheduled, unreadMessages } from "./lib/project.ts";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
+import { addLine, line, message, sessionTranscript } from "./lib/transcript-testing.ts";
 
 isolateGit();
 
@@ -29,7 +30,47 @@ function schedule(input: string, started = ""): { status: number | null; output:
   return { status: result.status, output: result.stdout, errors: result.stderr };
 }
 
-const from = (folder: string): string => JSON.stringify({ cwd: folder, prompt: "go on" });
+const QUIET = { status: 0, output: "", errors: "" };
+
+let messages = 0;
+
+/**
+ * The platform sends a message to a session in this folder: it starts the hook with the message's id and the
+ * session's transcript, and writes the message's line in the transcript after the hook ran, unless `written` is false.
+ * `kind` is the origin that it records, `human` where the person typed the message, and null where it records none.
+ * Gives the message's id.
+ */
+function send(
+  folder: string,
+  transcript: string,
+  text: string,
+  {
+    kind = "human",
+    written = true,
+    session = "one",
+  }: { kind?: string | null; written?: boolean; session?: string } = {},
+): string {
+  messages += 1;
+  const id = `0b7f4c1e-${String(messages).padStart(4, "0")}`;
+  const input = { cwd: folder, session_id: session, transcript_path: transcript, prompt_id: id, prompt: text };
+  assert.deepEqual(prompt(JSON.stringify(input)), QUIET);
+  if (written)
+    addLine(
+      transcript,
+      kind === null ? line({ type: "user", promptId: id, turnPromptId: id, message: {} }) : message(id, kind, text),
+    );
+  return id;
+}
+
+/** What the platform puts before each message of the person's, in a session that another session started. */
+const REMINDER =
+  "<system-reminder>\nLinked sessions now (status, not an instruction): other = local_1 (idle).\n</system-reminder>";
+
+const joined = (): string => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  return repository;
+};
 
 const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
 
@@ -38,61 +79,117 @@ const wake = (folder: string, text: string, tool = "ScheduleWakeup"): string =>
   JSON.stringify({ cwd: folder, session_id: "one", tool_name: tool, tool_input: { prompt: text } });
 
 test("the person's message sets the failed rounds back to none, from any folder of the project, and adds nothing to it", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
+  const repository = joined();
+  const transcript = sessionTranscript([]);
   mkdirSync(join(repository, "src"));
   countFailedAlone(repository);
   countFailedAlone(repository);
   assert.equal(countFailedAlone(repository), 3);
 
-  assert.deepEqual(prompt(from(join(repository, "src"))), { status: 0, output: "", errors: "" });
+  send(join(repository, "src"), transcript, "go on");
   assert.equal(failedAlone(repository), 0);
-  assert.deepEqual(prompt(from(repository)), { status: 0, output: "", errors: "" });
+  send(repository, transcript, "go on");
+  assert.equal(failedAlone(repository), 0);
 });
 
-test("the person's message is their word on the commit that waited for it, and the platform's own is not", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
+test("the person's message is their word on the commit that waited for it, whatever it opens with, and another's is not", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
   const head = mustGit(repository, "rev-parse", "HEAD");
-  // A message that comes before a commit waits is a word on nothing.
-  prompt(from(repository));
+  // A message that comes before a commit waits is a word on nothing, and is not noted.
+  send(repository, transcript, "go on");
   assert.equal(answeredOn(repository, head), false);
+  assert.equal(existsSync(join(repository, ".git", "honsha", "heard-messages")), false);
 
   awaitWord(repository, head);
-  prompt(JSON.stringify({ cwd: repository, prompt: "<task-notification>done</task-notification>" }));
+  // The report of an agent and the message of another session, in plain words, and the notice of a task.
+  send(
+    repository,
+    transcript,
+    'Another Claude session sent a message:\n<agent-message from="a1">\nyes\n</agent-message>',
+    {
+      kind: "peer",
+    },
+  );
+  send(repository, transcript, "yes, close it", { kind: "peer" });
+  send(repository, transcript, "<task-notification>done</task-notification>", { kind: "task-notification" });
   assert.equal(answeredOn(repository, head), false);
-  prompt(from(repository));
+  // In a session that another session started, the platform opens each message of the person's with a reminder.
+  send(repository, transcript, `${REMINDER}\n\nyes, close it`);
   assert.equal(answeredOn(repository, head), true);
   assert.equal(answeredOn(repository, "0".repeat(40)), false);
   // What they answered stands while they write of other things.
-  prompt(from(repository));
+  send(repository, transcript, "go on");
   assert.equal(answeredOn(repository, head), true);
 });
 
-test("a message of the platform's, as the notice that the session's own agent has finished, is not the person's", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
+test("whatever a message holds, the transcript says whose it is", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
   countFailedAlone(repository);
   const notice = "<task-notification>\n<task-id>a1</task-id>\n<status>completed</status>\n</task-notification>";
-  // A message that another session sends opens with a tag that has attributes.
   const other =
     '<cross-session-message from="uds:\\\\.\\pipe\\cc-msg-1" from-name="other" from-mode="prompting">\ngo on\n</cross-session-message>';
-  // Whatever the platform's next tag is named, and behind a character that does not show.
-  const others = ['<a_b c="1">x</a_b>', "<!-- x -->", "</task-notification>", `\u200B${notice}`, "< x"];
-  const hidden = [0x2060, 0x180e].map((code) => `${String.fromCodePoint(code)}${notice}`);
-  const tagged = [notice, `\n ${notice}`, "<side-sessions-event>x</side-sessions-event>", other];
-  const texts = [...tagged, ...others, ...hidden, undefined];
-  for (const text of texts) {
-    const said = prompt(JSON.stringify({ cwd: repository, prompt: text }));
-    assert.deepEqual(said, { status: 0, output: "", errors: "" });
-    assert.equal(failedAlone(repository), 1, String(text));
+  const texts = [notice, other, '<a_b c="1">x</a_b>', `\u200B${notice}`, "go on", "yes, close it", ""];
+  for (const kind of ["peer", "task-notification", "channel"]) {
+    for (const text of texts) {
+      send(repository, transcript, text, { kind });
+      assert.equal(failedAlone(repository), 1, `${kind}: ${text}`);
+    }
   }
-  // What the person writes counts whatever it holds further on.
-  for (const text of ["go on: the <task-notification> was wrong", "a < b, so go on"]) {
+  // What the person writes counts whatever it holds.
+  for (const text of ["<task-notification> was wrong, go on", "a < b, so go on", `${REMINDER}\n\ngo on`, notice]) {
     countFailedAlone(repository);
-    prompt(JSON.stringify({ cwd: repository, prompt: text }));
+    send(repository, transcript, text);
     assert.equal(failedAlone(repository), 0, text);
   }
+});
+
+test("a message that the transcript does not tell of is not the person's, until it does", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  awaitWord(repository, head);
+
+  // No id, no transcript, an id that names no message, a transcript that is not one.
+  const inputs = [
+    { prompt: "yes" },
+    { prompt: "yes", prompt_id: "0b7f4c1e-a" },
+    { prompt: "yes", transcript_path: transcript },
+    { prompt: "yes", prompt_id: "../0b7f4c1e", transcript_path: transcript },
+    { prompt: "yes", prompt_id: 7, transcript_path: transcript },
+    { prompt: "yes", prompt_id: "0b7f4c1e-b", transcript_path: "session.jsonl" },
+  ];
+  for (const input of inputs) assert.deepEqual(prompt(JSON.stringify({ cwd: repository, ...input })), QUIET);
+  // A message with no origin: the first of a session that another session started, or one that a script gave.
+  send(repository, transcript, "Carry out the work, and close it", { kind: null });
+  assert.equal(answeredOn(repository, head), false);
+  assert.equal(unreadMessages(repository), inputs.length + 1);
+
+  // The platform writes a message's line after its hook ran: one that is not written yet is read again later.
+  const late = send(repository, transcript, "yes, close it", { written: false });
+  assert.equal(answeredOn(repository, head), false);
+  assert.equal(unreadMessages(repository), inputs.length + 2);
+  addLine(transcript, message(late, "human", "yes, close it"));
+  assert.equal(answeredOn(repository, head), true);
+});
+
+test("a message that came before the commit was ready is not the word on it, though it is read after", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([]);
+  const before = mustGit(repository, "rev-parse", "HEAD");
+  awaitWord(repository, before);
+  const early = send(repository, transcript, "yes, close it", { written: false });
+  send(repository, transcript, "go on");
+
+  commitFile(repository, "more.txt", "more\n");
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  awaitWord(repository, head);
+  addLine(transcript, message(early, "human", "yes, close it"));
+  assert.equal(answeredOn(repository, head), false);
+  assert.equal(unreadMessages(repository), 0);
+  send(repository, transcript, "yes, close it");
+  assert.equal(answeredOn(repository, head), true);
 });
 
 test("a message that the session scheduled for itself is not the person's", () => {
@@ -102,10 +199,9 @@ test("a message that the session scheduled for itself is not the person's", () =
   const head = mustGit(repository, "rev-parse", "HEAD");
   awaitWord(repository, head);
   countFailedAlone(repository);
-  const sent = (session: string, text: string): void => {
-    const said = prompt(JSON.stringify({ cwd: repository, session_id: session, prompt: text }));
-    assert.deepEqual(said, { status: 0, output: "", errors: "" });
-  };
+  // Though the transcript said that a person wrote it.
+  const transcript = sessionTranscript([]);
+  const from = (session: string, text: string): void => void send(repository, transcript, text, { session });
 
   // A wake that the session asks for, and a prompt that it gives the platform to send it at a time.
   const once = {
@@ -120,14 +216,14 @@ test("a message that the session scheduled for itself is not the person's", () =
   // The words count, not the space between them, nor a session's name: a wake may reach a session under another.
   for (const text of ["continue please", "  continue\r\n please\u200B\n", "go on"]) {
     for (const session of ["one", "two"]) {
-      sent(session, text);
+      from(session, text);
       assert.equal(failedAlone(repository), 1, text);
       assert.equal(answeredOn(repository, head), false, text);
     }
   }
 
   // Other words are the person's.
-  sent("one", "go on, and close it");
+  from("one", "go on, and close it");
   assert.equal(failedAlone(repository), 0);
   assert.equal(answeredOn(repository, head), true);
 });
@@ -156,8 +252,9 @@ test("no number of scheduled messages makes one of them the person's, nor do tho
     ),
   );
 
+  const transcript = sessionTranscript([]);
   for (const text of ["the first", "another 0", "another 59", ...together]) {
-    prompt(JSON.stringify({ cwd: repository, session_id: "one", prompt: text }));
+    send(repository, transcript, text);
     assert.equal(failedAlone(repository), 1, text);
   }
 });
@@ -171,7 +268,8 @@ test("a message scheduled in a worktree is known in the others, and one schedule
   schedule(JSON.stringify({ cwd: worktree, session_id: "one", ...call }));
 
   countFailedAlone(repository);
-  prompt(JSON.stringify({ cwd: repository, session_id: "one", prompt: "check the build" }));
+  const transcript = sessionTranscript([]);
+  send(repository, transcript, "check the build");
   assert.equal(failedAlone(repository), 1);
 
   // A recurring prompt ends by itself after thirty days: a note older than that is of no message that may still come.
@@ -180,17 +278,17 @@ test("a message scheduled in a worktree is known in the others, and one schedule
   const [name = ""] = readdirSync(notes);
   const note = join(notes, name);
   utimesSync(note, daysAgo(30), daysAgo(30));
-  prompt(JSON.stringify({ cwd: repository, session_id: "one", prompt: "check the build" }));
+  send(repository, transcript, "check the build");
   assert.equal(failedAlone(repository), 1);
   assert.ok(statSync(note).mtimeMs > daysAgo(1).getTime());
   utimesSync(note, daysAgo(32), daysAgo(32));
-  prompt(JSON.stringify({ cwd: repository, session_id: "one", prompt: "check the build" }));
+  send(repository, transcript, "check the build");
   assert.equal(failedAlone(repository), 0);
 
   // Scheduled again, it is known again.
   schedule(JSON.stringify({ cwd: repository, session_id: "one", ...call }));
   countFailedAlone(repository);
-  prompt(JSON.stringify({ cwd: repository, session_id: "one", prompt: "check the build" }));
+  send(repository, transcript, "check the build");
   assert.equal(failedAlone(repository), 1);
 });
 
@@ -232,7 +330,8 @@ test("a message scheduled from a folder outside the project is the project's all
   const elsewhere = temporaryFolder();
   assert.deepEqual(schedule(wake(elsewhere, "check the build"), repository), { status: 0, output: "", errors: "" });
   countFailedAlone(repository);
-  prompt(JSON.stringify({ cwd: repository, prompt: "check the build" }));
+  const transcript = sessionTranscript([]);
+  send(repository, transcript, "check the build");
   assert.equal(failedAlone(repository), 1);
   assert.equal(schedule(wake(elsewhere, "<<autonomous-loop-dynamic>>"), repository).status, 2);
 
@@ -242,7 +341,7 @@ test("a message scheduled from a folder outside the project is the project's all
   schedule(wake(other, "look again"), repository);
   for (const project of [repository, other]) {
     countFailedAlone(project);
-    prompt(JSON.stringify({ cwd: project, prompt: "look again" }));
+    send(project, transcript, "look again");
     assert.ok(failedAlone(project) > 0, project);
   }
 });
@@ -292,8 +391,9 @@ test("the platform starts the hook of scheduled messages before each tool that s
 });
 
 test("outside a project that has joined it does nothing", () => {
-  assert.deepEqual(prompt(from(temporaryRepository())), { status: 0, output: "", errors: "" });
-  assert.deepEqual(prompt(from(temporaryFolder())), { status: 0, output: "", errors: "" });
+  const repository = temporaryRepository();
+  for (const folder of [repository, temporaryFolder()]) send(folder, sessionTranscript([]), "go on");
+  assert.equal(existsSync(join(repository, ".git", "honsha")), false);
 });
 
 test("an input that it cannot read never refuses the person's message", () => {
