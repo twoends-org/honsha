@@ -25,11 +25,16 @@ In:
 
 - `bin/honsha.cmd`: inside `setlocal`, it sets `NoDefaultCurrentDirectoryInExePath` before it names `node`, to the
   value `honsha` where the host has not set it, and leaves the host's value where it has.
+- `bin/honsha.cmd`, from round 1 on and at the person's word: it finds its own folder in a subroutine, where `%~dp0`
+  names the launcher's folder even when `cmd` called the launcher by its name in quotes, for there `%~dp0` names the
+  current folder; so the `scripts/start.mjs` that it starts is the plugin's, never one that a project holds.
 - `scripts/lib/programs.ts`: it takes the value `honsha` for a host that said nothing, so that a command of the
   project's own, as one of `verify`, keeps the host's environment whichever launcher started the plugin.
 - `honsha.json`: `sensitivePaths` lists `bin` (both launchers), `scripts/lib/project.ts`,
   `scripts/commands/work.ts`, and `scripts/lib/programs.ts`, the launcher's counterpart for the plugin's own programs,
-  which the assessment did not name.
+  which the assessment did not name; from round 1 on and at the person's word, `hooks/hooks.json`, which says what
+  runs at every hook, and `scripts/lib/git.ts` and `scripts/lib/verify.ts`, which hand the host's environment to git
+  and to the profile's commands.
 - The tests of the launcher (`scripts/start.test.ts`) and of `programs.ts` (`scripts/lib/programs.test.ts`).
 - A lesson of the project on how Claude Code starts the hooks of `hooks/hooks.json` on Windows.
 
@@ -40,7 +45,8 @@ Out:
   Code, a `node.exe`, a `node.cmd` or a `node.bat` in the session's folder was not started by a hook, in the form with
   `args` nor in the form that goes through the shell. The plugin could not name `node` by a path there anyway.
 - `bin/honsha`: `sh` does not look for a program in the current folder.
-- `scripts/lib/project.ts` and `scripts/commands/work.ts` themselves: the work lists them and changes neither.
+- `scripts/lib/project.ts`, `scripts/commands/work.ts`, `hooks/hooks.json`, `scripts/lib/git.ts` and
+  `scripts/lib/verify.ts` themselves: the work lists them and changes none.
 
 ## Acceptance criteria
 
@@ -50,10 +56,14 @@ Out:
    `cmd` that called it.
 3. A command of the project's own runs with what the host says of the variable, whether the plugin was started
    through `bin/honsha.cmd` or not.
-4. `sensitivePaths` lists `bin`, `scripts/lib/project.ts`, `scripts/commands/work.ts` and `scripts/lib/programs.ts`.
+4. `sensitivePaths` lists `bin`, `scripts/lib/project.ts`, `scripts/commands/work.ts`, `scripts/lib/programs.ts`,
+   `hooks/hooks.json`, `scripts/lib/git.ts` and `scripts/lib/verify.ts`.
 5. How Claude Code starts the hooks of `hooks/hooks.json` on Windows, and why they need no change, is written down as
    a lesson of the project.
 6. `honsha verify` passes.
+7. On Windows, `bin/honsha.cmd` called by its name in quotes, as `"honsha"` and as `call "honsha"`, from a folder
+   whose parent holds a `scripts/start.mjs`, starts the plugin's own `scripts/start.mjs`, and still hands its
+   arguments and its exit status through unchanged.
 
 ## Plan
 
@@ -72,6 +82,17 @@ Out:
 5. The lesson, with `honsha lesson add project windows`.
 6. `honsha verify`, the review rounds, the check.
 
+From round 1 on, at the person's word:
+
+7. Test first, in the test of step 1: the copied launcher's folder goes on the PATH, and the test runs from a folder
+   whose parent holds a `scripts/start.mjs` of its own; it calls the launcher as `"honsha"` and as `call "honsha"`.
+   Watch it fail on the launcher of round 1: the parent's `start.mjs` runs.
+8. `bin/honsha.cmd`: a subroutine, which `call` reaches with no argument, keeps the plugin's folder from `%~dp0` in
+   a variable; the line that starts `node` clears that variable after `cmd` has read it, so that Node.js does not
+   get it; and that line stays the last one that runs, so that its status is the launcher's.
+9. `honsha.json`: the three paths in `sensitivePaths`.
+10. `honsha verify`, round 2, the check.
+
 It assumes that `cmd` reads the variable from its own environment when it looks for a program named without a folder,
 and that any value turns that lookup off: both held when tried on this kind of host, and they are what Windows
 documents. It assumes too that no host sets the value `honsha` itself.
@@ -89,8 +110,11 @@ Considered and set aside:
   more code, and `for` finds one extension alone, so a `node.cmd` on the PATH would be missed.
 - A change to `hooks/hooks.json`: nothing to close there, as the scope says.
 - Listing `bin/honsha.cmd` alone: `bin/honsha` is the same kind of file.
+- Handing the arguments to the subroutine (`call :start %*`): `call` reads them a second time, which changes a `%`
+  or a `^` that they hold.
+- An `exit /b` after the line that starts `node`: on this kind of host it lost the status of Node.js.
 
-Approved: I approve the plan
+Approved: I approve the plan; after round 1, yes, widen the scope, and I approve the widened plan
 
 ## Outcome
 
