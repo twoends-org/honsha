@@ -8,6 +8,7 @@
 ## Summary
 
 The code is in good shape for its size. Git is started in one place (`scripts/lib/git.ts`) and every other program through `scripts/lib/programs.ts`. The profile is parsed once, at the boundary, and refuses unknown keys. The logic that works on text alone (`work.ts`, `review.ts`, `assessment.ts`, `changed.ts`, `lessons.ts`) is kept apart from the commands that do I/O. The rules for a work's state carry their reasons in comments. The tests are named after behaviours and run against real temporary repositories, with a home and a git config of their own. They cover the guards' edge cases, and most of them would fail if the code were wrong. CI runs types, lint, knip, format and tests with pinned actions and scanners. The shortfalls are structural, and none is a wrong result on a path used today:
+
 - The gates that a work passes live in two functions.
 - The layering that `docs/project/` describes is not the one the code has, and no check holds it.
 - The assessment discards a warning about a stale default branch.
@@ -53,5 +54,6 @@ I could run nothing, so I could not confirm that `pnpm check`, `node --test` or 
 My prompt held only the pack's path, so there was nothing else to ignore.
 
 For the security assessment to judge:
+
 - `scripts/lib/scan.ts:123` runs the tools' version commands with `shell: true` in the folder the process runs in.
 - `honsha.json`'s `sensitivePaths` does not list `scripts/lib/project.ts` or `scripts/commands/work.ts`, which hold the person's word and the close.
