@@ -1,0 +1,113 @@
+import assert from "node:assert/strict";
+import { test } from "node:test";
+import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { readRounds, review, reviewRecord } from "./review.ts";
+import type { Scan } from "./scans.ts";
+import { workCheck, workNew } from "./work.ts";
+
+isolateGit();
+
+const TODAY = "2026-12-06";
+const NAME = "0001-add-login";
+const REPORT = "coverage/lcov.info";
+
+/** A check that writes the coverage report as the tests of a project would: here, from a file of the repository. */
+const WRITER =
+  'import { copyFileSync, mkdirSync } from "node:fs";\nmkdirSync("coverage", { recursive: true });\ncopyFileSync("lcov.txt", "coverage/lcov.info");\n';
+const FAILS = 'node -e "process.exit(1)"';
+
+const SCANNED = { what: "dependencies", scanner: "osv-scanner" };
+const clean: Scan = () => ({
+  ...SCANNED,
+  state: "clean",
+  detail: "no dependency with a known vulnerability",
+  log: null,
+});
+const failed: Scan = () => ({ ...SCANNED, state: "failed", detail: "it ended with code 127", log: "C:/x/osv.log" });
+
+/**
+ * An open work, its file complete, in a project whose checks write the coverage report: on its branch a file of code
+ * that the tests run in full and, outside the quick lane, which cannot close a change of the dependencies, a manifest
+ * that the scan given by the test reads.
+ */
+function gated(lane = "standard", verify = ["node report.mjs"]): string {
+  const repository = joinedProject({ verify, coverageReport: REPORT });
+  commitFile(repository, ".gitignore", "coverage/\n");
+  commitFile(repository, "report.mjs", WRITER);
+  commitFile(repository, "lcov.txt", "SF:src/a.js\nDA:1,1\nDA:2,1\nend_of_record\n");
+  workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  commitFile(repository, "src/a.js", "one();\ntwo();\n");
+  if (lane !== "quick") commitFile(repository, "package.json", "{}\n");
+  return repository;
+}
+
+/** What a command printed, and the message of the error that stopped it, or null where none did. */
+function outcome(run: (log: (line: string) => void) => void): { shown: string; stopped: string | null } {
+  const lines: string[] = [];
+  try {
+    run((line) => lines.push(line));
+    return { shown: lines.join("\n"), stopped: null };
+  } catch (error) {
+    return { shown: lines.join("\n"), stopped: error instanceof Error ? error.message : String(error) };
+  }
+}
+
+/** The gates that a command said that the change passed, in the order that it said them. */
+function passed(shown: string): string[] {
+  const gates: [RegExp, string][] = [
+    [/^(passed {3}|skipped {2})gitleaks/, "secrets"],
+    [/^(passed {3}|skipped {2})osv-scanner/, "dependencies"],
+    [/^passed {3}node /, "checks"],
+    [/^passed {3}coverage: /, "coverage"],
+  ];
+  return shown.split("\n").flatMap((line) => gates.filter(([pattern]) => pattern.test(line)).map(([, gate]) => gate));
+}
+
+/** Records a passing report of every reviewer of the last round. */
+function passRound(repository: string): void {
+  const round = readRounds(repository, NAME).at(-1);
+  const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
+  for (const reviewer of round?.reviewers ?? [])
+    reviewRecord(repository, reviewer, `pass ${head}\n\n## Findings\n\nnone\n`, () => {});
+}
+
+const ORDER = ["secrets", "dependencies", "checks", "coverage"];
+
+test("a review and a check pass the gates in one order: secrets, dependencies, the project's checks, coverage", () => {
+  const repository = gated();
+  const reviewed = outcome((log) => review(repository, log, clean));
+  assert.equal(reviewed.stopped, null, reviewed.shown);
+  assert.deepEqual(passed(reviewed.shown), ORDER);
+  passRound(repository);
+  const checked = outcome((log) => workCheck(repository, log, clean));
+  assert.equal(checked.stopped, null, checked.shown);
+  assert.deepEqual(passed(checked.shown), ORDER);
+});
+
+test("the first gate that fails stops a review and a close in the same words, and no gate after it runs", () => {
+  const repository = gated();
+  const reviewed = outcome((log) => review(repository, log, failed));
+  const said = /^the change cannot be reviewed yet: (osv-scanner did not run to its end .+)$/s.exec(
+    reviewed.stopped ?? "",
+  );
+  assert.ok(said !== null, reviewed.stopped ?? "the review was not stopped");
+  assert.deepEqual(passed(reviewed.shown), ["secrets"]);
+  assert.deepEqual(readRounds(repository, NAME), []);
+
+  // What the database knows of a dependency changes with no commit: the close scans them again.
+  review(repository, () => {}, clean);
+  passRound(repository);
+  const checked = outcome((log) => workCheck(repository, log, failed));
+  assert.equal(checked.stopped, `the work cannot be closed yet: ${said[1]}`);
+  assert.deepEqual(passed(checked.shown), ["secrets"]);
+});
+
+test("the project's checks that fail stop a review and a check in the same words, before the coverage", () => {
+  const reviewed = outcome((log) => review(gated("standard", [FAILS]), log, clean));
+  assert.equal(reviewed.stopped, "the change cannot be reviewed yet: the project's checks fail on this commit");
+  assert.deepEqual(passed(reviewed.shown), ["secrets", "dependencies"]);
+  const checked = outcome((log) => workCheck(gated("quick", [FAILS]), log, clean));
+  assert.equal(checked.stopped, "the work cannot be closed yet: the project's checks fail on this commit");
+  assert.deepEqual(passed(checked.shown), ["secrets"]);
+});

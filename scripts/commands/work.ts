@@ -23,7 +23,6 @@ import {
   type Project,
   type SinceApproval,
 } from "../lib/project.ts";
-import type { VerifyRun } from "../lib/verify.ts";
 import {
   BRANCH_PREFIX,
   checkSlug,
@@ -45,19 +44,11 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
+import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
-import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
 import { changedPaths, reviewStanding, type ReviewStanding } from "./review.ts";
-import {
-  dependenciesVerified,
-  secretsVerified,
-  workDependencies,
-  workSecrets,
-  type Scan,
-  type WorkDependencies,
-  type WorkSecrets,
-} from "./scans.ts";
+import { dependenciesVerified, secretsVerified, type Scan } from "./scans.ts";
 
 const TEMPLATE = join(PLUGIN_ROOT, "templates", "work.md");
 
@@ -219,21 +210,15 @@ export function workLane(folder: string, lane: string, log: Log): void {
   }
 }
 
-interface Examined {
-  run: VerifyRun;
+interface Examined extends Gates {
   review: ReviewStanding;
-  secrets: WorkSecrets;
-  /** How many of the lines that the change adds the tests run, or null where the profile names no coverage report. */
-  coverage: WorkCoverage | null;
-  /** How the scan of the dependencies ended, or null where the work changes no file that names them. */
-  dependencies: WorkDependencies | null;
   /** What the work asks now and did not when its plan was approved: the person is shown it before they say yes. */
   changed: SinceApproval | null;
 }
 
 /**
- * Says whether the work can be closed: its file complete, the project's documents written, nothing uncommitted, its review passed on this very change,
- * the project's checks passing. Nothing takes the place of one of them.
+ * Says whether the work can be closed: its file complete, the project's documents written, nothing uncommitted, its
+ * review passed on this very change, and then the change through the gates. Nothing takes the place of one of them.
  */
 function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Examined {
   const { root, profile } = project;
@@ -250,31 +235,16 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") problems.push(`there are changes that are not committed:\n${uncommitted}`);
   problems.push(...review.problems);
-  // In every lane, the quick one too: a secret is no matter of the change's size.
-  const secrets = workSecrets(root, profile.defaultBranch, work.name);
-  if (secrets.problem !== null) problems.push(secrets.problem);
   if (problems.length > 0) {
     for (const problem of problems) log(`missing  ${problem}`);
     throw new Error(
       `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
     );
   }
-  log(secrets.line);
-  const run = verifyAfresh(project, log);
-  if (!run.passed) throw new Error("the work cannot be closed yet: the project's checks fail");
-  // In every lane, like the checks: the quick one has no reviewer to see a line that no test runs.
   const base = mustGit(root, "merge-base", profile.defaultBranch, "HEAD");
-  const coverage = workCoverage(project, base);
-  if (coverage !== null && coverage.problem !== null)
-    throw new Error(`the work cannot be closed yet: ${coverage.problem}`);
-  if (coverage !== null) log(coverage.line);
-  // In every lane, and again after a review: what the database knows of a dependency changes with no commit.
   const paths = changedPaths(root, profile.defaultBranch, "HEAD") ?? [];
-  const dependencies = workDependencies(project, base, work.name, paths, scan);
-  if (dependencies !== null && dependencies.problem !== null)
-    throw new Error(`the work cannot be closed yet: ${dependencies.problem}`);
-  if (dependencies !== null) log(dependencies.line);
-  return { run, review, secrets, coverage, dependencies, changed: sinceApproval(root, profile.defaultBranch, work) };
+  const gates = passGates(project, "close", { work: work.name, base, paths }, log, scan);
+  return { ...gates, review, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
 /**
