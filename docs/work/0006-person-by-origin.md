@@ -115,7 +115,7 @@ Considered and set aside:
 - Dropping the notes of the scheduled messages: one scheduled prompt alone was seen in this machine's transcripts, so
   the notes stay as a second line, and taking them away is a change of its own.
 
-Approved: <the person's words>
+Approved: Approved.
 
 ## Outcome
 
