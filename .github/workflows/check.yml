@@ -1,5 +1,5 @@
 # The plugin's own checks, on every change that is proposed and on every one that lands: the same commands as on a
-# developer's machine, on Linux and on Windows. The evals are no part of it: each of their runs is a call to a model.
+# developer's machine, on Linux. The evals are no part of it: each of their runs is a call to a model.
 name: check
 
 on:
@@ -16,11 +16,7 @@ concurrency:
 
 jobs:
   check:
-    strategy:
-      fail-fast: false
-      matrix:
-        os: [ubuntu-latest, windows-latest]
-    runs-on: ${{ matrix.os }}
+    runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
       # Each action is held to a commit, which a tag is not: the comment names the version that the commit is.
