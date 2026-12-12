@@ -36,9 +36,9 @@ In:
   shell's, no word does that.
 - The folders that the guard lets through (`review`, `assessment`, `scans`, `verify.log` and `pull-request` after
   `honsha`) are written once, for the exception of `WORD_HOLDERS` and for a new check in `wordRefusal`: a line that
-  names one of them, in any form, and holds `..` as a part of a path anywhere in it (two dots that no letter, digit or
-  dot touches, so not the range `main..HEAD`) is refused, with the message of the person's word, which gains a clause
-  for it.
+  names one of them, in any form, and holds `..` as a part of a path anywhere in it (two dots that are a whole part of
+  a path once the shell has taken its quotes out, so not the ranges `main..HEAD`, `HEAD^..` or `@{u}..`) is refused,
+  with the message of the person's word, which gains a clause for it.
 - The comments of `commandsOf`, `WORD_HOLDERS` and `wordRefusal`; the README's shell guard; the description of the
   shell hook in `hooks/hooks.json`; a lesson in `docs/lessons/shell-guard.md`.
 
@@ -54,6 +54,8 @@ Out:
   guard is no boundary).
 - `data-model.md` and `architecture.md`, which stay true.
 - The empty word that 0009 left over.
+- Findings 2, 3 and 4 of round 1 of the security review, which were there before this work: they go to an entry of the
+  hub's backlog, by the person's decision.
 
 ## Acceptance criteria
 
