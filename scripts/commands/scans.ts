@@ -6,7 +6,7 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import { git, mustGit, tryGit } from "../lib/git.ts";
+import { mustGit, tryGit } from "../lib/git.ts";
 import { stateFolder, type Project } from "../lib/project.ts";
 import { isDependencyFile, scanDependencies, scanLine, scanSecrets, type ScanResult } from "../lib/scan.ts";
 import { broughtIn, holeSaid, readHoles, takenBy } from "../lib/vulnerabilities.ts";
@@ -24,12 +24,11 @@ export interface WorkSecrets {
 }
 
 /**
- * Reads for secrets the commits that the work adds to the default branch. What the history held before is the
- * project's assessment to find: a work answers for its own commits.
+ * Reads for secrets the commits that the work adds to its base, as `workBase` gives it. What the history held before
+ * is the project's assessment to find: a work answers for its own commits.
  */
-export function workSecrets(root: string, defaultBranch: string, work: string): WorkSecrets {
-  const base = git(root, "merge-base", defaultBranch, "HEAD");
-  const result = scanSecrets(root, scansFolder(root, work), { commits: base === null ? undefined : `${base}..HEAD` });
+export function workSecrets(root: string, base: string, work: string): WorkSecrets {
+  const result = scanSecrets(root, scansFolder(root, work), { commits: `${base}..HEAD` });
   if (result.state === "clean") return { result, line: `passed   gitleaks: ${result.detail}`, problem: null };
   if (result.state === "missing") {
     const line =

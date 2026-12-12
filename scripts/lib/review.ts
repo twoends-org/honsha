@@ -90,6 +90,22 @@ export function shownName(name: string): string {
 }
 
 /**
+ * The lines of the files that a change touches, from the fields of `git diff -z --name-status`, each name as git holds
+ * it: a status and one name, or two for a file that moved or was copied, each shown as the plugin quotes a name. Git
+ * gives two names to `R` and `C` alone.
+ */
+export function filesShown(fields: string[]): string[] {
+  const lines: string[] = [];
+  for (let at = 0; at < fields.length;) {
+    const status = fields[at] ?? "";
+    const names = fields.slice(at + 1, at + (/^[RC]/.test(status) ? 3 : 2));
+    lines.push([status, ...names.map(shownName)].join("\t"));
+    at += 1 + names.length;
+  }
+  return lines;
+}
+
+/**
  * Why a change of these files is reviewed for security too: one line for each reason, with the first `shown` files
  * that give it, each quoted where it has to be.
  */
@@ -205,7 +221,8 @@ export interface PackInput {
   round: number;
   head: string;
   base: string;
-  defaultBranch: string;
+  /** The branch that the base was taken on: the default one, or origin's, as `origin/main`, where the local one lags. */
+  baseBranch: string;
   /** The language of the project's documents: the work's file, which is one, receives what the reviewers leave open. */
   language: string;
   reviewers: Reviewer[];
@@ -220,7 +237,8 @@ export interface PackInput {
   scans: string[];
   /** What the lines that the change adds were measured by, one line each: how many of them the tests run. */
   measures: string[];
-  files: string;
+  /** The files that the change touches, as `filesShown` gives them. */
+  files: string[];
   /** The sections of the work's file that the person wrote or approved, by heading. */
   sections: [string, string][];
   /** What the work asks now and did not when its plan was approved, or null where it asks the same. */
@@ -240,7 +258,7 @@ export function renderPack(input: PackInput): string {
     `# Review pack: ${input.work}, round ${input.round}`,
     "",
     `- Commit: ${input.head}`,
-    `- Base: ${input.base}, on \`${input.defaultBranch}\``,
+    `- Base: ${input.base}, on \`${input.baseBranch}\``,
     `- The language of your answer's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
     `- The whole change: \`${input.folder}/diff.patch\``,
     ...(earlier === null
@@ -269,7 +287,7 @@ export function renderPack(input: PackInput): string {
     "",
     "## Files",
     "",
-    input.files,
+    ...input.files,
     "",
     "## The work, as the person asked for it and approved it",
     "",
@@ -297,6 +315,11 @@ export function renderPack(input: PackInput): string {
 export interface Round {
   round: number;
   head: string;
+  /**
+   * The commit that the round read the change from: it stands only for the same change read from the same base. A
+   * round built before rounds kept it has none, and stands on its change.
+   */
+  base?: string;
   reviewers: Reviewer[];
   /** The mark of what the work's file asked when the pack was built: a round reads the change against that. */
   asked?: string;

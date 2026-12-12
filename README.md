@@ -207,7 +207,10 @@ in. Once the person has merged it, the session assesses the project's security a
 they say no: the close of a work says that this comes next for as long as the project was never assessed.
 
 Where the profile names a host, `honsha work new` first brings the default branch to where the host has it, so that a
-work starts from what the person last merged there.
+work starts from what the person last merged there. `honsha review`, `honsha work check` and `honsha work close` read
+a work's change from where its branch leaves the default branch, or leaves `origin`'s where the last fetch left that
+ahead of the local one, so that what the work brought in from the host is not read as its own: they fetch nothing, and
+say which they read; where the two have parted they read the local one, and say to tell the person.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch. The hub reads that line in the project's folder, to show the work beside the
