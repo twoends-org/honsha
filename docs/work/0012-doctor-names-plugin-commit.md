@@ -67,11 +67,26 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+`honsha doctor` says first under "On this machine:", in a project and outside one, which commit of the plugin runs and
+from which folder, with forward slashes. Where the plugin's folder holds its own `.git` (a clone, as in development),
+git reads that `.git` alone: `rev-parse --short=12 HEAD`, and `status --porcelain` for ", with changes not
+committed". Otherwise a folder named by 7 to 40 hex digits, as Claude Code names the copy that it installs, gives that
+commit, and any other folder an `unknown` line. `doctor()` takes the plugin's folder, `PLUGIN_ROOT` by default, and
+its tests run it from folders of their own. The README's install section says where to see the commit, and
+`docs/lessons/installed-plugin.md` holds the lesson. The start context is unchanged.
+
+Trial: `node scripts/start.mjs cli doctor` from the working folder, a git worktree, named its HEAD as its clone, in
+the project and outside one, with ", with changes not committed" while there were some. `doctor()` given the
+installed copy's folder named the commit of the folder's name, and given the folder that the platform's cache names
+`unknown` it gave an `unknown` line.
 
 ### Deviations
 
-none
+- Git runs with `--git-dir=.git --work-tree=.`, which the plan's calls do not name: a `.git` that is no repository,
+  such as an empty folder, made git read the repository above it and give that commit. Now it gives `unknown`, and
+  the test covers it, as it covers a clone with no commit yet.
+- A git that cannot be started leaves the commit `unknown`, so that the doctor still reaches its own line about git;
+  no test starts the doctor without git.
 
 ### Left over
 
