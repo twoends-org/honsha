@@ -1,7 +1,10 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
+import { LEVELS, PARTS } from "../lib/levels.ts";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { temporaryFolder } from "../lib/testing.ts";
 import { levels, levelsSet, levelsUnset } from "./levels.ts";
 
@@ -17,6 +20,19 @@ const quiet = (): void => {};
 function written(home: string): unknown {
   return JSON.parse(readFileSync(join(home, "levels.json"), "utf8"));
 }
+
+test("the help names the levels and their parts that the commands take, and no other", () => {
+  // The usage is written by hand in the cli: a level added or taken away there and not here, or here and not there,
+  // would have the help name a level that the commands refuse.
+  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "cli.ts"), "help"], { encoding: "utf8" });
+  assert.equal(result.status, 0, result.stderr);
+  const named = result.stdout.split(/\r?\n/).filter((line) => line.startsWith("  honsha levels"));
+  assert.deepEqual(named, [
+    `  honsha levels set ${LEVELS.join("|")} ${PARTS.join("|")} <name>`,
+    `  honsha levels unset ${LEVELS.join("|")} ${PARTS.join("|")}`,
+    "  honsha levels",
+  ]);
+});
 
 test("with nothing written the one level leaves its model and its effort unsaid", () => {
   const home = join(temporaryFolder(), ".honsha");

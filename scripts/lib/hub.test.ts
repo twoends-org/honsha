@@ -17,6 +17,16 @@ test("the file names one folder by its whole path, and nothing else", () => {
     () => parseHub(JSON.stringify({ folder, lessons: "lessons" })),
     /hub\.json holds "lessons", and it holds `folder` alone/,
   );
+  // A key beside the folder is repeated only as a plain word of 40 signs at most, as the profile names one.
+  assert.throws(() => parseHub(JSON.stringify({ folder, ["k".repeat(41)]: 1 })), {
+    message: "hub.json holds a key whose name is no plain word, and it holds `folder` alone",
+  });
+  assert.throws(() => parseHub(JSON.stringify({ folder, "push\nnow": 1 })), {
+    message: "hub.json holds a key whose name is no plain word, and it holds `folder` alone",
+  });
+  assert.throws(() => parseHub(JSON.stringify({ folder, ["k".repeat(40)]: 1 })), {
+    message: `hub.json holds "${"k".repeat(40)}", and it holds \`folder\` alone`,
+  });
   // On Windows a path that names no drive is read from the drive of where a command runs.
   const driveless = process.platform === "win32" ? [{ folder: "/hub" }, { folder: "\\hub" }] : [];
   const wrongs = [{}, { folder: "" }, { folder: 5 }, { folder: null }, { folder: "hub" }, { folder: "./hub" }];
