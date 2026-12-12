@@ -1,0 +1,93 @@
+# 0009 The shell guard refuses a commit, a merge or a push that skips the plugin's git hooks
+
+- Lane: planned
+- Status: open
+- Branch: work/0009-guard-skipped-hooks
+- Backlog: 0015
+- Opened: 2026-12-12
+
+## Intent
+
+> Close as many entries of the backlog as possible, as fast as possible, in parallel too. This work carries out entry
+> 0015: today the shell guard refuses the option that skips git's hooks on a push only, so a commit made with it gets
+> past the secret check and the commit check.
+
+## Scope
+
+In:
+
+- In `scripts/lib/gate.ts`: refusals for `git commit` and `git merge` as for `git push`; unique abbreviations of
+  `--no-verify`; `-n` inside a commit's bundles of short options; `core.hooksPath` among git's own options;
+  `GIT_CONFIG_*` in the line; `git config` setting `core.hooksPath`.
+- `gitCommand` skips the values of git's global options.
+- `commandsOf` takes up the outer command again after a `$( … )` or backtick substitution.
+
+Out:
+
+- The shell writing `.git/hooks` (the start hook places the hooks again).
+- git aliases, and `include.path`.
+- `--no-verify` on rebase or am: those hooks are not the plugin's.
+- The person's own shell, and the pre-push guard.
+
+## Acceptance criteria
+
+1. A commit line is refused (exit 2, with what to do instead) with `--no-verify`, `--no-veri`, `--no-verif`, `-n`,
+   `-nm x`, `-anm x`, and with `--no-verify` or `-n` after a `-m "$(cat <<'EOF' … )"` message.
+2. `git merge --no-verify` is refused; `git push --no-verify`, `--no-veri` and `--no-verif` are refused.
+3. A commit, merge or push with `-c core.hooksPath=…`, `--config-env=core.hooksPath=…` or `GIT_CONFIG_…` in the line
+   is refused; `git config [--local|--global] core.hooksPath <value>` and `git config set core.hooksPath …` are
+   refused; reading or unsetting it goes on.
+4. Global options with a separate value (`--git-dir`, `--work-tree`, `--namespace`, `--config-env`, `--super-prefix`,
+   `-c`, `-C`) do not hide the subcommand.
+5. These go on: `git commit -m`, `-am`, `-mnothing`, `-F`, `--amend`, `--fixup HEAD`, `--verify`; a message that names
+   `-n`, `--no-verify` or `core.hooksPath`; `git push -n`, `git merge -n`, `git merge --no-verify-signatures`; every
+   existing test of `gate.test.ts` and `hook-shell.test.ts`, unchanged.
+6. In `hook-shell.test.ts`, `git commit --no-verify -m "feat: x"` ends with 2 and `git commit -m "feat: x"` with 0.
+7. The README and the description in `hooks/hooks.json` say it; `honsha verify` passes; the evals have run once.
+
+## Plan
+
+1. Tests first in `scripts/lib/gate.test.ts` for each criterion; they fail today because `shellRefusal` reads `push`
+   alone, matches the exact `--no-verify` alone, and `gitCommand` takes `.git` of `--git-dir .git` for the subcommand.
+2. Test first: `git commit -m "$(cat <<'EOF' … )" --no-verify` is refused; `commandsOf` today ends the commit at `$(`.
+   Change `commandsOf` so that the outer command takes its words up again after the substitution closes, the
+   substitution standing as a marked word; `pushRefusal` leaves marked words out when it counts the branches a push
+   names, so that `git push origin "$(git branch --show-current)"` on main stays refused.
+3. `gitCommand` returns git's own options too, skipping separate values.
+4. `skipsHooks(subcommand, options, rest, line)`, used by `shellRefusal` for push, commit and merge; for commit, read
+   bundles of short options up to a letter that takes a value, and skip the value of options that take one; anchor
+   `--no-veri(f|fy)?` so that `--no-verify-signatures` goes on; the rule for `git config`; one message for each.
+5. The line in `scripts/hook-shell.test.ts`; the comment of `shellRefusal`, the README and `hooks/hooks.json`.
+6. `honsha verify` and the evals once.
+
+Assumptions: git takes unique abbreviations of long options (checked with git 2.53); the session commits through its
+shell tool.
+
+What could go wrong: the change to `commandsOf` breaks another refusal (the existing suite guards them); a rare false
+refusal of a line that sets `GIT_CONFIG_*` for another reason.
+
+Set aside: aliases and the other deliberate tricks named under Out.
+
+Approved: Yes, I approve everything: the seven works of the wave, with their lanes, plans and recommended choices.
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
