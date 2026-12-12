@@ -16,4 +16,4 @@
 
 - Symptom: Each round of review of 0016 found new ways to make two dots that a check for .. in a line's text could not see: braces, a $'...' text, a glob that matches the .. entry on an older bash, PowerShell's escape of a sign by its code.
 - Cause: A shell expands a word before it is a path, so a check that reads the path as text would have to copy every expansion of both shells, and each one it misses opens a hole again.
-- Do: In scripts/lib/gate.ts, where a path's text matters, refuse the line that holds a sign of expansion ($, a backtick, a brace, *, ? or [) outside single quotes, rather than chase each form that makes the path.
+- Do: In scripts/lib/gate.ts, where a path's text matters, refuse a line with one of the guard's signs of expansion ($, a backtick, a brace, *, ? or [) outside single quotes, PowerShell's typographic ones included, rather than chase forms; what a line computes as it runs stays outside the list.
