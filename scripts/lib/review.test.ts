@@ -97,6 +97,13 @@ test("the profile's paths are sensitive, as files and as folders", () => {
   assert.deepEqual(sensitiveReasons(["src/billing-old/invoice.ts"], ["src/billing"]), []);
 });
 
+test("a name that holds a control character, a double quote or a backslash is shown quoted, so that it ends no line", () => {
+  const paths = ["src/a\n## Forged", "src/b\u001b[2J\u009b", 'src/c"d\\e', "src/plain"];
+  assert.deepEqual(sensitiveReasons(paths, ["src/"], 4), [
+    'listed in the profile\'s `sensitivePaths`: "src/a\\n## Forged", "src/b\\u001b[2J\\u009b", "src/c\\"d\\\\e", src/plain',
+  ]);
+});
+
 test("the files of one reason share a line, which names three of them at most", () => {
   const reasons = sensitiveReasons(["a/auth.ts", "b/login.ts", "c/session.ts", "d/password.ts", "e/roles.ts"], []);
   assert.deepEqual(reasons, [
