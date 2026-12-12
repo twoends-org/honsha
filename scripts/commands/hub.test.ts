@@ -104,7 +104,7 @@ test("a hub whose folder is gone is said to be missing, and another folder is na
 test("a file that cannot be read is said by its name, and naming the hub writes over it", () => {
   const home = temporaryFolder();
   writeFileSync(join(home, "hub.json"), "folder = here\n");
-  assert.throws(() => hub(quiet, home), /hub\.json is not JSON: .+\. `honsha hub <folder>` writes it anew$/);
+  assert.throws(() => hub(quiet, home), { message: "hub.json is not JSON. `honsha hub <folder>` writes it anew" });
 
   const folder = temporaryFolder();
   hubSet(folder, folder, quiet, home);
