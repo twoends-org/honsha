@@ -43,6 +43,21 @@ test("a push to the default branch, a forced one and one past the guard are refu
   assert.match(shell("C:\\Git\\cmd\\git.exe push --force") ?? "", /never rewrites/);
 });
 
+test("git's own options, and the values that they take, do not hide the subcommand", () => {
+  const lines = [
+    "git --git-dir .git push --force",
+    "git --work-tree . push --force",
+    "git --namespace team push --force",
+    "git --config-env user.name=NAME push --force",
+    "git --super-prefix sub/ push --force",
+    "git -c user.name=x push --force",
+    "git -C app push --force",
+    "git --git-dir=.git --no-pager push --force",
+  ];
+  for (const line of lines) assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.match(shell("git --work-tree . merge work/0007-add-login", "main") ?? "", /merges into main/);
+});
+
 test("what a work needs of git and gh goes on", () => {
   const fine = [
     "git status --short",

@@ -241,12 +241,14 @@ export function wordRefusal(line: string, powershell = false): string | null {
   return null;
 }
 
-/** What comes after git's own options: the subcommand, and its arguments. */
-function gitCommand(words: string[]): { subcommand: string; rest: string[] } {
+/** git's own options that take their value as the next word. */
+const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--super-prefix)$/;
+
+/** What a command of git holds: git's own options with their values, the subcommand, and its arguments. */
+function gitCommand(words: string[]): { options: string[]; subcommand: string; rest: string[] } {
   let index = 1;
-  while (index < words.length && words[index]?.startsWith("-"))
-    index += words[index] === "-c" || words[index] === "-C" ? 2 : 1;
-  return { subcommand: words[index] ?? "", rest: words.slice(index + 1) };
+  while (index < words.length && words[index]?.startsWith("-")) index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
+  return { options: words.slice(1, index), subcommand: words[index] ?? "", rest: words.slice(index + 1) };
 }
 
 function pushRefusal(words: string[], rest: string[], { branch, defaultBranch }: ShellAttempt): string | null {
