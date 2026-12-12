@@ -154,11 +154,32 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- The `meta.json` of a review round and of an assessment is read through `readRecord` in `scripts/lib/json.ts`, which
+  checks the fields that the code reads (`isRoundRecord` in `scripts/lib/review.ts`, `isMeta` in
+  `scripts/commands/assess.ts`). A record cut short, or not as the plugin writes it, stops every command that reads it
+  with the file's path, where it breaks, and the way out, and repeats none of its text. A round's folder goes on the
+  person's word, after which `honsha review` builds the round again; an assessment's record is taken away and
+  `honsha assess` writes it anew, the kinds recorded before staying recorded. The hook of an agent's answer then fails
+  with code 1 and that error, and keeps nothing.
+- `readHoles` reads OSV-Scanner's report through `parseObject`, named by its path: a report that is no JSON object is
+  said by its file, and none of its text.
+- Every hook reads the platform's input through `readInput` in `scripts/lib/hook.ts`, which never gives the parser's
+  error. In a project that has joined, the edit gate, the shell guard, the agent hook and the schedule hook refuse an
+  input that is no JSON object with code 2 (`unreadRefusal`), the schedule hook also where only the folder that the
+  session was started in is in a project; the hook of an agent's answer fails with code 1 and keeps nothing; the
+  prompt hook notes the message as one whose writer is not known. Outside a project each says nothing, and the start
+  hook behaves as before.
+- `docs/project/conventions.md` (Validation), `docs/project/data-model.md` (Review round) and the README's shell guard
+  say it; a lesson in `docs/lessons/hooks.md`.
 
 ### Deviations
 
-none
+- The way out of an assessment's record adds that the work's title names the kinds that it was run with, since the
+  session cannot read them in the broken file.
+- An OSV-Scanner report that is JSON and no object now stops the scan with `must hold one JSON object`, where it was
+  read before as a report with no hole: that is what reading it through `parseObject` does.
+- The schedule hook now ends through `endHook`, as the edit gate and the shell guard do, since it has two refusals:
+  what it prints and its codes are the same.
 
 ### Left over
 
