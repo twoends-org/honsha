@@ -35,12 +35,13 @@ interface Change {
  * and so does the choice of the reviewers. From a base that is known it is known too, and an empty one is a change
  * that touches nothing outside the work's files. A file that moved counts at both its places, so that one taken out of
  * a sensitive path is seen. The profile counts only where the base holds one: the work that makes a project join
- * brings a profile, and changes none.
+ * brings a profile, and changes none. The names are read as git holds them, ended by NUL: otherwise git writes one
+ * that holds a double quote, a backslash or a control character in quotes and escapes, and it matches no pattern.
  */
 export function changedSince(root: string, base: string, head: string): string[] {
-  const paths = mustGit(root, "diff", "--name-only", "--no-renames", base, head, "--", ...REVIEWED);
+  const listed = mustGit(root, "diff", "--name-only", "--no-renames", "-z", base, head, "--", ...REVIEWED);
   const joining = !tryGit(root, "cat-file", "-e", `${base}:${PROFILE_FILE}`).ok;
-  return paths === "" ? [] : paths.split("\n").filter((path) => !(joining && path === PROFILE_FILE));
+  return listed.split("\0").filter((path) => path !== "" && !(joining && path === PROFILE_FILE));
 }
 
 /** What each gate found, for the review's pack and the work's `Verification`. */
