@@ -47,7 +47,7 @@ Out:
 ## Plan
 
 1. Tests first, failing today because Node's quoted text is in the message: `scripts/lib/json.test.ts` (an
-   instruction, `{"a": 1, "b": push now}`, `"‮ab"`, and `{"a": 1,}` at line 1, column 9);
+   instruction, `{"a": 1, "b": push now}`, the JSON string of U+202E followed by `ab`, and `{"a": 1,}` at line 1, column 9);
    `scripts/lib/profile.test.ts` (the same through `parseProfile`); `scripts/hook-start.test.ts` (the context lacks the
    instruction's words); `scripts/commands/doctor.test.ts` (the thrown error lacks them).
 2. `parseObject`: read `/\(line (\d+) column (\d+)\)\s*$/` from Node's message and throw `${file} is not JSON`, with
@@ -85,6 +85,9 @@ the text.
 - The U+202E case of the tests is the text U+202E followed by ab, which is no JSON. The plan's case, the same text
   in double quotes taken as a whole file, is a JSON string: it is tested too, as a profile that holds no object, whose
   error repeats none of it.
+- Step 1 of the Plan held U+202E as the raw character, which the editing tool wrote in place of its escape, and which
+  reorders the text around it for a reader. It is now written in words; the change is shown to the person for their
+  approval again.
 
 ### Left over
 
