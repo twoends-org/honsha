@@ -16,9 +16,10 @@ import {
 
 test("a round's record is read where every field is as the plugin writes it, and refused where one is not", () => {
   const head = "0123456789abcdef0123456789abcdef01234567";
-  const written = { round: 2, head, reviewers: ["reviewer", "security-reviewer"], asked: "0123456789abcdef" };
+  const base = "fedcba9876543210fedcba9876543210fedcba98";
+  const written = { round: 2, head, base, reviewers: ["reviewer", "security-reviewer"], asked: "0123456789abcdef" };
   assert.ok(isRoundRecord(written, 2));
-  // A round built before the work's file was read for what it asks holds no `asked`.
+  // A round built before the work's file was read for what it asks, or before rounds kept their base, holds neither.
   assert.ok(isRoundRecord({ round: 2, head, reviewers: ["reviewer"] }, 2));
   // Each is right in every field but one, so that each check alone refuses it.
   const wrong: [string, unknown][] = [
@@ -28,6 +29,10 @@ test("a round's record is read where every field is as the plugin writes it, and
     ["a head that is no text", { ...written, head: [head] }],
     ["a head that is no commit", { ...written, head: "--output=x" }],
     ["a short commit", { ...written, head: head.slice(0, 7) }],
+    ["a base that is no text", { ...written, base: [base] }],
+    ["a base that is no commit", { ...written, base: "--output=x" }],
+    ["a base that is a short commit", { ...written, base: base.slice(0, 7) }],
+    ["no base, written as null", { ...written, base: null }],
     ["reviewers that are no list", { ...written, reviewers: "reviewer" }],
     ["no reviewer", { ...written, reviewers: [] }],
     ["a reviewer that is none of the plugin's", { ...written, reviewers: ["reviewer", "../x"] }],

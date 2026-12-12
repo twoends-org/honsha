@@ -330,16 +330,18 @@ export interface Round {
 
 /**
  * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number; the reports are
- * files beside it. The commands take its head to git, and its reviewers to the names of files. A round built before
- * the work's file was read for what it asks holds no `asked`.
+ * files beside it. The commands take its head to git, compare its base with the work's, and take its reviewers to the
+ * names of files. A round built before the work's file was read for what it asks holds no `asked`, and one built before
+ * rounds kept their base holds no `base`.
  */
 export function isRoundRecord(value: unknown, round: number): value is Omit<Round, "reports"> {
   if (!isObject(value)) return false;
-  const { head, reviewers, asked } = value;
+  const { head, base, reviewers, asked } = value;
   return (
     value.round === round &&
     typeof head === "string" &&
     /^[0-9a-f]{40,}$/.test(head) &&
+    (base === undefined || (typeof base === "string" && /^[0-9a-f]{40,}$/.test(base))) &&
     Array.isArray(reviewers) &&
     reviewers.length > 0 &&
     reviewers.every(isReviewer) &&

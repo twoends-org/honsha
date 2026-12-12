@@ -81,7 +81,7 @@ export function readRounds(root: string, work: string): Round[] {
         `It is the record of round ${round} of the review: once its folder, ${slashes(target)}, is taken away, ` +
         "`honsha review` builds the round again, and the reports recorded in it go with the folder. Stop and tell the " +
         "person, whose decision it is.";
-      const { head, reviewers, asked } = readRecord(join(target, "meta.json"), again, (value) =>
+      const { head, base, reviewers, asked } = readRecord(join(target, "meta.json"), again, (value) =>
         isRoundRecord(value, round),
       );
       const reports: Round["reports"] = {};
@@ -89,7 +89,7 @@ export function readRounds(root: string, work: string): Round[] {
         const file = join(target, `${reviewer}.md`);
         if (existsSync(file)) reports[reviewer] = readFileSync(file, "utf8");
       }
-      return { round, head, reviewers, asked, reports };
+      return { round, head, base, reviewers, asked, reports };
     });
 }
 

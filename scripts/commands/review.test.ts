@@ -451,6 +451,7 @@ test("a round whose record is not as the plugin writes it stops the same command
     { reviewers: ["../x"] },
     { reviewers: [] },
     { head: "--output=x" },
+    { base: "--output=x" },
     { round: 2 },
     { asked: 1 },
   ]) {
