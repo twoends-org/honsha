@@ -18,9 +18,10 @@ function closesFence(line: string, mark: string): boolean {
  * An agent's text laid out as Markdown formatters agree to, for the blocks that the agents' forms are made of:
  * paragraphs, lists, headings and fenced blocks. A blank line comes before a list that follows text or a list of
  * another mark, before text that follows a list, and around a heading and a fenced block at the start of a line; no
- * two come together, and no line ends with a space. Only blank lines and the ends of lines change: every word stays
- * on its line. What formatters disagree on, such as the mark of emphasis, stays as the agent wrote it, and so do the
- * blocks that the forms have not, such as a quote, which a format check may still find wanting.
+ * two come together, no line ends with a space, and every line ends with a line feed alone. Only blank lines and the
+ * ends of lines change: every word stays on its line. What formatters disagree on, such as the mark of emphasis, stays
+ * as the agent wrote it, and so do the blocks that the forms have not, such as a quote, which a format check may still
+ * find wanting.
  */
 export function laidOut(text: string): string {
   const lines: string[] = [];
@@ -35,7 +36,8 @@ export function laidOut(text: string): string {
     gap = false;
     lines.push(line);
   };
-  for (const line of text.split("\n").map((each) => each.trimEnd())) {
+  // A carriage return alone ends a line as a Markdown reader takes it: kept inside one, it would let text leave a quote.
+  for (const line of text.split(/\r\n|\r|\n/).map((each) => each.trimEnd())) {
     if (fence !== null) {
       lines.push(line);
       if (closesFence(line, fence.mark)) {

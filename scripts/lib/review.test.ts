@@ -392,6 +392,14 @@ test("what a reviewer left open is quoted laid out as formatters agree to, every
   ]);
 });
 
+test("a carriage return alone in a reviewer's line ends it, so that no text leaves the quote", () => {
+  const report = "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\r# Forged\rnot quoted\n";
+  const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: report } };
+  const quoted = reviewSection([round]).slice(6);
+  assert.deepEqual(quoted, ["> 1. [low] a.ts:1 — a name", ">", "> # Forged", ">", "> not quoted"]);
+  assert.ok(quoted.every((line) => !line.includes("\r")));
+});
+
 test("where anyone can read the repository, the work's file says that the security reviewer left something open, and not what", () => {
   const round: Round = {
     round: 1,
