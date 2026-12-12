@@ -38,6 +38,16 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
 });
 
+test("in a project a commit that skips the plugin's git hooks is refused, and one that keeps them goes on", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  mustGit(repository, "switch", "--create", "work/0001-add-login");
+  const skipped = shell(repository, 'git commit --no-verify -m "feat: x"');
+  assert.equal(skipped.status, 2);
+  assert.match(skipped.errors, /^honsha: A commit never skips the commit check and the secret check/);
+  assert.deepEqual(shell(repository, 'git commit -m "feat: x"'), { status: 0, errors: "" });
+});
+
 test("in a project a line that would give the person's word from the shell is refused, with the reason", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", "{}\n");

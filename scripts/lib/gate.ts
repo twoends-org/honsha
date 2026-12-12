@@ -251,9 +251,65 @@ function gitCommand(words: string[]): { options: string[]; subcommand: string; r
   return { options: words.slice(1, index), subcommand: words[index] ?? "", rest: words.slice(index + 1) };
 }
 
-function pushRefusal(words: string[], rest: string[], { branch, defaultBranch }: ShellAttempt): string | null {
-  if (rest.includes("--no-verify") || words.some((word) => /core\.hookspath/i.test(word)))
-    return "A push never skips the pre-push guard.";
+/** What a commit, a merge and a push are told where they would skip the plugin's git hooks, with what to do instead. */
+const SKIPPED_HOOKS = new Map([
+  [
+    "push",
+    "A push never skips the pre-push guard: push without `--no-verify`, and with no `core.hooksPath` or `GIT_CONFIG_` " +
+      "variable in the line; where the guard refuses, do what it says.",
+  ],
+  [
+    "commit",
+    "A commit never skips the commit check and the secret check: commit without `--no-verify` or `-n`, and with no " +
+      "`core.hooksPath` or `GIT_CONFIG_` variable in the line; where a check refuses, fix what it names and commit again.",
+  ],
+  [
+    "merge",
+    "A merge never skips the commit check: merge without `--no-verify`, and with no `core.hooksPath` or `GIT_CONFIG_` " +
+      "variable in the line; where the check refuses, fix the message and merge again.",
+  ],
+]);
+
+/** The option that skips git's hooks, and the abbreviations that git takes for it alone: not `--no-verify-signatures`. */
+const NO_VERIFY = /^--no-veri(fy?)?$/;
+
+/** The short options of `git commit` that take a value: the rest of their word, or the next word where none is left. `-u` and `-S` take the rest alone. */
+const COMMIT_SHORT_VALUED = /[mFcCtUuS]/;
+
+/** The long options of `git commit` that take the next word as their value, where no `=` gives it. */
+const COMMIT_LONG_VALUED =
+  /^--(message|file|author|date|reedit-message|reuse-message|fixup|squash|trailer|template|cleanup|pathspec-from-file|unified|inter-hunk-context)$/;
+
+/**
+ * Whether the arguments of `git commit` skip its hooks: `--no-verify`, or `-n` alone or in a bundle of short options,
+ * which is read up to the letter that takes a value. A value, and what comes after `--`, is no option.
+ */
+function commitSkipsHooks(rest: string[]): boolean {
+  for (let at = 0; at < rest.length; at++) {
+    const word = rest[at] ?? "";
+    if (word === "--") return false;
+    if (NO_VERIFY.test(word)) return true;
+    if (COMMIT_LONG_VALUED.test(word)) at++;
+    else if (/^-[^-]/.test(word)) {
+      const letters = word.slice(1);
+      const valued = letters.search(COMMIT_SHORT_VALUED);
+      if (letters.slice(0, valued === -1 ? letters.length : valued).includes("n")) return true;
+      if (valued === letters.length - 1 && !/[uS]/.test(letters.charAt(valued))) at++;
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether a commit, a merge or a push would skip the plugin's git hooks: by git's option that skips them, or by
+ * another folder of hooks, set among git's own options or by a variable of git's configuration anywhere in the line.
+ */
+function skipsHooks(subcommand: string, options: string[], rest: string[], line: string): boolean {
+  if (options.some((word) => /core\.hookspath/i.test(word)) || /\bGIT_CONFIG_/i.test(line)) return true;
+  return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(word));
+}
+
+function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): string | null {
   if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.+)$/i.test(word)))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
   // What a command inside the push gives is not known here: it names no branch.
@@ -283,8 +339,9 @@ function ghRefusal(words: string[]): string | null {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request, to move the default branch on the remote, or to push past the
- * guard. It reads the line as text, so it stops a mistake and is no boundary.
+ * person's alone, to merge, to approve a pull request or to move the default branch on the remote, or it would skip
+ * the plugin's git hooks on a commit, a merge or a push. It reads the line as text, so it stops a mistake and is no
+ * boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
@@ -295,9 +352,11 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
       if (refusal !== null) return refusal;
     }
     if (!runs(words, "git")) continue;
-    const { subcommand, rest } = gitCommand(words);
+    const { options, subcommand, rest } = gitCommand(words);
+    const skipped = SKIPPED_HOOKS.get(subcommand);
+    if (skipped !== undefined && skipsHooks(subcommand, options, rest, attempt.line)) return skipped;
     if (subcommand === "push") {
-      const refusal = pushRefusal(words, rest, { ...attempt, branch: onDefault ? defaultBranch : branch });
+      const refusal = pushRefusal(rest, { ...attempt, branch: onDefault ? defaultBranch : branch });
       if (refusal !== null) return refusal;
     }
     if (subcommand === "merge" && onDefault && !rest.includes("--abort"))

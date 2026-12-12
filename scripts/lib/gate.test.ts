@@ -58,6 +58,67 @@ test("git's own options, and the values that they take, do not hide the subcomma
   assert.match(shell("git --work-tree . merge work/0007-add-login", "main") ?? "", /merges into main/);
 });
 
+test("a commit, a merge or a push that skips the plugin's git hooks is refused, with what to do instead", () => {
+  const commits = [
+    'git commit --no-verify -m "feat: x"',
+    'git commit --no-veri -m "feat: x"',
+    'git commit --no-verif -m "feat: x"',
+    'git commit -n -m "feat: x"',
+    "git commit -nm x",
+    "git commit -anm x",
+    `${commit("feat: add the form")} --no-verify`,
+    `${commit("feat: add the form")} -n`,
+  ];
+  for (const line of commits) assert.match(shell(line) ?? "", /A commit never skips .*: commit without/, line);
+  assert.match(shell("git merge --no-verify work/0012-main-menu") ?? "", /A merge never skips .*: merge without/);
+  for (const option of ["--no-verify", "--no-veri", "--no-verif"]) {
+    const line = `git push ${option} origin work/0007-add-login`;
+    assert.match(shell(line) ?? "", /A push never skips the pre-push guard: push without/, line);
+  }
+});
+
+test("a commit, a merge or a push that moves git to another folder of hooks is refused", () => {
+  for (const command of ["commit -m x", "merge work/0012-main-menu", "push origin work/0007-add-login"]) {
+    const lines = [
+      `git -c core.hooksPath=/dev/null ${command}`,
+      `git -c CORE.HOOKSPATH=/dev/null ${command}`,
+      `git --config-env=core.hooksPath=HOOKS ${command}`,
+      `git --config-env core.hooksPath=HOOKS ${command}`,
+      `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git ${command}`,
+      `export GIT_CONFIG_PARAMETERS="'core.hookspath'='/dev/null'" && git ${command}`,
+      `$env:GIT_CONFIG_COUNT = 1; git ${command}`,
+    ];
+    for (const line of lines) assert.match(shell(line) ?? "", /never skips/, line);
+  }
+});
+
+test("a commit, a merge and a push that keep the plugin's git hooks go on", () => {
+  const fine = [
+    'git commit -m "feat: x"',
+    'git commit -am "feat: x"',
+    "git commit -mnothing",
+    "git commit -F message.txt",
+    "git commit -F - < message.txt",
+    "git commit --amend",
+    "git commit --amend --no-edit",
+    "git commit --fixup HEAD",
+    "git commit --verify -m x",
+    "git commit -uno -m x",
+    "git commit -m -n",
+    "git commit -m --no-verify",
+    "git commit --message --no-verify",
+    'git commit -m "docs: say that -n and --no-verify are refused"',
+    'git commit -m "docs: never set core.hooksPath"',
+    "git commit -m x -- -n",
+    commit("docs: explain the guard", "", "It refuses --no-verify, -n and -c core.hooksPath=x on a commit."),
+    "git push -n origin work/0007-add-login",
+    "git merge -n work/0012-main-menu",
+    "git merge --no-verify-signatures work/0012-main-menu",
+    "git -c core.hooksPath=/dev/null status",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+});
+
 test("what a work needs of git and gh goes on", () => {
   const fine = [
     "git status --short",
