@@ -11,3 +11,15 @@
 - Symptom: in a test, git update-index --add --cacheinfo refused a path that holds a double quote, with error: Invalid path.
 - Cause: core.protectNTFS, on by default, keeps out of the index a name that NTFS cannot hold; and no such file can be made on Windows to add the usual way.
 - Do: make the commit from a blob that git already holds, with git -c core.protectNTFS=false update-index --add --cacheinfo and the same option on the commit, as the test of odd names in scripts/commands/gates.test.ts does.
+
+## 2026-12-12, 0014-tracked-names-as-git-holds-them
+
+- Symptom: the coverage gate counted no line of a file whose name holds a double quote, a backslash or a control character: git diff wrote its +++ header as "b/..." in quotes and escapes, which was not read.
+- Cause: -z ends by NUL and leaves unquoted the names that ls-files, --name-only and --name-status list; a patch is text, and git quotes a name in its headers whatever -z or core.quotepath say.
+- Do: read a name from a patch's +++ header in both forms, undoing git's C and octal escapes on UTF-8 bytes, as addedLines in scripts/lib/changed.ts does; take every other list of names from mustGitNames.
+
+## 2026-12-12, 0014-tracked-names-as-git-holds-them
+
+- Symptom: a test of a name that git quotes needed a real file, as the coverage gate and the doctor read the working folder, and Windows refuses a double quote, a backslash or a control character below 32 in a name.
+- Cause: DEL, \u007f, is a control character that git quotes as \177, and Windows, Linux and macOS all allow it in a file name.
+- Do: name with \u007f the file of a test that git has to quote and that must be on disk, as the tests of odd names in measures.test.ts, assess.test.ts and doctor.test.ts do; for the other characters build the commit with update-index.
