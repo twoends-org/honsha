@@ -11,3 +11,9 @@
 - Symptom: Each of three rounds of review of 0009 found a place where bash takes case or esac as a keyword and the shell guard did not, or the reverse, so that a line built for it hid a refused command.
 - Cause: Counting case and esac only where bash takes them as keywords copies bash's grammar of reserved words by hand, and each place that the copy misses opens a hole again.
 - Do: In scripts/lib/gate.ts, refuse a line whose construct the guard cannot read as the shell does, rather than read it more finely: commandsOf gives null, answered by both refusals with UNREAD_LINE, which names case alone, so a second construct needs a reason of its own.
+
+## 2026-12-13, 0016-guard-case-and-climb
+
+- Symptom: Each round of review of 0016 found new ways to make two dots that a check for .. in a line's text could not see: braces, a $'...' text, a glob that matches the .. entry on an older bash, PowerShell's escape of a sign by its code.
+- Cause: A shell expands a word before it is a path, so a check that reads the path as text would have to copy every expansion of both shells, and each one it misses opens a hole again.
+- Do: In scripts/lib/gate.ts, where a path's text matters, refuse the line that holds a sign of expansion ($, a backtick, a brace, *, ? or [) outside single quotes, rather than chase each form that makes the path.
