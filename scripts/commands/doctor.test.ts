@@ -83,7 +83,7 @@ test("it says which model and effort the reviewers and assessors run on, in a pr
   writeFileSync(join(home, "levels.json"), '{"light": {"model": "model-y"}}\n');
   assert.match(shown(temporaryFolder(), home), unsaid);
   writeFileSync(join(home, "levels.json"), "strong = model-x\n");
-  assert.match(shown(temporaryFolder(), home), /^wrong {4}levels\.json is not JSON: .+\(.+\/levels\.json\)$/m);
+  assert.match(shown(temporaryFolder(), home), /^wrong {4}levels\.json is not JSON \(.+\/levels\.json\)$/m);
 });
 
 test("it says where the hub of this machine is, in a project and outside one, and whether its folder is there", () => {
@@ -105,10 +105,13 @@ test("it says where the hub of this machine is, in a project and outside one, an
     /^missing {2}the hub: .+\/hub\.json names .+\/hub, and no folder is there\. `honsha hub <folder>` names another$/m,
   );
   writeFileSync(join(home, "hub.json"), `folder = ${hub}\n`);
-  assert.match(shown(temporaryFolder(), home), /^wrong {4}hub\.json is not JSON: .+\(.+\/hub\.json\)$/m);
+  assert.match(
+    shown(temporaryFolder(), home),
+    /^wrong {4}hub\.json is not JSON\. `honsha hub <folder>` writes it anew \(.+\/hub\.json\)$/m,
+  );
   // A file that cannot be read stops nothing: the project is said all the same, and nothing of the hub's lessons.
   const inProject = shown(joinedProject(), home);
-  assert.match(inProject, /^wrong {4}hub\.json is not JSON: /m);
+  assert.match(inProject, /^wrong {4}hub\.json is not JSON\. /m);
   assert.match(inProject, /^In this project, .+:\nok {7}honsha\.json$/m);
   assert.doesNotMatch(inProject, /the lessons of the hub/);
 });
