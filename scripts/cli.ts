@@ -214,7 +214,7 @@ const COMMANDS = new Map<string, Command>([
   [
     "levels set",
     {
-      usage: "levels set light|standard|strong model|effort <name>",
+      usage: "levels set strong model|effort <name>",
       summary:
         "On the person's word: give a level of the plugin's agents a model or an effort on this machine, for every project.",
       run(args) {
@@ -229,7 +229,7 @@ const COMMANDS = new Map<string, Command>([
   [
     "levels unset",
     {
-      usage: "levels unset light|standard|strong model|effort",
+      usage: "levels unset strong model|effort",
       summary: "On the person's word: have a level of the plugin's agents leave its model or its effort unsaid again.",
       run(args) {
         const [level, part, ...more] = args;
