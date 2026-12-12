@@ -38,7 +38,10 @@ In:
   `honsha`) are written once, for the exception of `WORD_HOLDERS` and for a new check in `wordRefusal`: a line that
   names one of them, in any form, and holds `..` as a part of a path anywhere in it (two dots that are a whole part of
   a path once the shell has taken its quotes out, so not the ranges `main..HEAD`, `HEAD^..` or `@{u}..`) is refused,
-  with the message of the person's word, which gains a clause for it.
+  with the message of the person's word, which gains a clause for it. By the person's decision after round 2, the
+  rule is widened: such a line is refused too where it holds, outside single quotes, a sign by which the shell makes a
+  path other than it is written: `$`, a backtick, a brace, `*`, `?` or `[`. A line that reads a report writes its path
+  plainly, and the message says so.
 - The comments of `commandsOf`, `WORD_HOLDERS` and `wordRefusal`; the README's shell guard; the description of the
   shell hook in `hooks/hooks.json`; a lesson in `docs/lessons/shell-guard.md`.
 
@@ -73,12 +76,19 @@ Out:
    `rm -rf .git/honsha/assessment/x/../..`, `rm -rf .git/honsha/scans/../scheduled`, the same in a worktree's folder,
    `rm -rf "$(git rev-parse --git-path honsha)/review/.."`, `git rev-parse --git-path honsha/scans/.. | xargs rm -rf`,
    `cd .git/honsha/review && rm -rf ../*`, and in PowerShell `Remove-Item -Recurse .git\honsha\pull-request\..`.
-5. Two dots that are no part of a path count for nothing, so
+5. A line that names such a folder and holds, outside single quotes, `$`, a backtick, a brace, `*`, `?` or `[` is
+   refused with the same message, in bash and in PowerShell: `rm -rf .git/honsha/review/.{x,.}/*`,
+   `rm -rf .git/honsha/review/..{x,}/*`, `rm -rf .git/honsha/review/..$()/*`, `rm -rf .git/honsha/review/..*/*`,
+   `rm -rf .git/honsha/review/.[.]/*`, `rm -rf .git/honsha/review/$'\056\056'/*`,
+   `cd .git/honsha/review && rm -rf "$OLDPWD"`, and in PowerShell
+   ``Remove-Item -Recurse ".git\honsha\review\`u{2e}`u{2e}\*"``. A line that holds them inside single quotes alone goes
+   on, as `gh pr create --title 'Why? {x} $y' --body-file .git/honsha/pull-request/0007-add-login.md`.
+6. Two dots that are no part of a path count for nothing, so
    `cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD` goes on; so does every line
-   that the tests let through today, but the one that criterion 1 now refuses.
-6. Through the hook, in a project that has joined, `rm -rf .git/honsha/review/..` and
+   that the tests let through today, but those that criteria 1 and 5 now refuse.
+7. Through the hook, in a project that has joined, `rm -rf .git/honsha/review/..` and
    `n=$(case $1 in a) echo 1;; esac)` end with code 2 and the reason; outside one, both go on.
-7. The README and `hooks/hooks.json` say it; `honsha verify` passes; the evals have run once.
+8. The README and `hooks/hooks.json` say it; `honsha verify` passes; the evals have run once.
 
 ## Plan
 
@@ -102,7 +112,9 @@ none of the plugin's shell files writes one, the text of a here-document is not 
 the substitutions that a session writes (`$(git …)`, `$(cat <<'EOF' …)`) hold none; the message says how to write it
 instead. A line that reads a report and holds `..` elsewhere (`cd ..`, a relative path into another clone's folder) is
 refused; the plugin prints its paths whole, with no `..`. A work whose title holds `..` standing alone would have its
-printed `gh pr create` refused.
+printed `gh pr create` refused. After round 2, a line that reads a report and holds, outside single quotes, `$`, a
+backtick, a brace or a glob's sign is refused too, as `ls .git/honsha/review/*/` or a report's path asked of git
+through `$( )`; the message says to write the path plainly, and the plugin's own lines quote a title in single quotes.
 
 Set aside: for 0062, the entry's own fix, to count `case` and `esac` only where bash takes them as keywords: it copies
 bash's grammar of reserved words by hand, and each place it misses opens a hole again, as in the three rounds of 0009;
