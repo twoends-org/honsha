@@ -129,8 +129,9 @@ export function workDependencies(
   const before = scanBefore(root, base, join(folder, "before"), scan);
   if (before.state === "failed" || before.state === "missing")
     return blocked(unknown("as they were before the work", before));
-  const held = before.state === "findings" && before.log !== null ? readHoles(readFileSync(before.log, "utf8")) : [];
-  const brought = broughtIn(held, readHoles(readFileSync(result.log, "utf8")));
+  const held =
+    before.state === "findings" && before.log !== null ? readHoles(readFileSync(before.log, "utf8"), before.log) : [];
+  const brought = broughtIn(held, readHoles(readFileSync(result.log, "utf8"), result.log));
   const open = brought.filter((hole) => takenBy(hole, profile.acceptedVulnerabilities) === undefined);
   if (open.length > 0) {
     const count = `${open.length} known vulnerabilit${open.length === 1 ? "y" : "ies"}`;

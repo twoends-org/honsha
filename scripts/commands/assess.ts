@@ -147,7 +147,7 @@ function lastRead(root: string, kind: Kind): AssessmentPack["last"] {
 function holesOf(scans: ScanResult[]): Hole[] | null {
   const scan = scans.find((each) => each.what === "dependencies");
   if (scan === undefined || scan.state === "missing" || scan.state === "failed") return null;
-  return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8")) : [];
+  return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8"), scan.log) : [];
 }
 
 /** The pack of one kind: what its assessor is given to start from. */
