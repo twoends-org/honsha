@@ -71,19 +71,25 @@ function heredocEnd(line: string, from: number, last: string): number | null {
   return null;
 }
 
+/** What stands in a word for the output of a command inside it, between `$(` and `)` or backticks. */
+const SUBSTITUTED = "\u0000";
+
 /**
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
- * ends, and one for a command that stands inside another, between brackets or backticks. What is between quotes is
- * one word and is not read for commands, but for one inside `"` that the shell would run; a comment, and the text of
- * a here-document, are not read at all. It follows the quotes as `sh` reads them, or as PowerShell does, where the
- * backtick runs nothing and is what takes the next sign as it is.
+ * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
+ * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
+ * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a
+ * comment, and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as
+ * PowerShell does, where the backtick runs nothing and is what takes the next sign as it is.
  */
 function commandsOf(line: string, powershell = false): string[][] {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
-  // What the place is inside of, the innermost last: `"`, a bracket or a pair of backticks.
+  // What the place is inside of, the innermost last: `"`, a bracket, `$(` or a pair of backticks.
   const inside: string[] = [];
+  // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
+  const around: { words: string[]; word: string }[] = [];
   let single = false;
   // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
   // after it none is looked for, so that the text is read once.
@@ -98,6 +104,18 @@ function commandsOf(line: string, powershell = false): string[][] {
     const name = words.findIndex((each) => !BEFORE_NAME.test(each));
     if (name !== -1) commands.push(words.slice(name));
     words = [];
+  };
+  const substitute = (opens: string): void => {
+    around.push({ words, word });
+    words = [];
+    word = "";
+    inside.push(opens);
+  };
+  const substituted = (): void => {
+    endCommand();
+    inside.pop();
+    ({ words, word } = around.pop() ?? { words: [], word: "" });
+    word += SUBSTITUTED;
   };
   for (let at = 0; at < line.length; at++) {
     const char = line.charAt(at);
@@ -120,12 +138,10 @@ function commandsOf(line: string, powershell = false): string[][] {
       if (lineEnd === null) word += powershell || /["'`$\\]/.test(next) ? next : char + next;
       at += lineEnd === null ? 1 : lineEnd[0].length;
     } else if (char === "`") {
-      endCommand();
-      if (top === "`") inside.pop();
-      else inside.push("`");
+      if (top === "`") substituted();
+      else substitute("`");
     } else if (char === "$" && next === "(") {
-      endCommand();
-      inside.push("(");
+      substitute("$(");
       at++;
     } else if (char === '"') {
       if (top === '"') inside.pop();
@@ -134,6 +150,8 @@ function commandsOf(line: string, powershell = false): string[][] {
       word += char;
     } else if (char === "'") {
       single = true;
+    } else if (char === ")" && top === "$(") {
+      substituted();
     } else if (char === "(" || char === ")") {
       endCommand();
       if (char === "(") inside.push("(");
@@ -159,6 +177,8 @@ function commandsOf(line: string, powershell = false): string[][] {
       }
     }
   }
+  // A substitution that never closes ends with the line, and so does each command around it.
+  while (around.length > 0) substituted();
   endCommand();
   return commands;
 }
@@ -234,7 +254,8 @@ function pushRefusal(words: string[], rest: string[], { branch, defaultBranch }:
     return "A push never skips the pre-push guard.";
   if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.+)$/i.test(word)))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
-  const named = rest.filter((word) => !word.startsWith("-"));
+  // What a command inside the push gives is not known here: it names no branch.
+  const named = rest.filter((word) => !word.startsWith("-") && !word.includes(SUBSTITUTED));
   const toDefault =
     named.some((word) => [defaultBranch, `refs/heads/${defaultBranch}`].includes(word.replace(/^.*:/, ""))) ||
     (branch === defaultBranch && named.length <= 1);

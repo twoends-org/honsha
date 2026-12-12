@@ -79,6 +79,16 @@ test("a command inside another, between `$(` and `)` or backticks, is read as a 
   assert.equal(shell('git log --format="$(echo %H)" main..HEAD'), null);
 });
 
+test("a command goes on after a command inside it, which stands as one of its words", () => {
+  assert.match(shell('git push "$(git remote | head -1)" --force') ?? "", /never rewrites/);
+  assert.match(shell("git push `git remote` --force") ?? "", /never rewrites/);
+  assert.match(shell('git push "$(git remote)" HEAD:main') ?? "", /Only the person moves main/);
+  assert.match(shell('git push "origin$(echo)" work/0007-add-login:main') ?? "", /Only the person moves main/);
+  assert.equal(shell('git push "$(git remote)" work/0007-add-login'), null);
+  assert.match(shell('git push "$(echo origin)"', "main") ?? "", /Only the person moves main/);
+  assert.match(shell('git push --force "$(git remote') ?? "", /never rewrites/);
+});
+
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
   const refused = [
     "if true; then git push --force; fi",
