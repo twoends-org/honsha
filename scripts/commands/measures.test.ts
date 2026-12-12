@@ -93,6 +93,15 @@ test("a file whose name git would quote is measured all the same, and named quot
   );
 });
 
+test("a file whose name starts with a space is measured by that name, which the report writes after SF:", () => {
+  // Windows drops a space at the end of a file's name, so the one at the start is the one that a real file can hold.
+  const repository = measured(lcov([" lead.js"], 10, 9), { " lead.js": code(10) });
+  assert.throws(
+    () => workCheck(repository, () => {}),
+    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: {2}lead\.js 9-10\. Add the tests first$/,
+  );
+});
+
 test("the added lines are the same whatever form the person's git gives a diff", () => {
   // Each of these changes what `git diff` prints for whoever set it: the names' prefixes, or what lies between hunks.
   const bare = measured(lcov(["src/a.js"], 10, 9), { "src/a.js": code(10) });
