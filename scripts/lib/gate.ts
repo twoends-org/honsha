@@ -248,13 +248,26 @@ const WORD_HOLDERS = [
 /** What a session reads in the plugin's folder, named in any of the forms of `PLUGIN_FOLDER`. */
 const NAMES_READ_THERE = new RegExp(`${PLUGIN_FOLDER}(?=${READ_THERE})`, "i");
 
-/** Two dots as a part of a path: no letter, digit or dot touches them, as one does in the range `main..HEAD`. */
-const CLIMB = /(?<![\p{L}\p{N}.])\.\.(?![\p{L}\p{N}.])/u;
+/**
+ * What a shell takes out of a word before the word is a path: a quote, a backslash, a backtick, a brace and a comma
+ * between braces, a `$` before a quote.
+ */
+const TAKEN_OUT = /(?:["'`\\{},]|\$(?=["']))*/.source;
+
+/** What bounds a part of a path: a space, a slash or a backslash, a comma, `=`, `:`, or an operator of the shell. */
+const PART_EDGE = /[\s/\\,=:;|&()<>]/.source;
 
 /**
- * Whether the line names what a session reads in the plugin's folder and holds two dots in a path anywhere: from
- * there they climb to the files of the word, in the same word or in another one after a `cd`, which is why the dots
- * are not looked for in the path alone.
+ * Two dots that are a whole part of a path once the shell has taken out of the word what it takes out, so that a
+ * quote, a backslash, a backtick or a brace splits them in vain: bounded on each side by the line's start or end or by
+ * `PART_EDGE`. Two dots that another sign touches, as in the ranges `main..HEAD`, `HEAD^..` and `@{u}..`, are none.
+ */
+const CLIMB = new RegExp(`(?<=(?:^|${PART_EDGE})${TAKEN_OUT})\\.${TAKEN_OUT}\\.(?=${TAKEN_OUT}(?:$|${PART_EDGE}))`);
+
+/**
+ * Whether the line names what a session reads in the plugin's folder and holds two dots that climb, in a path
+ * anywhere: from there they reach the files of the word, in the same word or in another one after a `cd`, which is
+ * why the dots are not looked for in the path alone.
  */
 function climbsOut(line: string): boolean {
   return NAMES_READ_THERE.test(line) && CLIMB.test(line);

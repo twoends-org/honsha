@@ -488,17 +488,32 @@ test("a line that names what a session reads in the plugin's folder and climbs w
     'rm -rf "$(git rev-parse --git-path honsha)/review/.."',
     "git rev-parse --git-path honsha/scans/.. | xargs rm -rf",
     "cd .git/honsha/review && rm -rf ../*",
+    "git --work-tree=.. -C .git/honsha/review status",
+    // Two dots that the shell joins once it has taken a quote, a backslash, a brace or a comma out of the word.
+    "rm -rf .git/honsha/review/.\\./*",
+    "rm -rf .git/honsha/review/.''./*",
+    'cd .git/honsha/review && cd ."". && rm -rf -- *',
+    "git rev-parse --git-path honsha/scans/.\\.",
+    "rm -rf .git/honsha/review/.$'.'/*",
+    "rm -rf .git/honsha/review/.{.,}/*",
+    "rm -rf .git/honsha/review/.{,.}/*",
+    "rm -rf .git/honsha/review/{..,x}/*",
   ];
   for (const line of climbs) {
     assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
     assert.match(wordRefusal(line) ?? "", /holds `\.\.` in a path/, line);
   }
-  const removal = "Remove-Item -Recurse .git\\honsha\\pull-request\\..";
-  assert.match(wordRefusal(removal, true) ?? "", /hold the person's word/);
-  // Two dots that a letter, a digit or a dot touches are no part of a path.
+  for (const line of [
+    "Remove-Item -Recurse .git\\honsha\\pull-request\\..",
+    "Remove-Item -Recurse .git\\honsha\\review\\.`.\\*",
+  ])
+    assert.match(wordRefusal(line, true) ?? "", /hold the person's word/, line);
+  // Two dots that are no whole part of a path, as in a range of commits.
   const fine = [
     "cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD",
     "git log --oneline HEAD~2.. && ls .git/honsha/review",
+    "git log --oneline HEAD^.. && cat .git/honsha/review/0007-add-login/1/reviewer.md",
+    "git log --oneline @{u}.. && ls .git/honsha/scans/0007-add-login",
     "git diff main...HEAD && tail -20 .git/honsha/verify.log",
   ];
   for (const line of fine) assert.equal(wordRefusal(line), null, line);
