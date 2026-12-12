@@ -1,10 +1,11 @@
 # 0009 The shell guard refuses a commit, a merge or a push that skips the plugin's git hooks
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0009-guard-skipped-hooks
 - Backlog: 0015
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -112,8 +113,23 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 30c985f: reviewer pass (3 low); security-reviewer pass (3 low)
+- Round 2, on a79e121: reviewer fail (1 medium); security-reviewer pass (1 low)
+- Round 3, on 88c3f31: reviewer pass (1 low); security-reviewer pass (2 low)
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/lib/gate.ts:113 — `endWord` counts a word `case` as opening a case wherever every word before it matches `BEFORE_NAME`, and the word is counted after its quotes are taken out. The shell takes `case` as a reserved word in neither of two places. It does not after `env`, `command`, `exec`, `nohup`, `xargs` or an assignment (`x=1 case` runs a program named `case`). It does not when the word is quoted or escaped either (`"case"`, `\case`). In both, `cases` stays above zero, and the `)` that closes the substitution at scripts/lib/gate.ts:176 ends a command instead. So the words after it no longer belong to the outer command. With `git commit -m "$(env case)x" --no-verify`, `--no-verify` lands inside a word that the parser wrongly reads as still in a quote, and nothing is refused. bash runs the commit with the message `x` and without hooks. The same goes for `esac` after `env` inside a case, which closes the count too early. It is low because only a deliberate line does it, and the guard says it is no boundary. The fix is to count `case` and `esac` only when no word comes before them but the shell's own keywords (`!`, `if`, `then`, `do`, `else`, `elif`, `while`, `until`, `{`, `time`), and only when they were written unquoted.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 205 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 88c3f31, 2026-12-12, by `honsha work close`.
