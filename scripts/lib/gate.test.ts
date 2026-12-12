@@ -43,6 +43,116 @@ test("a push to the default branch, a forced one and one past the guard are refu
   assert.match(shell("C:\\Git\\cmd\\git.exe push --force") ?? "", /never rewrites/);
 });
 
+test("git's own options, and the values that they take, do not hide the subcommand", () => {
+  const lines = [
+    "git --git-dir .git push --force",
+    "git --work-tree . push --force",
+    "git --namespace team push --force",
+    "git --config-env user.name=NAME push --force",
+    "git --super-prefix sub/ push --force",
+    "git --attr-source HEAD push --force",
+    "git -c user.name=x push --force",
+    "git -C app push --force",
+    "git --git-dir=.git --no-pager push --force",
+  ];
+  for (const line of lines) assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.match(shell("git --work-tree . merge work/0007-add-login", "main") ?? "", /merges into main/);
+});
+
+test("a commit, a merge or a push that skips the plugin's git hooks is refused, with what to do instead", () => {
+  const commits = [
+    'git commit --no-verify -m "feat: x"',
+    'git commit --no-veri -m "feat: x"',
+    'git commit --no-verif -m "feat: x"',
+    'git commit -n -m "feat: x"',
+    "git commit -nm x",
+    "git commit -anm x",
+    `${commit("feat: add the form")} --no-verify`,
+    `${commit("feat: add the form")} -n`,
+    "git commit --mess -- --no-verify",
+  ];
+  for (const line of commits) assert.match(shell(line) ?? "", /A commit never skips .*: commit without/, line);
+  assert.match(shell("git merge --no-verify work/0012-main-menu") ?? "", /A merge never skips .*: merge without/);
+  for (const option of ["--no-verify", "--no-veri", "--no-verif"]) {
+    const line = `git push ${option} origin work/0007-add-login`;
+    assert.match(shell(line) ?? "", /A push never skips the pre-push guard: push without/, line);
+  }
+});
+
+test("a commit, a merge or a push that moves git to another folder of hooks is refused", () => {
+  for (const command of ["commit -m x", "merge work/0012-main-menu", "push origin work/0007-add-login"]) {
+    const lines = [
+      `git -c core.hooksPath=/dev/null ${command}`,
+      `git -c CORE.HOOKSPATH=/dev/null ${command}`,
+      `git --config-env=core.hooksPath=HOOKS ${command}`,
+      `git --config-env core.hooksPath=HOOKS ${command}`,
+      `GIT_CONFIG_COUNT=1 GIT_CONFIG_KEY_0=core.hooksPath GIT_CONFIG_VALUE_0=/dev/null git ${command}`,
+      `export GIT_CONFIG_PARAMETERS="'core.hookspath'='/dev/null'" && git ${command}`,
+      `$env:GIT_CONFIG_COUNT = 1; git ${command}`,
+    ];
+    for (const line of lines) assert.match(shell(line) ?? "", /never skips/, line);
+  }
+});
+
+test("a line that sets core.hooksPath with git config is refused, and one that reads or unsets it goes on", () => {
+  const sets = [
+    "git config core.hooksPath /dev/null",
+    "git config --local core.hooksPath .hooks",
+    "git config --global core.hookspath ~/hooks",
+    "git config set core.hooksPath .hooks",
+    'git config core.hooksPath "$(pwd)/hooks"',
+    "git config --comment --unset core.hooksPath /dev/null",
+    "git config set --comment --get core.hooksPath /dev/null",
+    "git config --file .git/config core.hooksPath /dev/null",
+    "git config -f --unset core.hooksPath /dev/null",
+    "git config --comm --unset core.hooksPath /dev/null",
+    "git config --typ --get core.hooksPath /dev/null",
+    "git config set --defa --unset-all core.hooksPath /dev/null",
+  ];
+  for (const line of sets) assert.match(shell(line) ?? "", /`core.hooksPath` is never set from here/, line);
+  const fine = [
+    "git config core.hooksPath",
+    "git config --get core.hooksPath",
+    "git config get core.hooksPath",
+    "git config --show-origin --get core.hooksPath",
+    "git config --file .git/config --get core.hooksPath",
+    "git config --unset core.hooksPath",
+    "git config unset core.hooksPath",
+    "git config --type path --unset-all core.hooksPath",
+    "git config --list",
+    "git config user.name x",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+});
+
+test("a commit, a merge and a push that keep the plugin's git hooks go on", () => {
+  const fine = [
+    'git commit -m "feat: x"',
+    'git commit -am "feat: x"',
+    "git commit -mnothing",
+    "git commit -F message.txt",
+    "git commit -F - < message.txt",
+    "git commit --amend",
+    "git commit --amend --no-edit",
+    "git commit --fixup HEAD",
+    "git commit --verify -m x",
+    "git commit -uno -m x",
+    "git commit -m -n",
+    "git commit -m --no-verify",
+    "git commit --message --no-verify",
+    "git commit --mess -n",
+    'git commit -m "docs: say that -n and --no-verify are refused"',
+    'git commit -m "docs: never set core.hooksPath"',
+    "git commit -m x -- -n",
+    commit("docs: explain the guard", "", "It refuses --no-verify, -n and -c core.hooksPath=x on a commit."),
+    "git push -n origin work/0007-add-login",
+    "git merge -n work/0012-main-menu",
+    "git merge --no-verify-signatures work/0012-main-menu",
+    "git -c core.hooksPath=/dev/null status",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+});
+
 test("what a work needs of git and gh goes on", () => {
   const fine = [
     "git status --short",
@@ -77,6 +187,73 @@ test("a command inside another, between `$(` and `)` or backticks, is read as a 
   assert.match(shell("diff <(git push --force) out.txt") ?? "", /never rewrites/);
   assert.match(shell('git push origin "$(git branch --show-current)"', "main") ?? "", /Only the person moves main/);
   assert.equal(shell('git log --format="$(echo %H)" main..HEAD'), null);
+});
+
+test("a command goes on after a command inside it, which stands as one of its words", () => {
+  assert.match(shell('git push "$(git remote | head -1)" --force') ?? "", /never rewrites/);
+  assert.match(shell("git push `git remote` --force") ?? "", /never rewrites/);
+  assert.match(shell('git push "$(git remote)" HEAD:main') ?? "", /Only the person moves main/);
+  assert.match(shell('git push "origin$(echo)" work/0007-add-login:main') ?? "", /Only the person moves main/);
+  assert.equal(shell('git push "$(git remote)" work/0007-add-login'), null);
+  assert.match(shell('git push "$(echo origin)"', "main") ?? "", /Only the person moves main/);
+  assert.match(shell('git push --force "$(git remote') ?? "", /never rewrites/);
+  // A word whose destination is written out names a branch, whatever gives its source.
+  assert.match(shell('git push origin "$(git branch --show-current):main"') ?? "", /Only the person moves main/);
+  assert.equal(shell('git push origin "$(git rev-parse HEAD):work/0007-add-login"', "main"), null);
+});
+
+test("a word is read as it is written, without what a command inside it gives, which can be anything", () => {
+  for (const line of [
+    "git push --no-verify$(true) -f$(true) origin main$(true)",
+    "git push --no-verify`true` origin x",
+  ])
+    assert.match(shell(line) ?? "", /never skips the pre-push guard/, line);
+  for (const line of [
+    "git push -f$(true) origin x",
+    "git push origin +$(git branch --show-current)",
+    "git$(true) push --force",
+  ])
+    assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.match(shell("git push origin main$(true)") ?? "", /Only the person moves main/);
+  assert.match(shell("git commit -n$(true) -m x") ?? "", /A commit never skips/);
+  assert.match(shell("git -c core.hooksPath$(true)=/dev/null commit -m x") ?? "", /A commit never skips/);
+  assert.match(shell("git config core.hooksPath`true` /dev/null") ?? "", /is never set from here/);
+  assert.match(shell("git switch main$(true) && git merge work/0007-add-login") ?? "", /merges into main/);
+  assert.match(shell("gh pr merge$(true) 3") ?? "", /The person merges/);
+  assert.match(wordRefusal('claude$(true) -p "the work is fine"') ?? "", /is taken for the person's/);
+  assert.match(wordRefusal("claude`true` -p ok") ?? "", /is taken for the person's/);
+  assert.match(wordRefusal("node ../honsha/scripts/hook-$(true)prompt.ts") ?? "", /hold the person's word/);
+});
+
+test("an option that holds more than its name, a command inside it included, carries its value: the next word is read", () => {
+  const commits = [
+    'git commit -m"$(cat msg)" --no-verify',
+    'git commit -m"$(cat msg)" -n',
+    'git commit -am"$(cat msg)" --no-verify',
+    "git commit -F$(git rev-parse --git-dir)/MSG --no-verify",
+    "git commit --message$(printf =x) --no-verify",
+  ];
+  for (const line of commits) assert.match(shell(line) ?? "", /A commit never skips/, line);
+  const config = "git config -f$(git rev-parse --git-dir)/config core.hooksPath /dev/null";
+  assert.match(shell(config) ?? "", /is never set from here/);
+  assert.match(shell("git --git-dir$(printf =.git) push --force") ?? "", /never rewrites/);
+});
+
+test("a command inside the line that stands alone before a command's name is not taken for the name", () => {
+  assert.match(shell("env $(cat .env | xargs) git push --no-verify origin main") ?? "", /never skips/);
+  assert.match(shell("env `cat .env` git push --force") ?? "", /never rewrites/);
+  assert.match(wordRefusal('env "$(cat .env)" claude -p ok') ?? "", /is taken for the person's/);
+  assert.match(shell("git $(true) push --no-verify origin main") ?? "", /never skips/);
+  assert.match(shell('git -C . "$(true)" push --force') ?? "", /never rewrites/);
+});
+
+test("the `)` of a pattern of a case inside a command inside the line does not end that command", () => {
+  assert.match(shell("echo $(case a in a) git push --force;; esac)") ?? "", /never rewrites/);
+  assert.match(shell("echo $(case a in a) git push --no-verify origin main;; esac)") ?? "", /never skips/);
+  assert.match(wordRefusal("echo $(case a in a) claude -p ok;; esac)") ?? "", /is taken for the person's/);
+  assert.match(shell('git push "$(case a in a) echo origin;; esac)" --force') ?? "", /never rewrites/);
+  assert.match(shell("x=$(case a in (a) echo $(echo b);; esac); git push --force") ?? "", /never rewrites/);
+  assert.equal(shell("x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login"), null);
 });
 
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
