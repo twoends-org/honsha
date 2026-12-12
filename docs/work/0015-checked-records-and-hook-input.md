@@ -1,11 +1,10 @@
 # 0015 Say a broken record by its file and its way out, and have the guards refuse an input they cannot read
 
 - Lane: planned
-- Status: closed
+- Status: open
 - Branch: work/0015-checked-records-and-hook-input
 - Backlog: 0044
 - Opened: 2026-12-12
-- Closed: 2026-12-12
 
 ## Intent
 
