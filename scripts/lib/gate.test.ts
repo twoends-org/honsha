@@ -240,6 +240,15 @@ test("a command inside the line that stands alone before a command's name is not
   assert.match(wordRefusal('env "$(cat .env)" claude -p ok') ?? "", /is taken for the person's/);
 });
 
+test("the `)` of a pattern of a case inside a command inside the line does not end that command", () => {
+  assert.match(shell("echo $(case a in a) git push --force;; esac)") ?? "", /never rewrites/);
+  assert.match(shell("echo $(case a in a) git push --no-verify origin main;; esac)") ?? "", /never skips/);
+  assert.match(wordRefusal("echo $(case a in a) claude -p ok;; esac)") ?? "", /is taken for the person's/);
+  assert.match(shell('git push "$(case a in a) echo origin;; esac)" --force') ?? "", /never rewrites/);
+  assert.match(shell("x=$(case a in (a) echo $(echo b);; esac); git push --force") ?? "", /never rewrites/);
+  assert.equal(shell("x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login"), null);
+});
+
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
   const refused = [
     "if true; then git push --force; fi",

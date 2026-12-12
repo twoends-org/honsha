@@ -87,7 +87,8 @@ function literal(word: string): string {
 /**
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
- * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
+ * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word; the `)`
+ * that ends a pattern of a case inside it does not close it. What is
  * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a
  * comment, and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as
  * PowerShell does, where the backtick runs nothing and is what takes the next sign as it is.
@@ -99,14 +100,21 @@ function commandsOf(line: string, powershell = false): string[][] {
   // What the place is inside of, the innermost last: `"`, a bracket, `$(` or a pair of backticks.
   const inside: string[] = [];
   // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
-  const around: { words: string[]; word: string }[] = [];
+  const around: { words: string[]; word: string; cases: number }[] = [];
+  // The cases that are open in the innermost substitution: there a `)` ends a pattern, and not the substitution.
+  let cases = 0;
   let single = false;
   // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
   // after it none is looked for, so that the text is read once.
   let heredoc: string | null = null;
   let heredocs = !powershell;
   const endWord = (): void => {
-    if (word !== "") words.push(word);
+    if (word === "") return;
+    if (words.every((each) => BEFORE_NAME.test(each))) {
+      if (word === "case") cases++;
+      else if (word === "esac" && cases > 0) cases--;
+    }
+    words.push(word);
     word = "";
   };
   const endCommand = (): void => {
@@ -117,15 +125,16 @@ function commandsOf(line: string, powershell = false): string[][] {
     words = [];
   };
   const substitute = (opens: string): void => {
-    around.push({ words, word });
+    around.push({ words, word, cases });
     words = [];
     word = "";
+    cases = 0;
     inside.push(opens);
   };
   const substituted = (): void => {
     endCommand();
     inside.pop();
-    ({ words, word } = around.pop() ?? { words: [], word: "" });
+    ({ words, word, cases } = around.pop() ?? { words: [], word: "", cases: 0 });
     word += SUBSTITUTED;
   };
   for (let at = 0; at < line.length; at++) {
@@ -162,7 +171,10 @@ function commandsOf(line: string, powershell = false): string[][] {
     } else if (char === "'") {
       single = true;
     } else if (char === ")" && top === "$(") {
-      substituted();
+      // The word before it may be the `esac` that closes the last case.
+      endWord();
+      if (cases > 0) endCommand();
+      else substituted();
     } else if (char === "(" || char === ")") {
       endCommand();
       if (char === "(") inside.push("(");
