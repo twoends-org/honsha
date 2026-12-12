@@ -227,15 +227,38 @@ function runs(words: string[], program: string): boolean {
 const CLAUDE_MANAGES =
   /^(--version|-v|--help|-h|accept-program|agents|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugins?|purge|rm|setup-token|stop|kill|update|upgrade)$/;
 
+/** The plugin's folder in git's own, a worktree's too, named as a path or asked of git. */
+const PLUGIN_FOLDER = String.raw`(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])`;
+
+/**
+ * What a session reads in the plugin's folder, and the guard lets a line name: the reports of the reviews, of the
+ * assessments and of the scans, the log of the checks, and the text of a pull request that the close wrote.
+ */
+const READ_THERE = String.raw`["')]*[\\/]+(review|assessment|scans|verify\.log|pull-request)\b`;
+
+/** What names, in a line, a file that holds the person's word, or a folder that holds one. */
 const WORD_HOLDERS = [
   // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
   /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
-  // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
-  // reads there: the reports of the reviews, of the assessments and of the scans, the log of the checks, and the text
-  // of a pull request that the close wrote.
-  /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log|pull-request)\b)/i,
+  // The plugin's folder, but for what a session reads there.
+  new RegExp(`${PLUGIN_FOLDER}(?!${READ_THERE})`, "i"),
 ];
+
+/** What a session reads in the plugin's folder, named in any of the forms of `PLUGIN_FOLDER`. */
+const NAMES_READ_THERE = new RegExp(`${PLUGIN_FOLDER}(?=${READ_THERE})`, "i");
+
+/** Two dots as a part of a path: no letter, digit or dot touches them, as one does in the range `main..HEAD`. */
+const CLIMB = /(?<![\p{L}\p{N}.])\.\.(?![\p{L}\p{N}.])/u;
+
+/**
+ * Whether the line names what a session reads in the plugin's folder and holds two dots in a path anywhere: from
+ * there they climb to the files of the word, in the same word or in another one after a `cd`, which is why the dots
+ * are not looked for in the path alone.
+ */
+function climbsOut(line: string): boolean {
+  return NAMES_READ_THERE.test(line) && CLIMB.test(line);
+}
 
 /**
  * Whether the command runs by hand the hook of the person's message, or what it calls, or what writes the close's
@@ -256,11 +279,12 @@ function runsTheHook(words: string[]): boolean {
 export function wordRefusal(line: string, powershell = false): string | null {
   const commands = commandsOf(line, powershell);
   if (commands === null) return UNREAD_LINE;
-  if (WORD_HOLDERS.some((holder) => holder.test(line)) || commands.some(runsTheHook)) {
+  if (WORD_HOLDERS.some((holder) => holder.test(line)) || climbsOut(line) || commands.some(runsTheHook)) {
     return (
       "The files that hold the person's word, in the plugin's folder inside git's own, are written by the hooks and " +
-      "the commands of `honsha` alone: a line that names them, or that runs the hook of the person's message by " +
-      "hand, is not run. Where their word is due, stop and wait for it."
+      "the commands of `honsha` alone: a line that names them, that names what you read there and holds `..` in a " +
+      "path, which can climb to them, or that runs the hook of the person's message by hand, is not run. Where their " +
+      "word is due, stop and wait for it."
     );
   }
   if (commands.some((words) => runs(words, "claude") && !CLAUDE_MANAGES.test(words[1] ?? ""))) {

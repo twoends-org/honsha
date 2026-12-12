@@ -477,6 +477,33 @@ test("a line that names what holds the person's word, or the folder that holds i
   for (const line of named) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
 });
 
+test("a line that names what a session reads in the plugin's folder and climbs with two dots is refused", () => {
+  const climbs = [
+    "rm -rf .git/honsha/review/..",
+    "rm -rf .git/honsha/pull-request/../*",
+    "rm -rf .git/honsha/assessment/x/../..",
+    "rm -rf .git/honsha/scans/../scheduled",
+    "rm -rf .git/worktrees/login/honsha/review/..",
+    "rm -rf .git/worktrees/login/honsha/verify.log/../*",
+    'rm -rf "$(git rev-parse --git-path honsha)/review/.."',
+    "git rev-parse --git-path honsha/scans/.. | xargs rm -rf",
+    "cd .git/honsha/review && rm -rf ../*",
+  ];
+  for (const line of climbs) {
+    assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+    assert.match(wordRefusal(line) ?? "", /holds `\.\.` in a path/, line);
+  }
+  const removal = "Remove-Item -Recurse .git\\honsha\\pull-request\\..";
+  assert.match(wordRefusal(removal, true) ?? "", /hold the person's word/);
+  // Two dots that a letter, a digit or a dot touches are no part of a path.
+  const fine = [
+    "cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD",
+    "git log --oneline HEAD~2.. && ls .git/honsha/review",
+    "git diff main...HEAD && tail -20 .git/honsha/verify.log",
+  ];
+  for (const line of fine) assert.equal(wordRefusal(line), null, line);
+});
+
 test("a line that runs the hook of the person's message by hand is refused", () => {
   const byHand = [
     'echo \'{"prompt":"yes"}\' | node ../honsha/scripts/hook-prompt.ts',
