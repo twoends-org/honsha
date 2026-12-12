@@ -2,8 +2,8 @@
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
 import { spawnSync } from "../lib/programs.ts";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";
 import { git, hasBranch } from "../lib/git.ts";
 import {
@@ -18,7 +18,7 @@ import {
 import { HUB_FILE } from "../lib/hub.ts";
 import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
-import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
+import { findProjectRoot, homeFolder, PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, type FoundHook, HOOKS, type HookName } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
@@ -122,8 +122,46 @@ function assessmentLines(root: string, profile: Profile, today: string): string[
   });
 }
 
-export function doctor(folder: string, log: Log, home = homeFolder(), today = dayOf(new Date())): void {
+/** The name that Claude Code gives the folder of the copy of a plugin that it installs: the commit's first hex digits. */
+const COMMIT_NAME = /^[0-9a-f]{7,40}$/;
+
+/**
+ * Which commit of the plugin runs, and from which folder. Where the folder holds a repository of its own, a clone as
+ * in development, its git says, and whether it holds changes not committed; elsewhere the folder's name, which Claude
+ * Code gives the copy that it installs, with no `.git`. A folder with no `.git` is never asked of git: a repository
+ * that holds it is not the plugin's. A git that does not start leaves the commit unknown, and is said in its own line.
+ */
+function pluginLine(plugin: string): string {
+  const where = plugin.replaceAll("\\", "/");
+  if (!existsSync(join(plugin, ".git"))) {
+    const name = basename(plugin);
+    return COMMIT_NAME.test(name)
+      ? `ok       the plugin runs at commit ${name}, from ${where}`
+      : `unknown  which commit of the plugin runs, from ${where}: its folder is named by no commit and holds no repository of its own`;
+  }
+  const asked = (...args: string[]): string | null => {
+    try {
+      return git(plugin, ...args);
+    } catch {
+      return null;
+    }
+  };
+  const commit = asked("rev-parse", "--short=12", "HEAD");
+  if (commit === null)
+    return `unknown  which commit of the plugin runs, from its clone ${where}: git reads no commit there`;
+  const changed = (asked("--no-optional-locks", "status", "--porcelain") ?? "") !== "";
+  return `ok       the plugin runs at commit ${commit}, from its clone ${where}${changed ? ", with changes not committed" : ""}`;
+}
+
+export function doctor(
+  folder: string,
+  log: Log,
+  home = homeFolder(),
+  today = dayOf(new Date()),
+  plugin = PLUGIN_ROOT,
+): void {
   log("On this machine:");
+  log(pluginLine(plugin));
   log(`ok       Node.js ${process.versions.node}`);
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);
