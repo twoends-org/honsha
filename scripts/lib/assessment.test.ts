@@ -131,6 +131,17 @@ test("the files are counted by the folders of the root, the fullest first", () =
   ]);
 });
 
+test("a folder whose name holds a control character, a double quote or a backslash is shown quoted", () => {
+  const tracked = ["odd\u007f/a", "odd\u007f/b", "odd\u007f/c", 'we"ird/a', 'we"ird/b', "back\\slash/a", "tab\there/a"];
+  assert.deepEqual(folderCounts([...tracked, "odd\u007f.md", "odd\u007f.txt", "odd\u007f.ts", "odd\u007f.js"]), [
+    "- `.` (4)",
+    '- `"odd\\u007f/"` (3)',
+    '- `"we\\"ird/"` (2)',
+    '- `"back\\\\slash/"` (1)',
+    '- `"tab\\there/"` (1)',
+  ]);
+});
+
 test("an assessor's answer gives its commit, its findings by severity and its sections", () => {
   const assessment = parseAssessment(ANSWER, "security");
   assert.equal(assessment.commit, "abcdef1");
