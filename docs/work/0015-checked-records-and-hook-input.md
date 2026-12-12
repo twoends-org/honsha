@@ -1,10 +1,11 @@
 # 0015 Say a broken record by its file and its way out, and have the guards refuse an input they cannot read
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0015-checked-records-and-hook-input
 - Backlog: 0044
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -191,8 +192,18 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on a0d7c10: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 2, on 8882408: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 223 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 8882408, 2026-12-12, by `honsha work close`.
