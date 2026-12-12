@@ -77,6 +77,14 @@ test("under the profile's minimum the work does not close, in the quick lane too
   );
 });
 
+test("a file whose name git would quote is measured all the same, and named quoted", () => {
+  const repository = measured(lcov(["src/odd\u007f.js"], 10, 9), { "src/odd\u007f.js": code(10) });
+  assert.throws(
+    () => workCheck(repository, () => {}),
+    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: "src\/odd\\u007f\.js" 9-10\. Add the tests first$/,
+  );
+});
+
 test("the added lines are the same whatever form the person's git gives a diff", () => {
   // Each of these changes what `git diff` prints for whoever set it: the names' prefixes, or what lies between hunks.
   const bare = measured(lcov(["src/a.js"], 10, 9), { "src/a.js": code(10) });
@@ -136,6 +144,18 @@ test("a review does not start under the minimum, and its pack says what was meas
   assert.match(
     pack,
     /^- The lines that the change adds, as they were measured when the pack was built:\n {2}- coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%\n {2}- run by no test: src\/a\.js 10\n {2}- not in the coverage report, which names other files of their kind: src\/b\.js\. .*\n- The project's own rules/m,
+  );
+});
+
+test("the pack names quoted a file whose name holds a control character, run by no test or not in the report", () => {
+  const added = { "src/odd\u007f.js": code(10), "src/new\u007f.js": code(6) };
+  const repository = measured(lcov(["src/odd\u007f.js"], 10, 10), added, {}, "standard");
+  review(repository, () => {});
+  const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
+  assert.match(pack, /^ {2}- run by no test: "src\/odd\\u007f\.js" 10$/m);
+  assert.match(
+    pack,
+    /^ {2}- not in the coverage report, which names other files of their kind: "src\/new\\u007f\.js"\. /m,
   );
 });
 

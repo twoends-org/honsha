@@ -247,6 +247,12 @@ test("of a project on GitHub it says whether the host protects the default branc
   assert.doesNotMatch(told, /GitHub|\bgh\b|pipeline|host/);
 });
 
+test("it finds a pipeline whose name git would quote, by the name that git holds", () => {
+  const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
+  commitFile(project, ".github/workflows/check\u007f.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
+  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
+});
+
 test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {
   const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
   const text = shown(project);

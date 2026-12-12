@@ -16,6 +16,7 @@ import {
 } from "../lib/changed.ts";
 import { mustGit, tryGit } from "../lib/git.ts";
 import type { Log, Project } from "../lib/project.ts";
+import { shownName } from "../lib/review.ts";
 import { runVerify, type VerifyRun } from "../lib/verify.ts";
 import { REVIEWED } from "../lib/work.ts";
 
@@ -80,7 +81,7 @@ function coverageSaid(found: ChangeCoverage, minimum: number): string {
 }
 
 function missedSaid(found: ChangeCoverage): string[] {
-  return shown(found.missed.map(([file, lines]) => `${file} ${asRanges(lines)}`));
+  return shown(found.missed.map(([file, lines]) => `${shownName(file)} ${asRanges(lines)}`));
 }
 
 export interface WorkCoverage {
@@ -112,7 +113,7 @@ export function workCoverage({ root, profile }: Project, base: string): WorkCove
   const packed = [`coverage: ${said}`, ...missed.map((each) => `run by no test: ${each}`)];
   if (found.unknown.length > 0) {
     packed.push(
-      `not in the coverage report, which names other files of their kind: ${shown(found.unknown).join(", ")}. A test's own ` +
+      `not in the coverage report, which names other files of their kind: ${shown(found.unknown.map(shownName)).join(", ")}. A test's own ` +
         "file is often left out of a report; any other is code that no test loaded",
     );
   }

@@ -5,7 +5,7 @@ import { spawnSync } from "../lib/programs.ts";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";
-import { git, hasBranch } from "../lib/git.ts";
+import { git, hasBranch, mustGitNames } from "../lib/git.ts";
 import {
   alertsLine,
   alertsOf,
@@ -175,7 +175,7 @@ export function doctor(folder: string, log: Log, home = homeFolder(), today = da
     log(protectionLine(profile.defaultBranch, protectionOf(branch)));
     log(alertsLine(alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"))));
   }
-  const tracked = (git(root, "ls-files") ?? "").split("\n");
+  const tracked = mustGitNames(root, "ls-files");
   const pipelines = tracked.filter(isPipeline).map((file) => readFileSync(join(root, file), "utf8"));
   for (const line of pipelineLine(profile.verify, pipelines)) log(line);
 }
