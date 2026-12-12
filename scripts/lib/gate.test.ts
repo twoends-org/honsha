@@ -92,6 +92,28 @@ test("a commit, a merge or a push that moves git to another folder of hooks is r
   }
 });
 
+test("a line that sets core.hooksPath with git config is refused, and one that reads or unsets it goes on", () => {
+  const sets = [
+    "git config core.hooksPath /dev/null",
+    "git config --local core.hooksPath .hooks",
+    "git config --global core.hookspath ~/hooks",
+    "git config set core.hooksPath .hooks",
+    'git config core.hooksPath "$(pwd)/hooks"',
+  ];
+  for (const line of sets) assert.match(shell(line) ?? "", /`core.hooksPath` is never set from here/, line);
+  const fine = [
+    "git config core.hooksPath",
+    "git config --get core.hooksPath",
+    "git config get core.hooksPath",
+    "git config --show-origin --get core.hooksPath",
+    "git config --unset core.hooksPath",
+    "git config unset core.hooksPath",
+    "git config --list",
+    "git config user.name x",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+});
+
 test("a commit, a merge and a push that keep the plugin's git hooks go on", () => {
   const fine = [
     'git commit -m "feat: x"',

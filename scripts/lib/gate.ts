@@ -309,6 +309,19 @@ function skipsHooks(subcommand: string, options: string[], rest: string[], line:
   return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(word));
 }
 
+/**
+ * Whether the arguments of `git config` set `core.hooksPath`, which moves git off the plugin's hooks: a value follows
+ * the name, and no option reads or unsets it.
+ */
+function setsHooksPath(rest: string[]): boolean {
+  const name = rest.findIndex((word) => /^core\.hookspath$/i.test(word));
+  return (
+    name !== -1 &&
+    !rest.some((word) => /^--(get|unset)/.test(word)) &&
+    rest.slice(name + 1).some((word) => !word.startsWith("-"))
+  );
+}
+
 function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): string | null {
   if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.+)$/i.test(word)))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
@@ -340,8 +353,8 @@ function ghRefusal(words: string[]): string | null {
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
  * person's alone, to merge, to approve a pull request or to move the default branch on the remote, or it would skip
- * the plugin's git hooks on a commit, a merge or a push. It reads the line as text, so it stops a mistake and is no
- * boundary.
+ * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`. It reads the line as text,
+ * so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
@@ -355,6 +368,13 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
     const { options, subcommand, rest } = gitCommand(words);
     const skipped = SKIPPED_HOOKS.get(subcommand);
     if (skipped !== undefined && skipsHooks(subcommand, options, rest, attempt.line)) return skipped;
+    if (subcommand === "config" && setsHooksPath(rest)) {
+      return (
+        "`core.hooksPath` is never set from here: git would leave the plugin's hooks, and with them the pre-push " +
+        "guard, the commit check and the secret check. Leave it as it is; where the project needs hooks of its own, " +
+        "ask the person, and `honsha init --hooks integrate` keeps them beside the plugin's."
+      );
+    }
     if (subcommand === "push") {
       const refusal = pushRefusal(rest, { ...attempt, branch: onDefault ? defaultBranch : branch });
       if (refusal !== null) return refusal;
