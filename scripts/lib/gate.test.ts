@@ -385,6 +385,19 @@ test("a line of PowerShell is read with its own quotes, where the backtick takes
   assert.equal(wordRefusal('Write-Host "codex; claude -p"', true), null);
 });
 
+test("a line of PowerShell is read with its typographic quotes, which PowerShell takes as quotes", () => {
+  const refused = [
+    "Write-Host “it's”; git push --force",
+    "Write-Host „it's“; git push --force",
+    "git commit -m @'\nfix: x\n’@; git push --force",
+    "$m = @“\nfix: don't\n”@\ngit commit -m $m; git push --force",
+  ];
+  for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
+  assert.equal(powershell("Write-Host ‘git push --force’"), null);
+  // In bash a typographic quote is no quote: the plain one opens a text that runs nothing.
+  assert.equal(shell("echo “it's”; git push --force'"), null);
+});
+
 test("in PowerShell, where case is no word of the shell's, the `)` ends the command inside the line", () => {
   assert.match(powershell('Write-Host "$(case)x"; git push --force') ?? "", /never rewrites/);
   assert.equal(powershell('Write-Host "$(case)"'), null);
@@ -544,11 +557,18 @@ test("a line that names what a session reads there and holds a sign of expansion
     assert.match(wordRefusal(line) ?? "", /writes its path plainly/, line);
   }
   const removal = 'Remove-Item -Recurse ".git\\honsha\\review\\`u{2e}`u{2e}\\*"';
-  assert.match(wordRefusal(removal, true) ?? "", /hold the person's word/);
-  // Inside single quotes both shells take a sign as it is.
+  // PowerShell closes a text between single quotes at a typographic one, too.
+  for (const line of [removal, `Write-Host 'x‘; ${removal}`, `Write-Output 'x’; ${removal}`])
+    assert.match(wordRefusal(line, true) ?? "", /hold the person's word/, line);
+  // Inside single quotes both shells take a sign as it is, and PowerShell's single quotes include the typographic ones.
   const line = "gh pr create --title 'Why? {x} $y' --body-file .git/honsha/pull-request/0007-add-login.md";
   assert.equal(wordRefusal(line), null);
   assert.equal(wordRefusal(line, true), null);
+  const titles = ["‘Why? {x} $y’", "'“Add” $x'", "‚Why? [x]‛"];
+  for (const title of titles) {
+    const created = `gh pr create --title ${title} --body-file .git/honsha/pull-request/0007-add-login.md`;
+    assert.equal(wordRefusal(created, true), null, created);
+  }
   assert.equal(
     wordRefusal("gh pr create --title 'it''s $1' --body-file .git/honsha/pull-request/0007-x.md", true),
     null,

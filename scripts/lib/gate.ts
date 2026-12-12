@@ -84,6 +84,21 @@ function literal(word: string): string {
   return word.replaceAll(SUBSTITUTED, "");
 }
 
+/** The signs that open and close a text between single quotes, and between double quotes, in `sh`. */
+const SH_QUOTES = { singles: "'", doubles: '"' };
+
+/**
+ * The same signs in PowerShell, which takes as quotes the typographic ones too: from U+2018 to U+201B as a single
+ * quote, and from U+201C to U+201E as a double one. A text opened by one sign closes at any sign of its kind.
+ */
+const POWERSHELL_QUOTES = { singles: "'‘’‚‛", doubles: '"“”„' };
+
+/** Whether PowerShell's text of more lines than one begins at the `@` there: one of the quotes, then a line end. */
+function hereString(line: string, at: number, quotes: string): boolean {
+  const quote = line.charAt(at + 1);
+  return quote !== "" && quotes.includes(quote) && /^\r?\n/.test(line.slice(at + 2, at + 4));
+}
+
 /** Why a line is refused whose commands the guard cannot tell apart, with how to write it instead. */
 const UNREAD_LINE =
   "The guard cannot tell where a `$( )` that holds `case` or `esac` ends, so it cannot read the commands of this " +
@@ -95,7 +110,8 @@ const UNREAD_LINE =
  * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
  * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a comment,
  * and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as PowerShell
- * does, where the backtick runs nothing and is what takes the next sign as it is.
+ * does, where the backtick runs nothing and is what takes the next sign as it is, and where a typographic quote is a
+ * quote too (`POWERSHELL_QUOTES`).
  *
  * A `)` closes the innermost `$(`, as in bash but at the end of a pattern of a `case`. Where `case` and `esac` are
  * words of bash's own is a grammar that the guard does not copy: in bash, a word that reads one of them, however it is
@@ -106,7 +122,8 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
-  // What the place is inside of, the innermost last: `"`, a bracket, `$(` or a pair of backticks.
+  // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(` or a pair of
+  // backticks.
   const inside: string[] = [];
   // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
   const around: { words: string[]; word: string }[] = [];
@@ -117,6 +134,7 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   // after it none is looked for, so that the text is read once.
   let heredoc: string | null = null;
   let heredocs = !powershell;
+  const { singles, doubles } = powershell ? POWERSHELL_QUOTES : SH_QUOTES;
   const endWord = (): void => {
     if (word === "") return;
     // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
@@ -148,15 +166,15 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     const next = line.charAt(at + 1);
     const top = inside.at(-1);
     if (single) {
-      if (char === "'") single = false;
+      if (singles.includes(char)) single = false;
       else word += char;
     } else if (char === "#" && word === "" && top !== '"') {
       const end = line.indexOf("\n", at);
       at = end === -1 ? line.length : end - 1;
-    } else if (powershell && char === "@" && top !== '"' && /^["']\r?\n/.test(line.slice(at + 1, at + 4))) {
-      // PowerShell's text of more lines than one, which ends at the line that begins with the same quote and `@`.
-      const end = line.indexOf(`\n${next}@`, at);
-      at = end === -1 ? line.length : end + 2;
+    } else if (powershell && char === "@" && top !== '"' && hereString(line, at, singles + doubles)) {
+      // PowerShell's text of more lines than one, which ends at the line that begins with a quote of its kind and `@`.
+      const end = line.slice(at).search(new RegExp(`\\n[${singles.includes(next) ? singles : doubles}]@`));
+      at = end === -1 ? line.length : at + end + 2;
       word += "@";
     } else if (char === (powershell ? "`" : "\\")) {
       // It takes the next sign as it is, no quote and the start of no command; before a line end, the line goes on.
@@ -169,12 +187,12 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     } else if (char === "$" && next === "(") {
       substitute("$(");
       at++;
-    } else if (char === '"') {
+    } else if (doubles.includes(char)) {
       if (top === '"') inside.pop();
       else inside.push('"');
     } else if (top === '"') {
       word += char;
-    } else if (char === "'") {
+    } else if (singles.includes(char)) {
       single = true;
     } else if (char === ")" && top === "$(") {
       substituted();
@@ -249,11 +267,12 @@ const WORD_HOLDERS = [
 const NAMES_READ_THERE = new RegExp(`${PLUGIN_FOLDER}(?=${READ_THERE})`, "i");
 
 /**
- * The quotes and the backslash, which may stand between two dots and around them: a shell takes a quote out of a word,
- * and bash a backslash that takes the next sign as it is. Where a backslash parts a path, on Windows, two dots that
- * it parts are counted too.
+ * The quotes of both shells, PowerShell's typographic ones among them, and the backslash, which may stand between two
+ * dots and around them: a shell takes a quote out of a word, and bash a backslash that takes the next sign as it is.
+ * Where a backslash parts a path, on Windows, two dots that it parts are counted too, and so are two dots that a
+ * typographic quote parts in bash, which takes it as it is.
  */
-const TAKEN_OUT = /["'\\]*/.source;
+const TAKEN_OUT = `[${POWERSHELL_QUOTES.singles}${POWERSHELL_QUOTES.doubles}\\\\]*`;
 
 /** What bounds a part of a path: a space, a slash or a backslash, a comma, `=`, `:`, or an operator of the shell. */
 const PART_EDGE = /[\s/\\,=:;|&()<>]/.source;
@@ -265,31 +284,37 @@ const PART_EDGE = /[\s/\\,=:;|&()<>]/.source;
  */
 const CLIMB = new RegExp(`(?<=(?:^|${PART_EDGE})${TAKEN_OUT})\\.${TAKEN_OUT}\\.(?=${TAKEN_OUT}(?:$|${PART_EDGE}))`);
 
-/** The signs by which a shell makes a path other than it is written: what it expands, a brace, the signs of a glob. */
+/**
+ * The signs of expansion that the guard refuses beside a report's path: `$`, a backtick, a brace and the signs of a
+ * glob. They are not every way in which a line makes a path: what a line computes as it runs, as an expression of
+ * PowerShell's between `( )`, stays outside them.
+ */
 const EXPANDS = /[$`{}*?[]/;
 
 /**
  * Whether a sign of `EXPANDS` stands in the line where a shell may read it: anywhere but inside single quotes, which
- * both shells read as they are. A quote hides a sign only up to the first line end, or the first `#` outside quotes:
- * past either, a comment or the text of a here-document may hold a quote that opens nothing, and every sign counts.
+ * both shells read as they are, PowerShell's typographic ones among them. A quote hides a sign only up to the first
+ * line end, or the first `#` outside quotes: past either, a comment or the text of a here-document may hold a quote
+ * that opens nothing, and every sign counts.
  */
 function expands(line: string, powershell: boolean): boolean {
-  let quote = "";
+  const { singles, doubles } = powershell ? POWERSHELL_QUOTES : SH_QUOTES;
+  let quote: "" | "single" | "double" = "";
   for (let at = 0; at < line.length; at++) {
     const char = line.charAt(at);
     if (char === "\n" || (char === "#" && quote === "")) return EXPANDS.test(line.slice(at));
-    if (quote === "'") {
-      if (char === "'") quote = "";
+    if (quote === "single") {
+      if (singles.includes(char)) quote = "";
     } else if (EXPANDS.test(char)) {
       return true;
     } else if (char === "\\" && !powershell) {
       // Bash takes the next sign as it is, so that a quote there opens or closes nothing; a sign of `EXPANDS` counts.
       at++;
       if (EXPANDS.test(line.charAt(at))) return true;
-    } else if (char === '"') {
-      quote = quote === '"' ? "" : '"';
-    } else if (char === "'" && quote === "") {
-      quote = "'";
+    } else if (doubles.includes(char)) {
+      quote = quote === "double" ? "" : "double";
+    } else if (singles.includes(char) && quote === "") {
+      quote = "single";
     }
   }
   return false;
