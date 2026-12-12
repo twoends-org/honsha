@@ -77,6 +77,14 @@ test("under the profile's minimum the work does not close, in the quick lane too
   );
 });
 
+test("the lines that a change adds under the works' folder are measured as any other", () => {
+  const repository = measured(lcov(["docs/work/a.js"], 10, 5), { "docs/work/a.js": code(10) });
+  assert.throws(
+    () => workCheck(repository, () => {}),
+    /cannot be closed yet: the tests run 40% of the 10 lines .*Run by no test: docs\/work\/a\.js 5-10\. Add the tests first$/,
+  );
+});
+
 test("a file whose name git would quote is measured all the same, and named quoted", () => {
   const repository = measured(lcov(["src/odd\u007f.js"], 10, 9), { "src/odd\u007f.js": code(10) });
   assert.throws(

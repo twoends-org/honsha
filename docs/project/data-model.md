@@ -32,6 +32,15 @@ called, and each reviewer's report as the agent gave it: `pass` or `fail`, the c
 of findings by severity (`critical`, `high`, `medium`, `low`), and whether it names a grave hole that was there before
 the change.
 
+A reviewer's answer is kept as its agent ends, the first for a round, which a later one does not replace, until it is
+recorded: by `honsha review record`, or by `honsha review`, which records what is kept for the last round before it
+decides anything. An answer, kept or recorded, is never erased: a round that holds a report is never built again, and
+the next takes the next number; one that holds no answer gives its number to the next. The one exception is a narrow
+race, which the work that made this rule took: an agent that ends while `honsha review` runs keeps its answer in the
+last round's folder, and where that round held no answer, the new round is built in its folder and the answer is lost
+with it. A round counts once among those failed since the person last wrote, when its first report that fails it is
+recorded.
+
 **Pull request's text**: `pull-request/<work>.md` in the plugin's folder in git's own, a worktree's own in a worktree.
 A line that names the work's file by its path from the root, then the file's `## Outcome` as the close committed it.
 `honsha work close` writes it again at each run where the profile names a host, for the command that it prints.

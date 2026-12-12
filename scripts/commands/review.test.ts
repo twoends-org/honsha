@@ -4,7 +4,7 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
-import { personWrote } from "../lib/project.ts";
+import { failedAlone, personWrote } from "../lib/project.ts";
 import { parseWork } from "../lib/work.ts";
 import {
   closeOnYes,
@@ -16,7 +16,7 @@ import {
   temporaryFolder,
   temporaryRepository,
 } from "../lib/testing.ts";
-import { readRounds, review, reviewRecord } from "./review.ts";
+import { readRounds, review, reviewKeep, reviewRecord } from "./review.ts";
 import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
@@ -146,7 +146,51 @@ test("the quick lane has no review, and a branch that changes only its work's fi
   const empty = joinedProject();
   workNew(empty, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
   fillWork(empty, NAME);
-  assert.throws(() => runReview(empty), /there is nothing to review/);
+  assert.throws(
+    () => runReview(empty),
+    /there is nothing to review: the branch changes nothing but docs\/work\/0001-add-login\.md, the work's own file/,
+  );
+});
+
+test("another work's file, and any other file under the works' folder, is the change's: only the work's own is left out", () => {
+  const repository = joinedProject();
+  commitFile(repository, "docs/work/0001-first.md", "# 0001 First\n");
+  const name = "0002-add-login";
+  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  fillWork(repository, name);
+  commitFile(repository, "docs/work/0001-first.md", "# 0001 First, changed\n");
+  commitFile(repository, "docs/work/migrations/1.sql", "create table people (name text);\n");
+  const shown = runReview(repository);
+  assert.match(shown, /Security is reviewed too: a data schema: docs\/work\/migrations\/1\.sql/);
+  assert.match(shown, /honsha:security-reviewer/);
+  const file = (round: number, part: string): string =>
+    readFileSync(join(repository, ".git", "honsha", "review", name, `round-${round}`, part), "utf8");
+  const pack = file(1, "pack.md");
+  assert.match(pack, /^M\tdocs\/work\/0001-first\.md$/m);
+  assert.match(pack, /^A\tdocs\/work\/migrations\/1\.sql$/m);
+  assert.doesNotMatch(pack, /\tdocs\/work\/0002-add-login\.md/);
+  const diff = file(1, "diff.patch");
+  assert.match(diff, /^\+\+\+ b\/docs\/work\/0001-first\.md$/m);
+  assert.match(diff, /^\+\+\+ b\/docs\/work\/migrations\/1\.sql$/m);
+  assert.doesNotMatch(diff, /0002-add-login/);
+
+  // What changed since the last round is read the same way.
+  const at = head(repository).slice(0, 10);
+  for (const reviewer of ["reviewer", "security-reviewer"])
+    reviewRecord(
+      repository,
+      reviewer,
+      `fail ${at}\n\n## Findings\n\n1. [medium] docs/work/0001-first.md:1 — wrong\n`,
+      () => {},
+    );
+  const own = join(repository, "docs", "work", `${name}.md`);
+  writeFileSync(own, readFileSync(own, "utf8").replace("It is done.\n\n### Deviations", "Fixed.\n\n### Deviations"));
+  writeFileSync(join(repository, "docs", "work", "0001-first.md"), "# 0001 First, fixed\n");
+  mustGit(repository, "commit", "--all", "--message", "fix the first work's file");
+  assert.match(runReview(repository), /Round 2, on commit/);
+  const since = file(2, "since.patch");
+  assert.match(since, /^\+\+\+ b\/docs\/work\/0001-first\.md$/m);
+  assert.doesNotMatch(since, /0002-add-login/);
 });
 
 test("the reviewers read a commit: uncommitted changes stop the review", () => {
@@ -343,6 +387,125 @@ test("a round whose reports were never recorded gives its number to the next", (
   assert.equal(readRounds(repository, NAME)[0]?.head, head(repository));
 });
 
+/** Keeps an answer of the current commit with this verdict, as the hook does when a reviewer's agent ends. */
+function keep(repository: string, reviewer: "reviewer" | "security-reviewer", verdict: "pass" | "fail"): void {
+  const findings = verdict === "fail" ? "1. [medium] src.txt:1 — wrong" : "none";
+  const answer = `${verdict} ${head(repository).slice(0, 10)}\n\n## Findings\n\n${findings}\n`;
+  assert.equal(reviewKeep(repository, reviewer, answer), null);
+}
+
+test("an answer that is kept and not recorded is recorded by the next review, before any gate, and is never lost", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  commitFile(repository, "fix.txt", "fix\n");
+  const shown = runReview(repository);
+  assert.match(shown, /^recorded reviewer: fail \(1 medium\)$/m);
+  assert.ok(shown.indexOf("recorded reviewer") < shown.indexOf("passed   node"), shown);
+  assert.match(shown, /Round 2, on commit/);
+  assert.ok(!existsSync(roundFile(repository, 1, "reviewer.answer")));
+  assert.match(readFileSync(roundFile(repository, 1, "reviewer.md"), "utf8"), /^fail /);
+  assert.deepEqual(
+    readRounds(repository, NAME).map((round) => round.round),
+    [1, 2],
+  );
+  assert.equal(failedAlone(repository), 1);
+
+  // Recorded first, it stays recorded when a gate then stops the review.
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  commitFile(repository, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(1)"'] })}\n`);
+  const lines: string[] = [];
+  assert.throws(() => review(repository, (line) => lines.push(line)), /the project's checks fail on this commit/);
+  assert.equal(lines[0], "recorded reviewer: fail (1 medium)");
+  assert.ok(!existsSync(roundFile(repository, 2, "reviewer.answer")));
+  assert.ok(existsSync(roundFile(repository, 2, "reviewer.md")));
+});
+
+test("on the same change, a review after the agents answered names none to start: the round passed, or it failed", () => {
+  const passing = workWithChange();
+  runReview(passing);
+  keep(passing, "reviewer", "pass");
+  const shown = runReview(passing);
+  assert.match(shown, /^recorded reviewer: pass\nThe review passed already on this change, in round 1\./);
+  assert.doesNotMatch(shown, /honsha:reviewer/);
+
+  const failing = workWithChange();
+  runReview(failing);
+  keep(failing, "reviewer", "fail");
+  const lines: string[] = [];
+  assert.throws(
+    () => review(failing, (line) => lines.push(line)),
+    /round 1 failed, and neither the change nor what the work's file asks of it is different: correct what fails it/,
+  );
+  assert.deepEqual(lines, ["recorded reviewer: fail (1 medium)"]);
+});
+
+test("a reviewer's first answer for a round is the one kept: a second does not replace it", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  keep(repository, "reviewer", "pass");
+  assert.match(readFileSync(roundFile(repository, 1, "reviewer.answer"), "utf8"), /^fail /);
+  assert.throws(() => runReview(repository), /round 1 failed/);
+});
+
+test("a round that holds a recorded report is kept when the change moves on, and the work's file lists it", () => {
+  const repository = workWithChange("auth.js");
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] auth.js:1 — wrong");
+  commitFile(repository, "fix.txt", "fix\n");
+  assert.match(runReview(repository), /Round 2, on commit/);
+  assert.ok(existsSync(roundFile(repository, 1, "reviewer.md")));
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass");
+  closeOnYes(repository, TODAY, () => {});
+  const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
+  const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
+  assert.match(section, /^- Round 1, on [0-9a-f]{7}: reviewer fail \(1 medium\); security-reviewer not recorded$/m);
+  assert.match(section, /^- Round 2, on [0-9a-f]{7}: reviewer pass; security-reviewer pass$/m);
+});
+
+test("a round counts once among those failed alone, at its first failing report", () => {
+  const repository = workWithChange("auth.js");
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] auth.js:1 — wrong");
+  assert.equal(failedAlone(repository), 1);
+  assert.match(
+    record(repository, "security-reviewer", "fail", "1. [high] auth.js:1 — open"),
+    /Round 1 failed\. Correct in one go/,
+  );
+  assert.equal(failedAlone(repository), 1);
+});
+
+test("after three rounds that each hold one reviewer's failing report the next waits for the person", () => {
+  const repository = workWithChange("auth.js");
+  for (const fix of ["fix-1.txt", "fix-2.txt", "fix-3.txt"]) {
+    runReview(repository);
+    record(repository, "reviewer", "fail", "1. [medium] auth.js:1 — wrong");
+    commitFile(repository, fix, "fix\n");
+  }
+  assert.throws(() => runReview(repository), /3 rounds have failed since the person last wrote/);
+  assert.deepEqual(
+    readRounds(repository, NAME).map((round) => round.round),
+    [1, 2, 3],
+  );
+});
+
+test("a third failing round that a review records on the same change stops for the person, as the record would", () => {
+  const repository = workWithChange();
+  failRound(repository, "fix-1.txt");
+  failRound(repository, "fix-2.txt");
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  const lines: string[] = [];
+  assert.throws(
+    () => review(repository, (line) => lines.push(line)),
+    /round 3 failed\. 3 rounds have failed since the person last wrote\. Stop here: give them the findings/,
+  );
+  assert.deepEqual(lines, ["recorded reviewer: fail (1 medium)"]);
+});
+
 test("once security was reviewed it is reviewed in every later round", () => {
   const repository = workWithChange("auth.js");
   runReview(repository);
@@ -426,6 +589,15 @@ test("a passed review closes the work, also after a commit of the work's file al
   );
   assert.doesNotMatch(section, /> pass|## Findings/);
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /Verified on commit/);
+});
+
+test("after a passed round, a commit of another file under the works' folder is a change that the round did not read", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  commitFile(repository, "docs/work/notes.md", "A note.\n");
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /the change is not the one that round 1 read/);
 });
 
 test("in a repository that anyone can read, a close commits no word of what the security reviewer found", () => {

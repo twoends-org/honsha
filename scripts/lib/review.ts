@@ -5,6 +5,7 @@ import { asSection } from "./cards.ts";
 import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
 import { laidOut } from "./markdown.ts";
 import { DEPENDENCY_FILE } from "./scan.ts";
+import { WORK_FOLDER } from "./work.ts";
 
 export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
 export type Reviewer = (typeof REVIEWERS)[number];
@@ -261,7 +262,7 @@ export function renderPack(input: PackInput): string {
         ]
       : []),
     "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
-    "- Not yours to read: `docs/work/`. What the person asked and approved is below, and the rest is the author's account, which is written after you",
+    `- Not yours to read: \`${WORK_FOLDER}/${input.work}.md\`, the work's own file. What the person asked and approved is below, and the rest is the author's account, which is written after you`,
     ...(input.securityReasons.length > 0
       ? ["", "Security is reviewed because of:", "", ...input.securityReasons.map((reason) => `- ${reason}`)]
       : []),
