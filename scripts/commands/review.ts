@@ -246,6 +246,8 @@ export function review(folder: string, log: Log, scan?: Scan): void {
     // What the person decided about a finding is written in the work's file, and the next round reads the change against it.
     if (last.asked === undefined || last.asked === asked) {
       if (!complete) return instructions(root, work.name, last, reasons, log);
+      // The limit holds here too: the round may have failed just now, with an answer that was kept until this run.
+      if (failedAlone(root) >= ROUND_LIMIT) throw new Error(`round ${last.round} failed. ${STOP}`);
       throw new Error(
         `round ${last.round} failed, and neither the change nor what the work's file asks of it is different: correct what fails it and commit, then run this again`,
       );

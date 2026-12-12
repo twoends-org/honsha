@@ -491,6 +491,20 @@ test("after three rounds that each hold one reviewer's failing report the next w
   );
 });
 
+test("a third failing round that a review records on the same change stops for the person, as the record would", () => {
+  const repository = workWithChange();
+  failRound(repository, "fix-1.txt");
+  failRound(repository, "fix-2.txt");
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  const lines: string[] = [];
+  assert.throws(
+    () => review(repository, (line) => lines.push(line)),
+    /round 3 failed\. 3 rounds have failed since the person last wrote\. Stop here: give them the findings/,
+  );
+  assert.deepEqual(lines, ["recorded reviewer: fail (1 medium)"]);
+});
+
 test("once security was reviewed it is reviewed in every later round", () => {
   const repository = workWithChange("auth.js");
   runReview(repository);
