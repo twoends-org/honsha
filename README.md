@@ -128,8 +128,8 @@ It is being built step by step. This file names only what exists.
 - **The shell guard.** A hook refuses the session's shell command that would do what is the person's alone:
   `gh pr merge` and a merge asked of `gh api`, the approval of a pull request, a merge into the default branch, a push
   to it and a forced push; and a commit, a merge or a push that skips the plugin's git hooks, by `--no-verify`, by a
-  commit's `-n`, or by another folder of hooks that `core.hooksPath` or a `GIT_CONFIG_` variable sets in the line, and
-  a line of `git config` that sets `core.hooksPath`. It refuses as well a line that would write the person's word in their place: one that starts another session
+  commit's `-n`, or by another folder of hooks that `core.hooksPath` sets among git's own options, and one in a line
+  that names a `GIT_CONFIG_` variable anywhere; and a line of `git config` that sets `core.hooksPath`. It refuses as well a line that would write the person's word in their place: one that starts another session
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
   and one that runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is
   no boundary. Of the profile, this guard and the edit gate read the default branch alone: a profile that another key
