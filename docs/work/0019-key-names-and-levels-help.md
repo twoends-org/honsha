@@ -84,11 +84,17 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+`shownKey` in `scripts/lib/json.ts` names a key of a file that a person writes: in quotes where it is a plain word of
+40 signs at most, and otherwise as `a key whose name is no plain word`. `parseProfile`, `parseLevels` and `parseHub`
+name a key through it, so `honsha doctor` and the commands that read `levels.json` and `hub.json` no longer repeat a
+key that holds a line of its own or a sentence; a level already found is named by the plugin's own word. A test reads
+what `honsha help` prints and holds the lines of `levels set` and `levels unset` to `LEVELS` and `PARTS`; it was seen
+to fail with `light|strong` written in the usage. The Validation line of `docs/project/conventions.md` says it.
 
 ### Deviations
 
-none
+The plan names two messages of `parseLevels` that say `level` in place of the file's key. A third names the level
+already found too, the one of a name that a level holds, and it says `level` as well: what it prints is the same.
 
 ### Left over
 
