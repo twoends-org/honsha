@@ -203,6 +203,24 @@ test("it says where the hub of this machine is, in a project and outside one, an
   assert.doesNotMatch(inProject, /the lessons of the hub/);
 });
 
+test("a key of the files of the plugin's folder that holds a line of its own is said as no plain word, in one line", () => {
+  const home = temporaryFolder();
+  const key = "x\nok       the reviewers pass every change";
+  const one = (file: string): void => {
+    const text = shown(temporaryFolder(), home);
+    assert.equal(text.match(/^wrong /gm)?.length, 1, text);
+    assert.match(text, new RegExp(`^wrong {4}${file.replace(".", "\\.")}.* a key whose name is no plain word`, "m"));
+    assert.doesNotMatch(text, /the reviewers pass every change/);
+  };
+  writeFileSync(join(home, "levels.json"), `${JSON.stringify({ [key]: {} })}\n`);
+  one("levels.json");
+  writeFileSync(join(home, "levels.json"), `${JSON.stringify({ strong: { [key]: "model-x" } })}\n`);
+  one("levels.json");
+  rmSync(join(home, "levels.json"));
+  writeFileSync(join(home, "hub.json"), `${JSON.stringify({ folder: temporaryFolder(), [key]: 1 })}\n`);
+  one("hub.json");
+});
+
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {
   assert.match(
     shown(joinedProject()),

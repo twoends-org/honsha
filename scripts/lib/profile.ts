@@ -4,7 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
-import { parseObject } from "./json.ts";
+import { parseObject, shownKey } from "./json.ts";
 import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
@@ -148,9 +148,7 @@ export function parseProfile(text: string): Profile {
   const problems: string[] = [];
   for (const [key, value] of Object.entries(given)) {
     if (!Object.hasOwn(CHECKS, key)) {
-      // The key's name is the repository's text, and this error is told to a session: only a plain word is repeated.
-      const named = /^\w{1,40}$/.test(key) ? `"${key}"` : "a key whose name is no plain word";
-      problems.push(`${named} is not a key of the profile: correct its name, or take it out`);
+      problems.push(`${shownKey(key)} is not a key of the profile: correct its name, or take it out`);
       continue;
     }
     const [isValid, expected] = CHECKS[key as keyof Profile];

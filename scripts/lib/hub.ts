@@ -4,7 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, normalize, parse, resolve } from "node:path";
-import { parseObject } from "./json.ts";
+import { parseObject, shownKey } from "./json.ts";
 import { homeFolder } from "./paths.ts";
 
 /** The file of the plugin's folder in the person's home that says where the hub is. */
@@ -22,7 +22,7 @@ function isWhole(path: string): boolean {
 export function parseHub(text: string): string {
   const { folder, ...more } = parseObject(text, HUB_FILE, "with the hub's `folder`");
   const [other] = Object.keys(more);
-  if (other !== undefined) throw new Error(`${HUB_FILE} holds "${other}", and it holds \`folder\` alone`);
+  if (other !== undefined) throw new Error(`${HUB_FILE} holds ${shownKey(other)}, and it holds \`folder\` alone`);
   // A path that is not whole would name another folder with each place that a command runs in.
   if (typeof folder !== "string" || !isWhole(folder)) {
     throw new Error(`${HUB_FILE}: \`folder\` must be the whole path of a folder`);
