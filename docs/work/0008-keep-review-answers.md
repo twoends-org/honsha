@@ -1,11 +1,10 @@
 # 0008 Keep every answer of a review, and leave only the work's own file out of what it reads
 
 - Lane: planned
-- Status: closed
+- Status: open
 - Branch: work/0008-keep-review-answers
 - Backlog: 0053
 - Opened: 2026-12-12
-- Closed: 2026-12-12
 
 ## Intent
 
@@ -119,6 +118,10 @@ answer is recorded, that none is erased but in the narrow race below, and when a
 - `review()` records what is kept on the last round as `readRounds` read it, and `recordAnswer` updates that round in
   place, instead of calling `recordKept` before `readRounds`: the rounds are read once, and every decision sees the
   recorded answers all the same.
+- Reopened after the other works of its wave were merged, as the person asked, to be merged last: `main` is brought
+  into the branch, and its two conflicts keep both sides, the pull request's text beside the answers' rule in
+  `docs/project/data-model.md`, and the test of a name that git quotes beside the one of the works' folder in
+  `scripts/commands/measures.test.ts`.
 
 ### Left over
 
