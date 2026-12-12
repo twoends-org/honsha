@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { projectAt } from "../lib/project.ts";
 import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { changedSince, passGates } from "./gates.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
 import type { Scan } from "./scans.ts";
 import { workCheck, workNew } from "./work.ts";
@@ -24,6 +26,9 @@ const clean: Scan = () => ({
   log: null,
 });
 const failed: Scan = () => ({ ...SCANNED, state: "failed", detail: "it ended with code 127", log: "C:/x/osv.log" });
+const never: Scan = () => {
+  throw new Error("the dependencies were scanned");
+};
 
 /**
  * An open work, its file complete, in a project whose checks write the coverage report: on its branch a file of code
@@ -73,6 +78,41 @@ function passRound(repository: string): void {
 }
 
 const ORDER = ["secrets", "dependencies", "checks", "coverage"];
+
+test("the gates read from the change's base the files that it touches: no caller hands them a list", () => {
+  const repository = gated();
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", project.profile.defaultBranch, "HEAD");
+  for (const step of ["review", "close"] as const) {
+    const run = outcome((log) => passGates(project, step, { work: NAME, base }, log, clean));
+    assert.equal(run.stopped, null, run.shown);
+    assert.deepEqual(passed(run.shown), ORDER, step);
+  }
+
+  // A change that touches no file that names dependencies is not scanned for them, as before.
+  const untouched = gated("quick");
+  const quick = projectAt(untouched);
+  const from = mustGit(untouched, "merge-base", quick.profile.defaultBranch, "HEAD");
+  const run = outcome((log) => passGates(quick, "close", { work: NAME, base: from }, log, never));
+  assert.equal(run.stopped, null, run.shown);
+  assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
+});
+
+test("a file's name is read as git holds it, a space at its start, a double quote, a backslash or a tab in it included", () => {
+  const repository = gated();
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", project.profile.defaultBranch, "HEAD");
+  // No file of such a name can be made on every system, nor taken into the index where git guards NTFS names, so the
+  // commit is made of what git already holds, with that guard off.
+  const blob = mustGit(repository, "rev-parse", "HEAD:package.json");
+  const odd = [" space/yarn.lock", 'we"ird/package-lock.json', "back\\slash/pnpm-lock.yaml", "tab\there/yarn.lock"];
+  const unguarded = ["-c", "core.protectNTFS=false"];
+  for (const path of odd)
+    mustGit(repository, ...unguarded, "update-index", "--add", "--cacheinfo", `100644,${blob},${path}`);
+  mustGit(repository, ...unguarded, "commit", "--message", "chore: add the lockfiles of odd folders");
+  const changed = changedSince(repository, base, "HEAD");
+  for (const path of odd) assert.ok(changed.includes(path), `${path} is not in ${JSON.stringify(changed)}`);
+});
 
 test("a review and a check pass the gates in one order: secrets, dependencies, the project's checks, coverage", () => {
   const repository = gated();

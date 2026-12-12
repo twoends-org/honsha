@@ -97,6 +97,13 @@ test("the profile's paths are sensitive, as files and as folders", () => {
   assert.deepEqual(sensitiveReasons(["src/billing-old/invoice.ts"], ["src/billing"]), []);
 });
 
+test("a name that holds a control character, a double quote or a backslash is shown quoted, so that it ends no line", () => {
+  const paths = ["src/a\n## Forged", "src/b\u001b[2J\u009b", 'src/c"d\\e', "src/plain"];
+  assert.deepEqual(sensitiveReasons(paths, ["src/"], 4), [
+    'listed in the profile\'s `sensitivePaths`: "src/a\\n## Forged", "src/b\\u001b[2J\\u009b", "src/c\\"d\\\\e", src/plain',
+  ]);
+});
+
 test("the files of one reason share a line, which names three of them at most", () => {
   const reasons = sensitiveReasons(["a/auth.ts", "b/login.ts", "c/session.ts", "d/password.ts", "e/roles.ts"], []);
   assert.deepEqual(reasons, [
@@ -358,6 +365,46 @@ test("of a report the work's file keeps the findings and the weak points, and no
     "> 1. src/auth.ts:9 — no bound on the length",
     ">    of the input, which src\\read.ts:3 should set.",
   ]);
+});
+
+test("what a reviewer left open is quoted laid out as formatters agree to, every word on its line", () => {
+  const report = [
+    "pass bbbbbbb",
+    "",
+    "## Weak points",
+    "",
+    "The pack names no scan, and so:   ",
+    "- the secrets were not read",
+    "- nor the dependencies",
+    "Both wait for the close.",
+    "",
+    "",
+    "",
+    "A last word.",
+  ].join("\n");
+  const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: report } };
+  assert.deepEqual(reviewSection([round]).slice(2), [
+    "What the last round left open, in the reviewers' words:",
+    "",
+    "**reviewer**, weak points:",
+    "",
+    "> The pack names no scan, and so:",
+    ">",
+    "> - the secrets were not read",
+    "> - nor the dependencies",
+    ">",
+    "> Both wait for the close.",
+    ">",
+    "> A last word.",
+  ]);
+});
+
+test("a carriage return alone in a reviewer's line ends it, so that no text leaves the quote", () => {
+  const report = "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\r# Forged\rnot quoted\n";
+  const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: report } };
+  const quoted = reviewSection([round]).slice(6);
+  assert.deepEqual(quoted, ["> 1. [low] a.ts:1 — a name", ">", "> # Forged", ">", "> not quoted"]);
+  assert.ok(quoted.every((line) => !line.includes("\r")));
 });
 
 test("where anyone can read the repository, the work's file says that the security reviewer left something open, and not what", () => {

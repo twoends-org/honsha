@@ -3,6 +3,7 @@
 
 import { asSection } from "./cards.ts";
 import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
+import { laidOut } from "./markdown.ts";
 import { DEPENDENCY_FILE } from "./scan.ts";
 
 export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
@@ -70,9 +71,25 @@ const SENSITIVE: [RegExp, string][] = [
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
+/** The characters for which a name is shown quoted: a control character could end a line or move a terminal. */
+const QUOTED = /[\p{Cc}"\\]/u;
+
+/**
+ * A name as a reader is shown it: as it is, or in double quotes, with every control character escaped, where it holds
+ * one, a double quote or a backslash, as git writes such a name. The pack and the terminal show it on one line.
+ */
+function shownName(name: string): string {
+  if (!QUOTED.test(name)) return name;
+  // What JSON leaves of the control characters, from DEL on, is escaped as the rest.
+  return JSON.stringify(name).replaceAll(
+    /\p{Cc}/gu,
+    (each) => `\\u${each.charCodeAt(0).toString(16).padStart(4, "0")}`,
+  );
+}
+
 /**
  * Why a change of these files is reviewed for security too: one line for each reason, with the first `shown` files
- * that give it.
+ * that give it, each quoted where it has to be.
  */
 export function sensitiveReasons(paths: string[], listed: string[], shown = 3): string[] {
   const byReason = new Map<string, string[]>();
@@ -90,7 +107,7 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
   }
   return [...byReason].map(
     ([reason, files]) =>
-      `${reason}: ${files.slice(0, shown).join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
+      `${reason}: ${files.slice(0, shown).map(shownName).join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
   );
 }
 
@@ -344,12 +361,11 @@ export function reviewSection(rounds: Round[], root = "", anyoneReads = false): 
     return LEFT_OPEN.flatMap((heading) => {
       const part = partOf(report, heading);
       if (part.length === 0) return [];
-      return [
-        "",
-        `**${reviewer}**, ${heading.toLowerCase()}:`,
-        "",
-        ...part.map((line) => `> ${fromRoot(line)}`.trimEnd()),
-      ];
+      // Laid out before it is quoted, as an assessor's report is: the project's format check reads the work's file.
+      const quoted = laidOut(part.join("\n"))
+        .split("\n")
+        .map((line) => `> ${fromRoot(line)}`.trimEnd());
+      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...quoted];
     });
   });
   return [
