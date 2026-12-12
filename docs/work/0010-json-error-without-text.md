@@ -72,15 +72,26 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+`parseObject` in `scripts/lib/json.ts` keeps nothing of Node's message but the position: its error is
+`<file> is not JSON`, with `: it breaks at line L, column C` where Node gives one, and the parser's error as its cause.
+`parseProfile` reads `honsha.json` through it, so the profile, `levels.json` and `hub.json` say a broken file one way,
+and the start context, `honsha doctor` and every command that reads the profile repeat none of its text; `hub.json`
+still ends with "writes it anew". A profile that is JSON and no object now says that it must hold one "with the keys
+of the profile". The conventions' Validation says so, and `docs/lessons/json.md` notes that Node's `JSON.parse` quotes
+the text.
 
 ### Deviations
 
-none
+- The U+202E case of the tests is the text U+202E followed by ab, which is no JSON. The plan's case, the same text
+  in double quotes taken as a whole file, is a JSON string: it is tested too, as a profile that holds no object, whose
+  error repeats none of it.
 
 ### Left over
 
-nothing
+- A few `JSON.parse` calls still let Node's own error through, none on a file that a person writes: the `meta.json`
+  of a review round and of an assessment, which the plugin writes; the hooks' input from the platform; OSV-Scanner's
+  report in `readHoles`.
+- `parseLevels` and `parseHub` still repeat a key name of their files whole, which the profile limits to a plain word.
 
 ### Review
 
