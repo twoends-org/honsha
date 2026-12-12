@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
+import { projectAt } from "../lib/project.ts";
 import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { passGates } from "./gates.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
 import type { Scan } from "./scans.ts";
 import { workCheck, workNew } from "./work.ts";
@@ -24,6 +26,9 @@ const clean: Scan = () => ({
   log: null,
 });
 const failed: Scan = () => ({ ...SCANNED, state: "failed", detail: "it ended with code 127", log: "C:/x/osv.log" });
+const never: Scan = () => {
+  throw new Error("the dependencies were scanned");
+};
 
 /**
  * An open work, its file complete, in a project whose checks write the coverage report: on its branch a file of code
@@ -73,6 +78,25 @@ function passRound(repository: string): void {
 }
 
 const ORDER = ["secrets", "dependencies", "checks", "coverage"];
+
+test("the gates read from the change's base the files that it touches: no caller hands them a list", () => {
+  const repository = gated();
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", project.profile.defaultBranch, "HEAD");
+  for (const step of ["review", "close"] as const) {
+    const run = outcome((log) => passGates(project, step, { work: NAME, base }, log, clean));
+    assert.equal(run.stopped, null, run.shown);
+    assert.deepEqual(passed(run.shown), ORDER, step);
+  }
+
+  // A change that touches no file that names dependencies is not scanned for them, as before.
+  const untouched = gated("quick");
+  const quick = projectAt(untouched);
+  const from = mustGit(untouched, "merge-base", quick.profile.defaultBranch, "HEAD");
+  const run = outcome((log) => passGates(quick, "close", { work: NAME, base: from }, log, never));
+  assert.equal(run.stopped, null, run.shown);
+  assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
+});
 
 test("a review and a check pass the gates in one order: secrets, dependencies, the project's checks, coverage", () => {
   const repository = gated();

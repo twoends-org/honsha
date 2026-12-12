@@ -7,7 +7,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { CARDS, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
-import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
 import {
   countFailedAlone,
@@ -46,7 +46,7 @@ import {
   REVIEWED,
   WORK_FOLDER,
 } from "../lib/work.ts";
-import { passGates } from "./gates.ts";
+import { changedSince, passGates } from "./gates.ts";
 import { packedScans, type Scan } from "./scans.ts";
 
 const slashes = (path: string): string => path.replaceAll("\\", "/");
@@ -92,16 +92,12 @@ function markOf(sections: [string, string][]): string {
 }
 
 /**
- * The files that a work's branch changes, the work's files apart, or null where the default branch gives no base. A
- * file that moved counts at both its places, so that one taken out of a sensitive path is seen. The profile counts
- * only where the base holds one: the work that makes a project join brings a profile, and changes none.
+ * The files that a work's branch changes, as `changedSince` gives them, or null where the default branch gives no
+ * base: that answer is for whoever says that the base is missing, never for a gate.
  */
-export function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
+function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
   const base = git(root, "merge-base", defaultBranch, head);
-  if (base === null) return null;
-  const paths = mustGit(root, "diff", "--name-only", "--no-renames", base, head, "--", ...REVIEWED);
-  const joining = !tryGit(root, "cat-file", "-e", `${base}:${PROFILE_FILE}`).ok;
-  return paths === "" ? [] : paths.split("\n").filter((path) => !(joining && path === PROFILE_FILE));
+  return base === null ? null : changedSince(root, base, head);
 }
 
 /** Why security is reviewed too. The script decides it, from what the author cannot word away: the paths and the lane. */
@@ -218,7 +214,7 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   if (base === null) throw new Error(noBase(profile.defaultBranch));
   const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
   if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
-  const paths = changedPaths(root, profile.defaultBranch, head) ?? [];
+  const paths = changedSince(root, base, head);
   const sections = ASKED_SECTIONS.map((heading): [string, string] => [
     heading,
     (parsed.sections.get(heading) ?? []).join("\n").trim(),
@@ -257,7 +253,7 @@ export function review(folder: string, log: Log, scan?: Scan): void {
 
   // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
   // ran for them, on the commit that they read.
-  const change = { work: work.name, base, paths };
+  const change = { work: work.name, base };
   const { secrets, dependencies, coverage } = passGates({ root, profile }, "review", change, log, scan);
 
   const round: Round = {

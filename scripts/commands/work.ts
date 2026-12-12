@@ -49,7 +49,7 @@ import {
 import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
-import { changedPaths, reviewStanding, type ReviewStanding } from "./review.ts";
+import { reviewStanding, type ReviewStanding } from "./review.ts";
 import { dependenciesVerified, secretsVerified, type Scan } from "./scans.ts";
 
 const TEMPLATE = join(PLUGIN_ROOT, "templates", "work.md");
@@ -244,8 +244,7 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
     );
   }
   const base = mustGit(root, "merge-base", profile.defaultBranch, "HEAD");
-  const paths = changedPaths(root, profile.defaultBranch, "HEAD") ?? [];
-  const gates = passGates(project, "close", { work: work.name, base, paths }, log, scan);
+  const gates = passGates(project, "close", { work: work.name, base }, log, scan);
   return { ...gates, review, changed: sinceApproval(root, profile.defaultBranch, work) };
 }
 
