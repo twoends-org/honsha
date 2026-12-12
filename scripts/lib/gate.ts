@@ -88,10 +88,10 @@ function literal(word: string): string {
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
  * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word; the `)`
- * that ends a pattern of a case inside it does not close it. What is
- * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a
- * comment, and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as
- * PowerShell does, where the backtick runs nothing and is what takes the next sign as it is.
+ * that ends a pattern of a case inside it does not close it. What is between quotes is one word and is not read for
+ * commands, but for one inside `"` that the shell would run; a comment, and the text of a here-document, are not read
+ * at all. It follows the quotes as `sh` reads them, or as PowerShell does, where the backtick runs nothing and is what
+ * takes the next sign as it is.
  */
 function commandsOf(line: string, powershell = false): string[][] {
   const commands: string[][] = [];
