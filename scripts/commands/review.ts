@@ -43,8 +43,7 @@ import {
   LANES,
   nameOfBranch,
   parseWork,
-  REVIEWED,
-  WORK_FOLDER,
+  reviewedPaths,
 } from "../lib/work.ts";
 import { changedSince, passGates } from "./gates.ts";
 import { packedScans, type Scan } from "./scans.ts";
@@ -81,9 +80,9 @@ export function readRounds(root: string, work: string): Round[] {
     });
 }
 
-/** Whether two commits hold the same change, the work's files apart. */
-function sameChange(root: string, one: string, other: string): boolean {
-  return tryGit(root, "diff", "--quiet", one, other, "--", ...REVIEWED).ok;
+/** Whether two commits hold the same change, the work's own file apart. */
+function sameChange(root: string, work: string, one: string, other: string): boolean {
+  return tryGit(root, "diff", "--quiet", one, other, "--", ...reviewedPaths(work)).ok;
 }
 
 /** The mark of what the work's file asks of the change: a round reads the change against it, so a new ask is a new round. */
@@ -95,9 +94,9 @@ function markOf(sections: [string, string][]): string {
  * The files that a work's branch changes, as `changedSince` gives them, or null where the default branch gives no
  * base: that answer is for whoever says that the base is missing, never for a gate.
  */
-function changedPaths(root: string, defaultBranch: string, head: string): string[] | null {
+function changedPaths(root: string, defaultBranch: string, work: string, head: string): string[] | null {
   const base = git(root, "merge-base", defaultBranch, head);
-  return base === null ? null : changedSince(root, base, head);
+  return base === null ? null : changedSince(root, work, base, head);
 }
 
 /** Why security is reviewed too. The script decides it, from what the author cannot word away: the paths and the lane. */
@@ -212,9 +211,10 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   const head = mustGit(root, "rev-parse", "HEAD");
   const base = git(root, "merge-base", profile.defaultBranch, "HEAD");
   if (base === null) throw new Error(noBase(profile.defaultBranch));
-  const files = mustGit(root, "diff", "--name-status", base, head, "--", ...REVIEWED);
-  if (files === "") throw new Error(`there is nothing to review: the branch changes nothing outside ${WORK_FOLDER}/`);
-  const paths = changedSince(root, base, head);
+  const files = mustGit(root, "diff", "--name-status", base, head, "--", ...reviewedPaths(work.name));
+  if (files === "")
+    throw new Error(`there is nothing to review: the branch changes nothing but ${work.path}, the work's own file`);
+  const paths = changedSince(root, work.name, base, head);
   const sections = ASKED_SECTIONS.map((heading): [string, string] => [
     heading,
     (parsed.sections.get(heading) ?? []).join("\n").trim(),
@@ -230,7 +230,7 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   // A round stands for this commit where it read the same change, with every reviewer that the change calls for now.
   const stands =
     last !== undefined &&
-    sameChange(root, last.head, head) &&
+    sameChange(root, work.name, last.head, head) &&
     [...wanted].every((reviewer) => last.reviewers.includes(reviewer));
   if (last !== undefined && stands) {
     const complete = missingReports(last).length === 0;
@@ -281,7 +281,7 @@ export function review(folder: string, log: Log, scan?: Scan): void {
       from,
       head,
       "--",
-      ...REVIEWED,
+      ...reviewedPaths(work.name),
     );
   patch("diff.patch", base);
   if (earlier !== null) patch("since.patch", earlier.head);
@@ -413,7 +413,7 @@ export interface ReviewStanding {
 
 /** Where a work's review stands for the commit that would be closed. Only a passed review closes a work. */
 export function reviewStanding({ root, profile }: Project, work: string, lane: string, head: string): ReviewStanding {
-  const paths = changedPaths(root, profile.defaultBranch, head);
+  const paths = changedPaths(root, profile.defaultBranch, work, head);
   const rounds = readRounds(root, work);
   if (lane === "quick") {
     // The lane with no review is not a way around the review of what always has one, nor out of one that began.
@@ -433,7 +433,7 @@ export function reviewStanding({ root, profile }: Project, work: string, lane: s
     section: reviewSection(rounds, root, profile.public),
   });
   if (last === undefined) return standing("the change has not been reviewed: run `honsha review`");
-  if (!sameChange(root, last.head, head)) {
+  if (!sameChange(root, work, last.head, head)) {
     return standing(
       `the change is not the one that round ${last.round} read (${last.head.slice(0, 7)}): run \`honsha review\` again`,
     );

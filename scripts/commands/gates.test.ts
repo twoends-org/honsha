@@ -98,6 +98,17 @@ test("the gates read from the change's base the files that it touches: no caller
   assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
 });
 
+test("a file under the works' folder is read by the gates as any other, and the work's own file is not", () => {
+  const repository = gated("quick");
+  commitFile(repository, "docs/work/sub/package.json", "{}\n");
+  const project = projectAt(repository);
+  const base = mustGit(repository, "merge-base", project.profile.defaultBranch, "HEAD");
+  assert.deepEqual(changedSince(repository, NAME, base, "HEAD"), ["docs/work/sub/package.json", "src/a.js"]);
+  const run = outcome((log) => passGates(project, "close", { work: NAME, base }, log, clean));
+  assert.equal(run.stopped, null, run.shown);
+  assert.deepEqual(passed(run.shown), ORDER);
+});
+
 test("a file's name is read as git holds it, a space at its start, a double quote, a backslash or a tab in it included", () => {
   const repository = gated();
   const project = projectAt(repository);
@@ -110,7 +121,7 @@ test("a file's name is read as git holds it, a space at its start, a double quot
   for (const path of odd)
     mustGit(repository, ...unguarded, "update-index", "--add", "--cacheinfo", `100644,${blob},${path}`);
   mustGit(repository, ...unguarded, "commit", "--message", "chore: add the lockfiles of odd folders");
-  const changed = changedSince(repository, base, "HEAD");
+  const changed = changedSince(repository, NAME, base, "HEAD");
   for (const path of odd) assert.ok(changed.includes(path), `${path} is not in ${JSON.stringify(changed)}`);
 });
 

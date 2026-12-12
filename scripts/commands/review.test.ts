@@ -145,7 +145,51 @@ test("the quick lane has no review, and a branch that changes only its work's fi
   const empty = joinedProject();
   workNew(empty, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
   fillWork(empty, NAME);
-  assert.throws(() => runReview(empty), /there is nothing to review/);
+  assert.throws(
+    () => runReview(empty),
+    /there is nothing to review: the branch changes nothing but docs\/work\/0001-add-login\.md, the work's own file/,
+  );
+});
+
+test("another work's file, and any other file under the works' folder, is the change's: only the work's own is left out", () => {
+  const repository = joinedProject();
+  commitFile(repository, "docs/work/0001-first.md", "# 0001 First\n");
+  const name = "0002-add-login";
+  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  fillWork(repository, name);
+  commitFile(repository, "docs/work/0001-first.md", "# 0001 First, changed\n");
+  commitFile(repository, "docs/work/migrations/1.sql", "create table people (name text);\n");
+  const shown = runReview(repository);
+  assert.match(shown, /Security is reviewed too: a data schema: docs\/work\/migrations\/1\.sql/);
+  assert.match(shown, /honsha:security-reviewer/);
+  const file = (round: number, part: string): string =>
+    readFileSync(join(repository, ".git", "honsha", "review", name, `round-${round}`, part), "utf8");
+  const pack = file(1, "pack.md");
+  assert.match(pack, /^M\tdocs\/work\/0001-first\.md$/m);
+  assert.match(pack, /^A\tdocs\/work\/migrations\/1\.sql$/m);
+  assert.doesNotMatch(pack, /\tdocs\/work\/0002-add-login\.md/);
+  const diff = file(1, "diff.patch");
+  assert.match(diff, /^\+\+\+ b\/docs\/work\/0001-first\.md$/m);
+  assert.match(diff, /^\+\+\+ b\/docs\/work\/migrations\/1\.sql$/m);
+  assert.doesNotMatch(diff, /0002-add-login/);
+
+  // What changed since the last round is read the same way.
+  const at = head(repository).slice(0, 10);
+  for (const reviewer of ["reviewer", "security-reviewer"])
+    reviewRecord(
+      repository,
+      reviewer,
+      `fail ${at}\n\n## Findings\n\n1. [medium] docs/work/0001-first.md:1 — wrong\n`,
+      () => {},
+    );
+  const own = join(repository, "docs", "work", `${name}.md`);
+  writeFileSync(own, readFileSync(own, "utf8").replace("It is done.", "It is done, and fixed."));
+  writeFileSync(join(repository, "docs", "work", "0001-first.md"), "# 0001 First, fixed\n");
+  mustGit(repository, "commit", "--all", "--message", "fix the first work's file");
+  assert.match(runReview(repository), /Round 2, on commit/);
+  const since = file(2, "since.patch");
+  assert.match(since, /^\+\+\+ b\/docs\/work\/0001-first\.md$/m);
+  assert.doesNotMatch(since, /0002-add-login/);
 });
 
 test("the reviewers read a commit: uncommitted changes stop the review", () => {
@@ -425,6 +469,15 @@ test("a passed review closes the work, also after a commit of the work's file al
   );
   assert.doesNotMatch(section, /> pass|## Findings/);
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /Verified on commit/);
+});
+
+test("after a passed round, a commit of another file under the works' folder is a change that the round did not read", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  commitFile(repository, "docs/work/notes.md", "A note.\n");
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /the change is not the one that round 1 read/);
 });
 
 test("in a repository that anyone can read, a close commits no word of what the security reviewer found", () => {

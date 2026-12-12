@@ -77,6 +77,14 @@ test("under the profile's minimum the work does not close, in the quick lane too
   );
 });
 
+test("the lines that a change adds under the works' folder are measured as any other", () => {
+  const repository = measured(lcov(["docs/work/a.js"], 10, 5), { "docs/work/a.js": code(10) });
+  assert.throws(
+    () => workCheck(repository, () => {}),
+    /cannot be closed yet: the tests run 40% of the 10 lines .*Run by no test: docs\/work\/a\.js 5-10\. Add the tests first$/,
+  );
+});
+
 test("the added lines are the same whatever form the person's git gives a diff", () => {
   // Each of these changes what `git diff` prints for whoever set it: the names' prefixes, or what lies between hunks.
   const bare = measured(lcov(["src/a.js"], 10, 9), { "src/a.js": code(10) });

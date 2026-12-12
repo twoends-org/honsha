@@ -223,8 +223,10 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
   assert.doesNotMatch(pack, /answers/);
   // Nor the messages of the commits, which are the author's account too.
   assert.doesNotMatch(pack, /## Commits/);
-  // The work's file holds the author's account, which a reviewer would otherwise find and judge.
-  assert.match(pack, /^- Not yours to read: `docs\/work\/`\./m);
+  // The work's file holds the author's account, which a reviewer would otherwise find and judge; what else is under
+  // its folder is the change's like any other file.
+  assert.match(pack, /^- Not yours to read: `docs\/work\/0007-add-login\.md`, the work's own file\./m);
+  assert.doesNotMatch(pack, /`docs\/work\/`/);
   assert.match(pack, /Security is reviewed because of:\n\n- authentication/);
   assert.match(
     pack,

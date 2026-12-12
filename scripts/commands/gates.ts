@@ -9,7 +9,7 @@ import { mustGitNames, tryGit } from "../lib/git.ts";
 import { PROFILE_FILE } from "../lib/paths.ts";
 import type { Log, Project } from "../lib/project.ts";
 import type { VerifyRun } from "../lib/verify.ts";
-import { REVIEWED } from "../lib/work.ts";
+import { reviewedPaths } from "../lib/work.ts";
 import { verifyAfresh, workCoverage, type WorkCoverage } from "./measures.ts";
 import { workDependencies, workSecrets, type Scan, type WorkDependencies, type WorkSecrets } from "./scans.ts";
 
@@ -31,15 +31,15 @@ interface Change {
 }
 
 /**
- * The files that a work's branch changes from its base to a commit, the work's files apart: the gates read this list,
- * and so does the choice of the reviewers. From a base that is known it is known too, and an empty one is a change
- * that touches nothing outside the work's files. A file that moved counts at both its places, so that one taken out of
- * a sensitive path is seen. The profile counts only where the base holds one: the work that makes a project join
+ * The files that a work's branch changes from its base to a commit, the work's own file apart: the gates read this
+ * list, and so does the choice of the reviewers. From a base that is known it is known too, and an empty one is a
+ * change that touches nothing but the work's own file. A file that moved counts at both its places, so that one taken
+ * out of a sensitive path is seen. The profile counts only where the base holds one: the work that makes a project join
  * brings a profile, and changes none. The names are as git holds them, so that each matches the patterns that it
  * should: where one is shown, it is quoted.
  */
-export function changedSince(root: string, base: string, head: string): string[] {
-  const paths = mustGitNames(root, "diff", "--name-only", "--no-renames", base, head, "--", ...REVIEWED);
+export function changedSince(root: string, work: string, base: string, head: string): string[] {
+  const paths = mustGitNames(root, "diff", "--name-only", "--no-renames", base, head, "--", ...reviewedPaths(work));
   const joining = !tryGit(root, "cat-file", "-e", `${base}:${PROFILE_FILE}`).ok;
   return paths.filter((path) => !(joining && path === PROFILE_FILE));
 }
@@ -65,13 +65,13 @@ export function passGates(project: Project, step: keyof typeof STOPPED, change: 
   const secrets = workSecrets(project.root, project.profile.defaultBranch, change.work);
   if (secrets.problem !== null) throw stop(secrets.problem);
   log(secrets.line);
-  const changed = changedSince(project.root, change.base, "HEAD");
+  const changed = changedSince(project.root, change.work, change.base, "HEAD");
   const dependencies = workDependencies(project, change.base, change.work, changed, scan);
   if (dependencies !== null && dependencies.problem !== null) throw stop(dependencies.problem);
   if (dependencies !== null) log(dependencies.line);
   const run = verifyAfresh(project, log);
   if (!run.passed) throw stop("the project's checks fail on this commit. Correct the change until they pass");
-  const coverage = workCoverage(project, change.base);
+  const coverage = workCoverage(project, change.work, change.base);
   if (coverage !== null && coverage.problem !== null) throw stop(coverage.problem);
   if (coverage !== null) log(coverage.line);
   return { secrets, dependencies, run, coverage };

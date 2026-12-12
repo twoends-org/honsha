@@ -17,17 +17,17 @@ import {
 import { mustGit, tryGit } from "../lib/git.ts";
 import type { Log, Project } from "../lib/project.ts";
 import { runVerify, type VerifyRun } from "../lib/verify.ts";
-import { REVIEWED } from "../lib/work.ts";
+import { reviewedPaths } from "../lib/work.ts";
 
 /** How many files a list names before it says how many more there are. */
 const SHOWN = 20;
 
 /**
- * The lines that the commits after `base` add, the work's files apart. The diff is asked for in the one form that is
+ * The lines that the commits after `base` add, the work's own file apart. The diff is asked for in the one form that is
  * read here, whatever the person's own git is set to print: a form that is not read would count no line, and a work
  * with no line to count passes.
  */
-function linesAdded(root: string, base: string): Lines {
+function linesAdded(root: string, work: string, base: string): Lines {
   const diff = mustGit(
     root,
     "diff",
@@ -42,7 +42,7 @@ function linesAdded(root: string, base: string): Lines {
     base,
     "HEAD",
     "--",
-    ...REVIEWED,
+    ...reviewedPaths(work),
   );
   return addedLines(diff);
 }
@@ -98,7 +98,7 @@ export interface WorkCoverage {
  * Holds the lines that a work adds to `base` to the profile's coverage, by the report that the checks just wrote, or
  * says nothing where the profile names no report.
  */
-export function workCoverage({ root, profile }: Project, base: string): WorkCoverage | null {
+export function workCoverage({ root, profile }: Project, work: string, base: string): WorkCoverage | null {
   const report = profile.coverageReport;
   if (report === "") return null;
   const coverage = readCoverage(root, report);
@@ -106,7 +106,7 @@ export function workCoverage({ root, profile }: Project, base: string): WorkCove
     const problem = `no command of \`verify\` wrote ${report}, which the profile names as the coverage report: have the command that runs the tests write it there, in LCOV`;
     return { line: "", problem, packed: [], verified: "" };
   }
-  const found = coverageOfChange(linesAdded(root, base), coverage);
+  const found = coverageOfChange(linesAdded(root, work, base), coverage);
   const said = coverageSaid(found, profile.coverageMinimum);
   const missed = missedSaid(found);
   const packed = [`coverage: ${said}`, ...missed.map((each) => `run by no test: ${each}`)];

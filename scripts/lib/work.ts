@@ -7,10 +7,13 @@ export type Lane = (typeof LANES)[number];
 
 export const WORK_FOLDER = "docs/work";
 /**
- * What of a work's branch is its change, as git takes paths: the work's files are left out of what is reviewed and
- * measured, since they hold the author's account, which the reviewers do not read.
+ * What of a work's branch is its change, as git takes paths: all of it but the work's own file, which holds the
+ * author's account, which the reviewers do not read. Every other file, under the works' folder too, is reviewed and
+ * measured as any other. A work's name holds no character that git would read as a pattern.
  */
-export const REVIEWED = [".", `:(exclude)${WORK_FOLDER}`];
+export function reviewedPaths(work: string): string[] {
+  return [".", `:(exclude)${WORK_FOLDER}/${work}.md`];
+}
 export const BRANCH_PREFIX = "work/";
 
 const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
