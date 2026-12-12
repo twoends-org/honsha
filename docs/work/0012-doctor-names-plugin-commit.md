@@ -1,0 +1,86 @@
+# 0012 honsha doctor names the commit of the plugin that runs, and where it runs from
+
+- Lane: planned
+- Status: open
+- Branch: work/0012-doctor-names-plugin-commit
+- Backlog: 0021
+- Opened: 2026-12-12
+
+## Intent
+
+> Close as many entries of the backlog as possible, as fast as possible, in parallel too. This work carries out entry
+> 0021: neither the start context nor honsha doctor names which version of the plugin runs, and with no version in the
+> manifest every commit is one; to be looked at after the first install, which shows how the platform names the
+> folder.
+
+## Scope
+
+In:
+
+- One line, first under "On this machine:" in `honsha doctor`, inside a project and outside it. It is filled from the
+  folder's name when Claude Code installed the plugin (7 to 40 hex digits; 12 today), or from git only when the
+  plugin's folder holds its own `.git` (a clone, as in development), with whether it holds changes not committed;
+  otherwise `unknown`.
+- A sentence in the README's install section, and a lesson.
+
+Out:
+
+- The start context, at 2000 of its 2000 characters.
+- `installed_plugins.json`: it names what new sessions get, not what this one runs.
+- A file written at release; `honsha --version`; the commit in a closed work's Verification.
+
+## Acceptance criteria
+
+1. Run from a folder that Claude Code named by a commit, `honsha doctor` prints first under "On this machine:" an `ok`
+   line naming that commit and that folder, with forward slashes.
+2. Run from a plugin folder that holds its own `.git`, the line names `git rev-parse --short=12 HEAD` and the clone's
+   folder, and says when git status shows changes not committed.
+3. Any other folder gives an `unknown` line; a folder without its own `.git` inside another repository is never given
+   that repository's commit.
+4. The line appears inside and outside a project.
+5. The start context is unchanged.
+6. The doctor's tests run git only in folders of their own.
+7. The README says where to see which commit runs.
+
+## Plan
+
+1. Test first in `scripts/commands/doctor.test.ts`: the helper takes the plugin's folder; four cases (a folder named
+   `9b5cfeeffc1c`; a temporary repository, then a changed tracked file; a folder inside a repository; a plain folder);
+   they fail today because the doctor prints no such line.
+2. `doctor(folder, log, home, today, plugin = PLUGIN_ROOT)` and `pluginLine(plugin)` in `scripts/commands/doctor.ts`:
+   `existsSync(join(plugin, ".git"))`, `git(plugin, "rev-parse", "--short=12", "HEAD")`,
+   `git(plugin, "--no-optional-locks", "status", "--porcelain")`, and `basename(plugin)` against `/^[0-9a-f]{7,40}$/`;
+   git only through `scripts/lib/git.ts`.
+3. The README's install section; the lesson in `docs/lessons/installed-plugin.md`.
+4. A trial with `node scripts/start.mjs cli doctor` from the working folder.
+
+Assumptions: the platform names the folder by the commit while the manifest names no version, and its copy holds no
+`.git`.
+
+What could go wrong: the platform changes how it names folders, and the line says `unknown`, which is never false.
+
+Set aside: a warning that a newer version is installed than the one that runs.
+
+Approved: Yes, I approve everything: the seven works of the wave, with their lanes, plans and recommended choices.
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
