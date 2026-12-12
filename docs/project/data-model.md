@@ -41,6 +41,10 @@ last round's folder, and where that round held no answer, the new round is built
 with it. A round counts once among those failed since the person last wrote, when its first report that fails it is
 recorded.
 
+**Pull request's text**: `pull-request/<work>.md` in the plugin's folder in git's own, a worktree's own in a worktree.
+A line that names the work's file by its path from the root, then the file's `## Outcome` as the close committed it.
+`honsha work close` writes it again at each run where the profile names a host, for the command that it prints.
+
 **Assessment report**: `docs/security/assessment.md` and `docs/quality/assessment.md`, committed. Where the profile
 says `public`, the committed security report counts its findings, and the whole one stays in git's own folder.
 

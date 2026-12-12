@@ -8,8 +8,30 @@ import { isAbsolute, relative, resolve } from "node:path";
 export type Lines = Map<string, Set<number>>;
 
 /**
- * The lines that a change adds, read from what `git diff --unified=0` printed. A file whose name git had to quote is
- * left out.
+ * The header that names the file a patch adds lines to: `+++ b/<name>`, or, where the name holds a double quote, a
+ * backslash or a control character, `+++ "b/<name>"` with C escapes and octal ones, which git writes even with `-z`.
+ * Either is followed by a tab where it holds a space.
+ */
+const ADDED_TO = /^\+\+\+ (?:"b\/((?:[^"\\]|\\(?:[abtnvfr"\\]|[0-3][0-7]{2}))*)"|b\/(.+?))\t?\r?$/;
+
+/** What each C escape of a quoted name stands for, by the letter after its backslash. */
+const ESCAPED: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
+
+/**
+ * A name as git holds it, from the one that it quoted, without the quotes: each escape stands for a byte, an octal one
+ * too, and the bytes are UTF-8, so that `\303\251` is `é`.
+ */
+function unquoted(quoted: string): string {
+  const parts = quoted.split(/(\\[0-3][0-7]{2}|\\.)/).map((part, index) => {
+    if (index % 2 === 0) return Buffer.from(part, "utf8");
+    return Buffer.of(part.length === 4 ? Number.parseInt(part.slice(1), 8) : (ESCAPED[part.slice(1)] ?? 0));
+  });
+  return Buffer.concat(parts).toString("utf8");
+}
+
+/**
+ * The lines that a change adds, read from what `git diff --unified=0` printed, each file by its name as git holds it:
+ * one that git quoted is read unquoted.
  */
 export function addedLines(diff: string): Lines {
   const added: Lines = new Map();
@@ -22,7 +44,10 @@ export function addedLines(diff: string): Lines {
       continue;
     }
     if (line.startsWith("diff --git ")) file = null;
-    else if (line.startsWith("+++ ")) file = /^\+\+\+ b\/(.+?)\t?\r?$/.exec(line)?.[1] ?? null;
+    else if (line.startsWith("+++ ")) {
+      const [, quoted, plain] = ADDED_TO.exec(line) ?? [];
+      file = quoted === undefined ? (plain ?? null) : unquoted(quoted);
+    }
     const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (hunk === null) continue;
     const came = Number(hunk[3] ?? 1);

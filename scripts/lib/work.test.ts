@@ -13,6 +13,7 @@ import {
   isClosed,
   nameOfBranch,
   parseWork,
+  pullRequestText,
   removeSection,
   renderWork,
   replaceSection,
@@ -260,6 +261,22 @@ test("a file that git checked out with Windows line ends is read and closed alik
   assert.ok(isClosed(closed));
   assert.ok(!closed.includes("\r"));
   assert.equal(parseWork(closed).header.get("Closed"), "2026-12-07");
+});
+
+test("a pull request's text is the path of the work's file and its outcome as the file holds it, and nothing else", () => {
+  const path = "docs/work/0007-add-login.md";
+  const outcome = complete("standard").slice(complete("standard").indexOf("## Outcome"));
+  assert.equal(
+    pullRequestText(`${complete("standard")}\n## Later\n\nNot the outcome.\n`, path),
+    `The work's file, with what was asked and the plan: \`${path}\`.\n\n${outcome}`,
+  );
+  assert.equal(
+    pullRequestText(complete("standard").replaceAll("\n", "\r\n"), path),
+    pullRequestText(complete("standard"), path),
+  );
+  // The section is read outside fenced blocks, as the file's headings are: a heading inside one ends nothing.
+  const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
+  assert.match(pullRequestText(fenced, path), /People log in\.\n\n```\n## Not a section\n```\n\n### Deviations/);
 });
 
 test("a section is replaced up to the next heading, and added where it is missing", () => {

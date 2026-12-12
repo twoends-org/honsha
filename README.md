@@ -127,7 +127,9 @@ It is being built step by step. This file names only what exists.
   alone, so it stops a mistake: what a shell command writes gets past it.
 - **The shell guard.** A hook refuses the session's shell command that would do what is the person's alone:
   `gh pr merge` and a merge asked of `gh api`, the approval of a pull request, a merge into the default branch, a push
-  to it, a forced push, and a push that skips the pre-push guard. It refuses as well a line that would write the person's word in their place: one that starts another session
+  to it and a forced push; and a commit, a merge or a push that skips the plugin's git hooks, by `--no-verify`, by a
+  commit's `-n`, or by another folder of hooks that `core.hooksPath` sets among git's own options, and one in a line
+  that names a `GIT_CONFIG_` variable anywhere; and a line of `git config` that sets `core.hooksPath`. It refuses as well a line that would write the person's word in their place: one that starts another session
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
   and one that runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is
   no boundary. Of the profile, this guard and the edit gate read the default branch alone: a profile that another key
@@ -193,7 +195,10 @@ It is being built step by step. This file names only what exists.
 A work can be closed when its file is complete, no document of `docs/project/` is still its template, nothing is
 uncommitted, the last round of its review passed on the change as it stands, no secret is found in its commits, and
 `verify` passes. Closing pushes the branch where the
-profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
+profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet. The pull
+request's text is a file that each close writes again in the plugin's folder inside git's own: the path of the work's
+file and its outcome, the part that the person approves. On GitHub the close prints `gh pr create` with that file,
+and `gh pr edit` for a branch whose pull request is open already, as after a reopen.
 
 A repository joins when the person asks a session for it (the skill `honsha:join`): until then the plugin does
 nothing there. It joins in its first work: `honsha init` writes the profile and the documents, and they are the change
@@ -262,6 +267,11 @@ To try it from a checkout, for one session and without installing it:
 ```
 claude --plugin-dir <this folder>
 ```
+
+The manifest names no version, so each commit is one. `honsha doctor` says first which commit of the plugin runs, and
+from which folder: Claude Code names the folder of the copy that it installs by the commit's first hex digits, as
+`~/.claude/plugins/cache/<marketplace>/<plugin>/<12 hex digits>`, and a checkout that holds its own `.git` is asked
+of its git, which also says whether it holds changes not committed.
 
 `honsha` is a command of the session: Claude Code puts the plugin's `bin` folder on the path of the shell of its Bash
 tool, and that is where the commands of this file are run. A command that this file calls the person's is one that

@@ -16,8 +16,8 @@
   folder and does its step through `scripts/lib/`.
 - **State**: files alone. In the repository, the profile, the works' files, the lessons and the assessments' reports;
   in git's own folder, what the plugin keeps of one clone (review rounds, scans, the output of `verify`, whole security
-  reports, the person's word); in `.honsha/` in the person's home, what holds for the machine (the hub's folder, the
-  agents' levels, the machine's lessons). `data-model.md` says what each holds.
+  reports, the text of each work's pull request, the person's word); in `.honsha/` in the person's home, what holds
+  for the machine (the hub's folder, the agents' levels, the machine's lessons). `data-model.md` says what each holds.
 - **Trust**: whoever runs a session in a repository that holds a `honsha.json`. The plugin acts nowhere else. The
   person approves, closes and merges; the session does the rest. The hooks and the shell guard stop the session's
   mistakes and are no boundary: what a shell command writes gets past the edit gate, and `--no-verify` past the git
@@ -47,7 +47,9 @@
   lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
   checks and the scans and builds a pack, which the reviewers read; `honsha review record` records what they answered;
   `honsha work check` says what is missing; `honsha work close` runs only on a message of the person's that came after
-  the check passed on that commit, writes review and verification, commits and pushes the branch. The person merges.
+  the check passed on that commit, writes review and verification, commits, and where the profile names a host writes
+  the pull request's text, the path of the work's file and its outcome, pushes the branch and prints the command that
+  opens the pull request with that text, or gives it to one already open. The person merges.
 - **An assessment**: `honsha assess` opens a quick work, runs gitleaks and OSV-Scanner on the whole project and builds
   a pack for each assessor; `honsha assess record` writes the reports from their answers and commits them.
 - **The start of a session**: the start hook gives the session the first principles, the rules, the profile and what
