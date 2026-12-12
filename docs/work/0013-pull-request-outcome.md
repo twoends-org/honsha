@@ -34,9 +34,9 @@ Out:
 
 ## Acceptance criteria
 
-1. With provider `github`, the close prints `gh pr create --base <default> --head <branch> --title '<title>'
-   --body-file '<abs>/pull-request/<work>.md'`, `<abs>` being the plugin's state folder with forward slashes (the
-   worktree's own folder in git's, in a worktree).
+1. With provider `github`, the close prints
+   `gh pr create --base <default> --head <branch> --title '<title>' --body-file '<abs>/pull-request/<work>.md'`,
+   `<abs>` being the plugin's state folder with forward slashes (the worktree's own folder in git's, in a worktree).
 2. The file holds, in order: a line naming the work's file by its path from the root, a blank line, then `## Outcome`
    as committed; nothing of Intent, Scope, Acceptance criteria or Plan.
 3. The close also prints `gh pr edit <branch> --title '<title>' --body-file '<same>'`, under a line saying it is for a
