@@ -1,10 +1,11 @@
 # 0020 Give each run of pnpm evals a temporary folder of its own, and remove that folder alone
 
 - Lane: standard
-- Status: open
+- Status: closed
 - Branch: work/0020-eval-run-temp-folder
 - Backlog: 0054
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -107,8 +108,15 @@ none
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on ffcc23f: reviewer pass
+
+The last round left nothing open.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 30 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit ffcc23f, 2026-12-12, by `honsha work close`.
