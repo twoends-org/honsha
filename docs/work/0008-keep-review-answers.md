@@ -99,15 +99,34 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+`honsha review` records the answers kept for the last round before it decides anything, in the lines that
+`honsha review record` prints: a failing answer that was kept and not recorded is no longer lost when the change moves
+on, and on the same change the command says that the round passed already, or that it failed, instead of naming the
+agents again. A round that holds a recorded report is never built again: the next takes the next number, and the work's
+Review lists the kept round, with "not recorded" for a missing reviewer; a round with no answer still gives its number
+to the next. A round counts once among those failed since the person last wrote, at its first failing report, so three
+rounds that each hold one reviewer's failing report stop the fourth. `reviewKeep` keeps a reviewer's first answer for a
+round. `reviewedPaths(work)` in `scripts/lib/work.ts` replaces `REVIEWED`: only the work's own file is left out of the
+reviewers' diff, Files list and `since.patch`, of `sameChange`, of `changedSince` (security reasons, dependency scan,
+the quick lane's check) and of the coverage of added lines; the pack names that file as not the reviewers' to read, and
+"nothing to review" names it. `docs/project/data-model.md` says when a kept answer is recorded, that none is erased,
+and when a round counts as failed.
 
 ### Deviations
 
-none
+- `review()` records what is kept on the last round as `readRounds` read it, and `recordAnswer` updates that round in
+  place, instead of calling `recordKept` before `readRounds`: the rounds are read once, and every decision sees the
+  recorded answers all the same.
 
 ### Left over
 
-nothing
+- A narrow race: a reviewer's agent that ends while `honsha review` runs, after the kept answers were recorded, keeps
+  its answer in the last round's folder; where that round held no answer, the new round replaces its folder, and the
+  answer with it.
+- On the same change, `honsha review` that records a failing answer ends with its own refusal ("round N failed ...:
+  correct what fails it"), without the lines that `honsha review record` adds after a failed round (show a contested
+  finding in the change, write the lesson).
+- The README's line on `honsha review` does not say that it records the answers kept first.
 
 ### Review
 
