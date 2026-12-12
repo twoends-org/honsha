@@ -33,8 +33,8 @@ Out:
 ## Acceptance criteria
 
 1. `honsha levels` prints the `strong` line alone, then its closing line.
-2. `honsha levels set` or `unset` with `light` or `standard` is refused with `"light" is no level: the levels are
-   strong`, and nothing is written.
+2. `honsha levels set` or `unset` with `light` or `standard` is refused with
+   `"light" is no level: the levels are strong`, and nothing is written.
 3. A `levels.json` that holds `light` or `standard` beside `strong` is read without error: the reviewer starts with
    strong's model and effort, the doctor's line is unchanged, and the next `honsha levels set strong …` writes the file
    without the retired names.
@@ -60,7 +60,18 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- `LEVELS` in `scripts/lib/levels.ts` is `["strong"]`, with a comment that a second level comes with the first agent
+  that needs it. `parseLevels` skips `light` and `standard`, a private set of retired names, whatever they hold, so a
+  file written before reads without error and the next `honsha levels set` writes it without them.
+- `honsha levels` prints the `strong` line alone, then its closing line; `set` and `unset` of `light`, `standard` or
+  any other name are refused with `"<name>" is no level: the levels are strong`, before the file is read or written.
+- `settingLine` and `unsaid` in `scripts/commands/levels.ts` take no level: an unsaid effort is always the agents' own.
+  `scripts/commands/doctor.ts` calls `settingLine(setting)`; its line is unchanged.
+- The usage of `levels set` and `levels unset` in `scripts/cli.ts` names `strong` alone. No test reads the help text;
+  a live trial with the branch's `scripts/start.mjs` and a temporary home showed both lines, the refusals with nothing
+  written, and a file holding `light` and `standard` read and written again without them.
+- `scripts/hook-agent.test.ts` guards that a file holding `light` and `standard` beside `strong` starts the reviewer on
+  strong's model.
 
 ### Deviations
 
