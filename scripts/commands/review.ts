@@ -1,6 +1,7 @@
 // `honsha review` and `honsha review record`: the steps of a review that need no judgement. The first builds the pack
-// that the reviewers read and says which to run; the second records a reviewer's answer and says what comes next. A
-// round's state is kept in git's folder, never committed: the work's file receives its summary when the work closes.
+// that the reviewers read and says which to run; the second records the reviewers' answers and says what comes next,
+// and the first records them too, where they are left kept. A round's state is kept in git's folder, never committed:
+// the work's file receives its summary when the work closes.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
@@ -133,8 +134,8 @@ function keptAnswer(root: string, work: string, round: number, reviewer: Reviewe
 /**
  * Keeps what a reviewer's agent answered, as the agent gives it, so that the author of the change never carries the
  * verdict on it. It gives what to tell the agent where the answer is not a report of the round, and null where the
- * answer is kept, where no round waits for this reviewer, or where an answer is kept already and this one, which is
- * not a report, comes after the agent delivered.
+ * answer is kept, where no round waits for this reviewer, or where an answer of this reviewer is kept already for the
+ * round: the first is the one recorded, and a later one replaces nothing.
  */
 export function reviewKeep(folder: string, reviewer: Reviewer, answer: string): string | null {
   const { root } = projectAt(folder);
@@ -143,42 +144,45 @@ export function reviewKeep(folder: string, reviewer: Reviewer, answer: string): 
   if (work === null || round === undefined) return null;
   if (!round.reviewers.includes(reviewer) || round.reports[reviewer] !== undefined) return null;
   const file = keptAnswer(root, work, round.round, reviewer);
-  const wrong = (said: string): string | null => (existsSync(file) ? null : said);
+  if (existsSync(file)) return null;
   try {
     const { commit } = parseReport(answer);
     if (!round.head.startsWith(commit))
-      return wrong(
-        `Your report names commit ${commit}, and the pack names ${round.head.slice(0, 7)}. Answer again, in the form that your instructions give.`,
-      );
+      return `Your report names commit ${commit}, and the pack names ${round.head.slice(0, 7)}. Answer again, in the form that your instructions give.`;
   } catch (error) {
-    return wrong(
-      `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`,
-    );
+    return `${error instanceof Error ? error.message : String(error)}. Answer again, in the form that your instructions give, with nothing before its first line.`;
   }
   writeFileSync(file, answer);
   return null;
 }
 
+/** Records each answer that is kept for a round, as its agent gave it, and takes its file away once it is recorded. */
+function recordKept(project: Project, work: string, round: Round, log: Log): void {
+  for (const reviewer of missingReports(round)) {
+    const file = keptAnswer(project.root, work, round.round, reviewer);
+    if (!existsSync(file)) continue;
+    recordAnswer(project, work, round, reviewer, readFileSync(file, "utf8"), log);
+    rmSync(file);
+  }
+}
+
 /** `honsha review record`: records the answers that were kept as the reviewers ended, and says what comes next. */
 export function reviewRecordKept(folder: string, log: Log): void {
-  const { root } = projectAt(folder);
+  const project = projectAt(folder);
+  const { root } = project;
   const work = currentWork(root);
   const round = readRounds(root, work.name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
   const missing = missingReports(round);
   if (missing.length === 0)
     throw new Error(`round ${round.round} is recorded already: a new report belongs to a new round`);
-  const kept = missing.filter((reviewer) => existsSync(keptAnswer(root, work.name, round.round, reviewer)));
-  if (kept.length === 0) {
+  if (!missing.some((reviewer) => existsSync(keptAnswer(root, work.name, round.round, reviewer)))) {
     throw new Error(
       `no answer is kept for round ${round.round}: start ${missing.map((reviewer) => `honsha:${reviewer}`).join(" and ")} with the prompt that \`honsha review\` prints and nothing more, and run this when the agent has ended`,
     );
   }
-  for (const reviewer of kept) {
-    const file = keptAnswer(root, work.name, round.round, reviewer);
-    reviewRecord(folder, reviewer, readFileSync(file, "utf8"), log);
-    rmSync(file);
-  }
+  recordKept(project, work.name, round, log);
+  whatNext(project, round, log);
 }
 
 /** It takes no option: there is one way to have a change reviewed, and none to make a review lighter. */
@@ -223,6 +227,9 @@ export function review(folder: string, log: Log, scan?: Scan): void {
 
   const rounds = readRounds(root, work.name);
   const last = rounds.at(-1);
+  // What the reviewers answered is recorded before anything is decided from the rounds: whether one stands, the number
+  // of the next, the limit of rounds that fail. An answer left kept would count in none of them.
+  if (last !== undefined) recordKept({ root, profile }, work.name, last, log);
   const reasons = securityReasons(paths, profile, lane);
   const wanted = new Set<Reviewer>(["reviewer"]);
   if (reasons.length > 0 || rounds.some((round) => round.reviewers.includes("security-reviewer")))
@@ -245,10 +252,12 @@ export function review(folder: string, log: Log, scan?: Scan): void {
     }
   }
 
-  // A round whose reports were never all recorded was not run: the new one takes its place and its number.
+  // A round that holds a report is kept, and the new one takes the next number; one that holds none was not run, and
+  // the new one takes its place and its number. What changed is read from the last round that is complete.
   const complete = rounds.filter((round) => missingReports(round).length === 0);
   const earlier = complete.at(-1) ?? null;
-  const number = (earlier?.round ?? 0) + 1;
+  const answered = rounds.filter((round) => missingReports(round).length < round.reviewers.length);
+  const number = (answered.at(-1)?.round ?? 0) + 1;
   if (failedAlone(root) >= ROUND_LIMIT) throw new Error(STOP);
 
   // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
@@ -328,11 +337,36 @@ const STOP =
   `${ROUND_LIMIT} rounds have failed since the person last wrote. Stop here: give them the findings that still fail, in the ` +
   "reviewers' words, and what you recommend. The next round runs after their answer";
 
+/** Records one reviewer's answer, as `honsha review record` records each that is kept, and says what comes next. */
 export function reviewRecord(folder: string, reviewer: string, answer: string, log: Log): void {
-  const { root, profile } = projectAt(folder);
-  const work = currentWork(root);
-  const round = readRounds(root, work.name).at(-1);
+  const project = projectAt(folder);
+  const work = currentWork(project.root);
+  const round = readRounds(project.root, work.name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
+  recordAnswer(project, work.name, round, reviewer, answer, log);
+  whatNext(project, round, log);
+}
+
+/** Whether a round holds a recorded report that fails it. */
+function failedSoFar(round: Round): boolean {
+  return round.reviewers.some((reviewer) => {
+    const report = round.reports[reviewer];
+    return report !== undefined && parseReport(report).verdict === "fail";
+  });
+}
+
+/**
+ * Records a reviewer's answer in its round, and says what it holds. A round counts once among those failed since the
+ * person last wrote, at its first report that fails it, so that one that is never complete counts as well.
+ */
+function recordAnswer(
+  { root, profile }: Project,
+  work: string,
+  round: Round,
+  reviewer: string,
+  answer: string,
+  log: Log,
+): void {
   if (!isReviewer(reviewer) || !round.reviewers.includes(reviewer)) {
     throw new Error(
       `round ${round.round} is read by ${round.reviewers.join(" and ")}, and "${reviewer}" is not among them`,
@@ -349,8 +383,10 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
       `the report is of commit ${report.commit}, and round ${round.round} is of ${round.head.slice(0, 7)}: it is not this round's`,
     );
   }
-  writeFileSync(join(roundFolder(root, work.name, round.round), `${reviewer}.md`), reportText(answer));
+  const failedBefore = failedSoFar(round);
+  writeFileSync(join(roundFolder(root, work, round.round), `${reviewer}.md`), reportText(answer));
   round.reports[reviewer] = reportText(answer);
+  if (report.verdict === "fail" && !failedBefore) countFailedAlone(root);
   log(`recorded ${reviewer}: ${report.verdict}${findingsLine(report.findings)}`);
   if (report.overruled)
     log(
@@ -372,15 +408,17 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
       "the person decided about it too, name it by its round and its number. A finding that the work corrects is told by its correction, its test and its lesson, as any other.",
     );
   }
+}
 
+/** Says what comes next in a round whose kept answers are recorded: who is still to come, or how the round ended. */
+function whatNext({ root, profile }: Project, round: Round, log: Log): void {
   const missing = missingReports(round);
   if (missing.length > 0) {
-    // Where another answer is kept already, the record that follows this one says where the round stands.
-    if (missing.some((each) => existsSync(keptAnswer(root, work.name, round.round, each)))) return;
     return log(
       `Still to come in round ${round.round}: ${missing.join(", ")}. Start it as \`honsha review\` says, then run \`honsha review record\` again.`,
     );
   }
+  const guarded = profile.public && round.reviewers.includes("security-reviewer");
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. Go on to finish the work.`);
@@ -390,7 +428,7 @@ export function reviewRecord(folder: string, reviewer: string, answer: string, l
         : "What it left open is copied into the work's file when the work closes. A change of the code now is read by",
     );
     log("another round: correct a low finding only where that is worth it.");
-  } else if (countFailedAlone(root) >= ROUND_LIMIT) {
+  } else if (failedAlone(root) >= ROUND_LIMIT) {
     log(`Round ${round.round} failed. ${STOP}.`);
   } else {
     log(
