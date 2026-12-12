@@ -45,8 +45,8 @@ Out:
 
 1. In a project with `provider: "other"` and `verify: ["mvn verify"]`, whose tracked `.github/workflows/check.yml` is
    removed from the working folder and the removal not committed, `honsha doctor` runs to its end and says
-   `unknown  whether .github/workflows/check.yml runs the project's checks: git tracks it, and the working folder does
-   not hold it`, and says no `missing  a pipeline on the host` line.
+   `unknown  whether .github/workflows/check.yml runs the project's checks: git tracks it, and the working folder does not hold it`,
+   and says no `missing  a pipeline on the host` line.
 2. With a `.gitlab-ci.yml` that runs `mvn verify` there as well, it says that a pipeline of the repository runs
    `mvn verify`, as today, then the `unknown` line of criterion 1.
 3. A missing pipeline whose name git would quote, `.github/workflows/check\x7f.yml`, is named as `shownName` quotes it.
