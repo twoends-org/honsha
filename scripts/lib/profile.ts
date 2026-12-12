@@ -4,6 +4,7 @@
 
 import { readFileSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
+import { parseObject } from "./json.ts";
 import { PROFILE_FILE } from "./paths.ts";
 
 export type Provider = "github" | "other" | "none";
@@ -143,16 +144,7 @@ const CHECKS: { [Key in keyof Profile]: [(value: unknown) => boolean, string] } 
 
 /** Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go. */
 export function parseProfile(text: string): Profile {
-  let data: unknown;
-  try {
-    data = JSON.parse(text);
-  } catch (error) {
-    throw new Error(`${PROFILE_FILE} is not valid JSON: ${(error as Error).message}`, { cause: error });
-  }
-  if (typeof data !== "object" || data === null || Array.isArray(data)) {
-    throw new Error(`${PROFILE_FILE} must hold one JSON object`);
-  }
-  const given = data as Record<string, unknown>;
+  const given = parseObject(text, PROFILE_FILE, "with the keys of the profile");
   const problems: string[] = [];
   for (const [key, value] of Object.entries(given)) {
     if (!Object.hasOwn(CHECKS, key)) {
