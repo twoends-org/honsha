@@ -107,7 +107,8 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### Left over
 
-nothing
+- `commandsOf` drops a word that is empty, so `git config core.hooksPath ""` reads as a read and goes on. Keeping
+  empty words would change how every refusal reads a line, so it is outside this work.
 
 ### Review
 
