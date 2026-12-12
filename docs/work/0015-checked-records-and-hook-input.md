@@ -180,6 +180,10 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   read before as a report with no hole: that is what reading it through `parseObject` does.
 - The schedule hook now ends through `endHook`, as the edit gate and the shell guard do, since it has two refusals:
   what it prints and its codes are the same.
+- After round 1, `isKind` in `scripts/lib/assessment.ts` and `isReviewer` take any value, so that the checks of a
+  record need no test of a text before them, which no test could reach; each check of `isRoundRecord`, `isMeta` and
+  `isScan` has a wrong record of its own, right in every other field, and its test was seen to fail with the check
+  taken out.
 
 ### Left over
 
