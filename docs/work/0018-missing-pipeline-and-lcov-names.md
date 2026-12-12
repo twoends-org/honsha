@@ -84,9 +84,8 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 ### What changed
 
 - `honsha doctor` reads only the tracked pipelines that the working folder holds. One that git tracks and the folder
-  lacks, removed and not committed or left out by a sparse checkout, is said as `unknown  whether <name> runs the
-  project's checks: git tracks it, and the working folder does not hold it`, its name as `shownName` shows it, and the
-  doctor runs to its end. Where no pipeline that was read runs a check, such a pipeline keeps the `missing` line from
+  lacks, removed and not committed or left out by a sparse checkout, is said in an `unknown` line, by its name as
+  `shownName` shows it: git tracks it, and the working folder does not hold it. The doctor runs to its end. Where no pipeline that was read runs a check, such a pipeline keeps the `missing` line from
   being said, since it may run one; where the profile names no check, nothing is said, as before.
 - `parseLcov` takes the name after `SF:` as it is written, so a file whose name starts or ends with a space is filed
   under its own name: the coverage gate now counts the lines that a work adds to ` lead.js`, and stops it under the
