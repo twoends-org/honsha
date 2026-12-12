@@ -26,7 +26,7 @@ const STOPPED = {
 interface Change {
   /** The work's name, as its file's. */
   work: string;
-  /** The commit that the work's branch starts from on the default branch. */
+  /** The commit that the work's branch starts from, as `workBase` gives it: every gate reads the change from it. */
   base: string;
 }
 
@@ -62,7 +62,7 @@ export interface Gates {
  */
 export function passGates(project: Project, step: keyof typeof STOPPED, change: Change, log: Log, scan?: Scan): Gates {
   const stop = (problem: string): Error => new Error(`${STOPPED[step]}: ${problem}`);
-  const secrets = workSecrets(project.root, project.profile.defaultBranch, change.work);
+  const secrets = workSecrets(project.root, change.base, change.work);
   if (secrets.problem !== null) throw stop(secrets.problem);
   log(secrets.line);
   const changed = changedSince(project.root, change.work, change.base, "HEAD");

@@ -42,6 +42,42 @@ export function currentWork(root: string): CurrentWork {
   return { name, branch, path, text: readFileSync(join(root, path), "utf8") };
 }
 
+export interface WorkBase {
+  /** The commit that the work's branch starts from, or null where the default branch is no branch here. */
+  commit: string | null;
+  /** The branch that it was taken on: the default one, or origin's, as `origin/main`. */
+  branch: string;
+  /** What the command that took it prints of it, or null where there is nothing to say. */
+  line: string | null;
+}
+
+/**
+ * The base of the work's branch: the commit where it leaves the default branch, from which every gate and choice of a
+ * command reads the change. The person merges on the host, and the local default branch follows only when a work is
+ * opened: a work that brought in since what the host merged would otherwise read it as its own. So the base is taken on
+ * origin's branch, as the last fetch left it, where that holds the local one and is ahead of it. It reads refs alone and
+ * fetches nothing: a command that judges a change does not reach the network. Where the two have parted, the local
+ * one is read, and the person is told. A command takes it once, and hands its commit to every place that reads the
+ * change.
+ */
+export function workBase(root: string, defaultBranch: string): WorkBase {
+  const local = `refs/heads/${defaultBranch}`;
+  const remote = `refs/remotes/origin/${defaultBranch}`;
+  const from = (ref: string): string | null => git(root, "merge-base", "HEAD", ref);
+  // Where origin's branch is missing, or holds nothing that the local one lacks, as where the local one is missing.
+  const behind = Number(git(root, "rev-list", "--count", `${local}..${remote}`) ?? 0);
+  if (behind === 0) return { commit: from(local), branch: defaultBranch, line: null };
+  const lag = `${defaultBranch} is ${behind} commit${behind === 1 ? "" : "s"} behind origin/${defaultBranch}`;
+  if (git(root, "merge-base", "--is-ancestor", local, remote) !== null) {
+    const line = `warning  ${lag}, as the last fetch left it: the change is read from origin/${defaultBranch}`;
+    return { commit: from(remote), branch: `origin/${defaultBranch}`, line };
+  }
+  const line =
+    `warning  ${lag} and cannot simply follow it, as the last fetch left them: the change is read from ${defaultBranch}, ` +
+    `and may hold as the work's own what origin/${defaultBranch} brought in: tell the person, who brings the two together`;
+  return { commit: from(local), branch: defaultBranch, line };
+}
+
 export interface SinceApproval {
   /** The first commit of the work's branch whose file holds an approved plan, in short. */
   commit: string;
@@ -53,10 +89,9 @@ export interface SinceApproval {
  * What a work asks now that it did not ask when its plan was approved, or null where it asks the same, and in a work
  * with no approved plan. The approval is read where git holds it: in the first commit whose file has it, so that the
  * author of a change cannot word the criteria to fit what was built without the person and the reviewers seeing it.
+ * `base` is the work's, as `workBase` gives it.
  */
-export function sinceApproval(root: string, defaultBranch: string, work: CurrentWork): SinceApproval | null {
-  const base = git(root, "merge-base", defaultBranch, "HEAD");
-  if (base === null) return null;
+export function sinceApproval(root: string, base: string, work: CurrentWork): SinceApproval | null {
   const commits = git(root, "log", "--reverse", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
   for (const commit of commits.split("\n").filter((each) => each !== "")) {
     const then = git(root, "show", `${commit}:${work.path}`);
@@ -70,11 +105,11 @@ export function sinceApproval(root: string, defaultBranch: string, work: Current
 /**
  * What is wrong where the work's lane is smaller than one that a commit of the work held, or null. A lane is never
  * made smaller, and the line is the author's to write: git holds what it was. A lane that was changed before the
- * work's file was first committed is the one that the work was opened in.
+ * work's file was first committed is the one that the work was opened in. `base` is the work's, as `workBase` gives
+ * it, or null where there is none.
  */
-export function loweredLane(root: string, defaultBranch: string, work: CurrentWork): string | null {
+export function loweredLane(root: string, base: string | null, work: CurrentWork): string | null {
   const now = parseWork(work.text).header.get("Lane") ?? "";
-  const base = git(root, "merge-base", defaultBranch, "HEAD");
   if (!isLane(now) || base === null) return null;
   const commits = git(root, "log", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
   let largest: Lane = now;

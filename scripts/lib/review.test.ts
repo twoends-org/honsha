@@ -200,7 +200,7 @@ const pack = renderPack({
   round: 2,
   head: "b".repeat(40),
   base: "a".repeat(40),
-  defaultBranch: "main",
+  baseBranch: "origin/main",
   language: "it",
   reviewers: ["reviewer", "security-reviewer"],
   folder: "C:/repo/.git/honsha/review/0007-add-login/round-2",
@@ -232,6 +232,8 @@ const pack = renderPack({
 test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
   assert.match(pack, /^# Review pack: 0007-add-login, round 2$/m);
   assert.match(pack, new RegExp(`^- Commit: ${"b".repeat(40)}$`, "m"));
+  // The base is named with the branch that it was taken on: origin's, where the local one lagged.
+  assert.match(pack, new RegExp(`^- Base: ${"a".repeat(40)}, on \`origin/main\`$`, "m"));
   assert.match(pack, /^## Files\n\nA\tsrc\/auth\.ts\nR100\tsrc\/old\.ts\t"src\/new\\u007f\.ts"\n\n## /m);
   assert.match(pack, /round-2\/diff\.patch`/);
   assert.match(pack, /round-2\/since\.patch`/);
@@ -281,6 +283,7 @@ test("the pack carries the cards, each under the pack's title with its headings 
 test("a first round's pack names no earlier round", () => {
   const first = renderPack({ ...parsePackInput(), earlier: null, securityReasons: [] });
   assert.doesNotMatch(first, /since\.patch|last report|Security is reviewed/);
+  assert.match(first, new RegExp(`^- Base: ${"a".repeat(40)}, on \`main\`$`, "m"));
 });
 
 test("the pack shows what the work asks now and did not when its plan was approved, and nothing where it asks the same", () => {
@@ -297,7 +300,7 @@ function parsePackInput() {
     round: 1,
     head: "b".repeat(40),
     base: "a".repeat(40),
-    defaultBranch: "main",
+    baseBranch: "main",
     language: "en",
     reviewers: ["reviewer" as const],
     folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",

@@ -221,7 +221,8 @@ export interface PackInput {
   round: number;
   head: string;
   base: string;
-  defaultBranch: string;
+  /** The branch that the base was taken on: the default one, or origin's, as `origin/main`, where the local one lags. */
+  baseBranch: string;
   /** The language of the project's documents: the work's file, which is one, receives what the reviewers leave open. */
   language: string;
   reviewers: Reviewer[];
@@ -257,7 +258,7 @@ export function renderPack(input: PackInput): string {
     `# Review pack: ${input.work}, round ${input.round}`,
     "",
     `- Commit: ${input.head}`,
-    `- Base: ${input.base}, on \`${input.defaultBranch}\``,
+    `- Base: ${input.base}, on \`${input.baseBranch}\``,
     `- The language of your answer's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
     `- The whole change: \`${input.folder}/diff.patch\``,
     ...(earlier === null
@@ -314,6 +315,11 @@ export function renderPack(input: PackInput): string {
 export interface Round {
   round: number;
   head: string;
+  /**
+   * The commit that the round read the change from: it stands only for the same change read from the same base. A
+   * round built before rounds kept it has none, and stands on its change.
+   */
+  base?: string;
   reviewers: Reviewer[];
   /** The mark of what the work's file asked when the pack was built: a round reads the change against that. */
   asked?: string;

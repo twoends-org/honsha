@@ -25,6 +25,7 @@ import {
   type Project,
   type SinceApproval,
   unreadMessages,
+  workBase,
 } from "../lib/project.ts";
 import {
   BRANCH_PREFIX,
@@ -226,10 +227,13 @@ interface Examined extends Gates {
  */
 function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Examined {
   const { root, profile } = project;
+  // Taken once, and handed to everything here that reads the change.
+  const base = workBase(root, profile.defaultBranch);
+  if (base.line !== null) log(base.line);
   const lane = parseWork(work.text).header.get("Lane") ?? "";
-  const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"));
+  const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"), base.commit);
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
-  const lowered = loweredLane(root, profile.defaultBranch, work);
+  const lowered = loweredLane(root, base.commit, work);
   if (lowered !== null) problems.push(lowered);
   for (const document of templateDocuments(root)) {
     problems.push(
@@ -239,15 +243,15 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") problems.push(`there are changes that are not committed:\n${uncommitted}`);
   problems.push(...review.problems);
-  if (problems.length > 0) {
+  // Where there is no base, the review's standing lists it among the problems.
+  if (problems.length > 0 || base.commit === null) {
     for (const problem of problems) log(`missing  ${problem}`);
     throw new Error(
       `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
     );
   }
-  const base = mustGit(root, "merge-base", profile.defaultBranch, "HEAD");
-  const gates = passGates(project, "close", { work: work.name, base }, log, scan);
-  return { ...gates, review, changed: sinceApproval(root, profile.defaultBranch, work) };
+  const gates = passGates(project, "close", { work: work.name, base: base.commit }, log, scan);
+  return { ...gates, review, changed: sinceApproval(root, base.commit, work) };
 }
 
 /**

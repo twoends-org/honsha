@@ -27,10 +27,17 @@ the keys and their defaults.
 file of ten lessons at most. A project's in `docs/lessons/<topic>.md`, the machine's in `.honsha/lessons/` in the
 person's home, the hub's in its repository's `lessons/<topic>.md`.
 
-**Review round**: in git's own folder, under the work. Its number, the commit that it read, the reviewers that it
-called, and each reviewer's report as the agent gave it: `pass` or `fail`, the commit that it says it read, the count
-of findings by severity (`critical`, `high`, `medium`, `low`), and whether it names a grave hole that was there before
-the change.
+**Review round**: in git's own folder, under the work. Its number, the commit that it read, the base that it read the
+change from, the reviewers that it called, and each reviewer's report as the agent gave it: `pass` or `fail`, the
+commit that it says it read, the count of findings by severity (`critical`, `high`, `medium`, `low`), and whether it
+names a grave hole that was there before the change.
+
+A work's base is the commit where its branch leaves the default branch, or leaves `origin`'s as the last fetch left
+it, where that holds the local one and is ahead of it: `workBase` in `scripts/lib/project.ts`, which fetches nothing.
+`honsha review`, `honsha work check` and `honsha work close` each take it once, and every gate and choice of theirs
+reads the change from it. A round stands for a commit where it read the same change from the same base, with every
+reviewer that the change calls for now; one whose record holds no base, built before rounds kept it, stands on its
+change alone.
 
 A reviewer's answer is kept as its agent ends, the first for a round, which a later one does not replace, until it is
 recorded: by `honsha review record`, or by `honsha review`, which records what is kept for the last round before it
@@ -61,8 +68,9 @@ folder) and `levels.json` (the model and the effort of each level of the agents)
 
 - A file of a project other than the work's own is edited only on a work's branch, and in the standard and planned
   lanes only once the plan carries the person's approval: the edit gate, `scripts/lib/gate.ts`.
-- A work closes only when the last round passed on the commit that is closed, `verify` passes, no secret is in its
-  commits, and the person wrote after the check passed: `honsha work close`, `scripts/commands/work.ts`.
+- A work closes only when the last round passed on the change that is closed, read from the same base, `verify`
+  passes, no secret is in its commits, and the person wrote after the check passed: `honsha work close`,
+  `scripts/commands/work.ts`.
 - A topic of lessons holds ten lessons at most and a field 300 characters: `scripts/lib/lessons.ts`.
 - The person's word is a message that the session's transcript says a person typed, noted by a hook as it came:
   `scripts/lib/project.ts`, `scripts/lib/transcript.ts`. It is written by the hooks and the commands alone: the shell
