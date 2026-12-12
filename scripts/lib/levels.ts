@@ -7,8 +7,16 @@ import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node
 import { join } from "node:path";
 import { isObject, parseObject } from "./json.ts";
 
-export const LEVELS = ["light", "standard", "strong"] as const;
+// Every agent of the plugin's is of one level, and a level that no agent has would be set and change nothing: a second
+// level comes with the first agent that needs it.
+export const LEVELS = ["strong"] as const;
 export type Level = (typeof LEVELS)[number];
+
+/**
+ * The levels that the file took before any agent had them. A file may hold them from then, and is read all the same:
+ * what they hold is read as nothing, a `light` written by hand too, and the next file written leaves them out.
+ */
+const RETIRED: ReadonlySet<string> = new Set(["light", "standard"]);
 
 /** What a level can say of an agent's start, by the names that the platform's tool gives them. */
 export const PARTS = ["model", "effort"] as const;
@@ -39,6 +47,7 @@ export function parseLevels(text: string): Levels {
   const parsed = parseObject(text, LEVELS_FILE, "from a level to what it is");
   const levels: Levels = {};
   for (const [key, value] of Object.entries(parsed)) {
+    if (RETIRED.has(key)) continue;
     const level = LEVELS.find((each) => each === key);
     if (level === undefined)
       throw new Error(`${LEVELS_FILE}: "${key}" is no level: the levels are ${LEVELS.join(", ")}`);

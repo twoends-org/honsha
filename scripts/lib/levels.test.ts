@@ -6,18 +6,14 @@ import { AGENTS_EFFORT, JUDGING, parseLevels, settingOf } from "./levels.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 
 test("the file gives a level its model, its effort or both, and nothing else", () => {
-  assert.deepEqual(parseLevels('{"strong": {"model": " model-x ", "effort": "high"}, "light": {"effort": "low"}}'), {
+  assert.deepEqual(parseLevels('{"strong": {"model": " model-x ", "effort": "high"}}'), {
     strong: { model: "model-x", effort: "high" },
-    light: { effort: "low" },
   });
   assert.deepEqual(parseLevels("{}"), {});
   assert.deepEqual(parseLevels('{"strong": {}}'), {}, "a level that says nothing is no level of the file");
   assert.throws(() => parseLevels("strong: model-x"), /levels\.json is not JSON/);
   assert.throws(() => parseLevels('["model-x"]'), /must hold one JSON object/);
-  assert.throws(
-    () => parseLevels('{"best": {"model": "x"}}'),
-    /"best" is no level: the levels are light, standard, strong/,
-  );
+  assert.throws(() => parseLevels('{"best": {"model": "x"}}'), /"best" is no level: the levels are strong$/);
   assert.throws(() => parseLevels('{"strong": "model-x"}'), /"strong" must hold an object, with model, effort/);
   assert.throws(
     () => parseLevels('{"strong": {"tools": "all"}}'),
@@ -27,14 +23,22 @@ test("the file gives a level its model, its effort or both, and nothing else", (
   assert.throws(() => parseLevels('{"strong": {"effort": 5}}'), /the effort of "strong" must be a name/);
 });
 
+test("a level that the file once took and that no agent had is read as nothing, whatever it holds", () => {
+  assert.deepEqual(
+    parseLevels('{"light": {"effort": "low"}, "standard": {"model": "model-y"}, "strong": {"model": "model-x"}}'),
+    { strong: { model: "model-x" } },
+  );
+  assert.deepEqual(parseLevels('{"light": "model-y", "standard": {"tools": "all"}}'), {});
+});
+
 test("an agent of the plugin's starts as the level of who judges says, and another's as it was asked", () => {
-  const levels = parseLevels(`{"${JUDGING}": {"model": "model-x", "effort": "high"}, "light": {"model": "model-y"}}`);
+  const levels = parseLevels(`{"${JUDGING}": {"model": "model-x", "effort": "high"}}`);
   for (const agent of ["reviewer", "security-reviewer", "security-assessor", "quality-assessor"]) {
     assert.deepEqual(settingOf(`honsha:${agent}`, levels), { model: "model-x", effort: "high" }, agent);
   }
   assert.deepEqual(settingOf("general-purpose", levels), {});
   assert.deepEqual(settingOf("other:reviewer", levels), {});
-  assert.deepEqual(settingOf("honsha:reviewer", { light: { model: "model-y" } }), {});
+  assert.deepEqual(settingOf("honsha:reviewer", {}), {});
 });
 
 test("the effort that the commands say the agents ask for is the one that each agent's file asks for", () => {

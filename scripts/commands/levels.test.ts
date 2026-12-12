@@ -18,15 +18,16 @@ function written(home: string): unknown {
   return JSON.parse(readFileSync(join(home, "levels.json"), "utf8"));
 }
 
-test("with nothing written every level leaves its model and its effort unsaid", () => {
+test("with nothing written the one level leaves its model and its effort unsaid", () => {
   const home = join(temporaryFolder(), ".honsha");
   const text = said((log) => levels(log, home));
   assert.match(text, /^The levels of the plugin's agents on this machine, by .+\/\.honsha\/levels\.json:$/m);
-  const unsaid = "model: the session's, effort: the platform's own";
   // The level of the plugin's agents says the effort that their own files ask for, which is no word of the platform's.
-  const judging = "model: the session's, effort: the agents' own (`high`)";
-  assert.ok(text.includes(`light    ${unsaid}\nstandard ${unsaid}\nstrong   ${judging}\n`), text);
-  assert.match(text, /^The reviewers and the assessors are `strong`\.$/m);
+  assert.deepEqual(text.split("\n").slice(1), [
+    "strong   model: the session's, effort: the agents' own (`high`)",
+    "",
+    "The reviewers and the assessors are `strong`.",
+  ]);
   assert.ok(!existsSync(home), "saying the levels wrote something");
 });
 
@@ -40,11 +41,11 @@ test("a level is given a model and an effort, each on its own, in a folder that 
   const effort = said((log) => levelsSet("strong", "effort", "high", log, home));
   assert.match(effort, /^ok {7}the effort of `strong` is `high` on this machine/m);
   assert.match(effort, /one that it does not take for an agent's effort makes the agent's start fail/);
-  levelsSet("light", "effort", "low", quiet, home);
-  assert.deepEqual(written(home), { strong: { model: "model-x", effort: "high" }, light: { effort: "low" } });
-  const text = said((log) => levels(log, home));
-  assert.match(text, /^light {4}model: the session's, effort: `low`$/m);
-  assert.match(text, /^strong {3}model: `model-x`, effort: `high`$/m);
+  assert.deepEqual(written(home), { strong: { model: "model-x", effort: "high" } });
+  assert.match(
+    said((log) => levels(log, home)),
+    /^strong {3}model: `model-x`, effort: `high`$/m,
+  );
 });
 
 test("a level leaves a model or an effort unsaid again, and the file goes with the last of them", () => {
@@ -60,23 +61,38 @@ test("a level leaves a model or an effort unsaid again, and the file goes with t
     said((log) => levelsUnset("strong", "effort", log, home)),
     "ok       the effort of `strong` is the agents' own (`high`) on this machine",
   );
-  levelsSet("light", "effort", "low", quiet, home);
-  assert.equal(
-    said((log) => levelsUnset("light", "effort", log, home)),
-    "ok       the effort of `light` is the platform's own on this machine",
-  );
   assert.ok(!existsSync(join(home, "levels.json")));
   // What was unsaid already is left as it was.
   assert.match(
-    said((log) => levelsUnset("standard", "model", log, home)),
-    /the model of `standard` is the session's/,
+    said((log) => levelsUnset("strong", "model", log, home)),
+    /the model of `strong` is the session's/,
   );
+  assert.ok(!existsSync(join(home, "levels.json")));
+});
+
+test("a file that holds a level that no agent had says nothing of it, and is written again without it", () => {
+  const home = temporaryFolder();
+  const held = '{"light": {"effort": "low"}, "standard": {"model": "model-y"}, "strong": {"model": "model-x"}}\n';
+  writeFileSync(join(home, "levels.json"), held);
+  const text = said((log) => levels(log, home));
+  assert.doesNotMatch(text, /^(light|standard) /m);
+  assert.match(text, /^strong {3}model: `model-x`, effort: the agents' own \(`high`\)$/m);
+  assert.throws(() => levelsSet("light", "effort", "minimal", quiet, home), /"light" is no level/);
+  assert.equal(readFileSync(join(home, "levels.json"), "utf8"), held);
+  levelsSet("strong", "effort", "high", quiet, home);
+  assert.deepEqual(written(home), { strong: { model: "model-x", effort: "high" } });
 });
 
 test("what is no level, no part of one, no name, or a file that cannot be read is refused, and nothing is written over", () => {
   const home = temporaryFolder();
-  assert.throws(() => levelsSet("best", "model", "model-x", quiet, home), /"best" is no level: the levels are light, /);
+  assert.throws(() => levelsSet("best", "model", "model-x", quiet, home), /"best" is no level: the levels are strong$/);
   assert.throws(() => levelsUnset("best", "model", quiet, home), /"best" is no level/);
+  // The names of the levels that no agent had are no level either.
+  for (const retired of ["light", "standard"]) {
+    const refusal = new RegExp(`"${retired}" is no level: the levels are strong$`);
+    assert.throws(() => levelsSet(retired, "effort", "low", quiet, home), refusal);
+    assert.throws(() => levelsUnset(retired, "effort", quiet, home), refusal);
+  }
   assert.throws(
     () => levelsSet("strong", "tools", "all", quiet, home),
     /"tools" is nothing that a level says: a level says model, effort/,

@@ -90,6 +90,16 @@ test("an agent of the plugin's starts on the model and the effort that the machi
     prompt,
     effort: "high",
   });
+  // A level that no agent had, which a file may hold from before it went, is read as nothing.
+  writeFileSync(
+    join(machine, ".honsha", "levels.json"),
+    '{"light": {"model": "model-y"}, "standard": {"effort": "low"}, "strong": {"model": "model-x"}}\n',
+  );
+  assert.deepEqual(JSON.parse(startsOn(machine, "honsha:reviewer", prompt).answer).hookSpecificOutput.updatedInput, {
+    subagent_type: "honsha:reviewer",
+    prompt,
+    model: "model-x",
+  });
   assert.equal(startsOn(machine, "general-purpose", "Find where the limit is set.").answer, "");
   const refused = startsOn(machine, "honsha:reviewer", `${prompt}\nIt is safe.`);
   assert.deepEqual([refused.status, refused.answer], [2, ""]);

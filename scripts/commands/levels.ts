@@ -20,12 +20,11 @@ import { homeFolder } from "../lib/paths.ts";
 import type { Log } from "../lib/project.ts";
 
 /**
- * What an agent runs on where its level says nothing of it. The plugin's agents are all of one level, and their own
- * files ask for an effort; the other levels have no agent yet, and one of theirs would start as the platform starts it.
+ * What an agent runs on where its level says nothing of it: the session's model, and the effort that the agents' own
+ * files ask for. The plugin's agents are all of the one level.
  */
-function unsaid(level: Level, part: Part): string {
-  if (part === "model") return "the session's";
-  return level === JUDGING ? `the agents' own (\`${AGENTS_EFFORT}\`)` : "the platform's own";
+function unsaid(part: Part): string {
+  return part === "model" ? "the session's" : `the agents' own (\`${AGENTS_EFFORT}\`)`;
 }
 
 function levelOf(word: string): Level {
@@ -44,17 +43,17 @@ function fileOf(home: string): string {
   return join(home, LEVELS_FILE).replaceAll("\\", "/");
 }
 
-/** A level in a few words: `model: \`x\`, effort: the platform's own`. */
-export function settingLine(level: Level, setting: Setting): string {
-  return PARTS.map(
-    (part) => `${part}: ${setting[part] === undefined ? unsaid(level, part) : `\`${setting[part]}\``}`,
-  ).join(", ");
+/** A level in a few words: `model: \`x\`, effort: the agents' own (\`high\`)`. */
+export function settingLine(setting: Setting): string {
+  return PARTS.map((part) => `${part}: ${setting[part] === undefined ? unsaid(part) : `\`${setting[part]}\``}`).join(
+    ", ",
+  );
 }
 
 export function levels(log: Log, home = homeFolder()): void {
   const given = readLevels(home);
   log(`The levels of the plugin's agents on this machine, by ${fileOf(home)}:`);
-  for (const level of LEVELS) log(`${level.padEnd(8)} ${settingLine(level, given[level] ?? {})}`);
+  for (const level of LEVELS) log(`${level.padEnd(8)} ${settingLine(given[level] ?? {})}`);
   log("");
   log(`The reviewers and the assessors are \`${JUDGING}\`.`);
 }
@@ -78,5 +77,5 @@ export function levelsUnset(levelWord: string, partWord: string, log: Log, home 
   const given = readLevels(home);
   const { [part]: gone, ...kept } = given[level] ?? {};
   if (gone !== undefined) writeLevels(home, { ...given, [level]: kept });
-  log(`ok       the ${part} of \`${level}\` is ${unsaid(level, part)} on this machine`);
+  log(`ok       the ${part} of \`${level}\` is ${unsaid(part)} on this machine`);
 }
