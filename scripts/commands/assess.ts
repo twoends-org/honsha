@@ -105,15 +105,27 @@ function openAssessment(folder: string, today: string, kinds: Kind[], log: Log):
     );
   }
   const title = `${kinds.join(" and ")} assessment`;
+  // What opening the work says is the session's to read: that the default branch may be behind its host, the lessons.
+  // Its next step, to write the Intent, is not an assessment's, which writes the Intent itself. A blank line goes on
+  // only before a line that is passed on: what `assess` prints after it, the scans or the agents to start, opens with
+  // a blank line of its own.
+  let blank = false;
   workNew(
     folder,
     { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), today },
-    () => {},
+    (line) => {
+      if (line.startsWith("Next:")) return;
+      if (line === "") {
+        blank = true;
+        return;
+      }
+      if (blank) log("");
+      blank = false;
+      log(line);
+    },
   );
   const work = currentWork(root);
   writeFileSync(join(root, work.path), filledIn(work.text, profile.defaultBranch, kinds));
-  log(`created  ${work.path}`);
-  log(`switched to ${work.branch}`);
   return work;
 }
 
@@ -202,6 +214,7 @@ export function assess(folder: string, named: string[], today: string, log: Log)
       writeFileSync(join(target, `${kind}-pack.md`), packOf(kind, project, meta, tracked));
     }
     writeFileSync(join(target, "meta.json"), `${JSON.stringify(meta, null, 2)}\n`);
+    if (meta.scans.length > 0) log("");
     for (const scan of meta.scans) log(scanLine(scan));
   }
   const missing = notRecorded(root, meta);
