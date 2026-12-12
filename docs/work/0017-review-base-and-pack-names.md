@@ -1,10 +1,11 @@
 # 0017 Take a work's base once, on origin's default branch where the local one lags, and quote the pack's files
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0017-review-base-and-pack-names
 - Backlog: 0063
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -167,8 +168,21 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on c9eec90: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] README.md:212-213 — "they fetch nothing, and say which they read" is not quite what happens: when the base is taken on the local branch and nothing lags, the commands print nothing, as criterion 3 requires. Only the pack's `Base` line names the branch then. A reader expecting a line in every case would not find one. "and say so where they read origin's" would be accurate.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 133 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit c9eec90, 2026-12-12, by `honsha work close`.
