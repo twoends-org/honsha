@@ -11,10 +11,13 @@
   `scripts/start.mjs` imports nothing of the plugin's until it knows that Node.js can run it.
 - **Validation**: every file of one JSON object that a person writes or edits (`honsha.json`, `levels.json`,
   `hub.json`) goes through `parseObject` in `scripts/lib/json.ts`, whose error names the file and where it breaks and
-  repeats none of its text; the plugin's own records in git's folder are not among them; the profile's
-  keys in `scripts/lib/profile.ts`, which refuses a key that it does not know and a path that climbs with `..`; what the
-  platform gives a hook in the hook that reads it; a reviewer's answer in `scripts/lib/review.ts`; a lesson's form and
-  size in `scripts/lib/lessons.ts`; the arguments of a command with `parseArgs` in `scripts/cli.ts`.
+  repeats none of its text, and so does OSV-Scanner's report; the plugin's own records in git's folder (the
+  `meta.json` of a review round and of an assessment) go through `readRecord` there, which checks the fields that the
+  code reads and ends its error with the way out; the profile's keys in `scripts/lib/profile.ts`, which refuses a key
+  that it does not know and a path that climbs with `..`; what the platform gives a hook through `readInput` in
+  `scripts/lib/hook.ts`, each field checked in the hook that reads it, and in a project that has joined a guard
+  refuses an input that it cannot read; a reviewer's answer in `scripts/lib/review.ts`; a lesson's form and size in
+  `scripts/lib/lessons.ts`; the arguments of a command with `parseArgs` in `scripts/cli.ts`.
 
 ## Commits
 

@@ -32,6 +32,10 @@ called, and each reviewer's report as the agent gave it: `pass` or `fail`, the c
 of findings by severity (`critical`, `high`, `medium`, `low`), and whether it names a grave hole that was there before
 the change.
 
+A round whose record (`meta.json`) cannot be read, or is not as the plugin writes it, stops every command that reads
+the rounds, with the file's path and the way out: its folder holds the reports recorded in it, and goes only on the
+person's word; `honsha review` then builds the round again.
+
 A reviewer's answer is kept as its agent ends, the first for a round, which a later one does not replace, until it is
 recorded: by `honsha review record`, or by `honsha review`, which records what is kept for the last round before it
 decides anything. An answer, kept or recorded, is never erased: a round that holds a report is never built again, and
