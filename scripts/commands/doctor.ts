@@ -128,8 +128,9 @@ const COMMIT_NAME = /^[0-9a-f]{7,40}$/;
 /**
  * Which commit of the plugin runs, and from which folder. Where the folder holds a repository of its own, a clone as
  * in development, its git says, and whether it holds changes not committed; elsewhere the folder's name, which Claude
- * Code gives the copy that it installs, with no `.git`. A folder with no `.git` is never asked of git: a repository
- * that holds it is not the plugin's. A git that does not start leaves the commit unknown, and is said in its own line.
+ * Code gives the copy that it installs, with no `.git`. A repository that holds the folder is not the plugin's: git
+ * reads the folder's own `.git` alone, which it would pass over for one above where it is no repository. A git that
+ * does not start leaves the commit unknown, and is said in its own line.
  */
 function pluginLine(plugin: string): string {
   const where = plugin.replaceAll("\\", "/");
@@ -141,14 +142,14 @@ function pluginLine(plugin: string): string {
   }
   const asked = (...args: string[]): string | null => {
     try {
-      return git(plugin, ...args);
+      return git(plugin, "--git-dir=.git", "--work-tree=.", ...args);
     } catch {
       return null;
     }
   };
   const commit = asked("rev-parse", "--short=12", "HEAD");
   if (commit === null)
-    return `unknown  which commit of the plugin runs, from its clone ${where}: git reads no commit there`;
+    return `unknown  which commit of the plugin runs, from ${where}: git reads no commit in the folder's own .git`;
   const changed = (asked("--no-optional-locks", "status", "--porcelain") ?? "") !== "";
   return `ok       the plugin runs at commit ${commit}, from its clone ${where}${changed ? ", with changes not committed" : ""}`;
 }

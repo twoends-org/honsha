@@ -64,10 +64,8 @@ test("it says first which commit of the plugin runs, and from which folder, by t
 
   // A clone, as in development, is asked of its own git, which also says whether it holds changes not committed.
   const clone = temporaryRepository();
-  assert.equal(
-    firstLine(clone),
-    `unknown  which commit of the plugin runs, from its clone ${slashed(clone)}: git reads no commit there`,
-  );
+  const noCommit = "git reads no commit in the folder's own .git";
+  assert.equal(firstLine(clone), `unknown  which commit of the plugin runs, from ${slashed(clone)}: ${noCommit}`);
   commitFile(clone, "README.md", "one\n");
   const commit = mustGit(clone, "rev-parse", "--short=12", "HEAD");
   const fromClone = `ok       the plugin runs at commit ${commit}, from its clone ${slashed(clone)}`;
@@ -80,6 +78,9 @@ test("it says first which commit of the plugin runs, and from which folder, by t
   const inside = join(clone, "plugin");
   mkdirSync(inside);
   assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${named}`);
+  // Nor is one whose own `.git` is no repository: git, left to itself, would pass it over for the one above it.
+  mkdirSync(join(inside, ".git"));
+  assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${noCommit}`);
   const plain = temporaryFolder();
   assert.equal(firstLine(plain), `unknown  which commit of the plugin runs, from ${slashed(plain)}: ${named}`);
 });
