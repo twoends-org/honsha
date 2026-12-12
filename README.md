@@ -263,6 +263,11 @@ To try it from a checkout, for one session and without installing it:
 claude --plugin-dir <this folder>
 ```
 
+The manifest names no version, so each commit is one. `honsha doctor` says first which commit of the plugin runs, and
+from which folder: Claude Code names the folder of the copy that it installs by the commit's first hex digits, as
+`~/.claude/plugins/cache/<marketplace>/<plugin>/<12 hex digits>`, and a checkout that holds its own `.git` is asked
+of its git, which also says whether it holds changes not committed.
+
 `honsha` is a command of the session: Claude Code puts the plugin's `bin` folder on the path of the shell of its Bash
 tool, and that is where the commands of this file are run. A command that this file calls the person's is one that
 the session runs when they ask for it.
