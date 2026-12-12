@@ -536,8 +536,8 @@ test("a line that names what a session reads there and holds a sign of expansion
     "git log --oneline @{u}.. && ls .git/honsha/scans/0007-add-login",
     // A quote that the shell takes as it is opens nothing: escaped, in a comment, in the text of a here-document.
     "echo \\' && cd .git/honsha/review && rm -rf \"$OLDPWD\" \\'",
-    "# don't\ncd .git/honsha/review && rm -rf \"$OLDPWD\"",
-    "cat <<EOF\nit's\nEOF\ncd .git/honsha/review && rm -rf \"$OLDPWD\"",
+    '# don\'t\ncd .git/honsha/review && rm -rf "$OLDPWD"',
+    'cat <<EOF\nit\'s\nEOF\ncd .git/honsha/review && rm -rf "$OLDPWD"',
   ];
   for (const line of expanded) {
     assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
@@ -549,7 +549,10 @@ test("a line that names what a session reads there and holds a sign of expansion
   const line = "gh pr create --title 'Why? {x} $y' --body-file .git/honsha/pull-request/0007-add-login.md";
   assert.equal(wordRefusal(line), null);
   assert.equal(wordRefusal(line, true), null);
-  assert.equal(wordRefusal("gh pr create --title 'it''s $1' --body-file .git/honsha/pull-request/0007-x.md", true), null);
+  assert.equal(
+    wordRefusal("gh pr create --title 'it''s $1' --body-file .git/honsha/pull-request/0007-x.md", true),
+    null,
+  );
 });
 
 test("a line that runs the hook of the person's message by hand is refused", () => {
