@@ -1,10 +1,11 @@
 # 0011 Keep strong as the one level of the agents until a second level has an agent
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0011-strong-level-alone
 - Backlog: 0045
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -83,8 +84,22 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 5670ac7: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/cli.ts:217 — The help text for `levels set` and `levels unset` (lines 217 and 232) is criterion 4, but no test reads it: scripts/start.test.ts:50-52 checks only the opening of `help`. If a later edit brought back `light|standard`, help would offer names that the command refuses. The refusal would at least name the one level, so the harm stays small.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 24 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit 5cb007a: Acceptance criteria
+
+Verified on commit 5670ac7, 2026-12-12, by `honsha work close`.
