@@ -306,9 +306,11 @@ pnpm evals --runs 1 --ablation none
 `pnpm evals` runs `claude plugin eval` on the plugin, with the cases' own `fixture.sh` and with no report published,
 and passes on what it is given. A fixture is a bash script, so on Windows the bash that comes with Git is put first
 on the path. The cases run on a copy of the plugin without what git ignores (`.evals-plugin/`, removed as the run
-ends), so that a case starts from the plugin's own files and from short paths. It cleans up after itself: only the
-last run's report stays in `evals/results/`, and the folders that failed runs leave in the temporary folder are
-removed. The cases stop before a shell command: an eval runs the shell in a sandbox, which not every system has.
+ends), so that a case starts from the plugin's own files and from short paths. Each run has a temporary folder of its
+own, where the cases' sandboxes go, so that runs from two worktrees at once leave each other's alone. It cleans up
+after itself: only the last run's report stays in `evals/results/`, and the run's temporary folder is removed as the
+run ends, with what failed cases left there (`--keep-temp` keeps it, and the run says where). The cases stop before a
+shell command: an eval runs the shell in a sandbox, which not every system has.
 
 Every run is a call to a model, so the evals cost money, their outcome can differ from one run to the next, and they
 are no part of `pnpm check`. Whoever changes the plugin runs them, by hand, in two cases:
