@@ -114,7 +114,16 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- In bash, the shell guard refuses a line that holds `case` or `esac` as a word inside `$( )`, however it is quoted,
+  with a message of its own that says to write the `case` outside it and pass its result on through a variable. It no
+  longer counts cases: a `)` inside `$(` always closes it. In PowerShell no word does that, and a `case` outside
+  `$( )` is read as before.
+- The folders in the plugin's folder that the guard lets a line name (`review`, `assessment`, `scans`, `verify.log`,
+  `pull-request`) are written once, in `scripts/lib/gate.ts`. A line that names one of them and holds `..` as a part
+  of a path anywhere in it is refused with the message of the person's word, which now says so; two dots that a
+  letter, a digit or a dot touches, as in `main..HEAD`, count for nothing.
+- The README's shell guard, the description of the shell hook in `hooks/hooks.json` and a lesson of `shell-guard`
+  say it.
 
 ### Deviations
 
@@ -122,7 +131,8 @@ none
 
 ### Left over
 
-nothing
+- The guard still reads a few constructs otherwise than the shell does, as it did before this work. Applying this
+  work's rule to them, to refuse what the guard cannot read as the shell does, is an entry of the hub's backlog.
 
 ### Review
 
