@@ -145,6 +145,10 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   or `#` outside quotes, past which a comment or the text of a here-document may hold a quote that opens nothing.
 - Two lines that the tests let go on before now fall under criterion 5 and are refused: a report's path asked of git
   through `$( )`, and `git log --oneline @{u}..` beside a report's path.
+- PowerShell's quote signs are written once, as PowerShell knows them: from U+2018 to U+201B as a single quote and from
+  U+201C to U+201E as a double one, beside the plain ones. The reading of the commands, its here-strings included, the
+  reading of the signs of expansion and the two dots of a climb use them; bash keeps the plain ones. A typographic
+  quote that closes a text of PowerShell's no longer hides a refused command or a sign of expansion after it.
 - The README's shell guard, the description of the shell hook in `hooks/hooks.json` and two lessons of `shell-guard`
   say it.
 
@@ -154,6 +158,8 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   of a path; after round 2, by the person's decision, the rule took in the signs of expansion as the Scope and
   criterion 5 now say, and the two dots are read with the quotes and the backslash alone, since a line with any other
   such sign is refused.
+- After round 3, by the person's decision, PowerShell's typographic quotes are read as quotes, as the Scope's Out now
+  says, in the reading of the commands as well as in that of the signs of expansion.
 
 ### Left over
 
