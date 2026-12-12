@@ -62,7 +62,7 @@ test("a line of content that looks like a header of the diff is content", () => 
   assert.deepEqual(asLists(addedLines(diff)), { "notes.md": [1, 2, 3, 10] });
 });
 
-test("a file that the change removes, one that is no text and one whose name git quotes add no line", () => {
+test("a file that the change removes and one that is no text add no line", () => {
   const diff = [
     "diff --git a/gone.ts b/gone.ts",
     "--- a/gone.ts",
@@ -72,14 +72,33 @@ test("a file that the change removes, one that is no text and one whose name git
     "-two",
     "diff --git a/logo.png b/logo.png",
     "Binary files a/logo.png and b/logo.png differ",
-    'diff --git "a/a\\"b.ts" "b/a\\"b.ts"',
-    '--- "a/a\\"b.ts"',
-    '+++ "b/a\\"b.ts"',
-    "@@ -1 +1 @@",
-    "-one",
-    "+two",
+    'diff --git "a/odd\\177.png" "b/odd\\177.png"',
+    'Binary files "a/odd\\177.png" and "b/odd\\177.png" differ',
   ].join("\n");
   assert.deepEqual(asLists(addedLines(diff)), {});
+});
+
+test("a file whose name git quotes is read by the name that git holds, each escape undone", () => {
+  // What git writes after `+++ ` for each name: quoted, with C escapes and octal ones for the bytes of the name.
+  const headers: [string, string][] = [
+    ['"b/a\\"b.ts"', 'a"b.ts'],
+    ['"b/back\\\\slash.ts"', "back\\slash.ts"],
+    ['"b/tab\\there.ts"', "tab\there.ts"],
+    ['"b/line\\nfeed.ts"', "line\nfeed.ts"],
+    ['"b/c\\a\\b\\v\\f\\r.ts"', "c\u0007\b\v\f\r.ts"],
+    ['"b/odd\\177.ts"', "odd\u007f.ts"],
+    ['"b/one\\001.ts"', "one\u0001.ts"],
+    ['"b/caf\\303\\251.ts"', "café.ts"],
+    ['"b/with space\\".ts"\t', 'with space".ts'],
+  ];
+  const diff = headers.flatMap(([header], index) => [
+    `diff --git "a/${index}" "b/${index}"`,
+    "--- /dev/null",
+    `+++ ${header}`,
+    "@@ -0,0 +1 @@",
+    `+line ${index}`,
+  ]);
+  assert.deepEqual(asLists(addedLines(diff.join("\n"))), Object.fromEntries(headers.map(([, name]) => [name, [1]])));
 });
 
 const root = resolve("repository");

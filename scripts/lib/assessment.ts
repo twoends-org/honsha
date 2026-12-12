@@ -5,7 +5,7 @@
 
 import { asSection } from "./cards.ts";
 import { laidOut } from "./markdown.ts";
-import { countFindings, findingsLine, reportText, withoutRoot, type Severity } from "./review.ts";
+import { countFindings, findingsLine, reportText, shownName, withoutRoot, type Severity } from "./review.ts";
 import { scanLine, type ScanResult } from "./scan.ts";
 
 export const KINDS = ["security", "quality"] as const;
@@ -175,7 +175,10 @@ export type AssessmentPack = SecurityPack | QualityPack;
 /** The most folders that the pack counts files of: the rest is one line. */
 const FOLDERS_SHOWN = 25;
 
-/** How the tracked files spread over the folders of the root: `src/ (120)`, and the root's own files as `. (7)`. */
+/**
+ * How the tracked files spread over the folders of the root: `src/ (120)`, and the root's own files as `. (7)`. The
+ * names are git's own, and a folder is shown quoted where it has to be.
+ */
 export function folderCounts(tracked: string[]): string[] {
   const counts = new Map<string, number>();
   for (const file of tracked) {
@@ -184,7 +187,7 @@ export function folderCounts(tracked: string[]): string[] {
   }
   const lines = [...counts]
     .toSorted(([one, some], [other, others]) => others - some || one.localeCompare(other))
-    .map(([folder, count]) => `- \`${folder}\` (${count})`);
+    .map(([folder, count]) => `- \`${shownName(folder)}\` (${count})`);
   if (lines.length <= FOLDERS_SHOWN) return lines;
   return [...lines.slice(0, FOLDERS_SHOWN), `- and ${lines.length - FOLDERS_SHOWN} folders more`];
 }

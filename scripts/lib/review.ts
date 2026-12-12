@@ -76,9 +76,10 @@ const QUOTED = /[\p{Cc}"\\]/u;
 
 /**
  * A name as a reader is shown it: as it is, or in double quotes, with every control character escaped, where it holds
- * one, a double quote or a backslash, as git writes such a name. The pack and the terminal show it on one line.
+ * one, a double quote or a backslash, as git writes such a name. The pack and the terminal show it on one line. It is
+ * the one way that the plugin quotes a name for a reader.
  */
-function shownName(name: string): string {
+export function shownName(name: string): string {
   if (!QUOTED.test(name)) return name;
   // What JSON leaves of the control characters, from DEL on, is escaped as the rest.
   return JSON.stringify(name).replaceAll(
