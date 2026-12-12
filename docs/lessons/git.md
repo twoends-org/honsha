@@ -23,3 +23,9 @@
 - Symptom: a test of a name that git quotes needed a real file, as the coverage gate and the doctor read the working folder, and Windows refuses a double quote, a backslash or a control character below 32 in a name.
 - Cause: DEL, \u007f, is a control character that git quotes as \177, and Windows, Linux and macOS all allow it in a file name.
 - Do: name with \u007f the file of a test that git has to quote and that must be on disk, as the tests of odd names in measures.test.ts, assess.test.ts and doctor.test.ts do; for the other characters build the commit with update-index.
+
+## 2026-12-12, 0017-review-base-and-pack-names
+
+- Symptom: honsha review put in a work's pack, as its own, the changes of six other works that the work had brought in from origin/main after the person merged them on GitHub, and its reviewers read them all.
+- Cause: the base was the merge base with the local main, which follows the host only at honsha work new; and each command and gate took a merge base of its own.
+- Do: take a work's base with workBase in scripts/lib/project.ts, once per command, and hand that commit to every gate and choice; a round keeps in its meta.json the base that it read from, and stands only on the same one.
