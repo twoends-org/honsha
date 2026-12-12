@@ -306,8 +306,31 @@ const NO_VERIFY = /^--no-veri(fy?)?$/;
 const COMMIT_SHORT_VALUED = /[mFcCtUuS]/;
 
 /** The long options of `git commit` that take the next word as their value, where no `=` gives it. */
-const COMMIT_LONG_VALUED =
-  /^--(message|file|author|date|reedit-message|reuse-message|fixup|squash|trailer|template|cleanup|pathspec-from-file|unified|inter-hunk-context)$/;
+const COMMIT_LONG_VALUED = [
+  "message",
+  "file",
+  "author",
+  "date",
+  "reedit-message",
+  "reuse-message",
+  "fixup",
+  "squash",
+  "trailer",
+  "template",
+  "cleanup",
+  "pathspec-from-file",
+  "unified",
+  "inter-hunk-context",
+];
+
+/**
+ * Whether the word, as the line gives it, is one of these long options, whole or by the start of its name that git
+ * takes for it. No option of `git commit` or `git config` that takes no value is named by the start of one that takes
+ * one, and git refuses a start that begins two options, so taking a start for the option misses nothing.
+ */
+function namesLong(word: string, names: readonly string[]): boolean {
+  return /^--[a-z]/.test(word) && names.some((name) => name.startsWith(word.slice(2)));
+}
 
 /**
  * Whether the arguments of `git commit`, as the line gives them, skip its hooks: `--no-verify`, or `-n` alone or in a
@@ -320,7 +343,7 @@ function commitSkipsHooks(rest: string[]): boolean {
     const word = literal(given);
     if (word === "--") return false;
     if (NO_VERIFY.test(word)) return true;
-    if (COMMIT_LONG_VALUED.test(given)) at++;
+    if (namesLong(given, COMMIT_LONG_VALUED)) at++;
     else if (/^-[^-]/.test(word)) {
       const letters = given.slice(1);
       const valued = letters.search(COMMIT_SHORT_VALUED);
@@ -341,8 +364,8 @@ function skipsHooks(subcommand: string, options: string[], rest: string[], line:
   return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(literal(word)));
 }
 
-/** The options of `git config` that take the next word as their value, where no `=` gives it. */
-const CONFIG_VALUED = /^(-f|-t|--file|--blob|--type|--value|--url|--default|--comment)$/;
+/** The long options of `git config` that take the next word as their value, where no `=` gives it, as `-f` and `-t` do. */
+const CONFIG_LONG_VALUED = ["file", "blob", "type", "value", "url", "default", "comment"];
 
 /**
  * Whether the arguments of `git config`, as the line gives them, set `core.hooksPath`, which moves git off the
@@ -355,7 +378,7 @@ function setsHooksPath(rest: string[]): boolean {
     const given = rest[at] ?? "";
     const word = literal(given);
     if (/^--(get|unset)/.test(word)) return false;
-    if (CONFIG_VALUED.test(given)) at++;
+    if (/^-[ft]$/.test(given) || namesLong(given, CONFIG_LONG_VALUED)) at++;
     else if (!word.startsWith("-")) named.push(word);
   }
   const name = named.findIndex((word) => /^core\.hookspath$/i.test(word));

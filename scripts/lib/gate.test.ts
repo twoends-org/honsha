@@ -69,6 +69,7 @@ test("a commit, a merge or a push that skips the plugin's git hooks is refused, 
     "git commit -anm x",
     `${commit("feat: add the form")} --no-verify`,
     `${commit("feat: add the form")} -n`,
+    "git commit --mess -- --no-verify",
   ];
   for (const line of commits) assert.match(shell(line) ?? "", /A commit never skips .*: commit without/, line);
   assert.match(shell("git merge --no-verify work/0012-main-menu") ?? "", /A merge never skips .*: merge without/);
@@ -104,6 +105,9 @@ test("a line that sets core.hooksPath with git config is refused, and one that r
     "git config set --comment --get core.hooksPath /dev/null",
     "git config --file .git/config core.hooksPath /dev/null",
     "git config -f --unset core.hooksPath /dev/null",
+    "git config --comm --unset core.hooksPath /dev/null",
+    "git config --typ --get core.hooksPath /dev/null",
+    "git config set --defa --unset-all core.hooksPath /dev/null",
   ];
   for (const line of sets) assert.match(shell(line) ?? "", /`core.hooksPath` is never set from here/, line);
   const fine = [
@@ -136,6 +140,7 @@ test("a commit, a merge and a push that keep the plugin's git hooks go on", () =
     "git commit -m -n",
     "git commit -m --no-verify",
     "git commit --message --no-verify",
+    "git commit --mess -n",
     'git commit -m "docs: say that -n and --no-verify are refused"',
     'git commit -m "docs: never set core.hooksPath"',
     "git commit -m x -- -n",
