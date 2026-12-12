@@ -119,9 +119,12 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   longer counts cases: a `)` inside `$(` always closes it. In PowerShell no word does that, and a `case` outside
   `$( )` is read as before.
 - The folders in the plugin's folder that the guard lets a line name (`review`, `assessment`, `scans`, `verify.log`,
-  `pull-request`) are written once, in `scripts/lib/gate.ts`. A line that names one of them and holds `..` as a part
-  of a path anywhere in it is refused with the message of the person's word, which now says so; two dots that a
-  letter, a digit or a dot touches, as in `main..HEAD`, count for nothing.
+  `pull-request`) are written once, in `scripts/lib/gate.ts`. A line that names one of them and holds `..` as a whole
+  part of a path anywhere in it is refused with the message of the person's word, which now says so. The two dots are
+  read once the shell has taken out of the word a quote, a backslash, a backtick, a brace or a comma between braces,
+  or a `$` before a quote, and count where the line's start or end, a space, a slash or a backslash, a comma, `=`,
+  `:` or an operator of the shell bounds them; in a range such as `main..HEAD`, `HEAD^..` or `@{u}..` they count for
+  nothing.
 - The README's shell guard, the description of the shell hook in `hooks/hooks.json` and a lesson of `shell-guard`
   say it.
 
