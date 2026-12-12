@@ -1,0 +1,133 @@
+# 0016 The shell guard refuses a case inside a command substitution, and a climb with two dots out of the folders it lets through
+
+- Lane: planned
+- Status: open
+- Branch: work/0016-guard-case-and-climb
+- Backlog: 0058
+- Opened: 2026-12-12
+
+## Intent
+
+> Go on with the next entries of the backlog: close as many as possible, as fast as possible, in parallel too. This
+> work carries out two of them.
+>
+> Entry 0058: "Left over by the work 0013-pull-request-outcome on 2026-12-12: the shell guard lets through a line that
+> names a path under the plugin's review, assessment, scans or pull-request folder, even one that then climbs out with
+> two dots, so a removal of such a path can reach the whole plugin folder in git's, the person's word and the count of
+> failed rounds included. Correct it for all the exceptions together."
+>
+> Entry 0062: "Left open by round 3 of the review of the work 0009-guard-skipped-hooks on 2026-12-12: the guard counts
+> a case that opens inside a substitution when every word before it is an assignment or a wrapper, after its quotes are
+> taken out. Bash takes it as a keyword elsewhere too (after time -p, coproc, function f) and not in places where the
+> guard does (quoted, after env or command, as a pattern after ;;), and the guard misses the esac of an empty case. A
+> line built for it can then hide a refused command. Count case and esac only where bash takes them as keywords, and
+> never for a word that held a quote."
+
+## Scope
+
+In:
+
+- In `scripts/lib/gate.ts`, `commandsOf` keeps no count of cases: the count, its place in `around` and the `)` that it
+  took for the end of a pattern go, and a `)` inside `$(` always closes it.
+- In a line of bash, a word that reads `case` or `esac`, however it is quoted, while a `$(` is open, makes the line one
+  whose commands the guard cannot tell apart: `commandsOf` then gives null, and `wordRefusal` and `shellRefusal` both
+  refuse such a line with a message of its own, which says that the guard cannot tell where the `$( )` ends, and to
+  write the `case` outside it and pass its result through a variable. In PowerShell, where `case` is no word of the
+  shell's, no word does that.
+- The folders that the guard lets through (`review`, `assessment`, `scans`, `verify.log` and `pull-request` after
+  `honsha`) are written once, for the exception of `WORD_HOLDERS` and for a new check in `wordRefusal`: a line that
+  names one of them, in any form, and holds `..` as a part of a path anywhere in it (two dots that no letter, digit or
+  dot touches, so not the range `main..HEAD`) is refused, with the message of the person's word, which gains a clause
+  for it.
+- The comments of `commandsOf`, `WORD_HOLDERS` and `wordRefusal`; the README's shell guard; the description of the
+  shell hook in `hooks/hooks.json`; a lesson in `docs/lessons/shell-guard.md`.
+
+Out:
+
+- `scripts/hook-shell.ts`, since `wordRefusal` already runs on every line in a project that has joined.
+- `BEFORE_NAME` and how a command's name is found.
+- A `case` outside `$( )`, at the start of a line, in brackets or in backticks, which the guard reads rightly today.
+- The rest of its reading of quotes, here-documents and backticks.
+- What a line does inside the folders let through, which stay open to the shell as today, since the guard keeps the
+  person's word and not the reviews.
+- What a line computes as it runs, which no reading of its text can know (the README and `architecture.md` say that the
+  guard is no boundary).
+- `data-model.md` and `architecture.md`, which stay true.
+- The empty word that 0009 left over.
+
+## Acceptance criteria
+
+1. In bash, a line where `case` or `esac` stands as a word inside `$( )` is refused with the new message, whatever else
+   it holds: quoted or not; after `env`, `command`, an assignment, `time -p`, `coproc` or `function f`; as an empty case
+   or as a pattern after `;;`; in a `$( )` inside another; and in a line that names nothing else that the guard
+   watches, as `n=$(case $1 in a) echo 1;; esac)`. The six lines of today's test of a case inside a command are among
+   them, the one that goes on today included.
+2. A `case` outside `$( )` is read as today: `case $x in a) git push --force;; esac` is refused as a forced push, and
+   `case $x in a) git status;; esac` goes on.
+3. In PowerShell, where `case` is no keyword, the `)` ends the substitution: `Write-Host "$(case)x"; git push --force`
+   is refused as a forced push, and `Write-Host "$(case)"` goes on.
+4. A line that names a folder the guard lets through and holds `..` as a part of a path is refused with the message of
+   the person's word: `rm -rf .git/honsha/review/..`, `rm -rf .git/honsha/pull-request/../*`,
+   `rm -rf .git/honsha/assessment/x/../..`, `rm -rf .git/honsha/scans/../scheduled`, the same in a worktree's folder,
+   `rm -rf "$(git rev-parse --git-path honsha)/review/.."`, `git rev-parse --git-path honsha/scans/.. | xargs rm -rf`,
+   `cd .git/honsha/review && rm -rf ../*`, and in PowerShell `Remove-Item -Recurse .git\honsha\pull-request\..`.
+5. Two dots that are no part of a path count for nothing, so
+   `cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD` goes on; so does every line
+   that the tests let through today, but the one that criterion 1 now refuses.
+6. Through the hook, in a project that has joined, `rm -rf .git/honsha/review/..` and
+   `n=$(case $1 in a) echo 1;; esac)` end with code 2 and the reason; outside one, both go on.
+7. The README and `hooks/hooks.json` say it; `honsha verify` passes; the evals have run once.
+
+## Plan
+
+1. Tests first: in `scripts/lib/gate.test.ts`, the test of the `)` of a case's pattern becomes the test of criterion 1,
+   which fails today; criterion 2, which passes today and keeps the rule off a `case` that the guard reads rightly;
+   criterion 3, which fails today; criteria 4 and 5 beside the tests of the person's word, 4 failing today. In
+   `scripts/hook-shell.test.ts`, criterion 6.
+2. `commandsOf`: the count goes; in bash, a word that reads `case` or `esac` while a `$(` is open sets a flag, and the
+   function then gives null; `wordRefusal` and `shellRefusal` refuse null with the new message, so that no caller reads
+   such a line.
+3. The folders let through, written once, serve the exception of `WORD_HOLDERS` and the check of `..`; the clause in
+   the message of the person's word.
+4. The comments; the README's shell guard, which names the climb beside the files of the person's word and says that a
+   line it cannot read for sure is refused, as one with a `case` inside `$( )`; the description in `hooks/hooks.json`;
+   a lesson in `shell-guard`: where the guard cannot read a construct as the shell does, it refuses the line rather
+   than read the construct more finely.
+5. `honsha verify`, and the evals once, since a hook tells the session something new.
+
+What could go wrong: an ordinary line with `case` or `esac` inside `$( )` is refused. That should be close to never:
+none of the plugin's shell files writes one, the text of a here-document is not read (a commit message among them), and
+the substitutions that a session writes (`$(git …)`, `$(cat <<'EOF' …)`) hold none; the message says how to write it
+instead. A line that reads a report and holds `..` elsewhere (`cd ..`, a relative path into another clone's folder) is
+refused; the plugin prints its paths whole, with no `..`. A work whose title holds `..` standing alone would have its
+printed `gh pr create` refused.
+
+Set aside: for 0062, the entry's own fix, to count `case` and `esac` only where bash takes them as keywords: it copies
+bash's grammar of reserved words by hand, and each place it misses opens a hole again, as in the three rounds of 0009;
+refusing such a line only where it names what the guard watches: it would rest on a second reading of the line's names,
+with gaps of its own, and spare only lines that are rare already. For 0058, resolving `..` in each path before it is
+matched: a climb that begins in another word, after a `cd` into a folder let through, has nothing to resolve against.
+
+Approved: Yes, I approve everything: the eight works of the wave, with their lanes, plans and recommended choices, in two steps.
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
