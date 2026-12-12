@@ -1,10 +1,11 @@
 # 0012 honsha doctor names the commit of the plugin that runs, and where it runs from
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0012-doctor-names-plugin-commit
 - Backlog: 0021
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -98,8 +99,19 @@ installed copy's folder named the commit of the folder's name, and given the fol
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 047751f: reviewer pass (1 low); security-reviewer pass
+- Round 2, on 71e5890: reviewer fail (1 medium); security-reviewer pass
+- Round 3, on 1421e25: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 52 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 1421e25, 2026-12-12, by `honsha work close`.
