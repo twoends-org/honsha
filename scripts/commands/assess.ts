@@ -22,7 +22,7 @@ import {
   type Kind,
 } from "../lib/assessment.ts";
 import { readCard, readIndex } from "../lib/cards.ts";
-import { git, mustGit } from "../lib/git.ts";
+import { git, mustGit, mustGitNames } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import {
   awaitWord,
@@ -206,9 +206,7 @@ export function assess(folder: string, named: string[], today: string, log: Log)
   if (meta === null) {
     mkdirSync(target, { recursive: true });
     const head = mustGit(root, "rev-parse", "HEAD");
-    const tracked = mustGit(root, "ls-files")
-      .split("\n")
-      .filter((file) => file !== "");
+    const tracked = mustGitNames(root, "ls-files");
     meta = { work: work.name, head, kinds, scans: kinds.includes("security") ? runScans(root, target) : [] };
     for (const kind of kinds) {
       writeFileSync(join(target, `${kind}-pack.md`), packOf(kind, project, meta, tracked));

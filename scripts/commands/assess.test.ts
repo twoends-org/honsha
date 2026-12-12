@@ -190,6 +190,16 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.equal(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), `?? docs/work/${WORK}.md`);
 });
 
+test("the pack reads the tracked files by their names as git holds them, and quotes one that has to be", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".github/workflows/check\u007f.yml", "jobs: {}\n");
+  assess(repository, ["security"], TODAY, () => {});
+  const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
+  assert.match(pack, /^- CI or deployment: "\.github\/workflows\/check\\u007f\.yml"$/m);
+  assert.match(pack, /^- `\.github\/` \(1\)$/m);
+  assert.ok(!pack.includes("\\177"));
+});
+
 test("one kind is assessed alone where it is named, and runs no scan where it is not security", () => {
   const { repository, shown } = assessed(["quality"]);
   assert.match(readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8"), /^# 0001 Quality assessment$/m);
