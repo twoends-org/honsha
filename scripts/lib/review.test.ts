@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { parseWork } from "./work.ts";
 import {
+  filesShown,
   missingReports,
   parseReport,
   renderPack,
@@ -104,6 +105,24 @@ test("a name that holds a control character, a double quote or a backslash is sh
   ]);
 });
 
+test("the pack's files are a status and one name, or two for a file that moved or was copied, each shown as the plugin quotes it", () => {
+  // What `git diff -z --name-status` prints, its fields ended by NUL: each name as git holds it.
+  const output =
+    'A\0src/odd\u007f.js\0M\0we"ird.txt\0D\0back\\slash.txt\0T\0tab\there.txt\0' +
+    "R100\0src.txt\0moved\u007f.txt\0C075\0plain.txt\0copy.txt\0M\0plain.txt\0";
+  const fields = output.split("\0").filter((field) => field !== "");
+  assert.deepEqual(filesShown(fields), [
+    'A\t"src/odd\\u007f.js"',
+    'M\t"we\\"ird.txt"',
+    'D\t"back\\\\slash.txt"',
+    'T\t"tab\\there.txt"',
+    'R100\tsrc.txt\t"moved\\u007f.txt"',
+    "C075\tplain.txt\tcopy.txt",
+    "M\tplain.txt",
+  ]);
+  assert.deepEqual(filesShown([]), []);
+});
+
 test("the files of one reason share a line, which names three of them at most", () => {
   const reasons = sensitiveReasons(["a/auth.ts", "b/login.ts", "c/session.ts", "d/password.ts", "e/roles.ts"], []);
   assert.deepEqual(reasons, [
@@ -197,7 +216,7 @@ const pack = renderPack({
     "dependencies, osv-scanner: 1 finding (1 high): `C:/repo/.git/honsha/scans/w/osv-scanner.json`",
   ],
   measures: ["coverage: the tests run 95% of the 20 lines", "run by no test: src/auth.ts 9"],
-  files: "A\tsrc/auth.ts",
+  files: ["A\tsrc/auth.ts", 'R100\tsrc/old.ts\t"src/new\\u007f.ts"'],
   sections: [
     ["Intent", "> Let people log in."],
     ["Acceptance criteria", "1. A person logs in."],
@@ -213,6 +232,7 @@ const pack = renderPack({
 test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
   assert.match(pack, /^# Review pack: 0007-add-login, round 2$/m);
   assert.match(pack, new RegExp(`^- Commit: ${"b".repeat(40)}$`, "m"));
+  assert.match(pack, /^## Files\n\nA\tsrc\/auth\.ts\nR100\tsrc\/old\.ts\t"src\/new\\u007f\.ts"\n\n## /m);
   assert.match(pack, /round-2\/diff\.patch`/);
   assert.match(pack, /round-2\/since\.patch`/);
   assert.match(
@@ -284,7 +304,7 @@ function parsePackInput() {
     checks: ["pnpm test"],
     scans: [],
     measures: [],
-    files: "A\tsrc/auth.ts",
+    files: ["A\tsrc/auth.ts"],
     sections: [] as [string, string][],
     changed: null,
     principles: "# First principles\n",

@@ -7,7 +7,7 @@ import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { CARDS, readCard } from "../lib/cards.ts";
-import { git, mustGit, tryGit } from "../lib/git.ts";
+import { git, mustGit, mustGitNames, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
 import {
@@ -22,6 +22,7 @@ import {
   type Project,
 } from "../lib/project.ts";
 import {
+  filesShown,
   findingsLine,
   isReviewer,
   missingReports,
@@ -215,8 +216,9 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   const head = mustGit(root, "rev-parse", "HEAD");
   const base = git(root, "merge-base", profile.defaultBranch, "HEAD");
   if (base === null) throw new Error(noBase(profile.defaultBranch));
-  const files = mustGit(root, "diff", "--name-status", base, head, "--", ...reviewedPaths(work.name));
-  if (files === "")
+  // The names as git holds them, each shown then as the plugin quotes a name: git's own quoting is not the plugin's.
+  const files = filesShown(mustGitNames(root, "diff", "--name-status", base, head, "--", ...reviewedPaths(work.name)));
+  if (files.length === 0)
     throw new Error(`there is nothing to review: the branch changes nothing but ${work.path}, the work's own file`);
   const paths = changedSince(root, work.name, base, head);
   const sections = ASKED_SECTIONS.map((heading): [string, string] => [

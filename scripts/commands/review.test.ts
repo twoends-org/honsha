@@ -89,6 +89,22 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
 });
 
+test("the pack's files show each name as the plugin quotes it, and a file that moved by both its names", () => {
+  // DEL is a control character that git quotes, and that every system allows in a file's name.
+  const repository = joinedProject();
+  commitFile(repository, "src.txt", "one\n");
+  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  fillWork(repository, NAME);
+  commitFile(repository, "src/odd\u007f.js", "two\n");
+  mustGit(repository, "mv", "src.txt", "moved\u007f.txt");
+  mustGit(repository, "commit", "--message", "chore: move src.txt");
+  runReview(repository);
+  const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
+  const files = /^## Files\n\n([\s\S]*?)\n\n## /m.exec(pack)?.[1]?.split("\n") ?? [];
+  assert.deepEqual(files.toSorted(), ['A\t"src/odd\\u007f.js"', 'R100\tsrc.txt\t"moved\\u007f.txt"']);
+  assert.doesNotMatch(pack, /\\177/);
+});
+
 test("the pack's patch is a patch, whatever the person's git is set to show a diff with", () => {
   const repository = workWithChange();
   // A tool of the person's own shows a diff in a form of its own, and colours are signs in a file.
