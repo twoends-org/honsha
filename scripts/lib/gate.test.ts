@@ -489,15 +489,11 @@ test("a line that names what a session reads in the plugin's folder and climbs w
     "git rev-parse --git-path honsha/scans/.. | xargs rm -rf",
     "cd .git/honsha/review && rm -rf ../*",
     "git --work-tree=.. -C .git/honsha/review status",
-    // Two dots that the shell joins once it has taken a quote, a backslash, a brace or a comma out of the word.
+    // Two dots that the shell joins once it has taken a quote or a backslash out of the word.
     "rm -rf .git/honsha/review/.\\./*",
     "rm -rf .git/honsha/review/.''./*",
     'cd .git/honsha/review && cd ."". && rm -rf -- *',
     "git rev-parse --git-path honsha/scans/.\\.",
-    "rm -rf .git/honsha/review/.$'.'/*",
-    "rm -rf .git/honsha/review/.{.,}/*",
-    "rm -rf .git/honsha/review/.{,.}/*",
-    "rm -rf .git/honsha/review/{..,x}/*",
   ];
   for (const line of climbs) {
     assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
@@ -513,10 +509,47 @@ test("a line that names what a session reads in the plugin's folder and climbs w
     "cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD",
     "git log --oneline HEAD~2.. && ls .git/honsha/review",
     "git log --oneline HEAD^.. && cat .git/honsha/review/0007-add-login/1/reviewer.md",
-    "git log --oneline @{u}.. && ls .git/honsha/scans/0007-add-login",
     "git diff main...HEAD && tail -20 .git/honsha/verify.log",
   ];
   for (const line of fine) assert.equal(wordRefusal(line), null, line);
+});
+
+test("a line that names what a session reads there and holds a sign of expansion outside single quotes is refused", () => {
+  const expanded = [
+    "rm -rf .git/honsha/review/.{x,.}/*",
+    "rm -rf .git/honsha/review/..{x,}/*",
+    "rm -rf .git/honsha/review/{,x}../*",
+    "rm -rf .git/honsha/review/{.,x}{.,y}/*",
+    "rm -rf .git/honsha/review/.{.,}/*",
+    "rm -rf .git/honsha/review/..$()/*",
+    "rm -rf .git/honsha/review/..*/*",
+    "rm -rf .git/honsha/review/.*",
+    "rm -rf .git/honsha/review/.?",
+    "rm -rf .git/honsha/review/.[.]/*",
+    "rm -rf .git/honsha/review/.$'.'/*",
+    "rm -rf .git/honsha/review/$'\\056\\056'/*",
+    "rm -rf .git/honsha/review/$'\\x2e\\x2e'/*",
+    'cd .git/honsha/review && rm -rf "$OLDPWD"',
+    "ls .git/honsha/review/\\*",
+    // Lines that went on before this rule: a report's path asked of git, and a range of commits beside a report.
+    'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
+    "git log --oneline @{u}.. && ls .git/honsha/scans/0007-add-login",
+    // A quote that the shell takes as it is opens nothing: escaped, in a comment, in the text of a here-document.
+    "echo \\' && cd .git/honsha/review && rm -rf \"$OLDPWD\" \\'",
+    "# don't\ncd .git/honsha/review && rm -rf \"$OLDPWD\"",
+    "cat <<EOF\nit's\nEOF\ncd .git/honsha/review && rm -rf \"$OLDPWD\"",
+  ];
+  for (const line of expanded) {
+    assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+    assert.match(wordRefusal(line) ?? "", /writes its path plainly/, line);
+  }
+  const removal = 'Remove-Item -Recurse ".git\\honsha\\review\\`u{2e}`u{2e}\\*"';
+  assert.match(wordRefusal(removal, true) ?? "", /hold the person's word/);
+  // Inside single quotes both shells take a sign as it is.
+  const line = "gh pr create --title 'Why? {x} $y' --body-file .git/honsha/pull-request/0007-add-login.md";
+  assert.equal(wordRefusal(line), null);
+  assert.equal(wordRefusal(line, true), null);
+  assert.equal(wordRefusal("gh pr create --title 'it''s $1' --body-file .git/honsha/pull-request/0007-x.md", true), null);
 });
 
 test("a line that runs the hook of the person's message by hand is refused", () => {
@@ -536,7 +569,6 @@ test("what a session reads of the plugin's folder, and of the plugin itself, goe
     "cat .git/honsha/assessment/0007-add-login/security.md",
     "ls .git/honsha/scans/0007-add-login",
     "tail -20 .git/honsha/verify.log",
-    'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
     "git rev-parse --git-path honsha/review",
     "cat .git/honsha/pull-request/0007-add-login.md",
     "gh pr create --base main --head work/0007-add-login --title '0007 Add login' --body-file 'C:/repo/.git/honsha/pull-request/0007-add-login.md'",

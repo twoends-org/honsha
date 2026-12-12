@@ -249,28 +249,59 @@ const WORD_HOLDERS = [
 const NAMES_READ_THERE = new RegExp(`${PLUGIN_FOLDER}(?=${READ_THERE})`, "i");
 
 /**
- * What a shell takes out of a word before the word is a path: a quote, a backslash, a backtick, a brace and a comma
- * between braces, a `$` before a quote.
+ * The quotes and the backslash, which may stand between two dots and around them: a shell takes a quote out of a word,
+ * and bash a backslash that takes the next sign as it is. Where a backslash parts a path, on Windows, two dots that
+ * it parts are counted too.
  */
-const TAKEN_OUT = /(?:["'`\\{},]|\$(?=["']))*/.source;
+const TAKEN_OUT = /["'\\]*/.source;
 
 /** What bounds a part of a path: a space, a slash or a backslash, a comma, `=`, `:`, or an operator of the shell. */
 const PART_EDGE = /[\s/\\,=:;|&()<>]/.source;
 
 /**
- * Two dots that are a whole part of a path once the shell has taken out of the word what it takes out, so that a
- * quote, a backslash, a backtick or a brace splits them in vain: bounded on each side by the line's start or end or by
- * `PART_EDGE`. Two dots that another sign touches, as in the ranges `main..HEAD`, `HEAD^..` and `@{u}..`, are none.
+ * Two dots that are a whole part of a path, read as the line writes them but for `TAKEN_OUT`: bounded on each side by
+ * the line's start or end or by `PART_EDGE`. Two dots that another sign touches, as in the ranges `main..HEAD` and
+ * `HEAD^..`, are none.
  */
 const CLIMB = new RegExp(`(?<=(?:^|${PART_EDGE})${TAKEN_OUT})\\.${TAKEN_OUT}\\.(?=${TAKEN_OUT}(?:$|${PART_EDGE}))`);
 
+/** The signs by which a shell makes a path other than it is written: what it expands, a brace, the signs of a glob. */
+const EXPANDS = /[$`{}*?[]/;
+
 /**
- * Whether the line names what a session reads in the plugin's folder and holds two dots that climb, in a path
- * anywhere: from there they reach the files of the word, in the same word or in another one after a `cd`, which is
- * why the dots are not looked for in the path alone.
+ * Whether a sign of `EXPANDS` stands in the line where a shell may read it: anywhere but inside single quotes, which
+ * both shells read as they are. A quote hides a sign only up to the first line end, or the first `#` outside quotes:
+ * past either, a comment or the text of a here-document may hold a quote that opens nothing, and every sign counts.
  */
-function climbsOut(line: string): boolean {
-  return NAMES_READ_THERE.test(line) && CLIMB.test(line);
+function expands(line: string, powershell: boolean): boolean {
+  let quote = "";
+  for (let at = 0; at < line.length; at++) {
+    const char = line.charAt(at);
+    if (char === "\n" || (char === "#" && quote === "")) return EXPANDS.test(line.slice(at));
+    if (quote === "'") {
+      if (char === "'") quote = "";
+    } else if (EXPANDS.test(char)) {
+      return true;
+    } else if (char === "\\" && !powershell) {
+      // Bash takes the next sign as it is, so that a quote there opens or closes nothing; a sign of `EXPANDS` counts.
+      at++;
+      if (EXPANDS.test(line.charAt(at))) return true;
+    } else if (char === '"') {
+      quote = quote === '"' ? "" : '"';
+    } else if (char === "'" && quote === "") {
+      quote = "'";
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether the line names what a session reads in the plugin's folder and holds two dots that climb, or a sign by which
+ * the shell could make them, in a path anywhere: from there they reach the files of the word, in the same word or in
+ * another one after a `cd`, which is why they are not looked for in the path alone.
+ */
+function climbsOut(line: string, powershell: boolean): boolean {
+  return NAMES_READ_THERE.test(line) && (CLIMB.test(line) || expands(line, powershell));
 }
 
 /**
@@ -292,12 +323,13 @@ function runsTheHook(words: string[]): boolean {
 export function wordRefusal(line: string, powershell = false): string | null {
   const commands = commandsOf(line, powershell);
   if (commands === null) return UNREAD_LINE;
-  if (WORD_HOLDERS.some((holder) => holder.test(line)) || climbsOut(line) || commands.some(runsTheHook)) {
+  if (WORD_HOLDERS.some((holder) => holder.test(line)) || climbsOut(line, powershell) || commands.some(runsTheHook)) {
     return (
       "The files that hold the person's word, in the plugin's folder inside git's own, are written by the hooks and " +
       "the commands of `honsha` alone: a line that names them, that names what you read there and holds `..` in a " +
-      "path, which can climb to them, or that runs the hook of the person's message by hand, is not run. Where their " +
-      "word is due, stop and wait for it."
+      "path or, outside single quotes, `$`, a backtick, a brace, `*`, `?` or `[`, which can climb to them, or that " +
+      "runs the hook of the person's message by hand, is not run. A line that reads a report writes its path " +
+      "plainly, with no expansion, brace or glob. Where their word is due, stop and wait for it."
     );
   }
   if (commands.some((words) => runs(words, "claude") && !CLAUDE_MANAGES.test(words[1] ?? ""))) {
