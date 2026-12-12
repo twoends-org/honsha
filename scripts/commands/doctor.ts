@@ -2,8 +2,8 @@
 // costs and how to install it. It installs nothing: a tool comes onto the machine by the person's hand.
 
 import { spawnSync } from "../lib/programs.ts";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { basename, join } from "node:path";
 import { ageOf, dayOf, standingsOf } from "../lib/assessment.ts";
 import { git, hasBranch, mustGitNames } from "../lib/git.ts";
 import {
@@ -18,7 +18,7 @@ import {
 import { HUB_FILE } from "../lib/hub.ts";
 import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
-import { findProjectRoot, homeFolder, PROFILE_FILE } from "../lib/paths.ts";
+import { findProjectRoot, homeFolder, PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, type FoundHook, HOOKS, type HookName } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
@@ -122,8 +122,56 @@ function assessmentLines(root: string, profile: Profile, today: string): string[
   });
 }
 
-export function doctor(folder: string, log: Log, home = homeFolder(), today = dayOf(new Date())): void {
+/** The name that Claude Code gives the folder of the copy of a plugin that it installs: the commit's first hex digits. */
+const COMMIT_NAME = /^[0-9a-f]{7,40}$/;
+
+/**
+ * Which commit of the plugin runs, and from which folder. Where the folder holds a repository of its own, a clone as
+ * in development, its git says, and whether it holds changes not committed; elsewhere the folder's name, which Claude
+ * Code gives the copy that it installs, with no `.git`. A repository that holds the folder is not the plugin's: git
+ * reads the folder's own `.git` alone, which it would pass over for one above where it is no repository. What git
+ * cannot say is said as unknown, never taken for an answer: a git that cannot be started leaves the commit unknown,
+ * and the line of git that follows says that it is missing; a status that fails leaves the changes unknown.
+ */
+function pluginLine(plugin: string): string {
+  const where = plugin.replaceAll("\\", "/");
+  if (!existsSync(join(plugin, ".git"))) {
+    const name = basename(plugin);
+    return COMMIT_NAME.test(name)
+      ? `ok       the plugin runs at commit ${name}, from ${where}`
+      : `unknown  which commit of the plugin runs, from ${where}: its folder is named by no commit and holds no repository of its own`;
+  }
+  /** What git answers, null where it ends with an error, or undefined where it cannot be started, which git() throws. */
+  const asked = (...args: string[]): string | null | undefined => {
+    try {
+      return git(plugin, "--git-dir=.git", "--work-tree=.", ...args);
+    } catch {
+      return undefined;
+    }
+  };
+  const commit = asked("rev-parse", "--short=12", "HEAD");
+  if (commit === undefined) return `unknown  which commit of the plugin runs, from ${where}: git could not be started`;
+  if (commit === null)
+    return `unknown  which commit of the plugin runs, from ${where}: git reads no commit in the folder's own .git`;
+  const runs = `ok       the plugin runs at commit ${commit}, from its clone ${where}`;
+  // The clone's own configuration may name `core.fsmonitor`, a program that every status runs: here git runs it not.
+  // A clean filter that the configuration names, for files that the attributes give it, still runs where the status
+  // reads a file whose stat data has changed: the doctor is as safe as the clone's `.git` is, and no safer.
+  const status = asked("-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain");
+  if (typeof status !== "string")
+    return `${runs}, and whether it holds changes not committed is unknown: git status failed`;
+  return status === "" ? runs : `${runs}, with changes not committed`;
+}
+
+export function doctor(
+  folder: string,
+  log: Log,
+  home = homeFolder(),
+  today = dayOf(new Date()),
+  plugin = PLUGIN_ROOT,
+): void {
   log("On this machine:");
+  log(pluginLine(plugin));
   log(`ok       Node.js ${process.versions.node}`);
   const hasGit = tool(GIT, log);
   tool(GITLEAKS, log);

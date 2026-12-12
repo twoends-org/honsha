@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -15,19 +15,23 @@ import { doctor } from "./doctor.ts";
 
 isolateGit();
 
+/** A plain folder of the tests' own, which the plugin runs from where a test names none. */
+const PLAIN = temporaryFolder();
+
 /**
- * What it says of this folder, on a machine whose home holds this folder of the plugin's, an empty one by default, and
- * on a day, today by default.
+ * What it says of this folder, on a machine whose home holds this folder of the plugin's, an empty one by default, on
+ * a day, today by default, and with the plugin running from a folder, a plain one by default: git is never asked of
+ * the repository that holds these tests.
  */
-function shown(folder: string, home = temporaryFolder(), today?: string): string {
+function shown(folder: string, home = temporaryFolder(), today?: string, plugin = PLAIN): string {
   const lines: string[] = [];
-  doctor(folder, (line) => lines.push(line), home, today);
+  doctor(folder, (line) => lines.push(line), home, today, plugin);
   return lines.join("\n");
 }
 
 test("outside a project it says the tools of this machine, each present or missing with how to install it", () => {
   const text = shown(temporaryFolder());
-  assert.match(text, /^On this machine:\nok {7}Node\.js \d+\.\d+\.\d+\nok {7}git \d+\.\d+/);
+  assert.match(text, /^On this machine:\n.+\nok {7}Node\.js \d+\.\d+\.\d+\nok {7}git \d+\.\d+/);
   assert.match(
     text,
     /^(ok {7}gitleaks \d|missing {2}gitleaks: without it no scan reads the repository's history for secrets\. Install: )/m,
@@ -38,6 +42,83 @@ test("outside a project it says the tools of this machine, each present or missi
   );
   // The folder is shown with forward slashes, as the other paths that this command prints.
   assert.match(text, /No honsha\.json at or above [^\\]+: no project to look at\.$/);
+});
+
+/** The line that it says first of this machine with the plugin running from a folder: the same in a project and outside one. */
+function firstLine(plugin: string): string {
+  const [outside, inside] = [temporaryFolder(), joinedProject()].map(
+    (folder) => /^On this machine:\n(.+)$/m.exec(shown(folder, undefined, undefined, plugin))?.[1],
+  );
+  assert.equal(inside, outside);
+  return outside ?? "";
+}
+
+/** A folder as the command shows it, with forward slashes. */
+const slashed = (folder: string): string => folder.replaceAll("\\", "/");
+
+test("it says first which commit of the plugin runs, and from which folder, by the folder's name or by its own git", () => {
+  // Claude Code names the folder of the copy that it installs by the commit's first hex digits.
+  const installed = join(temporaryFolder(), "9b5cfeeffc1c");
+  mkdirSync(installed);
+  assert.equal(firstLine(installed), `ok       the plugin runs at commit 9b5cfeeffc1c, from ${slashed(installed)}`);
+
+  // A clone, as in development, is asked of its own git, which also says whether it holds changes not committed.
+  const clone = temporaryRepository();
+  const noCommit = "git reads no commit in the folder's own .git";
+  assert.equal(firstLine(clone), `unknown  which commit of the plugin runs, from ${slashed(clone)}: ${noCommit}`);
+  commitFile(clone, "README.md", "one\n");
+  const commit = mustGit(clone, "rev-parse", "--short=12", "HEAD");
+  const fromClone = `ok       the plugin runs at commit ${commit}, from its clone ${slashed(clone)}`;
+  assert.equal(firstLine(clone), fromClone);
+  writeFileSync(join(clone, "README.md"), "two\n");
+  assert.equal(firstLine(clone), `${fromClone}, with changes not committed`);
+  // A status that fails says nothing of the changes: the clone is not called clean for it.
+  writeFileSync(join(clone, ".git", "index"), "no index");
+  assert.equal(
+    firstLine(clone),
+    `${fromClone}, and whether it holds changes not committed is unknown: git status failed`,
+  );
+
+  // A folder that holds no repository of its own is never given the commit of one that holds it.
+  const named = "its folder is named by no commit and holds no repository of its own";
+  const inside = join(clone, "plugin");
+  mkdirSync(inside);
+  assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${named}`);
+  // Nor is one whose own `.git` is no repository: git, left to itself, would pass it over for the one above it.
+  mkdirSync(join(inside, ".git"));
+  assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${noCommit}`);
+  const plain = temporaryFolder();
+  assert.equal(firstLine(plain), `unknown  which commit of the plugin runs, from ${slashed(plain)}: ${named}`);
+});
+
+test("it runs not the core.fsmonitor program that the configuration of the plugin's clone names", () => {
+  const clone = temporaryRepository();
+  commitFile(clone, "README.md", "one\n");
+  const mark = join(temporaryFolder(), "mark");
+  mustGit(clone, "config", "core.fsmonitor", `echo ran > "${slashed(mark)}"`);
+  const commit = mustGit(clone, "rev-parse", "--short=12", "HEAD");
+  assert.equal(firstLine(clone), `ok       the plugin runs at commit ${commit}, from its clone ${slashed(clone)}`);
+  assert.equal(existsSync(mark), false);
+  // The program leaves its mark where git runs it: the line above did not.
+  mustGit(clone, "status");
+  assert.equal(existsSync(mark), true);
+});
+
+test("where git cannot be started it says so of the plugin's commit, and still says that git is missing", () => {
+  const clone = temporaryRepository();
+  const lines: string[] = [];
+  const path = process.env.PATH;
+  process.env.PATH = temporaryFolder();
+  try {
+    assert.throws(
+      () => doctor(temporaryFolder(), (line) => lines.push(line), temporaryFolder(), undefined, clone),
+      /git is missing/,
+    );
+  } finally {
+    process.env.PATH = path;
+  }
+  assert.equal(lines[1], `unknown  which commit of the plugin runs, from ${slashed(clone)}: git could not be started`);
+  assert.match(lines.join("\n"), /^missing {2}git: /m);
 });
 
 test("in a project it says the profile and the guard that it puts in place", () => {
