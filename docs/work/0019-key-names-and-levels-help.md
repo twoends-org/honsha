@@ -1,10 +1,11 @@
 # 0019 Name a key of levels.json and hub.json in an error only as the profile does, and test the levels' help
 
 - Lane: standard
-- Status: open
+- Status: closed
 - Branch: work/0019-key-names-and-levels-help
 - Backlog: 0060
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -102,8 +103,16 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on a05e671: reviewer pass (1 low)
+- Round 2, on 027136a: reviewer pass
+
+The last round left nothing open.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 24 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 027136a, 2026-12-12, by `honsha work close`.
