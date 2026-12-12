@@ -88,12 +88,13 @@ installed copy's folder named the commit of the folder's name, and given the fol
 - What git cannot tell is said as unknown, never taken for an answer: a git that cannot be started gives an `unknown`
   line that says so, and the doctor still reaches its own line about git; a status that fails names the commit and
   says that whether the clone holds changes is unknown. Tests cover both.
-- The status runs with `-c core.fsmonitor=false`: a clone's own configuration could otherwise name a program for git
-  to run. A test shows that such a program does not run.
+- The status runs with `-c core.fsmonitor=false`: a clone's own configuration could otherwise name a program that
+  every status runs. A test shows that such a program does not run.
 
 ### Left over
 
-nothing
+- A clean filter that a clone's configuration names still runs where the status reads a file whose stat data has
+  changed: the doctor is as safe as the clone's `.git` is. The comment of the status call says so.
 
 ### Review
 
