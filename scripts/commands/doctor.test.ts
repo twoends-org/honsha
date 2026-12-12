@@ -72,6 +72,12 @@ test("it says first which commit of the plugin runs, and from which folder, by t
   assert.equal(firstLine(clone), fromClone);
   writeFileSync(join(clone, "README.md"), "two\n");
   assert.equal(firstLine(clone), `${fromClone}, with changes not committed`);
+  // A status that fails says nothing of the changes: the clone is not called clean for it.
+  writeFileSync(join(clone, ".git", "index"), "no index");
+  assert.equal(
+    firstLine(clone),
+    `${fromClone}, and whether it holds changes not committed is unknown: git status failed`,
+  );
 
   // A folder that holds no repository of its own is never given the commit of one that holds it.
   const named = "its folder is named by no commit and holds no repository of its own";
@@ -83,6 +89,23 @@ test("it says first which commit of the plugin runs, and from which folder, by t
   assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${noCommit}`);
   const plain = temporaryFolder();
   assert.equal(firstLine(plain), `unknown  which commit of the plugin runs, from ${slashed(plain)}: ${named}`);
+});
+
+test("where git cannot be started it says so of the plugin's commit, and still says that git is missing", () => {
+  const clone = temporaryRepository();
+  const lines: string[] = [];
+  const path = process.env.PATH;
+  process.env.PATH = temporaryFolder();
+  try {
+    assert.throws(
+      () => doctor(temporaryFolder(), (line) => lines.push(line), temporaryFolder(), undefined, clone),
+      /git is missing/,
+    );
+  } finally {
+    process.env.PATH = path;
+  }
+  assert.equal(lines[1], `unknown  which commit of the plugin runs, from ${slashed(clone)}: git could not be started`);
+  assert.match(lines.join("\n"), /^missing {2}git: /m);
 });
 
 test("in a project it says the profile and the guard that it puts in place", () => {

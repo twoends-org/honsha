@@ -129,8 +129,9 @@ const COMMIT_NAME = /^[0-9a-f]{7,40}$/;
  * Which commit of the plugin runs, and from which folder. Where the folder holds a repository of its own, a clone as
  * in development, its git says, and whether it holds changes not committed; elsewhere the folder's name, which Claude
  * Code gives the copy that it installs, with no `.git`. A repository that holds the folder is not the plugin's: git
- * reads the folder's own `.git` alone, which it would pass over for one above where it is no repository. A git that
- * does not start leaves the commit unknown, and is said in its own line.
+ * reads the folder's own `.git` alone, which it would pass over for one above where it is no repository. What git
+ * cannot say is said as unknown, never taken for an answer: a git that cannot be started leaves the commit unknown,
+ * and the line of git that follows says that it is missing; a status that fails leaves the changes unknown.
  */
 function pluginLine(plugin: string): string {
   const where = plugin.replaceAll("\\", "/");
@@ -140,18 +141,23 @@ function pluginLine(plugin: string): string {
       ? `ok       the plugin runs at commit ${name}, from ${where}`
       : `unknown  which commit of the plugin runs, from ${where}: its folder is named by no commit and holds no repository of its own`;
   }
-  const asked = (...args: string[]): string | null => {
+  /** What git answers, null where it ends with an error, or undefined where it cannot be started, which git() throws. */
+  const asked = (...args: string[]): string | null | undefined => {
     try {
       return git(plugin, "--git-dir=.git", "--work-tree=.", ...args);
     } catch {
-      return null;
+      return undefined;
     }
   };
   const commit = asked("rev-parse", "--short=12", "HEAD");
+  if (commit === undefined) return `unknown  which commit of the plugin runs, from ${where}: git could not be started`;
   if (commit === null)
     return `unknown  which commit of the plugin runs, from ${where}: git reads no commit in the folder's own .git`;
-  const changed = (asked("--no-optional-locks", "status", "--porcelain") ?? "") !== "";
-  return `ok       the plugin runs at commit ${commit}, from its clone ${where}${changed ? ", with changes not committed" : ""}`;
+  const runs = `ok       the plugin runs at commit ${commit}, from its clone ${where}`;
+  const status = asked("--no-optional-locks", "status", "--porcelain");
+  if (typeof status !== "string")
+    return `${runs}, and whether it holds changes not committed is unknown: git status failed`;
+  return status === "" ? runs : `${runs}, with changes not committed`;
 }
 
 export function doctor(
