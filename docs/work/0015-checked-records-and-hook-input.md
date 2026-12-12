@@ -184,6 +184,10 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   record need no test of a text before them, which no test could reach; each check of `isRoundRecord`, `isMeta` and
   `isScan` has a wrong record of its own, right in every other field, and its test was seen to fail with the check
   taken out.
+- The work was reopened after 0017-review-base-and-pack-names and 0019-key-names-and-levels-help were merged, and
+  brought `main` in with a merge: `shownKey` stands beside `readRecord`, and a round's record now checks and carries
+  `base`, absent or a commit as `head` is, so that a round read from another base no longer stands; its wrong records
+  were seen to fail with each check taken out, and so was the test of 0017 with `base` left out of the round.
 
 ### Left over
 
