@@ -1,0 +1,79 @@
+# 0011 Keep strong as the one level of the agents until a second level has an agent
+
+- Lane: planned
+- Status: open
+- Branch: work/0011-strong-level-alone
+- Backlog: 0045
+- Opened: 2026-12-12
+
+## Intent
+
+> Close as many entries of the backlog as possible, as fast as possible, in parallel too. This work carries out entry
+> 0045: scripts/lib/levels.ts has light, standard and strong, every agent is strong, and setting light or standard
+> succeeds and changes nothing; keep strong alone until a second level has an agent, or refuse a level that no agent
+> uses.
+
+## Scope
+
+In:
+
+- `LEVELS` in `scripts/lib/levels.ts` becomes `["strong"]`; `parseLevels` reads `light` and `standard`, kept as a
+  private list of retired names, as nothing.
+- `honsha levels` prints the `strong` line alone; `set` and `unset` of another name are refused.
+- The usage in `scripts/cli.ts`.
+- `settingLine` and `unsaid` in `scripts/commands/levels.ts` lose the level parameter, and `scripts/commands/doctor.ts`
+  calls it so.
+
+Out:
+
+- The file's name and form.
+- The `<level>` argument of the commands, kept for a later level.
+- `AGENT_LEVEL`; the README, which names `strong` alone; `hook-agent.ts`.
+
+## Acceptance criteria
+
+1. `honsha levels` prints the `strong` line alone, then its closing line.
+2. `honsha levels set` or `unset` with `light` or `standard` is refused with `"light" is no level: the levels are
+   strong`, and nothing is written.
+3. A `levels.json` that holds `light` or `standard` beside `strong` is read without error: the reviewer starts with
+   strong's model and effort, the doctor's line is unchanged, and the next `honsha levels set strong …` writes the file
+   without the retired names.
+4. `honsha help` shows `levels set strong model|effort <name>` and `levels unset strong model|effort`.
+5. `honsha verify` passes.
+
+## Plan
+
+1. Tests first: `scripts/lib/levels.test.ts` (`parseLevels` of the three keeps `strong` alone; the refusal names the
+   one level); `scripts/commands/levels.test.ts` (`levelsSet("light", …)` throws; `levels` has no light or standard
+   line; a file that held `light` is written again without it); `scripts/hook-agent.test.ts` (a file holding `light`
+   and `strong` gives strong's model; this passes today and guards the compatibility).
+2. The code as in Scope, with a comment that a second level comes with the first agent that needs it.
+3. `honsha verify`. No evals: no next step that a session reads changes.
+
+What could go wrong: a `light` written by hand is now read as nothing; the comment says so.
+
+Set aside: keeping three names and refusing a level that no agent uses (two names that mean nothing would stay).
+
+Approved: Yes, I approve everything: the seven works of the wave, with their lanes, plans and recommended choices.
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
