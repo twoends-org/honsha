@@ -1,10 +1,11 @@
 # 0010 Say where a JSON file is wrong without repeating its text
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0010-json-error-without-text
 - Backlog: 0039
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -98,8 +99,19 @@ the text.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 28e2dda: reviewer pass (1 low); security-reviewer pass
+- Round 2, on 18426bb: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit b92069d: Plan
+
+Verified on commit 18426bb, 2026-12-12, by `honsha work close`.
