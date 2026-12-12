@@ -91,7 +91,7 @@ test("it says first which commit of the plugin runs, and from which folder, by t
   assert.equal(firstLine(plain), `unknown  which commit of the plugin runs, from ${slashed(plain)}: ${named}`);
 });
 
-test("it runs no program that the configuration of the plugin's clone names", () => {
+test("it runs not the core.fsmonitor program that the configuration of the plugin's clone names", () => {
   const clone = temporaryRepository();
   commitFile(clone, "README.md", "one\n");
   const mark = join(temporaryFolder(), "mark");

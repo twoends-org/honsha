@@ -154,7 +154,9 @@ function pluginLine(plugin: string): string {
   if (commit === null)
     return `unknown  which commit of the plugin runs, from ${where}: git reads no commit in the folder's own .git`;
   const runs = `ok       the plugin runs at commit ${commit}, from its clone ${where}`;
-  // The clone's own configuration may name a program for a status to run, `core.fsmonitor`: here git runs none.
+  // The clone's own configuration may name `core.fsmonitor`, a program that every status runs: here git runs it not.
+  // A clean filter that the configuration names, for files that the attributes give it, still runs where the status
+  // reads a file whose stat data has changed: the doctor is as safe as the clone's `.git` is, and no safer.
   const status = asked("-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain");
   if (typeof status !== "string")
     return `${runs}, and whether it holds changes not committed is unknown: git status failed`;
