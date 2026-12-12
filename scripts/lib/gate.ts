@@ -75,6 +75,14 @@ function heredocEnd(line: string, from: number, last: string): number | null {
 const SUBSTITUTED = "\u0000";
 
 /**
+ * A word as it is written, without what a command inside it gives: that can be anything, so a word is read by what
+ * is written of it wherever it is read to refuse the line.
+ */
+function literal(word: string): string {
+  return word.replaceAll(SUBSTITUTED, "");
+}
+
+/**
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
  * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
@@ -101,7 +109,8 @@ function commandsOf(line: string, powershell = false): string[][] {
   };
   const endCommand = (): void => {
     endWord();
-    const name = words.findIndex((each) => !BEFORE_NAME.test(each));
+    // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
+    const name = words.findIndex((each) => literal(each) !== "" && !BEFORE_NAME.test(each));
     if (name !== -1) commands.push(words.slice(name));
     words = [];
   };
@@ -185,7 +194,10 @@ function commandsOf(line: string, powershell = false): string[][] {
 
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
 function runs(words: string[], program: string): boolean {
-  const name = (words[0] ?? "").split(/[\\/]/).at(-1) ?? "";
+  const name =
+    literal(words[0] ?? "")
+      .split(/[\\/]/)
+      .at(-1) ?? "";
   return name.toLowerCase().replace(/\.(exe|cmd)$/, "") === program;
 }
 
@@ -214,7 +226,7 @@ const WORD_HOLDERS = [
 function runsTheHook(words: string[]): boolean {
   return (
     runs(words, "node") &&
-    words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose|noteHeard)\b/i.test(word))
+    words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose|noteHeard)\b/i.test(literal(word)))
   );
 }
 
@@ -242,13 +254,16 @@ export function wordRefusal(line: string, powershell = false): string | null {
 }
 
 /** git's own options that take their value as the next word. */
-const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--super-prefix)$/;
+const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--super-prefix|--attr-source)$/;
 
-/** What a command of git holds: git's own options with their values, the subcommand, and its arguments. */
+/**
+ * What a command of git holds: git's own options with their values, the subcommand as it is written, and its
+ * arguments.
+ */
 function gitCommand(words: string[]): { options: string[]; subcommand: string; rest: string[] } {
   let index = 1;
-  while (index < words.length && words[index]?.startsWith("-")) index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
-  return { options: words.slice(1, index), subcommand: words[index] ?? "", rest: words.slice(index + 1) };
+  while (literal(words[index] ?? "").startsWith("-")) index += GIT_VALUED.test(literal(words[index] ?? "")) ? 2 : 1;
+  return { options: words.slice(1, index), subcommand: literal(words[index] ?? ""), rest: words.slice(index + 1) };
 }
 
 /** What a commit, a merge and a push are told where they would skip the plugin's git hooks, with what to do instead. */
@@ -309,27 +324,35 @@ function skipsHooks(subcommand: string, options: string[], rest: string[], line:
   return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(word));
 }
 
+/** The options of `git config` that take the next word as their value, where no `=` gives it. */
+const CONFIG_VALUED = /^(-f|-t|--file|--blob|--type|--value|--url|--default|--comment)$/;
+
 /**
  * Whether the arguments of `git config` set `core.hooksPath`, which moves git off the plugin's hooks: a value follows
- * the name, and no option reads or unsets it.
+ * the name, and no option reads or unsets it. The value of an option is no option, and neither name nor value.
  */
 function setsHooksPath(rest: string[]): boolean {
-  const name = rest.findIndex((word) => /^core\.hookspath$/i.test(word));
-  return (
-    name !== -1 &&
-    !rest.some((word) => /^--(get|unset)/.test(word)) &&
-    rest.slice(name + 1).some((word) => !word.startsWith("-"))
-  );
+  const named: string[] = [];
+  for (let at = 0; at < rest.length; at++) {
+    const word = rest[at] ?? "";
+    if (/^--(get|unset)/.test(word)) return false;
+    if (CONFIG_VALUED.test(word)) at++;
+    else if (!word.startsWith("-")) named.push(word);
+  }
+  const name = named.findIndex((word) => /^core\.hookspath$/i.test(word));
+  return name !== -1 && name < named.length - 1;
 }
 
+/** Why a push is refused, or null, from its arguments as the line gives them: a command inside a word may stand in it. */
 function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): string | null {
-  if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.+)$/i.test(word)))
+  if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.*)$/i.test(literal(word))))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
-  // What a command inside the push gives is not known here: it names no branch.
-  const named = rest.filter((word) => !word.startsWith("-") && !word.includes(SUBSTITUTED));
+  // Where each word that is no option sends a branch: after `:`, or the whole word without one.
+  const destinations = rest.filter((word) => !literal(word).startsWith("-")).map((word) => word.replace(/^.*:/, ""));
   const toDefault =
-    named.some((word) => [defaultBranch, `refs/heads/${defaultBranch}`].includes(word.replace(/^.*:/, ""))) ||
-    (branch === defaultBranch && named.length <= 1);
+    destinations.some((each) => [defaultBranch, `refs/heads/${defaultBranch}`].includes(literal(each))) ||
+    // A destination that a command inside the push gives is not known here: it names no branch.
+    (branch === defaultBranch && destinations.filter((each) => !each.includes(SUBSTITUTED)).length <= 1);
   return toDefault ? `Only the person moves ${defaultBranch}: you never push to it.` : null;
 }
 
@@ -361,14 +384,15 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
   let onDefault = branch === defaultBranch;
   for (const words of commandsOf(attempt.line, attempt.powershell)) {
     if (runs(words, "gh")) {
-      const refusal = ghRefusal(words);
+      const refusal = ghRefusal(words.map(literal));
       if (refusal !== null) return refusal;
     }
     if (!runs(words, "git")) continue;
     const { options, subcommand, rest } = gitCommand(words);
+    const written = rest.map(literal);
     const skipped = SKIPPED_HOOKS.get(subcommand);
-    if (skipped !== undefined && skipsHooks(subcommand, options, rest, attempt.line)) return skipped;
-    if (subcommand === "config" && setsHooksPath(rest)) {
+    if (skipped !== undefined && skipsHooks(subcommand, options.map(literal), written, attempt.line)) return skipped;
+    if (subcommand === "config" && setsHooksPath(written)) {
       return (
         "`core.hooksPath` is never set from here: git would leave the plugin's hooks, and with them the pre-push " +
         "guard, the commit check and the secret check. Leave it as it is; where the project needs hooks of its own, " +
@@ -379,9 +403,9 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
       const refusal = pushRefusal(rest, { ...attempt, branch: onDefault ? defaultBranch : branch });
       if (refusal !== null) return refusal;
     }
-    if (subcommand === "merge" && onDefault && !rest.includes("--abort"))
+    if (subcommand === "merge" && onDefault && !written.includes("--abort"))
       return `The person merges into ${defaultBranch}: you never do. \`honsha work new\` follows what they merged on the host by itself.`;
-    if (subcommand === "switch" || subcommand === "checkout") onDefault = rest.includes(defaultBranch);
+    if (subcommand === "switch" || subcommand === "checkout") onDefault = written.includes(defaultBranch);
   }
   return null;
 }

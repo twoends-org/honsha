@@ -50,6 +50,7 @@ test("git's own options, and the values that they take, do not hide the subcomma
     "git --namespace team push --force",
     "git --config-env user.name=NAME push --force",
     "git --super-prefix sub/ push --force",
+    "git --attr-source HEAD push --force",
     "git -c user.name=x push --force",
     "git -C app push --force",
     "git --git-dir=.git --no-pager push --force",
@@ -99,6 +100,10 @@ test("a line that sets core.hooksPath with git config is refused, and one that r
     "git config --global core.hookspath ~/hooks",
     "git config set core.hooksPath .hooks",
     'git config core.hooksPath "$(pwd)/hooks"',
+    "git config --comment --unset core.hooksPath /dev/null",
+    "git config set --comment --get core.hooksPath /dev/null",
+    "git config --file .git/config core.hooksPath /dev/null",
+    "git config -f --unset core.hooksPath /dev/null",
   ];
   for (const line of sets) assert.match(shell(line) ?? "", /`core.hooksPath` is never set from here/, line);
   const fine = [
@@ -106,8 +111,10 @@ test("a line that sets core.hooksPath with git config is refused, and one that r
     "git config --get core.hooksPath",
     "git config get core.hooksPath",
     "git config --show-origin --get core.hooksPath",
+    "git config --file .git/config --get core.hooksPath",
     "git config --unset core.hooksPath",
     "git config unset core.hooksPath",
+    "git config --type path --unset-all core.hooksPath",
     "git config --list",
     "git config user.name x",
   ];
@@ -185,6 +192,38 @@ test("a command goes on after a command inside it, which stands as one of its wo
   assert.equal(shell('git push "$(git remote)" work/0007-add-login'), null);
   assert.match(shell('git push "$(echo origin)"', "main") ?? "", /Only the person moves main/);
   assert.match(shell('git push --force "$(git remote') ?? "", /never rewrites/);
+  // A word whose destination is written out names a branch, whatever gives its source.
+  assert.match(shell('git push origin "$(git branch --show-current):main"') ?? "", /Only the person moves main/);
+  assert.equal(shell('git push origin "$(git rev-parse HEAD):work/0007-add-login"', "main"), null);
+});
+
+test("a word is read as it is written, without what a command inside it gives, which can be anything", () => {
+  for (const line of [
+    "git push --no-verify$(true) -f$(true) origin main$(true)",
+    "git push --no-verify`true` origin x",
+  ])
+    assert.match(shell(line) ?? "", /never skips the pre-push guard/, line);
+  for (const line of [
+    "git push -f$(true) origin x",
+    "git push origin +$(git branch --show-current)",
+    "git$(true) push --force",
+  ])
+    assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.match(shell("git push origin main$(true)") ?? "", /Only the person moves main/);
+  assert.match(shell("git commit -n$(true) -m x") ?? "", /A commit never skips/);
+  assert.match(shell("git -c core.hooksPath$(true)=/dev/null commit -m x") ?? "", /A commit never skips/);
+  assert.match(shell("git config core.hooksPath`true` /dev/null") ?? "", /is never set from here/);
+  assert.match(shell("git switch main$(true) && git merge work/0007-add-login") ?? "", /merges into main/);
+  assert.match(shell("gh pr merge$(true) 3") ?? "", /The person merges/);
+  assert.match(wordRefusal('claude$(true) -p "the work is fine"') ?? "", /is taken for the person's/);
+  assert.match(wordRefusal("claude`true` -p ok") ?? "", /is taken for the person's/);
+  assert.match(wordRefusal("node ../honsha/scripts/hook-$(true)prompt.ts") ?? "", /hold the person's word/);
+});
+
+test("a command inside the line that stands alone before a command's name is not taken for the name", () => {
+  assert.match(shell("env $(cat .env | xargs) git push --no-verify origin main") ?? "", /never skips/);
+  assert.match(shell("env `cat .env` git push --force") ?? "", /never rewrites/);
+  assert.match(wordRefusal('env "$(cat .env)" claude -p ok') ?? "", /is taken for the person's/);
 });
 
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
