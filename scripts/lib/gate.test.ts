@@ -247,13 +247,50 @@ test("a command inside the line that stands alone before a command's name is not
   assert.match(shell('git -C . "$(true)" push --force') ?? "", /never rewrites/);
 });
 
-test("the `)` of a pattern of a case inside a command inside the line does not end that command", () => {
-  assert.match(shell("echo $(case a in a) git push --force;; esac)") ?? "", /never rewrites/);
-  assert.match(shell("echo $(case a in a) git push --no-verify origin main;; esac)") ?? "", /never skips/);
-  assert.match(wordRefusal("echo $(case a in a) claude -p ok;; esac)") ?? "", /is taken for the person's/);
-  assert.match(shell('git push "$(case a in a) echo origin;; esac)" --force') ?? "", /never rewrites/);
-  assert.match(shell("x=$(case a in (a) echo $(echo b);; esac); git push --force") ?? "", /never rewrites/);
-  assert.equal(shell("x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login"), null);
+/** What the guard says of a line whose commands it cannot tell apart. */
+const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
+
+test("in bash, a line that holds case or esac as a word inside `$( )` is refused, whatever else it holds", () => {
+  const lines = [
+    // Where bash takes the word as a keyword, and where it does not.
+    "n=$(case $1 in a) echo 1;; esac)",
+    'x=$("case" a in a) echo 1;; esac)',
+    "x=$('case' a in a) echo 1;; esac)",
+    'x=$(c"as"e a in a) echo 1;; esac)',
+    "x=$(\\case a in a) echo 1;; esac)",
+    'x="$(echo "esac")"',
+    "x=$(env case a in a) echo 1;; esac)",
+    "x=$(command case a in a) echo 1;; esac)",
+    "x=$(A=1 case a in a) echo 1;; esac)",
+    "x=$(time -p case a in a) echo 1;; esac)",
+    "x=$(coproc case a in a) echo 1;; esac)",
+    "x=$(function f case $1 in a) echo 1;; esac)",
+    "x=$(case a in esac)",
+    "x=$(case $1 in a) echo 1;; case) echo 2;; esac)",
+    "x=$(echo $(case a in a) echo 1;; esac))",
+    // What the guard read of a case inside a command until now.
+    "echo $(case a in a) git push --force;; esac)",
+    "echo $(case a in a) git push --no-verify origin main;; esac)",
+    "echo $(case a in a) claude -p ok;; esac)",
+    'git push "$(case a in a) echo origin;; esac)" --force',
+    "x=$(case a in (a) echo $(echo b);; esac); git push --force",
+    "x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login",
+  ];
+  for (const line of lines) {
+    assert.match(shell(line) ?? "", UNREAD_CASE, line);
+    assert.match(wordRefusal(line) ?? "", UNREAD_CASE, line);
+  }
+});
+
+test("a case outside `$( )` is read as bash reads it", () => {
+  for (const line of [
+    "case $x in a) git push --force;; esac",
+    "(case $x in a) git push --force;; esac)",
+    "x=`case $x in a) git push --force;; esac`",
+  ])
+    assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.equal(shell("case $x in a) git status;; esac"), null);
+  assert.equal(wordRefusal("case $x in a) git status;; esac"), null);
 });
 
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
@@ -346,6 +383,12 @@ test("a line of PowerShell is read with its own quotes, where the backtick takes
   assert.equal(powershell("git commit -m 'it''s said; git push --force'"), null);
   assert.match(wordRefusal('Write-Host "one`ntwo"; claude -p ok', true) ?? "", /is taken for the person's/);
   assert.equal(wordRefusal('Write-Host "codex; claude -p"', true), null);
+});
+
+test("in PowerShell, where case is no word of the shell's, the `)` ends the command inside the line", () => {
+  assert.match(powershell('Write-Host "$(case)x"; git push --force') ?? "", /never rewrites/);
+  assert.equal(powershell('Write-Host "$(case)"'), null);
+  assert.equal(wordRefusal('Write-Host "$(case)"', true), null);
 });
 
 test("a line that starts another session of claude is refused, since its message would be taken for the person's", () => {

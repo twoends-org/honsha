@@ -84,36 +84,43 @@ function literal(word: string): string {
   return word.replaceAll(SUBSTITUTED, "");
 }
 
+/** Why a line is refused whose commands the guard cannot tell apart, with how to write it instead. */
+const UNREAD_LINE =
+  "The guard cannot tell where a `$( )` that holds `case` or `esac` ends, so it cannot read the commands of this " +
+  "line, and the line is not run. Write the `case` outside the `$( )`, and pass its result on through a variable.";
+
 /**
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
- * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word; the `)`
- * that ends a pattern of a case inside it does not close it. What is between quotes is one word and is not read for
- * commands, but for one inside `"` that the shell would run; a comment, and the text of a here-document, are not read
- * at all. It follows the quotes as `sh` reads them, or as PowerShell does, where the backtick runs nothing and is what
- * takes the next sign as it is.
+ * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
+ * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a comment,
+ * and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as PowerShell
+ * does, where the backtick runs nothing and is what takes the next sign as it is.
+ *
+ * A `)` closes the innermost `$(`, as in bash but at the end of a pattern of a `case`. Where `case` and `esac` are
+ * words of bash's own is a grammar that the guard does not copy: in bash, a word that reads one of them, however it is
+ * quoted, while a `$(` is open makes a line whose commands it cannot tell apart, and it gives null for it. PowerShell
+ * has no such word.
  */
-function commandsOf(line: string, powershell = false): string[][] {
+function commandsOf(line: string, powershell = false): string[][] | null {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
   // What the place is inside of, the innermost last: `"`, a bracket, `$(` or a pair of backticks.
   const inside: string[] = [];
   // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
-  const around: { words: string[]; word: string; cases: number }[] = [];
-  // The cases that are open in the innermost substitution: there a `)` ends a pattern, and not the substitution.
-  let cases = 0;
+  const around: { words: string[]; word: string }[] = [];
   let single = false;
+  // Whether a word has read `case` or `esac` inside a `$(`.
+  let unread = false;
   // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
   // after it none is looked for, so that the text is read once.
   let heredoc: string | null = null;
   let heredocs = !powershell;
   const endWord = (): void => {
     if (word === "") return;
-    if (words.every((each) => BEFORE_NAME.test(each))) {
-      if (word === "case") cases++;
-      else if (word === "esac" && cases > 0) cases--;
-    }
+    // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
+    if (!powershell && inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = true;
     words.push(word);
     word = "";
   };
@@ -125,16 +132,15 @@ function commandsOf(line: string, powershell = false): string[][] {
     words = [];
   };
   const substitute = (opens: string): void => {
-    around.push({ words, word, cases });
+    around.push({ words, word });
     words = [];
     word = "";
-    cases = 0;
     inside.push(opens);
   };
   const substituted = (): void => {
     endCommand();
     inside.pop();
-    ({ words, word, cases } = around.pop() ?? { words: [], word: "", cases: 0 });
+    ({ words, word } = around.pop() ?? { words: [], word: "" });
     word += SUBSTITUTED;
   };
   for (let at = 0; at < line.length; at++) {
@@ -171,10 +177,7 @@ function commandsOf(line: string, powershell = false): string[][] {
     } else if (char === "'") {
       single = true;
     } else if (char === ")" && top === "$(") {
-      // The word before it may be the `esac` that closes the last case.
-      endWord();
-      if (cases > 0) endCommand();
-      else substituted();
+      substituted();
     } else if (char === "(" || char === ")") {
       endCommand();
       if (char === "(") inside.push("(");
@@ -203,7 +206,7 @@ function commandsOf(line: string, powershell = false): string[][] {
   // A substitution that never closes ends with the line, and so does each command around it.
   while (around.length > 0) substituted();
   endCommand();
-  return commands;
+  return unread ? null : commands;
 }
 
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
@@ -247,10 +250,12 @@ function runsTheHook(words: string[]): boolean {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would write the person's
- * word in their place. It reads the line as text, so it stops a mistake and is no boundary.
+ * word in their place, or its commands cannot be told apart. It reads the line as text, so it stops a mistake and is
+ * no boundary.
  */
 export function wordRefusal(line: string, powershell = false): string | null {
   const commands = commandsOf(line, powershell);
+  if (commands === null) return UNREAD_LINE;
   if (WORD_HOLDERS.some((holder) => holder.test(line)) || commands.some(runsTheHook)) {
     return (
       "The files that hold the person's word, in the plugin's folder inside git's own, are written by the hooks and " +
@@ -423,13 +428,15 @@ function ghRefusal(words: string[]): string | null {
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
  * person's alone, to merge, to approve a pull request or to move the default branch on the remote, or it would skip
- * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`. It reads the line as text,
- * so it stops a mistake and is no boundary.
+ * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be
+ * told apart. It reads the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
   let onDefault = branch === defaultBranch;
-  for (const words of commandsOf(attempt.line, attempt.powershell)) {
+  const commands = commandsOf(attempt.line, attempt.powershell);
+  if (commands === null) return UNREAD_LINE;
+  for (const words of commands) {
     if (runs(words, "gh")) {
       const refusal = ghRefusal(words.map(literal));
       if (refusal !== null) return refusal;
