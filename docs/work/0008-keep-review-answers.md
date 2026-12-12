@@ -1,10 +1,11 @@
 # 0008 Keep every answer of a review, and leave only the work's own file out of what it reads
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0008-keep-review-answers
 - Backlog: 0053
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -131,8 +132,18 @@ answer is recorded, that none is erased but in the narrow race below, and when a
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 02806b1: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 2, on 787709b: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 105 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 787709b, 2026-12-12, by `honsha work close`.
