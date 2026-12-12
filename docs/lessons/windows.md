@@ -11,3 +11,9 @@
 - Symptom: called in cmd as "honsha", with the name in quotes, bin/honsha.cmd started the scripts/start.mjs of the parent of the current folder, not the plugin's.
 - Cause: cmd works %~dp0 out from the name that the batch file was called by, and a bare name in quotes makes it the current folder; in a subroutine that call reaches, %~dp0 names the batch file's own folder whatever the call.
 - Do: in a .cmd, read %~dp0 in a subroutine that call reaches with no argument, keep the line that starts the program the last that runs (an exit /b after it lost the status), and test the .cmd called by its name in quotes too.
+
+## 2026-12-12, 0018-missing-pipeline-and-lcov-names
+
+- Symptom: a test of a file whose name ends with a space could not commit it on Windows: Node.js made the file, and git add failed with open("trail.js "): No such file or directory.
+- Cause: Node.js opens a path in its long form, which keeps a space at a name's end; Git for Windows opens it through the Win32 API, which drops spaces and dots at the end of a name. A space at the start stays for both.
+- Do: test on disk a name that starts with a space, as the coverage gate's test of " lead.js" in measures.test.ts does; hold a name that ends with a space in a unit test of the parser, or build its commit from a blob with update-index, as the git lesson says.
