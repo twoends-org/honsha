@@ -110,15 +110,31 @@ Approved: Approved.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `passGates()` takes the work and its base alone, and reads from the base the files that the change touches, with
+  `changedSince()` in `scripts/commands/gates.ts`. The review and the close hand it no list, and neither falls back to
+  an empty one: where the default branch gives no base, each stops before the gates.
+- `changedSince()` reads the names through `mustGitNames()`, a new function of `scripts/lib/git.ts` that ends them by
+  NUL and trims none, so that a name holding a space at its start, a double quote, a backslash or a control character
+  still matches the patterns of the dependency files and of the sensitive paths.
+- `sensitiveReasons()` shows such a name quoted, with its control characters escaped, where the pack and the terminal
+  name it.
+- `laidOut()` moved to `scripts/lib/markdown.ts`. The assessment and the review's section of the work's file both use
+  it, so what a reviewer leaves open is quoted as formatters agree to, and a lone carriage return ends a line there.
+- Two lessons in `docs/lessons/git.md`: how to read names from git, and how to commit such a name in a test on Windows.
 
 ### Deviations
 
-none
+- The plan moved `laidOut()` as it was. In round 1, a lone carriage return was shown to let text out of a quote, so it
+  now ends a line too.
+- Reading the names with `-z`, the function that lists them, and the quoting of a shown name are beyond the plan. Each
+  answers a point of a round: round 1's finding 1, round 2's first pack, and round 1's weak point on the trimmed first
+  name. Each has a test that failed without it.
 
 ### Left over
 
-nothing
+- `scripts/commands/assess.ts` and `scripts/commands/doctor.ts` still read `git ls-files` without `-z`. Where a name
+  needs quoting, git quotes it, so it matches no pattern there. Since this work, the assessment's pack also shows such
+  a name quoted twice (round 2, the reviewer's finding 1).
 
 ### Review
 
