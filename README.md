@@ -133,11 +133,11 @@ It is being built step by step. This file names only what exists.
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
   one that names the reports, the log or the text of a pull request beside them and holds `..` in a path, which can
   climb to those files, and one that runs the hook of their message by hand. It reads the command as text, so it too
-  stops a mistake and is no boundary; a line that it cannot read for sure is refused, as one of bash with `case` or
-  `esac` inside `$( )`, where it cannot tell where the `$( )` ends. Of the profile, this guard and the edit gate read
-  the default branch alone: a profile that another key makes invalid does not switch them off. This guard and the
-  pre-push one stand also on the branch that a remote names as its default, where git knows it, as it does in a clone:
-  a profile that names another branch does not open that one.
+  stops a mistake and is no boundary; it refuses a line of bash that holds `case` or `esac` inside `$( )`, where it
+  cannot tell where the `$( )` ends. Of the profile, this guard and the edit gate read the default branch alone: a
+  profile that another key makes invalid does not switch them off. This guard and the pre-push one stand also on the
+  branch that a remote names as its default, where git knows it, as it does in a clone: a profile that names another
+  branch does not open that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
