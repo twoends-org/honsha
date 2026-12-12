@@ -220,6 +220,20 @@ test("a word is read as it is written, without what a command inside it gives, w
   assert.match(wordRefusal("node ../honsha/scripts/hook-$(true)prompt.ts") ?? "", /hold the person's word/);
 });
 
+test("an option that holds more than its name, a command inside it included, carries its value: the next word is read", () => {
+  const commits = [
+    'git commit -m"$(cat msg)" --no-verify',
+    'git commit -m"$(cat msg)" -n',
+    'git commit -am"$(cat msg)" --no-verify',
+    "git commit -F$(git rev-parse --git-dir)/MSG --no-verify",
+    "git commit --message$(printf =x) --no-verify",
+  ];
+  for (const line of commits) assert.match(shell(line) ?? "", /A commit never skips/, line);
+  const config = "git config -f$(git rev-parse --git-dir)/config core.hooksPath /dev/null";
+  assert.match(shell(config) ?? "", /is never set from here/);
+  assert.match(shell("git --git-dir$(printf =.git) push --force") ?? "", /never rewrites/);
+});
+
 test("a command inside the line that stands alone before a command's name is not taken for the name", () => {
   assert.match(shell("env $(cat .env | xargs) git push --no-verify origin main") ?? "", /never skips/);
   assert.match(shell("env `cat .env` git push --force") ?? "", /never rewrites/);

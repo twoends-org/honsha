@@ -76,7 +76,9 @@ const SUBSTITUTED = "\u0000";
 
 /**
  * A word as it is written, without what a command inside it gives: that can be anything, so a word is read by what
- * is written of it wherever it is read to refuse the line.
+ * is written of it wherever it is read to refuse the line, and an option is known by it. Whether the next word is an
+ * option's value is read of the word as the line gives it: one that holds more than the option, a command inside it
+ * included, may carry its value, and the next word is read on its own.
  */
 function literal(word: string): string {
   return word.replaceAll(SUBSTITUTED, "");
@@ -262,7 +264,7 @@ const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--sup
  */
 function gitCommand(words: string[]): { options: string[]; subcommand: string; rest: string[] } {
   let index = 1;
-  while (literal(words[index] ?? "").startsWith("-")) index += GIT_VALUED.test(literal(words[index] ?? "")) ? 2 : 1;
+  while (literal(words[index] ?? "").startsWith("-")) index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
   return { options: words.slice(1, index), subcommand: literal(words[index] ?? ""), rest: words.slice(index + 1) };
 }
 
@@ -296,17 +298,19 @@ const COMMIT_LONG_VALUED =
   /^--(message|file|author|date|reedit-message|reuse-message|fixup|squash|trailer|template|cleanup|pathspec-from-file|unified|inter-hunk-context)$/;
 
 /**
- * Whether the arguments of `git commit` skip its hooks: `--no-verify`, or `-n` alone or in a bundle of short options,
- * which is read up to the letter that takes a value. A value, and what comes after `--`, is no option.
+ * Whether the arguments of `git commit`, as the line gives them, skip its hooks: `--no-verify`, or `-n` alone or in a
+ * bundle of short options, which is read up to the letter that takes a value. A value, and what comes after `--`, is
+ * no option.
  */
 function commitSkipsHooks(rest: string[]): boolean {
   for (let at = 0; at < rest.length; at++) {
-    const word = rest[at] ?? "";
+    const given = rest[at] ?? "";
+    const word = literal(given);
     if (word === "--") return false;
     if (NO_VERIFY.test(word)) return true;
-    if (COMMIT_LONG_VALUED.test(word)) at++;
+    if (COMMIT_LONG_VALUED.test(given)) at++;
     else if (/^-[^-]/.test(word)) {
-      const letters = word.slice(1);
+      const letters = given.slice(1);
       const valued = letters.search(COMMIT_SHORT_VALUED);
       if (letters.slice(0, valued === -1 ? letters.length : valued).includes("n")) return true;
       if (valued === letters.length - 1 && !/[uS]/.test(letters.charAt(valued))) at++;
@@ -316,27 +320,30 @@ function commitSkipsHooks(rest: string[]): boolean {
 }
 
 /**
- * Whether a commit, a merge or a push would skip the plugin's git hooks: by git's option that skips them, or by
- * another folder of hooks, set among git's own options or by a variable of git's configuration anywhere in the line.
+ * Whether a commit, a merge or a push would skip the plugin's git hooks, from its words as the line gives them: by
+ * git's option that skips them, or by another folder of hooks, set among git's own options or by a variable of git's
+ * configuration anywhere in the line.
  */
 function skipsHooks(subcommand: string, options: string[], rest: string[], line: string): boolean {
-  if (options.some((word) => /core\.hookspath/i.test(word)) || /\bGIT_CONFIG_/i.test(line)) return true;
-  return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(word));
+  if (options.some((word) => /core\.hookspath/i.test(literal(word))) || /\bGIT_CONFIG_/i.test(line)) return true;
+  return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(literal(word)));
 }
 
 /** The options of `git config` that take the next word as their value, where no `=` gives it. */
 const CONFIG_VALUED = /^(-f|-t|--file|--blob|--type|--value|--url|--default|--comment)$/;
 
 /**
- * Whether the arguments of `git config` set `core.hooksPath`, which moves git off the plugin's hooks: a value follows
- * the name, and no option reads or unsets it. The value of an option is no option, and neither name nor value.
+ * Whether the arguments of `git config`, as the line gives them, set `core.hooksPath`, which moves git off the
+ * plugin's hooks: a value follows the name, and no option reads or unsets it. The value of an option is no option,
+ * and neither name nor value.
  */
 function setsHooksPath(rest: string[]): boolean {
   const named: string[] = [];
   for (let at = 0; at < rest.length; at++) {
-    const word = rest[at] ?? "";
+    const given = rest[at] ?? "";
+    const word = literal(given);
     if (/^--(get|unset)/.test(word)) return false;
-    if (CONFIG_VALUED.test(word)) at++;
+    if (CONFIG_VALUED.test(given)) at++;
     else if (!word.startsWith("-")) named.push(word);
   }
   const name = named.findIndex((word) => /^core\.hookspath$/i.test(word));
@@ -389,10 +396,10 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
     }
     if (!runs(words, "git")) continue;
     const { options, subcommand, rest } = gitCommand(words);
-    const written = rest.map(literal);
+    const written = new Set(rest.map(literal));
     const skipped = SKIPPED_HOOKS.get(subcommand);
-    if (skipped !== undefined && skipsHooks(subcommand, options.map(literal), written, attempt.line)) return skipped;
-    if (subcommand === "config" && setsHooksPath(written)) {
+    if (skipped !== undefined && skipsHooks(subcommand, options, rest, attempt.line)) return skipped;
+    if (subcommand === "config" && setsHooksPath(rest)) {
       return (
         "`core.hooksPath` is never set from here: git would leave the plugin's hooks, and with them the pre-push " +
         "guard, the commit check and the secret check. Leave it as it is; where the project needs hooks of its own, " +
@@ -403,9 +410,9 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
       const refusal = pushRefusal(rest, { ...attempt, branch: onDefault ? defaultBranch : branch });
       if (refusal !== null) return refusal;
     }
-    if (subcommand === "merge" && onDefault && !written.includes("--abort"))
+    if (subcommand === "merge" && onDefault && !written.has("--abort"))
       return `The person merges into ${defaultBranch}: you never do. \`honsha work new\` follows what they merged on the host by itself.`;
-    if (subcommand === "switch" || subcommand === "checkout") onDefault = written.includes(defaultBranch);
+    if (subcommand === "switch" || subcommand === "checkout") onDefault = written.has(defaultBranch);
   }
   return null;
 }
