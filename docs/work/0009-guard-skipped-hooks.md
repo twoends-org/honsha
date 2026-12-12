@@ -74,15 +74,33 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- The shell guard (`shellRefusal` in `scripts/lib/gate.ts`) refuses a commit with `--no-verify`, `--no-veri`,
+  `--no-verif`, or `-n` alone or in a bundle of short options, read up to the letter that takes a value, with the
+  values of the options that take one and what follows `--` left out; a merge or a push with `--no-verify` or those
+  abbreviations, while `--no-verify-signatures`, `git push -n` and `git merge -n` go on; a commit, a merge or a push
+  whose git options set `core.hooksPath`, or whose line holds a `GIT_CONFIG_` variable (in any case, since Windows
+  reads variables so); and a `git config` that sets `core.hooksPath`, while reading or unsetting it goes on. Each of
+  push, commit, merge and config has its own message, which says what to do instead. For a push, `core.hooksPath` is
+  now read among git's own options alone, as for the other two, so that a message that names it goes on.
+- `gitCommand` skips the values of `--git-dir`, `--work-tree`, `--namespace`, `--config-env`, `--super-prefix`, `-c`
+  and `-C`, and gives git's own options too.
+- `commandsOf` takes the outer command up again after a `$( … )` or backtick substitution, which stands in its word as
+  `SUBSTITUTED`; a substitution that never closes ends with the line. `pushRefusal` leaves such words out when it
+  counts the branches that a push names, so `git push origin "$(git branch --show-current)"` on the default branch is
+  still refused, and `git push "$(git remote)" --force` is now refused too.
+- The README's shell guard and the description in `hooks/hooks.json` say so.
 
 ### Deviations
 
-none
+- The case in `scripts/hook-shell.test.ts` is a new test of its own, not a line added to an existing test, so that
+  every existing test stays unchanged as criterion 5 asks.
 
 ### Left over
 
-nothing
+- `commandsOf` drops a word that is empty, so `git config core.hooksPath ""` reads as a read and goes on. Keeping
+  empty words would change how every refusal reads a line, so it is outside this work.
+- A long option of `git commit` that takes a value is skipped only by its full name: after an abbreviation such as
+  `--mess`, a value that is `-n` would be refused by mistake. Nothing gets past the guard this way.
 
 ### Review
 
