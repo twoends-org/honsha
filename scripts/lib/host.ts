@@ -84,13 +84,23 @@ export function alertsLine(alerts: Alerts): string {
 
 /**
  * Whether a pipeline of the repository, on whatever host, names one of the project's checks. It reads the pipelines
- * as text, so one that runs a check under another name is not seen: the line says what was looked for.
+ * as text, so one that runs a check under another name is not seen: the line says what was looked for. `unread` names
+ * the pipelines that git tracks and the working folder does not hold, as a reader is shown them: each is said not to be
+ * known, and where none that was read runs a check, no pipeline is said to be missing, since one not read may run it.
  */
-export function pipelineLine(verify: string[], pipelines: string[]): string[] {
+export function pipelineLine(verify: string[], pipelines: string[], unread: string[]): string[] {
   if (verify.length === 0) return [];
+  const unknown = unread.map(
+    (name) =>
+      `unknown  whether ${name} runs the project's checks: git tracks it, and the working folder does not hold it`,
+  );
   const run = verify.filter((command) => pipelines.some((text) => text.includes(command)));
   if (run.length > 0)
-    return [`ok       a pipeline of the repository runs ${run.map((command) => `\`${command}\``).join(", ")}`];
+    return [
+      `ok       a pipeline of the repository runs ${run.map((command) => `\`${command}\``).join(", ")}`,
+      ...unknown,
+    ];
+  if (unknown.length > 0) return unknown;
   const found =
     pipelines.length === 0
       ? "the repository holds none that the plugin knows"
