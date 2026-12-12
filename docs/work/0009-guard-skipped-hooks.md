@@ -79,15 +79,20 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
   values of the options that take one and what follows `--` left out; a merge or a push with `--no-verify` or those
   abbreviations, while `--no-verify-signatures`, `git push -n` and `git merge -n` go on; a commit, a merge or a push
   whose git options set `core.hooksPath`, or whose line holds a `GIT_CONFIG_` variable (in any case, since Windows
-  reads variables so); and a `git config` that sets `core.hooksPath`, while reading or unsetting it goes on. Each of
-  push, commit, merge and config has its own message, which says what to do instead. For a push, `core.hooksPath` is
-  now read among git's own options alone, as for the other two, so that a message that names it goes on.
-- `gitCommand` skips the values of `--git-dir`, `--work-tree`, `--namespace`, `--config-env`, `--super-prefix`, `-c`
-  and `-C`, and gives git's own options too.
+  reads variables so); and a `git config` that sets `core.hooksPath`, while reading or unsetting it goes on, where
+  `--get…` or `--unset…` is an option and not the value of another (`--comment`, `--file` and the like). Each of push,
+  commit, merge and config has its own message, which says what to do instead. For a push, `core.hooksPath` is now
+  read among git's own options alone, as for the other two, so that a message that names it goes on.
+- `gitCommand` skips the values of `--git-dir`, `--work-tree`, `--namespace`, `--config-env`, `--super-prefix`,
+  `--attr-source`, `-c` and `-C`, and gives git's own options too.
 - `commandsOf` takes the outer command up again after a `$( … )` or backtick substitution, which stands in its word as
-  `SUBSTITUTED`; a substitution that never closes ends with the line. `pushRefusal` leaves such words out when it
-  counts the branches that a push names, so `git push origin "$(git branch --show-current)"` on the default branch is
-  still refused, and `git push "$(git remote)" --force` is now refused too.
+  `SUBSTITUTED`; a substitution that never closes ends with the line, and one that stands alone before a command's
+  name is passed over, as a variable set there is. Wherever the guard reads a word to refuse a line (the program's
+  name, git's subcommand and options, `--no-verify`, the force, the branches of a push, `core.hooksPath`, the words of
+  `gh`), it reads the word as it is written, without the mark (`literal`), so `git push --no-verify$(true)` and
+  `claude$(true) -p` are refused. `pushRefusal` leaves out of its count only a destination (after `:`, or the whole
+  word) that a substitution gives, so `git push origin "$(git branch --show-current)"` on the default branch is still
+  refused, and `"$(git branch --show-current):main"` is refused as a push to it.
 - The README's shell guard and the description in `hooks/hooks.json` say so.
 
 ### Deviations
