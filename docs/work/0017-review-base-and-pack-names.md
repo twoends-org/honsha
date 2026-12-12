@@ -139,15 +139,31 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- The pack's `## Files` reads the names with `mustGitNames` (`git diff -z --name-status`), and `filesShown` in
+  `scripts/lib/review.ts` writes each line: a status and one name, or two after `R` and `C`, each through `shownName`.
+  A name with DEL is shown as `"moved\u007f.txt"`, no longer in git's own `\177`.
+- `workBase` in `scripts/lib/project.ts` gives a work's base: the merge base of `HEAD` with the local default branch,
+  or with `refs/remotes/origin/<default>` where that holds the local one and is ahead of it. It reads refs alone and
+  fetches nothing. Where the local branch lags it gives a `warning` line that the change is read from origin's branch;
+  where the two have parted, one that it is read from the local one and that the person is to be told.
+- `honsha review`, `honsha work check` and `honsha work close` take it once, print its line, and hand its commit to
+  `loweredLane`, `sinceApproval`, `reviewStanding` (whose `changedPaths` is gone) and `passGates`, which hands it to
+  `workSecrets`. The pack's `Base` line names the branch that the base was taken on.
+- A round's `meta.json` keeps its `base`. One rule, `sameBase`, has a round stand in `review` and in `reviewStanding`
+  only where it read the same change from the same base; a round with no `base` stands on its change. Where the
+  default branch is no branch here, the check lists the missing base in every lane, instead of failing on git's error.
+- `docs/project/data-model.md` says what a work's base is and when a round stands; the README says where the three
+  commands read a change from; `docs/lessons/git.md` holds the lesson.
 
 ### Deviations
 
-none
+- The tests of `workBase` and `filesShown` were first seen to fail because neither function existed, and not on a
+  behaviour. The tests of criteria 3 and 8 passed before the change too: they keep what the commands already did.
 
 ### Left over
 
-nothing
+- The file's `Backlog` line names 0063 alone, as a work names one entry: entry 0057, which this work carries out too,
+  is not shown beside it by the hub.
 
 ### Review
 
