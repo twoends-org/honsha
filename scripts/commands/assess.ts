@@ -190,7 +190,7 @@ function isScan(value: unknown): value is ScanResult {
 }
 
 /** Whether an assessment's `meta.json` holds what the plugin writes there, for this work. */
-function isMeta(value: unknown, work: string): value is Meta {
+export function isMeta(value: unknown, work: string): value is Meta {
   if (!isObject(value)) return false;
   const { head, kinds, scans } = value;
   return (
@@ -199,7 +199,7 @@ function isMeta(value: unknown, work: string): value is Meta {
     /^[0-9a-f]{40,}$/.test(head) &&
     Array.isArray(kinds) &&
     kinds.length > 0 &&
-    kinds.every((kind) => typeof kind === "string" && isKind(kind)) &&
+    kinds.every(isKind) &&
     Array.isArray(scans) &&
     scans.every(isScan)
   );

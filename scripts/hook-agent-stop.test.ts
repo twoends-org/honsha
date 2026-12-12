@@ -231,7 +231,9 @@ test("where the record of the round or of the assessment cannot be read, the hoo
   const commit = mustGit(assessed, "rev-parse", "HEAD").slice(0, 7);
   assess(assessed, ["quality"], TODAY, () => {});
   const folder = join(stateFolder(assessed), "assessment", "0001-assessment");
-  writeFileSync(join(folder, "meta.json"), JSON.stringify({ work: "0001-assessment", head: "--output=x" }));
+  // Right in every field but its head, so that the check of the head alone refuses it.
+  const written = JSON.parse(readFileSync(join(folder, "meta.json"), "utf8")) as object;
+  writeFileSync(join(folder, "meta.json"), JSON.stringify({ ...written, head: "--output=x" }));
   const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n`;
   const refused = ends(assessed, "honsha:quality-assessor", answer);
   assert.equal(refused.status, 1);

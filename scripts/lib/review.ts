@@ -14,8 +14,8 @@ export type Reviewer = (typeof REVIEWERS)[number];
 /** The rounds that may fail in a row before the author stops for the person, whose next message lets the review go on. */
 export const ROUND_LIMIT = 3;
 
-export function isReviewer(value: string): value is Reviewer {
-  return (REVIEWERS as readonly string[]).includes(value);
+export function isReviewer(value: unknown): value is Reviewer {
+  return (REVIEWERS as readonly unknown[]).includes(value);
 }
 
 /** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
@@ -319,7 +319,7 @@ export function isRoundRecord(value: unknown, round: number): value is Omit<Roun
     /^[0-9a-f]{40,}$/.test(head) &&
     Array.isArray(reviewers) &&
     reviewers.length > 0 &&
-    reviewers.every((reviewer) => typeof reviewer === "string" && isReviewer(reviewer)) &&
+    reviewers.every(isReviewer) &&
     (asked === undefined || typeof asked === "string")
   );
 }

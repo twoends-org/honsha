@@ -11,8 +11,8 @@ import { scanLine, type ScanResult } from "./scan.ts";
 export const KINDS = ["security", "quality"] as const;
 export type Kind = (typeof KINDS)[number];
 
-export function isKind(value: string): value is Kind {
-  return (KINDS as readonly string[]).includes(value);
+export function isKind(value: unknown): value is Kind {
+  return (KINDS as readonly unknown[]).includes(value);
 }
 
 interface KindFacts {
