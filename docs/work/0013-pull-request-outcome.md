@@ -80,7 +80,15 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- Where the profile names a host, each run of `honsha work close` writes the pull request's text, before the push,
+  into `pull-request/<work>.md` in the plugin's folder in git's own (a worktree's own, in a worktree): a line that
+  names the work's file by its path from the root, then its `## Outcome` as committed. `pullRequestText` in
+  `scripts/lib/work.ts` reads the section outside fenced blocks, as `parseWork` reads headings.
+- On GitHub the close prints `gh pr create … --body-file '<absolute path>'` and, under a line for a branch whose pull
+  request is open already, `gh pr edit <branch> --title … --body-file …`. One `shellQuoted` helper quotes the title
+  and the path. Provider `other` is given the same file. Provider `none` gets no file and no command.
+- The shell guard lets through a line that names that folder: `pull-request` joins the exceptions of `WORD_HOLDERS`.
+- The README, `architecture.md` (State, Flows) and `data-model.md` (an entry for the pull request's text) say so.
 
 ### Deviations
 
@@ -88,7 +96,11 @@ none
 
 ### Left over
 
-nothing
+- A path that goes back up out of a folder the guard lets through, as `.git/honsha/pull-request/..` or
+  `.git/honsha/pull-request/../scheduled`, still passes the shell guard, as `review/..` did before this work. The
+  files of the person's word stay refused by name. A fix belongs to all the exceptions together.
+- The plan assumes that `gh pr edit` takes a branch's name. That was not tried here, since the permission settings
+  refused `gh pr edit --help`. gh's manual gives `gh pr edit [<number> | <url> | <branch>]`.
 
 ### Review
 
