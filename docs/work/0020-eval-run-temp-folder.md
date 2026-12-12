@@ -84,7 +84,17 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- `pnpm evals` makes a folder new for each run, `honsha-evals-<random>` in the system's temporary folder
+  (`scripts/dev-evals-folder.ts`), names it to `claude plugin eval` as `TMPDIR`, `TEMP` and `TMP`, with any of those
+  names in another case taken away, and removes it whole as the run ends; with `--keep-temp` it stays, and the run
+  prints `honsha: the sandboxes are kept in <folder>`. The script no longer lists the system's temporary folder, and
+  removes nothing else there.
+- The README says that each run has a temporary folder of its own, removed as the run ends.
+- The trial of criterion 5, `pnpm evals --case lane-first --runs 1 --ablation none`, passed the case. While it ran, the
+  run's folder held the sandbox `claude-eval-<id>`, a `claude-eval-auth-<id>` and a `claude` folder, and the shared
+  temporary folder held no `claude-eval-*`. The report's one `tracePath` is inside the run's folder: Windows names it
+  in the long form of the path that `os.tmpdir()` gives in its short 8.3 form, the same folder. After the run neither
+  the run's folder nor any `claude-eval-*` was left. `CLAUDE_CODE_TMPDIR` did not need to be set.
 
 ### Deviations
 
@@ -92,7 +102,8 @@ none
 
 ### Left over
 
-nothing
+- A run stopped by hand leaves its `honsha-evals-*` folder in the temporary folder, as the plan foresaw; no other run
+  touches it.
 
 ### Review
 
