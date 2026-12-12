@@ -1,13 +1,14 @@
 // `pnpm evals`: runs the cases of `evals/` with `claude plugin eval`, whatever the caller's folder, and passes on what
 // it is given (`pnpm evals --case lane-first --runs 1`). The cases run on a copy of the plugin without what git
-// ignores. It cleans up after itself: the report of the run before is removed as it starts, and the copy and what its
-// own failed runs left in the temporary folder as it ends. It belongs to the work on the plugin: no project that uses
-// the plugin runs it.
+// ignores, and with a temporary folder of the run's own, where `claude plugin eval` makes its sandboxes. It cleans up
+// after itself: the report of the run before is removed as it starts, and the copy and the run's temporary folder as
+// it ends. It belongs to the work on the plugin: no project that uses the plugin runs it.
 
 import { spawnSync } from "node:child_process";
-import { copyFileSync, cpSync, existsSync, mkdirSync, readdirSync, rmSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { delimiter, dirname, join, resolve } from "node:path";
+import { childEnvironment, runFolder } from "./dev-evals-folder.ts";
 
 const plugin = resolve(import.meta.dirname, "..");
 
@@ -55,11 +56,6 @@ function copyOfPlugin(): string {
   return copy;
 }
 
-/** The folders that runs of `claude plugin eval` have in the system's temporary folder, by name. */
-function sandboxes(): string[] {
-  return readdirSync(tmpdir()).filter((name) => name.startsWith("claude-eval-"));
-}
-
 function remove(folder: string): void {
   try {
     rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
@@ -72,13 +68,16 @@ const given = process.argv.slice(2);
 const results = join(plugin, "evals", "results");
 // Only the last run's report is kept.
 rmSync(results, { recursive: true, force: true });
-const before = new Set(sandboxes());
 const copy = copyOfPlugin();
+// The sandboxes of `claude plugin eval` go in the temporary folder of its process, the system's shared one unless it is
+// told another: two runs from two worktrees would then share it, and one could not tell its own sandboxes from the
+// other's. A folder made for this run holds this run's alone.
+const temporary = runFolder(tmpdir());
 
 const result = spawnSync(
   "claude",
   ["plugin", "eval", ".", "--scaffold", "--allow-tools", "Write", "Edit", "--no-publish", ...given],
-  { cwd: copy, env, stdio: "inherit" },
+  { cwd: copy, env: childEnvironment(env, temporary), stdio: "inherit" },
 );
 if (result.error) console.error(`honsha: claude did not start: ${result.error.message}`);
 
@@ -88,9 +87,8 @@ if (existsSync(join(copy, "evals", "results"))) {
   console.log(`honsha: the report is in ${results}`);
 }
 remove(copy);
-// A run that failed leaves its sandbox behind. Those of this run are removed, and no other: one that was there
-// before may be a run that is going on elsewhere. `--keep-temp` asks for them, so it keeps them.
-if (!given.includes("--keep-temp")) {
-  for (const name of sandboxes().filter((each) => !before.has(each))) remove(join(tmpdir(), name));
-}
+// A run that failed leaves its sandbox behind, in the run's own folder: the folder goes whole, and nothing else of the
+// temporary folder is touched. `--keep-temp` asks for the sandboxes, so it keeps them.
+if (given.includes("--keep-temp")) console.log(`honsha: the sandboxes are kept in ${temporary}`);
+else remove(temporary);
 process.exitCode = result.status ?? 1;
