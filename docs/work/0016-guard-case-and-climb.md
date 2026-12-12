@@ -50,15 +50,17 @@ Out:
 - `scripts/hook-shell.ts`, since `wordRefusal` already runs on every line in a project that has joined.
 - `BEFORE_NAME` and how a command's name is found.
 - A `case` outside `$( )`, at the start of a line, in brackets or in backticks, which the guard reads rightly today.
-- The rest of its reading of quotes, here-documents and backticks.
+- The rest of its reading of quotes, here-documents and backticks, but for one thing that the person decided after
+  round 3: PowerShell's quote signs, the typographic ones with the plain ones, are written once, as PowerShell knows
+  them, and both the reading of the commands and the reading of the signs of expansion use them.
 - What a line does inside the folders let through, which stay open to the shell as today, since the guard keeps the
   person's word and not the reviews.
 - What a line computes as it runs, which no reading of its text can know (the README and `architecture.md` say that the
   guard is no boundary).
 - `data-model.md` and `architecture.md`, which stay true.
 - The empty word that 0009 left over.
-- Findings 2, 3 and 4 of round 1 of the security review, which were there before this work: they go to an entry of the
-  hub's backlog, by the person's decision.
+- Findings 2, 3 and 4 of round 1 and findings 1, 3 and 4 of round 3 of the security review, which were there before
+  this work: they go to an entry of the hub's backlog, by the person's decision.
 
 ## Acceptance criteria
 
