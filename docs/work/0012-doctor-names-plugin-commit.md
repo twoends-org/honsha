@@ -85,8 +85,11 @@ installed copy's folder named the commit of the folder's name, and given the fol
 - Git runs with `--git-dir=.git --work-tree=.`, which the plan's calls do not name: a `.git` that is no repository,
   such as an empty folder, made git read the repository above it and give that commit. Now it gives `unknown`, and
   the test covers it, as it covers a clone with no commit yet.
-- A git that cannot be started leaves the commit `unknown`, so that the doctor still reaches its own line about git;
-  no test starts the doctor without git.
+- What git cannot tell is said as unknown, never taken for an answer: a git that cannot be started gives an `unknown`
+  line that says so, and the doctor still reaches its own line about git; a status that fails names the commit and
+  says that whether the clone holds changes is unknown. Tests cover both.
+- The status runs with `-c core.fsmonitor=false`: a clone's own configuration could otherwise name a program for git
+  to run. A test shows that such a program does not run.
 
 ### Left over
 
