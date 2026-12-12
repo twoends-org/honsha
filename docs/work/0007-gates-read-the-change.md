@@ -104,7 +104,7 @@ Considered and set aside:
 - The gates refusing an empty list: an empty list is a real answer for a work that changes only its own file.
 - Running prettier itself in the close: the plugin does not depend on a project's formatter.
 
-Approved: <the person's words>
+Approved: Approved.
 
 ## Outcome
 
