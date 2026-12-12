@@ -55,7 +55,7 @@ function hookLine(name: HookName, title: string, state: FoundHook): string {
 /** Which model and effort the plugin's reviewers and assessors run on here, and the command that gives them another. */
 function levelsLine(home: string): string {
   const setting = readLevels(home)[JUDGING] ?? {};
-  return `ok       the reviewers and assessors run on ${settingLine(JUDGING, setting)}: \`honsha levels set ${JUDGING} model|effort <name>\` gives them another`;
+  return `ok       the reviewers and assessors run on ${settingLine(setting)}: \`honsha levels set ${JUDGING} model|effort <name>\` gives them another`;
 }
 
 /** A line that reads a file of the plugin's folder in the person's home, or what is wrong with that file. */
