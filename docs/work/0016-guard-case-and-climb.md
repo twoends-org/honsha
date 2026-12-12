@@ -133,18 +133,25 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   longer counts cases: a `)` inside `$(` always closes it. In PowerShell no word does that, and a `case` outside
   `$( )` is read as before.
 - The folders in the plugin's folder that the guard lets a line name (`review`, `assessment`, `scans`, `verify.log`,
-  `pull-request`) are written once, in `scripts/lib/gate.ts`. A line that names one of them and holds `..` as a whole
-  part of a path anywhere in it is refused with the message of the person's word, which now says so. The two dots are
-  read once the shell has taken out of the word a quote, a backslash, a backtick, a brace or a comma between braces,
-  or a `$` before a quote, and count where the line's start or end, a space, a slash or a backslash, a comma, `=`,
-  `:` or an operator of the shell bounds them; in a range such as `main..HEAD`, `HEAD^..` or `@{u}..` they count for
-  nothing.
-- The README's shell guard, the description of the shell hook in `hooks/hooks.json` and a lesson of `shell-guard`
+  `pull-request`) are written once, in `scripts/lib/gate.ts`. A line that names one of them is refused with the
+  message of the person's word, which now says so, where it holds `..` as a whole part of a path anywhere in it, or,
+  outside single quotes, `$`, a backtick, a brace, `*`, `?` or `[`, in bash and in PowerShell alike. The message says
+  that a line that reads a report writes its path plainly, with no expansion, brace or glob.
+- The two dots are read with a quote or a backslash between them and around them, and count where the line's start
+  or end, a space, a slash or a backslash, a comma, `=`, `:` or an operator of the shell bounds them; in a range such
+  as `main..HEAD` or `HEAD^..` they count for nothing. A quote hides a sign of expansion only up to the first line end
+  or `#` outside quotes, past which a comment or the text of a here-document may hold a quote that opens nothing.
+- Two lines that the tests let go on before now fall under criterion 5 and are refused: a report's path asked of git
+  through `$( )`, and `git log --oneline @{u}..` beside a report's path.
+- The README's shell guard, the description of the shell hook in `hooks/hooks.json` and two lessons of `shell-guard`
   say it.
 
 ### Deviations
 
-none
+- After round 1 of the review, the two dots were read with what the shell takes out of a word, and only as a whole part
+  of a path; after round 2, by the person's decision, the rule took in the signs of expansion as the Scope and
+  criterion 5 now say, and the two dots are read with the quotes and the backslash alone, since a line with any other
+  such sign is refused.
 
 ### Left over
 
