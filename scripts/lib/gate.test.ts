@@ -251,6 +251,8 @@ test("a line that names what holds the person's word, or the folder that holds i
     "git rev-parse --git-path honsha | xargs rm -rf",
     'rm -rf "$(git rev-parse --git-common-dir)/honsha"',
     'rm -rf "$(git rev-parse --git-dir)/honsha/"',
+    "cat .git/honsha/pull-request/../failed-rounds-alone",
+    "cp x .git/honsha/pull-request/../answered-commit",
   ];
   for (const line of named) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
 });
@@ -274,6 +276,9 @@ test("what a session reads of the plugin's folder, and of the plugin itself, goe
     "tail -20 .git/honsha/verify.log",
     'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
     "git rev-parse --git-path honsha/review",
+    "cat .git/honsha/pull-request/0007-add-login.md",
+    "gh pr create --base main --head work/0007-add-login --title '0007 Add login' --body-file 'C:/repo/.git/honsha/pull-request/0007-add-login.md'",
+    "gh pr edit work/0007-add-login --title '0007 Add login' --body-file '/home/me/repo/.git/worktrees/login/honsha/pull-request/0007-add-login.md'",
     "node --test scripts/hook-prompt.test.ts",
     "cat ../honsha/scripts/hook-prompt.ts",
     "git diff -- scripts/hook-prompt.ts",

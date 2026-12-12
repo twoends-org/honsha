@@ -193,7 +193,10 @@ It is being built step by step. This file names only what exists.
 A work can be closed when its file is complete, no document of `docs/project/` is still its template, nothing is
 uncommitted, the last round of its review passed on the change as it stands, no secret is found in its commits, and
 `verify` passes. Closing pushes the branch where the
-profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet.
+profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet. The pull
+request's text is a file that each close writes again in the plugin's folder inside git's own: the path of the work's
+file and its outcome, the part that the person approves. On GitHub the close prints `gh pr create` with that file,
+and `gh pr edit` for a branch whose pull request is open already, as after a reopen.
 
 A repository joins when the person asks a session for it (the skill `honsha:join`): until then the plugin does
 nothing there. It joins in its first work: `honsha init` writes the profile and the documents, and they are the change

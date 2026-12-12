@@ -204,6 +204,25 @@ function wholeSection(text: string, heading: string): string[] | null {
 }
 
 /**
+ * The text of a work's pull request: a line that names the work's file by its path from the root, then its outcome as
+ * the file holds it, the part that the person approves at the end. The rest of the file is in the change already, and
+ * a copy would grow stale where the work is reopened. The outcome is read outside fenced blocks, as `parseWork` reads
+ * headings.
+ */
+export function pullRequestText(text: string, path: string): string {
+  const outcome: string[] = [];
+  let fenced = false;
+  for (const line of text.split(/\r?\n/)) {
+    if (line.startsWith("```")) fenced = !fenced;
+    const heading = fenced ? undefined : /^## (.*)$/.exec(line)?.[1]?.trim();
+    if (heading !== undefined && outcome.length > 0) break;
+    if (heading === "Outcome" || outcome.length > 0) outcome.push(line);
+  }
+  const intro = `The work's file, with what was asked and the plan: \`${path}\`.`;
+  return `${[intro, "", ...outcome].join("\n").trimEnd()}\n`;
+}
+
+/**
  * The file of a work that takes a larger lane: the lane's name on its line and, for a work that was quick, the
  * sections that its file lacks, as the template gives them, before the outcome. A lane is never made smaller.
  */

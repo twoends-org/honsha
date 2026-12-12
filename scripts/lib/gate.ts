@@ -183,8 +183,9 @@ const WORD_HOLDERS = [
   /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
   // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
-  // reads there: the reports of the reviews, of the assessments and of the scans, and the log of the checks.
-  /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log)\b)/i,
+  // reads there: the reports of the reviews, of the assessments and of the scans, the log of the checks, and the text
+  // of a pull request that the close wrote.
+  /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log|pull-request)\b)/i,
 ];
 
 /**
