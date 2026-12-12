@@ -3,6 +3,7 @@
 
 import { asSection } from "./cards.ts";
 import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
+import { laidOut } from "./markdown.ts";
 import { DEPENDENCY_FILE } from "./scan.ts";
 
 export const REVIEWERS = ["reviewer", "security-reviewer"] as const;
@@ -344,12 +345,11 @@ export function reviewSection(rounds: Round[], root = "", anyoneReads = false): 
     return LEFT_OPEN.flatMap((heading) => {
       const part = partOf(report, heading);
       if (part.length === 0) return [];
-      return [
-        "",
-        `**${reviewer}**, ${heading.toLowerCase()}:`,
-        "",
-        ...part.map((line) => `> ${fromRoot(line)}`.trimEnd()),
-      ];
+      // Laid out before it is quoted, as an assessor's report is: the project's format check reads the work's file.
+      const quoted = laidOut(part.join("\n"))
+        .split("\n")
+        .map((line) => `> ${fromRoot(line)}`.trimEnd());
+      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...quoted];
     });
   });
   return [

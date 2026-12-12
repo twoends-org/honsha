@@ -360,6 +360,38 @@ test("of a report the work's file keeps the findings and the weak points, and no
   ]);
 });
 
+test("what a reviewer left open is quoted laid out as formatters agree to, every word on its line", () => {
+  const report = [
+    "pass bbbbbbb",
+    "",
+    "## Weak points",
+    "",
+    "The pack names no scan, and so:   ",
+    "- the secrets were not read",
+    "- nor the dependencies",
+    "Both wait for the close.",
+    "",
+    "",
+    "",
+    "A last word.",
+  ].join("\n");
+  const round: Round = { round: 1, head: "b".repeat(40), reviewers: ["reviewer"], reports: { reviewer: report } };
+  assert.deepEqual(reviewSection([round]).slice(2), [
+    "What the last round left open, in the reviewers' words:",
+    "",
+    "**reviewer**, weak points:",
+    "",
+    "> The pack names no scan, and so:",
+    ">",
+    "> - the secrets were not read",
+    "> - nor the dependencies",
+    ">",
+    "> Both wait for the close.",
+    ">",
+    "> A last word.",
+  ]);
+});
+
 test("where anyone can read the repository, the work's file says that the security reviewer left something open, and not what", () => {
   const round: Round = {
     round: 1,
