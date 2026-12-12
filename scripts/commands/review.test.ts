@@ -183,7 +183,7 @@ test("another work's file, and any other file under the works' folder, is the ch
       () => {},
     );
   const own = join(repository, "docs", "work", `${name}.md`);
-  writeFileSync(own, readFileSync(own, "utf8").replace("It is done.", "It is done, and fixed."));
+  writeFileSync(own, readFileSync(own, "utf8").replace("It is done.\n\n### Deviations", "Fixed.\n\n### Deviations"));
   writeFileSync(join(repository, "docs", "work", "0001-first.md"), "# 0001 First, fixed\n");
   mustGit(repository, "commit", "--all", "--message", "fix the first work's file");
   assert.match(runReview(repository), /Round 2, on commit/);
