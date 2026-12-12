@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import {
@@ -89,6 +89,19 @@ test("it says first which commit of the plugin runs, and from which folder, by t
   assert.equal(firstLine(inside), `unknown  which commit of the plugin runs, from ${slashed(inside)}: ${noCommit}`);
   const plain = temporaryFolder();
   assert.equal(firstLine(plain), `unknown  which commit of the plugin runs, from ${slashed(plain)}: ${named}`);
+});
+
+test("it runs no program that the configuration of the plugin's clone names", () => {
+  const clone = temporaryRepository();
+  commitFile(clone, "README.md", "one\n");
+  const mark = join(temporaryFolder(), "mark");
+  mustGit(clone, "config", "core.fsmonitor", `echo ran > "${slashed(mark)}"`);
+  const commit = mustGit(clone, "rev-parse", "--short=12", "HEAD");
+  assert.equal(firstLine(clone), `ok       the plugin runs at commit ${commit}, from its clone ${slashed(clone)}`);
+  assert.equal(existsSync(mark), false);
+  // The program leaves its mark where git runs it: the line above did not.
+  mustGit(clone, "status");
+  assert.equal(existsSync(mark), true);
 });
 
 test("where git cannot be started it says so of the plugin's commit, and still says that git is missing", () => {
