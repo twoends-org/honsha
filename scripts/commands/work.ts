@@ -2,7 +2,7 @@
 // file under `docs/work/` and one branch, `work/<the file's name>`, so that each is found from the other.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { dirname, join } from "node:path";
 import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, hasBranch, mustGit, tryGit } from "../lib/git.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
@@ -19,6 +19,7 @@ import {
   projectAt,
   recordClose,
   sinceApproval,
+  stateFolder,
   type CurrentWork,
   type Log,
   type Project,
@@ -36,6 +37,7 @@ import {
   nameOfBranch,
   NOT_IN_QUICK,
   parseWork,
+  pullRequestText,
   raiseLane,
   removeSection,
   renderWork,
@@ -334,21 +336,47 @@ function firstAssessment({ root, profile }: Project): string[] {
   ];
 }
 
-function nextSteps(project: Project, work: CurrentWork): string[] {
+/**
+ * A word for a shell, between single quotes, where it reads none of its signs and runs none of it. The sign that ends
+ * them is written as two: PowerShell reads the two as one, and `sh` leaves it out. PowerShell ends them at a
+ * typographic one too.
+ */
+function shellQuoted(word: string): string {
+  return `'${word.replaceAll(/['\u2018\u2019\u201A\u201B]/g, "''")}'`;
+}
+
+/**
+ * Writes the text of the work's pull request in the plugin's folder in git's own, from the work's file as it is
+ * committed, and gives its whole path with forward slashes, as a shell on every system reads it.
+ */
+function writePullRequest(root: string, work: CurrentWork, text: string): string {
+  const file = join(stateFolder(root), "pull-request", `${work.name}.md`);
+  mkdirSync(dirname(file), { recursive: true });
+  writeFileSync(file, pullRequestText(text, work.path));
+  return file.replaceAll("\\", "/");
+}
+
+/** What comes after the close: how the change is proposed, with the pull request's text where there is a host. */
+function nextSteps(project: Project, work: CurrentWork, body: string | null): string[] {
   const { profile } = project;
   const merge = [
     `The person merges ${work.branch} into ${profile.defaultBranch}: you never do.`,
     ...firstAssessment(project),
   ];
-  if (profile.provider === "none") return merge;
-  if (profile.provider === "other")
-    return ["Open the merge request on the repository's host, with the work's file as its text.", ...merge];
-  // Between single quotes a shell reads no sign of the title, and runs none of it. The sign that ends them is written
-  // as two: PowerShell reads the two as one, and `sh` leaves it out. PowerShell ends them at a typographic one too.
-  const title = parseWork(work.text).title.replaceAll(/['\u2018\u2019\u201A\u201B]/g, "''");
+  if (body === null) return merge;
+  if (profile.provider === "other") {
+    return [
+      `Open the merge request on the repository's host with the text of ${body}; where one is open already, as after a reopen, give it that text instead.`,
+      ...merge,
+    ];
+  }
+  const title = shellQuoted(parseWork(work.text).title);
+  const file = shellQuoted(body);
   return [
     "Open the pull request:",
-    `  gh pr create --base ${profile.defaultBranch} --head ${work.branch} --title '${title}' --body-file ${work.path}`,
+    `  gh pr create --base ${profile.defaultBranch} --head ${work.branch} --title ${title} --body-file ${file}`,
+    "Where the branch's pull request is open already, as after a reopen, give it the new text instead:",
+    `  gh pr edit ${work.branch} --title ${title} --body-file ${file}`,
     ...merge,
   ];
 }
@@ -378,6 +406,8 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
   const { root, profile } = project;
   const work = currentWork(root);
 
+  // The work's file as the close leaves it, and as it commits it.
+  let text = work.text;
   if (!isClosed(work.text)) {
     const head = mustGit(root, "rev-parse", "HEAD");
     if (!answeredOn(root, head)) {
@@ -400,10 +430,10 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
       `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];
     const reviewed = replaceSection(work.text, "### Review", review.section);
-    const closed = closeWork(reviewed, verification, today);
+    text = closeWork(reviewed, verification, today);
     // Written down before the file, so that a close cut short between the two finds what it left.
-    recordClose(root, work.name, closed, mustGit(root, "rev-parse", "HEAD"));
-    writeFileSync(join(root, work.path), closed);
+    recordClose(root, work.name, text, mustGit(root, "rev-parse", "HEAD"));
+    writeFileSync(join(root, work.path), text);
     forgetAnswer(root);
   } else {
     heldClosed(root, work);
@@ -418,6 +448,9 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
     log(`${work.path} is closed already.`);
   }
 
+  // Written at each run, before the push: a close that runs again after a failed push, or after a reopen, gives the
+  // text of what it committed.
+  const body = profile.provider === "none" ? null : writePullRequest(root, work, text);
   if (profile.provider !== "none") {
     const push = tryGit(root, "push", "--set-upstream", "origin", work.branch);
     if (!push.ok) {
@@ -428,7 +461,7 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
     log(`pushed   ${work.branch}`);
   }
   log("");
-  for (const line of nextSteps(project, work)) log(line);
+  for (const line of nextSteps(project, work, body)) log(line);
 }
 
 /** Opens a closed work again, for what the person asks of it before they merge. The next close verifies it anew. */

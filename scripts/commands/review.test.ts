@@ -13,6 +13,7 @@ import {
   isolateGit,
   joinedProject,
   mustGit,
+  temporaryFolder,
   temporaryRepository,
 } from "../lib/testing.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
@@ -453,6 +454,22 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.doesNotMatch(committed, /compared loosely/);
   // The report itself stays where the review kept it, on this machine.
   assert.match(readFileSync(roundFile(repository, 1, "security-reviewer.md"), "utf8"), /compared loosely/);
+});
+
+test("in a repository that anyone can read, the pull request's text holds no word of what the security reviewer found", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const profile = { public: true, provider: "other", verify: ['node -e "process.exit(0)"'] };
+  const repository = workWithChange("auth.js", "standard", profile);
+  mustGit(repository, "remote", "add", "origin", remote);
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  closeOnYes(repository, TODAY, () => {});
+  const text = readFileSync(join(repository, ".git", "honsha", "pull-request", `${NAME}.md`), "utf8");
+  assert.match(text, /security-reviewer pass \(1 low\)/);
+  assert.match(text, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
+  assert.doesNotMatch(text, /compared loosely/);
 });
 
 test("a review that failed closes no work", () => {

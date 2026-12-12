@@ -318,6 +318,9 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do/);
+  // With no host there is no pull request: no text of one, and no command.
+  assert.ok(!existsSync(join(repository, ".git", "honsha", "pull-request")));
+  assert.doesNotMatch(shown, /gh pr|merge request/);
   // A project that was never assessed, as one that has just joined, is assessed next, without anyone asking.
   assert.match(
     shown,
@@ -384,11 +387,39 @@ test("where the repository has a host, closing pushes the branch and says how th
     mustGit(repository, "rev-parse", "HEAD"),
   );
   assert.match(shown, /pushed {3}work\/0001-add-login/);
+  // The pull request's text is a file in the plugin's folder inside git's own, named by its whole path.
+  const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
+  const quotedTitle = "'0001 Don''t say `gh pr merge` or $(x) to \"login\", it''s done'";
+  const quotedBody = `'${body.replaceAll("\\", "/")}'`;
   assert.ok(
     shown.includes(
-      "gh pr create --base main --head work/0001-add-login --title '0001 Don''t say `gh pr merge` or $(x) to \"login\", it''s done' --body-file docs/work/0001-add-login.md",
+      `Open the pull request:\n  gh pr create --base main --head work/0001-add-login --title ${quotedTitle} --body-file ${quotedBody}\n`,
     ),
     shown,
+  );
+  assert.ok(
+    shown.includes(
+      `Where the branch's pull request is open already, as after a reopen, give it the new text instead:\n  gh pr edit work/0001-add-login --title ${quotedTitle} --body-file ${quotedBody}\n`,
+    ),
+    shown,
+  );
+  // It holds the path of the work's file and the outcome as the close committed it, and nothing else of the file.
+  const committed = mustGit(repository, "show", "HEAD:docs/work/0001-add-login.md");
+  assert.equal(
+    readFileSync(body, "utf8"),
+    `The work's file, with what was asked and the plan: \`docs/work/0001-add-login.md\`.\n\n${committed.slice(committed.indexOf("## Outcome"))}\n`,
+  );
+
+  // In a worktree the text is in the worktree's own folder inside git's.
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "next", tree, "main");
+  workNew(tree, { slug: "next", lane: "quick", today: TODAY }, () => {});
+  fillWork(tree, "0002-next");
+  const fromTree = /--body-file '([^']+)'/.exec(capture((log) => closeOnYes(tree, TODAY, log)))?.[1] ?? "";
+  assert.match(fromTree, /^[^\\]*\/\.git\/worktrees\/tree\/honsha\/pull-request\/0002-next\.md$/);
+  assert.match(
+    readFileSync(fromTree, "utf8"),
+    /^The work's file, with what was asked and the plan: `docs\/work\/0002-next\.md`\.\n\n## Outcome\n/,
   );
 });
 
@@ -470,12 +501,45 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   assert.throws(() => closeOnYes(repository, TODAY, () => {}), /the work is closed, and its push failed/);
+  // The pull request's text is written before the push, and again at each close.
+  const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
+  assert.match(readFileSync(body, "utf8"), /\n\n## Outcome\n[^]*Verified on commit/);
+  writeFileSync(body, "stale\n");
 
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
   const shown = capture((log) => closeOnYes(repository, TODAY, log));
   assert.match(shown, /is closed already/);
   assert.match(shown, /pushed {3}work\/0001-add-login/);
-  assert.match(shown, /Open the merge request on the repository's host/);
+  assert.match(readFileSync(body, "utf8"), /\n\n## Outcome\n[^]*Verified on commit/);
+  // A host that the plugin has no command for is told the same text.
+  assert.ok(
+    shown.includes(
+      `Open the merge request on the repository's host with the text of ${body.replaceAll("\\", "/")}; where one is open already, as after a reopen, give it that text instead.`,
+    ),
+    shown,
+  );
+});
+
+test("a reopened work that closes again gives its pull request the text with the new verification", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const repository = joinedProject({ verify: [PASSES], provider: "other" });
+  mustGit(repository, "remote", "add", "origin", remote);
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  const first = mustGit(repository, "rev-parse", "--short", "HEAD");
+  closeOnYes(repository, TODAY, () => {});
+  const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
+  assert.match(readFileSync(body, "utf8"), new RegExp(`Verified on commit ${first}, ${TODAY}`));
+
+  workReopen(repository, () => {});
+  commitFile(repository, "more.txt", "more\n");
+  mustGit(repository, "commit", "--all", "--message", "reopen");
+  const second = mustGit(repository, "rev-parse", "--short", "HEAD");
+  closeOnYes(repository, "2026-12-08", () => {});
+  const text = readFileSync(body, "utf8");
+  assert.match(text, new RegExp(`Verified on commit ${second}, 2026-12-08`));
+  assert.doesNotMatch(text, new RegExp(`Verified on commit ${first}`));
 });
 
 test("a work closes on the person's word alone: a message of theirs after a check that passed on this commit", () => {
