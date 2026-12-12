@@ -1,10 +1,11 @@
 # 0014 Read tracked names as git holds them in the assessment, the doctor and the coverage gate
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0014-tracked-names-as-git-holds-them
 - Backlog: 0052
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -113,8 +114,18 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on e023d65: reviewer pass (1 low); security-reviewer pass
+- Round 2, on 14df123: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 44 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 14df123, 2026-12-12, by `honsha work close`.
