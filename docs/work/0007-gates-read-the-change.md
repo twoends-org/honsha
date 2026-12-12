@@ -1,10 +1,11 @@
 # 0007 The gates read the change themselves, and the close lays out what the reviewers leave open
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0007-gates-read-the-change
 - Backlog: 0048
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -138,8 +139,22 @@ Approved: Approved.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on a5a0740: reviewer pass; security-reviewer pass (1 medium)
+- Round 2, on 2b15ac0: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/commands/assess.ts:209 — This round also changes `sensitiveReasons` for every caller, so it goes past the plan, though the change is tested and corrects what the security reviewer raised in round 1. It now quotes any name that holds `"`, `\` or a control character (scripts/lib/review.ts:81, :110). The assessment's security pack still builds its `tracked` list from `ls-files` without `-z`, so git has already quoted such a name. The pack then shows it quoted twice, and the anchored patterns still miss it. The new lesson's Do (docs/lessons/git.md:13) says to read names with `mustGitNames` wherever a name is matched against a pattern, and this caller still does not. It is outside the work's scope and only touches odd names, but it is the one place left with the hole that round 1 found.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 163 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 88eadad, 2026-12-12, by `honsha work close`.
