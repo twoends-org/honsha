@@ -62,19 +62,37 @@ test("the line says whether the host warns of vulnerable dependencies, and of an
 test("a pipeline that names one of the project's checks is said to run it, and none is said to be missing", () => {
   const pipeline =
     "jobs:\n  check:\n    steps:\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm check\n";
-  assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [pipeline]), [
+  assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [pipeline], []), [
     "ok       a pipeline of the repository runs `pnpm check`",
   ]);
   assert.equal(
-    pipelineLine(["pnpm test", "pnpm run lint"], [pipeline])[0],
+    pipelineLine(["pnpm test", "pnpm run lint"], [pipeline], [])[0],
     "missing  a pipeline on the host that runs the project's checks: none of the repository's names `pnpm test` or `pnpm run lint`, so they run on this machine alone",
   );
   assert.equal(
-    pipelineLine(["mvn verify"], [])[0],
+    pipelineLine(["mvn verify"], [], [])[0],
     "missing  a pipeline on the host that runs the project's checks: the repository holds none that the plugin knows, so they run on this machine alone",
   );
   // Where the profile names no check, the line about `verify` says so already.
-  assert.deepEqual(pipelineLine([], [pipeline]), []);
+  assert.deepEqual(pipelineLine([], [pipeline], []), []);
+});
+
+const unknown = (name: string): string =>
+  `unknown  whether ${name} runs the project's checks: git tracks it, and the working folder does not hold it`;
+
+test("a pipeline that git tracks and the working folder lacks is said not to be known, and keeps any from being missing", () => {
+  const pipeline = "check:\n  script:\n    - mvn verify\n";
+  assert.deepEqual(pipelineLine(["mvn verify"], [pipeline], [".github/workflows/check.yml"]), [
+    "ok       a pipeline of the repository runs `mvn verify`",
+    unknown(".github/workflows/check.yml"),
+  ]);
+  // The one that was not read may run the checks, so no pipeline is said to be missing, whatever the others run.
+  assert.deepEqual(pipelineLine(["mvn verify"], [], [".github/workflows/check.yml", "Jenkinsfile"]), [
+    unknown(".github/workflows/check.yml"),
+    unknown("Jenkinsfile"),
+  ]);
+  assert.deepEqual(pipelineLine(["mvn verify"], ["jobs: {}\n"], [".gitlab-ci.yml"]), [unknown(".gitlab-ci.yml")]);
+  assert.deepEqual(pipelineLine([], [pipeline], [".github/workflows/check.yml"]), []);
 });
 
 test("a pipeline is known on whatever host runs it, and what is not one is not read as one", () => {

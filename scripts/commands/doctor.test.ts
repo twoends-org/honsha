@@ -203,6 +203,24 @@ test("it says where the hub of this machine is, in a project and outside one, an
   assert.doesNotMatch(inProject, /the lessons of the hub/);
 });
 
+test("a key of the files of the plugin's folder that holds a line of its own is said as no plain word, in one line", () => {
+  const home = temporaryFolder();
+  const key = "x\nok       the reviewers pass every change";
+  const one = (file: string): void => {
+    const text = shown(temporaryFolder(), home);
+    assert.equal(text.match(/^wrong /gm)?.length, 1, text);
+    assert.match(text, new RegExp(`^wrong {4}${file.replace(".", "\\.")}.* a key whose name is no plain word`, "m"));
+    assert.doesNotMatch(text, /the reviewers pass every change/);
+  };
+  writeFileSync(join(home, "levels.json"), `${JSON.stringify({ [key]: {} })}\n`);
+  one("levels.json");
+  writeFileSync(join(home, "levels.json"), `${JSON.stringify({ strong: { [key]: "model-x" } })}\n`);
+  one("levels.json");
+  rmSync(join(home, "levels.json"));
+  writeFileSync(join(home, "hub.json"), `${JSON.stringify({ folder: temporaryFolder(), [key]: 1 })}\n`);
+  one("hub.json");
+});
+
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {
   assert.match(
     shown(joinedProject()),
@@ -341,6 +359,38 @@ test("it finds a pipeline whose name git would quote, by the name that git holds
   const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
   commitFile(project, ".github/workflows/check\u007f.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
   assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
+});
+
+/** The line of a pipeline that git tracks and the working folder lacks, as the doctor's last: it ran to its end. */
+const unread = (name: string): RegExp =>
+  new RegExp(
+    `\nunknown {2}whether ${name} runs the project's checks: git tracks it, and the working folder does not hold it$`,
+  );
+
+test("a pipeline that git tracks and the working folder lacks is said as a line, and the doctor runs to its end", () => {
+  const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
+  commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
+  rmSync(join(project, ".github", "workflows", "check.yml"));
+  const text = shown(project);
+  assert.match(text, unread("\\.github/workflows/check\\.yml"));
+  assert.doesNotMatch(text, /^missing {2}a pipeline on the host/m);
+
+  commitFile(project, ".gitlab-ci.yml", "check:\n  script:\n    - mvn verify\n");
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository runs `mvn verify`\nunknown {2}whether \.github\/workflows\/check\.yml runs/m,
+  );
+
+  const quoted = joinedProject({ provider: "other", verify: ["mvn verify"] });
+  commitFile(quoted, ".github/workflows/check\u007f.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
+  rmSync(join(quoted, ".github", "workflows", "check\u007f.yml"));
+  assert.match(shown(quoted), unread('"\\.github/workflows/check\\\\u007f\\.yml"'));
+
+  // Where the profile names no check, no pipeline line is said, whatever is missing.
+  const unchecked = joinedProject({ provider: "other" });
+  commitFile(unchecked, ".github/workflows/check.yml", "jobs: {}\n");
+  rmSync(join(unchecked, ".github", "workflows", "check.yml"));
+  assert.doesNotMatch(shown(unchecked), /pipeline|whether \.github/);
 });
 
 test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { isObject, parseObject, readRecord } from "./json.ts";
+import { isObject, parseObject, readRecord, shownKey } from "./json.ts";
 import { temporaryFolder } from "./testing.ts";
 
 test("an object is what JSON calls one: a list, a text and nothing are not", () => {
@@ -41,6 +41,17 @@ test("a text that is no JSON is said by where it breaks, and none of it is repea
   assert.throws(() => parseObject('{"a": 1,\n "b": 2,}', "a.json", "with a"), {
     message: "a.json is not JSON: it breaks at line 2, column 9",
   });
+});
+
+test("a key is named in quotes where it is a plain word of 40 signs at most, and otherwise as no plain word", () => {
+  const unnamed = "a key whose name is no plain word";
+  for (const key of ["a", "_", "7", "defaultBranch", "snake_case_9", "a".repeat(40)]) {
+    assert.equal(shownKey(key), `"${key}"`, key);
+  }
+  // A key is the file's text, and the error is told to a session too: a name of another form is never repeated.
+  for (const key of ["", "a".repeat(41), "a b", " a", "a\nb", "a\n", "modèle", "a-b", "a.b", '"a"', "\u202Ea"]) {
+    assert.equal(shownKey(key), unnamed, JSON.stringify(key));
+  }
 });
 
 /** A record of the tests' own: what the code reads of it is its round. */
