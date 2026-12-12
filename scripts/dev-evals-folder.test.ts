@@ -19,7 +19,7 @@ test("two runs are given two folders", () => {
   const first = runFolder(parent);
   const second = runFolder(parent);
   assert.notEqual(first, second);
-  assert.deepEqual(readdirSync(parent).sort(), [basename(first), basename(second)].sort());
+  assert.deepEqual(readdirSync(parent).toSorted(), [basename(first), basename(second)].toSorted());
 });
 
 test("the child's environment names the run's folder as its temporary folder, in each of the three variables", () => {
