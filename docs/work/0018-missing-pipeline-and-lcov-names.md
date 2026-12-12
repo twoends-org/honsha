@@ -1,10 +1,11 @@
 # 0018 Say a tracked pipeline that the working folder lacks as a line of the doctor, and read each SF name whole
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0018-missing-pipeline-and-lcov-names
 - Backlog: 0055
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -103,8 +104,22 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 9aa39aa: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/commands/doctor.test.ts:346 — One test holds criteria 1 to 4 across three projects and four separate behaviours. Card Code 14 asks for one behaviour per test. As written, if the criterion 1 assertion fails, criteria 2 to 4 never run and are not reported, so a failure points at a single cause when there could be several.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 25 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit 11d2699: Acceptance criteria
+
+Verified on commit 9aa39aa, 2026-12-12, by `honsha work close`.
