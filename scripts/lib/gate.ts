@@ -272,11 +272,15 @@ const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--sup
 
 /**
  * What a command of git holds: git's own options with their values, the subcommand as it is written, and its
- * arguments.
+ * arguments. A word that a command inside the line gives alone is passed over among the options, as before a
+ * command's name.
  */
 function gitCommand(words: string[]): { options: string[]; subcommand: string; rest: string[] } {
   let index = 1;
-  while (literal(words[index] ?? "").startsWith("-")) index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
+  for (let word = literal(words[1] ?? ""); index < words.length; word = literal(words[index] ?? "")) {
+    if (word !== "" && !word.startsWith("-")) break;
+    index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
+  }
   return { options: words.slice(1, index), subcommand: literal(words[index] ?? ""), rest: words.slice(index + 1) };
 }
 

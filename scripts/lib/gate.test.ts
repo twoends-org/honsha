@@ -243,6 +243,8 @@ test("a command inside the line that stands alone before a command's name is not
   assert.match(shell("env $(cat .env | xargs) git push --no-verify origin main") ?? "", /never skips/);
   assert.match(shell("env `cat .env` git push --force") ?? "", /never rewrites/);
   assert.match(wordRefusal('env "$(cat .env)" claude -p ok') ?? "", /is taken for the person's/);
+  assert.match(shell("git $(true) push --no-verify origin main") ?? "", /never skips/);
+  assert.match(shell('git -C . "$(true)" push --force') ?? "", /never rewrites/);
 });
 
 test("the `)` of a pattern of a case inside a command inside the line does not end that command", () => {
