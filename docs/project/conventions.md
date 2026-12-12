@@ -9,10 +9,11 @@
   import `scripts/lib/`. Git is started only by `scripts/lib/git.ts`, and any other program only through
   `scripts/lib/programs.ts`, by the host's name and never by one that a project's folder holds.
   `scripts/start.mjs` imports nothing of the plugin's until it knows that Node.js can run it.
-- **Validation**: the profile in `scripts/lib/profile.ts`, which refuses a key that it does not know and a path that
-  climbs with `..`; the files of the person's home in `scripts/lib/json.ts`; what the platform gives a hook in the hook
-  that reads it; a reviewer's answer in `scripts/lib/review.ts`; a lesson's form and size in `scripts/lib/lessons.ts`;
-  the arguments of a command with `parseArgs` in `scripts/cli.ts`.
+- **Validation**: every file of one JSON object, the profile included, goes through `parseObject` in
+  `scripts/lib/json.ts`, whose error names the file and where it breaks and repeats none of its text; the profile's
+  keys in `scripts/lib/profile.ts`, which refuses a key that it does not know and a path that climbs with `..`; what the
+  platform gives a hook in the hook that reads it; a reviewer's answer in `scripts/lib/review.ts`; a lesson's form and
+  size in `scripts/lib/lessons.ts`; the arguments of a command with `parseArgs` in `scripts/cli.ts`.
 
 ## Commits
 
