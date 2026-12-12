@@ -98,14 +98,14 @@ test("the gates read from the change's base the files that it touches: no caller
   assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
 });
 
-test("a file's name is read as git holds it, a double quote, a backslash or a tab in it included", () => {
+test("a file's name is read as git holds it, a space at its start, a double quote, a backslash or a tab in it included", () => {
   const repository = gated();
   const project = projectAt(repository);
   const base = mustGit(repository, "merge-base", project.profile.defaultBranch, "HEAD");
   // No file of such a name can be made on every system, nor taken into the index where git guards NTFS names, so the
   // commit is made of what git already holds, with that guard off.
   const blob = mustGit(repository, "rev-parse", "HEAD:package.json");
-  const odd = ['we"ird/package-lock.json', "back\\slash/pnpm-lock.yaml", "tab\there/yarn.lock"];
+  const odd = [" space/yarn.lock", 'we"ird/package-lock.json', "back\\slash/pnpm-lock.yaml", "tab\there/yarn.lock"];
   const unguarded = ["-c", "core.protectNTFS=false"];
   for (const path of odd)
     mustGit(repository, ...unguarded, "update-index", "--add", "--cacheinfo", `100644,${blob},${path}`);

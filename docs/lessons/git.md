@@ -4,7 +4,7 @@
 
 - Symptom: git diff --name-only gave back a name that holds a double quote, a backslash or a tab in quotes and escapes, and it matched no pattern of the dependency files.
 - Cause: core.quotepath=false, which scripts/lib/git.ts sets, leaves alone only the letters beyond ASCII; git still quotes a name that holds those characters, unless its output is ended by NUL.
-- Do: read a list of names from git with -z and split it on NUL wherever a name is matched against a pattern, as changedSince in scripts/commands/gates.ts does.
+- Do: read a list of names from git with mustGitNames in scripts/lib/git.ts, which ends them by NUL and trims none, wherever a name is matched against a pattern; and quote a name where a reader is shown it, as sensitiveReasons in scripts/lib/review.ts does.
 
 ## 2026-12-12, 0007-gates-read-the-change
 
