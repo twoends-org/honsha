@@ -8,6 +8,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync
 import { join } from "node:path";
 import { CARDS, readCard } from "../lib/cards.ts";
 import { git, mustGit, tryGit } from "../lib/git.ts";
+import { readRecord } from "../lib/json.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import type { Profile } from "../lib/profile.ts";
 import {
@@ -24,6 +25,7 @@ import {
 import {
   findingsLine,
   isReviewer,
+  isRoundRecord,
   missingReports,
   parseReport,
   renderPack,
@@ -59,7 +61,11 @@ function roundFolder(root: string, work: string, round: number): string {
   return join(reviewFolder(root, work), `round-${round}`);
 }
 
-/** The rounds of a work's review, in order, each with the reports recorded in it. */
+/**
+ * The rounds of a work's review, in order, each with the reports recorded in it. A round whose record cannot be read
+ * stops every command that reads the rounds: its folder holds the reviewers' reports, and only the person decides to
+ * take it away, after which `honsha review` builds the round again.
+ */
 export function readRounds(root: string, work: string): Round[] {
   const folder = reviewFolder(root, work);
   if (!existsSync(folder)) return [];
@@ -68,16 +74,20 @@ export function readRounds(root: string, work: string): Round[] {
     .filter((round) => round > 0 && existsSync(join(roundFolder(root, work, round), "meta.json")))
     .toSorted((one, other) => one - other)
     .map((round) => {
-      const meta = JSON.parse(readFileSync(join(roundFolder(root, work, round), "meta.json"), "utf8")) as Omit<
-        Round,
-        "reports"
-      >;
+      const target = roundFolder(root, work, round);
+      const again =
+        `It is the record of round ${round} of the review: once its folder, ${slashes(target)}, is taken away, ` +
+        "`honsha review` builds the round again, and the reports recorded in it go with the folder. Stop and tell the " +
+        "person, whose decision it is.";
+      const { head, reviewers, asked } = readRecord(join(target, "meta.json"), again, (value) =>
+        isRoundRecord(value, round),
+      );
       const reports: Round["reports"] = {};
-      for (const reviewer of meta.reviewers) {
-        const file = join(roundFolder(root, work, round), `${reviewer}.md`);
+      for (const reviewer of reviewers) {
+        const file = join(target, `${reviewer}.md`);
         if (existsSync(file)) reports[reviewer] = readFileSync(file, "utf8");
       }
-      return { ...meta, reports };
+      return { round, head, reviewers, asked, reports };
     });
 }
 

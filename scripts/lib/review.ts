@@ -3,6 +3,7 @@
 
 import { asSection } from "./cards.ts";
 import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
+import { isObject } from "./json.ts";
 import { laidOut } from "./markdown.ts";
 import { DEPENDENCY_FILE } from "./scan.ts";
 import { WORK_FOLDER } from "./work.ts";
@@ -302,6 +303,25 @@ export interface Round {
   asked?: string;
   /** The reports recorded so far, by reviewer. */
   reports: Partial<Record<Reviewer, string>>;
+}
+
+/**
+ * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number; the reports are
+ * files beside it. The commands take its head to git, and its reviewers to the names of files. A round built before
+ * the work's file was read for what it asks holds no `asked`.
+ */
+export function isRoundRecord(value: unknown, round: number): value is Omit<Round, "reports"> {
+  if (!isObject(value)) return false;
+  const { head, reviewers, asked } = value;
+  return (
+    value.round === round &&
+    typeof head === "string" &&
+    /^[0-9a-f]{40,}$/.test(head) &&
+    Array.isArray(reviewers) &&
+    reviewers.length > 0 &&
+    reviewers.every((reviewer) => typeof reviewer === "string" && isReviewer(reviewer)) &&
+    (asked === undefined || typeof asked === "string")
+  );
 }
 
 export function missingReports(round: Round): Reviewer[] {
