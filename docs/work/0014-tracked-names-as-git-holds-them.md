@@ -82,15 +82,34 @@ Approved: Yes, I approve everything: the seven works of the wave, with their lan
 
 ### What changed
 
-<what is true now, in a few lines>
+- The assessment and the doctor read the tracked files with `mustGitNames(root, "ls-files")`. A name that git quotes
+  now matches the patterns it should: the security pack names `.github/workflows/check\x7f.yml` as CI or deployment,
+  under the folder `.github/`, and the doctor finds that pipeline. The pack quotes such a name once, through
+  `shownName`.
+- `folderCounts` passes each folder through `shownName` when it writes the folder's line, and still sorts on the raw
+  names.
+- `addedLines` reads a `+++ "b/…"` header too. Its private `unquoted()` undoes git's C and octal escapes on UTF-8
+  bytes, so the coverage gate counts the lines of such a file. Before, it left the file out.
+- The names that the coverage gate shows go through `shownName`, both the lines run by no test and the files not in
+  the report. `shownName` is now exported from `scripts/lib/review.ts`: the one way that the plugin quotes a name for
+  a reader.
+- Two lessons in `docs/lessons/git.md`. Git quotes the names in a patch even with `-z`. DEL is a character that git
+  quotes and that Windows, Linux and macOS allow in a file name, so a test can make a real file with it.
 
 ### Deviations
 
-none
+- Steps 1 and 2 are one commit. knip refuses an export that only its own file uses, so `shownName` was exported in the
+  same commit as its first use, in `folderCounts`.
 
 ### Left over
 
-nothing
+- New backlog entry: the doctor throws ENOENT when a tracked pipeline is missing from the working folder, because it
+  reads every pipeline from disk.
+- New backlog entry: `parseLcov` trims the name on each `SF:` line, so a file whose name starts or ends with a space
+  is filed under another name.
+- The grep of step 8 found one more list of names shown to a reader: the `## Files` section of the review pack. There,
+  `git diff --name-status` in `scripts/commands/review.ts` writes names in git's own quoting (`\177`), not in
+  `shownName`'s. It forges no line and matches no pattern, and criterion 8 keeps it as it is.
 
 ### Review
 
