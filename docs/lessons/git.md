@@ -15,7 +15,7 @@
 ## 2026-12-12, 0014-tracked-names-as-git-holds-them
 
 - Symptom: the coverage gate counted no line of a file whose name holds a double quote, a backslash or a control character: git diff wrote its +++ header as "b/..." in quotes and escapes, which was not read.
-- Cause: -z ends by NUL and leaves unquoted the names that ls-files, --name-only and --name-status list; a patch is text, and git quotes a name in its headers whatever -z or core.quotepath say.
+- Cause: -z ends by NUL and leaves unquoted the names that ls-files, --name-only and --name-status list; a patch is text, and git quotes in its headers a name that holds a double quote, a backslash or a control character whatever -z says; core.quotepath=false leaves raw only the letters beyond ASCII.
 - Do: read a name from a patch's +++ header in both forms, undoing git's C and octal escapes on UTF-8 bytes, as addedLines in scripts/lib/changed.ts does; take every other list of names from mustGitNames.
 
 ## 2026-12-12, 0014-tracked-names-as-git-holds-them
