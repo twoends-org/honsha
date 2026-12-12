@@ -1,10 +1,11 @@
 # 0013 The pull request carries the work's outcome and the path of its file
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0013-pull-request-outcome
 - Backlog: 0032
 - Opened: 2026-12-12
+- Closed: 2026-12-12
 
 ## Intent
 
@@ -104,8 +105,22 @@ none
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on e17f6ba: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/lib/gate.ts:188 — The new exception passes any line in which `honsha` is followed by `/pull-request`, so `rm -rf .git/honsha/pull-request/..` (or `…/pull-request/../*`) reaches the whole plugin folder, the person's word included, and the guard does not refuse it. The `review/..`, `assessment/..` and `scans/..` exceptions already allowed the same before this change, the guard is documented as no boundary (docs/project/architecture.md, Trust), and criterion 6 only asks for named files behind `..`, which are refused. This change widens that gap by one path, and no test covers the removal of the whole folder through `..`.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 68 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit 406b34d: Acceptance criteria
+
+Verified on commit e17f6ba, 2026-12-12, by `honsha work close`.
