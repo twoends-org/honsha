@@ -1,11 +1,24 @@
 import assert from "node:assert/strict";
+import { readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { projectAt } from "../lib/project.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, madeUpToken, mustGit, withGitleaks } from "../lib/testing.ts";
+import { personWrote, projectAt } from "../lib/project.ts";
+import {
+  commitFile,
+  fillWork,
+  isolateGit,
+  joinedProject,
+  madeUpToken,
+  mustGit,
+  temporaryFolder,
+  withGitleaks,
+} from "../lib/testing.ts";
+import { runVerify } from "../lib/verify.ts";
+import { parseWork } from "../lib/work.ts";
 import { changedSince, passGates } from "./gates.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
 import type { Scan } from "./scans.ts";
-import { workCheck, workNew } from "./work.ts";
+import { workCheck, workClose, workNew } from "./work.ts";
 
 isolateGit();
 
@@ -164,12 +177,47 @@ test("the first gate that fails stops a review and a check in the same words, an
   assert.deepEqual(passed(reviewed.shown), ["secrets"]);
   assert.deepEqual(readRounds(repository, NAME), []);
 
-  // What the database knows of a dependency changes with no commit: the close scans them again.
+  // What the database knows of a dependency changes with no commit: the check before the close scans them again.
   review(repository, () => {}, clean);
   passRound(repository);
   const checked = outcome((log) => workCheck(repository, log, failed));
   assert.equal(checked.stopped, `the work cannot be closed yet: ${said[1]}`);
   assert.deepEqual(passed(checked.shown), ["secrets"]);
+});
+
+test("a close on the commit that the check passed and the person answered runs no gate, and writes what the check verified", () => {
+  // A check of the project's that fails once a file outside the repository is there: the commit stays the same.
+  const marker = join(temporaryFolder(), "fails").replaceAll("\\", "/");
+  const failsOnceMarked = `node -e "process.exit(require('node:fs').existsSync('${marker}') ? 1 : 0)"`;
+  const repository = gated("standard", ["node report.mjs", failsOnceMarked]);
+  review(repository, () => {}, clean);
+  passRound(repository);
+  const checked = outcome((log) => workCheck(repository, log, clean));
+  assert.equal(checked.stopped, null, checked.shown);
+  assert.deepEqual(passed(checked.shown), ["secrets", "dependencies", "checks", "checks", "coverage"]);
+  const commit = mustGit(repository, "rev-parse", "--short", "HEAD");
+
+  personWrote(repository);
+  writeFileSync(marker, "");
+  assert.equal(runVerify(repository, [failsOnceMarked], () => {}).passed, false);
+  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  assert.equal(closed.stopped, null, closed.shown);
+  assert.deepEqual(passed(closed.shown), []);
+  const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
+  assert.equal(work.header.get("Status"), "closed");
+  const verification = work.sections.get("Outcome/Verification")?.join("\n") ?? "";
+  assert.ok(verification.includes(`- \`${failsOnceMarked}\`: passed`), verification);
+  assert.match(verification, /^- `node report\.mjs`: passed$/m);
+  assert.match(verification, /^- gitleaks: /m);
+  assert.match(verification, /^- osv-scanner: no dependency with a known vulnerability$/m);
+  assert.match(verification, /^- coverage: the tests run 100% of the 2 lines/m);
+  assert.match(
+    verification,
+    new RegExp(
+      `^Verified on commit ${commit} by \`honsha work check\`, and closed on ${TODAY} by \`honsha work close\`\\.$`,
+      "m",
+    ),
+  );
 });
 
 test("the project's checks that fail stop a review and a check in the same words, before the coverage", () => {
