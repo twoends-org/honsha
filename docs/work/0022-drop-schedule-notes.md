@@ -73,7 +73,7 @@ Considered and set aside: keeping the notes beside the transcript as a second de
 question, which is the drift that the review of 2026-12-13 found; taking every line with no origin for another's, which
 would hide a change of the form where unknown names it.
 
-Approved: <the person's words>
+Approved: Yes, I approve.
 
 ## Outcome
 
