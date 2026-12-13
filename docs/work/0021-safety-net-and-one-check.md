@@ -60,6 +60,10 @@ Out:
 - Whether the host's protection binds administrators, the other half of 0037: only an administrator reads it, and the
   person checks it on GitHub.
 - The layering of the scripts itself (entry 0041, dropped): the documents say it as it is.
+- The run of the evals as a criterion: a reviewer cannot read it from the code. The session runs them once after the
+  last change of the agents and the skill, as `docs/project/conventions.md` asks and step 7 of the plan says, and the
+  Outcome gives the result. Asked after round 3 whether to move the run out of criterion 1 and into the Outcome, the
+  person answered: "Yes, move it."
 
 ## Acceptance criteria
 
@@ -141,9 +145,9 @@ Approved: Yes, I approve.
   says that the user may not read the setting.
 - After round 1, the plan's sentence on the lane was corrected, since the check does not show a lane set smaller by
   hand.
-- After round 3, by the person's decision, the run of the evals left criterion 1, since a reviewer cannot read it from
-  the code: the session ran them once after the last change of the agents, in commit 355d738, and all five cases
-  passed.
+- After round 3, by the person's decision, written under Out, the run of the evals left criterion 1, since a reviewer
+  cannot read it from the code: the session ran them once after the last change of the agents, in commit 355d738, and
+  all five cases passed.
 
 ### Left over
 
