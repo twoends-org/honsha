@@ -196,6 +196,16 @@ export function verifiedOn(root: string, head: string): string[] {
   return commit?.trim() === head ? verified : [];
 }
 
+/**
+ * A check of the work begins: what waited for the person's word and what they answered, with what an earlier check
+ * verified, belong to no commit until this one passes, so that a check that fails leaves the close nothing to take.
+ * The messages are read first: one of the person's still counts for the rounds that failed alone.
+ */
+export function dropWord(root: string): void {
+  settleHeard(root);
+  for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
+}
+
 /** The work is closed: what waited, what was answered and what was heard belong to no other. */
 export function forgetAnswer(root: string): void {
   for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });

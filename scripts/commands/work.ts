@@ -13,6 +13,7 @@ import {
   awaitWord,
   closedByCommand,
   currentWork,
+  dropWord,
   forgetAnswer,
   forgetClose,
   projectAt,
@@ -317,6 +318,8 @@ export function workCheck(folder: string, log: Log, scan?: Scan): void {
     log(`${work.path} is closed already.`);
     return;
   }
+  // Before anything is examined: a check that fails leaves no word to wait for, nor what an earlier one verified.
+  dropWord(project.root);
   const { base, changed } = examine(project, work, log);
   const gates = passGates(project, "close", { work: work.name, base }, log, scan);
   // The person's next message is their word on this commit, and the close runs on that alone, with what the gates

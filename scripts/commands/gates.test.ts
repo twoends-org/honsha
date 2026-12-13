@@ -185,10 +185,17 @@ test("the first gate that fails stops a review and a check in the same words, an
   assert.deepEqual(passed(checked.shown), ["secrets"]);
 });
 
-test("a close on the commit that the check passed and the person answered runs no gate, and writes what the check verified", () => {
-  // A check of the project's that fails once a file outside the repository is there: the commit stays the same.
+/**
+ * A check of the project's that fails once a file outside the repository is there, so that it fails on the same
+ * commit where it passed: the file, and the command of `verify`.
+ */
+function markedFailure(): { marker: string; command: string } {
   const marker = join(temporaryFolder(), "fails").replaceAll("\\", "/");
-  const failsOnceMarked = `node -e "process.exit(require('node:fs').existsSync('${marker}') ? 1 : 0)"`;
+  return { marker, command: `node -e "process.exit(require('node:fs').existsSync('${marker}') ? 1 : 0)"` };
+}
+
+test("a close on the commit that the check passed and the person answered runs no gate, and writes what the check verified", () => {
+  const { marker, command: failsOnceMarked } = markedFailure();
   const repository = gated("standard", ["node report.mjs", failsOnceMarked]);
   review(repository, () => {}, clean);
   passRound(repository);
@@ -217,6 +224,30 @@ test("a close on the commit that the check passed and the person answered runs n
       `^Verified on commit ${commit} by \`honsha work check\`, and closed on ${TODAY} by \`honsha work close\`\\.$`,
       "m",
     ),
+  );
+});
+
+test("a check that fails on the commit where an earlier one passed leaves the close nothing to take", () => {
+  const { marker, command } = markedFailure();
+  const repository = gated("standard", ["node report.mjs", command]);
+  review(repository, () => {}, clean);
+  passRound(repository);
+  const passing = outcome((log) => workCheck(repository, log, clean));
+  assert.equal(passing.stopped, null, passing.shown);
+
+  writeFileSync(marker, "");
+  const failing = outcome((log) => workCheck(repository, log, clean));
+  assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);
+  // The person writes after the check that failed: their message is no word on the commit, and the close waits.
+  personWrote(repository);
+  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  assert.match(
+    closed.stopped ?? "",
+    /^the close waits for the person: they have not written since this commit was ready/,
+  );
+  assert.equal(
+    parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
+    "open",
   );
 });
 
