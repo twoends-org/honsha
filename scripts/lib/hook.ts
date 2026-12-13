@@ -22,17 +22,13 @@ export function readInput(): Record<string, unknown> | null {
 }
 
 /**
- * A guard's refusal of an input that it cannot read, where one of `folders` is in a project that has joined, and null
- * elsewhere: outside a project the plugin judges nothing. `cannot` says what the guard cannot do without the input, as
- * "read this command". Without the input the guard knows no folder of the session's: `folders` is the hook's own,
- * unless the hook knows more.
+ * A guard's refusal of an input that it cannot read, where the folder that the hook runs in is in a project that has
+ * joined, and null elsewhere: outside a project the plugin judges nothing. `cannot` says what the guard cannot do
+ * without the input, as "read this command". Without the input the guard knows no folder of the session's but its own.
  */
-export function unreadRefusal(cannot: string, folders: string[] = [process.cwd()]): string | null {
-  const joined = folders.some((folder) => {
-    const root = folder === "" ? null : findProjectRoot(folder);
-    return root !== null && git(root, "rev-parse", "--git-dir") !== null;
-  });
-  if (!joined) return null;
+export function unreadRefusal(cannot: string): string | null {
+  const root = findProjectRoot(process.cwd());
+  if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
   return `the platform gave this hook an input that is no JSON object, so it cannot ${cannot}, and refuses it. Tell the person: the plugin cannot read what this version of Claude Code gives its hooks.`;
 }
 
