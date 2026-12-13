@@ -161,6 +161,8 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
   such sign is refused.
 - After round 3, by the person's decision, PowerShell's typographic quotes are read as quotes, as the Scope's Out now
   says, in the reading of the commands as well as in that of the signs of expansion.
+- After round 5, 0015-checked-records-and-hook-input was merged, and the work brought `main` in with a merge: the
+  README's shell guard holds what each of the two works says of it.
 
 ### Left over
 
