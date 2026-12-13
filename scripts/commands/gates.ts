@@ -1,9 +1,10 @@
 // The gates that a work's change passes before its review and before its close: no secret in the work's commits, no
 // known vulnerability that it brings in with its dependencies, the project's checks, and the coverage of the lines
 // that it adds. One function runs them for both steps, so that the two pass a change through the same gates, in the
-// same order, and stop it in the same words. The close passes them in every lane, and again after a review: a secret
-// is no matter of a change's size, the quick lane has no reviewer to see a line that no test runs, and what the
-// database knows of a dependency changes with no commit.
+// same order, and stop it in the same words. The check before the close passes them in every lane, and again after a
+// review: a secret is no matter of a change's size, the quick lane has no reviewer to see a line that no test runs,
+// and what the database knows of a dependency changes with no commit. The close takes what they verified on the commit
+// that the check passed and the person answered on, and runs them only where none ran there.
 
 import { mustGitNames, tryGit } from "../lib/git.ts";
 import { PROFILE_FILE } from "../lib/paths.ts";

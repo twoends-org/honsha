@@ -58,13 +58,14 @@ It is being built step by step. This file names only what exists.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
   the session, which a hook of their own message records. The platform starts that hook for messages that no person
-  wrote too, and says of none who wrote it, so the hook goes by the text: a message that opens with `<` is not the
-  person's, as the notice that an agent or a command of the session's own has finished and what another session
-  sends, and neither is one that a session scheduled for itself, whose text a second hook writes down when it is
-  scheduled. That hook refuses the one wake whose text the platform writes in its place, the loop that has no prompt
-  of its own. The quick lane, which has no review, cannot close a change of a file that is
-  read for security, and a work whose review has begun cannot move to it. A report that says "pass" and names a
-  finding of medium severity or more in the change counts as a failed one.
+  wrote too, and tells it of none who wrote it: it writes that in the session's transcript, after the hook has run. So
+  the hook notes the message, and the commands that need the person's word read its line in the transcript, which
+  says where it came from. Only one that the transcript says a person typed is theirs: the notice that an agent or a
+  command of the session's own has finished, or what another session sends, is not, and neither is one that a session
+  scheduled for itself, whose text a second hook writes down when it is scheduled. That hook refuses the one wake
+  whose text the platform writes in its place, the loop that has no prompt of its own. The quick lane, which has no
+  review, cannot close a change of a file that is read for security, and a work whose review has begun cannot move to
+  it. A report that says "pass" and names a finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are written from any
@@ -148,7 +149,9 @@ It is being built step by step. This file names only what exists.
   project on GitHub, github.com or an Enterprise server, `honsha doctor` asks `gh` whether the default branch is
   protected there. It also asks whether GitHub warns of vulnerable dependencies: a vulnerability that is found in a
   dependency the project holds already comes with time, and no work brings it in, so between two assessments only the
-  host tells of it. Of another host the plugin can ask neither, and says that both are the person's to see to. On any
+  host tells of it. Only an administrator of the repository reads that setting, and GitHub answers "not found" to
+  anyone else as it does where the alerts are off: where `gh`'s user is none, the doctor says that it cannot tell. Of
+  another host the plugin can ask neither, and says that both are the person's to see to. On any
   host it says whether a pipeline that the repository holds runs the project's checks: a workflow of GitHub or Gitea,
   `.gitlab-ci.yml`, `azure-pipelines.yml`, `bitbucket-pipelines.yml`, a `Jenkinsfile` and the like.
 - **The commit check.** A second git hook, placed with the first, refuses a commit whose first line is not in the form
@@ -185,7 +188,7 @@ It is being built step by step. This file names only what exists.
 | `honsha review record`                    | Records the answers kept as the reviewers ended, and says what comes next.        |
 | `honsha work lane <lane>`                 | Has the current work take a larger lane. A lane is never made smaller.            |
 | `honsha work check`                       | Says what the current work lacks before it can be closed. Changes nothing.        |
-| `honsha work close`                       | On the person's word: checks, records review and verification, commits, pushes.   |
+| `honsha work close`                       | On the person's word: records review and verification, commits, pushes.           |
 | `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
 | `honsha lesson add <store> <topic>`       | Writes a lesson, from stdin, in the store `project`, `machine` or `hub`.          |
 | `honsha lesson find [word…]`              | Prints the lessons that hold any of the words, closest first; alone, the topics.  |
@@ -200,7 +203,9 @@ It is being built step by step. This file names only what exists.
 
 A work can be closed when its file is complete, no document of `docs/project/` is still its template, nothing is
 uncommitted, the last round of its review passed on the change as it stands, no secret is found in its commits, and
-`verify` passes. Closing pushes the branch where the
+`verify` passes. `honsha work check` runs the scans, `verify` and the coverage, and the close takes what they verified
+on the commit that the person answered on: it runs them only where none ran there, as after the record of an
+assessment. Closing pushes the branch where the
 profile names a host, and prints how the change is proposed there; it opens no pull request by itself yet. The pull
 request's text is a file that each close writes again in the plugin's folder inside git's own: the path of the work's
 file and its outcome, the part that the person approves. On GitHub the close prints `gh pr create` with that file,
@@ -219,8 +224,9 @@ ahead of the local one, so that what the work brought in from the host is not re
 say which they read; where the two have parted they read the local one, and say to tell the person.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
-`- Backlog: <number>` under its branch. The hub reads that line in the project's folder, to show the work beside the
-entry; the plugin writes the number it is given, in four digits or more, and reads nothing of the hub for it.
+`- Backlog: <number>` under its branch, the work's trace of the entry, since the hub reads no work. The plugin writes
+the number it is given, in four digits or more, and reads nothing of the hub for it. What a work leaves over stays in
+its file, and becomes an entry of the hub's backlog only where an ordinary use meets it or the person asks for it.
 
 ## The profile
 

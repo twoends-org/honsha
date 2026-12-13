@@ -8,7 +8,7 @@ import { isObject } from "./json.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
 import { type Writer, writtenBy } from "./transcript.ts";
-import { askedChanges, isApproved, isLane, type Lane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
+import { askedChanges, isApproved, nameOfBranch, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
 
@@ -102,25 +102,6 @@ export function sinceApproval(root: string, base: string, work: CurrentWork): Si
   return null;
 }
 
-/**
- * What is wrong where the work's lane is smaller than one that a commit of the work held, or null. A lane is never
- * made smaller, and the line is the author's to write: git holds what it was. A lane that was changed before the
- * work's file was first committed is the one that the work was opened in. `base` is the work's, as `workBase` gives
- * it, or null where there is none.
- */
-export function loweredLane(root: string, base: string | null, work: CurrentWork): string | null {
-  const now = parseWork(work.text).header.get("Lane") ?? "";
-  if (!isLane(now) || base === null) return null;
-  const commits = git(root, "log", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
-  let largest: Lane = now;
-  for (const commit of commits.split("\n").filter((each) => each !== "")) {
-    const then = parseWork(git(root, "show", `${commit}:${work.path}`) ?? "").header.get("Lane") ?? "";
-    if (isLane(then) && LANES.indexOf(then) > LANES.indexOf(largest)) largest = then;
-  }
-  if (largest === now) return null;
-  return `${work.path}: "Lane" is ${now}, and it was ${largest} in a commit of this work: a lane is never made smaller: set \`Lane\` back`;
-}
-
 /** The folder where the plugin keeps a project's state that is never committed: inside git's own folder. */
 export function stateFolder(root: string): string {
   const folder = git(root, "rev-parse", "--git-path", "honsha");
@@ -163,15 +144,23 @@ export function countFailedAlone(root: string): number {
 // transcript says the person typed, and that came while that commit waited, makes of it the commit that they answered
 // on, and `honsha work close` closes that commit alone. No command writes the second file but from such a message, so
 // that the plugin gives the session no way to say yes for the person.
+//
+// Each file holds the commit on its first line and, after it, the lines of the work's `Verification` that the check's
+// gates gave on that commit, which the person's word carries with the commit: a commit names one tree, so the close
+// takes them, and runs no gate again. The record of an assessment runs no gate and writes the commit alone, as a
+// version of the plugin before this did: the close then runs the gates.
 const AWAITED = "awaited-commit";
 const ANSWERED = "answered-commit";
 
-/** This commit is ready for the person: their next message is their word on it, and none that came before. */
-export function awaitWord(root: string, head: string): void {
+/**
+ * This commit is ready for the person: their next message is their word on it, and none that came before. `verified`
+ * holds the lines of what the check's gates verified on it, and none where nothing ran on it.
+ */
+export function awaitWord(root: string, head: string, verified: string[] = []): void {
   settleHeard(root);
   forgetHeard(root);
   mkdirSync(stateFolder(root), { recursive: true });
-  writeFileSync(join(stateFolder(root), AWAITED), `${head}\n`);
+  writeFileSync(join(stateFolder(root), AWAITED), [head, ...verified].map((line) => `${line}\n`).join(""));
 }
 
 /** Whether this commit was ready for the person, and waits for their word still. */
@@ -179,17 +168,42 @@ export function awaitsWord(root: string, head: string): boolean {
   return awaitedCommit(stateFolder(root)) === head;
 }
 
+/** The lines of a file of the person's word, the commit first, or null where there is no such file. */
+function wordFile(state: string, name: string): string[] | null {
+  const file = join(state, name);
+  return existsSync(file) ? readFileSync(file, "utf8").replaceAll("\r\n", "\n").trimEnd().split("\n") : null;
+}
+
 /** The commit that waits for the person's word, or null. */
 function awaitedCommit(state: string): string | null {
-  const file = join(state, AWAITED);
-  return existsSync(file) ? readFileSync(file, "utf8").trim() : null;
+  return wordFile(state, AWAITED)?.[0]?.trim() ?? null;
 }
 
 /** Whether the person wrote in the session after this commit was ready for them. */
 export function answeredOn(root: string, head: string): boolean {
   settleHeard(root);
-  const file = join(stateFolder(root), ANSWERED);
-  return existsSync(file) && readFileSync(file, "utf8").trim() === head;
+  return wordFile(stateFolder(root), ANSWERED)?.[0]?.trim() === head;
+}
+
+/**
+ * What the check's gates verified on this commit, where it is the one that the person answered on, as the lines of
+ * the work's `Verification`; none where they verified nothing there, as where the record of an assessment made it
+ * ready, or where the person answered on another commit.
+ */
+export function verifiedOn(root: string, head: string): string[] {
+  settleHeard(root);
+  const [commit, ...verified] = wordFile(stateFolder(root), ANSWERED) ?? [];
+  return commit?.trim() === head ? verified : [];
+}
+
+/**
+ * A check of the work begins: what waited for the person's word and what they answered, with what an earlier check
+ * verified, belong to no commit until this one passes, so that a check that fails leaves the close nothing to take.
+ * The messages are read first: one of the person's still counts for the rounds that failed alone.
+ */
+export function dropWord(root: string): void {
+  settleHeard(root);
+  for (const file of [AWAITED, ANSWERED]) rmSync(join(stateFolder(root), file), { force: true });
 }
 
 /** The work is closed: what waited, what was answered and what was heard belong to no other. */
@@ -355,14 +369,16 @@ function forgetHeard(root: string): void {
 
 /**
  * The person wrote, while these commits waited for their word: the rounds that failed before are no longer the
- * session's alone, and the commit that waits has their word where it waited when they wrote.
+ * session's alone, and the commit that waits has their word where it waited when they wrote, with what was verified on
+ * it.
  */
 function heardPerson(root: string, waited: (string | null)[]): void {
   const state = stateFolder(root);
   rmSync(join(state, FAILED_ALONE), { force: true });
-  const awaited = awaitedCommit(state);
-  if (awaited === null || !waited.includes(awaited)) return;
-  writeFileSync(join(state, ANSWERED), `${awaited}\n`);
+  const lines = wordFile(state, AWAITED);
+  const awaited = lines?.[0]?.trim() ?? null;
+  if (lines === null || awaited === null || !waited.includes(awaited)) return;
+  writeFileSync(join(state, ANSWERED), lines.map((line) => `${line}\n`).join(""));
   rmSync(join(state, AWAITED));
 }
 

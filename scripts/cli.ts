@@ -110,8 +110,7 @@ const COMMANDS = new Map<string, Command>([
     "work close",
     {
       usage: "work close",
-      summary:
-        "On the person's yes: check the work, record its review and verification, commit that and push the branch.",
+      summary: "On the person's yes: record the work's review and verification, commit that and push the branch.",
       run(args) {
         nothingMore("work close", args);
         workClose(here(), today(), log);

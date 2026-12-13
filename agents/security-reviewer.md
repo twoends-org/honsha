@@ -59,6 +59,11 @@ As the attack stands in this project. Between two, take the higher.
 - **medium**: a real gain, smaller than those, or one that rests on conditions which the attacker does not set;
 - **low**: a gain of little worth, or one that needs rights which give it already.
 
+A part that the project's documents, as they stood before the change, call a safety net against mistakes, and no
+boundary, is judged on ordinary use. A way past it that a line or an input built on purpose takes is a weak point,
+and fails no round; a part that lets through, in ordinary use, what it is there to stop is judged as any other. A
+change that calls a part a safety net in its own commits does not lower what a way past that part weighs.
+
 ## Rounds
 
 In the first round read the whole change and report everything at once. In a later one the pack names your last report

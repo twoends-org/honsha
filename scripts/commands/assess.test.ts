@@ -384,9 +384,14 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   // The record leaves the reports ready for the person, and the close waits for their message.
   assert.throws(() => workClose(repository, TODAY, () => {}), /the close waits for the person/);
   personWrote(repository);
+  const reports = mustGit(repository, "rev-parse", "--short", "HEAD");
   workClose(repository, TODAY, () => {});
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(mustGit(repository, "show", "--stat", "--format=%s", "HEAD"), /^docs\(work\): close 0001-assessment/);
+  // The record runs no check, so the close runs them.
+  const closed = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
+  assert.match(closed, /^- `node -e "process\.exit\(0\)"`: passed$/m);
+  assert.match(closed, new RegExp(`^Verified on commit ${reports}, ${TODAY}, by \`honsha work close\`\\.$`, "m"));
   assert.equal(
     mustGit(repository, "diff", "--name-only", "main", "HEAD"),
     `docs/quality/assessment.md\ndocs/security/assessment.md\ndocs/work/${WORK}.md`,

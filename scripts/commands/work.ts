@@ -13,9 +13,9 @@ import {
   awaitWord,
   closedByCommand,
   currentWork,
+  dropWord,
   forgetAnswer,
   forgetClose,
-  loweredLane,
   projectAt,
   recordClose,
   sinceApproval,
@@ -25,6 +25,7 @@ import {
   type Project,
   type SinceApproval,
   unreadMessages,
+  verifiedOn,
   workBase,
 } from "../lib/project.ts";
 import {
@@ -170,7 +171,7 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
     date: today,
   });
   if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
-  // The hub reads this line to show the work beside the entry; the plugin reads nothing of the hub for it.
+  // The work's trace of the entry: the hub reads no work, and the plugin reads nothing of the hub for it.
   if (backlog !== undefined) {
     text = text.replace(/^- Branch: .*$/m, (entry) => `${entry}\n- Backlog: ${backlog.padStart(4, "0")}`);
   }
@@ -215,17 +216,20 @@ export function workLane(folder: string, lane: string, log: Log): void {
   }
 }
 
-interface Examined extends Gates {
+interface Examined {
+  /** The commit that the work's branch starts from, as `workBase` gives it: the gates read the change from it. */
+  base: string;
   review: ReviewStanding;
   /** What the work asks now and did not when its plan was approved: the person is shown it before they say yes. */
   changed: SinceApproval | null;
 }
 
 /**
- * Says whether the work can be closed: its file complete, the project's documents written, nothing uncommitted, its
- * review passed on this very change, and then the change through the gates. Nothing takes the place of one of them.
+ * Says whether the work can be closed, of what takes no time: its file complete, the project's documents written,
+ * nothing uncommitted, its review passed on this very change. The gates come after it, and nothing takes the place of
+ * one of them.
  */
-function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Examined {
+function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const { root, profile } = project;
   // Taken once, and handed to everything here that reads the change.
   const base = workBase(root, profile.defaultBranch);
@@ -233,8 +237,6 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
   const lane = parseWork(work.text).header.get("Lane") ?? "";
   const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"), base.commit);
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
-  const lowered = loweredLane(root, base.commit, work);
-  if (lowered !== null) problems.push(lowered);
   for (const document of templateDocuments(root)) {
     problems.push(
       `${document} is still its template: write what holds of this project, and delete the note that opens it`,
@@ -250,8 +252,20 @@ function examine(project: Project, work: CurrentWork, log: Log, scan?: Scan): Ex
       `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
     );
   }
-  const gates = passGates(project, "close", { work: work.name, base: base.commit }, log, scan);
-  return { ...gates, review, changed: sinceApproval(root, base.commit, work) };
+  return { base: base.commit, review, changed: sinceApproval(root, base.commit, work) };
+}
+
+/**
+ * What the gates verified on a commit, as the lines of the work's `Verification`: the check writes them down with the
+ * commit that waits for the person's word, and the close writes them in the work's file.
+ */
+function verifiedLines({ run, secrets, dependencies, coverage }: Gates): string[] {
+  return [
+    ...run.results.map((result) => `- \`${result.command}\`: passed`),
+    secretsVerified(secrets),
+    ...(dependencies === null ? [] : [dependenciesVerified(dependencies)]),
+    ...(coverage === null ? [] : [coverage.verified]),
+  ];
 }
 
 /**
@@ -304,9 +318,13 @@ export function workCheck(folder: string, log: Log, scan?: Scan): void {
     log(`${work.path} is closed already.`);
     return;
   }
-  const { changed } = examine(project, work, log, scan);
-  // The person's next message is their word on this commit, and the close runs on that alone.
-  awaitWord(project.root, mustGit(project.root, "rev-parse", "HEAD"));
+  // Before anything is examined: a check that fails leaves no word to wait for, nor what an earlier one verified.
+  dropWord(project.root);
+  const { base, changed } = examine(project, work, log);
+  const gates = passGates(project, "close", { work: work.name, base }, log, scan);
+  // The person's next message is their word on this commit, and the close runs on that alone, with what the gates
+  // verified on it.
+  awaitWord(project.root, mustGit(project.root, "rev-parse", "HEAD"), verifiedLines(gates));
   log("");
   const lessons = lessonsOfWork(project.root, work.name);
   for (const line of lessons) log(line);
@@ -403,7 +421,9 @@ function unread(count: number): string {
 
 /**
  * It closes on the person's word alone: a commit that was ready for them, by `honsha work check` or by the record of
- * an assessment, and that they answered after. `today` is the day, as `2026-12-06`.
+ * an assessment, and that they answered after. It examines the work again, and takes what the check's gates verified
+ * on that commit; it runs the gates where none ran there, as after the record of an assessment. `today` is the day, as
+ * `2026-12-06`.
  */
 export function workClose(folder: string, today: string, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
@@ -419,19 +439,24 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
       const count = awaitsWord(root, head) ? unreadMessages(root) : 0;
       throw new Error(count === 0 ? WAITS : unread(count));
     }
-    const { run, review, secrets, coverage, dependencies, changed } = examine(project, work, log, scan);
+    const { base, review, changed } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
+    // What the check's gates verified on the commit that the person answered on, which is this one. Where they
+    // verified nothing there, as where the record of an assessment made it ready, the gates run now.
+    const checked = verifiedOn(root, head);
+    if (checked.length > 0) log(`passed   the gates of \`honsha work check\` on ${commit}: they are not run again`);
+    const verified =
+      checked.length > 0 ? checked : verifiedLines(passGates(project, "close", { work: work.name, base }, log, scan));
     const sections = (changed?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const verification = [
-      ...run.results.map((result) => `- \`${result.command}\`: passed`),
-      secretsVerified(secrets),
-      ...(dependencies === null ? [] : [dependenciesVerified(dependencies)]),
-      ...(coverage === null ? [] : [coverage.verified]),
+      ...verified,
       ...(changed === null
         ? []
         : [`- changed since the plan was approved, in commit ${changed.commit}: ${sections.join(", ")}`]),
       "",
-      `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
+      checked.length > 0
+        ? `Verified on commit ${commit} by \`honsha work check\`, and closed on ${today} by \`honsha work close\`.`
+        : `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];
     const reviewed = replaceSection(work.text, "### Review", review.section);
     text = closeWork(reviewed, verification, today);

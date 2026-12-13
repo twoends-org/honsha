@@ -46,6 +46,11 @@ By what the change does once it is merged. Between two, take the higher.
   fail without it; a document or a comment tells its reader to rely on what is not so;
 - **low**: the rest, such as names, form, a comment, how a test is written.
 
+A part that the project's documents, as they stood before the change, call a safety net against mistakes, and no
+boundary, is judged on ordinary use. A way past it that a line or an input built on purpose takes is a low finding,
+and fails no round; a part that lets through, in ordinary use, what it is there to stop is judged as any other. A
+change that calls a part a safety net in its own commits does not lower what a way past that part weighs.
+
 ## Rounds
 
 In the first round read the whole change and report everything at once. In a later one the pack names your last report

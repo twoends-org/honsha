@@ -9,6 +9,7 @@ import { git, hasBranch, mustGitNames } from "../lib/git.ts";
 import {
   alertsLine,
   alertsOf,
+  alertsWhereNotFound,
   elsewhereLines,
   isPipeline,
   pipelineLine,
@@ -222,7 +223,11 @@ export function doctor(
     const ask = (...args: string[]) => spawnSync("gh", ["api", ...args], { cwd: root, encoding: "utf8" });
     const branch = ask(`repos/{owner}/{repo}/branches/${profile.defaultBranch}`, "--jq", ".protected");
     log(protectionLine(profile.defaultBranch, protectionOf(branch)));
-    log(alertsLine(alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"))));
+    // GitHub answers "not found" for alerts that are off, and to a user who does not administer the repository: only
+    // an administrator reads that setting, so the user's rights say which.
+    const alerts = alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"));
+    if (alerts !== "not found") log(alertsLine(alerts));
+    else log(alertsLine(alertsWhereNotFound(ask("repos/{owner}/{repo}", "--jq", ".permissions.admin"))));
   }
   // A pipeline that git tracks may be missing from the working folder: removed and the removal not committed, or left
   // out by a sparse checkout. It is named, not read: whether it runs the checks is not known.

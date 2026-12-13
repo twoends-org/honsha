@@ -3,6 +3,7 @@ import { test } from "node:test";
 import {
   alertsLine,
   alertsOf,
+  alertsWhereNotFound,
   elsewhereLines,
   isGitHub,
   isPipeline,
@@ -29,20 +30,37 @@ test("the line says whether the host protects the branch, and what its absence l
   );
 });
 
-test("what gh says of the alerts on vulnerable dependencies is on, off, or not known", () => {
+test("what gh says of the alerts on vulnerable dependencies is on, not found, or not known", () => {
   assert.equal(alertsOf({ status: 0, stdout: "", stderr: "" }), "on");
-  assert.equal(alertsOf({ status: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)\n" }), "off");
+  assert.equal(alertsOf({ status: 1, stdout: "", stderr: "gh: Not Found (HTTP 404)\n" }), "not found");
   assert.deepEqual(alertsOf({ status: 1, stdout: "", stderr: "gh: Forbidden (HTTP 403)\nmore\n" }), {
     unknown: "gh: Forbidden (HTTP 403)",
   });
   assert.deepEqual(alertsOf({ status: null, stdout: "", stderr: "" }), { unknown: "it gave no answer" });
 });
 
+test("where GitHub finds no alerts, whether they are off is known only where gh's user administers the repository", () => {
+  assert.equal(alertsWhereNotFound({ status: 0, stdout: "true\n", stderr: "" }), "off");
+  assert.equal(alertsWhereNotFound({ status: 0, stdout: "false\n", stderr: "" }), "hidden");
+  assert.deepEqual(alertsWhereNotFound({ status: 1, stdout: "", stderr: "gh: Forbidden (HTTP 403)\nmore\n" }), {
+    unknown:
+      'GitHub answered "not found", and gh could not read whether its user administers the repository: gh: Forbidden (HTTP 403)',
+  });
+  assert.deepEqual(alertsWhereNotFound({ status: null, stdout: "", stderr: "" }), {
+    unknown:
+      'GitHub answered "not found", and gh could not read whether its user administers the repository: it gave no answer',
+  });
+  assert.equal(
+    alertsLine("hidden"),
+    "unknown  whether GitHub warns of vulnerable dependencies: GitHub answers \"not found\" to a user who does not administer the repository, and gh's user does not: only an administrator reads that setting. The person looks for Dependabot alerts in the repository's settings",
+  );
+});
+
 test("the line says whether the host warns of vulnerable dependencies, and of another host that nothing can ask it", () => {
   assert.equal(alertsLine("on"), "ok       GitHub warns of vulnerable dependencies (Dependabot alerts)");
   assert.match(
     alertsLine("off"),
-    /^missing {2}GitHub's alerts on vulnerable dependencies: gh found none for this repository, or its user may not read the repository's settings, and between two assessments nothing else tells of a vulnerability that is found in a dependency the project holds already\. The person turns Dependabot alerts on/,
+    /^missing {2}GitHub's alerts on vulnerable dependencies: they are off for this repository, and between two assessments nothing else tells of a vulnerability that is found in a dependency the project holds already\. The person turns Dependabot alerts on/,
   );
   assert.equal(
     alertsLine({ unknown: "gh: Forbidden (HTTP 403)" }),

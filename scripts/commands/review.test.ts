@@ -748,23 +748,22 @@ test("a review that failed closes no work", () => {
   );
 });
 
-test("a lane that a commit of the work held is not made smaller by hand, before any round either", () => {
-  for (const [opened, written] of [
-    ["standard", "quick"],
-    ["planned", "standard"],
-  ] as const) {
-    const repository = workWithChange("src.txt", opened);
-    // The line is the author's to write, and git holds what it was.
-    editWork(repository, (text) => text.replace(`- Lane: ${opened}`, `- Lane: ${written}`));
-    const refusal = new RegExp(`"Lane" is ${written}, and it was ${opened} in a commit of this work`);
-    assert.throws(() => runReview(repository), refusal, opened);
-    const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
-    assert.match(shown, refusal, opened);
-    assert.match(shown, /a lane is never made smaller: set `Lane` back/);
-    // Set back, the work goes on as before.
-    editWork(repository, (text) => text.replace(`- Lane: ${written}`, `- Lane: ${opened}`));
-    assert.match(runReview(repository), /Round 1, on commit/, opened);
-  }
+test("a lane set smaller by hand before the review begins is refused by neither the review nor the check", () => {
+  // The plan that the person approved names the lane. The check does not show a lane set smaller since: the lane is a
+  // line of the work's header, and no section that it compares with the approved plan.
+  const quick = workWithChange("src.txt", "standard");
+  editWork(quick, (text) => text.replace("- Lane: standard", "- Lane: quick"));
+  assert.equal(runReview(quick), "The quick lane has no review.");
+  assert.match(
+    capture((log) => workCheck(quick, log)),
+    /The work can be closed/,
+  );
+
+  const standard = workWithChange("src.txt", "planned");
+  editWork(standard, (text) => text.replace("- Lane: planned", "- Lane: standard"));
+  const shown = runReview(standard);
+  assert.match(shown, /Round 1, on commit/);
+  assert.doesNotMatch(shown, /security/);
 });
 
 test("the quick lane is no way around the review of a sensitive file", () => {

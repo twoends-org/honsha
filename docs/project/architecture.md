@@ -27,11 +27,16 @@
 
 - `scripts/start.mjs`: the one file that an older Node.js can read; it starts every other script, or says which
   version is needed.
-- `scripts/cli.ts`: the commands of `honsha`, which `scripts/commands/` carry out, one file for each.
+- `scripts/cli.ts`: the commands of `honsha`, which `scripts/commands/` carry out, one file for each command or group
+  of them, as `work.ts` for `honsha work`, beside three files that are no command and that the commands share:
+  `gates.ts`, `scans.ts` and `measures.ts`. A command imports another's file where it does a part of that one's work,
+  as the check reads the review's standing.
 - `scripts/hook-*.ts`: one file for each hook of the session: start, message, edit, shell, schedule, agent start and
-  agent end.
-- `scripts/lib/`: what the commands and the hooks share; it imports nothing of `scripts/commands/`. `git.ts` is the
-  one place that starts git, `programs.ts` starts any other program by the host's name.
+  agent end. Two import a command's file: the start hook names the topics of the lessons by `lesson.ts`, and the agent
+  end hook keeps an answer by `review.ts` and `assess.ts`. Nothing imports a hook or `scripts/cli.ts`.
+- `scripts/lib/`: what the commands and the hooks share; it imports nothing of `scripts/commands/` or of the hooks,
+  but for `testing.ts`, which the tests alone read, and which closes a work on the person's word for them. `git.ts` is
+  the one place that starts git, `programs.ts` starts any other program by the host's name.
 - `skills/`: what a session follows: `join`, `work`, `assessment`.
 - `agents/`: the reviewers and the assessors, which start with a fresh context, read a pack and cannot write.
 - `core/`: the first principles, the cards `code` and `security`, and the index of when to consider what.
@@ -46,8 +51,11 @@
 - **A work**: `honsha work new` opens the file and the branch from the default branch; in the standard and planned
   lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
   checks and the scans and builds a pack, which the reviewers read; `honsha review record` records what they answered;
-  `honsha work check` says what is missing; `honsha work close` runs only on a message of the person's that came after
-  the check passed on that commit, writes review and verification, commits, and where the profile names a host writes
+  `honsha work check` first drops what an earlier one wrote down, says what is missing, then runs the gates and
+  writes down what they verified with the commit;
+  `honsha work close` runs only on a message of the person's that came after the check passed on that commit, takes
+  what the gates verified there, and runs them only where none ran, as after an assessment's record; it writes review
+  and verification, commits, and where the profile names a host writes
   the pull request's text, the path of the work's file and its outcome, pushes the branch and prints the command that
   opens the pull request with that text, or gives it to one already open. The person merges.
 - **An assessment**: `honsha assess` opens a quick work, runs gitleaks and OSV-Scanner on the whole project and builds

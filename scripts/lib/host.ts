@@ -28,18 +28,47 @@ export function protectionLine(branch: string, protection: Protection): string {
   return `unknown  whether GitHub protects \`${branch}\`: gh could not read it (${protection.unknown})`;
 }
 
-/** What `gh` said of the host's alerts on vulnerable dependencies, or why nothing is known. */
-export type Alerts = "on" | "off" | { unknown: string };
+/** What a program that the doctor runs answered. */
+interface Answer {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/**
+ * What `gh` said of the host's alerts on vulnerable dependencies: on, off, hidden from a user who does not administer
+ * the repository, or why nothing is known.
+ */
+export type Alerts = "on" | "off" | "hidden" | { unknown: string };
+
+/** The first line of what a program said, its errors first. */
+const firstLine = (result: Answer): string => (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/)[0] ?? "";
 
 /**
  * The answer of `gh api repos/{owner}/{repo}/vulnerability-alerts`: GitHub answers with no content where the alerts
- * are on, and with "not found" where they are off, as it does to a user who may not read the repository's settings.
+ * are on, and with "not found" where they are off, as it does to a user who does not administer the repository: only
+ * an administrator reads that setting. Who gh's user is decides what "not found" says: `alertsWhereNotFound`.
  */
-export function alertsOf(result: { status: number | null; stdout: string; stderr: string }): Alerts {
+export function alertsOf(result: Answer): Exclude<Alerts, "off" | "hidden"> | "not found" {
   if (result.status === 0) return "on";
-  const why = (result.stderr.trim() || result.stdout.trim()).split(/\r?\n/)[0] ?? "";
-  if (/\bHTTP 404\b/.test(why)) return "off";
+  const why = firstLine(result);
+  if (/\bHTTP 404\b/.test(why)) return "not found";
   return { unknown: why === "" ? "it gave no answer" : why };
+}
+
+/**
+ * Where GitHub answered "not found" for the alerts, what that says, by the answer of
+ * `gh api repos/{owner}/{repo} --jq .permissions.admin`: they are off where gh's user administers the repository, and
+ * hidden from it where it does not.
+ */
+export function alertsWhereNotFound(rights: Answer): Alerts {
+  const said = rights.stdout.trim();
+  if (rights.status === 0 && said === "true") return "off";
+  if (rights.status === 0 && said === "false") return "hidden";
+  const why = firstLine(rights);
+  return {
+    unknown: `GitHub answered "not found", and gh could not read whether its user administers the repository: ${why === "" ? "it gave no answer" : why}`,
+  };
 }
 
 /** A vulnerability that is found in what the project holds already comes with time, and no work brings it in. */
@@ -77,7 +106,10 @@ export function isGitHub(address: string): boolean {
 export function alertsLine(alerts: Alerts): string {
   if (alerts === "on") return "ok       GitHub warns of vulnerable dependencies (Dependabot alerts)";
   if (alerts === "off") {
-    return `missing  GitHub's alerts on vulnerable dependencies: gh found none for this repository, or its user may not read the repository's settings, and ${BETWEEN}. The person turns Dependabot alerts on in the repository's settings`;
+    return `missing  GitHub's alerts on vulnerable dependencies: they are off for this repository, and ${BETWEEN}. The person turns Dependabot alerts on in the repository's settings`;
+  }
+  if (alerts === "hidden") {
+    return "unknown  whether GitHub warns of vulnerable dependencies: GitHub answers \"not found\" to a user who does not administer the repository, and gh's user does not: only an administrator reads that setting. The person looks for Dependabot alerts in the repository's settings";
   }
   return `unknown  whether GitHub warns of vulnerable dependencies: gh could not read it (${alerts.unknown})`;
 }
