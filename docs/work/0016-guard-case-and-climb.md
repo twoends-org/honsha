@@ -1,10 +1,11 @@
 # 0016 The shell guard refuses a case inside a command substitution, and a climb with two dots out of the folders it lets through
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0016-guard-case-and-climb
 - Backlog: 0058
 - Opened: 2026-12-12
+- Closed: 2026-12-13
 
 ## Intent
 
@@ -171,8 +172,23 @@ Approved: Yes, I approve everything: the eight works of the wave, with their lan
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on d0e4825: reviewer pass (4 low); security-reviewer pass (4 medium)
+- Round 2, on 5edd238: reviewer fail (1 medium, 1 low); security-reviewer pass (2 medium)
+- Round 3, on c8ea40e: reviewer fail (1 medium, 1 low); security-reviewer pass (4 medium)
+- Round 4, on 3b3601a: reviewer fail (2 medium, 1 low); security-reviewer pass (3 medium)
+- Round 5, on 7057112: reviewer pass; security-reviewer pass
+- Round 6, on 68eddd3: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 141 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit c54ac32: Scope, Acceptance criteria, Plan
+
+Verified on commit 68eddd3, 2026-12-13, by `honsha work close`.
