@@ -393,6 +393,13 @@ test("a line of PowerShell is read with its typographic quotes, which PowerShell
     "$m = @“\nfix: don't\n”@\ngit commit -m $m; git push --force",
   ];
   for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
+  // A typographic single quote opens a text as the plain one does, and closes one that the plain one opened.
+  for (const text of ["'x’", "‘x'", "‚x‛"]) {
+    const pushed = `Write-Host ${text}; git push --force`;
+    assert.match(powershell(pushed) ?? "", /never rewrites/, pushed);
+    const started = `Write-Host ${text}; claude -p ok`;
+    assert.match(wordRefusal(started, true) ?? "", /is taken for the person's/, started);
+  }
   assert.equal(powershell("Write-Host ‘git push --force’"), null);
   // In bash a typographic quote is no quote: the plain one opens a text that runs nothing.
   assert.equal(shell("echo “it's”; git push --force'"), null);
@@ -515,6 +522,9 @@ test("a line that names what a session reads in the plugin's folder and climbs w
   for (const line of [
     "Remove-Item -Recurse .git\\honsha\\pull-request\\..",
     "Remove-Item -Recurse .git\\honsha\\review\\.`.\\*",
+    // PowerShell takes a typographic quote out of a word too, and none of these is a sign of expansion.
+    "Remove-Item -Recurse .git\\honsha\\review\\.‘’.",
+    "Remove-Item -Recurse .git\\honsha\\review\\.“”.",
   ])
     assert.match(wordRefusal(line, true) ?? "", /hold the person's word/, line);
   // Two dots that are no whole part of a path, as in a range of commits.
