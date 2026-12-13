@@ -59,8 +59,9 @@ Out:
   guard is no boundary).
 - `data-model.md` and `architecture.md`, which stay true.
 - The empty word that 0009 left over.
-- Findings 2, 3 and 4 of round 1 and findings 1, 3 and 4 of round 3 of the security review, which were there before
-  this work: they go to an entry of the hub's backlog, by the person's decision.
+- Findings 2, 3 and 4 of round 1, findings 1, 3 and 4 of round 3 and findings 1, 2 and 3 of round 4 of the security
+  review, which were there before this work: they go to an entry of the hub's backlog, by the person's decision. By
+  their decision after round 4, so do the findings of that kind of the later rounds, without asking them again.
 
 ## Acceptance criteria
 
