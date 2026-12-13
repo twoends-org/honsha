@@ -61,11 +61,12 @@ It is being built step by step. This file names only what exists.
   wrote too, and tells it of none who wrote it: it writes that in the session's transcript, after the hook has run. So
   the hook notes the message, and the commands that need the person's word read its line in the transcript, which
   says where it came from. Only one that the transcript says a person typed is theirs: the notice that an agent or a
-  command of the session's own has finished, or what another session sends, is not, and neither is one that a session
-  scheduled for itself, whose text a second hook writes down when it is scheduled. That hook refuses the one wake
-  whose text the platform writes in its place, the loop that has no prompt of its own. The quick lane, which has no
-  review, cannot close a change of a file that is read for security, and a work whose review has begun cannot move to
-  it. A report that says "pass" and names a finding of medium severity or more in the change counts as a failed one.
+  command of the session's own has finished, or what another session sends, is not, and neither is a prompt that a
+  session scheduled for itself, nor the brief of a session that another started: the transcript writes no origin of
+  theirs, and a turn that the person did not start, so it alone tells them from the person's. A line that names
+  neither is not known, and is never taken for theirs. The quick lane, which has no review, cannot close a change of
+  a file that is read for security, and a work whose review has begun cannot move to it. A report that says "pass"
+  and names a finding of medium severity or more in the change counts as a failed one.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are written from any
@@ -138,11 +139,10 @@ It is being built step by step. This file names only what exists.
   runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is no boundary;
   it refuses a line of bash that holds `case` or `esac` inside `$( )`, where it cannot tell where the `$( )` ends. Of
   the profile, this guard and the edit gate read the default branch alone: a profile that another key makes invalid
-  does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent or
-  schedules a message, an input that is no JSON object, it refuses the call in a project that has joined, since it
-  cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a
-  remote names as its default, where git knows it, as it does in a clone: a profile that names another branch does not
-  open that one.
+  does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent, an
+  input that is no JSON object, it refuses the call in a project that has joined, since it cannot judge it, and has
+  the session tell the person. This guard and the pre-push one stand also on the branch that a remote names as its
+  default, where git knows it, as it does in a clone: a profile that names another branch does not open that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
