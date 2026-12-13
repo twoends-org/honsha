@@ -225,7 +225,8 @@ say which they read; where the two have parted they read the local one, and say 
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch, the work's trace of the entry, since the hub reads no work. The plugin writes
-the number it is given, in four digits or more, and reads nothing of the hub for it.
+the number it is given, in four digits or more, and reads nothing of the hub for it. What a work leaves over stays in
+its file, and becomes an entry of the hub's backlog only where an ordinary use meets it or the person asks for it.
 
 ## The profile
 
