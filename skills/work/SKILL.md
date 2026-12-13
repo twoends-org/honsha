@@ -33,8 +33,8 @@ Say which lane you take and why, and wait for the person's yes. When you hesitat
 From the default branch, or from a branch that holds nothing of its own, as a new worktree's:
 `honsha work new <slug> --lane <lane> --title "<title>"`. It prints the lessons that hold a
 word of the work's name: a lesson is what an earlier work paid to learn, so read them before you go on. A work that
-carries out an entry of the hub's backlog names it, `--backlog <number>`: the hub then shows the work beside the entry.
-In the file that it creates, fill in:
+carries out an entry of the hub's backlog names it, `--backlog <number>`: the line is the work's trace of the entry,
+since the hub reads no work. In the file that it creates, fill in:
 
 - **Intent**: the person's words, as they wrote them. A criterion lost in a rewording is one that nobody checks.
 - **Scope**: what the work changes, and what it leaves alone though a reader could expect otherwise.
@@ -96,7 +96,9 @@ says where their words go; you never write them there before their yes.
 ## 7. Finish, and stop
 
 1. Fill **Outcome** in: what changed, and, where there is any, what deviated and what is left over, in place of
-   "none" and "nothing". The close writes **Review** and **Verification**.
+   "none" and "nothing". The close writes **Review** and **Verification**. What is left over stays in the work's
+   file, and becomes an entry of the hub's backlog only where an ordinary use meets it, or where the person asks for
+   it.
 2. Commit, and run `honsha work check` until it says that the work can be closed. Where it finds a secret in the
    work's commits, stop at once and tell the person: you never rewrite the branch and never silence the scanner by
    yourself.
@@ -107,9 +109,9 @@ says where their words go; you never write them there before their yes.
 ## 8. Close
 
 On the person's yes, run `honsha work close`, and do what it prints. It runs only on a message of theirs that came
-after the check passed on this commit: a yes that they gave earlier, or to something else, closes nothing. It checks
-again, writes how the work was reviewed and verified, commits that and, where the repository has a host, pushes the
-branch. Tell the person what it did. You never merge.
+after the check passed on this commit: a yes that they gave earlier, or to something else, closes nothing. It
+examines the work again, takes what the check verified on that commit, writes how the work was reviewed and verified,
+commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You never merge.
 
 When the person asks for more on a closed work before they merge it, `honsha work reopen` opens it again; it then
 goes through review, finish and close as before.

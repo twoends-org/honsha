@@ -170,7 +170,7 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
     date: today,
   });
   if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
-  // The hub reads this line to show the work beside the entry; the plugin reads nothing of the hub for it.
+  // The work's trace of the entry: the hub reads no work, and the plugin reads nothing of the hub for it.
   if (backlog !== undefined) {
     text = text.replace(/^- Branch: .*$/m, (entry) => `${entry}\n- Backlog: ${backlog.padStart(4, "0")}`);
   }
