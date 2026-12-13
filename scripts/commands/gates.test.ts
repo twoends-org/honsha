@@ -251,6 +251,31 @@ test("a check that fails on the commit where an earlier one passed leaves the cl
   );
 });
 
+test("a check that fails after the person answered on its commit leaves the close nothing to take", () => {
+  const { marker, command } = markedFailure();
+  const repository = gated("standard", ["node report.mjs", command]);
+  review(repository, () => {}, clean);
+  passRound(repository);
+  const passing = outcome((log) => workCheck(repository, log, clean));
+  assert.equal(passing.stopped, null, passing.shown);
+  // The person answers on the commit that the check passed: their word stands on it, with what the check verified.
+  personWrote(repository);
+
+  writeFileSync(marker, "");
+  const failing = outcome((log) => workCheck(repository, log, clean));
+  assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);
+  // The check that failed took their word away with it: the close waits for a check that passes, and their word.
+  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  assert.match(
+    closed.stopped ?? "",
+    /^the close waits for the person: they have not written since this commit was ready/,
+  );
+  assert.equal(
+    parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
+    "open",
+  );
+});
+
 test("the project's checks that fail stop a review and a check in the same words, before the coverage", () => {
   const said = "the project's checks fail on this commit. Correct the change until they pass";
   const reviewed = outcome((log) => review(gated("standard", [FAILS]), log, clean));
