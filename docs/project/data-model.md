@@ -5,7 +5,8 @@
 - **Storage**: files alone, no database: in the repository of a project that has joined, in git's own folder of its
   clone, and in `.honsha/` in the person's home. The plugin owns the shape of each.
 - **Definitions**: the types and parsers of `scripts/lib/`: `profile.ts`, `work.ts`, `lessons.ts`, `review.ts`,
-  `levels.ts`, `hub.ts`; the forms in `templates/`.
+  `assessment.ts`, `levels.ts`, `hub.ts`, and the files of the person's word in `project.ts`; the record of an
+  assessment in `scripts/commands/assess.ts`; the forms in `templates/`.
 
 ## Entities
 
@@ -17,7 +18,7 @@ the keys and their defaults.
 | Field               | Type                           | Note                                                        |
 | ------------------- | ------------------------------ | ----------------------------------------------------------- |
 | number, slug, title | text                           | the number counts up across the project's works             |
-| Lane                | `quick`, `standard`, `planned` | made larger, never smaller                                  |
+| Lane                | `quick`, `standard`, `planned` | made larger by a command; never quick after a round         |
 | Status              | `open`, `closed`               | `honsha work close` and `honsha work reopen` change it      |
 | Branch              | text                           | `work/<number>-<slug>`                                      |
 | Backlog             | number, optional               | the entry of the hub's backlog that the work carries out    |
@@ -28,9 +29,12 @@ file of ten lessons at most. A project's in `docs/lessons/<topic>.md`, the machi
 person's home, the hub's in its repository's `lessons/<topic>.md`.
 
 **Review round**: in git's own folder, under the work. Its number, the commit that it read, the base that it read the
-change from, the reviewers that it called, and each reviewer's report as the agent gave it: `pass` or `fail`, the
-commit that it says it read, the count of findings by severity (`critical`, `high`, `medium`, `low`), and whether it
-names a grave hole that was there before the change.
+change from, the reviewers that it called, the mark of what the work's file asked when the pack was built (`asked`, a
+hash of its Intent, Scope, Acceptance criteria and Plan as written), and each reviewer's report as the agent gave it:
+`pass` or `fail`, the commit that it says it read, the count of findings by severity (`critical`, `high`, `medium`,
+`low`), and whether it names a grave hole that was there before the change. A round that has not passed stands for
+the same change only while the work's file asks what the mark says: where it asks something else, as after the person
+decided about a finding, `honsha review` builds a new round; one whose record holds no mark stands on its change.
 
 A work's base is the commit where its branch leaves the default branch, or leaves `origin`'s as the last fetch left
 it, where that holds the local one and is ahead of it: `workBase` in `scripts/lib/project.ts`, which fetches nothing.
@@ -56,8 +60,22 @@ recorded.
 A line that names the work's file by its path from the root, then the file's `## Outcome` as the close committed it.
 `honsha work close` writes it again at each run where the profile names a host, for the command that it prints.
 
-**Assessment report**: `docs/security/assessment.md` and `docs/quality/assessment.md`, committed. Where the profile
-says `public`, the committed security report counts its findings, and the whole one stays in git's own folder.
+**Assessment report**: `docs/security/assessment.md` and `docs/quality/assessment.md`, committed. Its first lines say
+when it was made (`- Assessed:`), the commit assessed (`- Commit:`), the work that made it (`- Work:`) and the count of
+findings by severity (`- Findings:`): `lastAssessment` in `scripts/lib/assessment.ts` reads them, and a report whose
+date is no day of the calendar counts as none. Where the profile says `public`, the committed security report counts
+its findings, and the whole one stays in the folder of git that every worktree shares,
+`assessment/<work>/<kind>-report.md` in the plugin's folder.
+
+**Assessment's record**: `assessment/<work>/meta.json` in the plugin's folder in git's own: the work, the commit
+assessed, the kinds and what the scanners said, beside each kind's pack and the answer kept as its agent ends. It goes
+through `readRecord`, as a round's does.
+
+**The person's word**: in the plugin's folder in git's own, the commit that waits for it, written by `honsha work
+check` that passes and by the record of an assessment, and the commit that they answered on, written from their
+message alone. Each file holds the commit on its first line and, after it, the lines of `Verification` that the
+check's gates gave on it, which the person's word carries with the commit; the record of an assessment runs no gate
+and writes the commit alone, and the close then runs the gates.
 
 **Machine settings**: in `.honsha/` in the person's home, each a file of one JSON object: `hub.json` (the hub's
 folder) and `levels.json` (the model and the effort of each level of the agents).
