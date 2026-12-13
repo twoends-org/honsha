@@ -1,8 +1,8 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
-import { dirname, join, resolve } from "node:path";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
@@ -245,45 +245,13 @@ export function forgetClose(root: string): void {
   rmSync(join(stateFolder(root), CLOSED), { force: true });
 }
 
-// A session can schedule a message for itself: a wake, or a prompt that the platform sends it at a time. It reaches
-// the hook of the person's message as plain text, with nothing that tells it from theirs. So the hook of the tools
-// that schedule one writes its text down, and a message with that text is not the person's, in whatever session of
-// the repository: a wake may reach a session under another name than the one it was scheduled under.
-//
-// Each text has a file of its own, named by the text and empty, so that hooks that run at once lose no note and a
-// write that was stopped leaves none to misread; and no number of later notes puts an earlier one out.
-const SCHEDULED = "scheduled";
-/** A prompt that the platform repeats ends by itself after thirty days: an older note is of no message that may still come. */
-const SCHEDULED_DAYS = 31;
-
-/** Where a text's note is. In the repository's own folder of git, not a worktree's: a session may be woken in another. */
-function noteOf(root: string, text: string): string {
-  // The words, whatever space is between them and whatever does not show among them.
-  const words = text.replace(/[\s\u200B\u2060\u180E]+/gu, " ").trim();
-  return join(sharedStateFolder(root), SCHEDULED, createHash("sha256").update(words).digest("hex"));
-}
-
-/** A session scheduled a message with this text for itself. Written again, the note is of today. */
-export function noteScheduled(root: string, text: string): void {
-  const note = noteOf(root, text);
-  mkdirSync(dirname(note), { recursive: true });
-  writeFileSync(note, "");
-  const now = new Date();
-  utimesSync(note, now, now);
-}
-
-/** Whether a message is one that a session of the repository scheduled for itself, and that may still come. */
-export function isScheduled(root: string, text: string): boolean {
-  const noted = statSync(noteOf(root, text), { throwIfNoEntry: false });
-  return noted !== undefined && Date.now() - noted.mtimeMs < SCHEDULED_DAYS * 86_400_000;
-}
-
 // The person's word is a message of theirs. The platform starts the hook of the person's message for every message,
-// theirs and those that it sends itself, and tells it of none who wrote it: it writes that in the session's
-// transcript, after the hook has run. So the hook notes a message that comes while the word is awaited, with the
-// commit that waited then and how much of the transcript was written; and what reads or changes the word first
-// settles the notes, by what the transcript holds past that point. Each note is a file of its own, named by the
-// message's id, so that hooks that run at once lose none. The newest twenty are read, and older ones dropped unread.
+// theirs and those that it sends itself, a prompt that a session scheduled for itself among them, and tells it of
+// none who wrote it: it writes that in the session's transcript, after the hook has run. So the hook notes a message
+// that comes while the word is awaited, with the commit that waited then and how much of the transcript was written;
+// and what reads or changes the word first settles the notes, by what the transcript holds past that point. Each note
+// is a file of its own, named by the message's id, so that hooks that run at once lose none. The newest twenty are
+// read, and older ones dropped unread.
 const HEARD = "heard-messages";
 const HEARD_MOST = 20;
 

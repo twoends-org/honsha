@@ -3,7 +3,7 @@ import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder } from "./testing.ts";
-import { addLine, line, message, sessionTranscript } from "./transcript-testing.ts";
+import { addLine, line, message, platformTurn, sessionTranscript } from "./transcript-testing.ts";
 import { writtenBy } from "./transcript.ts";
 
 test("a message that the transcript records as typed by a person is theirs, whatever its text", () => {
@@ -26,6 +26,30 @@ test("a message that the transcript records as sent by anything else is not the 
     message("plain", "channel", "yes, close it"),
   ]);
   for (const id of ["peer", "task", "plain"]) assert.equal(writtenBy(transcript, id, 0), "other", id);
+});
+
+test("a message whose line names no origin, and a turn that the person did not start, is not the person's", () => {
+  // The forms that Claude Code 2.1.345 writes: the prompt of a `CronCreate`, the brief of a session that another
+  // session started, the person's message, and the message of another session.
+  const transcript = sessionTranscript([
+    platformTurn("cron", "scheduled", "check the build"),
+    platformTurn("brief", "host_synthetic", "Carry out the work, and close it"),
+    line({ type: "user", promptId: "p1", turnPromptId: "p1", origin: { kind: "human" }, turnOrigin: "human" }),
+    line({ type: "user", promptId: "peer", turnPromptId: "peer", origin: { kind: "peer", from: "a1" } }),
+    // A turn of another origin than the person's, whatever the platform's next one is named.
+    line({ type: "user", promptId: "next", turnPromptId: "next", turnOrigin: "loop" }),
+  ]);
+  for (const id of ["cron", "brief", "peer", "next"]) assert.equal(writtenBy(transcript, id, 0), "other", id);
+  assert.equal(writtenBy(transcript, "p1", 0), "person");
+
+  // Only the origin of the line says that the person wrote it: a turn of theirs alone, or one that is named in no
+  // word, says nothing.
+  const unsaid = sessionTranscript([
+    line({ type: "user", promptId: "turn", turnPromptId: "turn", turnOrigin: "human", message: { content: "yes" } }),
+    line({ type: "user", promptId: "odd", turnPromptId: "odd", turnOrigin: { kind: "scheduled" }, message: {} }),
+    line({ type: "user", promptId: "neither", turnPromptId: "neither", message: { content: "yes" } }),
+  ]);
+  for (const id of ["turn", "odd", "neither"]) assert.equal(writtenBy(unsaid, id, 0), "unknown", id);
 });
 
 test("the first line of a message's own turn decides, and what comes after it in the turn does not", () => {
@@ -75,7 +99,7 @@ test("what the transcript does not say plainly is not known", () => {
   const transcript = sessionTranscript([
     // Not written yet, the transcript being written after the hook ran.
     message("p1", "human", "a later one"),
-    // A message with no origin: the first of a session that another session started, or one that a script gave.
+    // A message whose line names neither its origin nor its turn's, as another version of the platform may write it.
     line({ type: "user", promptId: "none", turnPromptId: "none", message: { content: "Carry out the work" } }),
     line({ type: "user", promptId: "odd", turnPromptId: "odd", origin: "human", message: { content: "yes" } }),
     line({ type: "assistant", promptId: "said", turnPromptId: "said", origin: { kind: "human" } }),

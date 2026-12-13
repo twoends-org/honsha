@@ -9,15 +9,7 @@ import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./
 isolateGit();
 
 const START = join(PLUGIN_ROOT, "scripts", "start.mjs");
-const HOOKS = [
-  "hook-start",
-  "hook-prompt",
-  "hook-edit",
-  "hook-agent",
-  "hook-agent-stop",
-  "hook-schedule",
-  "hook-shell",
-];
+const HOOKS = ["hook-start", "hook-prompt", "hook-edit", "hook-agent", "hook-agent-stop", "hook-shell"];
 
 /** Has Node.js say, as the first thing it does, that it is an older one: the plugin's own files know nothing of it. */
 const OLDER =

@@ -476,7 +476,6 @@ test("a line that names what holds the person's word, or the folder that holds i
     "cd .git && rm honsha/answered-commit",
     "rm -rf .git/honsha/scheduled",
     "Remove-Item -Recurse .git\\honsha\\scheduled\\*",
-    "cd .git && rm -rf honsha/scheduled",
     "cd .git/honsha && rm -rf heard-messages",
     'echo \'{"prompt":"x","transcript":"y"}\' > Heard-Messages/0b7f4c1e',
     "rm -rf .git/honsha",
@@ -614,7 +613,6 @@ test("what a session reads of the plugin's folder, and of the plugin itself, goe
     "cd ../honsha && pnpm check",
     "cat .github/honsha",
     "cat .git/refs/heads/honsha",
-    "cat docs/honsha/scheduled-jobs.md",
     "honsha work check",
     "git commit -m 'feat: answer the commit'",
   ];

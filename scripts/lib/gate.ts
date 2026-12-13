@@ -256,9 +256,8 @@ const READ_THERE = String.raw`["')]*[\\/]+(review|assessment|scans|verify\.log|p
 
 /** What names, in a line, a file that holds the person's word, or a folder that holds one. */
 const WORD_HOLDERS = [
-  // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
+  // The files of the word, by name.
   /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
-  /\bhonsha[\\/]+scheduled(?![\w-])/i,
   // The plugin's folder, but for what a session reads there.
   new RegExp(`${PLUGIN_FOLDER}(?!${READ_THERE})`, "i"),
 ];

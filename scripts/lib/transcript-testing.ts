@@ -18,6 +18,21 @@ export const message = (id: string, kind: string, text: string): string =>
     origin: { kind },
   });
 
+/**
+ * The line of a message that the platform sent and wrote no origin of its own for, only the origin of the turn that it
+ * started: `scheduled` for the prompt of a `CronCreate`, which it marks as its own, and `host_synthetic` for the brief
+ * of a session that another session started.
+ */
+export const platformTurn = (id: string, turn: string, text: string): string =>
+  line({
+    type: "user",
+    ...(turn === "scheduled" ? { isMeta: true } : {}),
+    message: { role: "user", content: [{ type: "text", text }] },
+    promptId: id,
+    turnPromptId: id,
+    turnOrigin: turn,
+  });
+
 /** A session's transcript that holds these lines, and its path. */
 export function sessionTranscript(lines: string[]): string {
   const path = join(temporaryFolder(), "session.jsonl");
