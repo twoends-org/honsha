@@ -99,7 +99,7 @@ test("what the transcript does not say plainly is not known", () => {
   const transcript = sessionTranscript([
     // Not written yet, the transcript being written after the hook ran.
     message("p1", "human", "a later one"),
-    // A message with no origin: the first of a session that another session started, or one that a script gave.
+    // A message whose line names neither its origin nor its turn's, as another version of the platform may write it.
     line({ type: "user", promptId: "none", turnPromptId: "none", message: { content: "Carry out the work" } }),
     line({ type: "user", promptId: "odd", turnPromptId: "odd", origin: "human", message: { content: "yes" } }),
     line({ type: "assistant", promptId: "said", turnPromptId: "said", origin: { kind: "human" } }),

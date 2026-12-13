@@ -144,7 +144,7 @@ test("a message that the transcript does not tell of is not the person's, until 
     { prompt: "yes", prompt_id: "0b7f4c1e-b", transcript_path: "session.jsonl" },
   ];
   for (const input of inputs) assert.deepEqual(prompt(JSON.stringify({ cwd: repository, ...input })), QUIET);
-  // A message with no origin: the first of a session that another session started, or one that a script gave.
+  // A message whose line names neither its origin nor its turn's, as another version of the platform may write it.
   send(repository, transcript, "Carry out the work, and close it", { kind: null });
   assert.equal(answeredOn(repository, head), false);
   assert.equal(unreadMessages(repository), inputs.length + 1);
