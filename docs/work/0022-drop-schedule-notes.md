@@ -1,9 +1,10 @@
 # 0022 Read a scheduled message's writer in the transcript, and drop the notes of scheduled messages
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0022-drop-schedule-notes
 - Opened: 2026-12-13
+- Closed: 2026-12-13
 
 ## Intent
 
@@ -106,8 +107,21 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on dc27d21: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] README.md:64-66 — The README says, as a fact about every prompt that a session schedules for itself, that "the transcript writes no origin of theirs, and a turn that the person did not start". The trial saw this only for a `CronCreate` prompt (Intent). The work's own scope leaves the form of a `ScheduleWakeup` wake unseen (Out). The header comment at `scripts/lib/transcript.ts:4-6` makes the same general claim. The behaviour is safe either way, since a wake with neither field is "unknown" and is never taken for the person's. But a reader who relies on these lines will expect a wake to count as "other" and to get the plain "they have not written" text. It may instead get the text that tells the session to say the plugin cannot read who wrote the message.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 49 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit dc27d21 by `honsha work check`, and closed on 2026-12-13 by `honsha work close`.
