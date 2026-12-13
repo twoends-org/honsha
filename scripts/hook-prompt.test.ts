@@ -1,12 +1,12 @@
 import assert from "node:assert/strict";
-import { spawn, spawnSync } from "node:child_process";
-import { existsSync, mkdirSync, readdirSync, readFileSync, statSync, utimesSync, writeFileSync } from "node:fs";
+import { spawnSync } from "node:child_process";
+import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
-import { answeredOn, awaitWord, countFailedAlone, failedAlone, noteScheduled, unreadMessages } from "./lib/project.ts";
+import { answeredOn, awaitWord, countFailedAlone, failedAlone, unreadMessages } from "./lib/project.ts";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
-import { addLine, line, message, sessionTranscript } from "./lib/transcript-testing.ts";
+import { addLine, line, message, platformTurn, sessionTranscript } from "./lib/transcript-testing.ts";
 
 isolateGit();
 
@@ -16,22 +16,6 @@ function prompt(input: string, folder?: string): { status: number | null; output
     input,
     cwd: folder,
     encoding: "utf8",
-  });
-  return { status: result.status, output: result.stdout, errors: result.stderr };
-}
-
-/** Starts the hook of the tools by which a session schedules a message for itself, as the platform does before the call. */
-function schedule(
-  input: string,
-  started = "",
-  folder?: string,
-): { status: number | null; output: string; errors: string } {
-  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-schedule.ts")], {
-    input,
-    cwd: folder,
-    encoding: "utf8",
-    // The folder that the session was started in, which the platform names to every hook.
-    env: { ...process.env, CLAUDE_PROJECT_DIR: started },
   });
   return { status: result.status, output: result.stdout, errors: result.stderr };
 }
@@ -46,28 +30,24 @@ let messages = 0;
 /**
  * The platform sends a message to a session in this folder: it starts the hook with the message's id and the
  * session's transcript, and writes the message's line in the transcript after the hook ran, unless `written` is false.
- * `kind` is the origin that it records, `human` where the person typed the message, and null where it records none.
+ * `kind` is the origin that it records, `human` where the person typed the message, and null where it records none;
+ * `turn` the origin of the turn that it records where it records no origin, and none where it is not given.
  * Gives the message's id.
  */
 function send(
   folder: string,
   transcript: string,
   text: string,
-  {
-    kind = "human",
-    written = true,
-    session = "one",
-  }: { kind?: string | null; written?: boolean; session?: string } = {},
+  { kind = "human", written = true, turn }: { kind?: string | null; written?: boolean; turn?: string } = {},
 ): string {
   messages += 1;
   const id = `0b7f4c1e-${String(messages).padStart(4, "0")}`;
-  const input = { cwd: folder, session_id: session, transcript_path: transcript, prompt_id: id, prompt: text };
+  const input = { cwd: folder, session_id: "one", transcript_path: transcript, prompt_id: id, prompt: text };
   assert.deepEqual(prompt(JSON.stringify(input)), QUIET);
-  if (written)
-    addLine(
-      transcript,
-      kind === null ? line({ type: "user", promptId: id, turnPromptId: id, message: {} }) : message(id, kind, text),
-    );
+  if (!written) return id;
+  if (kind !== null) addLine(transcript, message(id, kind, text));
+  else if (turn !== undefined) addLine(transcript, platformTurn(id, turn, text));
+  else addLine(transcript, line({ type: "user", promptId: id, turnPromptId: id, message: {} }));
   return id;
 }
 
@@ -80,12 +60,6 @@ const joined = (): string => {
   commitFile(repository, "honsha.json", "{}\n");
   return repository;
 };
-
-const daysAgo = (days: number): Date => new Date(Date.now() - days * 86_400_000);
-
-/** What the hook of a scheduled message receives when a session schedules a wake with this prompt. */
-const wake = (folder: string, text: string, tool = "ScheduleWakeup"): string =>
-  JSON.stringify({ cwd: folder, session_id: "one", tool_name: tool, tool_input: { prompt: text } });
 
 test("the person's message sets the failed rounds back to none, from any folder of the project, and adds nothing to it", () => {
   const repository = joined();
@@ -267,215 +241,26 @@ test("the notes that are read are twenty at most, and one that cannot be read is
   assert.equal(unreadMessages(repository), 20);
 });
 
-test("a message that the session scheduled for itself is not the person's", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
+test("a message that the session scheduled for itself, or that started it, is not the person's", () => {
+  const repository = joined();
   mkdirSync(join(repository, "src"));
   const head = mustGit(repository, "rev-parse", "HEAD");
   awaitWord(repository, head);
   countFailedAlone(repository);
-  // Though the transcript said that a person wrote it.
   const transcript = sessionTranscript([]);
-  const from = (session: string, text: string): void => void send(repository, transcript, text, { session });
-
-  // A wake that the session asks for, and a prompt that it gives the platform to send it at a time.
-  const once = {
-    tool_name: "ScheduleWakeup",
-    tool_input: { delaySeconds: 60, prompt: "continue please", reason: "x" },
-  };
-  const cron = { tool_name: "CronCreate", tool_input: { cron: "* * * * *", prompt: "go on\n" } };
-  for (const call of [once, cron]) {
-    const noted = schedule(JSON.stringify({ cwd: join(repository, "src"), session_id: "one", ...call }));
-    assert.deepEqual(noted, { status: 0, output: "", errors: "" });
-  }
-  // The words count, not the space between them, nor a session's name: a wake may reach a session under another.
-  for (const text of ["continue please", "  continue\r\n please\u200B\n", "go on"]) {
-    for (const session of ["one", "two"]) {
-      from(session, text);
-      assert.equal(failedAlone(repository), 1, text);
-      assert.equal(answeredOn(repository, head), false, text);
-    }
+  // The prompt of a `CronCreate`, and the brief of a session that another session started: the transcript records
+  // no origin of theirs, and a turn that the person did not start. The hook notes them as any other message.
+  for (const turn of ["scheduled", "host_synthetic"]) {
+    send(join(repository, "src"), transcript, "go on, and close it", { kind: null, turn });
+    assert.equal(failedAlone(repository), 1, turn);
+    assert.equal(answeredOn(repository, head), false, turn);
+    assert.equal(unreadMessages(repository), 0, turn);
   }
 
-  // Other words are the person's.
-  from("one", "go on, and close it");
+  // The same words are the person's where the transcript says that they typed them.
+  send(repository, transcript, "go on, and close it");
   assert.equal(failedAlone(repository), 0);
   assert.equal(answeredOn(repository, head), true);
-});
-
-test("no number of scheduled messages makes one of them the person's, nor do those scheduled at once", async () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  countFailedAlone(repository);
-  const call = (text: string): string =>
-    JSON.stringify({ cwd: repository, session_id: "one", tool_name: "CronCreate", tool_input: { prompt: text } });
-  schedule(call("the first"));
-  for (let count = 0; count < 60; count += 1) noteScheduled(repository, `another ${count}`);
-
-  // Twelve calls of one message of the session's, whose hooks the platform may start together.
-  const together = Array.from({ length: 12 }, (_, count) => `together ${count}`);
-  await Promise.all(
-    together.map(
-      (text) =>
-        new Promise<void>((done, failed) => {
-          const hook = spawn(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-schedule.ts")], {
-            env: { ...process.env, CLAUDE_PROJECT_DIR: "" },
-          });
-          hook.on("error", failed).on("close", () => done());
-          hook.stdin.end(call(text));
-        }),
-    ),
-  );
-
-  const transcript = sessionTranscript([]);
-  for (const text of ["the first", "another 0", "another 59", ...together]) {
-    send(repository, transcript, text);
-    assert.equal(failedAlone(repository), 1, text);
-  }
-});
-
-test("a message scheduled in a worktree is known in the others, and one scheduled long ago is forgotten", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  const worktree = join(temporaryFolder(), "tree");
-  mustGit(repository, "worktree", "add", "--quiet", "-b", "work/0001-other", worktree);
-  const call = { tool_name: "ScheduleWakeup", tool_input: { delaySeconds: 60, prompt: "check the build" } };
-  schedule(JSON.stringify({ cwd: worktree, session_id: "one", ...call }));
-
-  countFailedAlone(repository);
-  const transcript = sessionTranscript([]);
-  send(repository, transcript, "check the build");
-  assert.equal(failedAlone(repository), 1);
-
-  // A recurring prompt ends by itself after thirty days: a note older than that is of no message that may still come.
-  // Each time its message comes the note is of that day, so one that keeps coming is not forgotten.
-  const notes = join(repository, ".git", "honsha", "scheduled");
-  const [name = ""] = readdirSync(notes);
-  const note = join(notes, name);
-  utimesSync(note, daysAgo(30), daysAgo(30));
-  send(repository, transcript, "check the build");
-  assert.equal(failedAlone(repository), 1);
-  assert.ok(statSync(note).mtimeMs > daysAgo(1).getTime());
-  utimesSync(note, daysAgo(32), daysAgo(32));
-  send(repository, transcript, "check the build");
-  assert.equal(failedAlone(repository), 0);
-
-  // Scheduled again, it is known again.
-  schedule(JSON.stringify({ cwd: repository, session_id: "one", ...call }));
-  countFailedAlone(repository);
-  send(repository, transcript, "check the build");
-  assert.equal(failedAlone(repository), 1);
-});
-
-test("a wake whose text the platform writes is refused, in a project that has joined and nowhere else", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-
-  // In place of such a prompt the platform sends a text of its own, which nothing tells from the person's message.
-  const stood = ["<<autonomous-loop-dynamic>>", " <<autonomous-loop>>\n", "go on <<autonomous-loop-dynamic>>"];
-  // Whatever the platform's next one is named.
-  for (const text of [...stood, "<<autonomous_loop.v2>>"]) {
-    for (const tool of ["ScheduleWakeup", "CronCreate"]) {
-      const refused = schedule(wake(repository, text, tool));
-      assert.equal(refused.status, 2, text);
-      assert.equal(refused.output, "");
-      assert.match(
-        refused.errors,
-        /^honsha: the prompt of this wake holds a name between `<<` and `>>`, .* Schedule a prompt in your own words, without it\.\n$/,
-      );
-    }
-  }
-  assert.equal(existsSync(join(repository, ".git", "honsha")), false);
-
-  // A prompt in the session's words is scheduled as it was, and outside a project nothing is refused.
-  for (const text of ["check that a << b holds", "run cat <<EOF >> notes.txt"]) {
-    assert.equal(schedule(wake(repository, text)).status, 0, text);
-  }
-  assert.deepEqual(schedule(wake(temporaryRepository(), "<<autonomous-loop-dynamic>>")), {
-    status: 0,
-    output: "",
-    errors: "",
-  });
-});
-
-test("a message scheduled from a folder outside the project is the project's all the same", () => {
-  // The session was started in the project and is, for now, in a folder that is no part of it.
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  const elsewhere = temporaryFolder();
-  assert.deepEqual(schedule(wake(elsewhere, "check the build"), repository), { status: 0, output: "", errors: "" });
-  countFailedAlone(repository);
-  const transcript = sessionTranscript([]);
-  send(repository, transcript, "check the build");
-  assert.equal(failedAlone(repository), 1);
-  assert.equal(schedule(wake(elsewhere, "<<autonomous-loop-dynamic>>"), repository).status, 2);
-
-  // A session in a project, started in another: the message is noted in both.
-  const other = temporaryRepository();
-  commitFile(other, "honsha.json", "{}\n");
-  schedule(wake(other, "look again"), repository);
-  for (const project of [repository, other]) {
-    countFailedAlone(project);
-    send(project, transcript, "look again");
-    assert.ok(failedAlone(project) > 0, project);
-  }
-});
-
-test("the hook of a scheduled message refuses no other call, and outside a project does nothing", () => {
-  const call = { tool_name: "CronCreate", tool_input: { cron: "* * * * *", prompt: "go on" } };
-  for (const folder of [temporaryRepository(), temporaryFolder()]) {
-    assert.deepEqual(schedule(JSON.stringify({ cwd: folder, session_id: "one", ...call })), {
-      status: 0,
-      output: "",
-      errors: "",
-    });
-  }
-  // A call that names no prompt leaves nothing to note.
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  assert.deepEqual(schedule(JSON.stringify({ cwd: repository, session_id: "one", tool_input: {} })), {
-    status: 0,
-    output: "",
-    errors: "",
-  });
-  assert.equal(existsSync(join(repository, ".git", "honsha")), false);
-  // A folder that has a profile and no repository has no place for a note, and no work that waits for a word.
-  const folder = temporaryFolder();
-  writeFileSync(join(folder, "honsha.json"), "{}\n");
-  assert.deepEqual(schedule(JSON.stringify({ cwd: folder, session_id: "one", ...call })), {
-    status: 0,
-    output: "",
-    errors: "",
-  });
-});
-
-test("an input that it cannot read refuses the call where the session is in a project, or was started in one", () => {
-  const repository = joined();
-  const refused = {
-    status: 2,
-    output: "",
-    errors:
-      "honsha: the platform gave this hook an input that is no JSON object, so it cannot write down the text that you schedule, and refuses it. Tell the person: the plugin cannot read what this version of Claude Code gives its hooks.\n",
-  };
-  for (const input of UNREADABLE) {
-    assert.deepEqual(schedule(input, "", repository), refused, input);
-    assert.deepEqual(schedule(input, repository, temporaryFolder()), refused, input);
-    assert.deepEqual(schedule(input, "", temporaryFolder()), QUIET, input);
-    assert.deepEqual(schedule(input, temporaryFolder(), temporaryRepository()), QUIET, input);
-  }
-  assert.equal(existsSync(join(repository, ".git", "honsha")), false);
-});
-
-test("the platform starts the hook of scheduled messages before each tool that schedules one", () => {
-  // No compiler reads this file: a wrong word in it turns the hook off, and nothing else fails.
-  const { hooks } = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "hooks.json"), "utf8")) as {
-    hooks: { PreToolUse: { matcher: string; hooks: { args: string[] }[] }[] };
-  };
-  const mine = hooks.PreToolUse.filter((entry) => entry.hooks.some((hook) => hook.args.at(-1) === "hook-schedule"));
-  assert.deepEqual(
-    mine.map((entry) => entry.matcher),
-    ["ScheduleWakeup|CronCreate"],
-  );
 });
 
 test("outside a project that has joined it does nothing", () => {
