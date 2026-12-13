@@ -118,11 +118,26 @@ Approved: Yes, I approve.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha work check` writes down, with the commit that waits for the person's word, the lines of Verification that
+  its gates gave, and the word carries them to the commit answered on. `honsha work close` on that commit takes them
+  and runs no `verify` command, scan or coverage; after an assessment's record, which writes the commit alone, it runs
+  them as before.
+- `loweredLane` is gone: a lane set smaller by hand before the review stands; `honsha work lane` and a begun review
+  still refuse one.
+- `honsha doctor` asks for the rights of `gh`'s user where GitHub answers "not found" for the alerts, and says
+  `unknown` where the user is no administrator.
+- The two reviewers judge a safety net against mistakes on ordinary use; the ten guards left `sensitivePaths`; the
+  skill says when something left over becomes an entry of the hub's backlog, and that `--backlog` is the work's trace
+  of it; `docs/project` and the README say what the code does.
 
 ### Deviations
 
-none
+- The README's sentence that the hub shows a work beside its entry is corrected with the skill's, since the hub no
+  longer reads the works.
+- What the new close made untrue was corrected with it: the skill's account of the close, the README's row and
+  paragraph on it, and the summary of `honsha work close` in `scripts/cli.ts`; so were the comment on the Backlog line
+  in `scripts/commands/work.ts`, the README's account of the doctor, and the doctor's `missing` line, which no longer
+  says that the user may not read the setting.
 
 ### Left over
 
