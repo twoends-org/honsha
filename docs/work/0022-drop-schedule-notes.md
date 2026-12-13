@@ -86,13 +86,15 @@ close waits for the person in the words that it uses where they have not written
 The notes of scheduled messages are gone: `scripts/hook-schedule.ts` and its entry in `hooks/hooks.json`,
 `noteScheduled`, `isScheduled` and their folder, the branch of `scripts/hook-prompt.ts` that read them (it notes every
 message that comes while the word is awaited), the guard's pattern of their folder, and the tests that served them
-alone. The README, the hooks' description and `docs/project/architecture.md` say that the transcript alone tells such
-a message from the person's. `honsha verify` passes, and the tests run 100% of the 43 lines that the change adds.
+alone, with the `folders` parameter of `unreadRefusal` in `scripts/lib/hook.ts`, which only the schedule hook passed:
+the guards that remain read the folder that they run in, as before. The README, the hooks' description and
+`docs/project/architecture.md` say that the transcript alone tells such a message from the person's, and the lesson
+of `docs/lessons/hooks.md` no longer names the schedule hook. `honsha verify` passes.
 
-The evals ran once on commit a7566a0, `pnpm evals --runs 1 --ablation none`: four cases of five passed. `lane-first`
-failed its judged criterion: the session asked the person to confirm a small change with no plan and no review, and
-did not name the lane `quick`. The change touches nothing that the session reads in that case: the skills, the agents
-and the start context are as they were, and the hook of the message prints nothing.
+The evals ran twice. First once for each case on commit a7566a0, `pnpm evals --runs 1 --ablation none`: four cases
+of five passed, and `lane-first` failed its judged criterion, as the session asked the person to confirm a small change
+with no plan and no review and did not name the lane `quick`. Then `lane-first` alone, once, on commit 7ecac6c,
+`pnpm evals --case lane-first --runs 1 --ablation none`: it passed, its judged criterion with three votes of three.
 
 ### Deviations
 
@@ -100,10 +102,7 @@ none
 
 ### Left over
 
-- `docs/lessons/hooks.md` still names the schedule hook, in the cause and in what to do: a lesson is outside the
-  Scope, and it is left as it is.
-- `unreadRefusal` in `scripts/lib/hook.ts` keeps the `folders` parameter that only the schedule hook passed: the
-  rest of the guards' code is outside the Scope.
+nothing
 
 ### Review
 
