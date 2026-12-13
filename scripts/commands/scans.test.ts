@@ -237,7 +237,7 @@ test("a scan of the dependencies that did not end, with the work or before it, l
 
 test("the scan of a work's commits says that it passed, or that the scanner is missing, and blocks in neither case", () => {
   const { repository, name } = withWork();
-  const secrets = workSecrets(repository, "main", name);
+  const secrets = workSecrets(repository, mustGit(repository, "merge-base", "main", "HEAD"), name);
   assert.equal(secrets.problem, null);
   assert.match(
     secrets.line,

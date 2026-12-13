@@ -23,6 +23,7 @@ import {
 } from "../lib/assessment.ts";
 import { readCard, readIndex } from "../lib/cards.ts";
 import { git, mustGit, mustGitNames } from "../lib/git.ts";
+import { isObject, readRecord } from "../lib/json.ts";
 import { PLUGIN_ROOT } from "../lib/paths.ts";
 import {
   awaitWord,
@@ -146,7 +147,7 @@ function lastRead(root: string, kind: Kind): AssessmentPack["last"] {
 function holesOf(scans: ScanResult[]): Hole[] | null {
   const scan = scans.find((each) => each.what === "dependencies");
   if (scan === undefined || scan.state === "missing" || scan.state === "failed") return null;
-  return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8")) : [];
+  return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8"), scan.log) : [];
 }
 
 /** The pack of one kind: what its assessor is given to start from. */
@@ -179,9 +180,44 @@ function packOf(kind: Kind, { root, profile }: Project, meta: Meta, tracked: str
   });
 }
 
-function readMeta(target: string): Meta | null {
-  const file = join(target, "meta.json");
-  return existsSync(file) ? (JSON.parse(readFileSync(file, "utf8")) as Meta) : null;
+function isScan(value: unknown): value is ScanResult {
+  if (!isObject(value)) return false;
+  const { what, scanner, state, detail, log } = value;
+  return (
+    [what, scanner, state, detail].every((field) => typeof field === "string") &&
+    (log === null || typeof log === "string")
+  );
+}
+
+/** Whether an assessment's `meta.json` holds what the plugin writes there, for this work. */
+export function isMeta(value: unknown, work: string): value is Meta {
+  if (!isObject(value)) return false;
+  const { head, kinds, scans } = value;
+  return (
+    value.work === work &&
+    typeof head === "string" &&
+    /^[0-9a-f]{40,}$/.test(head) &&
+    Array.isArray(kinds) &&
+    kinds.length > 0 &&
+    kinds.every(isKind) &&
+    Array.isArray(scans) &&
+    scans.every(isScan)
+  );
+}
+
+/**
+ * The record of this work's assessment, or null where none was begun. One that cannot be read is written anew by
+ * `honsha assess`, once it is taken away: the reports that were recorded and the answers that are kept are files of
+ * their own, and stay.
+ */
+function readMeta(root: string, work: string): Meta | null {
+  const file = join(assessmentFolder(root, work), "meta.json");
+  if (!existsSync(file)) return null;
+  const again =
+    `It is the record of the assessment ${work}: take the file away and run \`honsha assess\` again, with the kinds ` +
+    "that it was run with, which the work's title names, and the command writes it anew. The reports already " +
+    "recorded and the answers kept are files of their own, and they stay.";
+  return readRecord(file, again, (value) => isMeta(value, work));
 }
 
 /** The kinds of an assessment whose answer is not recorded yet. */
@@ -202,7 +238,7 @@ export function assess(folder: string, named: string[], today: string, log: Log)
     throw new Error(`${work.path} is closed: the next assessment is a new work, from ${profile.defaultBranch}`);
 
   const target = assessmentFolder(root, work.name);
-  let meta = readMeta(target);
+  let meta = readMeta(root, work.name);
   if (meta === null) {
     mkdirSync(target, { recursive: true });
     const head = mustGit(root, "rev-parse", "HEAD");
@@ -243,7 +279,7 @@ function keptAnswer(root: string, work: string, kind: Kind): string {
 export function assessKeep(folder: string, kind: Kind, answer: string): string | null {
   const { root } = projectAt(folder);
   const work = nameOfBranch(git(root, "branch", "--show-current") ?? "");
-  const meta = work === null || !isAssessment(work) ? null : readMeta(assessmentFolder(root, work));
+  const meta = work === null || !isAssessment(work) ? null : readMeta(root, work);
   if (work === null || meta === null || !notRecorded(root, meta).includes(kind)) return null;
   const file = keptAnswer(root, work, kind);
   const wrong = (said: string): string | null => (existsSync(file) ? null : said);
@@ -266,7 +302,7 @@ export function assessKeep(folder: string, kind: Kind, answer: string): string |
 export function assessRecordKept(folder: string, today: string, log: Log): void {
   const { root } = projectAt(folder);
   const work = currentWork(root);
-  const meta = isAssessment(work.name) ? readMeta(assessmentFolder(root, work.name)) : null;
+  const meta = isAssessment(work.name) ? readMeta(root, work.name) : null;
   if (meta === null) throw new Error("no assessment was begun on this branch: `honsha assess` comes first");
   const missing = notRecorded(root, meta);
   if (missing.length === 0) throw new Error("every answer of this assessment is recorded already");
@@ -290,8 +326,7 @@ export function assessRecordKept(folder: string, today: string, log: Log): void 
 export function assessRecord(folder: string, kind: string, answer: string, today: string, log: Log): void {
   const { root, profile } = projectAt(folder);
   const work = currentWork(root);
-  const target = assessmentFolder(root, work.name);
-  const meta = isAssessment(work.name) ? readMeta(target) : null;
+  const meta = isAssessment(work.name) ? readMeta(root, work.name) : null;
   if (meta === null) throw new Error("no assessment was begun on this branch: `honsha assess` comes first");
   if (isClosed(work.text)) throw new Error(`${work.path} is closed`);
   if (!isKind(kind) || !meta.kinds.includes(kind))

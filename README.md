@@ -137,8 +137,11 @@ It is being built step by step. This file names only what exists.
   runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is no boundary;
   it refuses a line of bash that holds `case` or `esac` inside `$( )`, where it cannot tell where the `$( )` ends. Of
   the profile, this guard and the edit gate read the default branch alone: a profile that another key makes invalid
-  does not switch them off. This guard and the pre-push one stand also on the branch that a remote names as its
-  default, where git knows it, as it does in a clone: a profile that names another branch does not open that one.
+  does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent or
+  schedules a message, an input that is no JSON object, it refuses the call in a project that has joined, since it
+  cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a
+  remote names as its default, where git knows it, as it does in a clone: a profile that names another branch does not
+  open that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
@@ -210,7 +213,10 @@ in. Once the person has merged it, the session assesses the project's security a
 they say no: the close of a work says that this comes next for as long as the project was never assessed.
 
 Where the profile names a host, `honsha work new` first brings the default branch to where the host has it, so that a
-work starts from what the person last merged there.
+work starts from what the person last merged there. `honsha review`, `honsha work check` and `honsha work close` read
+a work's change from where its branch leaves the default branch, or leaves `origin`'s where the last fetch left that
+ahead of the local one, so that what the work brought in from the host is not read as its own: they fetch nothing, and
+say which they read; where the two have parted they read the local one, and say to tell the person.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch. The hub reads that line in the project's folder, to show the work beside the
@@ -309,9 +315,11 @@ pnpm evals --runs 1 --ablation none
 `pnpm evals` runs `claude plugin eval` on the plugin, with the cases' own `fixture.sh` and with no report published,
 and passes on what it is given. A fixture is a bash script, so on Windows the bash that comes with Git is put first
 on the path. The cases run on a copy of the plugin without what git ignores (`.evals-plugin/`, removed as the run
-ends), so that a case starts from the plugin's own files and from short paths. It cleans up after itself: only the
-last run's report stays in `evals/results/`, and the folders that failed runs leave in the temporary folder are
-removed. The cases stop before a shell command: an eval runs the shell in a sandbox, which not every system has.
+ends), so that a case starts from the plugin's own files and from short paths. Each run has a temporary folder of its
+own, where the cases' sandboxes go, so that runs from two worktrees at once leave each other's alone. It cleans up
+after itself: only the last run's report stays in `evals/results/`, and the run's temporary folder is removed as the
+run ends, with what failed cases left there (`--keep-temp` keeps it, and the run says where). The cases stop before a
+shell command: an eval runs the shell in a sandbox, which not every system has.
 
 Every run is a call to a model, so the evals cost money, their outcome can differ from one run to the next, and they
 are no part of `pnpm check`. Whoever changes the plugin runs them, by hand, in two cases:

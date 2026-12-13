@@ -1,12 +1,13 @@
 // The PreToolUse hook of the session's edit tools. It ends with code 2, and the reason on stderr, to refuse an edit:
-// the platform then gives the reason to the session. Outside a project that has joined it lets everything through,
-// and so does an error of its own, which ends it with code 1 and is shown without stopping the edit.
+// the platform then gives the reason to the session. In a project that has joined, an input that it cannot read is
+// refused too, since it cannot judge the edit. Outside such a project it lets everything through, and so does an error
+// of its own, which ends it with code 1 and is shown without stopping the edit.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { editRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
-import { endHook } from "./lib/hook.ts";
+import { endHook, readInput, unreadRefusal } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { defaultBranchOf } from "./lib/profile.ts";
 
@@ -24,7 +25,9 @@ function target(input: HookInput): string | null {
 }
 
 function refusal(): string | null {
-  const file = target(JSON.parse(readFileSync(0, "utf8")) as HookInput);
+  const input = readInput();
+  if (input === null) return unreadRefusal("say whether this edit is inside a piece of work");
+  const file = target(input as HookInput);
   if (file === null) return null;
   const root = findProjectRoot(dirname(file));
   if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;

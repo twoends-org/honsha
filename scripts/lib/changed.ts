@@ -65,14 +65,16 @@ export type Coverage = Map<string, Map<number, number>>;
 
 /**
  * Reads a report in LCOV: `SF:` names a file, by its full path or from the folder where the tests ran, which is taken
- * to be the repository's root, and each `DA:<line>,<times>` a line of it that can run.
+ * to be the repository's root, and each `DA:<line>,<times>` a line of it that can run. The name is taken as it is
+ * written up to the line's end, whose carriage return the split takes off a report written on Windows: a name may begin
+ * or end with a space, and trimmed it would be filed under another file's name.
  */
 export function parseLcov(text: string, root: string): Coverage {
   const coverage: Coverage = new Map();
   let lines: Map<number, number> | null = null;
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
-      const named = line.slice(3).trim();
+      const named = line.slice(3);
       const path = relative(root, isAbsolute(named) ? named : resolve(root, named)).replaceAll("\\", "/");
       lines = coverage.get(path) ?? new Map<number, number>();
       coverage.set(path, lines);

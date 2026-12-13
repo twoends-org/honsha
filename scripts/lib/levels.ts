@@ -5,7 +5,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isObject, parseObject } from "./json.ts";
+import { isObject, parseObject, shownKey } from "./json.ts";
 
 // Every agent of the plugin's is of one level, and a level that no agent has would be set and change nothing: a second
 // level comes with the first agent that needs it.
@@ -48,17 +48,21 @@ export function parseLevels(text: string): Levels {
   const levels: Levels = {};
   for (const [key, value] of Object.entries(parsed)) {
     if (RETIRED.has(key)) continue;
+    // A key that is no level, and a name that a level holds and is no part, are the file's text: they are named
+    // through `shownKey`. A level that is found is named by the plugin's own word.
     const level = LEVELS.find((each) => each === key);
     if (level === undefined)
-      throw new Error(`${LEVELS_FILE}: "${key}" is no level: the levels are ${LEVELS.join(", ")}`);
-    if (!isObject(value)) throw new Error(`${LEVELS_FILE}: "${key}" must hold an object, with ${PARTS.join(", ")}`);
+      throw new Error(`${LEVELS_FILE}: ${shownKey(key)} is no level: the levels are ${LEVELS.join(", ")}`);
+    if (!isObject(value)) throw new Error(`${LEVELS_FILE}: "${level}" must hold an object, with ${PARTS.join(", ")}`);
     const setting: Setting = {};
     for (const [name, said] of Object.entries(value)) {
       const part = PARTS.find((each) => each === name);
       if (part === undefined)
-        throw new Error(`${LEVELS_FILE}: "${key}" holds "${name}", and a level holds ${PARTS.join(", ")} alone`);
+        throw new Error(
+          `${LEVELS_FILE}: "${level}" holds ${shownKey(name)}, and a level holds ${PARTS.join(", ")} alone`,
+        );
       if (typeof said !== "string" || said.trim() === "")
-        throw new Error(`${LEVELS_FILE}: the ${part} of "${key}" must be a name`);
+        throw new Error(`${LEVELS_FILE}: the ${part} of "${level}" must be a name`);
       setting[part] = said.trim();
     }
     if (Object.keys(setting).length > 0) levels[level] = setting;

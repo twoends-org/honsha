@@ -2,12 +2,14 @@
 // those that it sends itself, as the report of an agent or the message of another session, and tells it of none who
 // wrote it: it writes that in the session's transcript, after the hook has run. So the hook judges no text. Where the
 // person's word is awaited, it notes the message, and the commands that need the word read who wrote it in the
-// transcript (`scripts/lib/project.ts`). It prints nothing: what it printed would be added to the message. It never
-// ends with code 2, which would refuse the message.
+// transcript (`scripts/lib/project.ts`). An input that it cannot read is noted as a message whose writer is not known,
+// in the project of the folder that it runs in. It prints nothing: what it printed would be added to the message. It
+// never ends with code 2, which would refuse the message.
 
-import { readFileSync, statSync } from "node:fs";
+import { statSync } from "node:fs";
 import { extname, isAbsolute } from "node:path";
 import { git } from "./lib/git.ts";
+import { readInput } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { type Heard, isScheduled, noteHeard, noteScheduled } from "./lib/project.ts";
 
@@ -23,7 +25,8 @@ function heardOf(id: unknown, transcript: unknown): Heard | null {
 }
 
 try {
-  const input = JSON.parse(readFileSync(0, "utf8")) as {
+  // Nothing of an input that cannot be read names the message, nor the session's folder.
+  const input = (readInput() ?? {}) as {
     cwd?: unknown;
     prompt?: unknown;
     prompt_id?: unknown;

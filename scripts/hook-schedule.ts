@@ -1,11 +1,12 @@
 // The PreToolUse hook of the tools by which a session schedules a message for itself: a wake, or a prompt that the
 // platform sends it at a time. Such a message reaches the hook of the person's message as plain text, so this one
 // writes its text down, and that one does not take it for the person's word. It prints nothing. It ends with code 2,
-// and the reason on stderr, to refuse the one wake whose text it cannot write down; an error of its own ends it with
+// and the reason on stderr, to refuse the one wake whose text it cannot write down, and, where the session is in a
+// project that has joined or was started in one, a call whose input it cannot read; an error of its own ends it with
 // code 1, which is shown without stopping the call.
 
-import { readFileSync } from "node:fs";
 import { git } from "./lib/git.ts";
+import { endHook, readInput, unreadRefusal } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { noteScheduled } from "./lib/project.ts";
 
@@ -32,23 +33,22 @@ function projects(cwd: unknown): string[] {
   return [...new Set(roots)].filter((root) => git(root, "rev-parse", "--git-dir") !== null);
 }
 
-try {
-  const input = JSON.parse(readFileSync(0, "utf8")) as HookInput;
+function refusal(): string | null {
+  const read = readInput();
+  if (read === null) {
+    // Without its input the hook knows the folder that it runs in, and the one that the session was started in.
+    const folders = [process.cwd(), process.env.CLAUDE_PROJECT_DIR ?? ""];
+    return unreadRefusal("write down the text that you schedule", folders);
+  }
+  const input = read as HookInput;
   const prompt = input.tool_input?.prompt;
   const roots = typeof prompt === "string" ? projects(input.cwd) : [];
-  if (typeof prompt === "string" && roots.length > 0) {
-    if (isThePlatforms(prompt)) {
-      process.stderr.write(
-        "honsha: the prompt of this wake holds a name between `<<` and `>>`, which the platform replaces with a text of its own when the wake comes: nothing tells that text from a message of the person's, and a work stops for their word. Schedule a prompt in your own words, without it.\n",
-      );
-      process.exitCode = 2;
-    } else {
-      for (const root of roots) noteScheduled(root, prompt);
-    }
+  if (typeof prompt !== "string" || roots.length === 0) return null;
+  if (isThePlatforms(prompt)) {
+    return "the prompt of this wake holds a name between `<<` and `>>`, which the platform replaces with a text of its own when the wake comes: nothing tells that text from a message of the person's, and a work stops for their word. Schedule a prompt in your own words, without it.";
   }
-} catch (error) {
-  process.stderr.write(
-    `honsha: the schedule hook failed, and the call goes on: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
-  process.exitCode = 1;
+  for (const root of roots) noteScheduled(root, prompt);
+  return null;
 }
+
+endHook("the schedule hook failed, and the call goes on", refusal);

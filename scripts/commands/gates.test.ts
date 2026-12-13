@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import { projectAt } from "../lib/project.ts";
-import { commitFile, fillWork, isolateGit, joinedProject, mustGit } from "../lib/testing.ts";
+import { commitFile, fillWork, isolateGit, joinedProject, madeUpToken, mustGit, withGitleaks } from "../lib/testing.ts";
 import { changedSince, passGates } from "./gates.ts";
 import { readRounds, review, reviewRecord } from "./review.ts";
 import type { Scan } from "./scans.ts";
@@ -124,6 +124,24 @@ test("a file's name is read as git holds it, a space at its start, a double quot
   const changed = changedSince(repository, NAME, base, "HEAD");
   for (const path of odd) assert.ok(changed.includes(path), `${path} is not in ${JSON.stringify(changed)}`);
 });
+
+test(
+  "the scan for secrets reads the commits after the base that the gates are given: a token that origin's main brought in is not the work's",
+  withGitleaks,
+  () => {
+    const repository = gated("quick");
+    // The person merges on the host a commit that holds a token, the last fetch sees it, and the work brings it in.
+    mustGit(repository, "switch", "--quiet", "--detach", "main");
+    commitFile(repository, "host/settings.txt", `${madeUpToken()}\n`);
+    const merged = mustGit(repository, "rev-parse", "HEAD");
+    mustGit(repository, "update-ref", "refs/remotes/origin/main", merged);
+    mustGit(repository, "switch", "--quiet", `work/${NAME}`);
+    mustGit(repository, "merge", "--quiet", "--no-edit", merged);
+    const run = outcome((log) => passGates(projectAt(repository), "close", { work: NAME, base: merged }, log, clean));
+    assert.equal(run.stopped, null, run.shown);
+    assert.match(run.shown, /^passed {3}gitleaks: no secret in the work's commits/m);
+  },
+);
 
 test("a review and a check pass the gates in one order: secrets, dependencies, the project's checks, coverage", () => {
   const repository = gated();

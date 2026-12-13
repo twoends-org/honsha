@@ -1,12 +1,14 @@
 // The PreToolUse hook of the tool that starts an agent. It ends with code 2, and the reason on stderr, to refuse the
 // start of a reviewer or an assessor of the plugin's with a prompt that is more than the path of its pack: the
 // platform then gives the reason to the session. An agent of the plugin's that starts is given the model and the
-// effort that `honsha levels` wrote for its level on this machine, where it wrote any. Every other agent goes on as
+// effort that `honsha levels` wrote for its level on this machine, where it wrote any. In a project that has joined,
+// an input that it cannot read is refused too, since it cannot say which agent starts. Every other agent goes on as
 // it was asked, and so does an error of the hook's own, which ends it with code 1 and is shown without stopping the
 // start.
 
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync } from "node:fs";
 import { agentRefusal } from "./lib/gate.ts";
+import { readInput, unreadRefusal } from "./lib/hook.ts";
 import { readLevels, settingOf } from "./lib/levels.ts";
 import { homeFolder } from "./lib/paths.ts";
 
@@ -15,12 +17,13 @@ interface HookInput {
 }
 
 try {
-  const { tool_input: asked } = JSON.parse(readFileSync(0, "utf8")) as HookInput;
+  const input = readInput();
+  const { tool_input: asked } = (input ?? {}) as HookInput;
   const agent = typeof asked?.subagent_type === "string" ? asked.subagent_type : null;
-  const reason =
-    agent === null
-      ? null
-      : agentRefusal({ agent, prompt: typeof asked?.prompt === "string" ? asked.prompt : "", exists: existsSync });
+  let reason: string | null = null;
+  if (input === null) reason = unreadRefusal("say which agent starts or with what prompt");
+  else if (agent !== null)
+    reason = agentRefusal({ agent, prompt: typeof asked?.prompt === "string" ? asked.prompt : "", exists: existsSync });
   if (reason !== null) {
     process.stderr.write(`honsha: ${reason}\n`);
     process.exitCode = 2;

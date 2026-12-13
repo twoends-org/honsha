@@ -129,6 +129,16 @@ test("a coverage report in LCOV names its files from the root or in full, and ea
   );
 });
 
+test("a report names a file as it is written after SF:, a space at its start or end included, whatever its line ends", () => {
+  const report = ["SF: lead.ts", "DA:1,1", "end_of_record", "SF:src/trail.ts ", "DA:2,0", "end_of_record", ""];
+  for (const end of ["\n", "\r\n"]) {
+    const coverage = parseLcov(report.join(end), root);
+    assert.deepEqual([...coverage.keys()], [" lead.ts", "src/trail.ts "]);
+    assert.deepEqual([...(coverage.get(" lead.ts") ?? [])], [[1, 1]]);
+    assert.deepEqual([...(coverage.get("src/trail.ts ") ?? [])], [[2, 0]]);
+  }
+});
+
 const record = (times: number): string => `SF:src/a.ts\nDA:1,${times}\nDA:2,0\nend_of_record\n`;
 
 test("a report that names a file twice counts every run of a line", () => {

@@ -7,6 +7,7 @@ import { isatty } from "node:tty";
 import { lessonTopics } from "./commands/lesson.ts";
 import { dayOf } from "./lib/assessment.ts";
 import { startContext } from "./lib/context.ts";
+import { readInput } from "./lib/hook.ts";
 import { findProjectRoot, PLUGIN_ROOT } from "./lib/paths.ts";
 import { ensureHook } from "./lib/git-hooks.ts";
 import { readProfile, type Profile } from "./lib/profile.ts";
@@ -16,14 +17,9 @@ import { lastReports } from "./lib/reports.ts";
 function sessionFolder(): string {
   // Asked of the descriptor: `process.stdin` would open it, and a pipe so opened may refuse a read that has to wait.
   if (isatty(0)) return process.cwd();
-  try {
-    const input: unknown = JSON.parse(readFileSync(0, "utf8"));
-    const folder = (input as { cwd?: unknown } | null)?.cwd;
-    if (typeof folder === "string" && folder !== "") return folder;
-  } catch {
-    // No input, or one that is not JSON: the current folder is the best answer left.
-  }
-  return process.cwd();
+  // No input, or one that cannot be read: the current folder is the best answer left.
+  const folder = readInput()?.cwd;
+  return typeof folder === "string" && folder !== "" ? folder : process.cwd();
 }
 
 function start(): string {

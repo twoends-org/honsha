@@ -2,6 +2,7 @@
 // and which of them a change brings in: those that the project did not hold before, in that package at any version.
 // A hole that the change brings in is the person's alone to take, and the profile keeps what they took.
 
+import { parseObject } from "./json.ts";
 import type { AcceptedVulnerability } from "./profile.ts";
 import { gravityOf, type Gravity } from "./scan.ts";
 
@@ -42,13 +43,14 @@ function correctedIn(vulnerability: Json, name: string, ecosystem: string): stri
 }
 
 /**
- * Reads the report that `osv-scanner --format json` printed. A hole is one of a package's `groups`, which hold under
- * one entry the names that the databases give to the same hole; a report without groups gives one for each name. A
- * package that two files name at one version is read once.
+ * Reads the report that `osv-scanner --format json` printed, which `file` names. A hole is one of a package's
+ * `groups`, which hold under one entry the names that the databases give to the same hole; a report without groups
+ * gives one for each name. A package that two files name at one version is read once. A report that is no JSON object
+ * is said by its file and where it breaks, and none of its text.
  */
-export function readHoles(report: string): Hole[] {
+export function readHoles(report: string, file: string): Hole[] {
   const holes = new Map<string, Hole>();
-  for (const result of list(object(JSON.parse(report)).results).map(object)) {
+  for (const result of list(parseObject(report, file, "as OSV-Scanner prints its report").results).map(object)) {
     for (const each of list(result.packages).map(object)) {
       const named = object(each.package);
       const [name, ecosystem, version] = [text(named.name), text(named.ecosystem), text(named.version)];

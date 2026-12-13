@@ -23,6 +23,7 @@ import { ensureHook, type FoundHook, HOOKS, type HookName } from "../lib/git-hoo
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
 import { lastReports } from "../lib/reports.ts";
+import { shownName } from "../lib/review.ts";
 import { hubLine } from "./hub.ts";
 import { hubLessons } from "./lesson.ts";
 import { settingLine } from "./levels.ts";
@@ -223,7 +224,11 @@ export function doctor(
     log(protectionLine(profile.defaultBranch, protectionOf(branch)));
     log(alertsLine(alertsOf(ask("repos/{owner}/{repo}/vulnerability-alerts"))));
   }
-  const tracked = mustGitNames(root, "ls-files");
-  const pipelines = tracked.filter(isPipeline).map((file) => readFileSync(join(root, file), "utf8"));
-  for (const line of pipelineLine(profile.verify, pipelines)) log(line);
+  // A pipeline that git tracks may be missing from the working folder: removed and the removal not committed, or left
+  // out by a sparse checkout. It is named, not read: whether it runs the checks is not known.
+  const tracked = mustGitNames(root, "ls-files").filter(isPipeline);
+  const held = tracked.filter((file) => existsSync(join(root, file)));
+  const pipelines = held.map((file) => readFileSync(join(root, file), "utf8"));
+  const unread = tracked.filter((file) => !held.includes(file)).map(shownName);
+  for (const line of pipelineLine(profile.verify, pipelines, unread)) log(line);
 }
