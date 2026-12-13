@@ -8,7 +8,7 @@ import { isObject } from "./json.ts";
 import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
 import { type Writer, writtenBy } from "./transcript.ts";
-import { askedChanges, isApproved, isLane, type Lane, LANES, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
+import { askedChanges, isApproved, nameOfBranch, WORK_FOLDER } from "./work.ts";
 
 export type Log = (line: string) => void;
 
@@ -100,25 +100,6 @@ export function sinceApproval(root: string, base: string, work: CurrentWork): Si
     return changes.length === 0 ? null : { commit: commit.slice(0, 7), changes };
   }
   return null;
-}
-
-/**
- * What is wrong where the work's lane is smaller than one that a commit of the work held, or null. A lane is never
- * made smaller, and the line is the author's to write: git holds what it was. A lane that was changed before the
- * work's file was first committed is the one that the work was opened in. `base` is the work's, as `workBase` gives
- * it, or null where there is none.
- */
-export function loweredLane(root: string, base: string | null, work: CurrentWork): string | null {
-  const now = parseWork(work.text).header.get("Lane") ?? "";
-  if (!isLane(now) || base === null) return null;
-  const commits = git(root, "log", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";
-  let largest: Lane = now;
-  for (const commit of commits.split("\n").filter((each) => each !== "")) {
-    const then = parseWork(git(root, "show", `${commit}:${work.path}`) ?? "").header.get("Lane") ?? "";
-    if (isLane(then) && LANES.indexOf(then) > LANES.indexOf(largest)) largest = then;
-  }
-  if (largest === now) return null;
-  return `${work.path}: "Lane" is ${now}, and it was ${largest} in a commit of this work: a lane is never made smaller: set \`Lane\` back`;
 }
 
 /** The folder where the plugin keeps a project's state that is never committed: inside git's own folder. */

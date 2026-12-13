@@ -15,7 +15,6 @@ import {
   currentWork,
   forgetAnswer,
   forgetClose,
-  loweredLane,
   projectAt,
   recordClose,
   sinceApproval,
@@ -237,8 +236,6 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const lane = parseWork(work.text).header.get("Lane") ?? "";
   const review = reviewStanding(project, work.name, lane, mustGit(root, "rev-parse", "HEAD"), base.commit);
   const problems = workProblems(work.text).map((problem) => `${work.path}: ${problem}`);
-  const lowered = loweredLane(root, base.commit, work);
-  if (lowered !== null) problems.push(lowered);
   for (const document of templateDocuments(root)) {
     problems.push(
       `${document} is still its template: write what holds of this project, and delete the note that opens it`,

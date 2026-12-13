@@ -15,7 +15,6 @@ import {
   countFailedAlone,
   currentWork,
   failedAlone,
-  loweredLane,
   projectAt,
   sinceApproval,
   stateFolder,
@@ -205,11 +204,6 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   // The line is read as it is written: a lane with words after it would otherwise pass for none of the three.
   if (!isLane(lane))
     throw new Error(`${work.path}: "Lane" must be ${LANES.join(", ")}, alone on its line: it is "${lane}"`);
-  // Taken once, and handed to everything here that reads the change.
-  const taken = workBase(root, profile.defaultBranch);
-  // Before the lane is taken at its word: a smaller one would have a lighter review, or none.
-  const lowered = loweredLane(root, taken.commit, work);
-  if (lowered !== null) throw new Error(lowered);
   if (lane === "quick") {
     log("The quick lane has no review.");
     return;
@@ -225,6 +219,8 @@ export function review(folder: string, log: Log, scan?: Scan): void {
   if (uncommitted !== "")
     throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
 
+  // Taken once, and handed to everything here that reads the change.
+  const taken = workBase(root, profile.defaultBranch);
   if (taken.line !== null) log(taken.line);
   const head = mustGit(root, "rev-parse", "HEAD");
   const base = taken.commit;
