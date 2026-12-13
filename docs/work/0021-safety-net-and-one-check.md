@@ -112,7 +112,7 @@ Set aside: reusing the checks of a round of review for the check, where only the
 state and more cases, for a few minutes); running the scan for secrets again at the close (the same commit gives the
 same result); simplifying the shell guard to a small reader (the person decided to leave it as it is).
 
-Approved: <the person's words>
+Approved: Yes, I approve.
 
 ## Outcome
 
