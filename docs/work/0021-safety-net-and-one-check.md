@@ -1,10 +1,11 @@
 # 0021 Judge a safety net on ordinary use, run the checks once before the close, and have the documents say what the code does
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0021-safety-net-and-one-check
 - Backlog: 0066
 - Opened: 2026-12-13
+- Closed: 2026-12-13
 
 ## Intent
 
@@ -155,8 +156,26 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 808087a: reviewer fail (2 medium, 2 low); security-reviewer pass
+- Round 2, on 9313ca2: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 3, on 2c8fb09: reviewer fail (1 low); security-reviewer pass
+- Round 4, on 73fddc4: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 5, on bf6326b: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/commands/doctor.ts:230 — The pack's coverage measure still says no test runs this line. The `gh` call for the user's rights has no seam a test could use, so no test would fail if this branch were dropped or asked the wrong endpoint. The mapping it feeds is tested at `scripts/lib/host.test.ts:42`.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 99% of the 144 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit f466a1e: Scope, Acceptance criteria, Plan
+
+Verified on commit bf6326b, 2026-12-13, by `honsha work close`.
