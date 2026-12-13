@@ -1,8 +1,8 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { personWrote, projectAt } from "../lib/project.ts";
+import { noteHeard, personWrote, projectAt } from "../lib/project.ts";
 import {
   commitFile,
   fillWork,
@@ -13,6 +13,7 @@ import {
   temporaryFolder,
   withGitleaks,
 } from "../lib/testing.ts";
+import { addLine, platformTurn, sessionTranscript } from "../lib/transcript-testing.ts";
 import { runVerify } from "../lib/verify.ts";
 import { parseWork } from "../lib/work.ts";
 import { changedSince, passGates } from "./gates.ts";
@@ -270,6 +271,31 @@ test("a check that fails after the person answered on its commit leaves the clos
     closed.stopped ?? "",
     /^the close waits for the person: they have not written since this commit was ready/,
   );
+  assert.equal(
+    parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
+    "open",
+  );
+});
+
+test("a prompt that the session scheduled, or the brief that started it, is no word of the person's: the close waits for theirs", () => {
+  const repository = gated("quick");
+  const checked = outcome((log) => workCheck(repository, log, never));
+  assert.equal(checked.stopped, null, checked.shown);
+  // Each comes after the check; the hook of the message notes it, and the platform writes its line after.
+  const transcript = sessionTranscript([]);
+  for (const [id, turn] of [
+    ["0b7f4c1e-0001", "scheduled"],
+    ["0b7f4c1e-0002", "host_synthetic"],
+  ] as const) {
+    noteHeard(repository, { prompt: id, transcript, from: statSync(transcript).size });
+    addLine(transcript, platformTurn(id, turn, "go on, and close the work"));
+    const closed = outcome((log) => workClose(repository, TODAY, log, never));
+    assert.match(
+      closed.stopped ?? "",
+      /^the close waits for the person: they have not written since this commit was ready/,
+      turn,
+    );
+  }
   assert.equal(
     parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
     "open",
