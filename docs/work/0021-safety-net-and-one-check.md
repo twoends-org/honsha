@@ -32,9 +32,9 @@ In:
   `scripts/hook-prompt.ts`, `scripts/hook-schedule.ts`, `scripts/hook-agent.ts`, `scripts/hook-agent-stop.ts`,
   `scripts/lib/gate.ts`, `scripts/lib/hook.ts`, `templates/pre-push` and `templates/commit-msg`. What runs by itself,
   reads secrets and vulnerabilities, runs commands, pushes, or holds the reviewers' instructions stays.
-- `skills/work/SKILL.md`: what a work leaves over stays in its file, and becomes an entry of the hub's backlog only
-  where an ordinary use meets it or the person asks for it; `--backlog` names the entry as the work's trace of it,
-  since the hub no longer reads the works.
+- `skills/work/SKILL.md` and the README: what a work leaves over stays in its file, and becomes an entry of the hub's
+  backlog only where an ordinary use meets it or the person asks for it; `--backlog` names the entry as the work's
+  trace of it, since the hub no longer reads the works.
 - `honsha work check` writes down, with the commit that waits for the person's word, what its checks verified on it,
   and the person's word carries that to the commit that they answered on. `honsha work close` on that commit takes
   it from there, and runs neither the profile's `verify` commands, nor the scans, nor the coverage again. Where an
@@ -73,7 +73,7 @@ Out:
    which commit. A test shows it with a `verify` command that would fail at the close. A commit that an assessment's
    record made ready is closed with the checks run, as the tests of today show.
 5. A lane set smaller by hand before the review begins is no longer refused by the check or the review; `honsha work
-   lane` and a begun review still refuse a smaller lane, as their tests show.
+lane` and a begun review still refuse a smaller lane, as their tests show.
 6. `honsha doctor`, where `gh` answers "not found" for the alerts and the user is no administrator, says `unknown` and
    why; where the user is an administrator it says `missing` as today; where the alerts are on, `ok`.
 7. `architecture.md`, `conventions.md`, `data-model.md` and the README say what the code does, in the points of the
