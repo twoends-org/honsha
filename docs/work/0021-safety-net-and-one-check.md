@@ -105,8 +105,8 @@ What could go wrong: a close long after its check takes a result of then, though
 host's pipeline runs the checks again on the pull request. A file of the awaited commit written by an older version
 holds the commit alone: the close then runs the checks, as today. Out of the sensitive paths, a change of a guard is
 read for security only in the planned lane, which the person's decision takes. With `loweredLane` gone, a lane set
-smaller by hand before the review is not refused: the plan that the person approved names the lane, and the check
-shows them what changed since.
+smaller by hand before the review is not refused, and the check does not show it either, since the lane is a line of
+the header and not a section: the plan that the person approved names the lane.
 
 Set aside: reusing the checks of a round of review for the check, where only the work's file changed since (more
 state and more cases, for a few minutes); running the scan for secrets again at the close (the same commit gives the
