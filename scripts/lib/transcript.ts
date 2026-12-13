@@ -1,8 +1,11 @@
 // What a session's transcript says of who wrote a message. The platform writes each message there after the hooks of
 // the message have run, with the id that it gave them: `promptId`, and `turnPromptId` where the message starts a turn
 // of its own. Its `origin.kind` says where it came from: `human` where a person typed it, another kind for what the
-// platform sends, as the report of an agent, the message of another session or the notice of a task. The form is not
-// documented, so what the transcript does not say plainly is not known, and is never taken for a person's.
+// platform sends, as the report of an agent, the message of another session or the notice of a task. A message that
+// the platform sends with no origin, as the prompt that a session scheduled for itself or the brief of a session that
+// another started, has a `turnOrigin` instead, which is not `human`: the transcript alone tells it from the person's.
+// The form is not documented, so what the transcript does not say plainly is not known, and is never taken for a
+// person's: only `origin.kind` says that a person wrote a message, and `turnOrigin` only ever says that one did not.
 
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
 import { isObject } from "./json.ts";
@@ -55,8 +58,11 @@ export function writtenBy(transcript: string, prompt: string, from: number): Wri
     const { origin } = entry;
     const kind = isObject(origin) && typeof origin.kind === "string" ? origin.kind : null;
     if (entry.turnPromptId === prompt) {
-      if (kind === null) return "unknown";
-      return kind === "human" ? "person" : "other";
+      if (kind !== null) return kind === "human" ? "person" : "other";
+      // A line with no origin of its own, as the prompt of a schedule or the brief of a started session: the origin
+      // of the turn that it started makes it another's, where it names one other than the person's, and never theirs.
+      const { turnOrigin } = entry;
+      return typeof turnOrigin === "string" && turnOrigin !== "human" ? "other" : "unknown";
     }
     if (kind !== null) inside.push(kind);
   }
