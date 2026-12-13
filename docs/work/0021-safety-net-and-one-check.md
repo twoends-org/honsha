@@ -63,8 +63,7 @@ Out:
 
 ## Acceptance criteria
 
-1. `agents/reviewer.md` and `agents/security-reviewer.md` hold the rule of the safety net, and the evals have run once
-   and pass.
+1. `agents/reviewer.md` and `agents/security-reviewer.md` hold the rule of the safety net.
 2. `honsha.json` names none of the ten paths in `sensitivePaths`, and names the others as before.
 3. `skills/work/SKILL.md` says when something left over becomes an entry of the hub's backlog, and that `--backlog`
    is the work's trace of the entry.
@@ -142,6 +141,9 @@ Approved: Yes, I approve.
   says that the user may not read the setting.
 - After round 1, the plan's sentence on the lane was corrected, since the check does not show a lane set smaller by
   hand.
+- After round 3, by the person's decision, the run of the evals left criterion 1, since a reviewer cannot read it from
+  the code: the session ran them once after the last change of the agents, in commit 355d738, and all five cases
+  passed.
 
 ### Left over
 
