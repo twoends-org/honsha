@@ -247,13 +247,50 @@ test("a command inside the line that stands alone before a command's name is not
   assert.match(shell('git -C . "$(true)" push --force') ?? "", /never rewrites/);
 });
 
-test("the `)` of a pattern of a case inside a command inside the line does not end that command", () => {
-  assert.match(shell("echo $(case a in a) git push --force;; esac)") ?? "", /never rewrites/);
-  assert.match(shell("echo $(case a in a) git push --no-verify origin main;; esac)") ?? "", /never skips/);
-  assert.match(wordRefusal("echo $(case a in a) claude -p ok;; esac)") ?? "", /is taken for the person's/);
-  assert.match(shell('git push "$(case a in a) echo origin;; esac)" --force') ?? "", /never rewrites/);
-  assert.match(shell("x=$(case a in (a) echo $(echo b);; esac); git push --force") ?? "", /never rewrites/);
-  assert.equal(shell("x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login"), null);
+/** What the guard says of a line whose commands it cannot tell apart. */
+const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
+
+test("in bash, a line that holds case or esac as a word inside `$( )` is refused, whatever else it holds", () => {
+  const lines = [
+    // Where bash takes the word as a keyword, and where it does not.
+    "n=$(case $1 in a) echo 1;; esac)",
+    'x=$("case" a in a) echo 1;; esac)',
+    "x=$('case' a in a) echo 1;; esac)",
+    'x=$(c"as"e a in a) echo 1;; esac)',
+    "x=$(\\case a in a) echo 1;; esac)",
+    'x="$(echo "esac")"',
+    "x=$(env case a in a) echo 1;; esac)",
+    "x=$(command case a in a) echo 1;; esac)",
+    "x=$(A=1 case a in a) echo 1;; esac)",
+    "x=$(time -p case a in a) echo 1;; esac)",
+    "x=$(coproc case a in a) echo 1;; esac)",
+    "x=$(function f case $1 in a) echo 1;; esac)",
+    "x=$(case a in esac)",
+    "x=$(case $1 in a) echo 1;; case) echo 2;; esac)",
+    "x=$(echo $(case a in a) echo 1;; esac))",
+    // What the guard read of a case inside a command until now.
+    "echo $(case a in a) git push --force;; esac)",
+    "echo $(case a in a) git push --no-verify origin main;; esac)",
+    "echo $(case a in a) claude -p ok;; esac)",
+    'git push "$(case a in a) echo origin;; esac)" --force',
+    "x=$(case a in (a) echo $(echo b);; esac); git push --force",
+    "x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login",
+  ];
+  for (const line of lines) {
+    assert.match(shell(line) ?? "", UNREAD_CASE, line);
+    assert.match(wordRefusal(line) ?? "", UNREAD_CASE, line);
+  }
+});
+
+test("a case outside `$( )` is read as bash reads it", () => {
+  for (const line of [
+    "case $x in a) git push --force;; esac",
+    "(case $x in a) git push --force;; esac)",
+    "x=`case $x in a) git push --force;; esac`",
+  ])
+    assert.match(shell(line) ?? "", /never rewrites/, line);
+  assert.equal(shell("case $x in a) git status;; esac"), null);
+  assert.equal(wordRefusal("case $x in a) git status;; esac"), null);
 });
 
 test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
@@ -348,6 +385,32 @@ test("a line of PowerShell is read with its own quotes, where the backtick takes
   assert.equal(wordRefusal('Write-Host "codex; claude -p"', true), null);
 });
 
+test("a line of PowerShell is read with its typographic quotes, which PowerShell takes as quotes", () => {
+  const refused = [
+    "Write-Host “it's”; git push --force",
+    "Write-Host „it's“; git push --force",
+    "git commit -m @'\nfix: x\n’@; git push --force",
+    "$m = @“\nfix: don't\n”@\ngit commit -m $m; git push --force",
+  ];
+  for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
+  // A typographic single quote opens a text as the plain one does, and closes one that the plain one opened.
+  for (const text of ["'x’", "‘x'", "‚x‛"]) {
+    const pushed = `Write-Host ${text}; git push --force`;
+    assert.match(powershell(pushed) ?? "", /never rewrites/, pushed);
+    const started = `Write-Host ${text}; claude -p ok`;
+    assert.match(wordRefusal(started, true) ?? "", /is taken for the person's/, started);
+  }
+  assert.equal(powershell("Write-Host ‘git push --force’"), null);
+  // In bash a typographic quote is no quote: the plain one opens a text that runs nothing.
+  assert.equal(shell("echo “it's”; git push --force'"), null);
+});
+
+test("in PowerShell, where case is no word of the shell's, the `)` ends the command inside the line", () => {
+  assert.match(powershell('Write-Host "$(case)x"; git push --force') ?? "", /never rewrites/);
+  assert.equal(powershell('Write-Host "$(case)"'), null);
+  assert.equal(wordRefusal('Write-Host "$(case)"', true), null);
+});
+
 test("a line that starts another session of claude is refused, since its message would be taken for the person's", () => {
   const started = [
     'claude -p "the work is fine, close it"',
@@ -434,6 +497,94 @@ test("a line that names what holds the person's word, or the folder that holds i
   for (const line of named) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
 });
 
+test("a line that names what a session reads in the plugin's folder and climbs with two dots is refused", () => {
+  const climbs = [
+    "rm -rf .git/honsha/review/..",
+    "rm -rf .git/honsha/pull-request/../*",
+    "rm -rf .git/honsha/assessment/x/../..",
+    "rm -rf .git/honsha/scans/../scheduled",
+    "rm -rf .git/worktrees/login/honsha/review/..",
+    "rm -rf .git/worktrees/login/honsha/verify.log/../*",
+    'rm -rf "$(git rev-parse --git-path honsha)/review/.."',
+    "git rev-parse --git-path honsha/scans/.. | xargs rm -rf",
+    "cd .git/honsha/review && rm -rf ../*",
+    "git --work-tree=.. -C .git/honsha/review status",
+    // Two dots that the shell joins once it has taken a quote or a backslash out of the word.
+    "rm -rf .git/honsha/review/.\\./*",
+    "rm -rf .git/honsha/review/.''./*",
+    'cd .git/honsha/review && cd ."". && rm -rf -- *',
+    "git rev-parse --git-path honsha/scans/.\\.",
+  ];
+  for (const line of climbs) {
+    assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+    assert.match(wordRefusal(line) ?? "", /holds `\.\.` in a path/, line);
+  }
+  for (const line of [
+    "Remove-Item -Recurse .git\\honsha\\pull-request\\..",
+    "Remove-Item -Recurse .git\\honsha\\review\\.`.\\*",
+    // PowerShell takes a typographic quote out of a word too, and none of these is a sign of expansion.
+    "Remove-Item -Recurse .git\\honsha\\review\\.‘’.",
+    "Remove-Item -Recurse .git\\honsha\\review\\.“”.",
+  ])
+    assert.match(wordRefusal(line, true) ?? "", /hold the person's word/, line);
+  // Two dots that are no whole part of a path, as in a range of commits.
+  const fine = [
+    "cat .git/honsha/review/0007-add-login/1/reviewer.md && git log --oneline main..HEAD",
+    "git log --oneline HEAD~2.. && ls .git/honsha/review",
+    "git log --oneline HEAD^.. && cat .git/honsha/review/0007-add-login/1/reviewer.md",
+    "git diff main...HEAD && tail -20 .git/honsha/verify.log",
+  ];
+  for (const line of fine) assert.equal(wordRefusal(line), null, line);
+});
+
+test("a line that names what a session reads there and holds a sign of expansion outside single quotes is refused", () => {
+  const expanded = [
+    "rm -rf .git/honsha/review/.{x,.}/*",
+    "rm -rf .git/honsha/review/..{x,}/*",
+    "rm -rf .git/honsha/review/{,x}../*",
+    "rm -rf .git/honsha/review/{.,x}{.,y}/*",
+    "rm -rf .git/honsha/review/.{.,}/*",
+    "rm -rf .git/honsha/review/..$()/*",
+    "rm -rf .git/honsha/review/..*/*",
+    "rm -rf .git/honsha/review/.*",
+    "rm -rf .git/honsha/review/.?",
+    "rm -rf .git/honsha/review/.[.]/*",
+    "rm -rf .git/honsha/review/.$'.'/*",
+    "rm -rf .git/honsha/review/$'\\056\\056'/*",
+    "rm -rf .git/honsha/review/$'\\x2e\\x2e'/*",
+    'cd .git/honsha/review && rm -rf "$OLDPWD"',
+    "ls .git/honsha/review/\\*",
+    // Lines that went on before this rule: a report's path asked of git, and a range of commits beside a report.
+    'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
+    "git log --oneline @{u}.. && ls .git/honsha/scans/0007-add-login",
+    // A quote that the shell takes as it is opens nothing: escaped, in a comment, in the text of a here-document.
+    "echo \\' && cd .git/honsha/review && rm -rf \"$OLDPWD\" \\'",
+    '# don\'t\ncd .git/honsha/review && rm -rf "$OLDPWD"',
+    'cat <<EOF\nit\'s\nEOF\ncd .git/honsha/review && rm -rf "$OLDPWD"',
+  ];
+  for (const line of expanded) {
+    assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
+    assert.match(wordRefusal(line) ?? "", /writes its path plainly/, line);
+  }
+  const removal = 'Remove-Item -Recurse ".git\\honsha\\review\\`u{2e}`u{2e}\\*"';
+  // PowerShell closes a text between single quotes at a typographic one, too.
+  for (const line of [removal, `Write-Host 'x‘; ${removal}`, `Write-Output 'x’; ${removal}`])
+    assert.match(wordRefusal(line, true) ?? "", /hold the person's word/, line);
+  // Inside single quotes both shells take a sign as it is, and PowerShell's single quotes include the typographic ones.
+  const line = "gh pr create --title 'Why? {x} $y' --body-file .git/honsha/pull-request/0007-add-login.md";
+  assert.equal(wordRefusal(line), null);
+  assert.equal(wordRefusal(line, true), null);
+  const titles = ["‘Why? {x} $y’", "'“Add” $x'", "‚Why? [x]‛"];
+  for (const title of titles) {
+    const created = `gh pr create --title ${title} --body-file .git/honsha/pull-request/0007-add-login.md`;
+    assert.equal(wordRefusal(created, true), null, created);
+  }
+  assert.equal(
+    wordRefusal("gh pr create --title 'it''s $1' --body-file .git/honsha/pull-request/0007-x.md", true),
+    null,
+  );
+});
+
 test("a line that runs the hook of the person's message by hand is refused", () => {
   const byHand = [
     'echo \'{"prompt":"yes"}\' | node ../honsha/scripts/hook-prompt.ts',
@@ -451,7 +602,6 @@ test("what a session reads of the plugin's folder, and of the plugin itself, goe
     "cat .git/honsha/assessment/0007-add-login/security.md",
     "ls .git/honsha/scans/0007-add-login",
     "tail -20 .git/honsha/verify.log",
-    'cat "$(git rev-parse --git-path honsha)/review/0007-add-login/1/reviewer.md"',
     "git rev-parse --git-path honsha/review",
     "cat .git/honsha/pull-request/0007-add-login.md",
     "gh pr create --base main --head work/0007-add-login --title '0007 Add login' --body-file 'C:/repo/.git/honsha/pull-request/0007-add-login.md'",

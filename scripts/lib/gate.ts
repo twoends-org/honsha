@@ -84,36 +84,61 @@ function literal(word: string): string {
   return word.replaceAll(SUBSTITUTED, "");
 }
 
+/** The signs that open and close a text between single quotes, and between double quotes, in `sh`. */
+const SH_QUOTES = { singles: "'", doubles: '"' };
+
+/**
+ * The same signs in PowerShell, which takes as quotes the typographic ones too: from U+2018 to U+201B as a single
+ * quote, and from U+201C to U+201E as a double one. A text opened by one sign closes at any sign of its kind.
+ */
+const POWERSHELL_QUOTES = { singles: "'‘’‚‛", doubles: '"“”„' };
+
+/** Whether PowerShell's text of more lines than one begins at the `@` there: one of the quotes, then a line end. */
+function hereString(line: string, at: number, quotes: string): boolean {
+  const quote = line.charAt(at + 1);
+  return quote !== "" && quotes.includes(quote) && /^\r?\n/.test(line.slice(at + 2, at + 4));
+}
+
+/** Why a line is refused whose commands the guard cannot tell apart, with how to write it instead. */
+const UNREAD_LINE =
+  "The guard cannot tell where a `$( )` that holds `case` or `esac` ends, so it cannot read the commands of this " +
+  "line, and the line is not run. Write the `case` outside the `$( )`, and pass its result on through a variable.";
+
 /**
  * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
- * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word; the `)`
- * that ends a pattern of a case inside it does not close it. What is between quotes is one word and is not read for
- * commands, but for one inside `"` that the shell would run; a comment, and the text of a here-document, are not read
- * at all. It follows the quotes as `sh` reads them, or as PowerShell does, where the backtick runs nothing and is what
- * takes the next sign as it is.
+ * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
+ * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a comment,
+ * and the text of a here-document, are not read at all. It follows the quotes as `sh` reads them, or as PowerShell
+ * does, where the backtick runs nothing and is what takes the next sign as it is, and where a typographic quote is a
+ * quote too (`POWERSHELL_QUOTES`).
+ *
+ * A `)` closes the innermost `$(`, as in bash but at the end of a pattern of a `case`. Where `case` and `esac` are
+ * words of bash's own is a grammar that the guard does not copy: in bash, a word that reads one of them, however it is
+ * quoted, while a `$(` is open makes a line whose commands it cannot tell apart, and it gives null for it. PowerShell
+ * has no such word.
  */
-function commandsOf(line: string, powershell = false): string[][] {
+function commandsOf(line: string, powershell = false): string[][] | null {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
-  // What the place is inside of, the innermost last: `"`, a bracket, `$(` or a pair of backticks.
+  // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(` or a pair of
+  // backticks.
   const inside: string[] = [];
   // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
-  const around: { words: string[]; word: string; cases: number }[] = [];
-  // The cases that are open in the innermost substitution: there a `)` ends a pattern, and not the substitution.
-  let cases = 0;
+  const around: { words: string[]; word: string }[] = [];
   let single = false;
+  // Whether a word has read `case` or `esac` inside a `$(`.
+  let unread = false;
   // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
   // after it none is looked for, so that the text is read once.
   let heredoc: string | null = null;
   let heredocs = !powershell;
+  const { singles, doubles } = powershell ? POWERSHELL_QUOTES : SH_QUOTES;
   const endWord = (): void => {
     if (word === "") return;
-    if (words.every((each) => BEFORE_NAME.test(each))) {
-      if (word === "case") cases++;
-      else if (word === "esac" && cases > 0) cases--;
-    }
+    // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
+    if (!powershell && inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = true;
     words.push(word);
     word = "";
   };
@@ -125,16 +150,15 @@ function commandsOf(line: string, powershell = false): string[][] {
     words = [];
   };
   const substitute = (opens: string): void => {
-    around.push({ words, word, cases });
+    around.push({ words, word });
     words = [];
     word = "";
-    cases = 0;
     inside.push(opens);
   };
   const substituted = (): void => {
     endCommand();
     inside.pop();
-    ({ words, word, cases } = around.pop() ?? { words: [], word: "", cases: 0 });
+    ({ words, word } = around.pop() ?? { words: [], word: "" });
     word += SUBSTITUTED;
   };
   for (let at = 0; at < line.length; at++) {
@@ -142,15 +166,15 @@ function commandsOf(line: string, powershell = false): string[][] {
     const next = line.charAt(at + 1);
     const top = inside.at(-1);
     if (single) {
-      if (char === "'") single = false;
+      if (singles.includes(char)) single = false;
       else word += char;
     } else if (char === "#" && word === "" && top !== '"') {
       const end = line.indexOf("\n", at);
       at = end === -1 ? line.length : end - 1;
-    } else if (powershell && char === "@" && top !== '"' && /^["']\r?\n/.test(line.slice(at + 1, at + 4))) {
-      // PowerShell's text of more lines than one, which ends at the line that begins with the same quote and `@`.
-      const end = line.indexOf(`\n${next}@`, at);
-      at = end === -1 ? line.length : end + 2;
+    } else if (powershell && char === "@" && top !== '"' && hereString(line, at, singles + doubles)) {
+      // PowerShell's text of more lines than one, which ends at the line that begins with a quote of its kind and `@`.
+      const end = line.slice(at).search(new RegExp(`\\n[${singles.includes(next) ? singles : doubles}]@`));
+      at = end === -1 ? line.length : at + end + 2;
       word += "@";
     } else if (char === (powershell ? "`" : "\\")) {
       // It takes the next sign as it is, no quote and the start of no command; before a line end, the line goes on.
@@ -163,18 +187,15 @@ function commandsOf(line: string, powershell = false): string[][] {
     } else if (char === "$" && next === "(") {
       substitute("$(");
       at++;
-    } else if (char === '"') {
+    } else if (doubles.includes(char)) {
       if (top === '"') inside.pop();
       else inside.push('"');
     } else if (top === '"') {
       word += char;
-    } else if (char === "'") {
+    } else if (singles.includes(char)) {
       single = true;
     } else if (char === ")" && top === "$(") {
-      // The word before it may be the `esac` that closes the last case.
-      endWord();
-      if (cases > 0) endCommand();
-      else substituted();
+      substituted();
     } else if (char === "(" || char === ")") {
       endCommand();
       if (char === "(") inside.push("(");
@@ -203,7 +224,7 @@ function commandsOf(line: string, powershell = false): string[][] {
   // A substitution that never closes ends with the line, and so does each command around it.
   while (around.length > 0) substituted();
   endCommand();
-  return commands;
+  return unread ? null : commands;
 }
 
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
@@ -224,15 +245,89 @@ function runs(words: string[], program: string): boolean {
 const CLAUDE_MANAGES =
   /^(--version|-v|--help|-h|accept-program|agents|auth|auto-mode|doctor|gateway|import|install|logs|mcp|plugins?|purge|rm|setup-token|stop|kill|update|upgrade)$/;
 
+/** The plugin's folder in git's own, a worktree's too, named as a path or asked of git. */
+const PLUGIN_FOLDER = String.raw`(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])`;
+
+/**
+ * What a session reads in the plugin's folder, and the guard lets a line name: the reports of the reviews, of the
+ * assessments and of the scans, the log of the checks, and the text of a pull request that the close wrote.
+ */
+const READ_THERE = String.raw`["')]*[\\/]+(review|assessment|scans|verify\.log|pull-request)\b`;
+
+/** What names, in a line, a file that holds the person's word, or a folder that holds one. */
 const WORD_HOLDERS = [
   // The files of the word, by name, and the folder of the notes of the messages that a session scheduled.
   /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
   /\bhonsha[\\/]+scheduled(?![\w-])/i,
-  // The plugin's folder in git's own, a worktree's too, named as a path or asked of git, but for what a session
-  // reads there: the reports of the reviews, of the assessments and of the scans, the log of the checks, and the text
-  // of a pull request that the close wrote.
-  /(\.git[\\/](worktrees[\\/][^\\/\s"']+[\\/])?|--git-path\s+["']?|--(absolute-)?git-(common-)?dir\)["']?[\\/]+)honsha(?![\w.-])(?!["')]*[\\/]+(review|assessment|scans|verify\.log|pull-request)\b)/i,
+  // The plugin's folder, but for what a session reads there.
+  new RegExp(`${PLUGIN_FOLDER}(?!${READ_THERE})`, "i"),
 ];
+
+/** What a session reads in the plugin's folder, named in any of the forms of `PLUGIN_FOLDER`. */
+const NAMES_READ_THERE = new RegExp(`${PLUGIN_FOLDER}(?=${READ_THERE})`, "i");
+
+/**
+ * The quotes of both shells, PowerShell's typographic ones among them, and the backslash, which may stand between two
+ * dots and around them: a shell takes a quote out of a word, and bash a backslash that takes the next sign as it is.
+ * Where a backslash parts a path, on Windows, two dots that it parts are counted too, and so are two dots that a
+ * typographic quote parts in bash, which takes it as it is.
+ */
+const TAKEN_OUT = `[${POWERSHELL_QUOTES.singles}${POWERSHELL_QUOTES.doubles}\\\\]*`;
+
+/** What bounds a part of a path: a space, a slash or a backslash, a comma, `=`, `:`, or an operator of the shell. */
+const PART_EDGE = /[\s/\\,=:;|&()<>]/.source;
+
+/**
+ * Two dots that are a whole part of a path, read as the line writes them but for `TAKEN_OUT`: bounded on each side by
+ * the line's start or end or by `PART_EDGE`. Two dots that another sign touches, as in the ranges `main..HEAD` and
+ * `HEAD^..`, are none.
+ */
+const CLIMB = new RegExp(`(?<=(?:^|${PART_EDGE})${TAKEN_OUT})\\.${TAKEN_OUT}\\.(?=${TAKEN_OUT}(?:$|${PART_EDGE}))`);
+
+/**
+ * The signs of expansion that the guard refuses beside a report's path: `$`, a backtick, a brace and the signs of a
+ * glob. They are not every way in which a line makes a path: what a line computes as it runs, as an expression of
+ * PowerShell's between `( )`, stays outside them.
+ */
+const EXPANDS = /[$`{}*?[]/;
+
+/**
+ * Whether a sign of `EXPANDS` stands in the line where a shell may read it: anywhere but inside single quotes, which
+ * both shells read as they are, PowerShell's typographic ones among them. A quote hides a sign only up to the first
+ * line end, or the first `#` outside quotes: past either, a comment or the text of a here-document may hold a quote
+ * that opens nothing, and every sign counts.
+ */
+function expands(line: string, powershell: boolean): boolean {
+  const { singles, doubles } = powershell ? POWERSHELL_QUOTES : SH_QUOTES;
+  let quote: "" | "single" | "double" = "";
+  for (let at = 0; at < line.length; at++) {
+    const char = line.charAt(at);
+    if (char === "\n" || (char === "#" && quote === "")) return EXPANDS.test(line.slice(at));
+    if (quote === "single") {
+      if (singles.includes(char)) quote = "";
+    } else if (EXPANDS.test(char)) {
+      return true;
+    } else if (char === "\\" && !powershell) {
+      // Bash takes the next sign as it is, so that a quote there opens or closes nothing; a sign of `EXPANDS` counts.
+      at++;
+      if (EXPANDS.test(line.charAt(at))) return true;
+    } else if (doubles.includes(char)) {
+      quote = quote === "double" ? "" : "double";
+    } else if (singles.includes(char) && quote === "") {
+      quote = "single";
+    }
+  }
+  return false;
+}
+
+/**
+ * Whether the line names what a session reads in the plugin's folder and holds two dots that climb, or a sign by which
+ * the shell could make them, in a path anywhere: from there they reach the files of the word, in the same word or in
+ * another one after a `cd`, which is why they are not looked for in the path alone.
+ */
+function climbsOut(line: string, powershell: boolean): boolean {
+  return NAMES_READ_THERE.test(line) && (CLIMB.test(line) || expands(line, powershell));
+}
 
 /**
  * Whether the command runs by hand the hook of the person's message, or what it calls, or what writes the close's
@@ -247,15 +342,19 @@ function runsTheHook(words: string[]): boolean {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would write the person's
- * word in their place. It reads the line as text, so it stops a mistake and is no boundary.
+ * word in their place, or its commands cannot be told apart. It reads the line as text, so it stops a mistake and is
+ * no boundary.
  */
 export function wordRefusal(line: string, powershell = false): string | null {
   const commands = commandsOf(line, powershell);
-  if (WORD_HOLDERS.some((holder) => holder.test(line)) || commands.some(runsTheHook)) {
+  if (commands === null) return UNREAD_LINE;
+  if (WORD_HOLDERS.some((holder) => holder.test(line)) || climbsOut(line, powershell) || commands.some(runsTheHook)) {
     return (
       "The files that hold the person's word, in the plugin's folder inside git's own, are written by the hooks and " +
-      "the commands of `honsha` alone: a line that names them, or that runs the hook of the person's message by " +
-      "hand, is not run. Where their word is due, stop and wait for it."
+      "the commands of `honsha` alone: a line that names them, that names what you read there and holds `..` in a " +
+      "path or, outside single quotes, `$`, a backtick, a brace, `*`, `?` or `[`, which can climb to them, or that " +
+      "runs the hook of the person's message by hand, is not run. A line that reads a report writes its path " +
+      "plainly, with no expansion, brace or glob. Where their word is due, stop and wait for it."
     );
   }
   if (commands.some((words) => runs(words, "claude") && !CLAUDE_MANAGES.test(words[1] ?? ""))) {
@@ -423,13 +522,15 @@ function ghRefusal(words: string[]): string | null {
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
  * person's alone, to merge, to approve a pull request or to move the default branch on the remote, or it would skip
- * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`. It reads the line as text,
- * so it stops a mistake and is no boundary.
+ * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be
+ * told apart. It reads the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;
   let onDefault = branch === defaultBranch;
-  for (const words of commandsOf(attempt.line, attempt.powershell)) {
+  const commands = commandsOf(attempt.line, attempt.powershell);
+  if (commands === null) return UNREAD_LINE;
+  for (const words of commands) {
     if (runs(words, "gh")) {
       const refusal = ghRefusal(words.map(literal));
       if (refusal !== null) return refusal;

@@ -131,13 +131,17 @@ It is being built step by step. This file names only what exists.
   commit's `-n`, or by another folder of hooks that `core.hooksPath` sets among git's own options, and one in a line
   that names a `GIT_CONFIG_` variable anywhere; and a line of `git config` that sets `core.hooksPath`. It refuses as well a line that would write the person's word in their place: one that starts another session
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
-  and one that runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is
-  no boundary. Of the profile, this guard and the edit gate read the default branch alone: a profile that another key
-  makes invalid does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts
-  an agent or schedules a message, an input that is no JSON object, it refuses the call in a project that has joined,
-  since it cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a remote
-  names as its default, where git knows it, as it does in a clone: a profile that names another branch does not open
-  that one.
+  one that names the reports, the log or the text of a pull request beside them and holds `..` in a path or, outside
+  single quotes, a sign by which the shell makes a path other than it is written (`$`, a backtick, a brace, `*`, `?`
+  or `[`), which can climb to those files, since a line that reads a report writes its path plainly, and one that
+  runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is no boundary;
+  it refuses a line of bash that holds `case` or `esac` inside `$( )`, where it cannot tell where the `$( )` ends. Of
+  the profile, this guard and the edit gate read the default branch alone: a profile that another key makes invalid
+  does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent or
+  schedules a message, an input that is no JSON object, it refuses the call in a project that has joined, since it
+  cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a
+  remote names as its default, where git knows it, as it does in a clone: a profile that names another branch does not
+  open that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a

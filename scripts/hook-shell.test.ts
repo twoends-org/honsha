@@ -121,6 +121,23 @@ test("outside a project that has joined such a line goes on too", () => {
   assert.deepEqual(shell(temporaryFolder(), "rm -rf .git/honsha"), { status: 0, errors: "" });
 });
 
+test("in a project a climb out of what a session reads, and a case inside `$( )`, are refused; outside one they go on", () => {
+  const climb = "rm -rf .git/honsha/review/..";
+  const unread = "n=$(case $1 in a) echo 1;; esac)";
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const climbed = shell(repository, climb);
+  assert.equal(climbed.status, 2);
+  assert.match(climbed.errors, /^honsha: The files that hold the person's word.*holds `\.\.` in a path/);
+  const read = shell(repository, unread);
+  assert.equal(read.status, 2);
+  assert.match(read.errors, /^honsha: The guard cannot tell where a `\$\( \)` that holds `case` or `esac` ends/);
+  for (const folder of [temporaryRepository(), temporaryFolder()]) {
+    assert.deepEqual(shell(folder, climb), { status: 0, errors: "" });
+    assert.deepEqual(shell(folder, unread), { status: 0, errors: "" });
+  }
+});
+
 test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", '{"defaultBranch": "main", "notAKey": 1}\n');
