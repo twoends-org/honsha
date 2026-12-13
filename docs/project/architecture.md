@@ -51,7 +51,8 @@
 - **A work**: `honsha work new` opens the file and the branch from the default branch; in the standard and planned
   lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
   checks and the scans and builds a pack, which the reviewers read; `honsha review record` records what they answered;
-  `honsha work check` says what is missing, then runs the gates and writes down what they verified with the commit;
+  `honsha work check` first drops what an earlier one wrote down, says what is missing, then runs the gates and
+  writes down what they verified with the commit;
   `honsha work close` runs only on a message of the person's that came after the check passed on that commit, takes
   what the gates verified there, and runs them only where none ran, as after an assessment's record; it writes review
   and verification, commits, and where the profile names a host writes

@@ -75,7 +75,8 @@ through `readRecord`, as a round's does.
 check` that passes and by the record of an assessment, and the commit that they answered on, written from their
 message alone. Each file holds the commit on its first line and, after it, the lines of `Verification` that the
 check's gates gave on it, which the person's word carries with the commit; the record of an assessment runs no gate
-and writes the commit alone, and the close then runs the gates.
+and writes the commit alone, and the close then runs the gates. A check of an open work takes both files away before
+it examines anything, so that one that fails leaves the close nothing to take.
 
 **Machine settings**: in `.honsha/` in the person's home, each a file of one JSON object: `hub.json` (the hub's
 folder) and `levels.json` (the model and the effort of each level of the agents).
