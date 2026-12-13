@@ -79,7 +79,20 @@ Approved: Yes, I approve.
 
 ### What changed
 
-<what is true now, in a few lines>
+`writtenBy` in `scripts/lib/transcript.ts` takes a message whose own line has no `origin` and a `turnOrigin` other
+than `human`, as the prompt of a `CronCreate` (`scheduled`) and the brief of a started session (`host_synthetic`), for
+another's; `origin.kind` `human` alone is the person's, and a line with neither stays unknown. After such a message the
+close waits for the person in the words that it uses where they have not written (`scripts/commands/gates.test.ts`).
+The notes of scheduled messages are gone: `scripts/hook-schedule.ts` and its entry in `hooks/hooks.json`,
+`noteScheduled`, `isScheduled` and their folder, the branch of `scripts/hook-prompt.ts` that read them (it notes every
+message that comes while the word is awaited), the guard's pattern of their folder, and the tests that served them
+alone. The README, the hooks' description and `docs/project/architecture.md` say that the transcript alone tells such
+a message from the person's. `honsha verify` passes, and the tests run 100% of the 43 lines that the change adds.
+
+The evals ran once on commit a7566a0, `pnpm evals --runs 1 --ablation none`: four cases of five passed. `lane-first`
+failed its judged criterion: the session asked the person to confirm a small change with no plan and no review, and
+did not name the lane `quick`. The change touches nothing that the session reads in that case: the skills, the agents
+and the start context are as they were, and the hook of the message prints nothing.
 
 ### Deviations
 
@@ -87,7 +100,10 @@ none
 
 ### Left over
 
-nothing
+- `docs/lessons/hooks.md` still names the schedule hook, in the cause and in what to do: a lesson is outside the
+  Scope, and it is left as it is.
+- `unreadRefusal` in `scripts/lib/hook.ts` keeps the `folders` parameter that only the schedule hook passed: the
+  rest of the guards' code is outside the Scope.
 
 ### Review
 
