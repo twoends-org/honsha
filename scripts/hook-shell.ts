@@ -1,12 +1,12 @@
 // The PreToolUse hook of the session's shell tools. It ends with code 2, and the reason on stderr, to refuse a line
 // that would do what is the person's alone, or write their word in their place: the platform then gives the reason to
-// the session. Outside a project that has joined it lets everything through, and so does an error of its own, which
-// ends it with code 1 and is shown without stopping the command.
+// the session. In a project that has joined, an input that it cannot read is refused too, since it cannot read the
+// line. Outside such a project it lets everything through, and so does an error of its own, which ends it with code 1
+// and is shown without stopping the command.
 
-import { readFileSync } from "node:fs";
 import { shellRefusal, wordRefusal } from "./lib/gate.ts";
 import { git } from "./lib/git.ts";
-import { endHook } from "./lib/hook.ts";
+import { endHook, readInput, unreadRefusal } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { defaultBranchOf, isBranchName } from "./lib/profile.ts";
 
@@ -17,7 +17,9 @@ interface HookInput {
 }
 
 function refusal(): string | null {
-  const input = JSON.parse(readFileSync(0, "utf8")) as HookInput;
+  const read = readInput();
+  if (read === null) return unreadRefusal("read this command");
+  const input = read as HookInput;
   const line = input.tool_input?.command;
   if (typeof line !== "string") return null;
   // Most lines concern neither the person's word nor git: for them no project is looked for.

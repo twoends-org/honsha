@@ -133,7 +133,9 @@ It is being built step by step. This file names only what exists.
   of `claude`, whose message would be taken for theirs, one that names the files where the plugin keeps their word,
   and one that runs the hook of their message by hand. It reads the command as text, so it too stops a mistake and is
   no boundary. Of the profile, this guard and the edit gate read the default branch alone: a profile that another key
-  makes invalid does not switch them off. This guard and the pre-push one stand also on the branch that a remote
+  makes invalid does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts
+  an agent or schedules a message, an input that is no JSON object, it refuses the call in a project that has joined,
+  since it cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a remote
   names as its default, where git knows it, as it does in a clone: a profile that names another branch does not open
   that one.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that

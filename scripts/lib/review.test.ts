@@ -3,6 +3,7 @@ import { test } from "node:test";
 import { parseWork } from "./work.ts";
 import {
   filesShown,
+  isRoundRecord,
   missingReports,
   parseReport,
   renderPack,
@@ -12,6 +13,34 @@ import {
   sensitiveReasons,
   type Round,
 } from "./review.ts";
+
+test("a round's record is read where every field is as the plugin writes it, and refused where one is not", () => {
+  const head = "0123456789abcdef0123456789abcdef01234567";
+  const base = "fedcba9876543210fedcba9876543210fedcba98";
+  const written = { round: 2, head, base, reviewers: ["reviewer", "security-reviewer"], asked: "0123456789abcdef" };
+  assert.ok(isRoundRecord(written, 2));
+  // A round built before the work's file was read for what it asks, or before rounds kept their base, holds neither.
+  assert.ok(isRoundRecord({ round: 2, head, reviewers: ["reviewer"] }, 2));
+  // Each is right in every field but one, so that each check alone refuses it.
+  const wrong: [string, unknown][] = [
+    ["no object", null],
+    ["another round's number", { ...written, round: 3 }],
+    ["the number as text", { ...written, round: "2" }],
+    ["a head that is no text", { ...written, head: [head] }],
+    ["a head that is no commit", { ...written, head: "--output=x" }],
+    ["a short commit", { ...written, head: head.slice(0, 7) }],
+    ["a base that is no text", { ...written, base: [base] }],
+    ["a base that is no commit", { ...written, base: "--output=x" }],
+    ["a base that is a short commit", { ...written, base: base.slice(0, 7) }],
+    ["no base, written as null", { ...written, base: null }],
+    ["reviewers that are no list", { ...written, reviewers: "reviewer" }],
+    ["no reviewer", { ...written, reviewers: [] }],
+    ["a reviewer that is none of the plugin's", { ...written, reviewers: ["reviewer", "../x"] }],
+    ["a reviewer that is no text", { ...written, reviewers: ["reviewer", 1] }],
+    ["what was asked, not as text", { ...written, asked: 1 }],
+  ];
+  for (const [what, record] of wrong) assert.equal(isRoundRecord(record, 2), false, what);
+});
 
 test("a path shows a sensitive change by a whole word of it", () => {
   const sensitive = [

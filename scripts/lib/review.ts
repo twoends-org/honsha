@@ -3,6 +3,7 @@
 
 import { asSection } from "./cards.ts";
 import { HOST_FOLDER, PIPELINE_FILE } from "./host.ts";
+import { isObject } from "./json.ts";
 import { laidOut } from "./markdown.ts";
 import { DEPENDENCY_FILE } from "./scan.ts";
 import { WORK_FOLDER } from "./work.ts";
@@ -13,8 +14,8 @@ export type Reviewer = (typeof REVIEWERS)[number];
 /** The rounds that may fail in a row before the author stops for the person, whose next message lets the review go on. */
 export const ROUND_LIMIT = 3;
 
-export function isReviewer(value: string): value is Reviewer {
-  return (REVIEWERS as readonly string[]).includes(value);
+export function isReviewer(value: unknown): value is Reviewer {
+  return (REVIEWERS as readonly unknown[]).includes(value);
 }
 
 /** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
@@ -325,6 +326,27 @@ export interface Round {
   asked?: string;
   /** The reports recorded so far, by reviewer. */
   reports: Partial<Record<Reviewer, string>>;
+}
+
+/**
+ * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number; the reports are
+ * files beside it. The commands take its head to git, compare its base with the work's, and take its reviewers to the
+ * names of files. A round built before the work's file was read for what it asks holds no `asked`, and one built before
+ * rounds kept their base holds no `base`.
+ */
+export function isRoundRecord(value: unknown, round: number): value is Omit<Round, "reports"> {
+  if (!isObject(value)) return false;
+  const { head, base, reviewers, asked } = value;
+  return (
+    value.round === round &&
+    typeof head === "string" &&
+    /^[0-9a-f]{40,}$/.test(head) &&
+    (base === undefined || (typeof base === "string" && /^[0-9a-f]{40,}$/.test(base))) &&
+    Array.isArray(reviewers) &&
+    reviewers.length > 0 &&
+    reviewers.every(isReviewer) &&
+    (asked === undefined || typeof asked === "string")
+  );
 }
 
 export function missingReports(round: Round): Reviewer[] {

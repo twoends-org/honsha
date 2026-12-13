@@ -4,14 +4,17 @@
 // agent's last message, and before the agent delivers its report through the hand-back tool (PreToolUse on
 // SubagentHandback), where the answer is the tool's message and the agent's end then holds none. An answer that is
 // not in its form it gives back once, with code 2 and the reason on stderr, which the platform hands to the agent: the
-// agent then answers again. Outside a project that has joined, and for every other agent, it does nothing.
+// agent then answers again. In a project that has joined, an input that it cannot read ends it with code 1, and so
+// does a record of the round or of the assessment that cannot be read: it keeps nothing, and the command that records
+// the answers says that none is kept. Code 2 would hold the agent back, or refuse its hand-back, at every try. Outside
+// a project that has joined, and for every other agent, it does nothing.
 
 import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { assessKeep } from "./commands/assess.ts";
 import { reviewKeep } from "./commands/review.ts";
 import { KIND, KINDS } from "./lib/assessment.ts";
-import { endHook } from "./lib/hook.ts";
+import { endHook, readInput } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { stateFolder } from "./lib/project.ts";
 import { isReviewer } from "./lib/review.ts";
@@ -46,7 +49,12 @@ function sentBack(root: string, agent: string): boolean {
 
 /** What to tell the agent, or null where its answer is kept or is none of the plugin's. */
 function complaint(): string | null {
-  const input = JSON.parse(readFileSync(0, "utf8")) as HookInput;
+  const read = readInput();
+  if (read === null) {
+    if (findProjectRoot(process.cwd()) === null) return null;
+    throw new Error("the platform gave it an input that is no JSON object, so no answer is kept");
+  }
+  const input = read as HookInput;
   const { agent_type: type } = input;
   const handed = handedBack(input.tool_input);
   const answer = handed === undefined ? input.last_assistant_message : handed;
