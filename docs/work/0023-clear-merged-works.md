@@ -44,6 +44,10 @@ In:
 - `scripts/lib/worktrees.ts`, new: the worktrees as git lists them, read with NUL, and the removal of one.
 - Tests, the README, `docs/project/architecture.md` and `conventions.md`, and a lesson of the project on
   `git worktree remove`.
+- `scripts/commands/scans.ts`: the copy of the project that the scan of the dependencies makes as they were at the
+  work's base is removed by the same rule, its folder by Node.js and then forgotten by git. Round 1's finding 1 found
+  that the copy was still removed by `git worktree remove --force` on a folder that is there; the person extended the
+  scope to it on 2026-12-14: "yes, extend it".
 
 Out:
 
