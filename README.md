@@ -187,6 +187,7 @@ It is being built step by step. This file names only what exists.
 | `honsha review`                           | Runs the checks, builds the round's pack and names the reviewers to start.        |
 | `honsha review record`                    | Records the answers kept as the reviewers ended, and says what comes next.        |
 | `honsha work lane <lane>`                 | Has the current work take a larger lane. A lane is never made smaller.            |
+| `honsha work update`                      | Merges the default branch into the work, mending the conflicts of lessons.        |
 | `honsha work check`                       | Says what the current work lacks before it can be closed. Changes nothing.        |
 | `honsha work close`                       | On the person's word: records review and verification, commits, pushes.           |
 | `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
@@ -223,6 +224,15 @@ work starts from what the person last merged there. `honsha review`, `honsha wor
 a work's change from where its branch leaves the default branch, or leaves `origin`'s where the last fetch left that
 ahead of the local one, so that what the work brought in from the host is not read as its own: they fetch nothing, and
 say which they read; where the two have parted they read the local one, and say to tell the person.
+
+`honsha work update` brings the default branch into the current work when it moved under it, as when the person
+merged another work first: origin's, fetched first, where the profile names a host, and the local one where it names
+none. It merges, never rebases, since the work's branch may be pushed, and pushes nothing. Where both sides added
+lessons to one topic, the project's or, in the hub's repository, the hub's, it keeps the lessons of both; where the
+topic would then hold more than ten, or one symptom twice, it writes them and leaves the file a conflict, with the
+reason. It stops at any other conflict, names each file and leaves the merge in progress, to be resolved and committed
+or given up. It changes nothing on a closed work, which `honsha work reopen` opens first, nor over changes that are not
+committed, nor where origin does not answer. The work's base has moved after it: its review runs again.
 
 `honsha work clear` clears what merged works left on the machine: a merged work's worktree, its branch, and origin's
 ref of it. A work is merged where the default branch, first brought to where the host has it, holds the work's file

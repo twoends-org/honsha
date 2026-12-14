@@ -64,6 +64,10 @@ approved again.
   sections that its file lacks: say why under Deviations, and go on from the plan and its approval. A lane is never
   made smaller.
 - Correct the files of `docs/project/` that the change made untrue, in the same work.
+- When the default branch moved under the work, as when the person merged another work first, `honsha work update`
+  brings it in: it merges, mends the conflicts of lessons, and names every other, which you resolve so that each file
+  holds what both sides mean. A closed work is opened again first, as section 8 says. The work's base has then
+  moved, and its review runs again.
 - Write a lesson when you learn it, and before the review: what the next work would pay for again, such as an
   assumption that proved wrong or a tool that surprised you. `honsha lesson add project <topic>` for what is true of
   this project, `honsha lesson add machine <topic>` for what is true of the tools on this machine and of no project;

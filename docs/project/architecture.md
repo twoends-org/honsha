@@ -61,6 +61,11 @@
   verification, commits, and where the profile names a host writes the pull request's text, the path of the work's
   file and its outcome, pushes the branch and prints the command that opens the pull request with that text, or
   gives it to one already open. The person merges.
+- **Bringing the default branch in**: `honsha work update`, on an open work with nothing uncommitted, fetches
+  origin's default branch where the profile names a host and merges it into the work's branch, never by a rebase; it
+  pushes nothing. A conflict in a topic's file of lessons, the project's or in the hub's repository the hub's, is
+  mended by `mendTopic` in `scripts/lib/lessons.ts` where both sides only added lessons; every other conflict stops
+  the merge in progress, with its files named. The work's base then moves, so its review runs again.
 - **What a merged work leaves**: `honsha work clear`, run from another folder once the work's session is archived,
   brings the default branch to where the host has it and clears, for each work whose file and whole branch it holds,
   the worktree, the branch and origin's ref of it. The work's worktree is the one on its branch, or, where none is, the
