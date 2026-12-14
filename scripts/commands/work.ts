@@ -20,6 +20,7 @@ import {
   forgetClose,
   projectAt,
   recordClose,
+  refusedRelay,
   sinceApproval,
   stateFolder,
   type CurrentWork,
@@ -544,6 +545,14 @@ function unread(count: number): string {
   );
 }
 
+/** Where the last message that relayed the person's word from another session after the commit was ready is not theirs. */
+function refusedWord(why: string): string {
+  return (
+    `the close waits for the person: a message of another session relays their word, and it is not taken for theirs: ${why}. ` +
+    "Tell that session so, which tells the person, and stop: `honsha work close` runs after their answer"
+  );
+}
+
 /**
  * It closes on the person's word alone: a commit that was ready for them, by `honsha work check` or by the record of
  * an assessment, and that they answered after. It examines the work again, and takes what the check's gates verified
@@ -560,9 +569,12 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
   if (!isClosed(work.text)) {
     const head = mustGit(root, "rev-parse", "HEAD");
     if (!answeredOn(root, head)) {
-      // Messages that the transcript does not tell of are named only where this commit was ready: else it is not yet.
-      const count = awaitsWord(root, head) ? unreadMessages(root) : 0;
-      throw new Error(count === 0 ? WAITS : unread(count));
+      // Messages that the transcript does not tell of, and a relay that was refused, are named only where this commit
+      // was ready: else it is not yet.
+      const ready = awaitsWord(root, head);
+      const count = ready ? unreadMessages(root) : 0;
+      const refused = ready ? refusedRelay(root) : null;
+      throw new Error(count > 0 ? unread(count) : refused !== null ? refusedWord(refused) : WAITS);
     }
     const { base, review, changed } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");

@@ -478,6 +478,7 @@ test("a line that names what holds the person's word, or the folder that holds i
     "Remove-Item -Recurse .git\\honsha\\scheduled\\*",
     "cd .git/honsha && rm -rf heard-messages",
     'echo \'{"prompt":"x","transcript":"y"}\' > Heard-Messages/0b7f4c1e',
+    'echo "/tmp/other/one.jsonl" > Session-Transcripts/0b7f4c1e',
     "rm -rf .git/honsha",
     "rm -rf .git/honsha/",
     "rm -rf .git/honsha/.",
@@ -590,6 +591,7 @@ test("a line that runs the hook of the person's message by hand is refused", () 
     "node C:\\plugins\\honsha\\scripts\\HOOK-PROMPT.ts < input.json",
     "node -e \"import('../honsha/scripts/lib/project.ts').then((m) => m.personWrote('.'))\"",
     "node -e \"import('../honsha/scripts/lib/project.ts').then((m) => m.noteHeard('.', 'x', 'y.jsonl'))\"",
+    "node -e \"import('../honsha/scripts/lib/sessions.ts').then((m) => m.recordSession('.', 's', '/x/y.jsonl'))\"",
   ];
   for (const line of byHand) assert.match(wordRefusal(line) ?? "", /hold the person's word/, line);
 });
