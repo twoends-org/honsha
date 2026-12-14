@@ -2,8 +2,9 @@
 // in its folder of the person's home, which `honsha hub` writes: the path is a fact of one machine, and so it is never
 // in a project's profile, which is committed.
 
-import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
-import { isAbsolute, join, normalize, parse, resolve } from "node:path";
+import { existsSync, mkdirSync, readFileSync, realpathSync, statSync, writeFileSync } from "node:fs";
+import { isAbsolute, join, normalize, parse, relative, resolve } from "node:path";
+import { git } from "./git.ts";
 import { parseObject, shownKey } from "./json.ts";
 import { homeFolder } from "./paths.ts";
 
@@ -60,6 +61,31 @@ export function hubHere(home?: string): string | null {
   } catch {
     return null;
   }
+}
+
+/**
+ * Whether a folder is the hub's: the hub itself, or its place in another worktree of the hub's repository, which is
+ * the same repository. A clone of the hub is another repository, and another folder of the repository that holds the
+ * hub is another place in it.
+ */
+export function isOfHub(folder: string, hub: string): boolean {
+  const here = placeInRepository(folder);
+  const there = placeInRepository(hub);
+  return here !== null && there !== null && here.prefix === there.prefix && relative(here.common, there.common) === "";
+}
+
+/**
+ * The folder of git that every worktree of a repository shares, as where its path leads, and the folder's place inside
+ * the repository; null where the folder is not there, or git reads no repository there.
+ */
+function placeInRepository(folder: string): { common: string; prefix: string } | null {
+  if (!isFolder(folder)) return null;
+  const answer = git(folder, "rev-parse", "--git-common-dir", "--show-prefix");
+  if (answer === null) return null;
+  // From the main folder git names the common one from where it runs, and from a worktree by its whole path; the two
+  // may also lead to one folder through a link or a short name.
+  const [common = "", prefix = ""] = answer.split(/\r?\n/);
+  return { common: realpathSync.native(resolve(folder, common)), prefix };
 }
 
 /** Whether a path is a file that is there, or a link to one: a folder of that name is not. */
