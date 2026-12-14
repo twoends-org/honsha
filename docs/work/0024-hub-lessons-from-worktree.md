@@ -86,7 +86,13 @@ Approved: Yes, like this.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha lesson add hub` knows the hub by the folder of git that its worktrees share and by its place in the
+  repository (`isOfHub` in `scripts/lib/hub.ts`): it writes from the hub's main folder and from every worktree of the
+  hub's repository, wherever it lies, and refuses as before a separate clone of the hub, another project, another
+  folder of the repository that holds the hub, and a machine whose hub is gone.
+- The lesson is written in `lessons/` of the folder where the work is open, never in another worktree's, and a new
+  topic is compared with the topics of that folder.
+- Every project reads the hub's lessons as before, from the folder that the machine names.
 
 ### Deviations
 
