@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { projectAt, stateFolder } from "../lib/project.ts";
@@ -11,6 +11,7 @@ import {
   joinedProject,
   madeUpToken,
   mustGit,
+  temporaryFolder,
   withGitleaks,
 } from "../lib/testing.ts";
 import { parseWork } from "../lib/work.ts";
@@ -311,4 +312,28 @@ test("a review's pack says how the scan for secrets ended", () => {
   review(repository, () => {});
   const pack = readFileSync(join(stateFolder(repository), "review", name, "round-1", "pack.md"), "utf8");
   assert.match(pack, /^- The scans of the work, run when the pack was built:\n {2}- secrets/m);
+});
+
+test("the copy of the project before the work is removed without following a link in it out of its folder", () => {
+  const repository = withLockfile([["ip", "1.1.9", "GHSA-2p57-rm9w-gvfp"]], [IP]);
+  const outside = temporaryFolder();
+  writeFileSync(join(outside, "precious.txt"), "kept\n");
+  // What a tool leaves in the copy as it runs there, as pnpm's junctions in `node_modules` on Windows.
+  const copies: string[] = [];
+  const linking: Scan = (root, folder) => {
+    if (root !== repository) {
+      copies.push(root);
+      mkdirSync(join(root, "node_modules"), { recursive: true });
+      symlinkSync(outside, join(root, "node_modules", "link"), "junction");
+    }
+    return scanHoles(root, folder);
+  };
+  assert.equal(dependencies(repository, linking)?.problem, null);
+  assert.equal(copies.length, 1);
+  assert.ok(
+    copies.every((copy) => !existsSync(copy)),
+    "the copy is still there",
+  );
+  assert.equal(readFileSync(join(outside, "precious.txt"), "utf8"), "kept\n");
+  assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
 });

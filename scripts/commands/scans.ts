@@ -3,13 +3,14 @@
 // lane, and so does a vulnerability that the work brings in with a dependency, until a version corrects it or the
 // person takes it; one that the project held before the work blocks nothing, since a project often holds some.
 
-import { mkdtempSync, readFileSync, rmSync } from "node:fs";
+import { mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mustGit, tryGit } from "../lib/git.ts";
 import { stateFolder, type Project } from "../lib/project.ts";
 import { isDependencyFile, scanDependencies, scanLine, scanSecrets, type ScanResult } from "../lib/scan.ts";
 import { broughtIn, holeSaid, readHoles, takenBy } from "../lib/vulnerabilities.ts";
+import { deleteFolder } from "../lib/worktrees.ts";
 
 function scansFolder(root: string, work: string): string {
   return join(stateFolder(root), "scans", work);
@@ -79,8 +80,11 @@ function scanBefore(root: string, base: string, folder: string, scan: Scan): Sca
     mustGit(root, "-c", `core.hooksPath=${join(tree, ".no-hooks")}`, "worktree", "add", "--detach", tree, base);
     return scan(tree, folder);
   } finally {
-    tryGit(root, "worktree", "remove", "--force", tree);
-    rmSync(tree, { recursive: true, force: true });
+    // The copy's folder goes first, as a work's worktree does, and git then forgets the worktree: Git for Windows's
+    // own removal of a folder that is there follows a junction out of it. Where git does not know the copy by this
+    // path, the prune forgets it, its folder being gone.
+    deleteFolder(tree);
+    tryGit(root, "worktree", "remove", tree);
     tryGit(root, "worktree", "prune");
   }
 }

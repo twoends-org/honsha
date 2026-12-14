@@ -12,7 +12,7 @@ import { levels, levelsSet, levelsUnset } from "./commands/levels.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
-import { workCheck, workClose, workLane, workNew, workReopen } from "./commands/work.ts";
+import { workCheck, workClear, workClose, workLane, workNew, workReopen } from "./commands/work.ts";
 import { dayOf } from "./lib/assessment.ts";
 import { OWN_HOOK_CHOICES } from "./lib/git-hooks.ts";
 
@@ -125,6 +125,18 @@ const COMMANDS = new Map<string, Command>([
       run(args) {
         nothingMore("work reopen", args);
         workReopen(here(), log);
+      },
+    },
+  ],
+  [
+    "work clear",
+    {
+      usage: "work clear",
+      summary:
+        "Clear what merged works left: their branches, origin's refs of them and their worktrees, where nothing is lost.",
+      run(args) {
+        nothingMore("work clear", args);
+        workClear(here(), log);
       },
     },
   ],

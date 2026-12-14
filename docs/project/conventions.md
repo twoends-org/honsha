@@ -10,6 +10,10 @@
   of that one's work, and a hook a command's file for what the command does for it too, as keeping a reviewer's
   answer; nothing imports a hook or `scripts/cli.ts`. Git is started only by `scripts/lib/git.ts`, and any other
   program only through `scripts/lib/programs.ts`, by the host's name and never by one that a project's folder holds.
+  A worktree's folder is deleted by Node.js, which follows no link, and git then forgets the worktree: never
+  `git worktree remove` on a folder that is there, which on Windows follows a junction out of it. A work's worktree
+  is removed so by `removeWorktree` in `scripts/lib/worktrees.ts`, and the scan's copy by `scanBefore` in
+  `scripts/commands/scans.ts`.
   `scripts/start.mjs` imports nothing of the plugin's until it knows that Node.js can run it.
 - **Validation**: every file of one JSON object that a person writes or edits (`honsha.json`, `levels.json`,
   `hub.json`) goes through `parseObject` in `scripts/lib/json.ts`, whose error names the file and where it breaks and

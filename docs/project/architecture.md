@@ -36,7 +36,8 @@
   end hook keeps an answer by `review.ts` and `assess.ts`. Nothing imports a hook or `scripts/cli.ts`.
 - `scripts/lib/`: what the commands and the hooks share; it imports nothing of `scripts/commands/` or of the hooks,
   but for `testing.ts`, which the tests alone read, and which closes a work on the person's word for them. `git.ts` is
-  the one place that starts git, `programs.ts` starts any other program by the host's name.
+  the one place that starts git, `programs.ts` starts any other program by the host's name, and `worktrees.ts`
+  removes a work's worktree.
 - `skills/`: what a session follows: `join`, `work`, `assessment`.
 - `agents/`: the reviewers and the assessors, which start with a fresh context, read a pack and cannot write.
 - `core/`: the first principles, the cards `code` and `security`, and the index of when to consider what.
@@ -48,8 +49,8 @@
 
 ## Flows
 
-- **A work**: `honsha work new` opens the file and the branch from the default branch; in the standard and planned
-  lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
+- **A work**: `honsha work new` opens the file and the branch from the default branch, deletes the empty branch that
+  it starts from and clears what merged works left; in the standard and planned lanes the edit gate holds every other file until the plan carries the person's approval; `honsha review` runs the
   checks and the scans and builds a pack, which the reviewers read; `honsha review record` records what they answered;
   `honsha work check` first drops what an earlier one wrote down, says what is missing, then runs the gates and
   writes down what they verified with the commit;
@@ -60,6 +61,10 @@
   verification, commits, and where the profile names a host writes the pull request's text, the path of the work's
   file and its outcome, pushes the branch and prints the command that opens the pull request with that text, or
   gives it to one already open. The person merges.
+- **What a merged work leaves**: `honsha work clear`, run from another folder once the work's session has ended,
+  brings the default branch to where the host has it and clears, for each work whose file and whole branch it holds,
+  the worktree, the branch and origin's ref of it; a worktree goes only where git would remove it without `--force`,
+  by `scripts/lib/worktrees.ts`, which deletes its folder without following a link and then has git forget it.
 - **An assessment**: `honsha assess` opens a quick work, runs gitleaks and OSV-Scanner on the whole project and builds
   a pack for each assessor; `honsha assess record` writes the reports from their answers and commits them.
 - **The start of a session**: the start hook gives the session the first principles, the rules, the profile and what

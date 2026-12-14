@@ -182,7 +182,7 @@ It is being built step by step. This file names only what exists.
 | ----------------------------------------- | --------------------------------------------------------------------------------- |
 | `honsha init [folder]`                    | Makes a repository join: profile, `docs/project/`, git hooks. Safe to run again.  |
 | `honsha init --hooks replace\|integrate`  | On the person's word: what becomes of a git hook of the repository's own.         |
-| `honsha work new <slug> --lane <lane>`    | Opens a work from the default branch: its file and its branch.                    |
+| `honsha work new <slug> --lane <lane>`    | Opens a work from the default branch, and clears what merged works left.          |
 | `honsha verify`                           | Runs the profile's `verify` commands, in `sh` on every system. One line per pass. |
 | `honsha review`                           | Runs the checks, builds the round's pack and names the reviewers to start.        |
 | `honsha review record`                    | Records the answers kept as the reviewers ended, and says what comes next.        |
@@ -190,6 +190,7 @@ It is being built step by step. This file names only what exists.
 | `honsha work check`                       | Says what the current work lacks before it can be closed. Changes nothing.        |
 | `honsha work close`                       | On the person's word: records review and verification, commits, pushes.           |
 | `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
+| `honsha work clear`                       | Clears what merged works left: their branches, origin's refs, their worktrees.    |
 | `honsha lesson add <store> <topic>`       | Writes a lesson, from stdin, in the store `project`, `machine` or `hub`.          |
 | `honsha lesson find [word…]`              | Prints the lessons that hold any of the words, closest first; alone, the topics.  |
 | `honsha topics [card]`                    | Prints when to consider what, or one card: `code` or `security`.                  |
@@ -222,6 +223,17 @@ work starts from what the person last merged there. `honsha review`, `honsha wor
 a work's change from where its branch leaves the default branch, or leaves `origin`'s where the last fetch left that
 ahead of the local one, so that what the work brought in from the host is not read as its own: they fetch nothing, and
 say which they read; where the two have parted they read the local one, and say to tell the person.
+
+`honsha work clear` clears what merged works left on the machine: the worktree that has a merged work's branch taken
+out, that branch, and origin's ref of it. A work is merged where the default branch, first brought to where the host
+has it, holds the work's file and the whole of its branch; one whose file it holds and whose commits it lacks, as
+after a squash, is named and left. A worktree goes only where git would remove it without `--force`, and never the
+folder that runs the command or one that holds it: the command is run from another folder once the session that worked
+in the worktree has ended, as by the session that started it when it hears of the merge. The folder is removed by
+Node.js, which follows no link, and git then forgets the worktree: Git for Windows's own removal follows a junction
+out of the worktree, as pnpm makes them in `node_modules`, and deletes what it finds there. `honsha work new` deletes
+the branch that it starts from, where that held nothing of its own and follows no other, as a new worktree's does,
+then clears as `honsha work clear` does. Each prints a line for what it cleared and for what it left, with the reason.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch, the work's trace of the entry, since the hub reads no work. The plugin writes
