@@ -5,7 +5,8 @@
 - **Storage**: files alone, no database: in the repository of a project that has joined, in git's own folder of its
   clone, and in `.honsha/` in the person's home. The plugin owns the shape of each.
 - **Definitions**: the types and parsers of `scripts/lib/`: `profile.ts`, `work.ts`, `lessons.ts`, `review.ts`,
-  `assessment.ts`, `levels.ts`, `hub.ts`, and the files of the person's word in `project.ts`; the record of an
+  `assessment.ts`, `levels.ts`, `hub.ts`, the files of the person's word in `project.ts`, and the record of the
+  sessions' transcripts in `sessions.ts`; the record of an
   assessment in `scripts/commands/assess.ts`; the forms in `templates/`.
 
 ## Entities
@@ -76,7 +77,14 @@ check` that passes and by the record of an assessment, and the commit that they 
 message alone. Each file holds the commit on its first line and, after it, the lines of `Verification` that the
 check's gates gave on it, which the person's word carries with the commit; the record of an assessment runs no gate
 and writes the commit alone, and the close then runs the gates. A check of an open work takes both files away before
-it examines anything, so that one that fails leaves the close nothing to take.
+it examines anything, so that one that fails leaves the close nothing to take. A message of the person's that another
+session relays answers the commit that waits where it came after the commit became ready, as the time of the file
+that waits for the word says, and the rounds that failed alone where it came after the last of them, as the time of
+their count says; why the last relay was refused is kept beside them until the next wait or the close.
+
+**The sessions' transcripts**: in the plugin's folder that every worktree of a clone shares, one file a session, named
+by the platform's id of it, that holds the absolute path of its transcript. The hook of a message writes it, and
+`honsha relay` reads it; the newest twenty are kept.
 
 **Machine settings**: in `.honsha/` in the person's home, each a file of one JSON object: `hub.json` (the hub's
 folder) and `levels.json` (the model and the effort of each level of the agents).
@@ -95,6 +103,7 @@ folder) and `levels.json` (the model and the effort of each level of the agents)
   passes, no secret is in its commits, and the person wrote after the check passed: `honsha work close`,
   `scripts/commands/work.ts`.
 - A topic of lessons holds ten lessons at most and a field 300 characters: `scripts/lib/lessons.ts`.
-- The person's word is a message that the session's transcript says a person typed, noted by a hook as it came:
-  `scripts/lib/project.ts`, `scripts/lib/transcript.ts`. It is written by the hooks and the commands alone: the shell
+- The person's word is a message that the session's transcript says a person typed, noted by a hook as it came, or
+  one that a message of another session relays and that that session's transcript says a person typed after the
+  moment that it answers, naming the work: `scripts/lib/project.ts`, `scripts/lib/transcript.ts`. It is written by the hooks and the commands alone: the shell
   guard refuses a line that names its files.

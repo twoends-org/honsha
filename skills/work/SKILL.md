@@ -50,7 +50,8 @@ on this work. `honsha topics <card>` prints a card of the practice that the revi
 Write the **Plan**. Standard: a few lines. Planned: the steps, what they assume, what could go wrong, and what you
 considered and set aside. Show it to the person and stop. Write no code before their yes; then put their words after
 `Approved:`. Until then the plugin refuses an edit of any file but the work's own. A plan that changes afterwards is
-approved again.
+approved again. Their yes may come from another session of the machine, with the line of a relay (section 8): put
+their words after `Approved:` as it relays them.
 
 ## 5. Do the work
 
@@ -116,6 +117,13 @@ On the person's yes, run `honsha work close`, and do what it prints. It runs onl
 after the check passed on this commit: a yes that they gave earlier, or to something else, closes nothing. It
 examines the work again, takes what the check verified on that commit, writes how the work was reviewed and verified,
 commits that and, where the repository has a host, pushes the branch. Tell the person what it did. You never merge.
+
+The person may answer in another session of the machine instead, which relays their word to this one: their message
+there names the work, by its number or by that of the backlog entry that it carries out; that session runs
+`honsha relay` after it, and puts the last line that the command prints, as it is, in its message to this one, beside
+their words. On such a message, run `honsha work close`: it takes their message for their word only where that
+session's transcript says that a person wrote it, after the check, naming the work, and else says why not, which you
+tell that session. A relay answers `honsha review` too, where it waits for the person after rounds that failed.
 
 When the person asks for more on a closed work before they merge it, `honsha work reopen` opens it again; it then
 goes through review, finish and close as before.

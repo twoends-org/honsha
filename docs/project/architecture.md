@@ -16,7 +16,7 @@
   folder and does its step through `scripts/lib/`.
 - **State**: files alone. In the repository, the profile, the works' files, the lessons and the assessments' reports;
   in git's own folder, what the plugin keeps of one clone (review rounds, scans, the output of `verify`, whole security
-  reports, the text of each work's pull request, the person's word); in `.honsha/` in the person's home, what holds
+  reports, the text of each work's pull request, the person's word, which transcript each session writes); in `.honsha/` in the person's home, what holds
   for the machine (the hub's folder, the agents' levels, the machine's lessons). `data-model.md` says what each holds.
 - **Trust**: whoever runs a session in a repository that holds a `honsha.json`. The plugin acts nowhere else. The
   person approves, closes and merges; the session does the rest. The hooks and the shell guard stop the session's
@@ -56,11 +56,20 @@
   writes down what they verified with the commit;
   `honsha work close` runs only on a message of the person's that came after the check passed on that commit, which
   the session's transcript alone tells from what the platform sends, as a prompt that the session scheduled for
-  itself, the brief of a session that another started or the message of another session; it takes what the gates
+  itself, the brief of a session that another started or the message of another session, or on one of theirs that
+  another session relays, as the next flow says; it takes what the gates
   verified there, and runs them only where none ran, as after an assessment's record; it writes review and
   verification, commits, and where the profile names a host writes the pull request's text, the path of the work's
   file and its outcome, pushes the branch and prints the command that opens the pull request with that text, or
   gives it to one already open. The person merges.
+- **Relaying the person's word**: the hook of a message records which transcript its session writes; `honsha relay`,
+  run in the session where the person wrote, finds it by the id that the platform sets in the session's shell and
+  prints `relayed-word <id> <path>`, the `uuid` of the line of their latest message and that transcript. That session
+  puts the line in its message to another. There the hook notes the message while a word is awaited, as any other, and
+  the commands that settle the notes read in its line that another session sent it, then read the transcript that it
+  names, `scripts/lib/transcript.ts`: it is the person's word only where that transcript lies in a folder beside the
+  folder of this session's own, and its line says that a person wrote the message, after the moment that it answers,
+  and that the message names the work, `scripts/lib/project.ts`. What fails is dropped, and the close says why.
 - **Bringing the default branch in**: `honsha work update`, on an open work with nothing uncommitted, fetches
   origin's default branch where the profile names a host and merges it into the work's branch, never by a rebase; it
   pushes nothing. A conflict in a topic's file of lessons, the project's or in the hub's repository the hub's, is
