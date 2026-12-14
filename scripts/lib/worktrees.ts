@@ -50,8 +50,11 @@ function within(inner: string, outer: string): boolean {
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 }
 
-/** Deletes a folder and what it holds, following no link: where one is, the link goes, and what it leads to stays. */
-function deleteFolder(folder: string): void {
+/**
+ * Deletes a worktree's folder and what it holds, following no link: where one is, the link goes, and what it leads to
+ * stays. Git is asked to forget the worktree only after it, its folder being gone.
+ */
+export function deleteFolder(folder: string): void {
   rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 }
 
