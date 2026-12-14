@@ -79,8 +79,11 @@ function scanBefore(root: string, base: string, folder: string, scan: Scan): Sca
     mustGit(root, "-c", `core.hooksPath=${join(tree, ".no-hooks")}`, "worktree", "add", "--detach", tree, base);
     return scan(tree, folder);
   } finally {
-    tryGit(root, "worktree", "remove", "--force", tree);
+    // The copy's folder goes first, by Node.js, which follows no link, and git then forgets the worktree: Git for
+    // Windows's own removal of a folder that is there follows a junction out of it. Where git does not know the copy
+    // by this path, the prune forgets it, its folder being gone.
     rmSync(tree, { recursive: true, force: true });
+    tryGit(root, "worktree", "remove", tree);
     tryGit(root, "worktree", "prune");
   }
 }
