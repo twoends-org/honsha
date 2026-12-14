@@ -146,9 +146,9 @@ Approved: "Yes, go ahead" (2026-12-14), on the planned lane and on the plan with
 
 ### Deviations
 
-- The merge is given its message, in git's own form, `Merge remote-tracking branch 'origin/<branch>' into <work's
-  branch>`, where the plan let git write it: given the whole ref, which keeps a branch of the same name from being
-  taken for it, git names `refs/remotes/origin/<branch>` in its message.
+- The merge is given its message where the plan let git write it, in git's own form:
+  `Merge remote-tracking branch 'origin/<branch>' into <work's branch>`. Given the whole ref, which keeps a branch of
+  the same name from being taken for it, git names `refs/remotes/origin/<branch>` in its message.
 - The files in conflict are listed with `git diff --name-only --diff-filter=U -z`, which names each once, where the
   plan said `git ls-files -u -z`, which names each stage; and they are read from the project's root by
   `git rev-parse --show-prefix`, since git names them from the top of the repository.
