@@ -145,7 +145,20 @@ Approved: yes, I approve.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha work clear`, and `honsha work new`'s clearing, take a merged work's worktree that is on no branch, as
+  archiving the work's session leaves it, where it alone stands at the tip of the work's branch and the default branch
+  does not: it goes with the same checks as one on the branch, and the branch after it. Where it stays, for any
+  reason, the branch stays too. Two worktrees or more at the tip, or the default branch at that commit, leave each of
+  them and the branch, with a line that says why; a worktree on no branch at any other commit is not touched.
+- `scripts/lib/worktrees.ts` reads each worktree's commit, and `removeWorktree` removes one on no branch only where
+  it still stands at that commit.
+- The README and `docs/project/architecture.md` say so. A lesson of the machine, `claude-code`, says what archiving a
+  session leaves, and to run `honsha work clear` once the worktree shows as detached.
+- A trial on a temporary repository with a home of its own, with this work's copy of the plugin: a work opened in a
+  worktree with a junction in `node_modules`, merged on a bare host by a merge commit, taken off its branch by
+  `git switch --detach`; `honsha work clear` removed the worktree, the branch and origin's ref, left the folder that
+  the junction led to as it was, and said at a second run that there was nothing to clear.
+- The evals ran once for each case, `pnpm evals --runs 1 --ablation none`: five of five passed.
 
 ### Deviations
 
@@ -153,7 +166,10 @@ none
 
 ### Left over
 
-nothing
+- The hub's flow at a merge: HEAD may leave the branch a little after the platform says that the session is archived,
+  so the hub's session can wait until `git worktree list` shows the worktree as detached before it runs
+  `honsha work clear`, as the machine's lesson says. A clearing that runs earlier finds the worktree on its branch, as
+  work 0023 does, with the session's process possibly still standing in it. A change of the hub's, not of the plugin.
 
 ### Review
 
