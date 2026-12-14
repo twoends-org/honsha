@@ -33,9 +33,43 @@ export const platformTurn = (id: string, turn: string, text: string): string =>
     turnOrigin: turn,
   });
 
+/**
+ * The line of a message that another session sent, as Claude Code 2.1.345 writes it in the transcript of the session
+ * that gets it: its body is the other session's words, which the line also holds inside the platform's own.
+ */
+export const fromSession = (id: string, body: string): string =>
+  line({
+    type: "user",
+    isMeta: true,
+    message: {
+      role: "user",
+      content: `Another Claude session sent a message:\n<cross-session-message from="local_1" from-name="other">\n${body}\n</cross-session-message>`,
+    },
+    promptId: id,
+    turnPromptId: id,
+    origin: { kind: "peer", from: "local_1", name: "other", body, hostInjected: true },
+    turnOrigin: "peer",
+  });
+
+/**
+ * The line of a message that the person typed, as the transcript of the session where they typed it holds it, with
+ * the line's own `uuid` and the time that the platform wrote: `kind` is the origin that it records.
+ */
+export const typed = (uuid: string, text: unknown, timestamp: string, kind = "human"): string =>
+  line({
+    type: "user",
+    message: { role: "user", content: text },
+    uuid,
+    timestamp,
+    promptId: `p-${uuid}`,
+    turnPromptId: `p-${uuid}`,
+    origin: { kind },
+    turnOrigin: kind,
+  });
+
 /** A session's transcript that holds these lines, and its path. */
-export function sessionTranscript(lines: string[]): string {
-  const path = join(temporaryFolder(), "session.jsonl");
+export function sessionTranscript(lines: string[], name = "session"): string {
+  const path = join(temporaryFolder(), `${name}.jsonl`);
   writeFileSync(path, "");
   for (const each of lines) addLine(path, each);
   return path;

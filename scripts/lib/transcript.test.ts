@@ -3,8 +3,8 @@ import { mkdirSync, statSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { temporaryFolder } from "./testing.ts";
-import { addLine, line, message, platformTurn, sessionTranscript } from "./transcript-testing.ts";
-import { writtenBy } from "./transcript.ts";
+import { addLine, fromSession, line, message, platformTurn, sessionTranscript, typed } from "./transcript-testing.ts";
+import { latestOfPerson, relayedMessage, relayIn, relayLine, writtenBy } from "./transcript.ts";
 
 test("a message that the transcript records as typed by a person is theirs, whatever its text", () => {
   const transcript = sessionTranscript([
@@ -112,4 +112,117 @@ test("what the transcript does not say plainly is not known", () => {
   for (const path of [join(folder, "none.jsonl"), join(folder, "folder.jsonl")]) {
     assert.equal(writtenBy(path, "p1", 0), "unknown", path);
   }
+});
+
+// A message of the person's that another session relays: the line that `honsha relay` prints there, in the body of
+// that session's message to this one, names it in that session's transcript.
+
+test("another session's message that holds the line of a relay names the person's message in its transcript", () => {
+  const relay = relayLine("u-1", "C:\\Users\\some one\\.claude\\projects\\hub\\session one.jsonl");
+  assert.equal(relay, "relayed-word u-1 C:/Users/some one/.claude/projects/hub/session one.jsonl");
+  const named = { id: "u-1", transcript: "C:/Users/some one/.claude/projects/hub/session one.jsonl" };
+  const transcript = sessionTranscript([
+    fromSession("m1", `The person says: yes, close 0027.\n${relay}\nThank you.`),
+    // Written between backticks, as a session writes a command's line, and followed by more words.
+    fromSession("m2", `Yes: \`${relay}\`, and \`relayed-word u-2 /tmp/b.jsonl\` after it.`),
+  ]);
+  assert.deepEqual(relayIn(transcript, "m1", 0), named);
+  assert.deepEqual(relayIn(transcript, "m2", 0), named);
+});
+
+test("only the own line of another session's message relays, and only by the line of a relay", () => {
+  const relay = relayLine("u-1", "/home/one/.claude/projects/hub/a.jsonl");
+  const transcript = sessionTranscript([
+    // The person's own message, a subagent's report, a notice of a task, and another session's with no body.
+    line({ type: "user", promptId: "p1", turnPromptId: "p1", origin: { kind: "human" }, message: { content: relay } }),
+    line({
+      type: "user",
+      promptId: "a1",
+      turnPromptId: "a1",
+      origin: { kind: "peer", from: "a1", body: relay, handback: true },
+      message: { content: relay },
+    }),
+    message("t1", "task-notification", relay),
+    line({ type: "user", promptId: "s1", turnPromptId: "s1", origin: { kind: "peer", hostInjected: true } }),
+    // Another session's, whose body holds no line of a relay, or one whose id cannot name a line.
+    fromSession("s2", "yes, close it"),
+    fromSession("s3", "relayed-word u/1 /home/one/a.jsonl"),
+    fromSession("s4", "relayed-word u-1 /home/one/a.json"),
+    // Another session's that came inside a turn, with no line of its own.
+    line({ type: "user", promptId: "p2", turnPromptId: "p2", origin: { kind: "human" }, message: { content: "go" } }),
+    line({ type: "user", promptId: "p2", origin: { kind: "peer", hostInjected: true, body: relay }, message: {} }),
+  ]);
+  for (const id of ["p1", "a1", "t1", "s1", "s2", "s3", "s4", "p2", "none"]) {
+    assert.equal(relayIn(transcript, id, 0), null, id);
+  }
+  // Only what the transcript holds past the point where the message's hook ran is read.
+  const later = sessionTranscript([fromSession("m1", relay)]);
+  assert.equal(relayIn(later, "m1", statSync(later).size), null);
+});
+
+test("the message that a relay names says who wrote it, when, and what it says", () => {
+  const other = sessionTranscript(
+    [
+      typed("u-1", "yes, close 0027", "2026-12-14T19:38:36.920Z"),
+      typed(
+        "u-2",
+        [{ type: "text", text: "yes," }, { type: "image" }, { type: "text", text: "close 0073" }],
+        "2026-12-14T19:40:00.000Z",
+      ),
+      typed("u-3", "yes, close 0027", "2026-12-14T19:41:00.000Z", "peer"),
+      line({ type: "assistant", uuid: "u-4", timestamp: "2026-12-14T19:42:00.000Z", message: { content: "0027" } }),
+      line({ type: "user", uuid: "u-5", timestamp: "2026-12-14T19:43:00.000Z", message: { content: "0027" } }),
+    ],
+    "other",
+  );
+  assert.deepEqual(relayedMessage(other, "u-1"), {
+    writer: "person",
+    at: Date.parse("2026-12-14T19:38:36.920Z"),
+    text: "yes, close 0027",
+  });
+  assert.deepEqual(relayedMessage(other, "u-2"), {
+    writer: "person",
+    at: Date.parse("2026-12-14T19:40:00.000Z"),
+    text: "yes,\nclose 0073",
+  });
+  for (const id of ["u-3", "u-4"]) assert.equal(relayedMessage(other, id)?.writer, "other", id);
+  assert.equal(relayedMessage(other, "u-5")?.writer, "unknown");
+});
+
+test("a message that a relay names and that cannot be read says nothing", () => {
+  const folder = temporaryFolder();
+  mkdirSync(join(folder, "folder.jsonl"));
+  const other = sessionTranscript(
+    [
+      typed("u-1", "yes, close 0027", "not a time"),
+      line({ type: "user", uuid: "u-2", origin: { kind: "human" }, message: { content: "yes" } }),
+      '{"type":"user","uuid":"u-3", "origin":',
+    ],
+    "other",
+  );
+  for (const id of ["u-1", "u-2", "u-3", "u-9"]) assert.equal(relayedMessage(other, id), null, id);
+  for (const path of [join(folder, "none.jsonl"), join(folder, "folder.jsonl")]) {
+    assert.equal(relayedMessage(path, "u-1"), null, path);
+  }
+});
+
+test("the person's latest message in a transcript is the last line that a person typed", () => {
+  const transcript = sessionTranscript([
+    typed("u-1", "yes, close 0027", "2026-12-14T19:38:36.920Z"),
+    typed("u-2", "go on with 0073", "2026-12-14T19:40:00.000Z"),
+    fromSession("m1", "the work can be closed"),
+    typed("u-3", "the report", "2026-12-14T19:41:00.000Z", "task-notification"),
+    line({ type: "assistant", uuid: "u-4", message: { content: "Done." } }),
+  ]);
+  assert.deepEqual(latestOfPerson(transcript), {
+    id: "u-2",
+    at: Date.parse("2026-12-14T19:40:00.000Z"),
+    text: "go on with 0073",
+  });
+  // A line whose uuid could not name it in a relay, or whose time cannot be read, is passed over.
+  addLine(transcript, typed("u/5", "no", "2026-12-14T19:45:00.000Z"));
+  addLine(transcript, typed("u-6", "no", "never"));
+  assert.equal(latestOfPerson(transcript)?.id, "u-2");
+  assert.equal(latestOfPerson(sessionTranscript([fromSession("m1", "yes")])), null);
+  assert.equal(latestOfPerson(join(temporaryFolder(), "none.jsonl")), null);
 });
