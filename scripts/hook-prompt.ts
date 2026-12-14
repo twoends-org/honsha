@@ -13,7 +13,8 @@ import { git } from "./lib/git.ts";
 import { readInput } from "./lib/hook.ts";
 import { findProjectRoot } from "./lib/paths.ts";
 import { type Heard, noteHeard } from "./lib/project.ts";
-import { isSessionId, isTranscriptPath, recordSession } from "./lib/sessions.ts";
+import { isSessionId, recordSession } from "./lib/sessions.ts";
+import { isTranscriptPath } from "./lib/transcript.ts";
 
 /**
  * The message as the platform gave it, where it can be read: an id that can name a file, and the absolute path of a

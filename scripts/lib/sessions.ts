@@ -5,8 +5,9 @@
 // hooks that run at once lose none. The newest twenty are kept.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
-import { extname, isAbsolute, join } from "node:path";
+import { join } from "node:path";
 import { sharedStateFolder } from "./project.ts";
+import { isTranscriptPath } from "./transcript.ts";
 
 const SESSIONS = "session-transcripts";
 const SESSIONS_MOST = 20;
@@ -17,11 +18,6 @@ const SESSION_ID = /^[\w-]{1,100}$/;
 /** Whether the platform's id of a session can name its record. */
 export function isSessionId(session: unknown): session is string {
   return typeof session === "string" && SESSION_ID.test(session);
-}
-
-/** Whether a path can be a session's transcript: the absolute path of a `.jsonl` file. */
-export function isTranscriptPath(path: string): boolean {
-  return isAbsolute(path) && extname(path) === ".jsonl";
 }
 
 /** The session with this id writes the transcript at this path. */

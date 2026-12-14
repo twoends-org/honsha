@@ -13,9 +13,15 @@
 // the other transcript: what the relay must show to be the person's word, `scripts/lib/project.ts` decides.
 
 import { closeSync, fstatSync, openSync, readSync } from "node:fs";
+import { extname, isAbsolute } from "node:path";
 import { isObject } from "./json.ts";
 
 export type Writer = "person" | "other" | "unknown";
+
+/** Whether a path can be a session's transcript: the absolute path of a `.jsonl` file. */
+export function isTranscriptPath(path: string): boolean {
+  return isAbsolute(path) && extname(path) === ".jsonl";
+}
 
 /** The most of another session's transcript that is read: a day of work writes some ten megabytes. */
 const MOST_READ = 256 * 1024 * 1024;
