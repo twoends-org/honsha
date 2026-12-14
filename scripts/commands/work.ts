@@ -197,13 +197,17 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
     }
     const onIt = trees.find((each) => each.branch === ref);
     const atTip = onIt === undefined ? (loose.get(commit) ?? []) : [];
+    // Those at the tip are this work's to judge alone, whether they go or stay: another branch at the same commit is
+    // then cleared as where none stands, and this one, kept with what stays, finds it again.
+    if (onIt === undefined) loose.delete(commit);
     if (atTip.length > 1 || (atTip.length === 1 && commit === tip)) {
       const why =
         atTip.length > 1
           ? "another worktree on no branch stands at that commit too, so which is the work's is not known"
           : `${defaultBranch} stands at that commit too, as where a work is opened`;
-      for (const tree of atTip)
+      for (const tree of atTip) {
         say(`left     the worktree ${tree.folder}, on no branch at the tip of ${branch}: ${why}`);
+      }
       continue;
     }
     const tree = onIt ?? atTip[0];
@@ -215,8 +219,6 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
         continue;
       }
       say(`cleared  ${label}`);
-      // Taken for this work, it is no other's.
-      if (onIt === undefined) loose.delete(commit);
     }
     // The plugin read in this run that the default branch holds the whole branch; git refuses one taken out anywhere.
     const deleted = tryGit(root, "branch", "--quiet", "-D", branch);

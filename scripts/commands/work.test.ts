@@ -992,6 +992,24 @@ test("a worktree on no branch is taken for a merged work's only where it alone s
   }
 });
 
+test("a worktree on no branch is taken for one work at most, where it stays as where it goes", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  const kept = workInTree(repository, "kept");
+  // Another work's file, whose branch is made at the same commit below.
+  commitFile(kept.tree, "docs/work/0002-twin.md", "# 0002 Twin\n");
+  mergeHere(repository, kept.branch);
+  archive(kept.tree);
+  mustGit(repository, "worktree", "lock", kept.tree);
+  mustGit(repository, "branch", "work/0002-twin", kept.branch);
+
+  const shown = capture((log) => workClear(repository, log));
+  assert.equal(shown.match(/the worktree/g)?.length, 1, shown);
+  assert.match(shown, leftOfWork("0001-kept", "kept", "it is locked"));
+  assert.match(shown, /^cleared {2}work\/0002-twin, which main holds$/m);
+  assert.equal(mustGit(repository, "branch", "--list", "work/*"), "work/0001-kept");
+});
+
 test("a new work drops the empty branch that it starts from, then clears what merged works left, and opens whatever is left", () => {
   const repository = joinedProject();
   commitFile(repository, ".gitignore", "node_modules/\n");
