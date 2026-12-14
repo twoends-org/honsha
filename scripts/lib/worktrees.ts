@@ -9,6 +9,8 @@ export interface Worktree {
   folder: string;
   /** The ref of the branch that it has taken out, as `refs/heads/main`, or null where it is on no branch. */
   branch: string | null;
+  /** The commit that it stands on, in full, or null where git lists none. */
+  head: string | null;
   locked: boolean;
   /** The repository's own folder, the first that git lists, which git never removes. */
   main: boolean;
@@ -24,12 +26,14 @@ export function worktrees(root: string): Worktree[] | null {
   const found: Worktree[] = [];
   for (const field of listed.split("\0")) {
     if (field.startsWith("worktree ")) {
-      found.push({ folder: field.slice("worktree ".length), branch: null, locked: false, main: found.length === 0 });
+      const folder = field.slice("worktree ".length);
+      found.push({ folder, branch: null, head: null, locked: false, main: found.length === 0 });
       continue;
     }
     const tree = found.at(-1);
     if (tree === undefined) continue;
     if (field.startsWith("branch ")) tree.branch = field.slice("branch ".length);
+    else if (field.startsWith("HEAD ")) tree.head = field.slice("HEAD ".length);
     else if (field === "locked" || field.startsWith("locked ")) tree.locked = true;
   }
   return found;
@@ -58,16 +62,20 @@ export function deleteFolder(folder: string): void {
   rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 }
 
-const shortName = (ref: string | null): string =>
-  ref === null || ref === "HEAD" ? "no branch" : ref.replace(/^refs\/heads\//, "");
+/** Where a worktree stands, as "on main", or as "at 1a2b3c4 on no branch" where its HEAD is no branch's. */
+function standing(ref: string | null, commit: string | null): string {
+  if (ref !== null && ref !== "HEAD") return `on ${ref.replace(/^refs\/heads\//, "")}`;
+  return `at ${commit?.slice(0, 7) ?? "no commit"} on no branch`;
+}
 
 /**
  * Removes a worktree where git itself would remove it without `--force`, and gives null; or leaves it, and gives the
- * reason. It checks first that the folder is still the worktree that git lists there, on the same branch, and that it
- * holds neither the folder that runs the command, `root`, nor another worktree. The folder is removed by Node.js,
- * which follows no link, and git then forgets the worktree: Git for Windows's own removal follows a junction out of
- * the worktree, as pnpm makes them in `node_modules`, and deletes the files that it finds there. `remove` deletes the
- * folder: the tests give one that fails, as a folder that a running program holds on Windows does.
+ * reason. It checks first that the folder is still the worktree that git lists there, on the same branch, or on none
+ * at the same commit, and that it holds neither the folder that runs the command, `root`, nor another worktree. The
+ * folder is removed by Node.js, which follows no link, and git then forgets the worktree: Git for Windows's own
+ * removal follows a junction out of the worktree, as pnpm makes them in `node_modules`, and deletes the files that it
+ * finds there. `remove` deletes the folder: the tests give one that fails, as a folder that a running program holds on
+ * Windows does.
  */
 export function removeWorktree(root: string, tree: Worktree, remove = deleteFolder): string | null {
   if (tree.main) return "it is the repository's main folder";
@@ -80,21 +88,26 @@ export function removeWorktree(root: string, tree: Worktree, remove = deleteFold
   const folder = real(tree.folder);
   if (folder === null) return "its folder cannot be read";
 
-  // Asked in the folder, git names it as the top of a worktree of this repository, or of another, or none.
-  const [top, common, head] =
-    git(folder, "rev-parse", "--show-toplevel", "--git-common-dir", "--symbolic-full-name", "HEAD")?.split("\n") ?? [];
+  // Asked in the folder, git names it as the top of a worktree of this repository, or of another, or none; then its
+  // commit, and its branch, or `HEAD` where it is on none.
+  const [top, common, commit, ref] =
+    git(folder, "rev-parse", "--show-toplevel", "--git-common-dir", "HEAD", "--symbolic-full-name", "HEAD")?.split(
+      "\n",
+    ) ?? [];
   const ours = git(root, "rev-parse", "--git-common-dir");
   if (
     top === undefined ||
     common === undefined ||
-    head === undefined ||
+    commit === undefined ||
+    ref === undefined ||
     ours === null ||
     real(top) !== folder ||
     real(resolve(folder, common)) !== real(resolve(root, ours))
   ) {
     return "the folder there is not that worktree of the repository any more";
   }
-  if (head !== tree.branch) return `it is on ${shortName(head)} now, not on ${shortName(tree.branch)}`;
+  const moved = tree.branch === null ? ref !== "HEAD" || commit !== tree.head : ref !== tree.branch;
+  if (moved) return `it is ${standing(ref, commit)} now, not ${standing(tree.branch, tree.head)}`;
 
   const here = real(root);
   if (here === null || within(here, folder)) return "it holds the folder that runs the command";

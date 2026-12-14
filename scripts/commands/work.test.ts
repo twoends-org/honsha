@@ -845,6 +845,11 @@ const mergeHere = (repository: string, branch: string): void => {
   mustGit(repository, "merge", "--quiet", "--no-ff", "--message", `Merge ${branch}`, branch);
 };
 
+/** What archiving a work's session leaves: its worktree on no branch, at the commit where the branch stands. */
+const archive = (tree: string): void => {
+  mustGit(tree, "switch", "--quiet", "--detach");
+};
+
 test("once the person merged a work on the host, clearing takes away its worktree, its branch and origin's ref of it", () => {
   const { repository, host } = hosted();
   const { tree, branch } = workInTree(repository, "first");
@@ -909,14 +914,111 @@ test("clearing leaves, with the reason, what holds anything that the default bra
   assert.ok(existsSync(join(notMerged.tree, "docs", "work", "0005-not-merged.md")));
 });
 
+test("once the person merged a work on the host, clearing takes away its worktree that archiving its session left on no branch", () => {
+  const { repository, host } = hosted();
+  const { tree, branch } = workInTree(repository, "first");
+  // Another work's file, whose branch is made at the same commit below: the worktree is taken for one work alone.
+  commitFile(tree, "docs/work/0002-twin.md", "# 0002 Twin\n");
+  mustGit(tree, "push", "--quiet", "origin", branch);
+  mkdirSync(join(tree, "node_modules", "package"), { recursive: true });
+  writeFileSync(join(tree, "node_modules", "package", "index.js"), "one\n");
+  const outside = temporaryFolder();
+  writeFileSync(join(outside, "precious.txt"), "kept\n");
+  symlinkSync(outside, join(tree, "node_modules", "link"), "junction");
+  mergeOnHost(host, branch);
+  archive(tree);
+  mustGit(repository, "branch", "work/0002-twin", branch);
+
+  const shown = capture((log) => workClear(repository, log));
+  assert.match(shown, /^cleared {2}the worktree .*\/first, of work\/0001-first, on no branch at its tip$/m);
+  assert.match(shown, /^cleared {2}work\/0001-first, which main holds$/m);
+  assert.match(shown, /^cleared {2}origin\/work\/0001-first, which main holds$/m);
+  assert.match(shown, /^cleared {2}work\/0002-twin, which main holds$/m);
+  assert.doesNotMatch(shown, /^left/m);
+  assert.ok(!existsSync(tree), "the worktree's folder is still there");
+  assert.equal(readFileSync(join(outside, "precious.txt"), "utf8"), "kept\n");
+  assert.equal(mustGit(repository, "branch", "--list", "--all", "*work/*"), "");
+  assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
+});
+
+/** The line of a worktree on no branch that is taken for a work's, and stays for a reason of its own. */
+const leftOfWork = (name: string, folder: string, reason: string): RegExp =>
+  new RegExp(`^left {5}the worktree .*/${folder}, of work/${name}, on no branch at its tip: ${reason}$`, "m");
+
+/** The line of a worktree on no branch that stays since which is the work's is not known: it says of none that it is. */
+const unknown = (name: string, folder: string, reason: string): RegExp =>
+  new RegExp(`^left {5}the worktree .*/${folder}, on no branch at the tip of work/${name}: ${reason}$`, "m");
+
+test("a worktree on no branch is taken for a merged work's only where it alone stands at the work's tip, and where it holds nothing", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  const first = mustGit(repository, "rev-parse", "HEAD");
+  const changed = workInTree(repository, "changed");
+  const locked = workInTree(repository, "locked");
+  const running = workInTree(repository, "running");
+  const twins = workInTree(repository, "twins");
+  for (const each of [changed, locked, running, twins]) {
+    mergeHere(repository, each.branch);
+    archive(each.tree);
+  }
+  writeFileSync(join(changed.tree, "draft.txt"), "not committed\n");
+  mustGit(repository, "worktree", "lock", locked.tree);
+  // Another worktree at the twins' tip, and one that a person keeps to look at the past, at a commit that main holds.
+  const look = join(temporaryFolder(), "look");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", look, twins.branch);
+  const past = join(temporaryFolder(), "past");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", past, first);
+  // A work merged by a fast-forward: main stands at its tip, where a session stands to open a work. It is opened by
+  // hand, since `honsha work new` would clear the others before the clearing under test.
+  const fast = join(temporaryFolder(), "fast");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "work/0005-fast", fast, "main");
+  commitFile(fast, "docs/work/0005-fast.md", "# 0005 Fast\n");
+  mustGit(repository, "merge", "--quiet", "--ff-only", "work/0005-fast");
+  archive(fast);
+  const branches = mustGit(repository, "branch", "--list", "work/*");
+
+  const shown = capture((log) => workClear(running.tree, log));
+  assert.match(shown, leftOfWork("0001-changed", "changed", "it holds changes that are not committed"));
+  assert.match(shown, leftOfWork("0002-locked", "locked", "it is locked"));
+  assert.match(shown, leftOfWork("0003-running", "running", "it holds the folder that runs the command"));
+  const twice = "another worktree on no branch stands at that commit too, so which is the work's is not known";
+  assert.match(shown, unknown("0004-twins", "twins", twice));
+  assert.match(shown, unknown("0004-twins", "look", twice));
+  assert.match(shown, unknown("0005-fast", "fast", "main stands at that commit too, as where a work is opened"));
+  assert.doesNotMatch(shown, /past|^cleared/m);
+  assert.equal(mustGit(repository, "branch", "--list", "work/*"), branches);
+  for (const folder of [changed.tree, locked.tree, twins.tree, look, past, fast]) {
+    assert.ok(existsSync(join(folder, ".gitignore")), `${folder} is gone`);
+  }
+});
+
+test("a worktree on no branch is taken for one work at most, where it stays as where it goes", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  const kept = workInTree(repository, "kept");
+  // Another work's file, whose branch is made at the same commit below.
+  commitFile(kept.tree, "docs/work/0002-twin.md", "# 0002 Twin\n");
+  mergeHere(repository, kept.branch);
+  archive(kept.tree);
+  mustGit(repository, "worktree", "lock", kept.tree);
+  mustGit(repository, "branch", "work/0002-twin", kept.branch);
+
+  const shown = capture((log) => workClear(repository, log));
+  assert.equal(shown.match(/the worktree/g)?.length, 1, shown);
+  assert.match(shown, leftOfWork("0001-kept", "kept", "it is locked"));
+  assert.match(shown, /^cleared {2}work\/0002-twin, which main holds$/m);
+  assert.equal(mustGit(repository, "branch", "--list", "work/*"), "work/0001-kept");
+});
+
 test("a new work drops the empty branch that it starts from, then clears what merged works left, and opens whatever is left", () => {
   const repository = joinedProject();
   commitFile(repository, ".gitignore", "node_modules/\n");
   const done = workInTree(repository, "done");
   const kept = workInTree(repository, "kept");
-  mergeHere(repository, done.branch);
-  mergeHere(repository, kept.branch);
+  const archived = workInTree(repository, "archived");
+  for (const each of [done, kept, archived]) mergeHere(repository, each.branch);
   mustGit(repository, "worktree", "lock", kept.tree);
+  archive(archived.tree);
   const tree = join(temporaryFolder(), "session");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
 
@@ -925,10 +1027,13 @@ test("a new work drops the empty branch that it starts from, then clears what me
   assert.match(shown, /^cleared {2}the worktree .*\/done, of work\/0001-done$/m);
   assert.match(shown, /^cleared {2}work\/0001-done, which main holds$/m);
   assert.match(shown, /^left {5}the worktree .*\/kept, of work\/0002-kept: it is locked$/m);
-  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0003-next");
-  assert.ok(existsSync(join(tree, "docs", "work", "0003-next.md")));
+  assert.match(shown, /^cleared {2}the worktree .*\/archived, of work\/0003-archived, on no branch at its tip$/m);
+  assert.match(shown, /^cleared {2}work\/0003-archived, which main holds$/m);
+  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0004-next");
+  assert.ok(existsSync(join(tree, "docs", "work", "0004-next.md")));
   assert.equal(mustGit(repository, "branch", "--list", "session"), "");
   assert.ok(!existsSync(done.tree));
+  assert.ok(!existsSync(archived.tree));
 
   // A branch that follows another is not the new worktree's alone: it stays.
   const tracked = join(temporaryFolder(), "tracked");
