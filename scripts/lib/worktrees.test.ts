@@ -132,3 +132,18 @@ test("a folder that is no longer the worktree that git lists there, on its branc
   assert.ok(main);
   assert.match(removeWorktree(repository, main) ?? "", /repository's main folder/);
 });
+
+/** A deletion that fails, as Windows fails one of a folder that a running program holds. */
+const held = (): void => {
+  throw new Error("EBUSY: resource busy or locked");
+};
+
+test("a folder that cannot be removed whole, as one that a running program holds on Windows, stays known to git", () => {
+  const { repository, tree } = withWorktree();
+  assert.equal(
+    removeWorktree(repository, listed(repository, tree), held),
+    "its folder could not be removed whole, and what is left of it stays: EBUSY: resource busy or locked",
+  );
+  assert.equal(registered(repository), 2);
+  assert.ok(existsSync(join(tree, ".gitignore")));
+});

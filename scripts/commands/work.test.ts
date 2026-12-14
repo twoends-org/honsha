@@ -937,3 +937,11 @@ test("a new work drops the empty branch that it starts from, then clears what me
   assert.doesNotMatch(open(tracked, "other").join("\n"), /tracked/);
   assert.equal(mustGit(repository, "branch", "--list", "tracked"), "tracked");
 });
+
+test("clearing where the default branch that the profile names is not a branch clears nothing, and says who corrects it", () => {
+  const repository = joinedProject({ verify: [PASSES], defaultBranch: "trunk" });
+  assert.throws(
+    () => workClear(repository, () => {}),
+    /`trunk`, the default branch that honsha\.json names, is not a branch here, so nothing is cleared: the person corrects `defaultBranch` there/,
+  );
+});

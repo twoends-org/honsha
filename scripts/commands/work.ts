@@ -609,7 +609,7 @@ export function workClear(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
   if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${profile.defaultBranch}`) === null) {
     throw new Error(
-      `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch here: nothing is cleared`,
+      `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch here, so nothing is cleared: the person corrects \`defaultBranch\` there`,
     );
   }
   catchUp(root, profile, log);

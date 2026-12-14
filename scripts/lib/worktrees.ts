@@ -50,6 +50,11 @@ function within(inner: string, outer: string): boolean {
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 }
 
+/** Deletes a folder and what it holds, following no link: where one is, the link goes, and what it leads to stays. */
+function deleteFolder(folder: string): void {
+  rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
+}
+
 const shortName = (ref: string | null): string =>
   ref === null || ref === "HEAD" ? "no branch" : ref.replace(/^refs\/heads\//, "");
 
@@ -58,9 +63,10 @@ const shortName = (ref: string | null): string =>
  * reason. It checks first that the folder is still the worktree that git lists there, on the same branch, and that it
  * holds neither the folder that runs the command, `root`, nor another worktree. The folder is removed by Node.js,
  * which follows no link, and git then forgets the worktree: Git for Windows's own removal follows a junction out of
- * the worktree, as pnpm makes them in `node_modules`, and deletes the files that it finds there.
+ * the worktree, as pnpm makes them in `node_modules`, and deletes the files that it finds there. `remove` deletes the
+ * folder: the tests give one that fails, as a folder that a running program holds on Windows does.
  */
-export function removeWorktree(root: string, tree: Worktree): string | null {
+export function removeWorktree(root: string, tree: Worktree, remove = deleteFolder): string | null {
   if (tree.main) return "it is the repository's main folder";
   if (tree.locked) return "it is locked";
   const forget = (): string | null => {
@@ -114,7 +120,7 @@ export function removeWorktree(root: string, tree: Worktree): string | null {
 
   // The folder as git lists it: where that is a link, only the link goes, and the folder that it leads to stays.
   try {
-    rmSync(tree.folder, { recursive: true, force: true, maxRetries: 3 });
+    remove(tree.folder);
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
     return `its folder could not be removed whole, and what is left of it stays: ${why}`;
