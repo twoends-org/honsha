@@ -1,10 +1,11 @@
 # 0023 Clear what a merged work leaves on the machine
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0023-clear-merged-works
 - Backlog: 0067
 - Opened: 2026-12-14
+- Closed: 2026-12-14
 
 ## Intent
 
@@ -189,8 +190,20 @@ Approved: yes, I approve.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on f9f96a5: reviewer fail (1 medium, 2 low); security-reviewer pass
+- Round 2, on df05d25: reviewer pass (2 low); security-reviewer pass
+- Round 3, on a24bd3d: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 98% of the 269 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit a7bfa2a: Scope, Plan
+
+Verified on commit 5986d07 by `honsha work check`, and closed on 2026-12-14 by `honsha work close`.
