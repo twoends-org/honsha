@@ -1,10 +1,11 @@
 # 0025 Let honsha work clear take the worktree that an archived session left without a branch
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0025-detached-worktrees
 - Backlog: 0071
 - Opened: 2026-12-14
+- Closed: 2026-12-14
 
 ## Intent
 
@@ -175,8 +176,18 @@ none
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on fa202c6: reviewer pass (1 low); security-reviewer pass
+- Round 2, on a98274f: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 65 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 26b230c by `honsha work check`, and closed on 2026-12-14 by `honsha work close`.
