@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
+import { transcriptOfSession } from "./lib/sessions.ts";
 import { answeredOn, awaitWord, countFailedAlone, failedAlone, unreadMessages } from "./lib/project.ts";
 import { commitFile, isolateGit, mustGit, temporaryFolder, temporaryRepository } from "./lib/testing.ts";
 import { addLine, line, message, platformTurn, sessionTranscript } from "./lib/transcript-testing.ts";
@@ -291,4 +292,31 @@ test("outside a project an input that it cannot read is let be, and nothing is s
     assert.deepEqual(prompt(input, repository), QUIET, input);
     assert.equal(existsSync(join(repository, ".git", "honsha")), false, input);
   }
+});
+
+test("each message records which transcript its session writes, whether or not a word is awaited", () => {
+  const repository = joined();
+  mkdirSync(join(repository, "src"));
+  const transcript = sessionTranscript([]);
+  send(join(repository, "src"), transcript, "go on");
+  assert.equal(transcriptOfSession(repository, "one"), transcript);
+  assert.equal(existsSync(join(repository, ".git", "honsha", "heard-messages")), false);
+  // No session's id, one that cannot name a file, or no transcript that can be read: nothing is recorded, and the
+  // message goes on as before.
+  const other = sessionTranscript([], "other");
+  const inputs = [
+    { prompt_id: "0b7f4c1e-c", transcript_path: other },
+    { session_id: "a/b", prompt_id: "0b7f4c1e-d", transcript_path: other },
+    { session_id: 7, prompt_id: "0b7f4c1e-e", transcript_path: other },
+    { session_id: "one", prompt_id: "0b7f4c1e-f", transcript_path: "other.jsonl" },
+    { session_id: "one", transcript_path: other },
+  ];
+  for (const input of inputs) {
+    assert.deepEqual(prompt(JSON.stringify({ cwd: repository, prompt: "go on", ...input })), QUIET);
+    assert.equal(transcriptOfSession(repository, "one"), transcript, JSON.stringify(input));
+  }
+  // A later message of the session that names another transcript is recorded.
+  const input = { cwd: repository, session_id: "one", prompt_id: "0b7f4c1e-g", transcript_path: other, prompt: "go" };
+  assert.deepEqual(prompt(JSON.stringify(input)), QUIET);
+  assert.equal(transcriptOfSession(repository, "one"), other);
 });
