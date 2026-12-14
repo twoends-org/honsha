@@ -12,7 +12,7 @@ import { levels, levelsSet, levelsUnset } from "./commands/levels.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
-import { workCheck, workClear, workClose, workLane, workNew, workReopen } from "./commands/work.ts";
+import { workCheck, workClear, workClose, workLane, workNew, workReopen, workUpdate } from "./commands/work.ts";
 import { dayOf } from "./lib/assessment.ts";
 import { OWN_HOOK_CHOICES } from "./lib/git-hooks.ts";
 
@@ -92,6 +92,18 @@ const COMMANDS = new Map<string, Command>([
         const [lane, ...more] = args;
         if (lane === undefined || more.length > 0) throw new Error("work lane takes one lane, standard or planned");
         workLane(here(), lane, log);
+      },
+    },
+  ],
+  [
+    "work update",
+    {
+      usage: "work update",
+      summary:
+        "Bring the default branch into the current work with a merge, mending the conflicts of lessons; then the work is reviewed again.",
+      run(args) {
+        nothingMore("work update", args);
+        workUpdate(here(), log);
       },
     },
   ],

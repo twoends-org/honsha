@@ -46,6 +46,8 @@ test("on a Node.js that runs the plugin, a script starts as itself, with what it
   assert.match(help.out, /^ {2}honsha work clear$/m);
   // Refused before it reads any folder: what follows the command is never taken for anything.
   assert.match(start("cli", { args: ["work", "clear", "now"] }).errors, /`honsha work clear` takes nothing after it/);
+  assert.match(help.out, /^ {2}honsha work update$/m);
+  assert.match(start("cli", { args: ["work", "update", "now"] }).errors, /`honsha work update` takes nothing after it/);
 
   const repository = project();
   const edit = JSON.stringify({

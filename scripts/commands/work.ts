@@ -1,10 +1,12 @@
-// `honsha work new`, `lane`, `check`, `close`, `reopen` and `clear`: the steps of a piece of work that need no judgement. A work is one
+// `honsha work new`, `lane`, `update`, `check`, `close`, `reopen` and `clear`: the steps of a piece of work that need no judgement. A work is one
 // file under `docs/work/` and one branch, `work/<the file's name>`, so that each is found from the other.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
-import { git, hasBranch, mustGit, tryGit } from "../lib/git.ts";
+import { git, hasBranch, mustGit, mustGitNames, tryGit } from "../lib/git.ts";
+import { hubHere, isOfHub } from "../lib/hub.ts";
+import { HUB_LESSONS, isTopic, LESSONS_FOLDER, mendTopic } from "../lib/lessons.ts";
 import { PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { lastReports } from "../lib/reports.ts";
 import {
@@ -644,4 +646,122 @@ export function workClear(folder: string, log: Log): void {
   if (clearMerged(root, profile.defaultBranch, log) === 0) {
     log("nothing to clear: no merged work left a branch or a worktree here");
   }
+}
+
+/** What a work goes through again once the default branch is in it: its change is read from a new base. */
+const judgedAgain = (lane: string): string =>
+  lane === "quick" ? "`honsha work check` runs again" : "the work takes another round of review: `honsha review`";
+
+/**
+ * Whether a file, from the project's root, is a topic's file of lessons that a merge mends: the project's, and in the
+ * hub's repository the hub's. Elsewhere a folder named as the hub's lessons is no store of them.
+ */
+function isLessonsTopic(path: string, inHub: boolean): boolean {
+  return [LESSONS_FOLDER, ...(inHub ? [HUB_LESSONS] : [])].some(
+    (folder) => path.startsWith(`${folder}/`) && path.endsWith(".md") && isTopic(path.slice(folder.length + 1, -3)),
+  );
+}
+
+/**
+ * `honsha work update`: brings the default branch into the work's, with a merge and never a rebase, since the branch
+ * may be pushed and nothing is forced: origin's, fetched first, where the profile names a host, and the local one
+ * where it names none. A conflict of lessons that both sides added to one topic is mended; at any other, the merge
+ * stops in progress, and each file is named. It pushes nothing: the close does, on the person's word.
+ */
+export function workUpdate(folder: string, log: Log): void {
+  const { root, profile } = projectAt(folder);
+  const work = currentWork(root);
+  if (isClosed(work.text)) {
+    throw new Error(
+      `${work.path} is closed: \`honsha work reopen\` comes first, and its change to the work's file is committed before this`,
+    );
+  }
+  if (git(root, "rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null) {
+    throw new Error(
+      "a merge is in progress: resolve its files, `git add` them and `git commit --no-edit`, or go back with `git merge --abort`; then run this again",
+    );
+  }
+  const uncommitted = mustGit(root, "status", "--porcelain");
+  if (uncommitted !== "") {
+    throw new Error(
+      `there are changes that are not committed, and a merge over them could lose them: commit them first\n${uncommitted}`,
+    );
+  }
+  const { defaultBranch, provider } = profile;
+  const hosted = provider !== "none";
+  if (hosted) {
+    const fetched = tryGit(root, "fetch", "--quiet", "origin", defaultBranch);
+    if (!fetched.ok) {
+      throw new Error(
+        `origin did not answer, so nothing was brought in: run this again once it does\n${fetched.output}`,
+      );
+    }
+  }
+  const from = hosted ? `origin/${defaultBranch}` : defaultBranch;
+  const ref = hosted ? `refs/remotes/${from}` : `refs/heads/${from}`;
+  if (git(root, "rev-parse", "--verify", "--quiet", ref) === null) {
+    throw new Error(`${from} is not a branch here, so nothing was brought in`);
+  }
+  if (tryGit(root, "merge-base", "--is-ancestor", ref, "HEAD").ok) {
+    log(`nothing to bring in: ${work.branch} holds ${from} already`);
+    return;
+  }
+  const count = Number(mustGit(root, "rev-list", "--count", `HEAD..${ref}`));
+  const lane = parseWork(work.text).header.get("Lane") ?? "";
+  // Git's own message, as it writes it for a branch of origin's and for one of its own: the commit-msg hook lets it
+  // through. The ref is given whole, so that no branch of the same name is taken for it.
+  const message = `Merge ${hosted ? "remote-tracking " : ""}branch '${from}' into ${work.branch}`;
+  const merged = tryGit(root, "merge", "--no-ff", "--no-edit", "--message", message, ref);
+  if (!merged.ok) {
+    // Git names a file from the top of the repository, and the project's root may be a folder inside it.
+    const prefix = mustGit(root, "rev-parse", "--show-prefix");
+    const conflicts = mustGitNames(root, "diff", "--name-only", "--diff-filter=U");
+    if (conflicts.length === 0) {
+      const going = git(root, "rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null;
+      throw new Error(
+        `git did not make the merge${going ? ", which is in progress: go back with `git merge --abort`" : ""}\n${merged.output}`,
+      );
+    }
+    const hub = hubHere();
+    const inHub = hub !== null && isOfHub(root, hub);
+    const left: string[] = [];
+    for (const path of conflicts) {
+      const fromRoot = path.startsWith(prefix) ? path.slice(prefix.length) : null;
+      // The version that both sides had, the work's and the one brought in, as git holds them for the merge.
+      const stage = (number: number): string | null => git(root, "cat-file", "blob", `:${number}:${path}`);
+      const ours = stage(2);
+      const theirs = stage(3);
+      const mended =
+        fromRoot !== null && isLessonsTopic(fromRoot, inHub) && ours !== null && theirs !== null
+          ? mendTopic(stage(1), ours, theirs)
+          : null;
+      if (fromRoot === null || mended === null) {
+        left.push(path);
+        continue;
+      }
+      writeFileSync(join(root, fromRoot), mended.text);
+      if (mended.unresolved !== null) {
+        left.push(`${path}: ${mended.unresolved}`);
+        continue;
+      }
+      mustGit(root, "add", "--", fromRoot);
+      log(`mended   ${path}: the lessons of both sides`);
+    }
+    if (left.length > 0) {
+      for (const line of left) log(`conflict ${line}`);
+      throw new Error(
+        `the merge of ${from} stops at ${left.length} conflict${left.length === 1 ? "" : "s"}: resolve each file named above so that it holds what both sides mean, ` +
+          `\`git add\` it, then \`git commit --no-edit\`; or go back with \`git merge --abort\`. Then ${judgedAgain(lane)}`,
+      );
+    }
+    const committed = tryGit(root, "commit", "--no-edit");
+    if (!committed.ok) {
+      throw new Error(
+        `the lessons are mended, and git did not commit the merge, which is in progress: go back with \`git merge --abort\`\n${committed.output}`,
+      );
+    }
+  }
+  log(`merged   ${from} into ${work.branch}: ${count} commit${count === 1 ? "" : "s"} brought in`);
+  log("");
+  log(`Next: the work's base moved to ${from}, so ${judgedAgain(lane)}; then finish as before.`);
 }
