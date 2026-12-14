@@ -50,7 +50,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
-import { removeWorktree, worktrees } from "../lib/worktrees.ts";
+import { removeWorktree, type Worktree, worktrees } from "../lib/worktrees.ts";
 import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
@@ -126,10 +126,14 @@ function folderOf(root: string, ref: string): string | null {
 }
 
 /**
- * Clears what merged works left here: the worktree that has a merged work's branch taken out, that branch, and
- * origin's ref of it. A work is merged where the default branch holds its file and the whole of its branch, so that
- * nothing of it is lost; one whose file it holds and whose commits it lacks, as after a squash, is named and left.
- * What cannot be cleared is a line `left`, with the reason, and stops nothing. Gives the count of the lines written.
+ * Clears what merged works left here: a merged work's worktree, its branch, and origin's ref of it. A work is merged
+ * where the default branch holds its file and the whole of its branch, so that nothing of it is lost; one whose file
+ * it holds and whose commits it lacks, as after a squash, is named and left. A work's worktree is the one that has its
+ * branch taken out, or, where none has, the one on no branch at the branch's tip, as archiving the work's session
+ * leaves it: the tip is the work's own commit, where any older one could be a worktree that a person keeps to look at
+ * the past. Where two stand there, or the default branch does too, which is the work's is not known. The branch goes
+ * only after its worktree, so that a worktree that stays is found again by it. What cannot be cleared is a line
+ * `left`, with the reason, and stops nothing. Gives the count of the lines written.
  */
 function clearMerged(root: string, defaultBranch: string, log: Log): number {
   let lines = 0;
@@ -138,6 +142,7 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
     log(line);
   };
   const local = `refs/heads/${defaultBranch}`;
+  const tip = git(root, "rev-parse", "--verify", "--quiet", local);
   const files = git(root, "ls-tree", "-z", "--name-only", local, `${WORK_FOLDER}/`);
   const trees = worktrees(root);
   // The works' branches here and origin's refs of them, which the default branch holds whole, or does not.
@@ -145,9 +150,15 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
     git(root, "for-each-ref", `${which}=${local}`, "--format=%(refname)%00%(objectname)", ...WORK_REFS);
   const merged = ofWorks("--merged");
   const notMerged = ofWorks("--no-merged");
-  if (files === null || trees === null || merged === null || notMerged === null) {
+  if (tip === null || files === null || trees === null || merged === null || notMerged === null) {
     say(`left     what merged works left: git could not read ${defaultBranch}, the works' branches or the worktrees`);
     return lines;
+  }
+  // The worktrees on no branch, but the main folder, by the commit that they stand on.
+  const loose = new Map<string, Worktree[]>();
+  for (const tree of trees) {
+    if (tree.main || tree.branch !== null || tree.head === null) continue;
+    loose.set(tree.head, [...(loose.get(tree.head) ?? []), tree]);
   }
   const done = new Set(
     files
@@ -184,14 +195,27 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
       );
       continue;
     }
-    const tree = trees.find((each) => each.branch === ref);
+    const onIt = trees.find((each) => each.branch === ref);
+    const atTip = onIt === undefined ? (loose.get(commit) ?? []) : [];
+    if (atTip.length > 1 || (atTip.length === 1 && commit === tip)) {
+      const why =
+        atTip.length > 1
+          ? "another worktree on no branch stands at that commit too, so which is the work's is not known"
+          : `${defaultBranch} stands at that commit too, as where a work is opened`;
+      for (const tree of atTip) say(`left     the worktree ${tree.folder}, on no branch at the tip of ${branch}: ${why}`);
+      continue;
+    }
+    const tree = onIt ?? atTip[0];
     if (tree !== undefined) {
+      const label = `the worktree ${tree.folder}, of ${branch}${onIt === undefined ? ", on no branch at its tip" : ""}`;
       const reason = removeWorktree(root, tree);
       if (reason !== null) {
-        say(`left     the worktree ${tree.folder}, of ${branch}: ${reason}`);
+        say(`left     ${label}: ${reason}`);
         continue;
       }
-      say(`cleared  the worktree ${tree.folder}, of ${branch}`);
+      say(`cleared  ${label}`);
+      // Taken for this work, it is no other's.
+      if (onIt === undefined) loose.delete(commit);
     }
     // The plugin read in this run that the default branch holds the whole branch; git refuses one taken out anywhere.
     const deleted = tryGit(root, "branch", "--quiet", "-D", branch);
