@@ -149,9 +149,13 @@ Approved: "Yes, go ahead" (2026-12-14), on the planned lane and on the plan with
 - The merge is given its message where the plan let git write it, in git's own form:
   `Merge remote-tracking branch 'origin/<branch>' into <work's branch>`. Given the whole ref, which keeps a branch of
   the same name from being taken for it, git names `refs/remotes/origin/<branch>` in its message.
-- The files in conflict are listed with `git diff --name-only --diff-filter=U -z`, which names each once, where the
-  plan said `git ls-files -u -z`, which names each stage; and they are read from the project's root by
-  `git rev-parse --show-prefix`, since git names them from the top of the repository.
+- The files in conflict are read from the project's root by `git rev-parse --show-prefix`, since git names them from
+  the top of the repository.
+- After round 1, the command reads each version of a file in conflict with its mode, from `git ls-files --unmerged`,
+  and mends a plain file alone, never a link; and it ends a merge with `git commit --no-edit --cleanup=strip`, since
+  git keeps the lines of the conflicts in a message that it does not open for editing.
+- After round 1, on the person's word, the branch was rewritten before its first push, so that none of its commits
+  holds what the reviewer found in a lesson (round 1, finding 2).
 
 ### Left over
 
