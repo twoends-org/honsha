@@ -224,16 +224,20 @@ a work's change from where its branch leaves the default branch, or leaves `orig
 ahead of the local one, so that what the work brought in from the host is not read as its own: they fetch nothing, and
 say which they read; where the two have parted they read the local one, and say to tell the person.
 
-`honsha work clear` clears what merged works left on the machine: the worktree that has a merged work's branch taken
-out, that branch, and origin's ref of it. A work is merged where the default branch, first brought to where the host
-has it, holds the work's file and the whole of its branch; one whose file it holds and whose commits it lacks, as
-after a squash, is named and left. A worktree goes only where git would remove it without `--force`, and never the
-folder that runs the command or one that holds it: the command is run from another folder once the session that worked
-in the worktree has ended, as by the session that started it when it hears of the merge. The folder is removed by
-Node.js, which follows no link, and git then forgets the worktree: Git for Windows's own removal follows a junction
-out of the worktree, as pnpm makes them in `node_modules`, and deletes what it finds there. `honsha work new` deletes
-the branch that it starts from, where that held nothing of its own and follows no other, as a new worktree's does,
-then clears as `honsha work clear` does. Each prints a line for what it cleared and for what it left, with the reason.
+`honsha work clear` clears what merged works left on the machine: a merged work's worktree, its branch, and origin's
+ref of it. A work is merged where the default branch, first brought to where the host has it, holds the work's file
+and the whole of its branch; one whose file it holds and whose commits it lacks, as after a squash, is named and left.
+A work's worktree is the one that has its branch taken out, or, where none has, the one on no branch at the branch's
+tip, as archiving the work's session leaves it. Where two worktrees stand there, or the default branch does too, as
+after a fast-forward merge, which is the work's is not known: each is named and left, and so is the branch. A worktree
+on no branch at any other commit is not touched. A worktree goes only where git would remove it without `--force`, and
+never the folder that runs the command or one that holds it, and the branch goes only after it: the command is run
+from another folder once the session that worked in the worktree is archived, as by the session that started it when
+it hears of the merge. The folder is removed by Node.js, which follows no link, and git then forgets the worktree: Git
+for Windows's own removal follows a junction out of the worktree, as pnpm makes them in `node_modules`, and deletes
+what it finds there. `honsha work new` deletes the branch that it starts from, where that held nothing of its own and
+follows no other, as a new worktree's does, then clears as `honsha work clear` does. Each prints a line for what it
+cleared and for what it left, with the reason.
 
 A work that carries out an entry of the hub's backlog is opened with `--backlog <number>`: its file then holds
 `- Backlog: <number>` under its branch, the work's trace of the entry, since the hub reads no work. The plugin writes

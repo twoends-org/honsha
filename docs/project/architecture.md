@@ -61,10 +61,12 @@
   verification, commits, and where the profile names a host writes the pull request's text, the path of the work's
   file and its outcome, pushes the branch and prints the command that opens the pull request with that text, or
   gives it to one already open. The person merges.
-- **What a merged work leaves**: `honsha work clear`, run from another folder once the work's session has ended,
+- **What a merged work leaves**: `honsha work clear`, run from another folder once the work's session is archived,
   brings the default branch to where the host has it and clears, for each work whose file and whole branch it holds,
-  the worktree, the branch and origin's ref of it; a worktree goes only where git would remove it without `--force`,
-  by `scripts/lib/worktrees.ts`, which deletes its folder without following a link and then has git forget it.
+  the worktree, the branch and origin's ref of it. The work's worktree is the one on its branch, or, where none is, the
+  one alone on no branch at the branch's tip, where the default branch is not; the branch goes only after it. A
+  worktree goes only where git would remove it without `--force`, by `scripts/lib/worktrees.ts`, which deletes its
+  folder without following a link and then has git forget it.
 - **An assessment**: `honsha assess` opens a quick work, runs gitleaks and OSV-Scanner on the whole project and builds
   a pack for each assessor; `honsha assess record` writes the reports from their answers and commits them.
 - **The start of a session**: the start hook gives the session the first principles, the rules, the profile and what

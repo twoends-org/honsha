@@ -626,8 +626,9 @@ export function workReopen(folder: string, log: Log): void {
 
 /**
  * `honsha work clear`: brings the default branch to where the host has it, and clears what merged works left here.
- * It is run from a folder other than a merged work's worktree, once the session that worked there has ended: a folder
- * that a program stands in cannot be removed on Windows, and the one that runs the command never is.
+ * It is run from a folder other than a merged work's worktree, once the session that worked there is archived, which
+ * may leave the worktree on no branch: a folder that a program stands in cannot be removed on Windows, and the one
+ * that runs the command never is.
  */
 export function workClear(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
