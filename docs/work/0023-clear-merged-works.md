@@ -97,8 +97,8 @@ Steps:
    not. It checks, in this order: the folder is there (where it is not, git only forgets it); git, asked in the
    folder, names that folder as its top, this repository's common folder, and the branch expected; it holds no other
    worktree and not the folder that runs the command; it is not locked; it holds no submodule, as git checks it (a
-   `modules` folder in its own folder of git, or a submodule taken out); `git status --porcelain
-   --ignore-submodules=none` there prints nothing. Then `rmSync` with `recursive`, and `git worktree remove` on the
+   `modules` folder in its own folder of git, or a submodule taken out); git's status there, with
+   `--ignore-submodules=none`, prints nothing. Then `rmSync` with `recursive`, and `git worktree remove` on the
    folder that is gone, which forgets it alone. Paths are compared by `realpathSync.native`, so that a case, a short
    name or a link in the path does not make one folder two.
 4. In `scripts/commands/work.ts`, `clearMerged`: the files of `docs/work/` that the default branch holds (`ls-tree`
