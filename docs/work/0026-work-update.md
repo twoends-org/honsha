@@ -41,7 +41,7 @@ Out:
 1. On a work's branch, `honsha work update` fetches the default branch of `origin` and brings it into the work with a
    merge commit, never a rebase: the work's commits keep their hashes, and the merge commit's parents are the work's
    last commit and origin's branch. Its message is git's own, `Merge remote-tracking branch 'origin/<branch>' into
-   <work's branch>`, which the plugin's commit-msg hook lets through.
+<work's branch>`, which the plugin's commit-msg hook lets through.
 2. Where both sides added lessons to the same topic, in `docs/lessons/<topic>.md`, or in `lessons/<topic>.md` in the
    hub's repository, the conflict is mended by itself: the topic holds the lessons of both, origin's first, and the
    merge is committed where nothing else conflicts.
@@ -77,7 +77,7 @@ Steps:
    where it cannot be mended.
 3. `workUpdate` in `scripts/commands/work.ts`: the current work (`currentWork`), refused where it is closed, where git
    has a `MERGE_HEAD`, and where `git status --porcelain` lists anything. Where the profile names a host, `git fetch
-   origin <branch>`, which stops everything where it fails; the branch to bring in is then
+origin <branch>`, which stops everything where it fails; the branch to bring in is then
    `refs/remotes/origin/<branch>`, or `refs/heads/<branch>` with no host. Where it is an ancestor of `HEAD`, nothing
    to bring in. Otherwise `git merge --no-ff --no-edit <ref>` through `scripts/lib/git.ts`. Where it conflicts, each
    unmerged path (`git ls-files -u -z`) that is a topic's file of lessons is read in its three stages (`:1:`, `:2:`,
@@ -132,11 +132,26 @@ Approved: "Yes, go ahead" (2026-12-14), on the planned lane and on the plan with
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha work update` brings the default branch into the current work with a merge commit: origin's, fetched first,
+  where the profile names a host, and the local one where it names none. It pushes nothing, and ends by saying that
+  the work's base moved and that its review runs again (`honsha work check` in the quick lane).
+- `mendTopic` in `scripts/lib/lessons.ts` mends a topic's file of lessons where both sides only added lessons: the
+  ones brought in first, then the work's own. Over the limit of 10, or with one symptom on both sides, the file holds
+  the lessons of both and stays a conflict, with the reason. The command mends so `docs/lessons/<topic>.md`, and
+  `lessons/<topic>.md` in the hub's repository; at every other conflict it stops, names the files and leaves the merge
+  in progress.
+- It changes nothing on a closed work, during a merge, over changes that are not committed, and where origin does not
+  answer; where the work holds the default branch already, it says that there is nothing to bring in.
+- The README, `docs/project/architecture.md` and the skill `work` name the command.
 
 ### Deviations
 
-none
+- The merge is given its message, in git's own form, `Merge remote-tracking branch 'origin/<branch>' into <work's
+  branch>`, where the plan let git write it: given the whole ref, which keeps a branch of the same name from being
+  taken for it, git names `refs/remotes/origin/<branch>` in its message.
+- The files in conflict are listed with `git diff --name-only --diff-filter=U -z`, which names each once, where the
+  plan said `git ls-files -u -z`, which names each stage; and they are read from the project's root by
+  `git rev-parse --show-prefix`, since git names them from the top of the repository.
 
 ### Left over
 
