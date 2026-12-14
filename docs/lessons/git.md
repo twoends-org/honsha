@@ -35,3 +35,9 @@
 - Symptom: on Windows, git worktree remove of a worktree that held a junction to a folder outside it deleted the files of that folder, and said nothing of it.
 - Cause: Git for Windows's recursive removal goes into a junction as into a folder; Node.js's rmSync removes the junction itself and follows no link.
 - Do: delete a worktree's folder first with deleteFolder in scripts/lib/worktrees.ts, then run git worktree remove on the folder that is gone, which only forgets it, as removeWorktree and the scan's copy do; never let git delete a worktree's folder that is there.
+
+## 2026-12-14, 0026-work-update
+
+- Symptom: a merge commit that git commit --no-edit made after the conflicts were resolved held git's lines # Conflicts: and the names of the files in its message.
+- Cause: git writes those lines as comments in MERGE_MSG, and strips comments only from a message that it opens for editing: with --no-edit it cleans up whitespace alone.
+- Do: finish a merge with git commit --no-edit --cleanup=strip, as workUpdate in scripts/commands/work.ts does and tells the session to.
