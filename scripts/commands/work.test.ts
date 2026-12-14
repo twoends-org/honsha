@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import {
@@ -21,7 +21,7 @@ import { addLine, message, sessionTranscript } from "../lib/transcript-testing.t
 import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
 import { review } from "./review.ts";
-import { workCheck, workClose, workLane, workNew, workReopen } from "./work.ts";
+import { workCheck, workClear, workClose, workLane, workNew, workReopen } from "./work.ts";
 
 isolateGit();
 
@@ -809,4 +809,131 @@ test("a closed work is reopened, worked on and closed again with a new verificat
     new RegExp(`Verified on commit ${verified}, 2026-12-08`),
   );
   assert.equal((readFileSync(file, "utf8").match(/Verified on commit/g) ?? []).length, 1);
+});
+
+/** A repository that has joined, with a host of its own, a bare one, that has its default branch. */
+function hosted(): { repository: string; host: string } {
+  const host = temporaryFolder();
+  mustGit(host, "init", "--bare", "--initial-branch", "main");
+  const repository = joinedProject({ verify: [PASSES], provider: "github" });
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  mustGit(repository, "remote", "add", "origin", host);
+  mustGit(repository, "push", "--quiet", "origin", "main");
+  return { repository, host };
+}
+
+/** A work opened in a worktree of its own, as a session's, with its file committed. */
+function workInTree(repository: string, slug: string): { tree: string; branch: string } {
+  const tree = join(temporaryFolder(), slug);
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", tree, "main");
+  open(tree, slug);
+  mustGit(tree, "add", "--all");
+  mustGit(tree, "commit", "--quiet", "--message", `docs(work): open ${slug}`);
+  return { tree, branch: mustGit(tree, "branch", "--show-current") };
+}
+
+/** The person's merge of a work's branch on the host, by a merge commit, from a clone of their own. */
+function mergeOnHost(host: string, branch: string): void {
+  const person = temporaryFolder();
+  mustGit(person, "clone", "--quiet", host, ".");
+  mustGit(person, "fetch", "--quiet", "origin", branch);
+  mustGit(person, "merge", "--quiet", "--no-ff", "--message", `Merge ${branch}`, "FETCH_HEAD");
+  mustGit(person, "push", "--quiet", "origin", "main");
+}
+
+const mergeHere = (repository: string, branch: string): void => {
+  mustGit(repository, "merge", "--quiet", "--no-ff", "--message", `Merge ${branch}`, branch);
+};
+
+test("once the person merged a work on the host, clearing takes away its worktree, its branch and origin's ref of it", () => {
+  const { repository, host } = hosted();
+  const { tree, branch } = workInTree(repository, "first");
+  mustGit(tree, "push", "--quiet", "origin", branch);
+  mkdirSync(join(tree, "node_modules", "package"), { recursive: true });
+  writeFileSync(join(tree, "node_modules", "package", "index.js"), "one\n");
+  const outside = temporaryFolder();
+  writeFileSync(join(outside, "precious.txt"), "kept\n");
+  symlinkSync(outside, join(tree, "node_modules", "link"), "junction");
+  mergeOnHost(host, branch);
+
+  const shown = capture((log) => workClear(repository, log));
+  assert.match(shown, /^updated {2}main to origin\/main$/m);
+  assert.match(shown, /^cleared {2}the worktree .*\/first, of work\/0001-first$/m);
+  assert.match(shown, /^cleared {2}work\/0001-first, which main holds$/m);
+  assert.match(shown, /^cleared {2}origin\/work\/0001-first, which main holds$/m);
+  assert.ok(!existsSync(tree), "the worktree's folder is still there");
+  assert.equal(readFileSync(join(outside, "precious.txt"), "utf8"), "kept\n");
+  assert.equal(mustGit(repository, "branch", "--list", "--all", "*work/*"), "");
+  assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
+
+  // Nothing is left: it says so, and changes nothing.
+  assert.equal(
+    capture((log) => workClear(repository, log)),
+    "nothing to clear: no merged work left a branch or a worktree here",
+  );
+});
+
+test("clearing leaves, with the reason, what holds anything that the default branch lacks, and touches no work that is not merged", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  const changed = workInTree(repository, "changed");
+  const locked = workInTree(repository, "locked");
+  const running = workInTree(repository, "running");
+  const later = workInTree(repository, "later");
+  const notMerged = workInTree(repository, "not-merged");
+  const inMain = workInTree(repository, "in-main");
+  for (const each of [changed, locked, running, later, inMain]) mergeHere(repository, each.branch);
+  writeFileSync(join(changed.tree, "draft.txt"), "not committed\n");
+  mustGit(repository, "worktree", "lock", locked.tree);
+  commitFile(later.tree, "after.txt", "a commit after the merge\n");
+  rmSync(inMain.tree, { recursive: true, force: true });
+  mustGit(repository, "worktree", "prune");
+  mustGit(repository, "switch", "--quiet", inMain.branch);
+  const branches = mustGit(repository, "branch", "--list", "work/*");
+
+  const shown = capture((log) => workClear(running.tree, log));
+  assert.match(
+    shown,
+    /^left {5}the worktree .*\/changed, of work\/0001-changed: it holds changes that are not committed$/m,
+  );
+  assert.match(shown, /^left {5}the worktree .*\/locked, of work\/0002-locked: it is locked$/m);
+  assert.match(
+    shown,
+    /^left {5}the worktree .*\/running, of work\/0003-running: it holds the folder that runs the command$/m,
+  );
+  assert.match(shown, /^left {5}work\/0004-later: its work is merged, and it holds 1 commit that main lacks$/m);
+  assert.match(shown, /^left {5}the worktree .+, of work\/0006-in-main: it is the repository's main folder$/m);
+  assert.doesNotMatch(shown, /not-merged|^cleared/m);
+  assert.equal(mustGit(repository, "branch", "--list", "work/*"), branches);
+  assert.ok(existsSync(join(changed.tree, "draft.txt")));
+  assert.ok(existsSync(join(notMerged.tree, "docs", "work", "0005-not-merged.md")));
+});
+
+test("a new work drops the empty branch that it starts from, then clears what merged works left, and opens whatever is left", () => {
+  const repository = joinedProject();
+  commitFile(repository, ".gitignore", "node_modules/\n");
+  const done = workInTree(repository, "done");
+  const kept = workInTree(repository, "kept");
+  mergeHere(repository, done.branch);
+  mergeHere(repository, kept.branch);
+  mustGit(repository, "worktree", "lock", kept.tree);
+  const tree = join(temporaryFolder(), "session");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
+
+  const shown = open(tree, "next").join("\n");
+  assert.match(shown, /^cleared {2}session, which the work started from and which held nothing of its own$/m);
+  assert.match(shown, /^cleared {2}the worktree .*\/done, of work\/0001-done$/m);
+  assert.match(shown, /^cleared {2}work\/0001-done, which main holds$/m);
+  assert.match(shown, /^left {5}the worktree .*\/kept, of work\/0002-kept: it is locked$/m);
+  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0003-next");
+  assert.ok(existsSync(join(tree, "docs", "work", "0003-next.md")));
+  assert.equal(mustGit(repository, "branch", "--list", "session"), "");
+  assert.ok(!existsSync(done.tree));
+
+  // A branch that follows another is not the new worktree's alone: it stays.
+  const tracked = join(temporaryFolder(), "tracked");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "tracked", tracked);
+  mustGit(repository, "branch", "--quiet", "--set-upstream-to", "main", "tracked");
+  assert.doesNotMatch(open(tracked, "other").join("\n"), /tracked/);
+  assert.equal(mustGit(repository, "branch", "--list", "tracked"), "tracked");
 });

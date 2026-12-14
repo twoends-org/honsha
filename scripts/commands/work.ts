@@ -1,4 +1,4 @@
-// `honsha work new`, `lane`, `check`, `close` and `reopen`: the steps of a piece of work that need no judgement. A work is one
+// `honsha work new`, `lane`, `check`, `close`, `reopen` and `clear`: the steps of a piece of work that need no judgement. A work is one
 // file under `docs/work/` and one branch, `work/<the file's name>`, so that each is found from the other.
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
@@ -50,7 +50,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
-import { worktrees } from "../lib/worktrees.ts";
+import { removeWorktree, worktrees } from "../lib/worktrees.ts";
 import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
@@ -60,6 +60,11 @@ import { dependenciesVerified, secretsVerified, type Scan } from "./scans.ts";
 const TEMPLATE = join(PLUGIN_ROOT, "templates", "work.md");
 
 const named = (file: string): string => file.replace(/\.md$/, "");
+
+/** Where the works' branches are, here and as origin has them: a pattern names the refs below a folder. */
+const WORK_REFS = [`refs/heads/${BRANCH_PREFIX}`, `refs/remotes/origin/${BRANCH_PREFIX}`].map((ref) =>
+  ref.slice(0, -1),
+);
 
 /** The names that works already have, as files here and on the default branch, and as branches here or on a remote. */
 function takenNames(root: string, defaultBranch: string): string[] {
@@ -118,6 +123,95 @@ function catchUp(root: string, { defaultBranch, provider }: Project["profile"], 
 /** The folder, this one or another worktree's, that has a branch taken out, or null where none has. */
 function folderOf(root: string, ref: string): string | null {
   return worktrees(root)?.find((tree) => tree.branch === ref)?.folder ?? null;
+}
+
+/**
+ * Clears what merged works left here: the worktree that has a merged work's branch taken out, that branch, and
+ * origin's ref of it. A work is merged where the default branch holds its file and the whole of its branch, so that
+ * nothing of it is lost; one whose file it holds and whose commits it lacks, as after a squash, is named and left.
+ * What cannot be cleared is a line `left`, with the reason, and stops nothing. Gives the count of the lines written.
+ */
+function clearMerged(root: string, defaultBranch: string, log: Log): number {
+  let lines = 0;
+  const say = (line: string): void => {
+    lines += 1;
+    log(line);
+  };
+  const local = `refs/heads/${defaultBranch}`;
+  const files = git(root, "ls-tree", "-z", "--name-only", local, `${WORK_FOLDER}/`);
+  const trees = worktrees(root);
+  // The works' branches here and origin's refs of them, which the default branch holds whole, or does not.
+  const ofWorks = (which: "--merged" | "--no-merged") =>
+    git(root, "for-each-ref", `${which}=${local}`, "--format=%(refname)%00%(objectname)", ...WORK_REFS);
+  const merged = ofWorks("--merged");
+  const notMerged = ofWorks("--no-merged");
+  if (files === null || trees === null || merged === null || notMerged === null) {
+    say(`left     what merged works left: git could not read ${defaultBranch}, the works' branches or the worktrees`);
+    return lines;
+  }
+  const done = new Set(
+    files
+      .split("\0")
+      .filter((path) => path.endsWith(".md"))
+      .map((path) => named(path.slice(WORK_FOLDER.length + 1))),
+  );
+  const refs = (listed: string) =>
+    listed
+      .split("\n")
+      .filter((line) => line !== "")
+      .map((line) => {
+        const [ref = "", commit = ""] = line.split("\0");
+        const branch = ref.replace(/^refs\/(?:heads|remotes\/origin)\//, "");
+        const name = nameOfBranch(branch);
+        return { ref, commit, branch, done: name !== null && done.has(name), own: ref.startsWith("refs/heads/") };
+      })
+      .filter((each) => each.done);
+
+  for (const { ref, branch, own } of refs(notMerged)) {
+    if (!own) continue;
+    const ahead = Number(git(root, "rev-list", "--count", `${local}..${ref}`) ?? 0);
+    say(
+      `left     ${branch}: its work is merged, and it holds ${ahead} commit${ahead === 1 ? "" : "s"} that ${defaultBranch} lacks`,
+    );
+  }
+  for (const { ref, commit, branch, own } of refs(merged)) {
+    if (!own) {
+      const deleted = tryGit(root, "update-ref", "-d", ref, commit);
+      say(
+        deleted.ok
+          ? `cleared  origin/${branch}, which ${defaultBranch} holds`
+          : `left     origin/${branch}: ${deleted.output}`,
+      );
+      continue;
+    }
+    const tree = trees.find((each) => each.branch === ref);
+    if (tree !== undefined) {
+      const reason = removeWorktree(root, tree);
+      if (reason !== null) {
+        say(`left     the worktree ${tree.folder}, of ${branch}: ${reason}`);
+        continue;
+      }
+      say(`cleared  the worktree ${tree.folder}, of ${branch}`);
+    }
+    // The plugin read in this run that the default branch holds the whole branch; git refuses one taken out anywhere.
+    const deleted = tryGit(root, "branch", "--quiet", "-D", branch);
+    say(deleted.ok ? `cleared  ${branch}, which ${defaultBranch} holds` : `left     ${branch}: ${deleted.output}`);
+  }
+  return lines;
+}
+
+/**
+ * Deletes the branch that a work started from, where it held nothing of its own and follows no other, as a new
+ * worktree's does: the work has left it, and it held nothing that the default branch lacks.
+ */
+function dropStart(root: string, branch: string, log: Log): void {
+  if (git(root, "for-each-ref", "--format=%(upstream)", `refs/heads/${branch}`) !== "") return;
+  const deleted = tryGit(root, "branch", "--quiet", "--delete", branch);
+  log(
+    deleted.ok
+      ? `cleared  ${branch}, which the work started from and which held nothing of its own`
+      : `left     ${branch}, which the work started from: ${deleted.output}`,
+  );
 }
 
 /** What a session does where a work cannot start, in a folder that may be a worktree. */
@@ -180,6 +274,8 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
   writeFileSync(join(root, path), text);
   log(`created  ${path}`);
   log(`switched to ${branch}`);
+  if (elsewhere && current !== "") dropStart(root, current, log);
+  clearMerged(root, defaultBranch, log);
   const lessons = lessonsForWork(root, `${slug} ${title ?? ""}`);
   if (lessons.length > 0) log("");
   for (const line of lessons) log(line);
@@ -502,4 +598,22 @@ export function workReopen(folder: string, log: Log): void {
   log(`reopened ${work.path}`);
   log("");
   log("Next: do what the person asked, inside the work's scope, and finish as before: check, their word, close.");
+}
+
+/**
+ * `honsha work clear`: brings the default branch to where the host has it, and clears what merged works left here.
+ * It is run from a folder other than a merged work's worktree, once the session that worked there has ended: a folder
+ * that a program stands in cannot be removed on Windows, and the one that runs the command never is.
+ */
+export function workClear(folder: string, log: Log): void {
+  const { root, profile } = projectAt(folder);
+  if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${profile.defaultBranch}`) === null) {
+    throw new Error(
+      `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch here: nothing is cleared`,
+    );
+  }
+  catchUp(root, profile, log);
+  if (clearMerged(root, profile.defaultBranch, log) === 0) {
+    log("nothing to clear: no merged work left a branch or a worktree here");
+  }
 }
