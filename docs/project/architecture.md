@@ -36,8 +36,8 @@
   end hook keeps an answer by `review.ts` and `assess.ts`. Nothing imports a hook or `scripts/cli.ts`.
 - `scripts/lib/`: what the commands and the hooks share; it imports nothing of `scripts/commands/` or of the hooks,
   but for `testing.ts`, which the tests alone read, and which closes a work on the person's word for them. `git.ts` is
-  the one place that starts git, `programs.ts` starts any other program by the host's name, and `worktrees.ts` is the
-  one that removes a worktree.
+  the one place that starts git, `programs.ts` starts any other program by the host's name, and `worktrees.ts`
+  removes a work's worktree.
 - `skills/`: what a session follows: `join`, `work`, `assessment`.
 - `agents/`: the reviewers and the assessors, which start with a fresh context, read a pack and cannot write.
 - `core/`: the first principles, the cards `code` and `security`, and the index of when to consider what.
