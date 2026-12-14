@@ -1257,3 +1257,34 @@ test("where the profile names no host, the local default branch is brought in, a
   assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "Merge branch 'main' into work/0001-add-login");
   assert.equal(mustGit(repository, "rev-parse", "HEAD^2"), mustGit(repository, "rev-parse", "main"));
 });
+
+test("where a hook of the repository refuses the merge's commit, the merge stays in progress and git's words are shown", () => {
+  const { repository, host, file } = workWithLesson("standard");
+  landOnHost(host, { "merged.txt": "one\n" });
+  const hook = join(repository, ".git", "hooks", "commit-msg");
+  writeFileSync(hook, "#!/bin/sh\necho 'refused by the hook' >&2\nexit 1\n", { mode: 0o755 });
+
+  const plain = updating(repository).error;
+  assert.match(plain, /^git did not make the merge, which is in progress: go back with `git merge --abort`\n/);
+  assert.match(plain, /refused by the hook/);
+  mustGit(repository, "merge", "--abort");
+
+  // Where the lessons were mended first, they are said to be.
+  mustGit(repository, "reset", "--quiet", "--hard", "HEAD");
+  landOnHost(host, { [file]: topicOf("one", "brought in") });
+  const mended = updating(repository);
+  assert.match(mended.shown, /^mended {3}docs\/lessons\/git\.md: the lessons of both sides$/m);
+  assert.match(
+    mended.error,
+    /^the lessons are mended, and git did not commit the merge, which is in progress: go back with `git merge --abort`\n/,
+  );
+  assert.match(mended.error, /refused by the hook/);
+});
+
+test("where the default branch is not a branch here, nothing is brought in", () => {
+  const repository = joinedProject();
+  open(repository, "add-login", "standard");
+  fillWork(repository, "0001-add-login");
+  mustGit(repository, "branch", "--quiet", "-D", "main");
+  assert.match(updating(repository).error, /^main is not a branch here, so nothing was brought in$/);
+});
