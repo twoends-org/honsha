@@ -50,6 +50,7 @@ import {
   workName,
   workProblems,
 } from "../lib/work.ts";
+import { worktrees } from "../lib/worktrees.ts";
 import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
@@ -116,9 +117,7 @@ function catchUp(root: string, { defaultBranch, provider }: Project["profile"], 
 
 /** The folder, this one or another worktree's, that has a branch taken out, or null where none has. */
 function folderOf(root: string, ref: string): string | null {
-  const trees = (git(root, "worktree", "list", "--porcelain") ?? "").split(/\r?\n\r?\n/);
-  const tree = trees.find((each) => each.split(/\r?\n/).includes(`branch ${ref}`));
-  return tree === undefined ? null : (/^worktree (.+)$/m.exec(tree)?.[1] ?? null);
+  return worktrees(root)?.find((tree) => tree.branch === ref)?.folder ?? null;
 }
 
 /** What a session does where a work cannot start, in a folder that may be a worktree. */
