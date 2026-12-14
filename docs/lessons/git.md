@@ -29,3 +29,9 @@
 - Symptom: honsha review put in a work's pack, as its own, the changes of six other works that the work had brought in from origin/main after the person merged them on GitHub, and its reviewers read them all.
 - Cause: the base was the merge base with the local main, which follows the host only at honsha work new; and each command and gate took a merge base of its own.
 - Do: take a work's base with workBase in scripts/lib/project.ts, once per command, and hand that commit to every gate and choice; a round keeps in its meta.json the base that it read from, and stands only on the same one.
+
+## 2026-12-14, 0023-clear-merged-works
+
+- Symptom: on Windows, git worktree remove of a worktree that held a junction to a folder outside it deleted the files of that folder, and said nothing of it.
+- Cause: Git for Windows's recursive removal goes into a junction as into a folder; Node.js's rmSync removes the junction itself and follows no link.
+- Do: remove a worktree with removeWorktree in scripts/lib/worktrees.ts, which deletes the folder with rmSync and then runs git worktree remove on the folder that is gone, which only forgets it; never let git delete a worktree's folder.
