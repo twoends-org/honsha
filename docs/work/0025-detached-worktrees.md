@@ -149,7 +149,9 @@ Approved: yes, I approve.
   archiving the work's session leaves it, where it alone stands at the tip of the work's branch and the default branch
   does not: it goes with the same checks as one on the branch, and the branch after it. Where it stays, for any
   reason, the branch stays too. Two worktrees or more at the tip, or the default branch at that commit, leave each of
-  them and the branch, with a line that says why; a worktree on no branch at any other commit is not touched.
+  them and the branch, with a line that says why; a worktree on no branch at any other commit is not touched. A
+  worktree on no branch is judged for one work at most: another merged branch at the same commit is cleared as where
+  none stands, as round 1's finding 1 of the reviewer asked.
 - `scripts/lib/worktrees.ts` reads each worktree's commit, and `removeWorktree` removes one on no branch only where
   it still stands at that commit.
 - The README and `docs/project/architecture.md` say so. A lesson of the machine, `claude-code`, says what archiving a
