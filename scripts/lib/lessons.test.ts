@@ -5,6 +5,7 @@ import {
   checkTopic,
   FIELD_LIMIT,
   lessonsLine,
+  mendTopic,
   parseFields,
   parseTopic,
   sameSymptom,
@@ -176,4 +177,64 @@ test("the start context says that there are lessons, and weighs the same whateve
   assert.deepEqual(lessonsLine({ ...none, hub: ["store"] }), line);
   const many = Array.from({ length: 11 }, (_, index) => `topic-${index + 1}`);
   assert.deepEqual(lessonsLine({ project: many, machine: ["git"], hub: ["store"] }), line);
+});
+
+/** A topic's file of these lessons, one after the other, as `honsha lesson add` writes it. */
+const topicOf = (...numbers: number[]): string =>
+  numbers.reduce<string | null>((text, number) => addLesson(text, "build", lesson(number)), null) ?? "";
+
+const symptoms = (text: string): string[] => parseTopic(text).map((each) => each.symptom);
+
+test("two sides that each added lessons to one topic are mended: the lessons brought in, then the work's own", () => {
+  const mended = mendTopic(topicOf(1), topicOf(1, 2, 3), topicOf(1, 4));
+  assert.deepEqual(mended, { text: topicOf(1, 4, 2, 3), unresolved: null });
+  // Whatever line ends a side has, and a topic that both sides made anew where they open alike.
+  assert.deepEqual(mendTopic(null, topicOf(2).replaceAll("\n", "\r\n"), topicOf(4)), {
+    text: topicOf(4, 2),
+    unresolved: null,
+  });
+  // A lesson that both sides added is held once.
+  assert.deepEqual(symptoms(mendTopic(topicOf(1), topicOf(1, 2, 3), topicOf(1, 2, 4))?.text ?? ""), [
+    "Symptom 1",
+    "Symptom 2",
+    "Symptom 4",
+    "Symptom 3",
+  ]);
+});
+
+/** A topic's file with a note of its author's under the title. */
+const noted = (text: string, note: string): string =>
+  text.replace("# Lessons: build\n", `# Lessons: build\n\n${note}\n`);
+
+test("what stands before the first lesson is mended where one side alone changed it, and not where both did", () => {
+  const mine = mendTopic(topicOf(1), noted(topicOf(1, 2), "Mine."), topicOf(1, 3));
+  assert.deepEqual(mine, { text: noted(topicOf(1, 3, 2), "Mine."), unresolved: null });
+  const theirs = mendTopic(topicOf(1), topicOf(1, 2), noted(topicOf(1, 3), "Theirs."));
+  assert.deepEqual(theirs, { text: noted(topicOf(1, 3, 2), "Theirs."), unresolved: null });
+  assert.equal(mendTopic(topicOf(1), noted(topicOf(1, 2), "Mine."), noted(topicOf(1, 3), "Theirs.")), null);
+  // A topic made anew on both sides, with another title on each.
+  assert.equal(mendTopic(null, topicOf(2), topicOf(3).replace("build", "builds")), null);
+});
+
+test("a lesson that a side changed or took out is not mended", () => {
+  const changed = topicOf(1, 2).replace("- Cause: A cause.", "- Cause: Another cause.");
+  assert.equal(mendTopic(topicOf(1, 2), `${changed}\n## 2026-12-07\n\n- Symptom: More\n`, topicOf(1, 2, 3)), null);
+  assert.equal(mendTopic(topicOf(1, 2), topicOf(1, 2, 3), changed), null);
+  assert.equal(mendTopic(topicOf(1, 2), topicOf(1, 2, 3), topicOf(1)), null);
+  assert.equal(mendTopic(topicOf(1, 2), topicOf(2, 3), topicOf(1, 2, 4)), null);
+});
+
+test("a mended topic over the limit, or with one symptom twice, holds the lessons of both and stays a conflict", () => {
+  const eight = [1, 2, 3, 4, 5, 6, 7, 8];
+  const over = mendTopic(topicOf(...eight), topicOf(...eight, 9, 10), topicOf(...eight, 11));
+  assert.deepEqual(
+    symptoms(over?.text ?? ""),
+    [...eight, 11, 9, 10].map((number) => `Symptom ${number}`),
+  );
+  assert.match(over?.unresolved ?? "", /it would hold 11 lessons, and 10 is the most: make two of them one/);
+
+  const same = addLesson(topicOf(1), "build", { ...lesson(2), heading: "2026-12-07", cause: "Another cause." });
+  const twice = mendTopic(topicOf(1), topicOf(1, 2), same);
+  assert.deepEqual(symptoms(twice?.text ?? ""), ["Symptom 1", "Symptom 2", "Symptom 2"]);
+  assert.match(twice?.unresolved ?? "", /two lessons hold the symptom "Symptom 2": make them one/);
 });

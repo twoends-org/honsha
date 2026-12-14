@@ -186,6 +186,65 @@ export function addLesson(text: string | null, topic: string, lesson: Lesson): s
   return `${[head, "", ...renderLesson(lesson)].join("\n")}\n`;
 }
 
+/** A topic's file in parts: what stands before its first lesson, and each lesson as its text, from its heading. */
+function partsOf(text: string): { head: string; lessons: string[] } {
+  const head: string[] = [];
+  const lessons: string[][] = [];
+  for (const line of text.replaceAll("\r\n", "\n").split("\n")) {
+    if (HEADING_LINE.test(line)) lessons.push([line]);
+    else (lessons.at(-1) ?? head).push(line);
+  }
+  return { head: head.join("\n").trimEnd(), lessons: lessons.map((lines) => lines.join("\n").trimEnd()) };
+}
+
+/** The symptoms of lessons, each given as its text. */
+const symptomsOf = (lessons: string[]): string[] =>
+  lessons.flatMap((lesson) => parseTopic(lesson).map((each) => each.symptom));
+
+export interface MendedTopic {
+  /** The topic's file with the lessons of both sides. */
+  text: string;
+  /** Why the file stays a conflict for the session to resolve, or null where it is mended. */
+  unresolved: string | null;
+}
+
+/**
+ * A topic's file mended after a merge, from its three versions: the one that both sides had (null where both made
+ * the file), the work's (`ours`) and the one brought in (`theirs`). It mends only where both sides added lessons to
+ * the ones that they had, and left them as they were: what stands before the first lesson may have changed on one
+ * side alone. The lessons brought in come first, then the work's own that they do not hold. Gives null where it
+ * cannot be mended, as where a side changed or took out a lesson: that is the session's to judge. A topic that the
+ * mending would take over the limit, or where two lessons would hold one symptom, has its text and stays a conflict.
+ */
+export function mendTopic(base: string | null, ours: string, theirs: string): MendedTopic | null {
+  const common = base === null ? null : partsOf(base);
+  const mine = partsOf(ours);
+  const brought = partsOf(theirs);
+  let head: string;
+  if (mine.head === brought.head || common?.head === mine.head) head = brought.head;
+  else if (common?.head === brought.head) head = mine.head;
+  else return null;
+  const had = common?.lessons ?? [];
+  const keeps = (side: string[]): boolean => had.every((lesson, index) => side[index] === lesson);
+  if (!keeps(mine.lessons) || !keeps(brought.lessons)) return null;
+  const added = mine.lessons.slice(had.length).filter((lesson) => !brought.lessons.includes(lesson));
+  const lessons = [...brought.lessons, ...added];
+  const text = `${[head, ...lessons].filter((part) => part !== "").join("\n\n")}\n`;
+
+  const reasons: string[] = [];
+  if (lessons.length > TOPIC_CAP) {
+    reasons.push(
+      `it would hold ${lessons.length} lessons, and ${TOPIC_CAP} is the most: make two of them one, or take out one that no longer holds`,
+    );
+  }
+  const theirsAdded = symptomsOf(brought.lessons.slice(had.length));
+  for (const symptom of symptomsOf(added)) {
+    if (theirsAdded.some((other) => sameSymptom(other, symptom)))
+      reasons.push(`two lessons hold the symptom "${cut(symptom)}": make them one`);
+  }
+  return { text, unresolved: reasons.length === 0 ? null : reasons.join("; ") };
+}
+
 /** How many of these words a lesson holds, in its topic or in its text, whatever their case. */
 export function wordsHeld(topic: string, lesson: Lesson, words: string[]): number {
   const text = [topic, lesson.symptom, lesson.cause, lesson.do].join("\n").toLowerCase();
