@@ -3,9 +3,9 @@
 // them. The machine's are in the plugin's folder of the person's home, written from any project. The hub's are files
 // of the repository of the hub that the machine names: every project reads them, and they are written there alone.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
-import { join, relative } from "node:path";
-import { hubHere, isFile, isFolder } from "../lib/hub.ts";
+import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
+import { hubHere, isFile, isFolder, isOfHub } from "../lib/hub.ts";
 import {
   addLesson,
   checkTopic,
@@ -96,21 +96,21 @@ export function lessonTopics(root: string): Record<Store, string[]> {
 /**
  * The folder that a lesson of this store is written in. A lesson of the hub's is a file of the hub's repository, and
  * so it is written in that repository alone, as a project's is in its own: a session that works on another project
- * writes nothing in the hub.
+ * writes nothing in the hub. It is written in the folder of the work that learnt it, which may be another worktree of
+ * the hub's repository than the folder that the machine names, and it is committed with that work.
  */
 function writtenIn(root: string, store: Store): string {
   if (store === "project") return join(root, LESSONS_FOLDER);
   if (store === "machine") return join(homeFolder(), MACHINE_LESSONS);
   const hub = hubHere();
   // A machine that names no hub hears what one with a hub does: how a hub is named is the person's, and no next step.
-  // The two paths may name one folder in two ways, through a link or a short name: compare what they lead to.
-  if (hub === null || !isFolder(hub) || relative(realpathSync.native(root), realpathSync.native(hub)) !== "") {
+  if (hub === null || !isOfHub(root, hub)) {
     throw new Error(
       "the hub's lessons are written in the hub's own repository, with a work of it. Write this one as the project's " +
         "(`honsha lesson add project <topic>`), and tell the person that it may hold for other projects",
     );
   }
-  return join(hub, HUB_LESSONS);
+  return join(root, HUB_LESSONS);
 }
 
 /** `fields` is the lesson as its author gives it, on three lines. `today` is the day, as `2026-12-06`. */
@@ -137,7 +137,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   }
 
   const file = join(target, `${topic}.md`);
-  const others = topicsOf(root, store).map((each) => each.topic);
+  const others = topicsIn(target).map((each) => each.topic);
   let text: string;
   try {
     text = addLesson(existsSync(file) ? readFileSync(file, "utf8") : null, topic, { heading, ...lesson });

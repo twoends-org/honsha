@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -7,6 +7,7 @@ import { writeHub } from "../lib/hub.ts";
 import { homeFolder } from "../lib/paths.ts";
 import {
   closeOnYes,
+  commitFile,
   fillWork,
   isolateGit,
   joinedProject,
@@ -157,6 +158,82 @@ test("a lesson of the hub's is written in the hub's own repository alone, with a
   writeHub(homeFolder(), link);
   lessonAdd(own, "hub", "shell", HEREDOC, TODAY, () => {});
   assert.ok(existsSync(join(own, "lessons", "shell.md")));
+});
+
+test("a lesson of the hub's is written from every worktree of the hub's repository, in the folder of its work", () => {
+  const hub = joinedHub();
+  // The hub's main folder has a work of its own open, which wrote a topic that is not committed yet.
+  workNew(hub, { slug: "first", lane: "quick", today: TODAY }, () => {});
+  mkdirSync(join(hub, "lessons"));
+  writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(hub, "worktree", "add", "--quiet", "--detach", tree, "main");
+  assert.throws(() => lessonAdd(tree, "hub", "build", LOCKFILE, TODAY, () => {}), /is no work's branch/);
+  workNew(tree, { slug: "second", lane: "quick", today: TODAY }, () => {});
+  const name = mustGit(tree, "branch", "--show-current").replace("work/", "");
+
+  const shown = capture((log) => lessonAdd(tree, "hub", "build", LOCKFILE, TODAY, log));
+  assert.match(shown, /^added {4}lessons\/build\.md \(1 of 10\)\nCommit it with the work\.$/);
+  assert.match(
+    readFileSync(join(tree, "lessons", "build.md"), "utf8"),
+    new RegExp(`^# Lessons: build\\n\\n## 2026-12-06, ${name}\\n\\n- Symptom: The build passes`),
+  );
+  // A new topic is set beside those of the folder where it is written, and the main folder's are not there.
+  const next = capture((log) => lessonAdd(tree, "hub", "shell", HEREDOC, TODAY, log));
+  assert.match(next, /\n"shell" is a new topic\. If the lesson belongs to one of these, move it there: build\.\n/);
+  assert.deepEqual(readdirSync(join(hub, "lessons")), ["store.md"]);
+
+  // The machine may name a worktree of the hub, and the work be open in the main folder.
+  writeHub(homeFolder(), tree);
+  lessonAdd(hub, "hub", "ci", LOCKFILE, TODAY, () => {});
+  assert.deepEqual(readdirSync(join(hub, "lessons")).toSorted(), ["ci.md", "store.md"]);
+  assert.ok(!existsSync(join(tree, "lessons", "ci.md")));
+
+  // A closed work writes nothing, in a worktree as in the main folder.
+  fillWork(tree, name);
+  closeOnYes(tree, TODAY, () => {});
+  assert.throws(
+    () => lessonAdd(tree, "hub", "tests", LOCKFILE, TODAY, () => {}),
+    /is closed, and a lesson of the hub's is committed with an open work/,
+  );
+  assert.ok(!existsSync(join(tree, "lessons", "tests.md")));
+});
+
+test("a clone of the hub, or another folder of the hub's repository, is not the hub", () => {
+  const hub = joinedHub();
+  const clone = join(temporaryFolder(), "clone");
+  mustGit(hub, "clone", "--quiet", hub, clone);
+  workNew(clone, { slug: "copy", lane: "quick", today: TODAY }, () => {});
+  assert.throws(
+    () => lessonAdd(clone, "hub", "build", LOCKFILE, TODAY, () => {}),
+    /the hub's lessons are written in the hub's own repository, with a work of it/,
+  );
+  assert.ok(!existsSync(join(clone, "lessons")));
+  assert.ok(!existsSync(join(hub, "lessons")));
+  // Nor is any folder where the hub that the machine names is gone.
+  rmSync(hub, { recursive: true });
+  assert.throws(
+    () => lessonAdd(clone, "hub", "build", LOCKFILE, TODAY, () => {}),
+    /the hub's lessons are written in the hub's own repository, with a work of it/,
+  );
+
+  // A repository of git that holds the hub in a folder of its own, and a project in another.
+  const whole = temporaryRepository();
+  commitFile(whole, "hub/honsha.json", '{ "verify": [] }\n');
+  commitFile(whole, "other/honsha.json", '{ "verify": [] }\n');
+  writeHub(homeFolder(), join(whole, "hub"));
+  workNew(join(whole, "other"), { slug: "beside", lane: "quick", today: TODAY }, () => {});
+  assert.throws(
+    () => lessonAdd(join(whole, "other"), "hub", "build", LOCKFILE, TODAY, () => {}),
+    /the hub's lessons are written in the hub's own repository, with a work of it/,
+  );
+  assert.ok(!existsSync(join(whole, "other", "lessons")));
+  // The hub's folder in a worktree of that repository is the hub.
+  const tree = join(temporaryFolder(), "tree");
+  mustGit(whole, "worktree", "add", "--quiet", "--detach", tree, "main");
+  workNew(join(tree, "hub"), { slug: "inside", lane: "quick", today: TODAY }, () => {});
+  lessonAdd(join(tree, "hub"), "hub", "build", LOCKFILE, TODAY, () => {});
+  assert.ok(existsSync(join(tree, "hub", "lessons", "build.md")));
 });
 
 test("a store that does not exist, a wrong topic and a wrong lesson write nothing", () => {
