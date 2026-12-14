@@ -10,23 +10,26 @@ isolateGit();
 /** A folder by its one name: git writes a short name, as Windows gives a temporary folder, in full. */
 const real = (folder: string): string => realpathSync.native(folder);
 
-test("the worktrees are listed as git holds them: the main one first, each with its branch and its lock", () => {
+test("the worktrees are listed as git holds them: the main one first, each with its branch, its commit and its lock", () => {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "one\n");
+  const first = mustGit(repository, "rev-parse", "HEAD");
+  commitFile(repository, "b.txt", "two\n");
+  const second = mustGit(repository, "rev-parse", "HEAD");
   const parent = temporaryFolder();
   const named = join(parent, "one with a space");
   const loose = join(parent, "two");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", named);
-  mustGit(repository, "worktree", "add", "--quiet", "--detach", loose);
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", loose, first);
   mustGit(repository, "worktree", "lock", "--reason", "kept\nfor a reason of two lines", loose);
 
   const found = worktrees(repository);
   assert.deepEqual(
-    found?.map(({ branch, locked, main }) => ({ branch, locked, main })),
+    found?.map(({ branch, head, locked, main }) => ({ branch, head, locked, main })),
     [
-      { branch: "refs/heads/main", locked: false, main: true },
-      { branch: "refs/heads/session", locked: false, main: false },
-      { branch: null, locked: true, main: false },
+      { branch: "refs/heads/main", head: second, locked: false, main: true },
+      { branch: "refs/heads/session", head: second, locked: false, main: false },
+      { branch: null, head: first, locked: true, main: false },
     ],
   );
   assert.deepEqual(
@@ -131,6 +134,29 @@ test("a folder that is no longer the worktree that git lists there, on its branc
   const main = worktrees(repository)?.[0];
   assert.ok(main);
   assert.match(removeWorktree(repository, main) ?? "", /repository's main folder/);
+});
+
+test("a worktree on no branch goes where it is still at the commit that git listed, and stays where it moved", () => {
+  const { repository, tree } = withWorktree();
+  mustGit(tree, "switch", "--quiet", "--detach");
+  const at = (folder: string): string => mustGit(folder, "rev-parse", "--short", "HEAD");
+  const entry = listed(repository, tree);
+  const was = at(tree);
+
+  // Another commit, then a branch: the folder is no longer where git listed it.
+  commitFile(tree, "c.txt", "three\n");
+  assert.equal(
+    removeWorktree(repository, entry),
+    `it is at ${at(tree)} on no branch now, not at ${was} on no branch`,
+  );
+  mustGit(tree, "switch", "--quiet", "--create", "other");
+  assert.equal(removeWorktree(repository, entry), `it is on other now, not at ${was} on no branch`);
+  assert.ok(existsSync(join(tree, "c.txt")));
+
+  mustGit(tree, "switch", "--quiet", "--detach");
+  assert.equal(removeWorktree(repository, listed(repository, tree)), null);
+  assert.ok(!existsSync(tree), "the worktree's folder is still there");
+  assert.equal(registered(repository), 1);
 });
 
 /** A deletion that fails, as Windows fails one of a folder that a running program holds. */
