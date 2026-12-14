@@ -9,6 +9,7 @@ import { hub, hubSet } from "./commands/hub.ts";
 import { init } from "./commands/init.ts";
 import { lessonAdd, lessonFind } from "./commands/lesson.ts";
 import { levels, levelsSet, levelsUnset } from "./commands/levels.ts";
+import { relay } from "./commands/relay.ts";
 import { review, reviewRecordKept } from "./commands/review.ts";
 import { topics } from "./commands/topics.ts";
 import { verify } from "./commands/verify.ts";
@@ -285,6 +286,18 @@ const COMMANDS = new Map<string, Command>([
         if (more.length > 0) throw new Error("hub takes one folder at most");
         if (folder === undefined) hub(log);
         else hubSet(here(), folder, log);
+      },
+    },
+  ],
+  [
+    "relay",
+    {
+      usage: "relay",
+      summary:
+        "Print the line by which another session of the machine takes the person's latest message in this one as their word.",
+      run(args) {
+        nothingMore("relay", args);
+        relay(here(), log, process.env.CLAUDE_CODE_SESSION_ID);
       },
     },
   ],
