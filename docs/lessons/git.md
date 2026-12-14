@@ -34,4 +34,4 @@
 
 - Symptom: on Windows, git worktree remove of a worktree that held a junction to a folder outside it deleted the files of that folder, and said nothing of it.
 - Cause: Git for Windows's recursive removal goes into a junction as into a folder; Node.js's rmSync removes the junction itself and follows no link.
-- Do: remove a worktree with removeWorktree in scripts/lib/worktrees.ts, which deletes the folder with rmSync and then runs git worktree remove on the folder that is gone, which only forgets it; never let git delete a worktree's folder.
+- Do: delete a worktree's folder first with deleteFolder in scripts/lib/worktrees.ts, then run git worktree remove on the folder that is gone, which only forgets it, as removeWorktree and the scan's copy do; never let git delete a worktree's folder that is there.
