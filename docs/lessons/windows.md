@@ -17,3 +17,9 @@
 - Symptom: a test of a file whose name ends with a space could not commit it on Windows: Node.js made the file, and git add failed with open("trail.js "): No such file or directory.
 - Cause: Node.js opens a path in its long form, which keeps a space at a name's end; Git for Windows opens it through the Win32 API, which drops spaces and dots at the end of a name. A space at the start stays for both.
 - Do: test on disk a name that starts with a space, as the coverage gate's test of " lead.js" in measures.test.ts does; hold a name that ends with a space in a unit test of the parser, or build its commit from a blob with update-index, as the git lesson says.
+
+## 2026-12-14, 0026-work-update
+
+- Symptom: on Windows, path.relative from a project's root to a file that git named from --show-toplevel climbed out of the repository in a test, though both were in it.
+- Cause: the temporary folder that Node.js gives may hold the 8.3 short name of a folder of its path, where git's --show-toplevel gives the long one: the two name one folder and share no prefix.
+- Do: take a path that git names from the top of the repository to the project's root with git rev-parse --show-prefix, as workUpdate in scripts/commands/work.ts does; never compare a folder that git gives with one that Node.js gives.
