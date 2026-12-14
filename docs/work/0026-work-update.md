@@ -1,10 +1,11 @@
 # 0026 Bring the default branch into a work
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0026-work-update
 - Backlog: 0009
 - Opened: 2026-12-14
+- Closed: 2026-12-14
 
 ## Intent
 
@@ -163,8 +164,22 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 1d8f0d6: reviewer fail (2 medium, 1 low); security-reviewer pass (2 low)
+- Round 2, on f006834: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] docs/lessons/windows.md:23 — The lesson in the file no longer holds the person's Windows account name. The round-1 commit that wrote the lesson still holds the name in both its long and its 8.3 short form, and that commit stays in the branch's history, which `honsha work close` pushes and the plugin never rewrites. Whether that history is rewritten before the push is the person's call.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 231 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit f006834 by `honsha work check`, and closed on 2026-12-14 by `honsha work close`.
