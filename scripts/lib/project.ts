@@ -120,8 +120,9 @@ export function sharedStateFolder(root: string): string {
 }
 
 // The rounds of review that failed since the person last wrote in the session. No command sets the count back but
-// from a message that the session's transcript says the person typed, so that the plugin gives the session no way to
-// grant itself one more round.
+// from a message that the session's transcript says the person typed, or one of theirs that another session relays
+// and that its transcript says they typed after the last of those rounds (below), so that the plugin gives the session
+// no way to grant itself one more round.
 const FAILED_ALONE = "failed-rounds-alone";
 
 export function failedAlone(root: string): number {
@@ -142,8 +143,9 @@ export function countFailedAlone(root: string): number {
 // The close of a work is on the person's word. A command that ends with "stop for their word" writes down the commit
 // that waits for it: `honsha work check` that passes, and the record of an assessment. A message that the session's
 // transcript says the person typed, and that came while that commit waited, makes of it the commit that they answered
-// on, and `honsha work close` closes that commit alone. No command writes the second file but from such a message, so
-// that the plugin gives the session no way to say yes for the person.
+// on, and so does one of theirs that another session relays and that its transcript says they typed after the commit
+// became ready (below); `honsha work close` closes that commit alone. No command writes the second file but from such
+// a message, so that the plugin gives the session no way to say yes for the person.
 //
 // Each file holds the commit on its first line and, after it, the lines of the work's `Verification` that the check's
 // gates gave on that commit, which the person's word carries with the commit: a commit names one tree, so the close
@@ -315,12 +317,17 @@ function settledOf(note: string, numbers: string[] | null): Settled {
 // A message of another session's may relay the person's word: its body holds the line of `honsha relay`, which names a
 // message of theirs in that session's transcript. That message is their word where the transcript is one of a session
 // of this machine, beside this session's, and says that a person wrote it and that it names the work; and, below, that
-// they wrote it after the moment that it answers. What cannot be read yet is read again; why the last relay was refused
-// is kept for the close, which says it, until a new wait or a close.
+// they wrote it after the moment that it answers. A message that cannot be read yet stays noted and is read again: it
+// is not one of which this session's transcript does not tell who sent it, since another session did. Why the newest
+// relay is not the person's word, unread included, is kept for the close, which says it, until a word of theirs is
+// taken, a new wait or a close.
 const REFUSED = "relay-refused";
 
-const EARLY =
-  "the person wrote the message that it names before the check made the commit ready, or before the last round of the review failed";
+const UNREAD = "the message that it names cannot be read in that session's transcript, yet";
+
+const BEFORE_READY = "the person wrote the message that it names before the check made this commit ready";
+
+const BEFORE_FAILED = "the person wrote the message that it names before the last round of the review failed";
 
 /**
  * Whether a path is a transcript beside this session's: a `.jsonl` file in a folder of the folder that holds this
@@ -362,8 +369,9 @@ const refusal = (why: string): Omit<Settled, "awaited"> => ({ writer: "other", a
 function relayedWord(own: string, relay: Relay, numbers: string[] | null): Omit<Settled, "awaited"> {
   if (!besideOwn(own, relay.transcript))
     return refusal("it names a file that is not a session's transcript beside this session's");
+  if (numbers === null) return { writer: "unknown", at: null, refused: null };
   const said = relayedMessage(relay.transcript, relay.id);
-  if (said === null || numbers === null) return { writer: "unknown", at: null, refused: null };
+  if (said === null) return { writer: "unknown", at: null, refused: UNREAD };
   if (said.writer !== "person") return refusal("the message that it names was not written by a person");
   if (!namesWork(said.text, numbers))
     return refusal(`the message that it names does not name the work: ${numbers.join(" or ")}`);
@@ -401,6 +409,19 @@ function answers(heard: { awaited: string | null; at: number | null }, moments: 
 }
 
 /**
+ * A word relayed from another session, as the moments that wait for it take it. One that does not answer the commit
+ * that waits says so, though it answers the rounds that failed alone, which it then sets back; one that answers
+ * nothing is not the person's word.
+ */
+function timed(settled: Settled, moments: Moments): Settled {
+  if (settled.writer !== "person" || settled.at === null) return settled;
+  const [commit, rounds] = answers(settled, moments);
+  if (commit) return settled;
+  const why = moments.awaited !== null ? BEFORE_READY : moments.failed !== null && !rounds ? BEFORE_FAILED : null;
+  return { ...settled, writer: rounds ? "person" : "other", refused: why };
+}
+
+/**
  * Reads who wrote the messages noted: one of the person's is their word, one of another's is dropped, and one that
  * the transcript does not tell of yet stays. Gives how many stay.
  */
@@ -416,20 +437,15 @@ function settleHeard(root: string): number {
   for (const older of notes.slice(HEARD_MOST)) rmSync(older, { force: true });
   const numbers = workNumbers(root);
   const moments = momentsOf(state);
-  const read = notes.slice(0, HEARD_MOST).map((note) => {
-    const settled = settledOf(note, numbers);
-    // A word relayed from another session that answers nothing came before the moments that wait for it.
-    if (settled.writer === "person" && !answers(settled, moments).includes(true)) {
-      return { note, ...settled, writer: "other" as const, refused: EARLY };
-    }
-    return { note, ...settled };
-  });
+  const read = notes.slice(0, HEARD_MOST).map((note) => ({ note, ...timed(settledOf(note, numbers), moments) }));
   const theirs = read.filter(({ writer }) => writer === "person");
   if (theirs.length > 0) heardPerson(root, theirs);
-  const why = read.find(({ refused }) => refused !== null)?.refused;
-  if (why !== undefined && why !== null) writeFileSync(join(state, REFUSED), `${why}\n`);
+  // The newest message that is the person's word, or that relays it and is refused, says whether one is refused now.
+  const newest = read.find(({ writer, refused }) => writer === "person" || refused !== null);
+  if (newest?.refused) writeFileSync(join(state, REFUSED), `${newest.refused}\n`);
+  else if (newest !== undefined) rmSync(join(state, REFUSED), { force: true });
   for (const { note, writer } of read) if (writer !== "unknown") rmSync(note, { force: true });
-  return read.filter(({ writer }) => writer === "unknown").length;
+  return read.filter(({ writer, refused }) => writer === "unknown" && refused === null).length;
 }
 
 /** How many messages came while the word was awaited, of which the transcript does not tell who wrote them. */

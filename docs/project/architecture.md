@@ -69,7 +69,8 @@
   the commands that settle the notes read in its line that another session sent it, then read the transcript that it
   names, `scripts/lib/transcript.ts`: it is the person's word only where that transcript lies in a folder beside the
   folder of this session's own, and its line says that a person wrote the message, after the moment that it answers,
-  and that the message names the work, `scripts/lib/project.ts`. What fails is dropped, and the close says why.
+  and that the message names the work, `scripts/lib/project.ts`. What fails is dropped, and the close says why; a
+  message that cannot be read yet stays noted, and the close says that too.
 - **Bringing the default branch in**: `honsha work update`, on an open work with nothing uncommitted, fetches
   origin's default branch where the profile names a host and merges it into the work's branch, never by a rebase; it
   pushes nothing. A conflict in a topic's file of lessons, the project's or in the hub's repository the hub's, is

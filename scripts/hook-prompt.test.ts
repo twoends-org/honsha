@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
 import { randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, rmSync, utimesSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
@@ -375,7 +375,7 @@ test("a relayed message of the person's that names the work, written after the c
 test("a relayed message that a person did not write, that came before the check, or that names no work is not the word", () => {
   const cases = [
     { words: "yes, close 0001", at: later(), kind: "peer", why: /not written by a person/ },
-    { words: "yes, close 0001", at: earlier(), kind: "human", why: /before/ },
+    { words: "yes, close 0001", at: earlier(), kind: "human", why: /before the check made this commit ready/ },
     { words: "yes, close it", at: later(), kind: "human", why: /does not name the work.*0001.*0073/ },
     { words: "yes, close 10001 and 00730", at: later(), kind: "human", why: /does not name the work/ },
   ];
@@ -417,7 +417,7 @@ test("a relay that names a file that is not a session's transcript beside this s
   }
 });
 
-test("a relayed message whose transcript cannot be read yet stays noted, and is read again", () => {
+test("a relayed message whose transcript cannot be read yet stays noted, says so, and is read again", () => {
   const repository = onWork();
   const transcript = sessionTranscript([]);
   const head = mustGit(repository, "rev-parse", "HEAD");
@@ -425,11 +425,12 @@ test("a relayed message whose transcript cannot be read yet stays noted, and is 
   const other = sessionTranscript([], "other");
   relayed(repository, transcript, relayLine("u-1", other));
   assert.equal(answeredOn(repository, head), false);
-  assert.equal(unreadMessages(repository), 1);
-  assert.equal(refusedRelay(repository), null);
+  // It is no message of which this session's transcript does not say who sent it: another session did.
+  assert.equal(unreadMessages(repository), 0);
+  assert.match(refusedRelay(repository) ?? "", /cannot be read in that session's transcript, yet/);
   addLine(other, typed("u-1", "yes, close 0001", later()));
   assert.equal(answeredOn(repository, head), true);
-  assert.equal(unreadMessages(repository), 0);
+  assert.equal(refusedRelay(repository), null);
 });
 
 test("the line of a relay in a subagent's report, or in the person's own message, relays nothing", () => {
@@ -458,8 +459,25 @@ test("a relayed word after the last failed round lets the review go on, and one 
   const before = sessionTranscript([typed("u-1", "go on with 0001", earlier())], "other");
   relayed(repository, transcript, relayLine("u-1", before));
   assert.equal(failedAlone(repository), 1);
-  assert.match(refusedRelay(repository) ?? "", /before/);
+  assert.match(refusedRelay(repository) ?? "", /before the last round of the review failed/);
   const after = sessionTranscript([typed("u-2", "go on with 0073", later())], "other");
   relayed(repository, transcript, relayLine("u-2", after));
   assert.equal(failedAlone(repository), 0);
+  assert.equal(refusedRelay(repository), null);
+});
+
+test("a relayed word after the last failed round and before the check lets the review go on, and closes nothing", () => {
+  const repository = onWork();
+  const transcript = sessionTranscript([]);
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  // A round failed alone two minutes ago, the person wrote a minute ago, and the check made the commit ready now.
+  countFailedAlone(repository);
+  const failed = new Date(Date.now() - 120_000);
+  utimesSync(join(repository, ".git", "honsha", "failed-rounds-alone"), failed, failed);
+  awaitWord(repository, head);
+  const other = sessionTranscript([typed("u-1", "go on with 0001", earlier())], "other");
+  relayed(repository, transcript, relayLine("u-1", other));
+  assert.equal(failedAlone(repository), 0);
+  assert.equal(answeredOn(repository, head), false);
+  assert.match(refusedRelay(repository) ?? "", /before the check made this commit ready/);
 });

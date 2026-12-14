@@ -80,7 +80,9 @@ and writes the commit alone, and the close then runs the gates. A check of an op
 it examines anything, so that one that fails leaves the close nothing to take. A message of the person's that another
 session relays answers the commit that waits where it came after the commit became ready, as the time of the file
 that waits for the word says, and the rounds that failed alone where it came after the last of them, as the time of
-their count says; why the last relay was refused is kept beside them until the next wait or the close.
+their count says; one that came after the rounds but before the commit became ready sets the count back and closes
+nothing. Why the newest relay is not the word, its message unread yet included, is kept beside them until a word of
+the person's is taken, the next wait or the close.
 
 **The sessions' transcripts**: in the plugin's folder that every worktree of a clone shares, one file a session, named
 by the platform's id of it, that holds the absolute path of its transcript. The hook of a message writes it, and

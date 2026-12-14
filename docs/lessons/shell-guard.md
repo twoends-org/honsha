@@ -17,3 +17,9 @@
 - Symptom: Each round of review of 0016 found new ways to make two dots that a check for .. in a line's text could not see: braces, a $'...' text, a glob that matches the .. entry on an older bash, PowerShell's escape of a sign by its code.
 - Cause: A shell expands a word before it is a path, so a check that reads the path as text would have to copy every expansion of both shells, and each one it misses opens a hole again.
 - Do: In scripts/lib/gate.ts, where a path's text matters, refuse a line with one of the guard's signs of expansion ($, a backtick, a brace, *, ? or [) outside single quotes, PowerShell's typographic ones included, rather than chase forms; what a line computes as it runs stays outside the list.
+
+## 2026-12-14, 0027-relayed-word
+
+- Symptom: Working on the plugin, a Bash call that wrote or searched a test holding the name of a file of the person's word, or of the plugin's folder inside git's own, was refused before it ran by the installed plugin's shell guard.
+- Cause: The guard of the installed plugin refuses a line that names those files, whatever the line does with them, and a heredoc or a pattern that holds their names is part of the line.
+- Do: Change and search such a file with the Edit, Read and Grep tools, not through Bash; and run its tests by the test file's name alone.

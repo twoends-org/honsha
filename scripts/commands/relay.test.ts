@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { spawnSync } from "node:child_process";
 import { join } from "node:path";
 import { test } from "node:test";
+import { PLUGIN_ROOT } from "../lib/paths.ts";
 import { recordSession } from "../lib/sessions.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../lib/testing.ts";
 import { fromSession, line, sessionTranscript, typed } from "../lib/transcript-testing.ts";
@@ -72,4 +74,28 @@ test("where it cannot say which message is the person's latest, it relays nothin
 
 test("outside a project that has joined it relays nothing", () => {
   assert.throws(() => relay(temporaryFolder(), () => {}, "s-1"), /honsha\.json/);
+});
+
+test("`honsha relay` reads the session's id from the environment that the platform sets, and takes nothing after it", () => {
+  const repository = joined();
+  const transcript = sessionTranscript([typed("u-2", "yes, close 0073", "2026-12-14T19:38:36.920Z")]);
+  recordSession(repository, "s-1", transcript);
+  const run = (args: string[], session?: string): { status: number | null; output: string; errors: string } => {
+    const env = { ...process.env, CLAUDE_CODE_SESSION_ID: session };
+    if (session === undefined) delete env.CLAUDE_CODE_SESSION_ID;
+    const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "cli.ts"), "relay", ...args], {
+      cwd: repository,
+      env,
+      encoding: "utf8",
+    });
+    return { status: result.status, output: result.stdout, errors: result.stderr };
+  };
+  const relayed = run([], "s-1");
+  assert.equal(relayed.status, 0, relayed.errors);
+  assert.match(relayed.output, new RegExp(`^relayed-word u-2 ${transcript.replaceAll("\\", "/")}$`, "m"));
+  assert.match(run([]).errors, /CLAUDE_CODE_SESSION_ID is not set/);
+  const more = run(["u-2"], "s-1");
+  assert.notEqual(more.status, 0);
+  assert.match(more.errors, /takes nothing after it/);
+  assert.equal(more.output, "");
 });

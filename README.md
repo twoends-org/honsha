@@ -57,7 +57,8 @@ It is being built step by step. This file names only what exists.
   nothing in it from a project.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
-  the session, which a hook of their own message records. The platform starts that hook for messages that no person
+  the session, or another session has relayed a word of theirs written since (below), which a hook of their own
+  message records. The platform starts that hook for messages that no person
   wrote too, and tells it of none who wrote it: it writes that in the session's transcript, after the hook has run. So
   the hook notes the message, and the commands that need the person's word read its line in the transcript, which
   says where it came from. Only one that the transcript says a person typed is theirs: the notice that an agent or a
@@ -73,8 +74,8 @@ It is being built step by step. This file names only what exists.
   the plugin takes that message for their word only where that transcript lies beside the second's own, says that a
   person wrote the message, after the check that made the commit ready (or after the last failed round), and the
   message names the work: its number in four digits, or that of the backlog entry that it carries out. What another
-  session says is still never the word by itself, nor is the line in an agent's report; a relay whose transcript cannot
-  be read yet is read again, and the close says which check refused one. The hook of a message records which
+  session says is still never the word by itself, nor is the line in an agent's report; a relay whose message cannot
+  be read yet is read again, and the close says that, or which check refused one. The hook of a message records which
   transcript its session writes, and the command reads it by the id that the platform sets in the session's shell,
   `CLAUDE_CODE_SESSION_ID`. A plan's approval may come so too: the session writes the words that it relays, and the
   plugin checks them no more than an approval given in the session.
