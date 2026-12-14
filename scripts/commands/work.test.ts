@@ -1147,6 +1147,11 @@ test("bringing the default branch in mends the lessons that two works added to o
   assert.deepEqual(symptomsIn(repository, file), ["one", "brought in", "the work's"]);
   assert.match(shown, /^mended {3}docs\/lessons\/git\.md: the lessons of both sides$/m);
   assert.match(shown, /^merged {3}origin\/main into work\/0001-add-login: 2 commits brought in$/m);
+  // Git's lines of the conflicts are no part of the message.
+  assert.equal(
+    mustGit(repository, "log", "-1", "--format=%B"),
+    "Merge remote-tracking branch 'origin/main' into work/0001-add-login",
+  );
   assert.equal(mustGit(repository, "rev-parse", "HEAD^2"), mustGit(repository, "rev-parse", "origin/main"));
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
@@ -1184,7 +1189,7 @@ test("at any other conflict the merge stops in progress, with the lessons mended
   assert.match(shown, /^conflict README\.md$/m);
   assert.match(
     error,
-    /^the merge of origin\/main stops at 1 conflict: resolve each file named above so that it holds what both sides mean, `git add` it, then `git commit --no-edit`; or go back with `git merge --abort`\. Then the work takes another round of review: `honsha review`$/,
+    /^the merge of origin\/main stops at 1 conflict: resolve each file named above so that it holds what both sides mean, `git add` it, then `git commit --no-edit --cleanup=strip`; or go back with `git merge --abort`\. Then the work takes another round of review: `honsha review`$/,
   );
   assert.equal(unmerged(repository), "README.md");
   assert.ok(tryGit(repository, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").ok);
@@ -1193,7 +1198,7 @@ test("at any other conflict the merge stops in progress, with the lessons mended
   // While the merge is in progress, the command changes nothing.
   assert.match(
     updating(repository).error,
-    /^a merge is in progress: resolve its files, `git add` them and `git commit --no-edit`/,
+    /^a merge is in progress: resolve each of its files, `git add` it, then `git commit --no-edit --cleanup=strip`/,
   );
 });
 
@@ -1235,9 +1240,10 @@ test("bringing the default branch in changes nothing on a closed work, over chan
   rmSync(join(repository, "loose.txt"));
 
   mustGit(repository, "remote", "set-url", "origin", join(temporaryFolder(), "gone"));
-  assert.match(
+  // What git said is not shown: it may hold the address of origin, credentials and all.
+  assert.equal(
     updating(repository).error,
-    /^origin did not answer, so nothing was brought in: run this again once it does/,
+    "origin did not answer, so nothing was brought in: run this again once it does",
   );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
   assert.ok(!existsSync(join(repository, "merged.txt")));
@@ -1287,4 +1293,71 @@ test("where the default branch is not a branch here, nothing is brought in", () 
   fillWork(repository, "0001-add-login");
   mustGit(repository, "branch", "--quiet", "-D", "main");
   assert.match(updating(repository).error, /^main is not a branch here, so nothing was brought in$/);
+});
+
+test("in a project whose root is a folder of the repository, its lessons are mended and a file outside it is named", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "app/honsha.json", `${JSON.stringify({ verify: [PASSES] })}\n`);
+  const outside = "docs/lessons/git.md";
+  const inside = `app/${outside}`;
+  for (const file of [inside, outside]) commitFile(repository, file, topicOf("one"));
+  const app = join(repository, "app");
+  open(app, "add-login", "standard");
+  for (const file of [inside, outside]) writeFileSync(join(repository, file), topicOf("one", "the work's"));
+  fillWork(app, "0001-add-login");
+  const tree = join(temporaryFolder(), "main");
+  mustGit(repository, "worktree", "add", "--quiet", tree, "main");
+  for (const file of [inside, outside]) writeFileSync(join(tree, file), topicOf("one", "brought in"));
+  mustGit(tree, "commit", "--quiet", "--all", "--message", "docs(lessons): add one");
+
+  const { shown, error } = updating(app);
+  assert.match(shown, /^mended {3}app\/docs\/lessons\/git\.md: the lessons of both sides$/m);
+  assert.match(shown, /^conflict docs\/lessons\/git\.md$/m);
+  assert.match(error, /stops at 1 conflict/);
+  assert.deepEqual(symptomsIn(app, outside), ["one", "brought in", "the work's"]);
+  assert.equal(unmerged(repository), outside);
+});
+
+test("a topic's file that a side made a link is not mended, and nothing is written through it", () => {
+  const repository = joinedProject();
+  // Links are kept as plain files that hold their target, so that the test runs alike where links cannot be made.
+  mustGit(repository, "config", "core.symlinks", "false");
+  const file = "docs/lessons/git.md";
+  commitFile(repository, file, topicOf("one"));
+  /** Makes the file a link, whose target is a topic's text, in the folder's index, and commits it. */
+  const link = (folder: string, symptoms: string[]): void => {
+    const target = join(temporaryFolder(), "target");
+    writeFileSync(target, topicOf(...symptoms));
+    const blob = mustGit(folder, "hash-object", "-w", target);
+    mustGit(folder, "update-index", "--cacheinfo", `120000,${blob},${file}`);
+    mustGit(folder, "checkout", "--", file);
+    mustGit(folder, "commit", "--quiet", "--all", "--message", "docs(lessons): link the topic");
+  };
+  open(repository, "add-login", "standard");
+  fillWork(repository, "0001-add-login");
+  link(repository, ["one", "the work's"]);
+  const tree = join(temporaryFolder(), "main");
+  mustGit(repository, "worktree", "add", "--quiet", tree, "main");
+  link(tree, ["one", "brought in"]);
+
+  const { shown, error } = updating(repository);
+  assert.doesNotMatch(shown, /mended/);
+  assert.match(shown, /^conflict docs\/lessons\/git\.md$/m);
+  assert.match(error, /stops at 1 conflict/);
+  assert.equal(unmerged(repository), file);
+});
+
+test("a file in conflict whose name holds a control character is named as the plugin quotes a name", () => {
+  const repository = joinedProject();
+  const odd = "odd\u007fname.txt";
+  commitFile(repository, odd, "one\n");
+  open(repository, "add-login", "standard");
+  fillWork(repository, "0001-add-login");
+  commitFile(repository, odd, "the work's\n");
+  const tree = join(temporaryFolder(), "main");
+  mustGit(repository, "worktree", "add", "--quiet", tree, "main");
+  commitFile(tree, odd, "brought in\n");
+
+  const { shown } = updating(repository);
+  assert.ok(shown.split("\n").includes('conflict "odd\\u007fname.txt"'), shown);
 });

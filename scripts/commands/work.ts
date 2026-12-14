@@ -56,6 +56,7 @@ import { removeWorktree, type Worktree, worktrees } from "../lib/worktrees.ts";
 import { passGates, type Gates } from "./gates.ts";
 import { templateDocuments } from "./init.ts";
 import { lessonsForWork, lessonsOfWork } from "./lesson.ts";
+import { shownName } from "../lib/review.ts";
 import { reviewStanding, type ReviewStanding } from "./review.ts";
 import { dependenciesVerified, secretsVerified, type Scan } from "./scans.ts";
 
@@ -662,6 +663,75 @@ function isLessonsTopic(path: string, inHub: boolean): boolean {
   );
 }
 
+/** A version of a file that a merge left in conflict, as git holds it: its mode and its blob. */
+interface Stage {
+  mode: string;
+  blob: string;
+}
+
+/** The files that a merge left in conflict, by their path from the top of the repository, each with its versions by stage. */
+function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
+  const files = new Map<string, Map<number, Stage>>();
+  // `:/` names the whole repository, whatever folder of it the project's root is.
+  for (const entry of mustGitNames(root, "ls-files", "--unmerged", "--full-name", "--", ":/")) {
+    const [, mode = "", blob = "", stage = "", path = ""] = /^(\d+) ([0-9a-f]+) ([123])\t(.+)$/s.exec(entry) ?? [];
+    const stages = files.get(path) ?? new Map<number, Stage>();
+    stages.set(Number(stage), { mode, blob });
+    files.set(path, stages);
+  }
+  return files;
+}
+
+/**
+ * Mends what it can of the conflicts that a merge left: the topics' files of lessons where both sides only added
+ * lessons, each a plain file on both sides, which it writes and stages. Gives a line for each conflict that is left,
+ * with its reason where it has one: the session resolves them.
+ */
+function mendConflicts(root: string, log: Log): string[] {
+  // Git names a file from the top of the repository, and the project's root may be a folder inside it.
+  const prefix = mustGit(root, "rev-parse", "--show-prefix");
+  const hub = hubHere();
+  const inHub = hub !== null && isOfHub(root, hub);
+  const left: string[] = [];
+  for (const [path, stages] of unmergedFiles(root)) {
+    const shown = shownName(path);
+    const fromRoot = path.startsWith(prefix) ? path.slice(prefix.length) : null;
+    // The version that both sides had, the work's and the one brought in: read where each is a plain file, never a
+    // link, so that what is written in its place stays in the repository.
+    const read = (number: number): string | null => {
+      const stage = stages.get(number);
+      return stage?.mode.startsWith("100") === true ? git(root, "cat-file", "blob", stage.blob) : null;
+    };
+    const [base, ours, theirs] = [read(1), read(2), read(3)];
+    const mended =
+      fromRoot !== null &&
+      isLessonsTopic(fromRoot, inHub) &&
+      (base !== null || !stages.has(1)) &&
+      ours !== null &&
+      theirs !== null
+        ? mendTopic(base, ours, theirs)
+        : null;
+    if (fromRoot === null || mended === null) {
+      left.push(shown);
+      continue;
+    }
+    writeFileSync(join(root, fromRoot), mended.text);
+    if (mended.unresolved !== null) {
+      left.push(`${shown}: ${mended.unresolved}`);
+      continue;
+    }
+    mustGit(root, "add", "--", fromRoot);
+    log(`mended   ${shown}: the lessons of both sides`);
+  }
+  return left;
+}
+
+/**
+ * How a merge that stopped is finished: git keeps the lines of its conflicts, as comments, in a message that is not
+ * edited, unless it is told to strip them.
+ */
+const FINISH_MERGE = "`git add` it, then `git commit --no-edit --cleanup=strip`; or go back with `git merge --abort`";
+
 /**
  * `honsha work update`: brings the default branch into the work's, with a merge and never a rebase, since the branch
  * may be pushed and nothing is forced: origin's, fetched first, where the profile names a host, and the local one
@@ -677,9 +747,7 @@ export function workUpdate(folder: string, log: Log): void {
     );
   }
   if (git(root, "rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null) {
-    throw new Error(
-      "a merge is in progress: resolve its files, `git add` them and `git commit --no-edit`, or go back with `git merge --abort`; then run this again",
-    );
+    throw new Error(`a merge is in progress: resolve each of its files, ${FINISH_MERGE}; then run this again`);
   }
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") {
@@ -689,13 +757,9 @@ export function workUpdate(folder: string, log: Log): void {
   }
   const { defaultBranch, provider } = profile;
   const hosted = provider !== "none";
-  if (hosted) {
-    const fetched = tryGit(root, "fetch", "--quiet", "origin", defaultBranch);
-    if (!fetched.ok) {
-      throw new Error(
-        `origin did not answer, so nothing was brought in: run this again once it does\n${fetched.output}`,
-      );
-    }
+  // What git says of a fetch that failed is not shown: it may hold the address of origin, credentials and all.
+  if (hosted && !tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok) {
+    throw new Error("origin did not answer, so nothing was brought in: run this again once it does");
   }
   const from = hosted ? `origin/${defaultBranch}` : defaultBranch;
   const ref = hosted ? `refs/remotes/${from}` : `refs/heads/${from}`;
@@ -713,48 +777,21 @@ export function workUpdate(folder: string, log: Log): void {
   const message = `Merge ${hosted ? "remote-tracking " : ""}branch '${from}' into ${work.branch}`;
   const merged = tryGit(root, "merge", "--no-ff", "--no-edit", "--message", message, ref);
   if (!merged.ok) {
-    // Git names a file from the top of the repository, and the project's root may be a folder inside it.
-    const prefix = mustGit(root, "rev-parse", "--show-prefix");
-    const conflicts = mustGitNames(root, "diff", "--name-only", "--diff-filter=U");
-    if (conflicts.length === 0) {
+    if (git(root, "ls-files", "--unmerged", "--", ":/") === "") {
       const going = git(root, "rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null;
       throw new Error(
         `git did not make the merge${going ? ", which is in progress: go back with `git merge --abort`" : ""}\n${merged.output}`,
       );
     }
-    const hub = hubHere();
-    const inHub = hub !== null && isOfHub(root, hub);
-    const left: string[] = [];
-    for (const path of conflicts) {
-      const fromRoot = path.startsWith(prefix) ? path.slice(prefix.length) : null;
-      // The version that both sides had, the work's and the one brought in, as git holds them for the merge.
-      const stage = (number: number): string | null => git(root, "cat-file", "blob", `:${number}:${path}`);
-      const ours = stage(2);
-      const theirs = stage(3);
-      const mended =
-        fromRoot !== null && isLessonsTopic(fromRoot, inHub) && ours !== null && theirs !== null
-          ? mendTopic(stage(1), ours, theirs)
-          : null;
-      if (fromRoot === null || mended === null) {
-        left.push(path);
-        continue;
-      }
-      writeFileSync(join(root, fromRoot), mended.text);
-      if (mended.unresolved !== null) {
-        left.push(`${path}: ${mended.unresolved}`);
-        continue;
-      }
-      mustGit(root, "add", "--", fromRoot);
-      log(`mended   ${path}: the lessons of both sides`);
-    }
+    const left = mendConflicts(root, log);
     if (left.length > 0) {
       for (const line of left) log(`conflict ${line}`);
       throw new Error(
         `the merge of ${from} stops at ${left.length} conflict${left.length === 1 ? "" : "s"}: resolve each file named above so that it holds what both sides mean, ` +
-          `\`git add\` it, then \`git commit --no-edit\`; or go back with \`git merge --abort\`. Then ${judgedAgain(lane)}`,
+          `${FINISH_MERGE}. Then ${judgedAgain(lane)}`,
       );
     }
-    const committed = tryGit(root, "commit", "--no-edit");
+    const committed = tryGit(root, "commit", "--no-edit", "--cleanup=strip");
     if (!committed.ok) {
       throw new Error(
         `the lessons are mended, and git did not commit the merge, which is in progress: go back with \`git merge --abort\`\n${committed.output}`,
