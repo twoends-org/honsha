@@ -162,15 +162,30 @@ Approved: yes, I approve.
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha work clear`, new, brings the default branch to where the host has it and clears what merged works left:
+  the worktree that has a merged work's branch taken out, that branch, and origin's ref of it, with a line for each
+  thing cleared or left and the reason, or one line where there is nothing to clear.
+- `honsha work new` deletes the branch that it starts from, where that held nothing of its own and follows no other,
+  then clears as `honsha work clear` does; nothing that fails there stops the work from being opened.
+- `scripts/lib/worktrees.ts`, new: the worktrees as git lists them, read with NUL, and `removeWorktree`, which removes
+  one where git would without `--force`, deleting its folder with Node.js, which follows no link, before git forgets
+  it. The scan's copy of the project before the work is deleted by the same function.
+- The README, `docs/project/architecture.md` and `conventions.md` say so, and a lesson of the project, `git`, says
+  that Git for Windows's `git worktree remove` follows a junction out of the worktree.
+- The evals ran once for each case, `pnpm evals --runs 1 --ablation none`: five of five passed.
 
 ### Deviations
 
-none
+- The scope took in `scripts/commands/scans.ts` after round 1's finding 1, by the person's decision written there.
+- Step 3 of the plan was reworded after its approval so that no code is cut at a line's end; it says the same.
 
 ### Left over
 
-nothing
+- What the hub's session does at a merge, archiving the work's session and then running `honsha work clear` from
+  another folder, is the half of the agreed form that belongs to the hub: until it is there, what a merged work left
+  goes at the next `honsha work new`, or when someone runs `honsha work clear`.
+- No test runs the line that says that git could not read the default branch, the works' refs or the worktrees, nor
+  a folder whose real path cannot be read: both are failures of git or of the file system, which no test makes.
 
 ### Review
 
