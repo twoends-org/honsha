@@ -202,7 +202,8 @@ function clearMerged(root: string, defaultBranch: string, log: Log): number {
         atTip.length > 1
           ? "another worktree on no branch stands at that commit too, so which is the work's is not known"
           : `${defaultBranch} stands at that commit too, as where a work is opened`;
-      for (const tree of atTip) say(`left     the worktree ${tree.folder}, on no branch at the tip of ${branch}: ${why}`);
+      for (const tree of atTip)
+        say(`left     the worktree ${tree.folder}, on no branch at the tip of ${branch}: ${why}`);
       continue;
     }
     const tree = onIt ?? atTip[0];

@@ -941,6 +941,14 @@ test("once the person merged a work on the host, clearing takes away its worktre
   assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
 });
 
+/** The line of a worktree on no branch that is taken for a work's, and stays for a reason of its own. */
+const leftOfWork = (name: string, folder: string, reason: string): RegExp =>
+  new RegExp(`^left {5}the worktree .*/${folder}, of work/${name}, on no branch at its tip: ${reason}$`, "m");
+
+/** The line of a worktree on no branch that stays since which is the work's is not known: it says of none that it is. */
+const unknown = (name: string, folder: string, reason: string): RegExp =>
+  new RegExp(`^left {5}the worktree .*/${folder}, on no branch at the tip of work/${name}: ${reason}$`, "m");
+
 test("a worktree on no branch is taken for a merged work's only where it alone stands at the work's tip, and where it holds nothing", () => {
   const repository = joinedProject();
   commitFile(repository, ".gitignore", "node_modules/\n");
@@ -970,14 +978,9 @@ test("a worktree on no branch is taken for a merged work's only where it alone s
   const branches = mustGit(repository, "branch", "--list", "work/*");
 
   const shown = capture((log) => workClear(running.tree, log));
-  const left = (name: string, folder: string, reason: string): RegExp =>
-    new RegExp(`^left {5}the worktree .*/${folder}, of work/${name}, on no branch at its tip: ${reason}$`, "m");
-  assert.match(shown, left("0001-changed", "changed", "it holds changes that are not committed"));
-  assert.match(shown, left("0002-locked", "locked", "it is locked"));
-  assert.match(shown, left("0003-running", "running", "it holds the folder that runs the command"));
-  // Which is the work's is not known: no line says that it is.
-  const unknown = (name: string, folder: string, reason: string): RegExp =>
-    new RegExp(`^left {5}the worktree .*/${folder}, on no branch at the tip of work/${name}: ${reason}$`, "m");
+  assert.match(shown, leftOfWork("0001-changed", "changed", "it holds changes that are not committed"));
+  assert.match(shown, leftOfWork("0002-locked", "locked", "it is locked"));
+  assert.match(shown, leftOfWork("0003-running", "running", "it holds the folder that runs the command"));
   const twice = "another worktree on no branch stands at that commit too, so which is the work's is not known";
   assert.match(shown, unknown("0004-twins", "twins", twice));
   assert.match(shown, unknown("0004-twins", "look", twice));

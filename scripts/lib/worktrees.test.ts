@@ -136,19 +136,18 @@ test("a folder that is no longer the worktree that git lists there, on its branc
   assert.match(removeWorktree(repository, main) ?? "", /repository's main folder/);
 });
 
+/** The commit that a folder stands on, as git shortens it. */
+const at = (folder: string): string => mustGit(folder, "rev-parse", "--short", "HEAD");
+
 test("a worktree on no branch goes where it is still at the commit that git listed, and stays where it moved", () => {
   const { repository, tree } = withWorktree();
   mustGit(tree, "switch", "--quiet", "--detach");
-  const at = (folder: string): string => mustGit(folder, "rev-parse", "--short", "HEAD");
   const entry = listed(repository, tree);
   const was = at(tree);
 
   // Another commit, then a branch: the folder is no longer where git listed it.
   commitFile(tree, "c.txt", "three\n");
-  assert.equal(
-    removeWorktree(repository, entry),
-    `it is at ${at(tree)} on no branch now, not at ${was} on no branch`,
-  );
+  assert.equal(removeWorktree(repository, entry), `it is at ${at(tree)} on no branch now, not at ${was} on no branch`);
   mustGit(tree, "switch", "--quiet", "--create", "other");
   assert.equal(removeWorktree(repository, entry), `it is on other now, not at ${was} on no branch`);
   assert.ok(existsSync(join(tree, "c.txt")));
