@@ -8,7 +8,8 @@ import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
-const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 const NAME = "0001-add-login";
 const REPORT = "coverage/lcov.info";
 
@@ -45,7 +46,7 @@ function measured(
   commitFile(repository, "report.mjs", WRITER);
   commitFile(repository, "lcov.txt", report);
   for (const [file, text] of Object.entries(before)) commitFile(repository, file, text);
-  workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane, now: NOW }, () => {});
   fillWork(repository, NAME);
   for (const [file, text] of Object.entries(added)) commitFile(repository, file, text);
   return repository;
@@ -64,7 +65,7 @@ test("a work whose added lines the tests run as the profile asks can close, and 
     capture((log) => workCheck(repository, log)),
     new RegExp(`^passed {3}coverage: ${said}, and the profile asks for 90%$`, "m"),
   );
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const file = readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8");
   assert.match(file, new RegExp(`^- coverage: ${said}, and the profile asks for 90%$`, "m"));
 });
@@ -178,7 +179,7 @@ test("the pack names quoted a file whose name holds a control character, run by 
 
 test("a profile that names no coverage report has nothing measured", () => {
   const plain = joinedProject();
-  workNew(plain, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(plain, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(plain, NAME);
   commitFile(plain, "src/a.js", code(10));
   assert.doesNotMatch(

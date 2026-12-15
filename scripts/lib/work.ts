@@ -264,20 +264,102 @@ export function isClosed(text: string): boolean {
   return parseWork(text).header.get("Status") === "closed";
 }
 
-/** The file of a closed work that is worked on again: open, with no day of closing. What was verified stays until the next close. */
-export function reopenWork(text: string): string {
-  return text
-    .replaceAll("\r\n", "\n")
-    .replace(/^- Status: .*$/m, "- Status: open")
-    .replace(/^- Closed: .*\n/m, "");
+// When a work was opened, closed and reopened, as `2026-12-15T10:32+01:00`: the day and the minute on the machine's
+// clock, with its offset, so that two moments compare alike wherever each was written. A work opened before the plugin
+// wrote moments holds a day there, which is no moment.
+const MOMENT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})([+-])(\d{2}):(\d{2})$/;
+const MINUTE = 60_000;
+const two = (part: number): string => String(part).padStart(2, "0");
+
+/** The moment of a date on this machine's clock, as `2026-12-15T10:32+01:00`. */
+export function momentOf(now: Date): string {
+  const offset = -now.getTimezoneOffset();
+  const zone = `${offset < 0 ? "-" : "+"}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
+  const day = `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
+  return `${day}T${two(now.getHours())}:${two(now.getMinutes())}${zone}`;
 }
 
-/** The file of a work that is closed: its status, the day, and how it was verified. */
-export function closeWork(text: string, verification: string[], date: string): string {
-  const lastEntry = /^- Opened: .*$/m.test(text) ? /^- Opened: .*$/m : /^- Status: .*$/m;
-  const closed = text
-    .replaceAll("\r\n", "\n")
-    .replace(lastEntry, (entry) => `${entry}\n- Closed: ${date}`)
-    .replace(/^- Status: .*$/m, "- Status: closed");
+/** The time of a moment in milliseconds, or null for a text that is no moment of the calendar and the clock. */
+export function momentTime(text: string): number | null {
+  const match = MOMENT.exec(text);
+  if (match === null) return null;
+  const part = (at: number): number => Number(match[at]);
+  const local = Date.UTC(part(1), part(2) - 1, part(3), part(4), part(5));
+  const offset = (match[6] === "-" ? -1 : 1) * (part(7) * 60 + part(8));
+  // A day or an hour that the calendar or the clock has not rolls over to another: read back, it differs.
+  const back = new Date(local);
+  const exists =
+    back.getUTCFullYear() === part(1) &&
+    back.getUTCMonth() === part(2) - 1 &&
+    back.getUTCDate() === part(3) &&
+    back.getUTCHours() === part(4) &&
+    back.getUTCMinutes() === part(5);
+  return exists && part(8) < 60 && Math.abs(offset) <= 14 * 60 ? local - offset * MINUTE : null;
+}
+
+/** A length of time as the work's file gives it, `27h 06m`: hours, which are not cut into days, and minutes. */
+function durationOf(milliseconds: number): string {
+  const minutes = Math.round(milliseconds / MINUTE);
+  return `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`;
+}
+
+/** The milliseconds of a length of time as the work's file gives it, or null for what is none. */
+function durationTime(text: string | undefined): number | null {
+  const match = /^(\d+)h ([0-5]\d)m$/.exec(text ?? "");
+  return match === null ? null : (Number(match[1]) * 60 + Number(match[2])) * MINUTE;
+}
+
+/**
+ * How long the development took up to `ready`, the time that the commit which the person answered on became ready for
+ * them: the stretch from the work's opening, or from its reopening added to what the close before counted. None where
+ * the stretch has no known start or end, or ends before it starts, as after the clock was set back.
+ */
+function developmentOf(header: Map<string, string>, ready: number | null): string | null {
+  const reopened = header.get("Reopened");
+  const start = momentTime(reopened ?? header.get("Opened") ?? "");
+  const earlier = reopened === undefined ? 0 : durationTime(header.get("Development"));
+  if (start === null || earlier === null || ready === null || ready < start) return null;
+  return durationOf(earlier + ready - start);
+}
+
+/** Edits the lines `- Key: value` under the title, and nothing from the first section on. */
+function inHeader(text: string, edit: (header: string) => string): string {
+  const whole = text.replaceAll("\r\n", "\n");
+  const at = whole.search(/^## /m);
+  return at === -1 ? edit(whole) : edit(whole.slice(0, at)) + whole.slice(at);
+}
+
+/** Puts an entry of the header after `Opened`, or after `Status` where there is none. */
+function afterOpened(header: string, entries: string): string {
+  const last = /^- Opened: .*$/m.test(header) ? /^- Opened: .*$/m : /^- Status: .*$/m;
+  return header.replace(last, (entry) => `${entry}\n${entries}`);
+}
+
+/**
+ * The file of a closed work that is worked on again: open, with the moment of its reopening. How long the development
+ * took stays for the next close to add to, and what was verified stays until then.
+ */
+export function reopenWork(text: string, moment: string): string {
+  return inHeader(text, (header) =>
+    afterOpened(
+      header.replace(/^- Status: .*$/m, "- Status: open").replace(/^- (?:Closed|Reopened): .*\n/gm, ""),
+      `- Reopened: ${moment}`,
+    ),
+  );
+}
+
+/**
+ * The file of a work that is closed: its status, the moment of the close, how long the development took up to `ready`,
+ * the time that the commit which the person answered on became ready for them, and how it was verified.
+ */
+export function closeWork(text: string, verification: string[], moment: string, ready: number | null): string {
+  const development = developmentOf(parseWork(text).header, ready);
+  const entries = [`- Closed: ${moment}`, ...(development === null ? [] : [`- Development: ${development}`])];
+  const closed = inHeader(text, (header) =>
+    afterOpened(
+      header.replace(/^- Status: .*$/m, "- Status: closed").replace(/^- (?:Closed|Reopened|Development): .*\n/gm, ""),
+      entries.join("\n"),
+    ),
+  );
   return replaceSection(closed, "### Verification", verification);
 }

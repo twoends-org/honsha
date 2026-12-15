@@ -88,7 +88,7 @@ function filledIn(text: string, defaultBranch: string, kinds: Kind[]): string {
 }
 
 /** The assessment's work: the one of this branch, or a new one from the default branch. */
-function openAssessment(folder: string, today: string, kinds: Kind[], log: Log): CurrentWork {
+function openAssessment(folder: string, now: Date, kinds: Kind[], log: Log): CurrentWork {
   const { root, profile } = projectAt(folder);
   const name = nameOfBranch(git(root, "branch", "--show-current") ?? "");
   if (name !== null) {
@@ -113,7 +113,7 @@ function openAssessment(folder: string, today: string, kinds: Kind[], log: Log):
   let blank = false;
   workNew(
     folder,
-    { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), today },
+    { slug: ASSESSMENT_SLUG, lane: "quick", title: title.charAt(0).toUpperCase() + title.slice(1), now },
     (line) => {
       if (line.startsWith("Next:")) return;
       if (line === "") {
@@ -226,14 +226,14 @@ function notRecorded(root: string, meta: Meta): Kind[] {
 }
 
 /**
- * `named` are the kinds asked for, and none asks for every kind; `today` is the day, as `2026-12-06`. It takes no
- * option: there is one way to assess a project.
+ * `named` are the kinds asked for, and none asks for every kind; `now` is when the assessment's work is opened. It
+ * takes no option: there is one way to assess a project.
  */
-export function assess(folder: string, named: string[], today: string, log: Log): void {
+export function assess(folder: string, named: string[], now: Date, log: Log): void {
   const kinds = kindsOf(named);
   const project = projectAt(folder);
   const { root, profile } = project;
-  const work = openAssessment(folder, today, kinds, log);
+  const work = openAssessment(folder, now, kinds, log);
   if (isClosed(work.text))
     throw new Error(`${work.path} is closed: the next assessment is a new work, from ${profile.defaultBranch}`);
 

@@ -80,7 +80,7 @@ const COMMANDS = new Map<string, Command>([
         if (slug === undefined || more.length > 0) throw new Error("work new takes one slug, such as add-login");
         if (values.lane === undefined) throw new Error("work new needs --lane quick, standard or planned");
         const { lane, title, backlog } = values;
-        workNew(here(), { slug, lane, title, backlog, today: today() }, log);
+        workNew(here(), { slug, lane, title, backlog, now: new Date() }, log);
       },
     },
   ],
@@ -126,7 +126,7 @@ const COMMANDS = new Map<string, Command>([
       summary: "On the person's yes: record the work's review and verification, commit that and push the branch.",
       run(args) {
         nothingMore("work close", args);
-        workClose(here(), today(), log);
+        workClose(here(), new Date(), log);
       },
     },
   ],
@@ -137,7 +137,7 @@ const COMMANDS = new Map<string, Command>([
       summary: "Open a closed work again, for what the person asks of it before they merge.",
       run(args) {
         nothingMore("work reopen", args);
-        workReopen(here(), log);
+        workReopen(here(), new Date(), log);
       },
     },
   ],
@@ -231,7 +231,7 @@ const COMMANDS = new Map<string, Command>([
       summary:
         "Open the work of an assessment of the whole project, of its security, of the quality of its code, or of both where none is named; run the scans and build the assessors' packs.",
       run(args) {
-        assess(here(), args, today(), log);
+        assess(here(), args, new Date(), log);
       },
     },
   ],

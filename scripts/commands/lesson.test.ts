@@ -23,6 +23,8 @@ import { workNew } from "./work.ts";
 isolateGit();
 
 const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 const LOCKFILE =
   "Symptom: The build passes here and fails in CI.\nCause: The lockfile was not committed.\nDo: Commit the lockfile with the manifest.\n";
 const HEREDOC =
@@ -52,7 +54,7 @@ function projectWithWork(): { repository: string; hub: string } {
   const repository = joinedProject();
   forgetMachineLessons();
   const hub = placeHub();
-  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   return { repository, hub };
 }
 
@@ -81,7 +83,7 @@ test("a project's lesson needs an open work, since nothing changes in the reposi
 
   const { repository } = projectWithWork();
   fillWork(repository, "0001-add-login");
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   assert.throws(
     () => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {}),
     /is closed, and a project's lesson is committed with an open work/,
@@ -141,7 +143,7 @@ test("a lesson of the hub's is written in the hub's own repository alone, with a
   // In the hub it is a lesson as a project's is: a file of the repository, committed with the work that wrote it.
   const own = joinedHub();
   assert.throws(() => lessonAdd(own, "hub", "build", LOCKFILE, TODAY, () => {}), /main is no work's branch/);
-  workNew(own, { slug: "gather-lessons", lane: "quick", today: TODAY }, () => {});
+  workNew(own, { slug: "gather-lessons", lane: "quick", now: NOW }, () => {});
   const shown = capture((log) => lessonAdd(own, "hub", "build", LOCKFILE, TODAY, log));
   assert.match(shown, /^added {4}lessons\/build\.md \(1 of 10\)\nCommit it with the work\.$/);
   assert.match(
@@ -163,13 +165,13 @@ test("a lesson of the hub's is written in the hub's own repository alone, with a
 test("a lesson of the hub's is written from every worktree of the hub's repository, in the folder of its work", () => {
   const hub = joinedHub();
   // The hub's main folder has a work of its own open, which wrote a topic that is not committed yet.
-  workNew(hub, { slug: "first", lane: "quick", today: TODAY }, () => {});
+  workNew(hub, { slug: "first", lane: "quick", now: NOW }, () => {});
   mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
   const tree = join(temporaryFolder(), "tree");
   mustGit(hub, "worktree", "add", "--quiet", "--detach", tree, "main");
   assert.throws(() => lessonAdd(tree, "hub", "build", LOCKFILE, TODAY, () => {}), /is no work's branch/);
-  workNew(tree, { slug: "second", lane: "quick", today: TODAY }, () => {});
+  workNew(tree, { slug: "second", lane: "quick", now: NOW }, () => {});
   const name = mustGit(tree, "branch", "--show-current").replace("work/", "");
 
   const shown = capture((log) => lessonAdd(tree, "hub", "build", LOCKFILE, TODAY, log));
@@ -191,7 +193,7 @@ test("a lesson of the hub's is written from every worktree of the hub's reposito
 
   // A closed work writes nothing, in a worktree as in the main folder.
   fillWork(tree, name);
-  closeOnYes(tree, TODAY, () => {});
+  closeOnYes(tree, NOW, () => {});
   assert.throws(
     () => lessonAdd(tree, "hub", "tests", LOCKFILE, TODAY, () => {}),
     /is closed, and a lesson of the hub's is committed with an open work/,
@@ -203,7 +205,7 @@ test("a clone of the hub, or another folder of the hub's repository, is not the 
   const hub = joinedHub();
   const clone = join(temporaryFolder(), "clone");
   mustGit(hub, "clone", "--quiet", hub, clone);
-  workNew(clone, { slug: "copy", lane: "quick", today: TODAY }, () => {});
+  workNew(clone, { slug: "copy", lane: "quick", now: NOW }, () => {});
   assert.throws(
     () => lessonAdd(clone, "hub", "build", LOCKFILE, TODAY, () => {}),
     /the hub's lessons are written in the hub's own repository, with a work of it/,
@@ -222,7 +224,7 @@ test("a clone of the hub, or another folder of the hub's repository, is not the 
   commitFile(whole, "hub/honsha.json", '{ "verify": [] }\n');
   commitFile(whole, "other/honsha.json", '{ "verify": [] }\n');
   writeHub(homeFolder(), join(whole, "hub"));
-  workNew(join(whole, "other"), { slug: "beside", lane: "quick", today: TODAY }, () => {});
+  workNew(join(whole, "other"), { slug: "beside", lane: "quick", now: NOW }, () => {});
   assert.throws(
     () => lessonAdd(join(whole, "other"), "hub", "build", LOCKFILE, TODAY, () => {}),
     /the hub's lessons are written in the hub's own repository, with a work of it/,
@@ -231,7 +233,7 @@ test("a clone of the hub, or another folder of the hub's repository, is not the 
   // The hub's folder in a worktree of that repository is the hub.
   const tree = join(temporaryFolder(), "tree");
   mustGit(whole, "worktree", "add", "--quiet", "--detach", tree, "main");
-  workNew(join(tree, "hub"), { slug: "inside", lane: "quick", today: TODAY }, () => {});
+  workNew(join(tree, "hub"), { slug: "inside", lane: "quick", now: NOW }, () => {});
   lessonAdd(join(tree, "hub"), "hub", "build", LOCKFILE, TODAY, () => {});
   assert.ok(existsSync(join(tree, "hub", "lessons", "build.md")));
 });
@@ -433,7 +435,7 @@ test("a work is shown, as it opens, the lessons that hold a word of its name", (
   mkdirSync(join(hub, "lessons"));
   writeFileSync(join(hub, "lessons", "store.md"), STORE_FILE);
   const open = (slug: string, title?: string): string =>
-    capture((log) => workNew(joinedProject(), { slug, lane: "quick", title, today: TODAY }, log));
+    capture((log) => workNew(joinedProject(), { slug, lane: "quick", title, now: NOW }, log));
 
   assert.match(
     open("fix-heredoc-script"),
@@ -448,6 +450,6 @@ test("a work is shown, as it opens, the lessons that hold a word of its name", (
   // Where no lesson is written yet, a work is told nothing of them.
   removeHub();
   forgetMachineLessons();
-  const fresh = capture((log) => workNew(joinedProject(), { slug: "add-login", lane: "quick", today: TODAY }, log));
+  const fresh = capture((log) => workNew(joinedProject(), { slug: "add-login", lane: "quick", now: NOW }, log));
   assert.match(fresh, /switched to work\/0001-add-login\n\nNext: /);
 });

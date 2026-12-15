@@ -11,6 +11,8 @@ import { personWrote } from "../lib/project.ts";
 isolateGit();
 
 const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 const WORK = "0001-assessment";
 const SECURITY = join("docs", "security", "assessment.md");
 const QUALITY = join("docs", "quality", "assessment.md");
@@ -74,7 +76,7 @@ function assessed(kinds: string[] = [], more: object = {}): { repository: string
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], ...more });
   commitFile(repository, "auth.js", "export const ok = true;\n");
   const head = mustGit(repository, "rev-parse", "HEAD");
-  const shown = capture((log) => assess(repository, kinds, TODAY, log));
+  const shown = capture((log) => assess(repository, kinds, NOW, log));
   return { repository, head, shown };
 }
 
@@ -120,7 +122,7 @@ test("an assessment says that it brought the default branch up to where its host
   commitFile(elsewhere, "merged.txt", "one\n");
   mustGit(elsewhere, "push", "origin", "main");
 
-  const shown = capture((log) => assess(repository, ["quality"], TODAY, log));
+  const shown = capture((log) => assess(repository, ["quality"], NOW, log));
   assert.match(shown, /^updated {2}main to origin\/main\ncreated {2}docs\/work\/0001-assessment\.md\n/);
 });
 
@@ -142,7 +144,7 @@ function withLesson(): string {
 }
 
 test("an assessment shows the lessons that hold a word of its name, as opening a work does", () => {
-  const shown = capture((log) => assess(withLesson(), ["quality"], TODAY, log));
+  const shown = capture((log) => assess(withLesson(), ["quality"], NOW, log));
   assert.match(
     shown,
     /^switched to work\/0001-assessment\n\nEarlier work left these lessons[^\n]*\n\nreports \(project\), 2026-12-01, 0001-reports\n {2}Symptom: an assessment's report failed the format check\.$/m,
@@ -151,7 +153,7 @@ test("an assessment shows the lessons that hold a word of its name, as opening a
 });
 
 test("the scans of an assessment come apart from what opening its work says", () => {
-  const shown = capture((log) => assess(withLesson(), ["security"], TODAY, log));
+  const shown = capture((log) => assess(withLesson(), ["security"], NOW, log));
   assert.match(shown, /looks further, with the words of the person's request\.\n\nsecrets/);
 });
 
@@ -193,7 +195,7 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
 test("the pack reads the tracked files by their names as git holds them, and quotes one that has to be", () => {
   const repository = joinedProject();
   commitFile(repository, ".github/workflows/check\u007f.yml", "jobs: {}\n");
-  assess(repository, ["security"], TODAY, () => {});
+  assess(repository, ["security"], NOW, () => {});
   const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
   assert.match(pack, /^- CI or deployment: "\.github\/workflows\/check\\u007f\.yml"$/m);
   assert.match(pack, /^- `\.github\/` \(1\)$/m);
@@ -212,7 +214,7 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
   assert.throws(() => assessRecord(repository, "security", security("0000000"), TODAY, () => {}), /is of quality/);
 
   const wrong = joinedProject();
-  assert.throws(() => assess(wrong, ["speed"], TODAY, () => {}), /an assessment is of security or quality: "speed"/);
+  assert.throws(() => assess(wrong, ["speed"], NOW, () => {}), /an assessment is of security or quality: "speed"/);
   assert.equal(mustGit(wrong, "branch", "--show-current"), "main");
 });
 
@@ -220,7 +222,7 @@ test("run again on its branch, it names the same packs and builds nothing anew",
   const { repository } = assessed();
   const meta = join(folderOf(repository), "meta.json");
   const before = statSync(meta).mtimeMs;
-  const again = capture((log) => assess(repository, [], TODAY, log));
+  const again = capture((log) => assess(repository, [], NOW, log));
   assert.equal(statSync(meta).mtimeMs, before);
   assert.match(again, /^\nStart these agents together, each with this prompt and nothing more:/);
 });
@@ -267,7 +269,7 @@ test("an assessment whose record cannot be read stops, by the file's path and th
   const written = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown> & { scans: object[] };
   assert.ok(written.scans.length > 0);
   const commands = [
-    () => assess(repository, [], TODAY, () => {}),
+    () => assess(repository, [], NOW, () => {}),
     () => assessRecordKept(repository, TODAY, () => {}),
     () => assessRecord(repository, "quality", quality(head), TODAY, () => {}),
   ];
@@ -297,7 +299,7 @@ test("an assessment whose record cannot be read stops, by the file's path and th
   }
   // The file is written anew, and what was recorded beside it stays recorded.
   rmSync(file);
-  const again = capture((log) => assess(repository, [], TODAY, log));
+  const again = capture((log) => assess(repository, [], NOW, log));
   assert.ok(existsSync(file));
   assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
   assert.doesNotMatch(again, /security-assessor/);
@@ -310,12 +312,12 @@ test("an assessment whose record cannot be read stops, by the file's path and th
 test("it refuses to begin on changes that are not committed, and on another work's branch", () => {
   const dirty = joinedProject();
   writeFileSync(join(dirty, "new.txt"), "x\n");
-  assert.throws(() => assess(dirty, [], TODAY, () => {}), /there are changes that are not committed/);
+  assert.throws(() => assess(dirty, [], NOW, () => {}), /there are changes that are not committed/);
   assert.equal(mustGit(dirty, "branch", "--show-current"), "main");
 
   const busy = joinedProject();
-  workNew(busy, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
-  assert.throws(() => assess(busy, [], TODAY, () => {}), /the work 0001-add-login is open here/);
+  workNew(busy, { slug: "add-login", lane: "quick", now: NOW }, () => {});
+  assert.throws(() => assess(busy, [], NOW, () => {}), /the work 0001-add-login is open here/);
 });
 
 test("each answer becomes its report, and the last one writes the work's outcome and commits", () => {
@@ -327,7 +329,7 @@ test("each answer becomes its report, and the last one writes the work's outcome
   );
   assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
   // With one answer still to come, running the first command again names the agent that is left.
-  const again = capture((log) => assess(repository, [], TODAY, log));
+  const again = capture((log) => assess(repository, [], NOW, log));
   assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
   assert.doesNotMatch(again, /security-assessor/);
 
@@ -359,7 +361,7 @@ test("each answer becomes its report, and the last one writes the work's outcome
     /^# Quality assessment\n[\s\S]*- Findings: none\n\n## Summary/,
   );
   assert.match(
-    capture((log) => assess(repository, [], TODAY, log)),
+    capture((log) => assess(repository, [], NOW, log)),
     /Every answer of this assessment is recorded/,
   );
 });
@@ -370,7 +372,7 @@ test("an answer for another commit, or with no assessment begun, is refused and 
   assert.ok(!existsSync(join(repository, SECURITY)));
 
   const other = joinedProject();
-  workNew(other, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(other, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   assert.throws(
     () => assessRecord(other, "security", security("0000000"), TODAY, () => {}),
     /no assessment was begun on this branch/,
@@ -382,10 +384,10 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   assessRecord(repository, "security", security(head), TODAY, () => {});
   assessRecord(repository, "quality", quality(head), TODAY, () => {});
   // The record leaves the reports ready for the person, and the close waits for their message.
-  assert.throws(() => workClose(repository, TODAY, () => {}), /the close waits for the person/);
+  assert.throws(() => workClose(repository, NOW, () => {}), /the close waits for the person/);
   personWrote(repository);
   const reports = mustGit(repository, "rev-parse", "--short", "HEAD");
-  workClose(repository, TODAY, () => {});
+  workClose(repository, NOW, () => {});
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(mustGit(repository, "show", "--stat", "--format=%s", "HEAD"), /^docs\(work\): close 0001-assessment/);
   // The record runs no check, so the close runs them.
@@ -425,10 +427,10 @@ test("a public repository commits the count of the security findings and none of
   const kept = join(folderOf(repository), "security-report.md");
   assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
 
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
-  assess(repository, ["security"], "2027-01-10", () => {});
+  assess(repository, ["security"], new Date(2027, 0, 10, 9, 0), () => {});
   const pack = readFileSync(join(folderOf(repository, "0002-assessment"), "security-pack.md"), "utf8");
   assert.match(
     pack,
@@ -442,13 +444,13 @@ test("an assessment made in a worktree keeps its whole report for the next one, 
   const head = mustGit(repository, "rev-parse", "HEAD");
   const tree = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
-  assess(tree, ["security"], TODAY, () => {});
+  assess(tree, ["security"], NOW, () => {});
   assessRecord(tree, "security", security(head), TODAY, () => {});
-  closeOnYes(tree, TODAY, () => {});
+  closeOnYes(tree, NOW, () => {});
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
   mustGit(repository, "worktree", "remove", "--force", tree);
 
-  assess(repository, ["security"], "2027-01-10", () => {});
+  assess(repository, ["security"], new Date(2027, 0, 10, 9, 0), () => {});
   const pack = readFileSync(join(folderOf(repository, "0002-assessment"), "security-pack.md"), "utf8");
   const kept =
     /^- The last assessment: `(.+\/assessment\/0001-assessment\/security-report\.md)`, made on 2026-12-06/m.exec(
@@ -461,11 +463,11 @@ test("an assessment made in a worktree keeps its whole report for the next one, 
 test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
   const { repository, head } = assessed(["security"]);
   assessRecord(repository, "security", security(head), TODAY, () => {});
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
   rmSync(folderOf(repository), { recursive: true });
-  assess(repository, [], "2027-01-10", () => {});
+  assess(repository, [], new Date(2027, 0, 10, 9, 0), () => {});
   const folder = folderOf(repository, "0002-assessment");
   assert.match(
     readFileSync(join(folder, "security-pack.md"), "utf8"),

@@ -28,7 +28,8 @@ import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
-const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 
 function capture(run: (log: (line: string) => void) => void): string {
   const lines: string[] = [];
@@ -39,7 +40,7 @@ function capture(run: (log: (line: string) => void) => void): string {
 /** A project with an open work that is complete, in this lane. */
 function withWork(lane = "quick"): { repository: string; name: string } {
   const repository = joinedProject();
-  workNew(repository, { slug: "add-settings", lane, today: TODAY }, () => {});
+  workNew(repository, { slug: "add-settings", lane, now: NOW }, () => {});
   fillWork(repository, "0001-add-settings");
   return { repository, name: "0001-add-settings" };
 }
@@ -96,7 +97,7 @@ function withLockfile(before: Held[], after: Held[]): string {
   const repository = joinedProject({ verify: [PASSES] });
   commitFile(repository, "package-lock.json", "{}\n");
   if (before.length > 0) commitFile(repository, "holes.json", holes(before));
-  workNew(repository, { slug: "add-settings", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-settings", lane: "standard", now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "package-lock.json", '{ "lockfileVersion": 3 }\n');
   commitFile(repository, "holes.json", holes(after));
@@ -209,7 +210,7 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
   for (const reviewer of ["reviewer", "security-reviewer"])
     reviewRecord(repository, reviewer, `pass ${head}\n\n## Findings\n\nnone\n`, () => {});
-  closeOnYes(repository, TODAY, () => {}, scanHoles);
+  closeOnYes(repository, NOW, () => {}, scanHoles);
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
@@ -252,7 +253,7 @@ test("the scan of a work's commits says that it passed, or that the scanner is m
 
 test("closing writes how the scan for secrets ended among what was verified", () => {
   const { repository, name } = withWork();
-  const shown = capture((log) => closeOnYes(repository, TODAY, log));
+  const shown = capture((log) => closeOnYes(repository, NOW, log));
   assert.match(shown, /^(passed {3}gitleaks|skipped {2}gitleaks)/);
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${name}.md`), "utf8"));
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /^- gitleaks: /m);
@@ -276,7 +277,7 @@ test(
     );
     assert.match(stopped, /stop and tell the person/);
     assert.ok(![stopped, ...lines].join("\n").includes(token));
-    assert.throws(() => closeOnYes(repository, TODAY, () => {}), /cannot be closed yet: gitleaks found a secret/);
+    assert.throws(() => closeOnYes(repository, NOW, () => {}), /cannot be closed yet: gitleaks found a secret/);
   },
 );
 
@@ -291,7 +292,7 @@ test("a later commit that removes the secret does not let the work close", withG
 test("a secret that the default branch held before the work is not the work's to answer for", withGitleaks, () => {
   const repository = joinedProject();
   commitSecret(repository);
-  workNew(repository, { slug: "add-notes", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-notes", lane: "quick", now: NOW }, () => {});
   fillWork(repository, "0001-add-notes");
   assert.match(
     capture((log) => workCheck(repository, log)),
