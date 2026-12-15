@@ -105,7 +105,9 @@ Approved: "Yes, I approve the plan" (2026-12-15, relayed from the hub's session)
 holds the folder, and finds no project where that top holds no `honsha.json`. So the edit guard lets through an edit
 of a file in a worktree of a branch without a profile that lies in a project's folder, as the hub's `.backlog`, and in
 a repository nested in a project's folder; so do the shell guard and the other hooks, and the commands find no project
-there. A worktree with its own profile is judged by itself, and git's own folder stays refused, as before. Where no
+there. A worktree with its own profile is judged by itself, and git's own folder stays refused, as before: the edit
+guard judges a file under a folder `.git` from the folder that holds the first one, so that a `.git` made inside git's
+own folder opens nothing, and it takes the file's path with its `..` resolved. Where no
 profile is found, `projectAt`, `honsha verify` (which now goes through `projectAt`) and `honsha doctor` say that they
 looked up to the top of the repository or worktree, in one phrase, `noProfileAt`, beside `findProjectRoot`. The README
 and `architecture.md` say where the plugin acts.

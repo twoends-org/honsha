@@ -42,7 +42,10 @@ export function hubSet(from: string, given: string, log: Log, home = homeFolder(
     throw new Error(`${shown(folder)} is the plugin's own folder on this machine, and the hub is another`);
   }
   // What is the hub's is the person's own: inside the plugin or inside a project it would lie in that one's
-  // repository. A folder that holds a profile of its own is taken, since the hub works with the plugin as a project.
+  // repository. A project is found as everywhere, in the repository or worktree that holds the folder: a worktree of
+  // a branch without a profile is none, though it shares a project's repository, and neither is a repository nested
+  // in a project's folder. A folder that holds a profile of its own is taken, since the hub works with the plugin as a
+  // project.
   const real = realpathSync.native(folder);
   const fromPlugin = relative(realpathSync.native(PLUGIN_ROOT), real);
   if (fromPlugin !== ".." && !fromPlugin.startsWith(`..${sep}`) && !isAbsolute(fromPlugin)) {

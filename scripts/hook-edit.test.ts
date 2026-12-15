@@ -168,4 +168,20 @@ test("git's own folder, where the commands keep the verdicts, is never the sessi
   }
   assert.equal(edit(repository, { file_path: ".github/workflows/check.yml" }).status, 0);
   assert.equal(edit(repository, { file_path: ".gitignore" }).status, 0);
+  // A `.git` made inside git's own folder ends no climb there: the file is judged from the folder that holds it.
+  mkdirSync(join(repository, ".git", "honsha", ".git"), { recursive: true });
+  writeFileSync(join(repository, ".git", ".git"), "gitdir: elsewhere\n");
+  for (const path of [".git/honsha/review/0001-add-login/reviewer.md", ".git/hooks/pre-push", ".git/config"]) {
+    const refused = edit(repository, { file_path: path });
+    assert.equal(refused.status, 2, path);
+    assert.match(refused.errors, /^honsha: Git's own folder is never yours to edit/, path);
+  }
+});
+
+test("git's own folder of a repository nested in a project is not the project's", () => {
+  const repository = project();
+  const nested = join(repository, "vendor", "other");
+  mkdirSync(nested, { recursive: true });
+  mustGit(nested, "init", "--initial-branch", "main");
+  assert.equal(edit(repository, { file_path: join(nested, ".git", "info", "exclude") }).status, 0);
 });
