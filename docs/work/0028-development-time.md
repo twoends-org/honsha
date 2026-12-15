@@ -103,15 +103,27 @@ Approved: "Yes, I approve the plan", the person on 2026-12-15, relayed from the 
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha work new` writes `- Opened:` as a moment, the day and the minute on the machine's clock with its offset,
+  as `2026-12-15T10:32+01:00`; `honsha assess` opens its work so too.
+- `honsha work close` writes `- Closed:` as a moment and `- Development: <hours>h <minutes>m`: the time from the
+  opening to when the commit that the person answered on became ready for them, nights and waits included, and not
+  the time that they took after it.
+- `honsha work reopen` writes `- Reopened:` in place of `- Closed:` and keeps `- Development:`; the next close adds
+  the stretch from the reopening, so the time that the work lay closed is not counted.
+- A work opened with a day alone, reopened after a close that wrote no `Development`, or whose stretch ends before it
+  starts closes with no `Development` line.
+- The person's word now renames the file that waits for it, which keeps its time: `readyAt` in
+  `scripts/lib/project.ts` gives the close that moment.
+- `docs/project/data-model.md` gives the new fields and how the development is counted; `docs/project/architecture.md`
+  says that the close writes it.
 
 ### Deviations
 
-none
+The formatter moved one line of the approved plan to the start of its line, its words unchanged.
 
 ### Left over
 
-nothing
+This work was opened before the change, with a day alone, and closes with no `Development` line.
 
 ### Review
 
