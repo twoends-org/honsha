@@ -192,7 +192,9 @@ this branch, with the installed plugin turned off there. The person wrote from a
 session of one; it ran `honsha relay` and sent the line to a session of the other, whose work waited for the word.
 A yes that did not name the work was refused, the close saying that the message named neither 0001 nor 0099; a yes
 that named 0001 closed the work. Both messages are `human` in the transcript, with `clientPlatform` `ios`. With the
-work reopened and checked again, the same line was refused, the close saying that the message came before the check.
+work reopened and checked again, the same line, sent this time by the session's name through the local channel
+between sessions, was refused, the close saying that the person wrote the message before the check made the commit
+ready.
 
 ### Deviations
 
