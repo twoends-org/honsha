@@ -23,3 +23,9 @@
 - Symptom: Working on the plugin, a Bash call that wrote or searched a test holding the name of a file of the person's word, or of the plugin's folder inside git's own, was refused before it ran by the installed plugin's shell guard.
 - Cause: The guard of the installed plugin refuses a line that names those files, whatever the line does with them, and a heredoc or a pattern that holds their names is part of the line.
 - Do: Change and search such a file with the Edit, Read and Grep tools, not through Bash; and run its tests by the test file's name alone.
+
+## 2026-12-15, 0029-project-by-worktree
+
+- Symptom: once a folder was judged by the repository or worktree that holds it, the shell guard stood aside in a worktree whose branch holds no profile, though from there a line reaches the same branches, remotes and git's own folder as from the project's main folder.
+- Cause: the edit guard judges files, which are a worktree's own; the shell guard judges lines of git, whose branches, remotes, configuration and hooks the worktrees of a repository share.
+- Do: find a project for a worktree's files with findProjectRoot, and for what the repository shares with guardedRoot in scripts/lib/hook.ts, judging by the branch of the session's own folder.
