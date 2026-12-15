@@ -1,6 +1,7 @@
 // What the hooks share: how one reads what the platform gives it, and how one that can refuse ends. The platform
 // writes the input, and no person: a hook reads it through `readInput`, and each field it reads it checks itself. A
-// guard that cannot read its input cannot judge the call, so in a project that has joined it refuses it.
+// guard that cannot read its input cannot judge the call, so in a project that has joined, and in a worktree without a
+// profile of its repository, it refuses it.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -28,11 +29,11 @@ export function readInput(): Record<string, unknown> | null {
  * folder of the repository that it shares, where that one holds one. Branches, remotes, configuration and git's own
  * folder are the repository's and no worktree's alone, so a worktree of a branch without a profile is guarded as its
  * main folder is. The main folder is the one that holds the common folder of git, where that is named `.git`; it is
- * only asked for its profile, and compared with no path.
+ * only asked for its profile, and compared with no path. Git is asked only in a folder that is there.
  */
 export function guardedRoot(folder: string): string | null {
   const root = findProjectRoot(folder);
-  if (root !== null) return root;
+  if (root !== null || !existsSync(folder)) return root;
   const common = git(folder, "rev-parse", "--git-common-dir");
   if (common === null) return null;
   const shared = resolve(folder, common);

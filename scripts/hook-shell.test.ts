@@ -63,6 +63,15 @@ test("in a worktree of a branch without a profile the guard stands on the reposi
   assert.equal(unread.status, 2);
 });
 
+test("a session's folder that is gone is judged as its project, and a line is not let through by an error", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const gone = join(repository, "gone");
+  const refused = shell(gone, "git push --force");
+  assert.equal(refused.status, 2, refused.errors);
+  assert.deepEqual(shell(join(temporaryFolder(), "gone"), "git push --force"), { status: 0, errors: "" });
+});
+
 test("in a repository nested in a project's folder, which holds no profile, every command goes on", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", "{}\n");

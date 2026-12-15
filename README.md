@@ -2,8 +2,10 @@
 
 A Claude Code plugin that gives every repository the same way of working: a small start context, a workflow from intent
 to verified change, reviewers that read a change with a fresh context, lessons that are written down once, and a shared
-core of practice. It acts only in a repository, or a worktree of one, that holds a `honsha.json` itself: a worktree of
-a branch without one, or another repository, that lies in a project's folder is no part of that project. Its own
+core of practice. It acts only in a repository that holds a `honsha.json`, and judges a worktree of one by the profile
+that the worktree itself holds: a worktree of a branch without one, like another repository, that lies in a project's
+folder is no part of that project. There only the shell guard, and a guard that cannot read its input, stand on the
+profile of the repository's main folder, whose branches, remotes and git's own folder the worktree shares. Its own
 scripts run on Node.js 26 or later, which the machine of whoever uses it needs, whatever the language of the project.
 
 It is being built step by step. This file names only what exists.
@@ -153,8 +155,8 @@ It is being built step by step. This file names only what exists.
   it refuses a line of bash that holds `case` or `esac` inside `$( )`, where it cannot tell where the `$( )` ends. Of
   the profile, this guard and the edit gate read the default branch alone: a profile that another key makes invalid
   does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent, an
-  input that is no JSON object, it refuses the call in a project that has joined, since it cannot judge it, and has
-  the session tell the person. This guard and the pre-push one stand also on the branch that a remote names as its
+  input that is no JSON object, it refuses the call in a project that has joined, and in a worktree without a profile
+  of its repository, since it cannot judge it, and has the session tell the person. This guard and the pre-push one stand also on the branch that a remote names as its
   default, where git knows it, as it does in a clone: a profile that names another branch does not open that one. In a
   worktree of a branch without a profile, this guard stands on the profile of the repository's main folder, since the
   worktree shares its branches, remotes and git's own folder, and judges by the worktree's own branch.

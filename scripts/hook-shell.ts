@@ -35,7 +35,8 @@ function refusal(): string | null {
   const ofRemotes = git(root, "for-each-ref", "--format=%(symref:lstrip=3)", "refs/remotes/*/HEAD") ?? "";
   const guarded = new Set([defaultBranchOf(root), ...ofRemotes.split(/\r?\n/).filter(isBranchName)]);
   // The line runs in the session's folder, on the branch of the worktree there, which may be another than the root's.
-  const branch = git(folder, "branch", "--show-current") ?? "";
+  // Git starts in the root, which is there, and is sent to the folder: one that is gone gives no branch, not an error.
+  const branch = git(root, "-C", folder, "branch", "--show-current") ?? "";
   for (const defaultBranch of guarded) {
     const refused = shellRefusal({ line, branch, defaultBranch, powershell });
     if (refused !== null) return refused;

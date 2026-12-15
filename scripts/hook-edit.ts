@@ -1,7 +1,8 @@
 // The PreToolUse hook of the session's edit tools. It ends with code 2, and the reason on stderr, to refuse an edit:
-// the platform then gives the reason to the session. In a project that has joined, an input that it cannot read is
-// refused too, since it cannot judge the edit. Outside such a project it lets everything through, and so does an error
-// of its own, which ends it with code 1 and is shown without stopping the edit.
+// the platform then gives the reason to the session. In a project that has joined, and in a worktree without a profile
+// of its repository, an input that it cannot read is refused too, since it cannot judge the edit. Elsewhere it lets
+// everything through, and so does an error of its own, which ends it with code 1 and is shown without stopping the
+// edit.
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join, relative, resolve } from "node:path";

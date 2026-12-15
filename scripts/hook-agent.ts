@@ -2,7 +2,8 @@
 // start of a reviewer or an assessor of the plugin's with a prompt that is more than the path of its pack: the
 // platform then gives the reason to the session. An agent of the plugin's that starts is given the model and the
 // effort that `honsha levels` wrote for its level on this machine, where it wrote any. In a project that has joined,
-// an input that it cannot read is refused too, since it cannot say which agent starts. Every other agent goes on as
+// and in a worktree without a profile of its repository, an input that it cannot read is refused too, since it cannot
+// say which agent starts. Every other agent goes on as
 // it was asked, and so does an error of the hook's own, which ends it with code 1 and is shown without stopping the
 // start.
 

@@ -36,6 +36,9 @@ test("a repository without a profile, nested in a project's folder or not, and a
   assert.equal(guardedRoot(nested), null);
   assert.equal(guardedRoot(temporaryRepository()), null);
   assert.equal(guardedRoot(temporaryFolder()), null);
+  // A folder that is gone is asked of no git: its project is found as for any folder, or none is.
+  assert.equal(guardedRoot(join(repository, "gone")), repository);
+  assert.equal(guardedRoot(join(nested, "gone")), null);
 });
 
 test("a worktree of a bare repository is not guarded by a profile beside the repository", () => {
