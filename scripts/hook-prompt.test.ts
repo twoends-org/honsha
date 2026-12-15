@@ -351,11 +351,22 @@ const later = (): string => new Date(Date.now() + 60_000).toISOString();
 const earlier = (): string => new Date(Date.now() - 60_000).toISOString();
 
 /** Another session sends this one a message with these words, as the platform writes it in this one's transcript. */
-function relayed(folder: string, transcript: string, body: string): string {
+function relayed(folder: string, transcript: string, body: string, channel: "app" | "local" = "app"): string {
   const id = send(folder, transcript, body, { written: false });
-  addLine(transcript, fromSession(id, body));
+  addLine(transcript, fromSession(id, body, channel));
   return id;
 }
+
+test("a relay sent by the session's name, through the local channel between sessions, is the word as well", () => {
+  const repository = onWork();
+  const transcript = sessionTranscript([]);
+  const head = mustGit(repository, "rev-parse", "HEAD");
+  awaitWord(repository, head);
+  const other = sessionTranscript([typed("u-1", "yes, close 0001", later())], "other");
+  relayed(repository, transcript, `The person said: "yes, close 0001".\n${relayLine("u-1", other)}`, "local");
+  assert.equal(answeredOn(repository, head), true);
+  assert.equal(refusedRelay(repository), null);
+});
 
 test("a relayed message of the person's that names the work, written after the check, is their word on it", () => {
   for (const words of ["yes, close 0001", "Yes. Close 0073!", "0073: close it"]) {

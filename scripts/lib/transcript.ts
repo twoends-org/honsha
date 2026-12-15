@@ -136,8 +136,10 @@ function relayOf(text: string): Relay | null {
 
 /**
  * The person's message that this one relays, where its own line, past the `from` bytes that the transcript held when
- * its hook ran, says that another session sent it, `peer` and placed by the platform (`hostInjected`), and its body
- * holds the line of a relay; else null. A subagent's report is `peer` too, and is never placed so; a message of
+ * its hook ran, says that another session sent it, and its body holds the line of a relay; else null. Another
+ * session's message is `peer`, and the platform marks how it came: through the app's messages between sessions
+ * (`hostInjected`), or through the local channel between them, as when a session sends one by the other's name
+ * (`verifiedLocal`). A subagent's report is `peer` too, is marked `handback`, and is never one of them; a message of
  * another session that came inside a turn has no line of its own, and relays nothing.
  */
 export function relayIn(transcript: string, prompt: string, from: number): Relay | null {
@@ -146,7 +148,8 @@ export function relayIn(transcript: string, prompt: string, from: number): Relay
   const { own } = linesOf(text, prompt);
   if (own === null) return null;
   const { origin } = own;
-  if (!isObject(origin) || origin.kind !== "peer" || origin.hostInjected !== true) return null;
+  if (!isObject(origin) || origin.kind !== "peer" || origin.handback === true) return null;
+  if (origin.hostInjected !== true && origin.verifiedLocal !== true) return null;
   return typeof origin.body === "string" ? relayOf(origin.body) : null;
 }
 

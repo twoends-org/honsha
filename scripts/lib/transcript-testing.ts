@@ -37,7 +37,7 @@ export const platformTurn = (id: string, turn: string, text: string): string =>
  * The line of a message that another session sent, as Claude Code 2.1.345 writes it in the transcript of the session
  * that gets it: its body is the other session's words, which the line also holds inside the platform's own.
  */
-export const fromSession = (id: string, body: string): string =>
+export const fromSession = (id: string, body: string, channel: "app" | "local" = "app"): string =>
   line({
     type: "user",
     isMeta: true,
@@ -47,7 +47,21 @@ export const fromSession = (id: string, body: string): string =>
     },
     promptId: id,
     turnPromptId: id,
-    origin: { kind: "peer", from: "local_1", name: "other", body, hostInjected: true },
+    // Through the app's messages between sessions, or through the local channel between them, when a session sends
+    // one by the other's name.
+    origin:
+      channel === "app"
+        ? { kind: "peer", from: "local_1", name: "other", body, hostInjected: true }
+        : {
+            kind: "peer",
+            from: "uds:\\\\.\\pipe\\LOCAL\\cc-msg-1",
+            msg_id: "m-1",
+            name: "other",
+            fromSession: "local_1",
+            fromMode: "prompting",
+            body,
+            verifiedLocal: true,
+          },
     turnOrigin: "peer",
   });
 

@@ -65,9 +65,10 @@ Out:
    platform does not say which session it runs in, where no message of that session was heard in the project, or
    where its transcript holds no message of the person's, it prints nothing to relay and says why.
 2. In another session's transcript, a message whose own line says that another session sent it (`origin.kind`
-   `peer`, with `hostInjected`) and whose body holds that line is the person's word where the transcript that it
-   names holds, at that `uuid`, a message that a person wrote (`origin.kind` `human`), after the moment that it
-   answers, and that names the work: the work's number in four digits, or that of the backlog entry that the work
+   `peer`, with `hostInjected` as the app's messages between sessions carry it, or `verifiedLocal` as those through
+   the local channel between sessions do) and whose body holds that line is the person's word where the transcript
+   that it names holds, at that `uuid`, a message that a person wrote (`origin.kind` `human`), after the moment that
+   it answers, and that names the work: the work's number in four digits, or that of the backlog entry that the work
    carries out, as a number of its own. The moment is when `honsha work check` made the commit ready, for the close,
    and the last failed round of the review, for the rounds failed alone.
 3. Such a word counts as a message of the person's in the session does: `honsha work close` closes on it, and it sets
@@ -104,8 +105,8 @@ report is never a relay.
 Steps, each with its test written first and seen to fail:
 
 1. `scripts/lib/transcript.ts`. `writtenBy` gives, beside who wrote a message, the reference that its own line holds
-   where another session sent it: `origin.kind` `peer` with `hostInjected` true, and `origin.body` holding
-   `relayed-word <id> <path>`, the first such line of the body. `relayedMessage(path, id)` reads another transcript,
+   where another session sent it: `origin.kind` `peer` with `hostInjected` or `verifiedLocal` true, and `origin.body`
+   holding `relayed-word <id> <path>`, the first such line of the body. `relayedMessage(path, id)` reads another transcript,
    at most 256 MiB, for the line whose `uuid` is the id, and gives whether a person wrote it, its `timestamp` and its
    text, or nothing where the file or the line cannot be read. `latestOfPerson(path)` gives the last line whose
    `origin.kind` is `human`, with its `uuid`, `timestamp` and text. Tests on lines copied from this machine's
@@ -139,8 +140,9 @@ Steps, each with its test written first and seen to fail:
 Assumed: the platform gives the hook of a message `session_id` and `transcript_path` (documented), and sets
 `CLAUDE_CODE_SESSION_ID` in the shell of a session to the same id (seen in the app, 2.1.345; not documented: where it
 is missing, `honsha relay` says so). A transcript line holds `uuid`, `timestamp`, `origin.kind`, and for another
-session's message `origin.body` and `origin.hostInjected`, as this machine's transcripts of 2.1.330 to 2.1.345 show;
-the person's messages written from a phone are recorded as `human` as those of the desktop. Where the form changes,
+session's message `origin.body` and `origin.hostInjected` or `origin.verifiedLocal`, and for a subagent's report
+neither, as this machine's transcripts of 2.1.330 to 2.1.345 show; the person's messages written from a phone are
+recorded as `human` as those of the desktop. Where the form changes,
 no relayed message is taken for the person's, and the close says why.
 
 What could go wrong:
@@ -167,21 +169,50 @@ Considered and set aside:
   relay to the session that started the work.
 - The plugin checking the plan's approval: it checks none today, in the session or relayed; out of scope.
 
-Approved: Yes, I approve.
+Approved: Yes, I approve. Criterion 2 changed after the live test, approved: Yes, accept it.
 
 ## Outcome
 
 ### What changed
 
-<what is true now, in a few lines>
+The person's word can come from another session of the machine. `honsha relay`, run where they wrote, prints the
+line `relayed-word <id> <path>` that names their latest message in that session's transcript; the hook of a message
+now records, at every message, which transcript its session writes, which is how the command finds it. Where a
+message of another session carries that line, the commands that settle the person's word read the transcript that it
+names, beside this session's, and take the message there for their word only where a person wrote it, after the
+moment that it answers (the check that made the commit ready, or the last round that failed alone), naming the work
+by its number or by its backlog entry's. Such a word closes the work and sets the failed rounds back, as one written
+in the session does. One that is refused is dropped, and the close says why; one whose message cannot be read yet
+stays noted, and the close says that too. The skill, the README, `docs/project/` and the description of the hooks
+say it. A lesson of the project says that the shell guard of the installed plugin refuses a line that names the
+files of the word, and that such a file is changed and searched with the editing tools.
+
+Tried live on two temporary repositories, each wiring in its `.claude/settings.json` the hook of a message of a copy of
+this branch, with the installed plugin turned off there. The person wrote from a phone, through Remote Control, in a
+session of one; it ran `honsha relay` and sent the line to a session of the other, whose work waited for the word.
+A yes that did not name the work was refused, the close saying that the message named neither 0001 nor 0099; a yes
+that named 0001 closed the work. Both messages are `human` in the transcript, with `clientPlatform` `ios`. With the
+work reopened and checked again, the same line was refused, the close saying that the message came before the check.
 
 ### Deviations
 
-none
+- In the live test only the hook of a message was wired, through each repository's settings, and not the whole
+  plugin: the sessions were briefed instead of reading the skill. The session where the person wrote was opened by
+  them, as the app would start no more sessions from this one. The line in a subagent's report was not tried live:
+  the tests cover it.
+- The live test found that a session that sends its message by the other's name sends it through the local channel
+  between sessions, which the transcript marks `verifiedLocal` and not `hostInjected`: such a relay was dropped
+  without a word. With the person's yes, criterion 2 takes both marks, and a subagent's report, marked `handback`,
+  neither.
+- Round 1 found that a relayed word written after the last failed round but before the check set the rounds back and
+  then said nothing at the close: it now sets the rounds back, closes nothing, and the close says that it came before
+  the check. A relay whose message cannot be read yet is no longer counted as a message of this session that its
+  transcript does not tell of: the close names it as a relay whose message is unread.
 
 ### Left over
 
-nothing
+- The evals did not run: `claude plugin eval` stopped at its first case because the command line of Claude Code is
+  not logged in on this machine (criterion 7).
 
 ### Review
 

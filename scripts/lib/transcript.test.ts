@@ -125,9 +125,10 @@ test("another session's message that holds the line of a relay names the person'
     fromSession("m1", `The person says: yes, close 0027.\n${relay}\nThank you.`),
     // Written between backticks, as a session writes a command's line, and followed by more words.
     fromSession("m2", `Yes: \`${relay}\`, and \`relayed-word u-2 /tmp/b.jsonl\` after it.`),
+    // Sent by the session's name, through the local channel between sessions.
+    fromSession("m3", `The person says: yes, close 0027.\n${relay}`, "local"),
   ]);
-  assert.deepEqual(relayIn(transcript, "m1", 0), named);
-  assert.deepEqual(relayIn(transcript, "m2", 0), named);
+  for (const id of ["m1", "m2", "m3"]) assert.deepEqual(relayIn(transcript, id, 0), named, id);
 });
 
 test("only the own line of another session's message relays, and only by the line of a relay", () => {
@@ -142,8 +143,38 @@ test("only the own line of another session's message relays, and only by the lin
       origin: { kind: "peer", from: "a1", body: relay, handback: true },
       message: { content: relay },
     }),
+    // A subagent's report as this machine's transcripts hold it, and one that would say it came from another session.
+    line({
+      type: "user",
+      promptId: "a2",
+      turnPromptId: "a2",
+      origin: {
+        kind: "peer",
+        from: "a2",
+        name: "a2",
+        senderTaskId: "t-2",
+        handback: true,
+        handbackToolUseId: "tool-2",
+        handbackReportText: relay,
+      },
+      message: { content: relay },
+    }),
+    line({
+      type: "user",
+      promptId: "a3",
+      turnPromptId: "a3",
+      origin: { kind: "peer", from: "a3", body: relay, handback: true, verifiedLocal: true, hostInjected: true },
+      message: { content: relay },
+    }),
     message("t1", "task-notification", relay),
     line({ type: "user", promptId: "s1", turnPromptId: "s1", origin: { kind: "peer", hostInjected: true } }),
+    // Another session's, through neither the app's messages nor the local channel, as the platform marks them.
+    line({
+      type: "user",
+      promptId: "s5",
+      turnPromptId: "s5",
+      origin: { kind: "peer", from: "local_1", body: relay, hostInjected: "true", verifiedLocal: 1 },
+    }),
     // Another session's, whose body holds no line of a relay, or one whose id cannot name a line.
     fromSession("s2", "yes, close it"),
     fromSession("s3", "relayed-word u/1 /home/one/a.jsonl"),
@@ -152,7 +183,7 @@ test("only the own line of another session's message relays, and only by the lin
     line({ type: "user", promptId: "p2", turnPromptId: "p2", origin: { kind: "human" }, message: { content: "go" } }),
     line({ type: "user", promptId: "p2", origin: { kind: "peer", hostInjected: true, body: relay }, message: {} }),
   ]);
-  for (const id of ["p1", "a1", "t1", "s1", "s2", "s3", "s4", "p2", "none"]) {
+  for (const id of ["p1", "a1", "a2", "a3", "t1", "s1", "s5", "s2", "s3", "s4", "p2", "none"]) {
     assert.equal(relayIn(transcript, id, 0), null, id);
   }
   // Only what the transcript holds past the point where the message's hook ran is read.
