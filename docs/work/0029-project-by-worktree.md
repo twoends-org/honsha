@@ -129,8 +129,9 @@ nothing, and it takes the file's path with its `..` resolved.
 
 By the person's decision after round 1, the shell guard, and a guard that cannot read its input, stand in a worktree
 without a profile on the profile of the main folder of the repository that it shares (`guardedRoot` in
-`scripts/lib/hook.ts`), and the shell guard judges by the branch of the session's own folder. In a repository nested
-in a project's folder they refuse nothing.
+`scripts/lib/hook.ts`), and the shell guard judges by the branch of the session's own folder, which it asks of git
+from the root, so that a folder that is gone gives no branch rather than an error that lets the line through. In a
+repository nested in a project's folder they refuse nothing.
 
 Where no profile is found, `projectAt`, `honsha verify` (which now goes through `projectAt`) and `honsha doctor` say
 that they looked up to the top of the repository or worktree, in one phrase, `noProfileAt`, beside `findProjectRoot`.
