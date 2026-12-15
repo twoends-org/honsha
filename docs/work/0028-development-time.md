@@ -1,10 +1,11 @@
 # 0028 Write in the work's file how long the development took
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0028-development-time
 - Backlog: 0016
 - Opened: 2026-12-15
+- Closed: 2026-12-15
 
 ## Intent
 
@@ -127,8 +128,22 @@ This work was opened before the change, with a day alone, and closes with no `De
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 38930e4: reviewer pass (2 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/lib/work.ts:320 — Without a `Reopened` line the close counts from `Opened` and ignores any `Development` already in the header. A work closed by this version but reopened by an older one would keep its `Development` line and get no `Reopened` line. Its next close would then count the days it lay closed, which goes against criterion 4. Treating a `Development` line without `Reopened` on an open work as unknown would make that close write no line instead of a wrong one. This needs two plugin versions on one work, so it is not ordinary use.
+> 2. [low] scripts/cli.ts:83 — According to the pack, no test runs the lines that pass the clock to `work new`, `work reopen` and `assess` (scripts/cli.ts:83, 140, 234). The types require a `Date`, and these lines were not run by any test before the change either, so the risk is small. Still, no test shows that the real commands write the moment of the machine's clock.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 97% of the 136 lines that the change adds and the coverage report counts, and the profile asks for 90%
+
+Verified on commit 4ea363e by `honsha work check`, and closed on 2026-12-15 by `honsha work close`.
