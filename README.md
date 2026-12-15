@@ -2,8 +2,9 @@
 
 A Claude Code plugin that gives every repository the same way of working: a small start context, a workflow from intent
 to verified change, reviewers that read a change with a fresh context, lessons that are written down once, and a shared
-core of practice. It acts only in a repository that holds a `honsha.json`. Its own scripts run on Node.js 26 or later,
-which the machine of whoever uses it needs, whatever the language of the project.
+core of practice. It acts only in a repository, or a worktree of one, that holds a `honsha.json` itself: a worktree of
+a branch without one, or another repository, that lies in a project's folder is no part of that project. Its own
+scripts run on Node.js 26 or later, which the machine of whoever uses it needs, whatever the language of the project.
 
 It is being built step by step. This file names only what exists.
 

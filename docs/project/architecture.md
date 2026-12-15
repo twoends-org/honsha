@@ -13,7 +13,8 @@
   a repository's `.git/hooks`.
 - **Main path**: a hook or `bin/honsha` starts `scripts/start.mjs`, which checks the version of Node.js and imports
   `scripts/cli.ts` or a `scripts/hook-*.ts`; that one reads the project from the nearest `honsha.json` at or above the
-  folder and does its step through `scripts/lib/`.
+  folder, up to the top of the repository or worktree that holds it, and does its step through `scripts/lib/`. A
+  worktree of another branch that lies in a project's folder, or a repository nested in it, is no part of that project.
 - **State**: files alone. In the repository, the profile, the works' files, the lessons and the assessments' reports;
   in git's own folder, what the plugin keeps of one clone (review rounds, scans, the output of `verify`, whole security
   reports, the text of each work's pull request, the person's word, which transcript each session writes); in `.honsha/` in the person's home, what holds
