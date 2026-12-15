@@ -16,14 +16,24 @@ the keys and their defaults.
 
 **Work**: `docs/work/<number>-<slug>.md`, committed with its change.
 
-| Field               | Type                           | Note                                                        |
-| ------------------- | ------------------------------ | ----------------------------------------------------------- |
-| number, slug, title | text                           | the number counts up across the project's works             |
-| Lane                | `quick`, `standard`, `planned` | made larger by a command; never quick after a round         |
-| Status              | `open`, `closed`               | `honsha work close` and `honsha work reopen` change it      |
-| Branch              | text                           | `work/<number>-<slug>`                                      |
-| Backlog             | number, optional               | the entry of the hub's backlog that the work carries out    |
-| sections            | Markdown                       | Intent, Scope, criteria, Plan with `Approved:`, and Outcome |
+| Field               | Type                           | Note                                                          |
+| ------------------- | ------------------------------ | ------------------------------------------------------------- |
+| number, slug, title | text                           | the number counts up across the project's works               |
+| Lane                | `quick`, `standard`, `planned` | made larger by a command; never quick after a round           |
+| Status              | `open`, `closed`               | `honsha work close` and `honsha work reopen` change it        |
+| Branch              | text                           | `work/<number>-<slug>`                                        |
+| Backlog             | number, optional               | the entry of the hub's backlog that the work carries out      |
+| Opened              | moment                         | the machine's clock and its offset; a day before moments      |
+| Closed              | moment                         | written by `honsha work close`, taken away by a reopening     |
+| Reopened            | moment                         | written by `honsha work reopen`, taken away by the next close |
+| Development         | `<hours>h <minutes>m`          | written by the close: how long the development took           |
+| sections            | Markdown                       | Intent, Scope, criteria, Plan with `Approved:`, and Outcome   |
+
+A moment is the day and the minute on the machine's clock, with its offset: `2026-12-15T10:32+01:00`. The development
+runs from `Opened` to when the commit that the person answered on became ready for them, by `honsha work check` that
+passed or by the record of an assessment; a reopened work adds the stretch from `Reopened` to what the close before counted, so the time that it
+lay closed is not counted. Where a stretch has no known start or end, as in a work opened before moments, or ends
+before it starts, as after the clock was set back, the close writes no `Development`.
 
 **Lesson**: a `## ` heading and three fields, `Symptom`, `Cause`, `Do`, of 300 characters at most; a topic is one
 file of ten lessons at most. A project's in `docs/lessons/<topic>.md`, the machine's in `.honsha/lessons/` in the
@@ -82,7 +92,8 @@ session relays answers the commit that waits where it came after the commit beca
 that waits for the word says, and the rounds that failed alone where it came after the last of them, as the time of
 their count says; one that came after the rounds but before the commit became ready sets the count back and closes
 nothing. Why the newest relay is not the word, its message unread yet included, is kept beside them until a word of
-the person's is taken, the next wait or the close.
+the person's is taken, the next wait or the close. Their word makes of the file that waits the file of the commit
+answered by a rename, which keeps its time: the close reads there when the development ended.
 
 **The sessions' transcripts**: in the plugin's folder that every worktree of a clone shares, one file a session, named
 by the platform's id of it, that holds the absolute path of its transcript. The hook of a message writes it, and

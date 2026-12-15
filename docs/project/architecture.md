@@ -59,7 +59,8 @@
   itself, the brief of a session that another started or the message of another session, or on one of theirs that
   another session relays, as the next flow says; it takes what the gates
   verified there, and runs them only where none ran, as after an assessment's record; it writes review and
-  verification, commits, and where the profile names a host writes the pull request's text, the path of the work's
+  verification, and how long the development took, from the opening, or from a reopening, to when that commit became
+  ready, commits, and where the profile names a host writes the pull request's text, the path of the work's
   file and its outcome, pushes the branch and prints the command that opens the pull request with that text, or
   gives it to one already open. The person merges.
 - **Relaying the person's word**: the hook of a message records which transcript its session writes; `honsha relay`,

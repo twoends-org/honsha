@@ -72,7 +72,7 @@ Out:
    moment and writes `Reopened` in place of `Closed`.
 3. `scripts/lib/project.ts`: the person's word moves the file that waits for it to the file of the commit answered,
    by a rename that keeps its time, which is already the plugin's moment of readiness for a relay; `readyAt(root,
-   head)` gives that time where the commit answered is this one, else none.
+head)` gives that time where the commit answered is this one, else none.
 4. `scripts/commands/work.ts` and `scripts/commands/assess.ts`: `workNew`, `workClose`, `workReopen` and `assess`
    take the moment from `scripts/cli.ts`, which gives `new Date()`, as they take the day today, so that the tests set
    it; the close takes the ready moment from `readyAt`; the `Verification` sentence keeps the day.
