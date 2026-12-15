@@ -13,6 +13,8 @@ import { commitFile, fillWork, isolateGit, joinedProject, mustGit, temporaryFold
 isolateGit();
 
 const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 
 /** Starts the hook as the platform does when an agent ends: what the agent said last is in the input. */
 function ends(folder: string, agent: string, answer: string, again = false): { status: number | null; errors: string } {
@@ -70,7 +72,7 @@ function capture(run: (log: (line: string) => void) => void): string {
 /** A work of the standard lane with one committed change, and the first round of its review begun. */
 function inReview(file = "src.txt"): { repository: string; head: string; round: string } {
   const repository = joinedProject();
-  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, "0001-add-login");
   commitFile(repository, file, "one\n");
   review(repository, () => {});
@@ -138,7 +140,7 @@ test("an assessor's answer is kept and recorded the same way", () => {
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'] });
   commitFile(repository, "src.js", "export const ok = true;\n");
   const head = mustGit(repository, "rev-parse", "HEAD");
-  assess(repository, [], TODAY, () => {});
+  assess(repository, [], NOW, () => {});
   const sections = (names: string[]): string =>
     [`assessment ${head.slice(0, 7)}`, ...names.flatMap((name) => ["", `## ${name}`, "", "none"]), ""].join("\n");
 
@@ -174,7 +176,7 @@ test("a report that an agent hands back is kept as it is handed, and the agent's
   const assessed = joinedProject({ verify: ['node -e "process.exit(0)"'] });
   commitFile(assessed, "src.js", "export const ok = true;\n");
   const commit = mustGit(assessed, "rev-parse", "HEAD").slice(0, 7);
-  assess(assessed, ["quality"], TODAY, () => {});
+  assess(assessed, ["quality"], NOW, () => {});
   const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n`;
   const loose = handsBack(assessed, "honsha:quality-assessor", answer.replace("## Not read", "## Rest"));
   assert.equal(loose.status, 2);
@@ -229,7 +231,7 @@ test("where the record of the round or of the assessment cannot be read, the hoo
   const assessed = joinedProject({ verify: ['node -e "process.exit(0)"'] });
   commitFile(assessed, "src.js", "export const ok = true;\n");
   const commit = mustGit(assessed, "rev-parse", "HEAD").slice(0, 7);
-  assess(assessed, ["quality"], TODAY, () => {});
+  assess(assessed, ["quality"], NOW, () => {});
   const folder = join(stateFolder(assessed), "assessment", "0001-assessment");
   // Right in every field but its head, so that the check of the head alone refuses it.
   const written = JSON.parse(readFileSync(join(folder, "meta.json"), "utf8")) as object;

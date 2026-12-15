@@ -24,6 +24,8 @@ import { workCheck, workClose, workNew } from "./work.ts";
 isolateGit();
 
 const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 const NAME = "0001-add-login";
 const REPORT = "coverage/lcov.info";
 
@@ -54,7 +56,7 @@ function gated(lane = "standard", verify = ["node report.mjs"]): string {
   commitFile(repository, ".gitignore", "coverage/\n");
   commitFile(repository, "report.mjs", WRITER);
   commitFile(repository, "lcov.txt", "SF:src/a.js\nDA:1,1\nDA:2,1\nend_of_record\n");
-  workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane, now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "src/a.js", "one();\ntwo();\n");
   if (lane !== "quick") commitFile(repository, "package.json", "{}\n");
@@ -208,7 +210,7 @@ test("a close on the commit that the check passed and the person answered runs n
   personWrote(repository);
   writeFileSync(marker, "");
   assert.equal(runVerify(repository, [failsOnceMarked], () => {}).passed, false);
-  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  const closed = outcome((log) => workClose(repository, NOW, log, never));
   assert.equal(closed.stopped, null, closed.shown);
   assert.deepEqual(passed(closed.shown), []);
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
@@ -241,7 +243,7 @@ test("a check that fails on the commit where an earlier one passed leaves the cl
   assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);
   // The person writes after the check that failed: their message is no word on the commit, and the close waits.
   personWrote(repository);
-  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  const closed = outcome((log) => workClose(repository, NOW, log, never));
   assert.match(
     closed.stopped ?? "",
     /^the close waits for the person: they have not written since this commit was ready/,
@@ -266,7 +268,7 @@ test("a check that fails after the person answered on its commit leaves the clos
   const failing = outcome((log) => workCheck(repository, log, clean));
   assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);
   // The check that failed took their word away with it: the close waits for a check that passes, and their word.
-  const closed = outcome((log) => workClose(repository, TODAY, log, never));
+  const closed = outcome((log) => workClose(repository, NOW, log, never));
   assert.match(
     closed.stopped ?? "",
     /^the close waits for the person: they have not written since this commit was ready/,
@@ -289,7 +291,7 @@ test("a prompt that the session scheduled, or the brief that started it, is no w
   ] as const) {
     noteHeard(repository, { prompt: id, transcript, from: statSync(transcript).size });
     addLine(transcript, platformTurn(id, turn, "go on, and close the work"));
-    const closed = outcome((log) => workClose(repository, TODAY, log, never));
+    const closed = outcome((log) => workClose(repository, NOW, log, never));
     assert.match(
       closed.stopped ?? "",
       /^the close waits for the person: they have not written since this commit was ready/,

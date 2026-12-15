@@ -11,11 +11,14 @@ import {
   highestNumber,
   isApproved,
   isClosed,
+  momentOf,
+  momentTime,
   nameOfBranch,
   parseWork,
   pullRequestText,
   removeSection,
   renderWork,
+  reopenWork,
   replaceSection,
   titleOfSlug,
   workName,
@@ -30,7 +33,7 @@ function fresh(lane: string): string {
     title: "Add login",
     lane,
     branch: "work/0007-add-login",
-    date: "2026-12-06",
+    opened: "2026-12-06T09:00+01:00",
   });
 }
 
@@ -237,11 +240,11 @@ test("a heading of the author's inside the plan opens no section, and the approv
   assert.ok(parseWork(parted).sections.has("Outcome/What changed"));
 });
 
-test("closing sets the status and the day, and writes the verification", () => {
-  const closed = closeWork(complete("standard"), ["- `pnpm test`: passed"], "2026-12-07");
+test("closing sets the status and the moment, and writes the verification", () => {
+  const closed = closeWork(complete("standard"), ["- `pnpm test`: passed"], "2026-12-07T15:44+01:00", null);
   const work = parseWork(closed);
   assert.ok(isClosed(closed));
-  assert.equal(work.header.get("Closed"), "2026-12-07");
+  assert.equal(work.header.get("Closed"), "2026-12-07T15:44+01:00");
   assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed"]);
   assert.deepEqual(
     work.sections.get("Outcome/Verification")?.filter((line) => line !== ""),
@@ -254,13 +257,138 @@ test("closing sets the status and the day, and writes the verification", () => {
   assert.ok(!isClosed(complete("standard")));
 });
 
-test("a file that git checked out with Windows line ends is read and closed alike", () => {
+test("a file that git checked out with Windows line ends is read, closed and reopened alike", () => {
   const windows = complete("standard").replaceAll("\n", "\r\n");
   assert.deepEqual(workProblems(windows), []);
-  const closed = closeWork(windows, ["- `pnpm test`: passed"], "2026-12-07");
+  const closed = closeWork(windows, ["- `pnpm test`: passed"], "2026-12-07T15:44+01:00", null);
   assert.ok(isClosed(closed));
   assert.ok(!closed.includes("\r"));
-  assert.equal(parseWork(closed).header.get("Closed"), "2026-12-07");
+  assert.equal(parseWork(closed).header.get("Closed"), "2026-12-07T15:44+01:00");
+  const reopened = reopenWork(closed.replaceAll("\n", "\r\n"), "2026-12-08T09:00+01:00");
+  assert.ok(!reopened.includes("\r"));
+  assert.equal(parseWork(reopened).header.get("Reopened"), "2026-12-08T09:00+01:00");
+});
+
+test("a moment is the day and the minute on the machine's clock, with its offset, and reads back as that minute", () => {
+  for (const now of [
+    new Date(2026, 11, 15, 10, 32, 47),
+    new Date(2026, 6, 1, 0, 5),
+    new Date(2027, 0, 1, 23, 59, 59),
+  ]) {
+    const moment = momentOf(now);
+    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
+    const minute = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
+    assert.match(moment, new RegExp(`^${day}T${minute}[+-]\\d{2}:\\d{2}$`));
+    assert.equal(momentTime(moment), now.getTime() - now.getSeconds() * 1000 - now.getMilliseconds());
+  }
+  assert.equal(momentTime("2026-12-15T10:32+01:00"), Date.UTC(2026, 11, 15, 9, 32));
+  assert.equal(momentTime("2026-12-15T10:32-05:30"), Date.UTC(2026, 11, 15, 16, 2));
+  assert.equal(momentTime("2026-12-15T10:32+00:00"), Date.UTC(2026, 11, 15, 10, 32));
+});
+
+test("a day, or a moment in another form or that the calendar or the clock has not, reads as none", () => {
+  for (const text of [
+    "2026-12-15",
+    "2026-12-15T10:32",
+    "2026-12-15T10:32Z",
+    "2026-12-15T10:32:05+01:00",
+    "2026-12-15 10:32+01:00",
+    " 2026-12-15T10:32+01:00",
+    "2026-02-30T10:32+01:00",
+    "2026-13-01T10:32+01:00",
+    "2026-12-15T24:00+01:00",
+    "2026-12-15T10:60+01:00",
+    "2026-12-15T10:32+15:00",
+    "2026-12-15T10:32+01:60",
+  ]) {
+    assert.equal(momentTime(text), null, text);
+  }
+});
+
+/** A work's file opened at a moment, as `honsha work new` writes it. */
+const openedAt = (moment: string): string =>
+  complete("standard").replace("- Opened: 2026-12-06", `- Opened: ${moment}`);
+
+test("closing writes how long the development took: from the opening to the moment that the commit was ready", () => {
+  const closed = closeWork(
+    openedAt("2026-12-06T09:00+01:00"),
+    ["- `pnpm test`: passed"],
+    "2026-12-07T15:44+01:00",
+    Date.UTC(2026, 11, 7, 11, 5, 40),
+  );
+  const work = parseWork(closed);
+  // From 08:00 to 11:05:40 of the next day, as the world's clock reads both: nights count, and the minute is rounded.
+  assert.equal(work.header.get("Development"), "27h 06m");
+  assert.equal(work.header.get("Closed"), "2026-12-07T15:44+01:00");
+  assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed", "Development"]);
+
+  const short = closeWork(
+    openedAt("2026-12-06T09:00+00:00"),
+    [],
+    "2026-12-06T10:00+00:00",
+    Date.UTC(2026, 11, 6, 9, 7),
+  );
+  assert.equal(parseWork(short).header.get("Development"), "0h 07m");
+});
+
+test("a reopened work counts the stretch from its reopening alone, and keeps the earlier one until it closes again", () => {
+  const first = closeWork(
+    openedAt("2026-12-06T09:00+00:00"),
+    ["- first"],
+    "2026-12-06T12:00+00:00",
+    Date.UTC(2026, 11, 6, 11, 30),
+  );
+  const reopened = reopenWork(first, "2026-12-08T09:00-05:00");
+  const open = parseWork(reopened).header;
+  assert.equal(open.get("Status"), "open");
+  assert.equal(open.get("Reopened"), "2026-12-08T09:00-05:00");
+  assert.equal(open.get("Development"), "2h 30m");
+  assert.ok(!open.has("Closed"));
+  assert.ok(!isClosed(reopened));
+
+  // The reopening is at 14:00 of the world's clock, in another zone: the stretch to 14:45 adds 45 minutes.
+  const again = closeWork(reopened, ["- second"], "2026-12-08T10:00-05:00", Date.UTC(2026, 11, 8, 14, 45));
+  const closed = parseWork(again).header;
+  assert.equal(closed.get("Development"), "3h 15m");
+  assert.equal(closed.get("Closed"), "2026-12-08T10:00-05:00");
+  assert.deepEqual([...closed.keys()], ["Lane", "Status", "Branch", "Opened", "Closed", "Development"]);
+});
+
+/** Whether a work's file says nothing of how long the development took. */
+const without = (text: string): boolean => !parseWork(text).header.has("Development");
+
+test("a close writes no development where its stretch has no known start or end, or ends before it starts", () => {
+  // Opened before the moment was written: a day alone.
+  const dayOnly = closeWork(complete("standard"), [], "2026-12-07T10:00+00:00", Date.UTC(2026, 11, 7, 9));
+  assert.ok(without(dayOnly));
+  // Reopened after a close that wrote none: the earlier stretch is unknown.
+  assert.ok(
+    without(
+      closeWork(reopenWork(dayOnly, "2026-12-08T09:00+00:00"), [], "2026-12-08T11:00+00:00", Date.UTC(2026, 11, 8, 10)),
+    ),
+  );
+  // No moment of the commit's readiness.
+  assert.ok(without(closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", null)));
+  // A clock set back.
+  assert.ok(
+    without(closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", Date.UTC(2026, 11, 6, 8, 59))),
+  );
+  // A total that the new stretch leaves unknown says nothing of the earlier one either.
+  const first = closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T12:00+00:00", Date.UTC(2026, 11, 6, 10));
+  assert.equal(parseWork(first).header.get("Development"), "1h 00m");
+  assert.ok(without(closeWork(reopenWork(first, "2026-12-08T09:00+00:00"), [], "2026-12-08T11:00+00:00", null)));
+});
+
+test("closing and reopening change the lines under the title alone, never the author's below them", () => {
+  const authors = "- Closed: a line of the author's\n- Development: another\n- Reopened: and a third";
+  const text = openedAt("2026-12-06T09:00+00:00").replace("- the login form", `- the login form\n${authors}`);
+  const closed = closeWork(text, [], "2026-12-06T12:00+00:00", Date.UTC(2026, 11, 6, 10));
+  assert.ok(closed.includes(authors));
+  assert.equal(parseWork(closed).header.get("Closed"), "2026-12-06T12:00+00:00");
+  const reopened = reopenWork(closed, "2026-12-07T09:00+00:00");
+  assert.ok(reopened.includes(authors));
+  assert.equal(parseWork(reopened).header.get("Reopened"), "2026-12-07T09:00+00:00");
+  assert.equal(parseWork(reopened).header.get("Development"), "1h 00m");
 });
 
 test("a pull request's text is the path of the work's file and its outcome as the file holds it, and nothing else", () => {

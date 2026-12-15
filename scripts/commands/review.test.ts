@@ -21,13 +21,14 @@ import { workCheck, workNew } from "./work.ts";
 
 isolateGit();
 
-const TODAY = "2026-12-06";
+/** When the works of the tests are opened and closed, on this machine's clock. */
+const NOW = new Date(2026, 11, 6, 9, 0);
 const NAME = "0001-add-login";
 
 /** An open work, of the standard lane unless another is named, its file complete, with one committed change of the project. */
 function workWithChange(file = "src.txt", lane = "standard", profile?: object): string {
   const repository = joinedProject(profile);
-  workNew(repository, { slug: "add-login", lane, today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane, now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, file, "one\n");
   return repository;
@@ -93,7 +94,7 @@ test("the pack's files show each name as the plugin quotes it, and a file that m
   // DEL is a control character that git quotes, and that every system allows in a file's name.
   const repository = joinedProject();
   commitFile(repository, "src.txt", "one\n");
-  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "src/odd\u007f.js", "two\n");
   mustGit(repository, "mv", "src.txt", "moved\u007f.txt");
@@ -155,12 +156,12 @@ test("a sensitive file, or the planned lane, adds the security reviewer", () => 
 
 test("the quick lane has no review, and a branch that changes only its work's file has nothing to review", () => {
   const quick = joinedProject();
-  workNew(quick, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(quick, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(quick, NAME);
   assert.match(runReview(quick), /The quick lane has no review/);
 
   const empty = joinedProject();
-  workNew(empty, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(empty, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(empty, NAME);
   assert.throws(
     () => runReview(empty),
@@ -172,7 +173,7 @@ test("another work's file, and any other file under the works' folder, is the ch
   const repository = joinedProject();
   commitFile(repository, "docs/work/0001-first.md", "# 0001 First\n");
   const name = "0002-add-login";
-  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, name);
   commitFile(repository, "docs/work/0001-first.md", "# 0001 First, changed\n");
   commitFile(repository, "docs/work/migrations/1.sql", "create table people (name text);\n");
@@ -219,7 +220,7 @@ test("the reviewers read a commit: uncommitted changes stop the review", () => {
 test("the reviewers read the change against what was asked and approved: a work that lacks it is not reviewed", () => {
   // The file as the template gives it, with a change committed all the same.
   const repository = joinedProject();
-  workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   commitFile(repository, "src.txt", "one\n");
   assert.throws(
     () => runReview(repository),
@@ -324,7 +325,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
       `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed\\.[\\s\\S]*Show them the lines above as they are`,
     ),
   );
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
@@ -551,7 +552,7 @@ test("a round that holds a recorded report is kept when the change moves on, and
   assert.ok(existsSync(roundFile(repository, 1, "reviewer.md")));
   record(repository, "reviewer", "pass");
   record(repository, "security-reviewer", "pass");
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
   assert.match(section, /^- Round 1, on [0-9a-f]{7}: reviewer fail \(1 medium\); security-reviewer not recorded$/m);
@@ -669,7 +670,7 @@ test("a passed review closes the work, also after a commit of the work's file al
     readFileSync(file, "utf8").replace("It is done.\n\n### Deviations", "It is done, and fixed.\n\n### Deviations"),
   );
 
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const work = parseWork(readFileSync(file, "utf8"));
   assert.equal(work.header.get("Status"), "closed");
   const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
@@ -710,7 +711,7 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.match(told, /A finding that the work corrects is told by its correction/);
   assert.match(told, /of the security reviewer's the count alone/);
 
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
   assert.match(committed, /security-reviewer pass \(1 low\)/);
   assert.match(committed, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] auth\.js:1 — a name/);
@@ -729,7 +730,7 @@ test("in a repository that anyone can read, the pull request's text holds no wor
   runReview(repository);
   record(repository, "reviewer", "pass");
   record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const text = readFileSync(join(repository, ".git", "honsha", "pull-request", `${NAME}.md`), "utf8");
   assert.match(text, /security-reviewer pass \(1 low\)/);
   assert.match(text, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
@@ -740,7 +741,7 @@ test("a review that failed closes no work", () => {
   const repository = workWithChange();
   runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
-  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
   assert.match(shown, /round 1 of the review failed: correct what fails it/);
   assert.equal(
     parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
@@ -768,10 +769,10 @@ test("a lane set smaller by hand before the review begins is refused by neither 
 
 test("the quick lane is no way around the review of a sensitive file", () => {
   const repository = joinedProject();
-  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "auth.js", "one\n");
-  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
   assert.match(
     shown,
     /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: raise the lane with `honsha work lane planned`, and go on from its plan$/m,
@@ -781,11 +782,11 @@ test("the quick lane is no way around the review of a sensitive file", () => {
 test("the quick lane knows a sensitive file by its name as it is, whatever letters the name holds", () => {
   // Git writes a name with such letters in quotes and escapes, unless it is told not to.
   const repository = joinedProject({ verify: ["node --version"], sensitivePaths: ["qualità/"] });
-  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(repository, NAME);
   commitFile(repository, "qualità/a.txt", "one\n");
   commitFile(repository, "più/schema.sql", "one\n");
-  const shown = capture((log) => assert.throws(() => closeOnYes(repository, TODAY, log), /cannot be closed yet/));
+  const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
   assert.match(shown, /the change touches listed in the profile's `sensitivePaths`: qualità\/a\.txt: raise the lane/);
   assert.match(shown, /the change touches a data schema: più\/schema\.sql: raise the lane/);
 });
@@ -793,7 +794,7 @@ test("the quick lane knows a sensitive file by its name as it is, whatever lette
 test("the quick lane sees a file that is moved out of a sensitive path, and a change of the profile", () => {
   const moved = joinedProject();
   commitFile(moved, "auth.js", "one\n");
-  workNew(moved, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(moved, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(moved, NAME);
   mustGit(moved, "mv", "auth.js", "helper.js");
   mustGit(moved, "commit", "--message", "move it");
@@ -801,7 +802,7 @@ test("the quick lane sees a file that is moved out of a sensitive path, and a ch
   assert.match(shown, /the change touches authentication, sessions or permissions: auth\.js/);
 
   const profile = joinedProject();
-  workNew(profile, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(profile, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(profile, NAME);
   commitFile(profile, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(0)"'], language: "it" })}\n`);
   const said = capture((log) => assert.throws(() => workCheck(profile, log), /cannot be closed yet/));
@@ -812,7 +813,7 @@ test("the work that makes a project join brings its profile, and closes in the q
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "A project.\n");
   writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: ['node -e "process.exit(0)"'] })}\n`);
-  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(repository, NAME);
   assert.match(mustGit(repository, "diff", "--name-only", "main", "HEAD"), /^honsha\.json$/m);
   workCheck(repository, () => {});
@@ -820,9 +821,9 @@ test("the work that makes a project join brings its profile, and closes in the q
 
 test("the quick lane closes with no review, and says so", () => {
   const repository = joinedProject();
-  workNew(repository, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(repository, NAME);
-  closeOnYes(repository, TODAY, () => {});
+  closeOnYes(repository, NOW, () => {});
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.deepEqual(
     work.sections.get("Outcome/Review")?.filter((line) => line !== ""),
@@ -886,7 +887,7 @@ test("where origin's main is missing, is the local one's commit, or is behind it
     commitFile(repository, "readme.txt", "one\n");
     if (where === "the same") mustGit(repository, "update-ref", ORIGIN, "refs/heads/main");
     if (where === "behind") mustGit(repository, "update-ref", ORIGIN, first);
-    workNew(repository, { slug: "add-login", lane: "standard", today: TODAY }, () => {});
+    workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
     fillWork(repository, NAME);
     commitFile(repository, "src.txt", "one\n");
     const shown = runReview(repository);
@@ -918,7 +919,7 @@ test("the check and the close read the change from the same base, and say so bef
 
   // The quick lane has no review of a sensitive file, and what the host brought is not the work's.
   const quick = joinedProject();
-  workNew(quick, { slug: "add-login", lane: "quick", today: TODAY }, () => {});
+  workNew(quick, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(quick, NAME);
   commitFile(quick, "src.txt", "one\n");
   broughtFromHost(quick, "auth.js");
@@ -927,7 +928,7 @@ test("the check and the close read the change from the same base, and say so bef
     LAGS,
   );
   assert.match(
-    capture((log) => closeOnYes(quick, TODAY, log)),
+    capture((log) => closeOnYes(quick, NOW, log)),
     LAGS,
   );
   assert.equal(

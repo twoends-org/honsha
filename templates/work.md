@@ -3,7 +3,7 @@
 - Lane: {{lane}}
 - Status: open
 - Branch: {{branch}}
-- Opened: {{date}}
+- Opened: {{opened}}
 
 ## Intent
 

@@ -1,6 +1,8 @@
 import assert from "node:assert/strict";
+import { utimesSync } from "node:fs";
+import { join } from "node:path";
 import { test } from "node:test";
-import { workBase } from "./project.ts";
+import { awaitWord, personWrote, readyAt, stateFolder, verifiedOn, workBase } from "./project.ts";
 import { commitFile, isolateGit, mustGit, temporaryRepository } from "./testing.ts";
 
 isolateGit();
@@ -88,4 +90,19 @@ test("where the default branch is no branch here, there is no base, whatever ori
   mustGit(repository, "update-ref", ORIGIN, "refs/heads/main");
   mustGit(repository, "branch", "--quiet", "--delete", "--force", "main");
   assert.deepEqual(workBase(repository, "main"), { commit: null, branch: "main", line: null });
+});
+
+test("the person's word keeps the moment that the commit became ready for it, for this commit alone", () => {
+  const { repository } = withWork();
+  const head = commitOf(repository, "HEAD");
+  assert.equal(readyAt(repository, head), null);
+  awaitWord(repository, head, ["- verified"]);
+  // The check passed long before the person wrote: their word is no later moment of the development.
+  const ready = new Date(Date.UTC(2026, 11, 6, 9, 30));
+  utimesSync(join(stateFolder(repository), "awaited-commit"), ready, ready);
+  assert.equal(readyAt(repository, head), null);
+  personWrote(repository);
+  assert.equal(readyAt(repository, head), ready.getTime());
+  assert.deepEqual(verifiedOn(repository, head), ["- verified"]);
+  assert.equal(readyAt(repository, commitOf(repository, "main")), null);
 });

@@ -3,7 +3,7 @@
 
 import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
+import { dayOf, KIND, KINDS, lastAssessment } from "../lib/assessment.ts";
 import { git, hasBranch, mustGit, mustGitNames, tryGit } from "../lib/git.ts";
 import { hubHere, isOfHub } from "../lib/hub.ts";
 import { HUB_LESSONS, isTopic, LESSONS_FOLDER, mendTopic } from "../lib/lessons.ts";
@@ -19,6 +19,7 @@ import {
   forgetAnswer,
   forgetClose,
   projectAt,
+  readyAt,
   recordClose,
   refusedRelay,
   sinceApproval,
@@ -39,6 +40,7 @@ import {
   isClosed,
   isLane,
   LANES,
+  momentOf,
   nameOfBranch,
   NOT_IN_QUICK,
   parseWork,
@@ -92,8 +94,8 @@ export interface NewWork {
   title?: string;
   /** The number of the entry of the hub's backlog that the work carries out, as the person types it: `12`. */
   backlog?: string;
-  /** The day, as `2026-12-06`. */
-  today: string;
+  /** When the work is opened: its file gives the moment, on this machine's clock. */
+  now: Date;
 }
 
 /**
@@ -250,7 +252,7 @@ function startFrom(defaultBranch: string): string {
   return `switch to ${defaultBranch} first, or, where another folder has it, to its commit: \`git switch --detach ${defaultBranch}\``;
 }
 
-export function workNew(folder: string, { slug, lane, title, backlog, today }: NewWork, log: Log): void {
+export function workNew(folder: string, { slug, lane, title, backlog, now }: NewWork, log: Log): void {
   const { root, profile } = projectAt(folder);
   checkSlug(slug);
   if (!isLane(lane)) throw new Error(`the lane must be ${LANES.join(", ")}: it is "${lane}"`);
@@ -292,7 +294,7 @@ export function workNew(folder: string, { slug, lane, title, backlog, today }: N
     title: title?.trim() || titleOfSlug(slug),
     lane,
     branch,
-    date: today,
+    opened: momentOf(now),
   });
   if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
   // The work's trace of the entry: the hub reads no work, and the plugin reads nothing of the hub for it.
@@ -556,10 +558,10 @@ function refusedWord(why: string): string {
 /**
  * It closes on the person's word alone: a commit that was ready for them, by `honsha work check` or by the record of
  * an assessment, and that they answered after. It examines the work again, and takes what the check's gates verified
- * on that commit; it runs the gates where none ran there, as after the record of an assessment. `today` is the day, as
- * `2026-12-06`.
+ * on that commit; it runs the gates where none ran there, as after the record of an assessment. `now` is when it
+ * closes: the work's file gives its moment, and how long the development took up to when that commit became ready.
  */
-export function workClose(folder: string, today: string, log: Log, scan?: Scan): void {
+export function workClose(folder: string, now: Date, log: Log, scan?: Scan): void {
   const project = projectAt(folder);
   const { root, profile } = project;
   const work = currentWork(root);
@@ -578,6 +580,7 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
     }
     const { base, review, changed } = examine(project, work, log);
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
+    const today = dayOf(now);
     // What the check's gates verified on the commit that the person answered on, which is this one. Where they
     // verified nothing there, as where the record of an assessment made it ready, the gates run now.
     const checked = verifiedOn(root, head);
@@ -596,7 +599,7 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
         : `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
     ];
     const reviewed = replaceSection(work.text, "### Review", review.section);
-    text = closeWork(reviewed, verification, today);
+    text = closeWork(reviewed, verification, momentOf(now), readyAt(root, head));
     // Written down before the file, so that a close cut short between the two finds what it left.
     recordClose(root, work.name, text, mustGit(root, "rev-parse", "HEAD"));
     writeFileSync(join(root, work.path), text);
@@ -630,12 +633,15 @@ export function workClose(folder: string, today: string, log: Log, scan?: Scan):
   for (const line of nextSteps(project, work, body)) log(line);
 }
 
-/** Opens a closed work again, for what the person asks of it before they merge. The next close verifies it anew. */
-export function workReopen(folder: string, log: Log): void {
+/**
+ * Opens a closed work again, for what the person asks of it before they merge, at `now`, which its file gives. The next
+ * close verifies it anew, and counts the development from here.
+ */
+export function workReopen(folder: string, now: Date, log: Log): void {
   const { root } = projectAt(folder);
   const work = currentWork(root);
   if (!isClosed(work.text)) throw new Error(`${work.path} is open already`);
-  writeFileSync(join(root, work.path), reopenWork(work.text));
+  writeFileSync(join(root, work.path), reopenWork(work.text, momentOf(now)));
   forgetClose(root);
   log(`reopened ${work.path}`);
   log("");
