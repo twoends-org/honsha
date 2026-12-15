@@ -69,6 +69,39 @@ test("a file outside the project is not the project's, wherever the session is",
   assert.equal(edit(repository, { file_path: join(temporaryFolder(), "scratch.txt") }).status, 0);
 });
 
+test("a file is judged by the repository or worktree that holds it, not by a profile beyond its top", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "# A project\n");
+  mustGit(repository, "branch", "backlog");
+  commitFile(repository, "honsha.json", "{}\n");
+  // A worktree of a branch that holds no profile, inside the project's folder, as the hub keeps its backlog.
+  mustGit(repository, "worktree", "add", ".backlog", "backlog");
+  assert.deepEqual(edit(repository, { file_path: join(repository, ".backlog", "backlog", "0001-entry.md") }), {
+    status: 0,
+    errors: "",
+  });
+  // A repository of another's, nested in the project's folder.
+  const nested = join(repository, "vendor", "other");
+  mkdirSync(nested, { recursive: true });
+  mustGit(nested, "init", "--initial-branch", "main");
+  assert.equal(edit(repository, { file_path: join(nested, "a.txt") }).status, 0);
+  // The project's main folder is on main, with no work open, and is judged so.
+  assert.equal(edit(repository, { file_path: join(repository, "src", "new.ts") }).status, 2);
+});
+
+test("a worktree that holds its own profile is judged by its own branch and plan", () => {
+  const repository = project();
+  const worktree = join(repository, ".claude", "worktrees", "add-login");
+  mustGit(repository, "worktree", "add", "-b", "work/0001-add-login", worktree);
+  writeWork(worktree, "One step.\n\nApproved:");
+  const refused = edit(worktree, { file_path: join(worktree, "src", "new.ts") });
+  assert.equal(refused.status, 2);
+  assert.match(refused.errors, /The plan of 0001-add-login is not approved yet/);
+  writeWork(worktree, 'One step.\n\nApproved: "ok" (2026-12-06)');
+  assert.equal(edit(repository, { file_path: join(worktree, "src", "new.ts") }).status, 0);
+  assert.equal(edit(repository, { file_path: join(repository, "src", "new.ts") }).status, 2);
+});
+
 test("a tool input that names no file stops no edit", () => {
   assert.equal(edit(project(), {}).status, 0);
 });
