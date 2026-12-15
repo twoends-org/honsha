@@ -1,10 +1,11 @@
 # 0029 Judge a folder by the repository or worktree that holds it
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0029-project-by-worktree
 - Backlog: 0072
 - Opened: 2026-12-15
+- Closed: 2026-12-15
 
 ## Intent
 
@@ -149,8 +150,24 @@ The README and `architecture.md` say where the plugin acts, and where the shell 
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 9c641d3: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 2, on 7a3891f: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 3, on c07fd06: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] scripts/lib/hook.ts:36 — When the session's folder is gone and lies inside a worktree without a profile (for example `.backlog/sub`), `findProjectRoot` stops at the worktree's `.git` and gives null. `existsSync(folder)` then ends the search with null as well. So that folder gets no guard, while the worktree's own folder is guarded by the main folder's profile. Asking git from the nearest folder that still exists would keep the guard. The lines that can still do harm from a gone folder are the ones that `cd` or `git -C` elsewhere, which round 2's weak point 1 already counts, so this weighs little. No test covers this case. `scripts/lib/hook.test.ts:40-41` tests only a project folder and a nested repository.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`). Its report is on the machine that made the review, in the plugin's folder inside git's own.
 
 ### Verification
 
-<written by `honsha work close`>
+- `pnpm check`: passed
+- `mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info`: passed
+- gitleaks: no secret in the work's commits
+- coverage: the tests run 100% of the 79 lines that the change adds and the coverage report counts, and the profile asks for 90%
+- changed since the plan was approved, in commit 32817cd: Scope, Acceptance criteria, Plan
+
+Verified on commit c07fd06 by `honsha work check`, and closed on 2026-12-15 by `honsha work close`.
