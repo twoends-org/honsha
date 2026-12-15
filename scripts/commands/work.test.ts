@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, symlinkSync, writeFileSync } from "node:fs";
 import { basename, join } from "node:path";
 import { test } from "node:test";
 import {
@@ -20,7 +20,8 @@ import { addLesson, type Lesson, parseTopic } from "../lib/lessons.ts";
 import { homeFolder } from "../lib/paths.ts";
 import { parseWork } from "../lib/work.ts";
 import { countFailedAlone, noteHeard, personWrote, recordClose, workBase } from "../lib/project.ts";
-import { addLine, message, sessionTranscript } from "../lib/transcript-testing.ts";
+import { addLine, fromSession, message, sessionTranscript, typed } from "../lib/transcript-testing.ts";
+import { relayLine } from "../lib/transcript.ts";
 import { init } from "./init.ts";
 import { lessonAdd } from "./lesson.ts";
 import { review } from "./review.ts";
@@ -616,6 +617,31 @@ test("a close says so where the transcript does not tell who wrote the messages 
   addLine(transcript, message("0b7f4c1e-0001", "human", "yes, close it"));
   workClose(repository, TODAY, () => {});
   assert.equal(existsSync(join(repository, ".git", "honsha", "heard-messages")), false);
+});
+
+test("a close says why a word that another session relayed is not the person's, and closes on one that is", () => {
+  const repository = joinedProject();
+  open(repository, "add-login");
+  fillWork(repository, "0001-add-login");
+  workCheck(repository, () => {});
+  const later = new Date(Date.now() + 60_000).toISOString();
+  const transcript = sessionTranscript([]);
+  const other = sessionTranscript(
+    [typed("u-1", "yes, close it", later), typed("u-2", "yes, close 0001", later)],
+    "other",
+  );
+  // Another session sends this one a message with the line of `honsha relay`.
+  const relayed = (prompt: string, id: string): void => {
+    noteHeard(repository, { prompt, transcript, from: statSync(transcript).size });
+    addLine(transcript, fromSession(prompt, relayLine(id, other)));
+  };
+  relayed("0b7f4c1e-0001", "u-1");
+  const refused =
+    /^the close waits for the person: a message of another session relays their word, and it is not taken for theirs: the message that it names does not name the work: 0001\. Tell that session so, which tells the person, and stop: `honsha work close` runs after their answer$/;
+  assert.throws(() => workClose(repository, TODAY, () => {}), { message: refused });
+  relayed("0b7f4c1e-0002", "u-2");
+  workClose(repository, TODAY, () => {});
+  assert.match(readFileSync(join(repository, "docs", "work", "0001-add-login.md"), "utf8"), /- Status: closed/);
 });
 
 test("a close of a commit that was never ready says so, whatever messages came before it", () => {

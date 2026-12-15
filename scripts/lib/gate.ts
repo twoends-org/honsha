@@ -256,8 +256,8 @@ const READ_THERE = String.raw`["')]*[\\/]+(review|assessment|scans|verify\.log|p
 
 /** What names, in a line, a file that holds the person's word, or a folder that holds one. */
 const WORD_HOLDERS = [
-  // The files of the word, by name.
-  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages)\b/i,
+  // The files of the word, by name, and the record of the sessions' transcripts, by which a word is relayed.
+  /\b(awaited-commit|answered-commit|failed-rounds-alone|closed-work\.mark|heard-messages|session-transcripts)\b/i,
   // The plugin's folder, but for what a session reads there.
   new RegExp(`${PLUGIN_FOLDER}(?!${READ_THERE})`, "i"),
 ];
@@ -329,13 +329,15 @@ function climbsOut(line: string, powershell: boolean): boolean {
 }
 
 /**
- * Whether the command runs by hand the hook of the person's message, or what it calls, or what writes the close's
- * mark: not the hook's tests.
+ * Whether the command runs by hand the hook of the person's message, or what it calls, as what records a session's
+ * transcript, or what writes the close's mark: not the hook's tests.
  */
 function runsTheHook(words: string[]): boolean {
   return (
     runs(words, "node") &&
-    words.some((word) => /hook-prompt(?!\.test)|(personWrote|recordClose|noteHeard)\b/i.test(literal(word)))
+    words.some((word) =>
+      /hook-prompt(?!\.test)|(personWrote|recordClose|noteHeard|recordSession)\b/i.test(literal(word)),
+    )
   );
 }
 

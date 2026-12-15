@@ -57,7 +57,8 @@ It is being built step by step. This file names only what exists.
   nothing in it from a project.
 - **One way through.** The commands that check a work take no option: nothing skips a review, accepts one that failed,
   or grants one more round. After three failed rounds `honsha review` refuses the next until the person has written in
-  the session, which a hook of their own message records. The platform starts that hook for messages that no person
+  the session, or another session has relayed a word of theirs written since (below), which a hook of their own
+  message records. The platform starts that hook for messages that no person
   wrote too, and tells it of none who wrote it: it writes that in the session's transcript, after the hook has run. So
   the hook notes the message, and the commands that need the person's word read its line in the transcript, which
   says where it came from. Only one that the transcript says a person typed is theirs: the notice that an agent or a
@@ -67,6 +68,17 @@ It is being built step by step. This file names only what exists.
   neither is not known, and is never taken for theirs. The quick lane, which has no review, cannot close a change of
   a file that is read for security, and a work whose review has begun cannot move to it. A report that says "pass"
   and names a finding of medium severity or more in the change counts as a failed one.
+- **The word relayed.** The person may talk to one session of the machine and answer there what another waits on.
+  The first runs `honsha relay` after their message, and puts the line that it prints, `relayed-word <id> <path>`, in
+  its message to the second: it names the line of their message in the first session's transcript. In the second,
+  the plugin takes that message for their word only where that transcript lies beside the second's own, says that a
+  person wrote the message, after the check that made the commit ready (or after the last failed round), and the
+  message names the work: its number in four digits, or that of the backlog entry that it carries out. What another
+  session says is still never the word by itself, nor is the line in an agent's report; a relay whose message cannot
+  be read yet is read again, and the close says that, or which check refused one. The hook of a message records which
+  transcript its session writes, and the command reads it by the id that the platform sets in the session's shell,
+  `CLAUDE_CODE_SESSION_ID`. A plan's approval may come so too: the session writes the words that it relays, and the
+  plugin checks them no more than an approval given in the session.
 - **Lessons.** What a work paid to learn is written down in a fixed form, three lines: the symptom, the cause, what
   to do. The project's lessons are files of the repository, `docs/lessons/<topic>.md`, committed with the work that
   learnt them. The machine's lessons, for what is true of the tools here and of no project, are written from any
@@ -192,6 +204,7 @@ It is being built step by step. This file names only what exists.
 | `honsha work close`                       | On the person's word: records review and verification, commits, pushes.           |
 | `honsha work reopen`                      | Opens a closed work again, for what the person asks before they merge.            |
 | `honsha work clear`                       | Clears what merged works left: their branches, origin's refs, their worktrees.    |
+| `honsha relay`                            | Prints the line by which another session takes the person's latest message here.  |
 | `honsha lesson add <store> <topic>`       | Writes a lesson, from stdin, in the store `project`, `machine` or `hub`.          |
 | `honsha lesson find [word…]`              | Prints the lessons that hold any of the words, closest first; alone, the topics.  |
 | `honsha topics [card]`                    | Prints when to consider what, or one card: `code` or `security`.                  |
