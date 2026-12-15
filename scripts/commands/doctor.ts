@@ -19,7 +19,7 @@ import {
 import { HUB_FILE } from "../lib/hub.ts";
 import { parseTopic, topicProblems } from "../lib/lessons.ts";
 import { JUDGING, LEVELS_FILE, readLevels } from "../lib/levels.ts";
-import { findProjectRoot, homeFolder, PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
+import { findProjectRoot, homeFolder, noProfileAt, PLUGIN_ROOT, PROFILE_FILE } from "../lib/paths.ts";
 import { ensureHook, type FoundHook, HOOKS, type HookName } from "../lib/git-hooks.ts";
 import { readProfile, type Profile } from "../lib/profile.ts";
 import type { Log } from "../lib/project.ts";
@@ -185,7 +185,7 @@ export function doctor(
   const root = findProjectRoot(folder);
   if (root === null) {
     log("");
-    log(`No ${PROFILE_FILE} at or above ${folder.replaceAll("\\", "/")}: no project to look at.`);
+    log(`No project to look at: ${noProfileAt(folder.replaceAll("\\", "/"))}.`);
     if (!hasGit) throw new Error("git is missing");
     return;
   }

@@ -253,7 +253,10 @@ test("a work that carries out an entry of the hub's backlog names it in its file
 });
 
 test("outside a project, or off a work's branch, the commands say so", () => {
-  assert.throws(() => open(temporaryFolder(), "x"), /no honsha\.json at or above/);
+  assert.throws(
+    () => open(temporaryFolder(), "x"),
+    /^Error: no honsha\.json at or above .+, up to the top of the repository or worktree that holds it: run `honsha init` first$/,
+  );
   assert.throws(() => workCheck(joinedProject(), () => {}), /main is no work's branch/);
 });
 
