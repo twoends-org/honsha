@@ -1,7 +1,7 @@
 // What the commands share to know where they are: the project that has joined, and the work of the current branch.
 
 import { createHash, randomUUID } from "node:crypto";
-import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
@@ -196,6 +196,14 @@ export function verifiedOn(root: string, head: string): string[] {
   settleHeard(root);
   const [commit, ...verified] = wordFile(stateFolder(root), ANSWERED) ?? [];
   return commit?.trim() === head ? verified : [];
+}
+
+/**
+ * When this commit became ready for the person, where it is the one that they answered on: the time of the file that
+ * waited for their word, which their word keeps, in milliseconds. None where they answered on another commit.
+ */
+export function readyAt(root: string, head: string): number | null {
+  return answeredOn(root, head) ? writtenAt(join(stateFolder(root), ANSWERED)) : null;
 }
 
 /**
@@ -476,10 +484,10 @@ function heardPerson(root: string, heard: { awaited: string | null; at: number |
   const moments = momentsOf(state);
   const answered = heard.map((each) => answers(each, moments));
   if (answered.some(([, rounds]) => rounds)) rmSync(join(state, FAILED_ALONE), { force: true });
-  const lines = wordFile(state, AWAITED);
-  if (lines === null || !answered.some(([commit]) => commit)) return;
-  writeFileSync(join(state, ANSWERED), lines.map((line) => `${line}\n`).join(""));
-  rmSync(join(state, AWAITED));
+  if (!existsSync(join(state, AWAITED)) || !answered.some(([commit]) => commit)) return;
+  // A rename keeps the file's time, which is when the commit became ready: the close reads there when the development
+  // ended, `readyAt`.
+  renameSync(join(state, AWAITED), join(state, ANSWERED));
 }
 
 /**
