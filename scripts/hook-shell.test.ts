@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { spawnSync } from "node:child_process";
-import { readdirSync } from "node:fs";
+import { mkdirSync, readdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./lib/paths.ts";
@@ -36,6 +36,41 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.deepEqual(shell(repository, "git push --set-upstream origin work/0001-add-login"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, "pnpm test"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
+});
+
+test("in a worktree of a branch without a profile the guard stands on the repository's, with the worktree's branch", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "# A project\n");
+  mustGit(repository, "branch", "backlog");
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main"}\n');
+  mustGit(repository, "worktree", "add", ".backlog", "backlog");
+  const worktree = join(repository, ".backlog");
+  // Its branches, its remotes and git's own folder are the repository's: what is refused there is refused here.
+  assert.equal(shell(worktree, "git push --force").status, 2);
+  assert.equal(shell(worktree, "git push origin main").status, 2);
+  assert.equal(shell(worktree, 'git commit --no-verify -m "docs: x"').status, 2);
+  assert.match(shell(worktree, "rm -rf ../.git/honsha").errors, /^honsha: The files that hold the person's word/);
+  // The branch that it judges is the worktree's own, not the main folder's.
+  assert.deepEqual(shell(worktree, "git push"), { status: 0, errors: "" });
+  assert.deepEqual(shell(worktree, 'git commit -m "docs: x"'), { status: 0, errors: "" });
+  assert.equal(shell(repository, "git push").status, 2);
+  // An input that it cannot read is refused there too.
+  const unread = spawnSync(process.execPath, [join(PLUGIN_ROOT, "scripts", "hook-shell.ts")], {
+    input: "not json",
+    cwd: worktree,
+    encoding: "utf8",
+  });
+  assert.equal(unread.status, 2);
+});
+
+test("in a repository nested in a project's folder, which holds no profile, every command goes on", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const nested = join(repository, "vendor", "other");
+  mkdirSync(nested, { recursive: true });
+  mustGit(nested, "init", "--initial-branch", "main");
+  assert.deepEqual(shell(nested, "git push --force"), { status: 0, errors: "" });
+  assert.deepEqual(shell(nested, "git merge topic"), { status: 0, errors: "" });
 });
 
 test("in a project a commit that skips the plugin's git hooks is refused, and one that keeps them goes on", () => {

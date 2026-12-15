@@ -24,15 +24,23 @@ In:
   or worktree that holds it: the first folder that holds a `.git`, a folder or a file. Where that folder holds no
   `honsha.json`, it gives null; a folder that holds both is the project, as today.
 - So everything that finds the project through it judges by the repository or worktree that holds the folder, not by
-  a profile beyond its top: the edit guard, the shell guard, the hooks of the start, of a message and of an agent's
-  end, `honsha verify`, `honsha doctor`, the commands that go through `projectAt`, and the check of `honsha hub` that
-  the hub lies in no project.
+  a profile beyond its top: the edit guard, the shell guard as the fourth point says, the hooks of the start, of a
+  message and of an agent's end, `honsha verify`, `honsha doctor`, the commands that go through `projectAt`, and the
+  check of `honsha hub` that the hub lies in no project.
 - The error of `projectAt` and of `honsha verify`, and the line of `honsha doctor`, that say that no profile was
   found, say where it was looked for: at or above the folder, up to the top of the repository or worktree that holds
   it. What they tell the session to do (`honsha init`) does not change.
-- `docs/project/architecture.md` (the main path) and the README's first paragraph say where the plugin acts.
+- By the person's decision after round 1, on the security reviewer's weak point 3 of that round: where the repository
+  or worktree of the session's folder holds no profile, the shell guard stands on the profile of the main folder of
+  the repository that it shares, where that one holds one, since branches, remotes, configuration and git's own folder
+  are the repository's and no worktree's alone; so does the refusal of an input that a guard cannot read. The shell
+  guard judges by the branch of the session's own folder, in a worktree that holds a profile too.
+- `docs/project/architecture.md` (the main path) and the README's first paragraph say where the plugin acts, and the
+  README's shell guard where it stands.
 - Tests: `scripts/lib/paths.test.ts`, new, for `findProjectRoot`; in `scripts/hook-edit.test.ts`, the hub's case, a
-  worktree of another branch inside a project's folder, and a repository nested in one.
+  worktree of another branch inside a project's folder, and a repository nested in one; in
+  `scripts/hook-shell.test.ts`, the shell guard in such a worktree and in such a repository; `scripts/lib/hook.test.ts`,
+  new, for the function that finds the profile that the shell guard stands on.
 
 Out:
 
@@ -55,6 +63,10 @@ Out:
 5. Where no profile is found, `honsha verify`, `honsha doctor` and the commands that go through `projectAt` say that
    they looked at or above the folder, up to the top of the repository or worktree that holds it.
 6. `honsha verify` passes.
+7. In a worktree of a branch without a profile, which shares the repository of a project whose main folder holds one,
+   the shell guard refuses what it refuses in that main folder, judged by the worktree's own branch, and so does an
+   input that it cannot read; in a repository nested in a project's folder, which holds no profile, it refuses
+   nothing.
 
 ## Plan
 
@@ -70,6 +82,11 @@ Out:
 4. `docs/project/architecture.md` and the README.
 5. `honsha verify`, a lesson if the work teaches one, then the review. The evals do not run: nothing that tells a
    session what to do next changes.
+6. After round 1, by the person's decision: tests first in `scripts/hook-shell.test.ts` for criterion 7; then one
+   function in `scripts/lib/hook.ts`, which the shell hook and `unreadRefusal` use: the project that `findProjectRoot`
+   finds, or else the folder that holds the repository's common folder of git (`git rev-parse --git-common-dir`),
+   where that folder is named `.git` and its parent holds a profile. No path is compared: the folder is only asked for
+   the profile. The shell hook asks git for the branch in the session's folder. The README's shell guard says it.
 
 It assumes that git's own search for a repository stops at the first `.git` too (a worktree's and a submodule's are
 files, a repository's is a folder), and that the profile lies at the top of the repository, as the README says and
@@ -95,7 +112,8 @@ Considered and set aside:
   main folder's branch, and the plugin would have two ideas of where a project is.
 - Saying in the hub how an entry is edited, the entry's other way: the guard's judgement is what is wrong.
 
-Approved: "Yes, I approve the plan" (2026-12-15, relayed from the hub's session)
+Approved: "Yes, I approve the plan" (2026-12-15, relayed from the hub's session); step 6 and criterion 7, after
+round 1: "Yes, widen it" (2026-12-15, relayed from the hub's session)
 
 ## Outcome
 
@@ -104,13 +122,19 @@ Approved: "Yes, I approve the plan" (2026-12-15, relayed from the hub's session)
 `findProjectRoot` stops its climb at the first folder that holds a `.git`, the top of the repository or worktree that
 holds the folder, and finds no project where that top holds no `honsha.json`. So the edit guard lets through an edit
 of a file in a worktree of a branch without a profile that lies in a project's folder, as the hub's `.backlog`, and in
-a repository nested in a project's folder; so do the shell guard and the other hooks, and the commands find no project
-there. A worktree with its own profile is judged by itself, and git's own folder stays refused, as before: the edit
-guard judges a file under a folder `.git` from the folder that holds the first one, so that a `.git` made inside git's
-own folder opens nothing, and it takes the file's path with its `..` resolved. Where no
-profile is found, `projectAt`, `honsha verify` (which now goes through `projectAt`) and `honsha doctor` say that they
-looked up to the top of the repository or worktree, in one phrase, `noProfileAt`, beside `findProjectRoot`. The README
-and `architecture.md` say where the plugin acts.
+a repository nested in a project's folder; the other hooks and the commands find no project there either. A worktree
+with its own profile is judged by itself, and git's own folder stays refused, as before: the edit guard judges a file
+under a folder `.git` from the folder that holds the first one, so that a `.git` made inside git's own folder opens
+nothing, and it takes the file's path with its `..` resolved.
+
+By the person's decision after round 1, the shell guard, and a guard that cannot read its input, stand in a worktree
+without a profile on the profile of the main folder of the repository that it shares (`guardedRoot` in
+`scripts/lib/hook.ts`), and the shell guard judges by the branch of the session's own folder. In a repository nested
+in a project's folder they refuse nothing.
+
+Where no profile is found, `projectAt`, `honsha verify` (which now goes through `projectAt`) and `honsha doctor` say
+that they looked up to the top of the repository or worktree, in one phrase, `noProfileAt`, beside `findProjectRoot`.
+The README and `architecture.md` say where the plugin acts, and where the shell guard stands.
 
 ### Deviations
 

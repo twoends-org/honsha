@@ -155,7 +155,9 @@ It is being built step by step. This file names only what exists.
   does not switch them off. Where the platform gives this guard, the edit gate, or the hook that starts an agent, an
   input that is no JSON object, it refuses the call in a project that has joined, since it cannot judge it, and has
   the session tell the person. This guard and the pre-push one stand also on the branch that a remote names as its
-  default, where git knows it, as it does in a clone: a profile that names another branch does not open that one.
+  default, where git knows it, as it does in a clone: a profile that names another branch does not open that one. In a
+  worktree of a branch without a profile, this guard stands on the profile of the repository's main folder, since the
+  worktree shares its branches, remotes and git's own folder, and judges by the worktree's own branch.
 - **The pre-push guard.** A git hook that refuses a push to the default branch, once the remote has it, and a push that
   is not a fast-forward. Git does not clone hooks, so every session's start places it again where it is missing or old.
   It stops a mistake, and `--no-verify` gets past it: where the host protects branches, that is the control. Of a
