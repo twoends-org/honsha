@@ -97,7 +97,7 @@ ready moment written in the content of the word's files, which would change thei
 `Verification` follow the commit, for a time that the file already holds; days in the duration, since hours alone add
 up and read alike from one work to the next.
 
-Approved: <the person's words>
+Approved: "Yes, I approve the plan", the person on 2026-12-15, relayed from the hub's session.
 
 ## Outcome
 
