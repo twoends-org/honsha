@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, s
 import { dirname, isAbsolute, join, relative, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
-import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
+import { findProjectRoot, noProfileAt } from "./paths.ts";
 import { readProfile, type Profile } from "./profile.ts";
 import { isTranscriptPath, type Relay, relayedMessage, relayIn, type Writer, writtenBy } from "./transcript.ts";
 import { askedChanges, isApproved, nameOfBranch, parseWork, WORK_FOLDER } from "./work.ts";
@@ -19,7 +19,7 @@ export interface Project {
 
 export function projectAt(folder: string): Project {
   const root = findProjectRoot(folder);
-  if (root === null) throw new Error(`no ${PROFILE_FILE} at or above ${folder}: run \`honsha init\` first`);
+  if (root === null) throw new Error(`${noProfileAt(folder)}: run \`honsha init\` first`);
   return { root, profile: readProfile(root) };
 }
 
