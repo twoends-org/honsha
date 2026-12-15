@@ -101,15 +101,24 @@ Approved: "Yes, I approve the plan" (2026-12-15, relayed from the hub's session)
 
 ### What changed
 
-<what is true now, in a few lines>
+`findProjectRoot` stops its climb at the first folder that holds a `.git`, the top of the repository or worktree that
+holds the folder, and finds no project where that top holds no `honsha.json`. So the edit guard lets through an edit
+of a file in a worktree of a branch without a profile that lies in a project's folder, as the hub's `.backlog`, and in
+a repository nested in a project's folder; so do the shell guard and the other hooks, and the commands find no project
+there. A worktree with its own profile is judged by itself, and git's own folder stays refused, as before. Where no
+profile is found, `projectAt`, `honsha verify` (which now goes through `projectAt`) and `honsha doctor` say that they
+looked up to the top of the repository or worktree, in one phrase, `noProfileAt`, beside `findProjectRoot`. The README
+and `architecture.md` say where the plugin acts.
 
 ### Deviations
 
-none
+- `scripts/commands/verify.ts` finds the project through `projectAt` instead of repeating its two lines, so that its
+  message is the one of `projectAt`; the plan named only the message.
 
 ### Left over
 
-nothing
+- The Project line of the hub's entry 0009, which says honsha-hub because of the old judgement, is the hub's to
+  correct once this work is merged and installed.
 
 ### Review
 
