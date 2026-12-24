@@ -1,6 +1,6 @@
 // What moves on the page. Everything is there without it, one thing below the other: this shows one module at a time,
 // lights the modules that act at a stop and the stops at which a module acts, turns modules off, and searches the list.
-// It runs in the browser as it is, loads nothing, and keeps the modules that are off in the browser alone.
+// It runs in the browser as it is, loads only `map.js`, and keeps the modules that are off in the browser alone.
 
 import { acting, endsBy, goes, profileKey } from "./map.js";
 

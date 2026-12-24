@@ -3,64 +3,19 @@
 // here: what the real one says is held by its own tests, and by the build, which stops where something is missing.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, mkdtempSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdtempSync, readFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { allModules } from "../base/registry.ts";
 import { acting, endsBy, goes, profileKey } from "../site/map.js";
+import { otherPlugin, README, REFERENCE } from "./other-plugin.ts";
 import { buildSite, html, pageOf, readPlugin, rowsOf, stepsOf } from "./site.ts";
-
-const README = `# Other
-
-## What you can ask
-
-| You say          | What happens    |
-| ---------------- | --------------- |
-| "How are they?" | It says \`all\` |
-
-## Start
-
-You need nothing.
-
-\`\`\`
-/plugin install other
-\`\`\`
-
-## The modules
-
-| Module | What it does   | Without it |
-| ------ | -------------- | ---------- |
-| \`one\`  | Does <one> thing | Nobody does |
-`;
-const REFERENCE = `# Reference
-
-## Commands
-
-| Command                | Module | What it does   |
-| ---------------------- | ------ | -------------- |
-| \`honsha-hub do <a\\|b>\` | \`one\`  | Does it. |
-`;
-
-/** The folder of a plugin with one module, whose documents are these. */
-function other(readme = README, reference = REFERENCE): string {
-  const folder = mkdtempSync(join(tmpdir(), "honsha-test-site-"));
-  mkdirSync(join(folder, "base"));
-  mkdirSync(join(folder, "docs"));
-  writeFileSync(join(folder, "package.json"), '{ "type": "module" }');
-  writeFileSync(join(folder, "README.md"), readme);
-  writeFileSync(join(folder, "docs", "reference.md"), reference);
-  writeFileSync(
-    join(folder, "base", "registry.ts"),
-    'export const allModules = () => [{ name: "one", title: "the one", competences: ["<b>"], commands: [{ name: "do" }], keeps: ["a.json"] }];\n',
-  );
-  return folder;
-}
 
 test("the page names every module, command, skill and agent of the plugin, and leaves no place empty", () => {
   const out = join(mkdtempSync(join(tmpdir(), "honsha-test-site-")), "out");
-  buildSite(other(), out);
+  buildSite(otherPlugin(), out);
   const page = readFileSync(join(out, "index.html"), "utf8");
   for (const { name, commands = [], agents = [] } of allModules()) {
     assert.ok(page.includes(`<article id="honsha-${name}">`), name);
@@ -72,6 +27,9 @@ test("the page names every module, command, skill and agent of the plugin, and l
   // Whatever the page loads is written beside it, and nothing comes from another address.
   for (const [, file = ""] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g))
     assert.ok(existsSync(join(out, file)), file);
+  for (const script of ["page.js", "map.js"])
+    for (const [, file = ""] of readFileSync(join(out, script), "utf8").matchAll(/^import .* from "([^"]+)"/gm))
+      assert.ok(existsSync(join(out, file)), file);
   assert.match(readFileSync(join(out, "style.css"), "utf8"), /url\("fonts\/figtree\.woff2"\)/);
   assert.doesNotMatch(readFileSync(join(out, "style.css"), "utf8"), /https?:/);
   assert.ok(existsSync(join(out, "fonts", "OFL.txt")));
@@ -79,7 +37,7 @@ test("the page names every module, command, skill and agent of the plugin, and l
 
 test("each link within the page leads to something that is there, and each name is of one thing", () => {
   const out = mkdtempSync(join(tmpdir(), "honsha-test-site-"));
-  buildSite(other(), out);
+  buildSite(otherPlugin(), out);
   const page = readFileSync(join(out, "index.html"), "utf8");
   const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id = ""]) => id);
   assert.deepEqual(ids.toSorted(), [...new Set(ids)].toSorted());
@@ -95,7 +53,7 @@ test("what a document says is text on the page, and never markup", () => {
     html("run `honsha x <y>` and [read](https://example.com) **this**"),
     "run <code>honsha x &lt;y&gt;</code> and read <b>this</b>",
   );
-  const plugin = readPlugin(other(), "honsha-hub");
+  const plugin = readPlugin(otherPlugin(), "honsha-hub");
   const steps = [{ id: "s", name: "S", modules: { one: "acts" } }];
   const page = pageOf("<!--{hub-details}--><!--{asked}--><!--{list}-->", plugin, plugin, steps);
   assert.ok(page.includes("Does &lt;one&gt; thing."));
@@ -112,16 +70,19 @@ test("a table is read by its cells, and a section that is not there is an error"
 
 test("the page is not made where a module or a command has no words", () => {
   assert.throws(
-    () => readPlugin(other(README.replace("| `one`", "| `two`")), "honsha-hub"),
+    () => readPlugin(otherPlugin(README.replace("| `one`", "| `two`")), "honsha-hub"),
     /what the module `one` does/,
   );
   for (const cell of ["Does <one> thing", "Nobody does"])
-    assert.throws(() => readPlugin(other(README.replace(cell, "")), "honsha-hub"), /too little of the module `one`/);
+    assert.throws(
+      () => readPlugin(otherPlugin(README.replace(cell, "")), "honsha-hub"),
+      /too little of the module `one`/,
+    );
   assert.throws(
-    () => readPlugin(other(README, REFERENCE.replace("honsha-hub do", "honsha-hub done")), "honsha-hub"),
+    () => readPlugin(otherPlugin(README, REFERENCE.replace("honsha-hub do", "honsha-hub done")), "honsha-hub"),
     /what `honsha-hub do` does/,
   );
-  const plugin = readPlugin(other(), "honsha-hub");
+  const plugin = readPlugin(otherPlugin(), "honsha-hub");
   assert.throws(() => pageOf("<!--{nothing}-->", plugin, plugin, []), /asks for "nothing"/);
   const without = (text: string) => ({ ...plugin, readme: README.replace(text, "") });
   assert.throws(() => pageOf("", without("/plugin install other\n"), plugin, []), /how the plugin is installed/);
@@ -165,6 +126,9 @@ test("the map lights a module only where it still acts, with others off", () => 
   assert.deepEqual(at("review", "review"), []);
   assert.deepEqual(at("whole", "upkeep"), ["setup", "dependencies"]);
   assert.deepEqual(at("end", "flow"), ["review", "lessons"]);
+  // The earlier lessons are told as a work opens.
+  assert.deepEqual(at("ask"), ["flow", "quality", "lessons"]);
+  assert.deepEqual(at("ask", "flow"), ["quality"]);
   // The gates run in a review and at the end of a work: with neither, a module's own do not.
   assert.deepEqual(at("checks", "flow"), ["security", "quality"]);
   assert.deepEqual(at("checks", "flow", "review"), []);

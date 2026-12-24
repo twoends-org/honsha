@@ -15,7 +15,10 @@
     "modules": {
       "flow": "Opens a branch, with as much care as the change needs",
       "quality": "Says what is worth considering, and when",
-      "lessons": "Looks for whoever met this before"
+      "lessons": {
+        "what": "Looks for whoever met this before",
+        "through": ["flow"]
+      }
     }
   },
   {

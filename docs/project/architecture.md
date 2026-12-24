@@ -147,9 +147,10 @@ is said nowhere else is `site/path.json`: the steps of a change, and what each m
 - Every text is escaped as it goes in. The page loads nothing from another address, and its policy
   (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
 - Without its script the page shows everything, one thing below the other. What the map says with modules off is in
-  `site/map.js`, which the test holds. `site/page.js` shows it, and no test runs that one: whoever changes it tries it in a
-  browser, on a small screen and in both themes, with what `node dev/site.ts <the other plugin's folder> coverage/site`
-  writes, served by any local server.
+  `site/map.js`; `site/page.js` shows it. `dev/page.test.ts` visits the page in the browser that the machine has, and is
+  skipped where it has none, but in a pipeline. How the page looks no test says: whoever changes that looks at it, on a
+  small screen and in both themes, in what `node dev/site.ts <the other plugin's folder> coverage/site` writes, served by
+  any local server.
 - `.github/workflows/page.yml` publishes it at every push to the default branch, and `page-daily.yml` once a day, because it
   shows another repository too. GitHub disables a workflow with a schedule after sixty days with no activity in the
   repository: it is one by itself, so that the pushes go on publishing.
