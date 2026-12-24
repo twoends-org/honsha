@@ -32,6 +32,7 @@
   loads the rest when it is called. Its code, its tests, its skills, its agents and its cards lie beside it.
 - `dev/`: what the work on the plugin runs, and no project: the trials with a model, the test of the packages' age, the
   scans of the plugin's own repository, and the tests that hold the shape of the whole.
+- `site/`: the page of the plugin on GitHub Pages. `dev/site.ts` builds it, and `.github/workflows/page.yml` publishes it.
 - `bin/`, `hooks/`, `.claude-plugin/`: the launchers, the events that start a hook, the manifest and the marketplace that
   this repository also is.
 - `evals/`: cases that give a session with the plugin one request, and judge where it stops.
@@ -134,6 +135,20 @@ kept for it: a change of one breaks whoever reads it, so the commit that makes i
 - The first word of each line of `honsha levels`: `plan`, `code` or `review`.
 - The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and
   `honsha: "<words>" is not a command.` says that the plugin has no such command.
+
+## The page
+
+`dev/site.ts` makes the page from the template in `site/` and from what is written already: the declarations of the
+modules, and the tables of the README and of `docs/reference.md`, by their headings and the order of their columns. What
+is said nowhere else is `site/path.json`: the steps of a change, and what each module does at each. A new module goes in it.
+
+- The build stops where a module, a command, a skill or an agent has no words, and `dev/site.test.ts` runs it.
+- Every text is escaped as it goes in. The page loads nothing from another address, and its policy
+  (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
+- Without its script the page shows everything, one thing below the other. `site/page.js` is run by no test: whoever
+  changes it tries it in a browser, on a small screen too: `node dev/site.ts <the other plugin's folder> coverage/site`.
+- It is built at every push to the default branch and once a day, because it shows another repository too. GitHub turns the
+  daily run off after sixty days with no commit: the next push builds the page all the same.
 
 ## Decisions
 

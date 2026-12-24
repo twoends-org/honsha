@@ -10,7 +10,7 @@
   },
   "scripts": {
     "test": "node --test",
-    "check": "tsc && oxlint base modules dev && knip && prettier --check .",
+    "check": "tsc && oxlint base modules dev site && knip && prettier --check .",
     "format": "prettier --write .",
     "evals": "node dev/evals.ts"
   },

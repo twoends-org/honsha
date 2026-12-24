@@ -1,0 +1,86 @@
+[
+  {
+    "id": "start",
+    "name": "A session starts",
+    "modules": {
+      "setup": "Says which modules are off here",
+      "quality": "Gives the first principles",
+      "lessons": "Names what earlier mistakes were about",
+      "upkeep": "Says when the whole project is due a look"
+    }
+  },
+  {
+    "id": "ask",
+    "name": "You ask",
+    "modules": {
+      "flow": "Opens a branch, with as much care as the change needs",
+      "quality": "Says what is worth considering, and when",
+      "lessons": "Looks for whoever met this before"
+    }
+  },
+  {
+    "id": "plan",
+    "name": "You approve the plan",
+    "yours": "flow",
+    "modules": {
+      "flow": "Writes the plan, and waits for your yes",
+      "dependencies": "Asks whether a new package is worth it"
+    }
+  },
+  {
+    "id": "code",
+    "name": "Code and tests",
+    "modules": {
+      "flow": "Refuses an edit outside the approved work",
+      "guards": "Refuses a merge, a push to the default branch, a skipped hook",
+      "security": "Looks for secrets in each commit",
+      "dependencies": "Moves the versions that the plan names, and no other"
+    }
+  },
+  {
+    "id": "checks",
+    "name": "Checks",
+    "modules": {
+      "security": "Looks for secrets and known vulnerabilities",
+      "quality": "Runs the project's checks, and counts the new lines that are tested"
+    }
+  },
+  {
+    "id": "review",
+    "name": "Review",
+    "modules": {
+      "review": "Has an agent with a fresh context read it, for as many rounds as it takes",
+      "security": "Adds a second reader where the change is sensitive"
+    }
+  },
+  {
+    "id": "end",
+    "name": "Finish",
+    "modules": {
+      "flow": "Writes down what was verified, and pushes the branch",
+      "review": "Says what the last round left open",
+      "lessons": "Keeps what the change taught",
+      "github": "Says how the pull request is opened"
+    }
+  },
+  {
+    "id": "merge",
+    "name": "You merge",
+    "yours": "guards",
+    "modules": {
+      "guards": "Leaves the merge to you",
+      "flow": "Clears the branch once you merged"
+    }
+  },
+  {
+    "id": "whole",
+    "name": "Now and then, the whole project",
+    "modules": {
+      "setup": "Says what is missing, and how to put it right",
+      "upkeep": "Looks for what is old, double or left open",
+      "security": "Has an agent look for holes everywhere",
+      "quality": "Has an agent read all of the code",
+      "dependencies": "Lists what can be updated"
+    }
+  }
+]

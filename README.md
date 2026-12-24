@@ -7,6 +7,8 @@ conversation, review it until they find no real problem. Then you merge it.
 Without it, how carefully a change is made depends on what you remember to ask for each time. With it, every change but
 the smallest gets a plan, tests and a review, and what a command can check, a command checks.
 
+**[See it on one page](https://twoends-org.github.io/honsha/)**: the path of a change, and what each module does at each step.
+
 **There are two plugins.** Begin with the first; add the second when you have several projects to follow.
 
 | Plugin                                                                  | For                                | What it does                                                                                                                            |

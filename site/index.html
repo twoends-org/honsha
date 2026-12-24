@@ -1,0 +1,261 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width" />
+    <meta
+      http-equiv="Content-Security-Policy"
+      content="default-src 'none'; style-src 'self'; script-src 'self'; font-src 'self'; img-src 'self'; base-uri 'none'; form-action 'none'"
+    />
+    <title>Honsha</title>
+    <meta
+      name="description"
+      content="Two plugins for Claude Code. Honsha has every change planned, tested and reviewed before you merge it; honsha-hub follows all your projects from one place."
+    />
+    <link rel="icon" href="icon.svg" />
+    <link rel="stylesheet" href="style.css" />
+    <script src="page.js" defer></script>
+  </head>
+  <body>
+    <header>
+      <a class="brand" href="#top">Honsha</a>
+      <nav aria-label="On this page">
+        <a href="#change">A change</a>
+        <a href="#hub">The hub</a>
+        <a href="#list">Commands</a>
+        <a href="#begin">Begin</a>
+      </nav>
+    </header>
+    <main id="top">
+      <section class="first">
+        <h1>Every change planned, tested and reviewed. You merge it.</h1>
+        <p>
+          <b class="blue">honsha</b> is a plugin for Claude Code. You ask for a change in your own words: a session
+          plans it with you and writes it, and agents that never saw your conversation review it.
+          <b class="red">honsha-hub</b> is a second plugin, for whoever has several projects: it follows them all from
+          one place.
+        </p>
+        <!-- An example: three projects, each with a change at another step. -->
+        <svg class="wide" viewBox="0 0 1160 370" role="img" aria-labelledby="wide-t">
+          <title id="wide-t">
+            Your hub, joined to three projects. In each one a change goes from what you ask to the plan, the code, the
+            review, the pull request and the merge.
+          </title>
+          <path class="red" d="M30 190H86L206 70H250" />
+          <path class="red" d="M30 190H206L206 190H250" />
+          <path class="red" d="M30 190H86L206 310H250" />
+          <path class="blue" d="M250 70H1138" />
+          <path class="rest" d="M475.6 70H1138" />
+          <circle cx="310" cy="70" r="11" class="stop" />
+          <text x="310" y="42" text-anchor="middle" class="name">You ask</text>
+          <circle cx="475.6" cy="70" r="11" class="yours" />
+          <text x="475.6" y="42" text-anchor="middle" class="name">The plan</text>
+          <circle cx="641.2" cy="70" r="11" class="stop" />
+          <text x="641.2" y="42" text-anchor="middle" class="name">Code and tests</text>
+          <circle cx="806.8" cy="70" r="11" class="stop" />
+          <text x="806.8" y="42" text-anchor="middle" class="name">Review</text>
+          <circle cx="972.4" cy="70" r="11" class="stop" />
+          <text x="972.4" y="42" text-anchor="middle" class="name">Pull request</text>
+          <circle cx="1138" cy="70" r="11" class="yours" />
+          <text x="1138" y="42" text-anchor="end" class="name" dx="15">You merge</text>
+          <circle cx="475.6" cy="70" r="18" class="here" />
+          <circle cx="250" cy="70" r="11" class="join" />
+          <text x="244" y="108" class="proj">Shop</text>
+          <text x="475.6" y="108" text-anchor="middle" class="say">Waits for your yes to the plan</text>
+          <path class="blue" d="M250 190H1138" />
+          <path class="rest" d="M806.8 190H1138" />
+          <circle cx="310" cy="190" r="11" class="stop" />
+          <circle cx="475.6" cy="190" r="11" class="yours" />
+          <circle cx="641.2" cy="190" r="11" class="stop" />
+          <circle cx="806.8" cy="190" r="11" class="stop" />
+          <circle cx="972.4" cy="190" r="11" class="stop" />
+          <circle cx="1138" cy="190" r="11" class="yours" />
+          <circle cx="806.8" cy="190" r="18" class="here" />
+          <circle cx="250" cy="190" r="11" class="join" />
+          <text x="244" y="228" class="proj">Website</text>
+          <text x="806.8" y="228" text-anchor="middle" class="say">Second round of review</text>
+          <path class="blue" d="M250 310H1138" />
+          <path class="rest" d="M1138 310H1138" />
+          <circle cx="310" cy="310" r="11" class="stop" />
+          <circle cx="475.6" cy="310" r="11" class="yours" />
+          <circle cx="641.2" cy="310" r="11" class="stop" />
+          <circle cx="806.8" cy="310" r="11" class="stop" />
+          <circle cx="972.4" cy="310" r="11" class="stop" />
+          <circle cx="1138" cy="310" r="11" class="yours" />
+          <circle cx="1138" cy="310" r="18" class="here" />
+          <circle cx="250" cy="310" r="11" class="join" />
+          <text x="244" y="348" class="proj">Mobile app</text>
+          <text x="1153" y="348" text-anchor="end" class="say">Merged</text>
+          <circle cx="30" cy="190" r="20" class="hub" />
+          <text x="12" y="242" class="proj">Your hub</text>
+        </svg>
+        <svg class="tall" viewBox="0 0 360 420" role="img" aria-labelledby="tall-t">
+          <title id="tall-t">
+            Your hub, joined to three projects. In each one a change goes from what you ask to the plan, the code, the
+            review, the pull request and the merge.
+          </title>
+          <path class="red" d="M26 60V118L48 140H74" />
+          <path class="red" d="M26 60V226L48 248H74" />
+          <path class="red" d="M26 60V334L48 356H74" />
+          <path class="blue" d="M74 140H344" />
+          <path class="rest" d="M148.8 140H344" />
+          <circle cx="100" cy="140" r="9" class="stop" />
+          <circle cx="148.8" cy="140" r="9" class="yours" />
+          <circle cx="197.6" cy="140" r="9" class="stop" />
+          <circle cx="246.39999999999998" cy="140" r="9" class="stop" />
+          <circle cx="295.2" cy="140" r="9" class="stop" />
+          <circle cx="344" cy="140" r="9" class="yours" />
+          <circle cx="148.8" cy="140" r="16" class="here" />
+          <circle cx="74" cy="140" r="9" class="join" />
+          <text x="70" y="118" class="proj">Shop</text>
+          <text x="70" y="174" class="say">Waits for your yes to the plan</text>
+          <path class="blue" d="M74 248H344" />
+          <path class="rest" d="M246.39999999999998 248H344" />
+          <circle cx="100" cy="248" r="9" class="stop" />
+          <circle cx="148.8" cy="248" r="9" class="yours" />
+          <circle cx="197.6" cy="248" r="9" class="stop" />
+          <circle cx="246.39999999999998" cy="248" r="9" class="stop" />
+          <circle cx="295.2" cy="248" r="9" class="stop" />
+          <circle cx="344" cy="248" r="9" class="yours" />
+          <circle cx="246.39999999999998" cy="248" r="16" class="here" />
+          <circle cx="74" cy="248" r="9" class="join" />
+          <text x="70" y="226" class="proj">Website</text>
+          <text x="70" y="282" class="say">Second round of review</text>
+          <path class="blue" d="M74 356H344" />
+          <path class="rest" d="M344 356H344" />
+          <circle cx="100" cy="356" r="9" class="stop" />
+          <circle cx="148.8" cy="356" r="9" class="yours" />
+          <circle cx="197.6" cy="356" r="9" class="stop" />
+          <circle cx="246.39999999999998" cy="356" r="9" class="stop" />
+          <circle cx="295.2" cy="356" r="9" class="stop" />
+          <circle cx="344" cy="356" r="9" class="yours" />
+          <circle cx="344" cy="356" r="16" class="here" />
+          <circle cx="74" cy="356" r="9" class="join" />
+          <text x="70" y="334" class="proj">Mobile app</text>
+          <text x="70" y="390" class="say">Merged</text>
+          <circle cx="26" cy="60" r="18" class="hub" />
+          <text x="9" y="26" class="proj">Your hub</text>
+        </svg>
+
+        <p class="note">An example with three projects. At the yellow stops the change waits for you.</p>
+      </section>
+
+      <section class="field blue" id="change">
+        <h2>How a change goes, and who does what</h2>
+        <p>
+          Choose a stop to see which modules act there, or a module to see what it takes care of. A project goes without
+          the modules that it does not want: switch some off, and see what is left.
+        </p>
+        <ol class="path" id="path">
+          <!--{path}-->
+        </ol>
+        <p class="chosen" id="chosen" aria-live="polite" hidden></p>
+        <div class="sets" id="sets" hidden>
+          <button type="button" data-off="">All on</button>
+          <button type="button" data-off="flow guards">No plan, no pull request</button>
+          <button type="button" data-off="*">Only what is always on</button>
+        </div>
+        <ul class="tiles" id="modules">
+          <!--{modules}-->
+        </ul>
+        <div class="ending" id="ending" hidden>
+          <p data-ending="flow">The session pushes the branch of the change, and <b>you merge it</b>.</p>
+          <p data-ending="guards">
+            The session pushes a branch, and <b>you merge it</b>. There was no plan to approve.
+          </p>
+          <p data-ending="review">
+            There is no branch to merge: <code>honsha publish</code> pushes the default branch, once the checks and the
+            review passed on that very commit.
+          </p>
+          <p data-ending="none">
+            Nobody but its author has read the change, and nothing stops the session from pushing it to the default
+            branch.
+          </p>
+          <p class="key">
+            In the project's <code>honsha.json</code>: <code id="key"></code>
+            <button type="button" id="copy-key" data-copy="key">Copy</button>
+          </p>
+        </div>
+      </section>
+      <section class="details" id="details">
+        <!--{details}-->
+      </section>
+
+      <section class="field red" id="hub">
+        <h2>With several projects, one place for all of them</h2>
+        <p>
+          Your hub is a private folder of yours, which names your projects and keeps what they share. You open a session
+          there and ask in your own words. The work itself is done in each project, by <code>honsha</code>.
+        </p>
+        <ul class="asked">
+          <!--{asked}-->
+        </ul>
+        <h3>Its modules</h3>
+        <ul class="tiles">
+          <!--{hub-modules}-->
+        </ul>
+      </section>
+      <section class="details" id="hub-details">
+        <!--{hub-details}-->
+      </section>
+
+      <section class="listed" id="list">
+        <h2>Every command, skill and agent</h2>
+        <p>
+          The session runs the commands, and you can ask it for any of them. A skill is what a session follows to do one
+          kind of thing. An agent reads and judges, and can change nothing.
+        </p>
+        <div class="pick" id="pick" hidden>
+          <button type="button" data-pick="Commands">Commands</button>
+          <button type="button" data-pick="Skills">Skills</button>
+          <button type="button" data-pick="Agents">Agents</button>
+          <input
+            type="search"
+            id="find"
+            placeholder="Search, as: lesson"
+            aria-label="Search the commands, the skills and the agents"
+          />
+        </div>
+        <ul class="rows" id="rows">
+          <!--{list}-->
+        </ul>
+        <p id="none" hidden>Nothing with these words.</p>
+      </section>
+
+      <section class="field yellow" id="begin">
+        <h2>Begin</h2>
+        <p><!--{needs}--></p>
+        <div class="two">
+          <div>
+            <h3>In one repository</h3>
+            <p>Type this in a session of Claude Code:</p>
+            <pre id="install"><!--{install}--></pre>
+            <button type="button" data-copy="install" hidden>Copy</button>
+            <p>
+              Then open a session in the repository and type <code>/honsha:join</code>. It asks you what it cannot see
+              for itself, and prepares a change: merge it, and the repository has joined.
+            </p>
+            <p><a href="https://github.com/twoends-org/honsha#readme">Read more on honsha</a></p>
+          </div>
+          <div>
+            <h3>With several projects</h3>
+            <p>Type this, without <code>honsha</code> if you have it already:</p>
+            <pre id="hub-install"><!--{hub-install}--></pre>
+            <button type="button" data-copy="hub-install" hidden>Copy</button>
+            <p>
+              Then type <code>/honsha-hub:start</code>. It asks you where to put your hub and which projects to take in,
+              and makes the folder.
+            </p>
+            <p><a href="https://github.com/twoends-org/honsha-hub#readme">Read more on honsha-hub</a></p>
+          </div>
+        </div>
+      </section>
+    </main>
+    <footer>
+      <p>
+        Free and open source, under the MIT licence. This page keeps no cookie and counts no visit; GitHub, which serves
+        it, sees the address that you come from.
+      </p>
+    </footer>
+  </body>
+</html>
