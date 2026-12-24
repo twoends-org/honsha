@@ -9,6 +9,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { allModules } from "../base/registry.ts";
+import { acting, endsBy, goes, profileKey } from "../site/map.js";
 import { buildSite, html, pageOf, readPlugin, rowsOf, stepsOf } from "./site.ts";
 
 const README = `# Other
@@ -114,6 +115,8 @@ test("the page is not made where a module or a command has no words", () => {
     () => readPlugin(other(README.replace("| `one`", "| `two`")), "honsha-hub"),
     /what the module `one` does/,
   );
+  for (const cell of ["Does <one> thing", "Nobody does"])
+    assert.throws(() => readPlugin(other(README.replace(cell, "")), "honsha-hub"), /too little of the module `one`/);
   assert.throws(
     () => readPlugin(other(README, REFERENCE.replace("honsha-hub do", "honsha-hub done")), "honsha-hub"),
     /what `honsha-hub do` does/,
@@ -138,5 +141,53 @@ test("the path of a change names each module, and no other", () => {
         names.filter((name) => name !== "flow"),
       ),
     /what is no module: flow/,
+  );
+});
+
+test("the map lights a module only where it still acts, with others off", () => {
+  const steps = new Map(
+    stepsOf(
+      readFileSync(join(PLUGIN_ROOT, "site", "path.json"), "utf8"),
+      allModules().map(({ name }) => name),
+    ).map(({ id, yours, modules }) => [
+      id,
+      {
+        yours,
+        acts: Object.fromEntries(
+          Object.entries(modules).map(([name, act]) => [name, typeof act === "string" ? [] : act.through]),
+        ),
+      },
+    ]),
+  );
+  const at = (id: string, ...off: string[]): string[] => acting(steps.get(id) ?? assert.fail(id), new Set(off));
+  assert.deepEqual(at("review"), ["review", "security"]);
+  // The second reader is started by the review, the assessors by the upkeep, and the pull request is said by the workflow.
+  assert.deepEqual(at("review", "review"), []);
+  assert.deepEqual(at("whole", "upkeep"), ["setup", "dependencies"]);
+  assert.deepEqual(at("end", "flow"), ["review", "lessons"]);
+  // The gates run in a review and at the end of a work: with neither, a module's own do not.
+  assert.deepEqual(at("checks", "flow"), ["security", "quality"]);
+  assert.deepEqual(at("checks", "flow", "review"), []);
+  const gone = (...off: string[]) => [...steps].filter(([, step]) => goes(step, new Set(off))).map(([id]) => id);
+  assert.deepEqual(gone(), []);
+  assert.deepEqual(gone("flow"), ["plan"]);
+  assert.deepEqual(gone("guards"), []);
+  assert.deepEqual(gone("flow", "guards"), ["plan", "merge"]);
+});
+
+const ends = (...off: string[]): string => endsBy(new Set(off));
+
+test("the map says how a change ends, and the line that the profile takes", () => {
+  assert.equal(ends(), "flow");
+  assert.equal(ends("flow"), "guards");
+  assert.equal(ends("guards"), "flow");
+  assert.equal(ends("flow", "guards"), "review");
+  assert.equal(ends("flow", "guards", "review"), "none");
+  const page = readFileSync(join(PLUGIN_ROOT, "site", "index.html"), "utf8");
+  for (const each of ["flow", "guards", "review", "none"]) assert.ok(page.includes(`data-ending="${each}"`), each);
+  assert.equal(profileKey(["flow", "guards"], new Set()), '"modulesOff": []');
+  assert.equal(
+    profileKey(["flow", "guards", "review"], new Set(["review", "flow"])),
+    '"modulesOff": ["flow", "review"]',
   );
 });

@@ -1,0 +1,18 @@
+# Publishes the page once a day, since it shows the modules of the hub's plugin too, which lives in a repository of its
+# own. It is a workflow by itself because GitHub disables one with a schedule after sixty days with no activity: what
+# publishes the page at a change goes on. Whoever keeps the plugin enables it again, in the tab Actions.
+name: page, daily
+
+on:
+  schedule:
+    - cron: "17 4 * * *"
+
+permissions: {}
+
+jobs:
+  page:
+    permissions:
+      contents: read
+      pages: write
+      id-token: write
+    uses: ./.github/workflows/page.yml

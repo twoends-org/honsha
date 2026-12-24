@@ -2,11 +2,18 @@
 // lights the modules that act at a stop and the stops at which a module acts, turns modules off, and searches the list.
 // It runs in the browser as it is, loads nothing, and keeps the modules that are off in the browser alone.
 
+import { acting, endsBy, goes, profileKey } from "./map.js";
+
 const all = (selector, within = document) => [...within.querySelectorAll(selector)];
 const one = (id) => document.getElementById(id);
 const pressed = (button, is) => button.setAttribute("aria-pressed", String(is));
 
-const stops = all("#path li");
+const stops = all("#path li").map((item) => ({
+  item,
+  id: item.dataset.step,
+  yours: item.dataset.yours,
+  acts: JSON.parse(item.dataset.acts),
+}));
 const tiles = all("#modules li");
 const canTurn = tiles.filter((tile) => tile.querySelector("[data-turn]")).map((tile) => tile.dataset.module);
 const off = new Set();
@@ -18,8 +25,6 @@ try {
 } catch {
   // A browser that keeps nothing begins with every module on.
 }
-
-const ending = () => ["flow", "guards", "review"].find((name) => !off.has(name)) ?? "none";
 
 /** Says in words what the map shows in yellow. */
 function say() {
@@ -35,37 +40,37 @@ function say() {
     line.replaceChildren(name, `. ${does} `, more);
     return;
   }
-  const stop = stops.find((each) => each.dataset.step === chosen.stop);
-  const acting = stop.dataset.modules.split(" ").filter((module) => !off.has(module));
-  name.textContent = stop.textContent.trim();
+  const stop = stops.find((each) => each.id === chosen.stop);
+  const names = acting(stop, off);
+  name.textContent = stop.item.textContent.trim();
   const said =
-    acting.length === 0
+    names.length === 0
       ? "none of the modules that are on acts here."
-      : `${acting.join(", ")} act${acting.length === 1 ? "s" : ""} here.`;
+      : `${names.join(", ")} act${names.length === 1 ? "s" : ""} here.`;
   line.replaceChildren(name, `: ${said}`);
 }
 
 function draw() {
   for (const stop of stops) {
-    const modules = stop.dataset.modules.split(" ");
-    pressed(stop.querySelector("button"), stop.dataset.step === chosen.stop);
-    stop.classList.toggle("lit", chosen.module !== null && !off.has(chosen.module) && modules.includes(chosen.module));
-    // A step waits for the person where its module is on, and the merge where the workflow is too: with neither, it goes.
-    const { yours } = stop.dataset;
-    const free = yours === "guards" ? off.has("guards") && off.has("flow") : off.has(yours);
-    stop.classList.toggle("free", free);
+    const names = acting(stop, off);
+    const gone = goes(stop, off);
+    pressed(stop.item.querySelector("button"), stop.id === chosen.stop);
+    stop.item.classList.toggle("lit", names.includes(chosen.module));
+    stop.item.classList.toggle("free", gone);
     // Where no module acts, what happens there is left to the session: the stop stays, and is empty.
-    stop.classList.toggle("empty", free || modules.every((name) => off.has(name)));
+    stop.item.classList.toggle("empty", gone || names.length === 0);
   }
+  const stop = stops.find((each) => each.id === chosen.stop);
+  const here = stop === undefined ? [] : acting(stop, off);
   for (const tile of tiles) {
     const { module } = tile.dataset;
     const isOff = off.has(module);
-    const at = all("[data-at]", tile);
-    const here = at.find((each) => each.dataset.at === chosen.stop);
+    const acts = here.includes(module);
     tile.classList.toggle("off", isOff);
-    tile.classList.toggle("acts", here !== undefined && !isOff);
-    tile.classList.toggle("idle", chosen.stop !== null && here === undefined);
-    for (const each of at) each.style.display = each === here && !isOff ? "block" : "";
+    tile.classList.toggle("acts", acts);
+    tile.classList.toggle("idle", stop !== undefined && !acts && !(isOff && module in stop.acts));
+    for (const each of all("[data-at]", tile))
+      each.style.display = acts && each.dataset.at === chosen.stop ? "block" : "";
     tile.querySelector("[data-turn]")?.setAttribute("aria-checked", String(!isOff));
     const link = tile.querySelector("a");
     if (module === chosen.module) link.setAttribute("aria-current", "true");
@@ -75,11 +80,8 @@ function draw() {
     const names = button.dataset.off === "*" ? canTurn : button.dataset.off.split(" ").filter(Boolean);
     pressed(button, names.length === off.size && names.every((name) => off.has(name)));
   }
-  for (const line of all("[data-ending]")) line.hidden = line.dataset.ending !== ending();
-  one("key").textContent = `"modulesOff": [${canTurn
-    .filter((name) => off.has(name))
-    .map((name) => `"${name}"`)
-    .join(", ")}]`;
+  for (const line of all("[data-ending]")) line.hidden = line.dataset.ending !== endsBy(off);
+  one("key").textContent = profileKey(canTurn, off);
   say();
 }
 
@@ -153,6 +155,8 @@ document.addEventListener("click", (event) => {
     event.preventDefault();
     chosen = { stop: null, module: tile.parentElement.dataset.module };
     show(tile.hash.slice(1));
+    // The address names what is shown, so that a link to another module, or back to this one, is followed.
+    history.replaceState(null, "", tile.hash);
     draw();
     return;
   }

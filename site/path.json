@@ -5,7 +5,7 @@
     "modules": {
       "setup": "Says which modules are off here",
       "quality": "Gives the first principles",
-      "lessons": "Names what earlier mistakes were about",
+      "lessons": "Says how to search what earlier mistakes taught",
       "upkeep": "Says when the whole project is due a look"
     }
   },
@@ -41,8 +41,14 @@
     "id": "checks",
     "name": "Checks",
     "modules": {
-      "security": "Looks for secrets and known vulnerabilities",
-      "quality": "Runs the project's checks, and counts the new lines that are tested"
+      "security": {
+        "what": "Looks for secrets and known vulnerabilities",
+        "through": ["review", "flow"]
+      },
+      "quality": {
+        "what": "Runs the project's checks, and counts the new lines that are tested",
+        "through": ["review", "flow"]
+      }
     }
   },
   {
@@ -50,7 +56,10 @@
     "name": "Review",
     "modules": {
       "review": "Has an agent with a fresh context read it, for as many rounds as it takes",
-      "security": "Adds a second reader where the change is sensitive"
+      "security": {
+        "what": "Adds a second reader where the change is sensitive",
+        "through": ["review"]
+      }
     }
   },
   {
@@ -60,7 +69,10 @@
       "flow": "Writes down what was verified, and pushes the branch",
       "review": "Says what the last round left open",
       "lessons": "Keeps what the change taught",
-      "github": "Says how the pull request is opened"
+      "github": {
+        "what": "Says how the pull request is opened",
+        "through": ["flow"]
+      }
     }
   },
   {
@@ -78,8 +90,14 @@
     "modules": {
       "setup": "Says what is missing, and how to put it right",
       "upkeep": "Looks for what is old, double or left open",
-      "security": "Has an agent look for holes everywhere",
-      "quality": "Has an agent read all of the code",
+      "security": {
+        "what": "Has an agent look for holes everywhere",
+        "through": ["upkeep"]
+      },
+      "quality": {
+        "what": "Has an agent read all of the code",
+        "through": ["upkeep"]
+      },
       "dependencies": "Lists what can be updated"
     }
   }

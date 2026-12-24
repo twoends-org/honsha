@@ -6,8 +6,9 @@
   `honsha`. It is a small base and nine modules, eight of which a project can turn off, and one for each host that it
   knows.
 - **Stack**: TypeScript that Node.js 26 or later runs directly, with no build and no package at run time; one file of
-  plain JavaScript, `base/start.mjs`; shell for the git hooks and the launchers; Markdown for what a session reads.
-  pnpm 12 installs the development tools alone: TypeScript 7, oxlint, knip and Prettier.
+  plain JavaScript, `base/start.mjs`; shell for the git hooks and the launchers; Markdown for what a session reads; HTML,
+  CSS and JavaScript for the page, which a browser runs. pnpm 12 installs the development tools alone: TypeScript 7,
+  oxlint, knip and Prettier.
 - **Entry points**: the platform starts the hooks of `hooks/hooks.json` on the events of a session, loads the skills and
   starts the agents that `.claude-plugin/plugin.json` names; the session runs `honsha <command>`, by the launchers of
   `bin/`; git starts the hooks that the plugin places in a clone.
@@ -145,10 +146,13 @@ is said nowhere else is `site/path.json`: the steps of a change, and what each m
 - The build stops where a module, a command, a skill or an agent has no words, and `dev/site.test.ts` runs it.
 - Every text is escaped as it goes in. The page loads nothing from another address, and its policy
   (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
-- Without its script the page shows everything, one thing below the other. `site/page.js` is run by no test: whoever
-  changes it tries it in a browser, on a small screen too: `node dev/site.ts <the other plugin's folder> coverage/site`.
-- It is built at every push to the default branch and once a day, because it shows another repository too. GitHub turns the
-  daily run off after sixty days with no commit: the next push builds the page all the same.
+- Without its script the page shows everything, one thing below the other. What the map says with modules off is in
+  `site/map.js`, which the test holds. `site/page.js` shows it, and no test runs that one: whoever changes it tries it in a
+  browser, on a small screen and in both themes, with what `node dev/site.ts <the other plugin's folder> coverage/site`
+  writes, served by any local server.
+- `.github/workflows/page.yml` publishes it at every push to the default branch, and `page-daily.yml` once a day, because it
+  shows another repository too. GitHub disables a workflow with a schedule after sixty days with no activity in the
+  repository: it is one by itself, so that the pushes go on publishing.
 
 ## Decisions
 

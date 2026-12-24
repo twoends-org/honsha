@@ -10,11 +10,11 @@
     <title>Honsha</title>
     <meta
       name="description"
-      content="Two plugins for Claude Code. Honsha has every change planned, tested and reviewed before you merge it; honsha-hub follows all your projects from one place."
+      content="Two plugins for Claude Code. Honsha has a session plan and test your changes, and other agents review them, before you merge; honsha-hub follows all your projects from one place."
     />
     <link rel="icon" href="icon.svg" />
     <link rel="stylesheet" href="style.css" />
-    <script src="page.js" defer></script>
+    <script type="module" src="page.js"></script>
   </head>
   <body>
     <header>
@@ -28,12 +28,12 @@
     </header>
     <main id="top">
       <section class="first">
-        <h1>Every change planned, tested and reviewed. You merge it.</h1>
+        <h1>Changes planned, tested and reviewed. You merge them.</h1>
         <p>
           <b class="blue">honsha</b> is a plugin for Claude Code. You ask for a change in your own words: a session
-          plans it with you and writes it, and agents that never saw your conversation review it.
-          <b class="red">honsha-hub</b> is a second plugin, for whoever has several projects: it follows them all from
-          one place.
+          plans it with you and writes it, and agents that never saw your conversation review it. Only a change of a few
+          obvious lines skips the plan and the review. <b class="red">honsha-hub</b> is a second plugin, for whoever has
+          several projects: it follows them all from one place.
         </p>
         <!-- An example: three projects, each with a change at another step. -->
         <svg class="wide" viewBox="0 0 1160 370" role="img" aria-labelledby="wide-t">
@@ -168,8 +168,8 @@
             review passed on that very commit.
           </p>
           <p data-ending="none">
-            Nobody but its author has read the change, and nothing stops the session from pushing it to the default
-            branch.
+            Nobody but its author has read the change, and only what the host protects can stop the session from pushing
+            it to the default branch.
           </p>
           <p class="key">
             In the project's <code>honsha.json</code>: <code id="key"></code>
@@ -202,8 +202,9 @@
       <section class="listed" id="list">
         <h2>Every command, skill and agent</h2>
         <p>
-          The session runs the commands, and you can ask it for any of them. A skill is what a session follows to do one
-          kind of thing. An agent reads and judges, and can change nothing.
+          The session runs the commands, and you can ask it for any of them, but for
+          <code>honsha-hub machine apply</code>, which is yours to run in a terminal. A skill is what a session follows
+          to do one kind of thing. An agent reads and judges, and can change nothing.
         </p>
         <div class="pick" id="pick" hidden>
           <button type="button" data-pick="Commands">Commands</button>

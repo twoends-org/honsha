@@ -60,8 +60,17 @@ interface Step {
   name: string;
   /** The module with which the step waits for the person. */
   yours?: string;
-  modules: Record<string, string>;
+  modules: Record<string, Act>;
 }
+
+/**
+ * What a module does at a step. One that acts there only through others, as the second reader through the review, names
+ * them: one of them has to be on too.
+ */
+type Act = string | { what: string; through: string[] };
+
+const whatOf = (act: Act): string => (typeof act === "string" ? act : act.what);
+const throughOf = (act: Act): string[] => (typeof act === "string" ? [] : act.through);
 
 const escaped = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
@@ -122,6 +131,7 @@ export function readPlugin(folder: string, name: string): Plugin {
     const row = rows.find(([first = ""]) => unquoted(first) === declared.name);
     if (row === undefined) throw new Error(`no table says what the module \`${declared.name}\` does`);
     const [, does = "", without = ""] = row;
+    if (does === "" || without === "") throw new Error(`a table says too little of the module \`${declared.name}\``);
     const skillsAt = join(folder, "modules", declared.name, "skills");
     const skills = existsSync(skillsAt) ? readdirSync(skillsAt) : [];
     const things = [
@@ -164,7 +174,9 @@ export function readPlugin(folder: string, name: string): Plugin {
 /** The steps of a change, held to the modules that there are: each is at one step at least, and no other is named. */
 export function stepsOf(text: string, modules: string[]): Step[] {
   const steps = JSON.parse(text) as Step[];
-  const named = new Set(steps.flatMap((step) => Object.keys(step.modules)));
+  const named = new Set(
+    steps.flatMap((step) => [...Object.keys(step.modules), ...Object.values(step.modules).flatMap(throughOf)]),
+  );
   const wrong = [...named].filter((name) => !modules.includes(name));
   const missing = modules.filter((name) => !named.has(name));
   if (wrong.length > 0) throw new Error(`site/path.json names what is no module: ${wrong.join(", ")}`);
@@ -180,8 +192,8 @@ function tiles(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
     .map(({ name, title, turns }) => {
       const at = steps.flatMap((step) => {
-        const what = step.modules[name];
-        return what === undefined ? [] : [`<span data-at="${step.id}">${html(what)}</span>`];
+        const act = step.modules[name];
+        return act === undefined ? [] : [`<span data-at="${escaped(step.id)}">${html(whatOf(act))}</span>`];
       });
       const turn =
         steps.length > 0 && turns
@@ -213,9 +225,13 @@ function thingsOf(things: Thing[]): string {
 function details(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
     .map(({ name, does, without, competences, things, turns }) => {
-      const at = steps
-        .filter((step) => step.modules[name] !== undefined)
-        .map((step) => `<li><b>${html(step.name)}</b><span>${html(step.modules[name] ?? "")}</span></li>`);
+      const at = steps.flatMap((step) => {
+        const act = step.modules[name];
+        if (act === undefined) return [];
+        const through = throughOf(act).map((each) => `\`${each}\``);
+        const words = through.length === 0 ? whatOf(act) : `${whatOf(act)}, with ${through.join(" or ")} on`;
+        return [`<li><b>${html(step.name)}</b><span>${html(words)}</span></li>`];
+      });
       const acts = at.length === 0 ? "" : `<h4>Where it acts</h4><ul class="said">${at.join("")}</ul>`;
       const off = turns || !without.startsWith("It is always") ? `Without it: ${without}` : without;
       return `<article id="${escaped(idOf(plugin, name))}"><div><h3>${escaped(name)}</h3><p class="does">${html(does)}.</p><p class="off">${html(off)}.</p><h4>What it takes care of</h4><ul class="plain">${competences.map((each) => `<li>${html(each)}</li>`).join("")}</ul></div><div>${acts}${thingsOf(things)}</div></article>`;
@@ -245,7 +261,7 @@ function path(steps: Step[]): string {
   return steps
     .map(
       ({ id, name, yours, modules }) =>
-        `<li data-step="${id}" data-modules="${Object.keys(modules).join(" ")}"${yours === undefined ? "" : ` data-yours="${yours}"`}><button type="button" aria-pressed="false">${html(name)}</button></li>`,
+        `<li data-step="${escaped(id)}" data-acts="${escaped(JSON.stringify(Object.fromEntries(Object.entries(modules).map(([module, act]) => [module, throughOf(act)]))))}"${yours === undefined ? "" : ` data-yours="${escaped(yours)}"`}><button type="button" aria-pressed="false">${html(name)}</button></li>`,
     )
     .join("\n");
 }
@@ -301,7 +317,7 @@ export function buildSite(hubFolder: string, out: string): void {
   );
   const page = pageOf(readFileSync(join(site, "index.html"), "utf8"), own, readPlugin(hubFolder, "honsha-hub"), steps);
   mkdirSync(out, { recursive: true });
-  for (const file of ["style.css", "page.js", "icon.svg", "fonts"])
+  for (const file of ["style.css", "page.js", "map.js", "icon.svg", "fonts"])
     cpSync(join(site, file), join(out, file), { recursive: true });
   writeFileSync(join(out, "index.html"), page);
 }
