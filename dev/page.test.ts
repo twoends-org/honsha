@@ -4,7 +4,6 @@
 // that the machine has. Where there is none it is skipped, and never in a pipeline, which has one.
 
 import assert from "node:assert/strict";
-import { spawn } from "node:child_process";
 import { once } from "node:events";
 import { existsSync, mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { createServer } from "node:http";
@@ -12,6 +11,7 @@ import type { AddressInfo } from "node:net";
 import { tmpdir } from "node:os";
 import { extname, join } from "node:path";
 import { test } from "node:test";
+import { spawn } from "../base/programs.ts";
 import { otherPlugin } from "./other-plugin.ts";
 import { buildSite } from "./site.ts";
 
