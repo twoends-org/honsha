@@ -147,7 +147,7 @@ is said nowhere else is `site/path.json`: the steps of a change, and what each m
 - Every text is escaped as it goes in. The page loads nothing from another address, and its policy
   (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
 - Without its script the page shows everything, one thing below the other. What the map says with modules off is in
-  `site/map.js`; `site/page.js` shows it. `dev/page.test.ts` visits the page in the browser that the machine has, and is
+  `site/map.js`; `site/page.js` shows it. `dev/page.test.ts` visits the page in the browser that the machine has, in a wide window and in a small one, and is
   skipped where it has none, but in a pipeline. How the page looks no test says: whoever changes that looks at it, on a
   small screen and in both themes, in what `node dev/site.ts <the other plugin's folder> coverage/site` writes, served by
   any local server.

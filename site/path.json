@@ -71,7 +71,10 @@
     "modules": {
       "flow": "Writes down what was verified, and pushes the branch",
       "review": "Says what the last round left open",
-      "lessons": "Keeps what the change taught",
+      "lessons": {
+        "what": "Keeps what the change taught",
+        "through": ["flow"]
+      },
       "github": {
         "what": "Says how the pull request is opened",
         "through": ["flow"]
@@ -101,7 +104,10 @@
         "what": "Has an agent read all of the code",
         "through": ["upkeep"]
       },
-      "dependencies": "Lists what can be updated"
+      "dependencies": {
+        "what": "Lists what can be updated",
+        "through": ["upkeep"]
+      }
     }
   }
 ]

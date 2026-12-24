@@ -3,18 +3,18 @@
 // here: what the real one says is held by its own tests, and by the build, which stops where something is missing.
 
 import assert from "node:assert/strict";
-import { existsSync, mkdtempSync, readFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { allModules } from "../base/registry.ts";
+import { temporaryFolder } from "../base/testing.ts";
 import { acting, endsBy, goes, profileKey } from "../site/map.js";
 import { otherPlugin, README, REFERENCE } from "./other-plugin.ts";
 import { buildSite, html, pageOf, readPlugin, rowsOf, stepsOf } from "./site.ts";
 
 test("the page names every module, command, skill and agent of the plugin, and leaves no place empty", () => {
-  const out = join(mkdtempSync(join(tmpdir(), "honsha-test-site-")), "out");
+  const out = join(temporaryFolder(), "out");
   buildSite(otherPlugin(), out);
   const page = readFileSync(join(out, "index.html"), "utf8");
   for (const { name, commands = [], agents = [] } of allModules()) {
@@ -36,7 +36,7 @@ test("the page names every module, command, skill and agent of the plugin, and l
 });
 
 test("each link within the page leads to something that is there, and each name is of one thing", () => {
-  const out = mkdtempSync(join(tmpdir(), "honsha-test-site-"));
+  const out = temporaryFolder();
   buildSite(otherPlugin(), out);
   const page = readFileSync(join(out, "index.html"), "utf8");
   const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id = ""]) => id);
@@ -122,11 +122,12 @@ test("the map lights a module only where it still acts, with others off", () => 
   );
   const at = (id: string, ...off: string[]): string[] => acting(steps.get(id) ?? assert.fail(id), new Set(off));
   assert.deepEqual(at("review"), ["review", "security"]);
-  // The second reader is started by the review, the assessors by the upkeep, and the pull request is said by the workflow.
+  // The second reader is started by the review, the assessors and the list of the updates by the upkeep, and the pull request is said by the workflow.
   assert.deepEqual(at("review", "review"), []);
-  assert.deepEqual(at("whole", "upkeep"), ["setup", "dependencies"]);
-  assert.deepEqual(at("end", "flow"), ["review", "lessons"]);
-  // The earlier lessons are told as a work opens.
+  assert.deepEqual(at("whole", "upkeep"), ["setup"]);
+  assert.deepEqual(at("end"), ["flow", "review", "lessons", "github"]);
+  assert.deepEqual(at("end", "flow"), ["review"]);
+  // The earlier lessons are told as a work opens, and the workflow has the session write the new ones.
   assert.deepEqual(at("ask"), ["flow", "quality", "lessons"]);
   assert.deepEqual(at("ask", "flow"), ["quality"]);
   // The gates run in a review and at the end of a work: with neither, a module's own do not.

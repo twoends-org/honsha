@@ -1,9 +1,9 @@
 // A small plugin that stands for the one that the page shows beside this one, for the tests of the page: one module, with
 // its documents.
 
-import { mkdirSync, mkdtempSync, writeFileSync } from "node:fs";
-import { tmpdir } from "node:os";
+import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { temporaryFolder } from "../base/testing.ts";
 
 export const README = `# Other
 
@@ -38,7 +38,7 @@ export const REFERENCE = `# Reference
 
 /** The folder of a plugin with one module, whose documents are these. */
 export function otherPlugin(readme = README, reference = REFERENCE): string {
-  const folder = mkdtempSync(join(tmpdir(), "honsha-test-site-"));
+  const folder = temporaryFolder();
   mkdirSync(join(folder, "base"));
   mkdirSync(join(folder, "docs"));
   writeFileSync(join(folder, "package.json"), '{ "type": "module" }');
