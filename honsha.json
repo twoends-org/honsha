@@ -1,0 +1,16 @@
+{
+  "language": "en",
+  "defaultBranch": "main",
+  "provider": "github",
+  "public": true,
+  "modulesOff": ["flow", "guards"],
+  "verify": [
+    "pnpm check",
+    "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
+  ],
+  "coverageReport": "coverage/lcov.info",
+  "coverageMinimum": 90,
+  "sensitivePaths": ["base", "bin", "hooks", "dev/scans.ts", "modules/guards", "modules/review", "modules/security"],
+  "outdated": ["pnpm outdated"],
+  "publish": ["claude plugin update honsha@honsha"]
+}

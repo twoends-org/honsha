@@ -1,0 +1,5 @@
+node_modules/
+*.log
+evals/results/
+.evals-plugin/
+coverage/

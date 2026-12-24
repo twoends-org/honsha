@@ -1,0 +1,107 @@
+# Reference
+
+Every command, every setting and the agents. The [README](../README.md) says what the plugin is for and how to begin.
+
+## Commands
+
+`honsha` works in the shell of a session of Claude Code. The session runs most of these by itself, and you can ask it for any
+of them; it runs `init`, `lesson share` and `lesson unshare` only when you say so. Each one prints what comes next, and
+`honsha help` prints them all. `honsha doctor` says first which commit of the plugin runs.
+
+| Command                                | Module         | What it does                                                                                                                 |
+| -------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `honsha work new <slug> --lane <lane>` | `flow`         | Opens a work: its file and its branch. Also `--title`, `--reference`.                                                        |
+| `honsha work plan`                     | `flow`         | Says what the plan lacks before you read it, and which open works it would meet.                                             |
+| `honsha work lane <lane>`              | `flow`         | Has the work take a larger lane.                                                                                             |
+| `honsha work update`                   | `flow`         | Merges the default branch into the work.                                                                                     |
+| `honsha work check`                    | `flow`         | Says what the work lacks, and where its gates pass, how it is closed.                                                        |
+| `honsha work close`                    | `flow`         | Records review and verification, commits, pushes. On your yes, where anyone can read the repository or nothing says who can. |
+| `honsha work reopen`                   | `flow`         | Opens a closed work again, for what you ask before you merge.                                                                |
+| `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs.                                                           |
+| `honsha review`                        | `review`       | Runs the gates, builds the pack, names the reviewers to start.                                                               |
+| `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                    |
+| `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                     |
+| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the default branch, once checks and review passed on that commit.                        |
+| `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                   |
+| `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                 |
+| `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated.                                                                          |
+| `honsha lesson add <store> <topic>`    | `lessons`      | Writes a lesson from stdin, in `project`, `machine` or `shared`.                                                             |
+| `honsha lesson find [word…]`           | `lessons`      | Prints the ten lessons that hold the most of the words; alone, the topics.                                                   |
+| `honsha lesson share [folder]`         | `lessons`      | Has every project on this machine read a folder of lessons of yours; alone, names them.                                      |
+| `honsha lesson unshare <folder>`       | `lessons`      | Has no project read it any longer.                                                                                           |
+| `honsha assess [security] [quality]`   | `upkeep`       | Begins an assessment and builds the assessors' packs.                                                                        |
+| `honsha assess record`                 | `upkeep`       | Writes the reports from the assessors' answers.                                                                              |
+| `honsha upkeep [all]`                  | `upkeep`       | Gathers what a review of the upkeep reads. Changes nothing.                                                                  |
+| `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done.                                                                                               |
+| `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                            |
+| `honsha upgrade`                       | `setup`        | Brings the plugin's files in the project to the form that this version writes.                                               |
+| `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                   |
+| `honsha doctor`                        | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks.           |
+| `honsha levels`                        | `setup`        | Says which model and effort each activity is at.                                                                             |
+| `honsha topics [card]`                 | `setup`        | Prints when to consider what, or one card: `code` or `security`.                                                             |
+
+## The settings
+
+The profile of a project is `honsha.json`, at the repository's root. Every key is optional; one that the plugin does not know is refused.
+
+| Key                       | Default  | What                                                                                                              |
+| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
+| `format`                  | `1`      | The form of the plugin's files in the project: `honsha upgrade` writes it.                                        |
+| `language`                | `"en"`   | The language of the project's documents.                                                                          |
+| `defaultBranch`           | `"main"` | The branch that you merge into.                                                                                   |
+| `provider`                | `"none"` | The name of a host's module, as `"github"`, or `"other"`, or `"none"`.                                            |
+| `public`                  | `null`   | Whether anyone can read the repository: security findings are then not committed.                                 |
+| `modulesOff`              | `[]`     | The modules that the project goes without.                                                                        |
+| `activities`              | –        | The model and the effort of `plan`, `code` and `review`, that of `review` by its short name: see `honsha levels`. |
+| `verify`                  | `[]`     | The commands that check the project, in order.                                                                    |
+| `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                |
+| `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                               |
+| `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                     |
+| `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, in your words.                                                         |
+| `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                     |
+| `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                  |
+| `securityAssessmentDays`  | `30`     | How long an assessment of the security is current; `0` asks for none. One stays current while nothing changes.    |
+| `qualityAssessmentDays`   | `90`     | The same, of the quality.                                                                                         |
+| `upkeepReviewDays`        | `30`     | How long a review of the upkeep is current.                                                                       |
+
+[project/data-model.md](project/data-model.md) gives the form of each.
+
+## What a project has to have
+
+What the plugin asks of a project, whatever its profile says:
+
+- **Node.js 26 or later** is the `node` of the PATH in the repository's folder, on every machine that uses the plugin there.
+- **The places are fixed**: `honsha.json` at the top, `docs/project/`, and the other folders of `docs/` that the modules
+  write in.
+- **The commands of the profile** run in `sh`, on Windows too.
+- **A check at least**: with `quality` on and `verify` empty, no change can be reviewed or finished.
+- **Coverage**, where it is wanted, is a report in LCOV.
+- **The host** is asked where the plugin has a module for it, today GitHub; on another, what it protects is yours to see to.
+
+With `flow` on, every change is a work on a branch `work/<number>-<slug>` that you merge. With `guards` on, commits follow
+Conventional Commits.
+
+A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is held to it.
+`setup` is always on, and the module of a host follows `provider`.
+
+## The agents
+
+An agent starts with a fresh context and one file to read, the pack. It reads the repository, changes nothing and runs no
+command. The session starts it.
+
+| Agent                      | When it acts                                                                 | What it may do                                                                                      |
+| -------------------------- | ---------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------- |
+| `honsha:reviewer`          | In each round of a review.                                                   | Judge the change against what you asked and the conventions: its verdict passes or fails the round. |
+| `honsha:security-reviewer` | In the same round, where the change is large or touches something sensitive. | Look for holes that the change brings in: one of medium severity or more fails the round.           |
+| `honsha:security-assessor` | In an assessment of the security.                                            | Look for holes in the whole project: its answer becomes the report.                                 |
+| `honsha:quality-assessor`  | In an assessment of the quality.                                             | Hold the code of the whole project against the plugin's practice: its answer becomes the report.    |
+
+## The shells of Windows
+
+On Windows each shell has a launcher of its own: Git Bash takes `honsha`, PowerShell `honsha.ps1` and cmd
+`honsha.cmd`. PowerShell hands the command its arguments as they were written. cmd reads the line that calls
+`honsha.cmd` before the launcher runs, and the launcher's own line once more: in cmd, and wherever the launcher is
+called by that name, an argument that holds `&`, `|`, `<`, `>`, `^`, `%` or a double quote is written as cmd wants
+it. In a terminal of Windows PowerShell where scripts are disabled, `honsha` says so and does not start: `honsha.cmd`
+serves there, or a policy that lets a local script run. A session is not held by that policy, since Claude Code starts
+its PowerShell past it.

@@ -1,0 +1,36 @@
+# How this repository is changed
+
+This is a plugin that every project of a person uses. It keeps no list of works, issues or pull requests: a gap that they
+meet elsewhere is closed here at once, in one session.
+
+1. **Ask what is missing.** Say in a few lines what you understood, where it belongs (one module, or the base) and what you
+   would change. A module that would have to know another one is a sign that the cut is wrong.
+2. **Change it with its test**, on `main`. Read `docs/project/architecture.md` and `docs/project/conventions.md` first.
+   Search the lessons with `honsha lesson find`. While you work, run the tests of what you touch
+   (`node --test modules/<name>/*.test.ts`) and `pnpm check`.
+3. **Correct the documents** that the change makes untrue, in the same commit or in the next one. The README names every
+   module and skill, `docs/reference.md` every command, agent and key of the profile, and a test holds both.
+4. **Have it reviewed.** Commit, then `honsha review ask` with what the person asked, whole, and what must hold at the end
+   as a numbered list. Then `honsha review`, and correct until a round passes. There is no limit of rounds. Correct what is
+   real: a wrong behaviour, a hole in the security, an instruction that leads a session astray. Where rounds do not find
+   less, make the approach simpler in place of one more patch.
+5. **Publish it** with `honsha publish`, without asking: it pushes `main` and updates the installed plugin, only where the
+   checks and the review passed on that very commit. Never push by hand, rewrite history or skip a hook. A version that
+   turns out wrong is corrected by publishing another.
+6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
+
+What you notice outside the change, and is no hole in the security, is one item (`- …`) in `docs/notes.md`, which the periodic
+review reads and empties. A hole in the security is told to the person at once, and goes in no file.
+
+The commands here run the installed version, which is the last one published: `node base/start.mjs cli <command>` runs the
+one that you are changing. A new key of the profile goes in this repository's own `honsha.json` once the version that
+knows it is published. A form that other programs read (`docs/project/architecture.md`, "What other programs
+read") changes only where it has to, and the commit says so.
+
+| To                                        | Run                                                |
+| ----------------------------------------- | -------------------------------------------------- |
+| Run the tests                             | `node --test`                                      |
+| Install what checks the scripts           | `pnpm install --frozen-lockfile`                   |
+| Check types, lint, unused code and format | `pnpm check`                                       |
+| Try a checkout for a session              | `claude --plugin-dir <this folder>`                |
+| Try what a session does with the plugin   | `pnpm evals --runs 1 --ablation none` (a paid run) |

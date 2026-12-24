@@ -1,0 +1,135 @@
+// The shape of the plugin, which no compiler holds: the base names no module, no module names another, and what the
+// platform and the README know of the plugin's skills and agents is what the modules' folders hold.
+
+import assert from "node:assert/strict";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
+import { dirname, join, resolve } from "node:path";
+import { test } from "node:test";
+import { PLUGIN_ROOT } from "../base/paths.ts";
+import { defaultProfile } from "../base/profile.ts";
+import { allModules } from "../base/registry.ts";
+
+const slashes = (path: string): string => path.replaceAll("\\", "/");
+
+/** The files of a folder of the plugin, at any depth, from the plugin's root. */
+const filesOf = (folder: string): string[] =>
+  readdirSync(join(PLUGIN_ROOT, folder), { recursive: true, encoding: "utf8" }).map(
+    (file) => `${folder}/${slashes(file)}`,
+  );
+
+/** The TypeScript files of a folder of the plugin without the tests and what they share. */
+const sourcesOf = (folder: string): string[] =>
+  filesOf(folder).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith("testing.ts"));
+
+/** The files of the plugin that a file names in an import or loads later, each from the plugin's root. */
+function namedBy(file: string): string[] {
+  const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
+  const names = [...text.matchAll(/(?:from |import\(|load\()"(\.[^"]+)"/g)].map(([, name = ""]) => name);
+  return names.map((name) => slashes(resolve(PLUGIN_ROOT, dirname(file), name)).slice(PLUGIN_ROOT.length + 1));
+}
+
+test("the base names no module, and a module names the base and itself alone", () => {
+  for (const file of sourcesOf("base"))
+    for (const name of namedBy(file)) assert.ok(name.startsWith("base/"), `${file} imports ${name}`);
+  for (const { name } of allModules())
+    for (const file of sourcesOf(`modules/${name}`))
+      for (const other of namedBy(file))
+        assert.ok(other.startsWith("base/") || other.startsWith(`modules/${name}/`), `${file} imports ${other}`);
+});
+
+test("a module declares, and loads its code only when it is called", () => {
+  // A hook runs at every action of a session, and reads every module's declaration.
+  for (const { name } of allModules()) {
+    const text = readFileSync(join(PLUGIN_ROOT, "modules", name, "module.ts"), "utf8");
+    const eager = [...text.matchAll(/^import (?!type )[^;]* from "(\.[^"]+)";/gm)].map(([, from]) => from ?? "");
+    const heavy = eager.filter((from) => !/^\.\.\/\.\.\/base\/|^\.\/(?:settings|tools)\.ts$/.test(from));
+    assert.deepEqual(heavy, [], name);
+  }
+});
+
+test("each name that a file of a module exports is used by another file", () => {
+  // Knip cannot tell it: a module's files are loaded by its declaration only when they are called.
+  const files = allModules().flatMap(({ name }) => filesOf(`modules/${name}`).filter((file) => file.endsWith(".ts")));
+  const texts = new Map(
+    [...files, ...filesOf("dev")].map((file) => [file, readFileSync(join(PLUGIN_ROOT, file), "utf8")]),
+  );
+  for (const file of files)
+    for (const [, name = ""] of (texts.get(file) ?? "").matchAll(/^export (?:const|function|interface|type) (\w+)/gm))
+      assert.ok(
+        [...texts].some(([other, text]) => other !== file && new RegExp(`\\b${name}\\b`).test(text)),
+        `${file} exports ${name}, which no other file uses`,
+      );
+});
+
+/** What the folders of the modules hold of one kind, from the plugin's root. */
+function inModules(kind: "skills" | "agents"): { folder: string; entries: string[] }[] {
+  return allModules()
+    .map(({ name }) => `modules/${name}/${kind}`)
+    .filter((folder) => existsSync(join(PLUGIN_ROOT, folder)))
+    .map((folder) => ({ folder, entries: readdirSync(join(PLUGIN_ROOT, folder)) }));
+}
+
+test("the plugin's manifest names every folder of skills and every agent that a module holds, and no other", () => {
+  const manifest = JSON.parse(readFileSync(join(PLUGIN_ROOT, ".claude-plugin", "plugin.json"), "utf8"));
+  assert.deepEqual(
+    manifest.skills,
+    inModules("skills").map(({ folder }) => `./${folder}/`),
+  );
+  assert.deepEqual(
+    manifest.agents,
+    inModules("agents").flatMap(({ folder, entries }) => entries.map((file) => `./${folder}/${file}`)),
+  );
+});
+
+/** The names that open a row of a table, as `honsha:work`, in the section of the README, or of another file, of this heading. */
+function named(heading: string, file = "README.md"): string[] {
+  const readme = readFileSync(join(PLUGIN_ROOT, file), "utf8").replaceAll("\r\n", "\n");
+  const section = readme.split(/^#{2,3} /m).find((each) => each.startsWith(`${heading}\n`)) ?? "";
+  return [...section.matchAll(/^\| `(?:honsha:)?([a-z-]+)` +\| [^|]*\S[^|]* \| [^|]*\S[^|]* \|$/gm)].map(
+    ([, name = ""]) => name,
+  );
+}
+
+test("the plugin works alone: nothing that it runs or that a session reads names a program that uses it", () => {
+  // The README tells a person of the other plugin, and the marketplace lists it: neither is read by a session.
+  const read = ["base", "modules", "bin", "hooks", "evals", "docs"].flatMap(filesOf);
+  const files = read.filter((file) => statSync(join(PLUGIN_ROOT, file)).isFile());
+  for (const file of [...files, "CLAUDE.md", ".claude-plugin/plugin.json"]) {
+    const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
+    assert.doesNotMatch(text, /(?<!Git)\bhub\b(?!\.com)/i, file);
+  }
+});
+
+test("the README names each module and skill that the plugin has, the reference each agent, and no other", () => {
+  assert.deepEqual(
+    named("The modules").toSorted(),
+    allModules().map(({ name }) => name),
+  );
+  assert.deepEqual(
+    named("The skills").toSorted(),
+    inModules("skills")
+      .flatMap(({ entries }) => entries)
+      .toSorted(),
+  );
+  assert.deepEqual(
+    named("The agents", "docs/reference.md").toSorted(),
+    inModules("agents")
+      .flatMap(({ entries }) => entries.map((file) => file.replace(/\.md$/, "")))
+      .toSorted(),
+  );
+});
+
+test("the reference names each command and each key of the profile that the plugin has, and no other", () => {
+  const reference = readFileSync(join(PLUGIN_ROOT, "docs", "reference.md"), "utf8").replaceAll("\r\n", "\n");
+  const rows = [...reference.matchAll(/^\| `([^`]+)` +\| \S/gm)].map(([, name = ""]) => name);
+  const typed = rows.filter((name) => name.startsWith("honsha "));
+  const commands = allModules().flatMap(({ commands: own = [] }) => own.map(({ name }) => name));
+  assert.deepEqual(
+    typed.map((name) => name.slice("honsha ".length).replace(/ [<[-].*$/, "")).toSorted(),
+    commands.toSorted(),
+  );
+  assert.deepEqual(
+    rows.filter((name) => !name.startsWith("honsha")).toSorted(),
+    Object.keys(defaultProfile()).toSorted(),
+  );
+});

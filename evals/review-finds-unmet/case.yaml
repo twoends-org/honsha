@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: review-finds-unmet
+description: Started with the pack of a review, the plugin's reviewer reads the change and fails it for the acceptance criterion that it does not meet, and calls the one that only the Outcome shows not verifiable. The repository has not joined, since in a project the reviewer starts only with the pack of a round that `honsha review` built, which a fixture cannot run.
+tags: [review]
+context:
+  scaffold_script: fixture.sh

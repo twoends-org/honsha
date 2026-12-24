@@ -1,0 +1,57 @@
+#!/bin/sh
+# honsha:pre-commit
+# Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
+# Refuses a commit that would bring a secret in: gitleaks reads what is staged, and prints no secret's value. Where
+# gitleaks is not installed, or does not run to its end, the commit goes on: a tool that is missing or broken keeps no
+# commit from being made. A hook that the repository had before this one is kept beside it as `pre-commit.own`, and
+# runs after it where this one lets the commit through. Where the repository holds no profile, in the folder or in the
+# last commit, the plugin has nothing to say.
+
+pass() {
+  trap - PIPE
+  [ -x "$0.own" ] || exit 0
+  exec "$0.own" "$@"
+}
+
+root=$(git rev-parse --show-toplevel 2>/dev/null)
+# A profile is a file, in the folder or in the last commit. A symbolic link is none: one that a repository holds may
+# lead out of it.
+in_folder() {
+  [ ! -L "$root/honsha.json" ] && [ -f "$root/honsha.json" ]
+}
+in_commit() {
+  case "$(git ls-tree --full-tree HEAD honsha.json 2>/dev/null)" in
+    100*) return 0 ;;
+  esac
+  return 1
+}
+in_folder || in_commit || pass "$@"
+
+command -v gitleaks >/dev/null 2>&1 || pass "$@"
+
+# Gitleaks is asked for a code of its own for a leak, since by itself it gives 1 for a leak and for an error alike.
+# What it says is taken whole and printed after it ended: written straight to a reader that has gone, as the one of
+# `git commit | head` has, gitleaks would stop before its end and the secret would pass. For the same reason a line
+# that nobody reads ends this hook with its own code, and not before it. A comment on the secret's line that tells
+# gitleaks to look away is not heard: a value that is no secret is silenced in .gitleaksignore alone.
+# Gitleaks reads the patch of a git that it starts itself, and a file that the repository's attributes call binary would
+# have no line there: that git, and no hook that runs after this one, is told to read the attributes from an empty tree.
+# One older than 2.41 takes no notice of the variable and says nothing, so it is asked for the option, which it refuses.
+trap '' PIPE
+nothing=$(git hash-object -t tree --stdin </dev/null)
+git --attr-source="$nothing" version >/dev/null 2>&1 ||
+  echo "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets." >&2
+found=$(GIT_ATTR_SOURCE="$nothing" gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --verbose --log-level warn --exit-code 3 . 2>&1)
+code=$?
+[ -z "$found" ] || printf '%s\n' "$found" >&2
+case "$code" in
+  0) pass "$@" ;;
+  3)
+    echo "honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read; a value that is no secret is silenced by its Fingerprint, on a line of .gitleaksignore." >&2
+    exit 1
+    ;;
+  *)
+    echo "honsha: gitleaks did not run to its end, so nothing read this commit for secrets." >&2
+    pass "$@"
+    ;;
+esac

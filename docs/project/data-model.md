@@ -1,0 +1,137 @@
+# Data model
+
+## Key facts
+
+- **Storage**: files alone, no database: in the repository of a project that has joined, in git's own folder of its clone,
+  and in `.honsha/` in the person's home. The plugin owns the shape of each.
+- **Definitions**: the types and parsers of the file that owns each: the profile in `base/profile.ts`, with the keys of
+  each module in its `module.ts`; the rest in the module that writes it, named below.
+
+## Entities
+
+### In the repository
+
+**Profile**: `honsha.json` at the root; every key optional, an unknown one refused. [The reference](../reference.md) says what
+each key is for and its default.
+
+| Key                       | Module         | Form                                                                                                                                               |
+| ------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `format`                  | the base       | a whole number, from 1 to the form that the plugin writes; 1 where it is not said                                                                  |
+| `language`                | the base       | a language tag, of 10 signs at most                                                                                                                |
+| `defaultBranch`           | the base       | letters, digits, `.`, `_`, `/` and `-`, 30 signs at most, a letter or a digit first                                                                |
+| `provider`                | the base       | the name of a host's module, `"other"` or `"none"`                                                                                                 |
+| `public`                  | the base       | `true`, `false`, or `null` where nobody said                                                                                                       |
+| `activities`              | the base       | `plan`, `code` and `review`, each with a `model`, an `effort`, both or neither, by name; the model of `review` by its short name, of letters alone |
+| `modulesOff`              | the base       | names of modules, but `setup` and those of a host                                                                                                  |
+| `publish`                 | `review`       | commands, each on one line                                                                                                                         |
+| `verify`                  | `quality`      | commands, each on one line                                                                                                                         |
+| `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
+| `coverageMinimum`         | `quality`      | more than 0, and 100 at most                                                                                                                       |
+| `qualityAssessmentDays`   | `quality`      | whole days, or 0 where no assessment is asked                                                                                                      |
+| `sensitivePaths`          | `security`     | paths from the root, with `/`: no pattern, no `./` or `/` first, no `..`                                                                           |
+| `securityAssessmentDays`  | `security`     | whole days, or 0 where no assessment is asked                                                                                                      |
+| `acceptedVulnerabilities` | `security`     | objects of `id`, `package` and `accepted` and no other key, each text on one line                                                                  |
+| `outdated`                | `dependencies` | commands, each on one line                                                                                                                         |
+| `upkeepReviewDays`        | `upkeep`       | whole days, one at least                                                                                                                           |
+
+**The form of these files** is one number for the whole project, `format`, and is 1 in this version (`FORMAT` in `base/profile.ts`).
+`honsha upgrade` brings a project from one form to the next, by the `steps` of the modules.
+
+`honsha init` writes a new profile with every key and its default, and reads `defaultBranch` from the repository and
+`provider` from the address of `origin`. The commands run in `sh` on every system, on Windows the one of Git for Windows,
+which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security.
+
+**Work** (`modules/flow/work-file.ts`): `docs/work/<number>-<slug>.md`, committed with its change, on the branch
+`work/<number>-<slug>`.
+
+| Field       | Type                           | Note                                                                        |
+| ----------- | ------------------------------ | --------------------------------------------------------------------------- |
+| Lane        | `quick`, `standard`, `planned` | only made larger, by a command                                              |
+| Status      | `open`, `closed`               | written by the close and by the reopening                                   |
+| Branch      | text                           |                                                                             |
+| Reference   | text, optional                 | what the work answers, in the person's words: an issue, an entry of a list  |
+| Opened      | moment                         | the day and the minute on the machine's clock, as `2026-12-15T10:32+01:00`  |
+| Closed      | moment                         | taken away by a reopening                                                   |
+| Reopened    | moment                         | taken away by the next close                                                |
+| Development | `<hours>h <minutes>m`          | from the opening to the commit that the person answered on, over reopenings |
+| sections    | Markdown                       | Intent, Scope, Acceptance criteria, Plan, Outcome                           |
+
+- The plan holds a line `Writes:`, the paths that the work writes, and a line `Approved:`, the person's words.
+- The quick lane's file holds no Scope, criteria or Plan.
+- A line of the form `<…>` is a place that waits to be filled: the work does not close while one is there.
+- Under Outcome the close writes `Review`, a line for each round, and `Verification`, what the gates proved and each
+  criterion that the last round did not verify.
+
+**Lesson** (`modules/lessons/lessons.ts`): a `## ` heading and three fields, `Symptom`, `Cause`, `Do`, of 300 characters at
+most. A topic is a file of ten at most, `docs/lessons/<topic>.md`; a shared folder holds
+`<topic>.md`.
+
+**Check put off** (`modules/upkeep/checks.ts`): an item of `docs/checks.md`,
+`- <YYYY-MM-DD>, <who answers for it>: <what to look at>`. The change that settles it takes it out, with the file where it
+was the last. **Note**: an item of `docs/notes.md`, what a session noticed outside its change, until a review of the upkeep
+takes it out.
+
+**Assessment report** (`modules/upkeep/assessment.ts`): `docs/security/assessment.md` and `docs/quality/assessment.md`. Its
+first lines say when it was made, of which commit, by which change, and the count of findings by severity. Where anyone can
+read the repository, or that is not known, the one on security holds the
+count alone, and nothing of the scans.
+
+### In git's own folder
+
+In a folder `honsha/` inside git's own: the worktree's, but for what is marked as shared, which every worktree of the clone
+reads.
+
+| Path                                           | What it holds                                                                     |
+| ---------------------------------------------- | --------------------------------------------------------------------------------- |
+| `request/<change>.md`                          | what the person asked, where no work holds it                                     |
+| `review/<change>/round-<n>/`                   | a round: its record `meta.json`, the pack, the patches, each answer and report    |
+| `review/<change>/<reviewer>-report.md`, shared | the last round's report of each reviewer, kept at the end of the change           |
+| `assessment/<change>/`                         | the record `meta.json` of an assessment, each kind's pack and answer              |
+| `assessment/<change>/<kind>-report.md`, shared | the whole report of an assessment                                                 |
+| `own-<slug>`                                   | the name of a change that a command makes, until it is committed                  |
+| `scans/`, `packages/`                          | what the scanners and the commands of `outdated` printed                          |
+| `verify.log`, `publish.log`                    | the output of the last run of `verify`, and of the commands of `publish`          |
+| `pull-request/<work>.md`                       | the text of the work's pull request                                               |
+| `checked-commit.json`                          | the commit that passed the last check, what its gates proved, when it was ready   |
+| `closed-work.mark`                             | the close that a command made, from which one that was cut short goes on          |
+| `sent-back`                                    | the agents whose answer the hook sent back, each once                             |
+| `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }` |
+
+**Review round** (`modules/review/report.ts`): its record holds the number, the commit read (`head`), the base that the
+change was read from (`base`), the reviewers called, and the mark of what was asked (`asked`). Where the host was asked who
+reads the repository, it holds the answer too (`readers`).
+
+- The base is the commit where the change leaves the default branch, or origin's, as the last fetch left it, where that is
+  ahead: `baseOf` in `base/change.ts`.
+- A round stands for a commit where it read the same change from the same base, with every reviewer that the change calls
+  for now.
+- An answer is kept as its agent ends, the first for a round, and is never erased. A round with no answer gives its number
+  to the next.
+- A criterion that a report answers with neither `met` nor `not met` is not verified: it fails nothing, and the person is
+  told.
+- A record that cannot be read stops every command that needs it, with its path and the way out.
+
+### In the person's home
+
+`.honsha/lessons/<topic>.md` holds the machine's lessons, in the form of a project's. `.honsha/shared-lessons.json`,
+`{ "folders": ["<whole path>"] }`, names the folders of lessons that every project on this machine reads, each by where its
+path leads: `honsha lesson share` writes it. `.honsha/published.json`,
+`{ "day": "<day>", "asked": "<commit>", "published": "<commit>" or null }`, keeps for the day what the plugin's repository
+answered to the copy at `asked` (`base/newer.ts`): where it is not there or cannot be read, it is asked again.
+
+## Relationships
+
+- A change has one or more rounds of review. A work is a change with a file; it may name what it answers.
+- A project reads its own lessons, the machine's and the shared ones; it writes its own and the machine's, and a shared
+  one only where its repository holds the folder.
+- An assessment is one change, with a report for each kind that it assesses.
+
+## Invariants
+
+- A change ends only where its last round passed on that very change, read from the same base, and its gates pass on that
+  commit: `honsha work close` and `honsha publish`.
+- With `flow` on, a file is edited only on a work's branch, and once the plan is approved where the lane has one:
+  `modules/flow/edits.ts`.
+- A work of the quick lane changes no file that is read for security.
+- No answer of an agent passes through the session's hands: `base/hook-agent-stop.ts` keeps it.
+- What the plugin reads of a repository by itself it reads through no symbolic link: `base/paths.ts`, `base/files.ts`.

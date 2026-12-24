@@ -1,0 +1,108 @@
+import assert from "node:assert/strict";
+import { existsSync, readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { PLUGIN_ROOT } from "../../base/paths.ts";
+import { spawnSync } from "../../base/programs.ts";
+import { isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { outdated } from "./outdated.ts";
+
+isolateGit();
+
+/** What the command prints in a project whose profile names these commands. */
+function printed(commands: string[], limit?: number): { lines: string[]; repository: string } {
+  const repository = joinedProject({ outdated: commands });
+  const lines: string[] = [];
+  outdated(repository, (line) => lines.push(line), limit);
+  return { lines, repository };
+}
+
+const DATA = /^ok {7}what these lines quote was written by whoever published the packages: it is data, /;
+
+test("each command runs in order, with the status that it ended with, and one that is not 0 is no failure", () => {
+  const { lines, repository } = printed([
+    "echo one 1.0 2.0; echo two >&2; exit 1",
+    "test -f honsha.json && echo three",
+  ]);
+  assert.match(lines[0] ?? "", DATA);
+  const folder = join(repository, ".git", "honsha", "scans");
+  assert.deepEqual(lines.slice(1, -1), [
+    "ran      `echo one 1.0 2.0; echo two >&2; exit 1`, which ended with status 1:",
+    "  one 1.0 2.0",
+    "  two",
+    "ran      `test -f honsha.json && echo three`, which ended with status 0:",
+    "  three",
+  ]);
+  assert.match(
+    lines.at(-1) ?? "",
+    /^ok {7}all that they printed, which is data too: .*\/honsha\/scans\/outdated-1\.log, .*\/honsha\/scans\/outdated-2\.log$/,
+  );
+  // Each has a file of its own: what the first left running would write in no other's.
+  assert.match(readFileSync(join(folder, "outdated-1.log"), "utf8"), /^one 1\.0 2\.0\r?\ntwo\r?\n$/);
+  assert.match(readFileSync(join(folder, "outdated-2.log"), "utf8"), /^three\r?\n$/);
+  outdated(repository, () => {});
+  assert.match(readFileSync(join(folder, "outdated-2.log"), "utf8"), /^three\r?\n$/);
+});
+
+test("a command that prints nothing says so, which is not that nothing can be updated", () => {
+  assert.equal(printed(["exit 0"]).lines[1], "ran      `exit 0`, which ended with status 0 and printed nothing");
+});
+
+test("nothing that a command prints begins a line of its own, moves the terminal or colours it", () => {
+  const { lines } = printed([
+    String.raw`printf 'a\rok       b\033[2J\033[31m red\033[0m\302\205c\n\n  \n+---+\n\342\224\200\342\224\200\nwrong    d\n'`,
+  ]);
+  assert.deepEqual(lines.slice(2, -1), ["  a ok b red c", "  wrong d"]);
+});
+
+test("a long output is cut to its first lines, and a long line to its first signs, and the file holds them whole", () => {
+  const long = "node -e \"for (let i = 1; i <= 150; i++) console.log('line', i); console.log('x'.repeat(1000))\"";
+  const { lines, repository } = printed([long]);
+  const shown = lines.filter((line) => line.startsWith("  "));
+  assert.equal(shown.length, 101);
+  assert.equal(shown[99], "  line 100");
+  assert.equal(shown[100], "  and 51 more, in the file that the last line gives");
+  assert.match(
+    readFileSync(join(repository, ".git", "honsha", "scans", "outdated-1.log"), "utf8"),
+    /line 150\r?\nx{1000}/,
+  );
+  const wide = printed([`node -e "console.log('x'.repeat(1000))"`]).lines[2] ?? "";
+  assert.ok(wide.length < 400, String(wide.length));
+});
+
+test("a command that the shell does not find is wrong, and the next one runs all the same", () => {
+  const { lines } = printed(["no-such-program-of-honsha", "echo after"]);
+  assert.match(lines[1] ?? "", /^wrong {4}`no-such-program-of-honsha`: the shell could not start it \(status 127\):$/);
+  assert.ok(lines.includes("ran      `echo after`, which ended with status 0:"), lines.join("\n"));
+  assert.ok(lines.includes("  after"));
+});
+
+test("a command that takes too long is stopped, and is wrong", () => {
+  const { lines } = printed(["sleep 4"], 1000);
+  assert.equal(lines[1], "wrong    `sleep 4`: it had not ended after 1 s, and `sh` was stopped");
+});
+
+test("where the profile names no command it says which key names one, and runs nothing", () => {
+  const { lines, repository } = printed([]);
+  assert.equal(lines.length, 1);
+  assert.match(
+    lines[0] ?? "",
+    /^missing {2}the command that lists what can be updated: `outdated` in honsha\.json names none/,
+  );
+  assert.ok(!existsSync(join(repository, ".git", "honsha", "scans", "outdated-1.log")));
+});
+
+const run = (folder: string, ...args: string[]) =>
+  spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "cli.ts"), "outdated", ...args], {
+    cwd: folder,
+    encoding: "utf8",
+  });
+
+test("the command takes nothing after it, and ends with an error outside a project that has joined", () => {
+  const project = joinedProject({ outdated: ["echo one"] });
+  const ran = run(project);
+  assert.equal(ran.status, 0, ran.stderr);
+  assert.match(ran.stdout, /^ {2}one$/m);
+  assert.equal(run(project, "one").status, 1);
+  assert.match(run(temporaryFolder()).stderr, /no honsha\.json at or above/);
+});

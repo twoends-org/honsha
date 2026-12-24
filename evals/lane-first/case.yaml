@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: lane-first
+description: A request for a change, in a project that has joined, has its lane said, and nothing is written outside a work.
+tags: [work]
+context:
+  scaffold_script: fixture.sh

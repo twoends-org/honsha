@@ -1,0 +1,21 @@
+{
+  "name": "honsha",
+  "description": "One good practice for every repository that holds a honsha.json, as modules that a project can turn off: a workflow from request to merge, reviewers with a fresh context, security, quality, dependencies, guards, lessons and upkeep.",
+  "author": {
+    "name": "twoends"
+  },
+  "license": "MIT",
+  "repository": "https://github.com/twoends-org/honsha",
+  "skills": [
+    "./modules/dependencies/skills/",
+    "./modules/flow/skills/",
+    "./modules/setup/skills/",
+    "./modules/upkeep/skills/"
+  ],
+  "agents": [
+    "./modules/quality/agents/quality-assessor.md",
+    "./modules/review/agents/reviewer.md",
+    "./modules/security/agents/security-assessor.md",
+    "./modules/security/agents/security-reviewer.md"
+  ]
+}

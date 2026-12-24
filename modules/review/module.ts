@@ -1,0 +1,71 @@
+// The module `review`: a change read by agents with a fresh context, round after round until none finds a problem.
+
+import { createRequire } from "node:module";
+import { isKept } from "../../base/keeper.ts";
+import type { Module } from "../../base/module.ts";
+import { projectAt } from "../../base/project.ts";
+import { COMMANDS } from "../../base/profile.ts";
+
+const load = createRequire(import.meta.url);
+const rounds = () => load("./rounds.ts") as typeof import("./rounds.ts");
+const standing = () => load("./standing.ts") as typeof import("./standing.ts");
+
+const review: Module = {
+  name: "review",
+  title: "the review of a change by agents with a fresh context",
+  competences: [
+    "The pack that the reviewers start from: the change, what the person asked, what the gates ran, and never the author's account",
+    "Rounds with no limit, until none finds a real problem; after three that fail in a row, the approach is looked at again",
+    "The answers of the reviewers, kept as their agents end, so that the author carries no verdict",
+    "What the last round left open and did not verify, for the person to hear",
+    "The publication of a change that no work holds, once its checks and its review passed on that very commit",
+  ],
+  without: "no agent reads a change before it ends",
+  agents: ["reviewer"],
+  keys: {
+    // Run once the default branch is pushed: they bring what was published to where it is used.
+    publish: COMMANDS,
+  },
+  reviewers: [{ agent: "reviewer", always: true, reasons: () => [], what: "", confidential: false }],
+  rules: (project) =>
+    isKept(project)
+      ? []
+      : [
+          "End no change that was not reviewed: `honsha review ask`, then `honsha review`, round after round until one passes.",
+        ],
+  pack: (project, agent) => rounds().reviewPack(project, agent),
+  answer: (project, agent, answer) => rounds().reviewKeep(project, agent, answer),
+  verdict: (project, asked) => standing().verdictOn(project, asked),
+  wasRead: (project) => standing().wasRead(project),
+  commands: [
+    {
+      name: "review ask",
+      takes: "",
+      summary:
+        "Where the project keeps no work: write down, from stdin, what the person asked of the change under way, whole, with what must hold at the end as a numbered list, for its reviewers.",
+      run: (_, folder, log) => rounds().reviewAsk(projectAt(folder), log),
+    },
+    {
+      name: "review record",
+      takes: "",
+      summary: "Record the answers kept as the reviewers ended, and say what comes next.",
+      run: (_, folder, log) => rounds().reviewRecord(folder, log),
+    },
+    {
+      name: "review",
+      takes: "",
+      summary:
+        "Record the answers kept of the last round, pass the change through its gates, build the pack and name the reviewers to start.",
+      run: (_, folder, log) => rounds().review(folder, log),
+    },
+    {
+      name: "publish",
+      takes: "",
+      summary:
+        "Where the project's changes are made on the default branch: push it, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`.",
+      run: (_, folder, log) => (load("./publish.ts") as typeof import("./publish.ts")).publish(folder, log),
+    },
+  ],
+};
+
+export default review;

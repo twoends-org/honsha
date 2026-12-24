@@ -1,0 +1,270 @@
+import assert from "node:assert/strict";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:fs";
+import { join } from "node:path";
+import { mustGit } from "../../base/git.ts";
+import type { Readers } from "../../base/readers.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { workCheck, workReopen } from "../flow/close.ts";
+import { workNew } from "../flow/open.ts";
+import { closeOnYes, fillWork } from "../flow/testing.ts";
+import { workClear } from "../flow/update.ts";
+import { isClosed, parseWork } from "../flow/work-file.ts";
+import { capture, failRound, head, NOW, record, runReview, workWithChange, roundFile, NAME } from "./review-testing.ts";
+import { review } from "./rounds.ts";
+import { readRounds } from "./state.ts";
+import { test } from "node:test";
+
+isolateGit();
+
+/** Where the close keeps a reviewer's last report, in git's folder that every worktree shares. */
+const keptFile = (repository: string, reviewer: string): string =>
+  join(repository, ".git", "honsha", "review", NAME, `${reviewer}-report.md`);
+
+/** A work that the security reviewer reads too, on GitHub, in a project whose profile does not say `public`: its round is built with this answer of the host on who reads the repository. */
+function reviewedOnGitHub(
+  readers: Readers,
+  profile: object = {},
+): { repository: string; shown: string; asked: number } {
+  const verify = ['node -e "process.exit(0)"'];
+  const repository = workWithChange("auth.js", "standard", { provider: "github", verify, ...profile });
+  // The close pushes the work's branch where the project has a host.
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  mustGit(repository, "remote", "add", "origin", remote);
+  let asked = 0;
+  const host = (): Readers => {
+    asked += 1;
+    return readers;
+  };
+  const shown = capture((log) => review(repository, log, host));
+  record(repository, "reviewer", "pass");
+  return { repository, shown, asked };
+}
+
+const LOOSELY = "1. [low] auth.js:1 — the token is compared loosely";
+
+test("a work of a lane with a review is not closed before its change is reviewed", () => {
+  const repository = workWithChange();
+  const check = (): string => capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(check(), /missing {2}the change has not been reviewed: run `honsha review`/);
+  runReview(repository);
+  assert.match(check(), /round 1 of the review still lacks the report of the reviewer/);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  assert.match(check(), /round 1 of the review failed/);
+  commitFile(repository, "fix.txt", "fix\n");
+  assert.match(check(), /the change is not the one that round 1 read/);
+});
+
+test("a passed review closes the work, also after a commit of the work's file alone, and is written in it", () => {
+  const repository = workWithChange();
+  failRound(repository, "fix.txt");
+  runReview(repository);
+  const reviewed = head(repository).slice(0, 7);
+  record(repository, "reviewer", "pass", "1. [low] src.txt:1 — a name");
+  const file = join(repository, "docs", "work", `${NAME}.md`);
+  commitFile(
+    repository,
+    join("docs", "work", `${NAME}.md`),
+    readFileSync(file, "utf8").replace("It is done.\n\n### Deviations", "It is done, and fixed.\n\n### Deviations"),
+  );
+
+  closeOnYes(repository, NOW, () => {});
+  const work = parseWork(readFileSync(file, "utf8"));
+  assert.equal(work.header.get("Status"), "closed");
+  const section = work.sections.get("Outcome/Review")?.join("\n") ?? "";
+  assert.match(section, /- Round 1, on [0-9a-f]{7}: reviewer fail \(1 medium\)/);
+  assert.match(section, new RegExp(`- Round 2, on ${reviewed}: reviewer pass \\(1 low\\)`));
+  assert.match(
+    section,
+    /What the last round left open, in the reviewers' words:\n\n\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] src\.txt:1 — a name\n/,
+  );
+  assert.doesNotMatch(section, /> pass|## Findings/);
+  assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /Verified on commit/);
+});
+
+test("after a passed round, a commit of another file under the works' folder is a change that the round did not read", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  commitFile(repository, "docs/work/notes.md", "A note.\n");
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /the change is not the one that round 1 read/);
+});
+
+test("in a repository that anyone can read, a close commits no word of what the security reviewer found", () => {
+  const repository = workWithChange("auth.js", "standard", { public: true, verify: ['node -e "process.exit(0)"'] });
+  runReview(repository);
+  const first = record(repository, "reviewer", "pass", "1. [low] auth.js:1 — a name");
+  assert.doesNotMatch(first, /Anyone can read this repository/);
+
+  // The author writes parts of the work's file itself, and is told what not to write there.
+  const told = record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  assert.match(told, /Anyone can read this repository/);
+  assert.match(
+    told,
+    /this change does not correct, is written in no committed file,\na lesson included, and in no commit's message/,
+  );
+  assert.match(told, /of what\nthe person decided about it too, name it by its round and its number/);
+  // What the lines after a failed round ask, a test, a comment, a lesson, is of the correction, and is not forbidden.
+  assert.match(told, /A finding that the change corrects is told by its correction/);
+
+  closeOnYes(repository, NOW, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.match(committed, /security-reviewer pass \(1 low\)/);
+  assert.match(committed, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] auth\.js:1 — a name/);
+  assert.match(committed, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
+  assert.doesNotMatch(committed, /compared loosely/);
+  // The report itself stays where the review kept it, on this machine, and the close keeps the same words beside it.
+  assert.match(readFileSync(roundFile(repository, 1, "security-reviewer.md"), "utf8"), /compared loosely/);
+  assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
+  assert.match(committed, /Its report is kept on the machine that ended the change/);
+  assert.ok(committed.includes(`\`review/${NAME}/security-reviewer-report.md\``), committed);
+});
+
+test("in a public project, the security reviewer's last report outlives the worktree that the work was done in", () => {
+  const repository = joinedProject({ public: true, verify: ['node -e "process.exit(0)"'] });
+  const tree = join(temporaryFolder(), "session");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", tree, "main");
+  workNew(tree, { slug: "add-login", lane: "standard", now: NOW }, () => {});
+  fillWork(tree, NAME);
+  commitFile(tree, "auth.js", "one\n");
+  runReview(tree);
+  record(tree, "reviewer", "pass");
+  record(tree, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  closeOnYes(tree, NOW, () => {});
+  const branch = mustGit(tree, "branch", "--show-current");
+
+  const kept = keptFile(repository, "security-reviewer");
+  // Kept at the close, while the worktree is there: the rounds of the worktree are in git's folder of the worktree.
+  assert.match(readFileSync(kept, "utf8"), /compared loosely/);
+  mustGit(repository, "merge", "--quiet", "--no-ff", "--message", `Merge ${branch}`, branch);
+  capture((log) => workClear(repository, log));
+  assert.ok(!existsSync(tree), "the worktree's folder is still there");
+  assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
+  assert.ok(
+    !existsSync(join(repository, ".git", "worktrees")) ||
+      readdirSync(join(repository, ".git", "worktrees")).length === 0,
+  );
+
+  assert.match(readFileSync(kept, "utf8"), /compared loosely/);
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.ok(committed.includes(`\`review/${NAME}/security-reviewer-report.md\``), committed);
+  assert.doesNotMatch(committed, /compared loosely/);
+});
+
+test("a close that cannot keep the reports stops before it writes the work's file or its record", () => {
+  const repository = workWithChange("auth.js", "standard", { public: true, verify: ['node -e "process.exit(0)"'] });
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  // A folder where the kept report goes: the copy cannot be made.
+  mkdirSync(keptFile(repository, "security-reviewer"), { recursive: true });
+  assert.throws(
+    () => closeOnYes(repository, NOW, () => {}),
+    /the security-reviewer's report could not be kept at .*security-reviewer-report\.md: .*Nothing of the change's end was written.*run this again/s,
+  );
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  assert.ok(!isClosed(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")));
+  assert.ok(
+    !existsSync(join(repository, ".git", "honsha", "closed-work.mark")),
+    "the close recorded what it did not write",
+  );
+  // Once the way is clear, the same close runs again and keeps the report.
+  rmSync(keptFile(repository, "security-reviewer"), { recursive: true });
+  closeOnYes(repository, NOW, () => {});
+  assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
+});
+
+test("a work that is closed, reopened and closed again keeps the reports of its last round", () => {
+  const repository = workWithChange("auth.js", "standard", { public: true, verify: ['node -e "process.exit(0)"'] });
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  closeOnYes(repository, NOW, () => {});
+  assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
+
+  workReopen(repository, NOW, () => {});
+  commitFile(repository, "other.js", "two\n");
+  mustGit(repository, "commit", "--all", "--message", "reopen the work");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass", "1. [low] other.js:1 — a new word");
+  closeOnYes(repository, NOW, () => {});
+  const kept = readFileSync(keptFile(repository, "security-reviewer"), "utf8");
+  assert.match(kept, /a new word/);
+  assert.doesNotMatch(kept, /compared loosely/);
+});
+
+test("where GitHub cannot be asked who reads the repository, a close commits no word of what the security reviewer found", () => {
+  const { repository, shown, asked } = reviewedOnGitHub({ unknown: "HTTP 500" });
+  assert.equal(asked, 1);
+  assert.match(
+    shown,
+    /^warning {2}whether anyone can read the repository on its host is not known: it could not be read \(HTTP 500\)\. What is not known is taken as if anyone could: what the security-reviewer leaves open is committed as its count alone, and kept whole on this machine$/m,
+  );
+  // The answer is kept with the round, and the commands that follow read it there.
+  assert.equal(readRounds(repository, NAME).at(-1)?.readers, "unknown");
+  const told = record(repository, "security-reviewer", "pass", LOOSELY);
+  assert.match(
+    told,
+    /^The repository's host could not be asked who can read it, and what is not known is taken as if anyone could\. What the security-reviewer found, and this change does not correct, is written in no committed file,$/m,
+  );
+  closeOnYes(repository, NOW, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.match(committed, /security-reviewer pass \(1 low\)/);
+  assert.match(
+    committed,
+    /\*\*security-reviewer\*\*: what it left open is not written here, since the repository's host could not be asked who can read it, and what is not known is taken as if anyone could\. Its report is kept on the machine that ended the change/,
+  );
+  assert.doesNotMatch(committed, /compared loosely/);
+  assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
+});
+
+test("where GitHub says that anyone reads the repository and the profile does not, the close commits as the profile should say", () => {
+  const { repository, shown } = reviewedOnGitHub("anyone");
+  assert.match(
+    shown,
+    /^warning {2}anyone can read the repository on its host, and the profile does not say so: .* as a change of the project\. Until then what the security-reviewer leaves open is committed as its count alone, and kept whole on this machine$/m,
+  );
+  const told = record(repository, "security-reviewer", "pass", LOOSELY);
+  assert.match(
+    told,
+    /^Anyone can read this repository on its host, which the profile does not say\. What the security-reviewer found/m,
+  );
+  closeOnYes(repository, NOW, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.match(
+    committed,
+    /not written here, since anyone can read this repository on its host, which the profile does not say\. Its report/,
+  );
+  assert.doesNotMatch(committed, /compared loosely/);
+});
+
+test("where GitHub says that not everyone reads the repository, the close writes what the security reviewer left open", () => {
+  const { repository, shown, asked } = reviewedOnGitHub("some");
+  assert.equal(asked, 1);
+  assert.doesNotMatch(shown, /^warning/m);
+  const told = record(repository, "security-reviewer", "pass", LOOSELY);
+  assert.doesNotMatch(told, /is written in no committed file|where its report is kept/);
+  closeOnYes(repository, NOW, () => {});
+  assert.match(mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`), /compared loosely/);
+  // The host is asked for a round that the security reviewer reads, on GitHub, where the profile does not say `public`.
+  assert.equal(reviewedOnGitHub("anyone", { public: true }).asked, 0);
+  assert.equal(reviewedOnGitHub("anyone", { provider: "other" }).asked, 0);
+});
+
+test("in a repository that anyone can read, the pull request's text holds no word of what the security reviewer found", () => {
+  const remote = temporaryFolder();
+  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const profile = { public: true, provider: "other", verify: ['node -e "process.exit(0)"'] };
+  const repository = workWithChange("auth.js", "standard", profile);
+  mustGit(repository, "remote", "add", "origin", remote);
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
+  closeOnYes(repository, NOW, () => {});
+  const text = readFileSync(join(repository, ".git", "honsha", "pull-request", `${NAME}.md`), "utf8");
+  assert.match(text, /security-reviewer pass \(1 low\)/);
+  assert.match(text, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
+  assert.doesNotMatch(text, /compared loosely/);
+});

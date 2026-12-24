@@ -1,0 +1,8 @@
+# The lockfile is the package manager's own.
+pnpm-lock.yaml
+# What a run of the evals wrote, and the copy of the plugin that it runs on.
+evals/results/
+.evals-plugin/
+# The worktrees of the sessions that the desktop app starts: git passes the folder over by a file that Prettier does
+# not read, and a check run in the main folder would fail on a file that another session has half written.
+.claude/worktrees/

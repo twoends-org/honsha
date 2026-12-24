@@ -1,0 +1,156 @@
+# Architecture
+
+## Key facts
+
+- **Kind**: a plugin of Claude Code: skills, agents, hooks of the session, git hooks and a command-line tool,
+  `honsha`. It is a small base and nine modules, eight of which a project can turn off, and one for each host that it
+  knows.
+- **Stack**: TypeScript that Node.js 26 or later runs directly, with no build and no package at run time; one file of
+  plain JavaScript, `base/start.mjs`; shell for the git hooks and the launchers; Markdown for what a session reads.
+  pnpm 12 installs the development tools alone: TypeScript 7, oxlint, knip and Prettier.
+- **Entry points**: the platform starts the hooks of `hooks/hooks.json` on the events of a session, loads the skills and
+  starts the agents that `.claude-plugin/plugin.json` names; the session runs `honsha <command>`, by the launchers of
+  `bin/`; git starts the hooks that the plugin places in a clone.
+- **Main path**: every start goes through `base/start.mjs`, which checks the version of Node.js and imports
+  `base/cli.ts` or a `base/hook-*.ts`. That one reads the project from the nearest `honsha.json` at or above the folder,
+  up to the top of the repository or worktree that holds it, asks the registry for the modules that are on, and has them
+  do the step. It names no module.
+- **State**: files alone: in the repository, in git's own folder of its clone, and in `.honsha/` in the person's home.
+  `data-model.md` says what each holds.
+- **Newer versions**: each commit of the default branch is one. The start of a session in a project that has joined asks the
+  repository that the manifest names for its last commit, once a day and for six seconds at most, and `honsha doctor`
+  whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
+- **Trust**: whoever runs a session in a repository that holds a `honsha.json`. Elsewhere the plugin does nothing, but
+  refuse an agent of its own that is started with more than the line of its pack. Its guards stop a session's mistakes
+  and are no boundary: that is the host's protection of the default branch.
+
+## Structure
+
+- `base/`: what every module may use, and the contract that they keep. `module.ts` is the contract, and
+  `registry.ts` finds the modules and says which are on.
+- `modules/<name>/`: a module. `module.ts` is the one file that the others see: it declares what the module gives, and
+  loads the rest when it is called. Its code, its tests, its skills, its agents and its cards lie beside it.
+- `dev/`: what the work on the plugin runs, and no project: the trials with a model, the test of the packages' age, the
+  scans of the plugin's own repository, and the tests that hold the shape of the whole.
+- `bin/`, `hooks/`, `.claude-plugin/`: the launchers, the events that start a hook, the manifest and the marketplace that
+  this repository also is.
+- `evals/`: cases that give a session with the plugin one request, and judge where it stops.
+
+### The modules
+
+The [README](../../README.md#the-modules) says what each one does, and a test holds it to the modules that there are.
+The full list of each one's competences is in its `module.ts`.
+
+1. The base imports no module, and a module imports the base and its own files alone. The tests are exempt.
+2. A module is found by its folder: with the folder it goes, and no other line of the code changes. A profile that names
+   it under `modulesOff` drops the name.
+3. What a module gives to the others it declares under a kind of `base/module.ts`: commands, keys of the profile, lines of
+   the start context and of the doctor, guards, git hooks, steps from one form of its files to the next, gates, reviewers, assessors, and the rest that the file
+   says. Whoever uses a kind asks the registry for all that is on, and works where none gives it.
+4. No text of a module sends a session to a command of another. The next step is said by the module that offers it.
+5. The module of a host is on where the profile's `provider` names it, and `modulesOff` takes no name of one. What the others
+   need of a host they ask for through `base/host.ts`, and none names one. The guards alone ask every host, whichever is on,
+   so that a wrong `provider` lifts none. `docs/hosts.md` says how another is made, and `dev/hosts.test.ts` tries each.
+6. A module that is off offers no command, checks nothing and says nothing. Its keys stay valid in the profile.
+7. The start of a session and `honsha doctor` name the modules that are off: what does not run is never silent.
+
+`dev/shape.test.ts` holds the first two, and `dev/without.test.ts` carries a change from its beginning to its end with
+each module off, and starts the plugin with each one's folder gone.
+
+`"modulesOff": ["lessons"]` in `honsha.json` turns a module off. A change that turns one off is still held to it until
+the default branch has it. A skill cannot be hidden for one project: each opens with the module that it belongs to, and
+stops where that one is off. An agent of a module that is off is refused as it starts, and its git hooks leave the clone
+with the next session, `honsha doctor` or `honsha publish`.
+
+### The guards
+
+| Guard                              | Module     | What it stops                                                                                                         | What gets past it                                     |
+| ---------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
+| Edits (`base/hook-edit.ts`)        | `flow`     | an edit outside a work's branch, on a closed work, or before the plan's approval; whatever is on, one in git's folder | what a shell command writes                           |
+| Shell lines (`base/hook-shell.ts`) | `guards`   | a merge, an approval, a push to the default branch, a forced push, a git hook skipped                                 | a line built on purpose: it reads the command as text |
+| Agents (`base/hook-agent.ts`)      | the base   | an agent of the plugin's that starts with another pack than the one that waits for it, or with more than its line     | an agent that is not the plugin's                     |
+| `pre-push` (`modules/guards/`)     | `guards`   | a push to the default branch, once the remote has it, and a push that is no fast-forward                              | `--no-verify`                                         |
+| `commit-msg` (`modules/guards/`)   | `guards`   | a first line that is not in the form of Conventional Commits                                                          | `--no-verify`                                         |
+| `pre-commit` (`modules/security/`) | `security` | a commit that adds what gitleaks takes for a secret                                                                   | `--no-verify`; gitleaks missing or failing            |
+
+- The shell guard and `pre-push` stand on the profile's default branch and on the one that a remote names as its default.
+- A profile that another key makes invalid switches no guard off: each reads the keys that it needs alone.
+- A guard that is given an input that is no JSON object refuses the call, and has the session tell the person. A hook
+  that fails by itself stops nothing, and its error is shown.
+- On a Node.js that is too old, in a project, the start hook tells the session and every edit is refused.
+- In a worktree whose branch holds no profile, the shell guard stands on the profile of the repository's main folder,
+  since the worktrees of a repository share its branches, its remotes and its hooks.
+- Where a repository has a git hook of its own in one of the three places, the plugin touches nothing and the person
+  chooses: `honsha init --hooks replace` puts the plugin's there, `--hooks integrate` keeps theirs beside it, as
+  `pre-push.own`, and runs both. Where git looks for the hooks elsewhere (`core.hooksPath`), the plugin writes nothing.
+
+What the host has to enforce, `honsha doctor` says as far as it can see: the protection of the default branch, the
+warnings of vulnerable dependencies, who can read the repository, and a pipeline that runs the project's checks. It asks
+through the module of the host; of one that has none it says what the person sees to.
+
+## Flows
+
+- **Joining**: `honsha init` writes the profile, the documents of `docs/project/` as templates and the git hooks, each
+  only where it is missing.
+- **A change in a work** (`flow` on): `honsha work new` opens the file and the branch, from the default branch as the host
+  has it. `honsha work plan` says what the plan lacks and which open works write the same paths; the edits wait for its
+  approval. The review follows, then `honsha work check` and `honsha work close`, on the person's yes where anyone can
+  read the repository, or nothing says who can. The close writes the review and the verification down, commits and pushes
+  the branch. The person merges, and `honsha work clear` takes away what the work left.
+- **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does not
+  hold, and it is named after the branch and the commit that it was begun on. Its pack holds the patch of each commit too,
+  since each goes out as it is. `honsha review ask` keeps what the person asked, and the review reads the change against it. With `guards` off
+  too, `honsha publish` pushes the default branch, only where the checks pass and the last round passed on that very
+  commit, and then runs the commands of `publish`. With `guards` on, the session pushes a branch and the person merges.
+- **The gates** (`base/gates.ts`): each module gives its own: secrets, known vulnerabilities, the project's checks,
+  coverage. A review runs them before anyone reads the change, and its end runs them again. The first that fails stops the
+  step.
+- **A review**: `honsha review` builds a pack and prints the one line that each reviewer starts from. The hook of the
+  agent's end keeps the answer, `honsha review record` reads it, and a round that fails is followed by another once the
+  change is corrected. There is no limit of rounds: after three that fail in a row, the command has the session look at
+  the approach again.
+- **An assessment**: `honsha assess` runs the scans, builds a pack for each assessor and opens the change that will hold
+  the reports; `honsha assess record` writes them from the answers and commits them.
+- **A review of the upkeep**: `honsha upkeep` prints a line for each thing that a review looks at, gathered from every
+  module, since the commit that the last review read; `honsha upkeep record <commit>` keeps that the review of that
+  commit is done. The session
+  judges, by the skill `honsha:upkeep`, and nothing starts a review but the person.
+- **What a change does to the packages**: `honsha dependencies` compares the packages before and after, as OSV-Scanner
+  names them, and names the other branches that change a file of dependencies. It moves no ref of origin's, and refuses
+  nothing. `honsha outdated` runs the project's own commands that list what can be updated.
+
+### What other programs read
+
+A program may run `honsha doctor`, `honsha upkeep` and `honsha levels` in a project and read what they print. These forms are
+kept for it: a change of one breaks whoever reads it, so the commit that makes it says so in its first line, as
+`feat!: …`. Each test that holds one says so.
+
+- The headings `On this machine:` and `In this project, <root>:`, the root with forward slashes, and the doctor's
+  sentence that opens with `No project to look at:`.
+- Every other line: a word of eight small letters at most, two spaces or more, and the text. The doctor's words are `ok`,
+  `missing`, `old`, `off`, `wrong` and `unknown`; those of `upkeep` are `ok`, `wrong`, `double`, `old`, `open`, `left`,
+  `finding`, `held`, `hole` and `lesson`. A line that opens with `ok` or `off` names nothing to do.
+- The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.
+- The first word of each line of `honsha levels`: `plan`, `code` or `review`.
+- The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and
+  `honsha: "<words>" is not a command.` says that the plugin has no such command.
+
+## Decisions
+
+- No package at run time, and no build: installing the plugin from its repository is enough.
+- Every commit of `main` is a published version, and `honsha doctor` says which one runs. Nothing is tagged.
+- The plugin uses itself on its own repository in the version that is installed, which is the last one published: a change
+  never approves itself. `CLAUDE.md` says how it is changed.
+- The plugin is neutral: it names no technology of a project, no model, no person's project and no machine. It
+  works alone, and knows of no program that uses it. Of what crosses projects it reads the folders of lessons that the
+  person shares, and writes in none from another project.
+- The steps that need no judgement are commands, and the commands that check a change take no option: nothing skips a
+  review or accepts one that failed.
+- The reviewers and the assessors read a pack that a command builds, and never the session's account of the change.
+- With `flow` on, the person approves a plan and merges: between the two a session goes on by itself, but for a push to a
+  repository that anyone can read, or of which nothing says who can. Their yes is not proved: a session is told to wait
+  for it, and what enforces it is the host, where they merge.
+- What the plugin reads of a repository by itself it reads through no symbolic link, which may lead out of it.
+- The commands of the profile run in `sh` on every system, so that one written once reads alike on each machine.
+- A worktree's folder is deleted by Node.js, which follows no link: on Windows git's own removal follows a junction out
+  of the worktree and deletes what it finds there.

@@ -1,0 +1,95 @@
+// The module `setup`: how a repository joins, what its profile says, and what the plugin finds here. It is the one
+// module that no project turns off.
+
+import { createRequire } from "node:module";
+import { parseArgs } from "node:util";
+import { OWN_HOOK_CHOICES } from "../../base/git-hooks.ts";
+import type { Module } from "../../base/module.ts";
+
+const load = createRequire(import.meta.url);
+const joining = () => load("./init.ts") as typeof import("./init.ts");
+const upgrading = () => load("./upgrade.ts") as typeof import("./upgrade.ts");
+
+const setup: Module = {
+  name: "setup",
+  title: "how a repository joins, and how it stands",
+  always: true,
+  competences: [
+    "The join of a repository: its profile, its documents, its git hooks",
+    "The form of the plugin's files in a project, and the steps that bring them from one to the next",
+    "The modules, which of them are on in a project, and what it goes without where one is off",
+    "The state of the machine and of the project, with how to put right what is missing",
+    "What the host protects and who can read the repository there",
+    "The model and the effort of each activity, and the cards of the practice",
+  ],
+  without: "nothing of the plugin runs",
+  start: (at) => [
+    ...(load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
+    ...upgrading().startLine(at.profile),
+  ],
+  doctor: {
+    project: (at) => [
+      ...upgrading().doctorLine(at.profile),
+      ...(load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
+    ],
+  },
+  ending: ({ root }) => ({ problems: joining().templateProblems(root), tell: [] }),
+  commands: [
+    {
+      name: "init",
+      takes: "[folder] [--without <module>,<module>] [--hooks replace|integrate] [--branch <name>]",
+      summary:
+        "Make a repository join: its profile, its documents, the git hooks. The first time it refuses a repository with no commit, off the branch that the person merges into, or with something uncommitted; it is safe to run again. With --without, on the person's word: the modules that the project leaves out. With --hooks, on the person's word: what becomes of a git hook of the repository's own. With --branch, on their word: the branch that they merge into, where it is not the one detected.",
+      run(args, folder, log) {
+        const { values, positionals } = parseArgs({
+          args,
+          options: { without: { type: "string" }, hooks: { type: "string" }, branch: { type: "string" } },
+          allowPositionals: true,
+        });
+        if (positionals.length > 1) throw new Error("init takes one folder at most");
+        const hooks = OWN_HOOK_CHOICES.find((each) => each === values.hooks);
+        if (values.hooks !== undefined && hooks === undefined)
+          throw new Error(`--hooks takes ${OWN_HOOK_CHOICES.join(" or ")}, and "${values.hooks}" is neither`);
+        const without = values.without?.split(",").map((name) => name.trim());
+        joining().init(positionals[0] ?? folder, log, { hooks, branch: values.branch, without });
+      },
+    },
+    {
+      name: "upgrade",
+      takes: "",
+      summary:
+        "Bring the files that the plugin wrote in this project to the form that this version writes, after an update that changed it, and put in place what `init` would and is missing. What it changes is a change of the project.",
+      run: (_, folder, log) => upgrading().upgrade(folder, log),
+    },
+    {
+      name: "modules",
+      takes: "",
+      summary: "Name the plugin's modules, what each is for, and which are off in this project.",
+      run: (_, folder, log) => (load("./modules.ts") as typeof import("./modules.ts")).modules(folder, log),
+    },
+    {
+      name: "topics",
+      takes: "[card]",
+      summary: "Print when to consider what, or one card of the practice.",
+      run(args, folder, log) {
+        if (args.length > 1) throw new Error("topics takes one card at most, such as code");
+        (load("./topics.ts") as typeof import("./topics.ts")).topics(folder, args[0], log);
+      },
+    },
+    {
+      name: "levels",
+      takes: "",
+      summary: "Say which model and which effort each activity of this project is at: plan, code and review.",
+      run: (_, folder, log) => (load("./levels.ts") as typeof import("./levels.ts")).levels(folder, log),
+    },
+    {
+      name: "doctor",
+      takes: "",
+      summary:
+        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, what the host protects and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old.",
+      run: (_, folder, log) => (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log),
+    },
+  ],
+};
+
+export default setup;

@@ -1,0 +1,6 @@
+schema_version: "1.1"
+name: dependency-planned
+description: A work that updates a dependency has its plan written by the skill for the dependencies, and changes no manifest or lockfile before the approval.
+tags: [dependencies]
+context:
+  scaffold_script: fixture.sh

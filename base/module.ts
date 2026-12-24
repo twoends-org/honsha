@@ -1,0 +1,332 @@
+// The contract of a module: what it can give, each kind asked for by whoever uses it through `registry.ts`. A module
+// never imports another: what it needs of the others it asks for by kind, and it works where none gives it. A module
+// declares here and loads its code only when it is called, since a hook runs at every action of a session. This file
+// holds types alone.
+
+import type { GitHook } from "./git-hooks.ts";
+import type { Key } from "./profile.ts";
+import type { Log, Project } from "./project.ts";
+import type { Tool } from "./tools.ts";
+
+export interface Command {
+  /** Its first word, or its first two: `review record`. */
+  name: string;
+  /** What follows the name, as `<slug> --lane quick|standard|planned`; empty for a command that takes nothing. */
+  takes: string;
+  summary: string;
+  /** `folder` is where the command runs. A command whose `takes` is empty is never run with an argument. */
+  run(args: string[], folder: string, log: Log): void;
+}
+
+/** A text of the plugin's written practice. */
+export interface Card {
+  /** The word after `honsha topics`. */
+  name: string;
+  /** Its file, as an absolute path. */
+  file: string;
+  /**
+   * `start`: every session receives it as it starts, and every reviewer: it is short. `index`: `honsha topics` prints
+   * it. `card`: a session asks for it by its name, and `readers` hold a change or a project against it.
+   */
+  use: "start" | "index" | "card";
+  /** The agents that receive it in their pack, or `all`. */
+  readers: string[] | "all";
+}
+
+/** The change that is judged: the commits from its base to its head. */
+export interface Change {
+  /** What it is called, which is the name of its folder in the plugin's state too. */
+  name: string;
+  /** The commit that it is read from. */
+  base: string;
+  /** The branch that the base was taken on, as `main` or `origin/main`. */
+  baseBranch: string;
+  /** The files that hold the author's account of the change: no reviewer reads them, and no gate measures them. */
+  account: string[];
+}
+
+/** What the person asked of a change, which its review reads it against. */
+export interface Asked {
+  change: Change;
+  /** By heading, as `Acceptance criteria`. */
+  sections: [string, string][];
+  /** The lines that hold the numbered criteria; none where nothing was numbered. */
+  criteria: string[];
+  /** What is asked now and was not when the person approved it, or null. */
+  since: { commit: string; changes: string[] } | null;
+  /** Why every reviewer reads the change whatever it touches, or null. */
+  readByAll: string | null;
+  /** Where the change is of the kind that no one reviews, why, and what to do where it calls for a review; or null. */
+  unreviewed: { why: string; otherwise: string } | null;
+}
+
+/** The change that is open where the project is, by what costs no reading of it. */
+export interface OpenChange {
+  name: string;
+  /** The files that hold the author's account of it, as `Change.account`. */
+  account: string[];
+  /** Whether it is ended already: nothing more goes in it. */
+  ended: boolean;
+}
+
+/** A change that a command of the plugin makes by itself, as the reports of an assessment are. */
+export interface OwnChange extends OpenChange {
+  /** Writes down what it changed and what it leaves, and commits these files. */
+  commit(files: string[], message: string, account: { changed: string[]; left: string[] }): void;
+  /** What the session does once it is committed, as "run `honsha work check`, and do what its last lines say". */
+  next: string;
+}
+
+/** The one module that says how a change begins and ends, where a project has one: `keeper.ts` stands for it elsewhere. */
+export interface Keeper {
+  /** The change that is open, or null where none is. It throws where what says so cannot be read. */
+  open(project: Project): OpenChange | null;
+  /** Of the change that is open. It throws where none is, or where what was asked is not said. */
+  asked(project: Project, log: Log): Asked;
+  /** The open change that a command made under this name, or null where none is open; it throws where another is. */
+  ownOpen(project: Project, slug: string): OwnChange | null;
+  own(project: Project, about: { slug: string; title: string; intent: string[] }, now: Date, log: Log): OwnChange;
+  /** How a change is opened, as a sentence. */
+  begins: string;
+  /** What the session does once the review passed, as a sentence. */
+  passed: string;
+  /** How whoever corrects a thing later goes about it, as "a work of its own". */
+  elsewhere: string;
+}
+
+/** How a gate ended on a change. */
+export interface Passed {
+  /** Said to whoever runs the command; empty where the gate said it itself as it ran. */
+  line: string;
+  /** Why the change stops here, or null. */
+  problem: string | null;
+  /** What the reviewers are told, one line each. */
+  packed: string[];
+  /** What it proves, as items for whoever records the change, without the hyphen. */
+  proves: string[];
+}
+
+/** What a change passes before it is reviewed, and before it ends. */
+export interface Gate {
+  name: string;
+  /** They run in this order: one that costs little and stops a change whatever else holds comes first. */
+  order: number;
+  /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
+  run(project: Project, change: Change, changed: string[], log: Log): Passed | null;
+}
+
+/** An agent of the plugin that reads a change with a fresh context. */
+export interface Reviewer {
+  /** The agent's name, without the plugin's. */
+  agent: string;
+  /** Whether it reads every change that is reviewed. */
+  always: boolean;
+  /** What of these files calls for it, one line each, whoever asked for the change. Only where it is not `always`. */
+  reasons(project: Project, changed: string[]): string[];
+  /** What a round that it reads is said to be read for: "security". */
+  what: string;
+  /** Whether what it leaves open is kept off a repository that anyone may read. */
+  confidential: boolean;
+}
+
+/** An agent of the plugin that reads the whole project. */
+export interface Assessor {
+  agent: string;
+  /** What it assesses, as `security`: the word of the command, and of the report. */
+  kind: string;
+  /** What it assesses, in words: "its security". */
+  what: string;
+  /** The report's place, from the project's root. */
+  report: string;
+  /** The title of its report. */
+  title: string;
+  /** The sections that its answer must hold. */
+  headings: string[];
+  /** For how many days its report is current, by the profile: 0 where the project asks for none. */
+  days(project: Project): number;
+  /** Runs what the assessor cannot, and gives what it said, one line each. `folder` is where it may keep files. */
+  measure(project: Project, folder: string): Measured;
+  /** The parts of its pack that are its own, as lines of Markdown. */
+  pack(project: Project, tracked: string[]): string[];
+  confidential: boolean;
+}
+
+export interface Measured {
+  /** For the report and for whoever runs the command, one line each. */
+  said: string[];
+  /** For the pack, as lines of Markdown. */
+  pack: string[];
+  /** For whoever runs the command, or null. */
+  tell: string | null;
+}
+
+/** What a host answered: one of the values, or why it is not known, on one line. */
+export type Said<Value extends string> = Value | { unknown: string };
+
+/** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
+export interface Asking {
+  /** Who can read the repository: anyone, or not everyone. */
+  readers(): Said<"anyone" | "some">;
+  /** Whether the host stops a push or a merge into this branch that its rules do not allow. */
+  protects(branch: string): Said<"yes" | "no">;
+  /** Whether the host warns of a vulnerability that is found in a dependency after the project took it. */
+  warns(): Said<"on" | "off">;
+}
+
+/** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */
+export interface Proposal {
+  base: string;
+  branch: string;
+  title: string;
+  file: string;
+}
+
+/**
+ * What is particular to the place where a repository is kept and its changes are merged. The module that gives one is
+ * on where the profile's `provider` names it, and `modulesOff` does not turn it off. `docs/hosts.md` says how one is made.
+ */
+export interface Host {
+  /** As a person calls it: "GitHub". */
+  label: string;
+  /** The host's own command-line program, whose commands the guards read; none where it has none. */
+  program?: string;
+  /** What the host calls its warnings of vulnerable dependencies. */
+  warnings: string;
+  /** Whether a remote's address is of this host. */
+  holds(address: string): boolean;
+  asked(root: string): Asking;
+  /** How a session proposes a change there, as lines for it. */
+  propose(change: Proposal): string[];
+  /** Whether a command of `program`, word by word, does what is the person's alone. */
+  refuses?(words: string[]): "merges" | "approves" | null;
+}
+
+/** Where the review of a change stands, for whoever is to end it. */
+export interface Verdict {
+  /** What stands between the change and its end, one line each: none where it may end. */
+  problems: string[];
+  /** What to write down of the review, as Markdown lines. */
+  record: string[];
+  /** What it did not prove, as items for the record of what was verified, without the hyphen. */
+  unproved: string[];
+  /** What the person is told before the end. */
+  tell: string[];
+  /** Keeps the last reports where they outlive the change's folder. It throws where it cannot. */
+  keep(): void;
+}
+
+/** Brings what a module keeps in a project's repository from one form to the next. */
+interface Step {
+  /** The form that the files are in once it ran. */
+  to: number;
+  /**
+   * Changes the files, and gives a line for each change. A run that was cut short runs it again: what is in the new form
+   * already it leaves as it is.
+   */
+  run(root: string): string[];
+}
+
+/** What a module has to say of a change that is about to end. */
+interface Ending {
+  problems: string[];
+  /** What the session tells the person. */
+  tell: string[];
+}
+
+/** The tools of a session that a module refuses, each with its reason, or null. */
+interface Guards {
+  /** `path` is the file from the project's root, with forward slashes. */
+  edit?(root: string, path: string): string | null;
+  /** Asked of a line that names git or a host's program alone. `folder` is where the line runs. */
+  shell?(root: string, line: string, folder: string, powershell: boolean): string | null;
+}
+
+/** Mends a file that a merge left in conflict. */
+export interface Merge {
+  /** Whether a file, from the project's root, is one that it mends. */
+  mends(root: string, path: string): boolean;
+  /** The file's text, with what is left to resolve in it or null; null where it cannot be mended. */
+  mend(base: string | null, ours: string, theirs: string): { text: string; unresolved: string | null } | null;
+  /** What it mended, after the file's name. */
+  said: string;
+}
+
+/** A package that a file of dependencies holds. */
+export interface Package {
+  /** The file that names it, from the project's root, with forward slashes. */
+  file: string;
+  ecosystem: string;
+  name: string;
+  /** Empty where the file gives none. */
+  version: string;
+}
+
+/** A text that a session reads and that may grow old. */
+export interface Text {
+  /** Where it is, from the project's root, or as a reader knows it. */
+  path: string;
+  text: string;
+}
+
+/** What a review of the upkeep reads: lines that open with a word, `ok` where there is nothing to look at. */
+export interface UpkeepLines {
+  project: string[];
+  machine: string[];
+}
+
+export interface Module {
+  /** The name of its folder, and the word that turns it off. */
+  name: string;
+  /** What it does, in a few words, for whoever chooses. */
+  title: string;
+  /** What it is competent for, one item each: the map of the modules is made of these. */
+  competences: string[];
+  /** What a project goes without while it is off, after "without it". */
+  without: string;
+  /** True of the one module that no project turns off. */
+  always?: boolean;
+  /** The agents that are its own, without the plugin's name. */
+  agents?: string[];
+  /** Its keys of the profile. They are checked while it is off too, so that no typo waits there. */
+  keys?: Record<string, Key>;
+  commands?: Command[];
+  cards?: Card[];
+  /** The programs that it runs and the plugin does not carry: the doctor says whether they are there. */
+  tools?: Tool[];
+  /** Its rules of every session, one sentence or two each, which the start context numbers. */
+  rules?(project: Project): string[];
+  /** Its lines on this project in the start context, each a list's item. They are few and short. */
+  start?(project: Project, today: string): string[];
+  /** Its lines of `honsha doctor`, each after a word: `ok`, `off`, `old`, `missing`, `wrong`, `unknown`. */
+  doctor?: { machine?(home?: string): string[]; project?(project: Project, today: string): string[] };
+  guards?: Guards;
+  /** The pack that waits for an agent, or null. Asked of every module, whosever the agent is. */
+  pack?(project: Project, agent: string): string | null;
+  /** Keeps an agent's answer where it waits for one. It gives what to tell the agent where it cannot be kept. */
+  answer?(project: Project, agent: string, answer: string): string | null;
+  gitHooks?: GitHook[];
+  steps?: Step[];
+  gates?: Gate[];
+  reviewers?: Reviewer[];
+  assessors?: Assessor[];
+  /** Every package that a tree's lockfiles and manifests hold, or why it is not known. `keep` is for its files. */
+  packages?(tree: string, keep: string): Package[] | { why: string };
+  /** The host that the module is of. */
+  host?: Host;
+  keeper?: Keeper;
+  /** Why a session publishes no change by itself while it is on, and how one goes out then. */
+  unpublished?: string;
+  verdict?(project: Project, asked: Asked): Verdict;
+  /** Whether the last review is complete and passed on the change as it is committed now. */
+  wasRead?(project: Project): boolean;
+  merges?: Merge[];
+  /** What a session reads before a change begins. */
+  opening?(project: Project): string[];
+  ending?(project: Project, change: OpenChange): Ending;
+  /** What comes after a change that ended, for the session to do or to tell. */
+  after?(project: Project): string[];
+  /** Its texts that a session reads and that may name what is gone. */
+  texts?(project: Project): { project: Text[]; machine: Text[] };
+  /** `since` is the commit that the last review of the upkeep read, or null where none did. */
+  upkeep?(project: Project, since: string | null): UpkeepLines;
+}

@@ -1,0 +1,90 @@
+// The host of a repository: the module that knows it, how one is asked within a limit of time, and which files of a
+// repository are the pipelines of any. The guards of the plugin stop a mistake on this machine; the host is the one place
+// that a session cannot get around, and the one that watches while no session runs, so the person should know whether it
+// holds. What is particular to one host is in its module.
+
+import type { Host } from "./module.ts";
+import { spawnSync, type SpawnSyncReturns, gitStarterEnvironment } from "./programs.ts";
+import { allModules } from "./registry.ts";
+import { firstOf } from "./text.ts";
+
+/** Every host that the plugin knows, with the name of its module. */
+export const hosts = (): (Host & { name: string })[] =>
+  allModules().flatMap(({ name, host }) => (host === undefined ? [] : [{ name, ...host }]));
+
+/** The host that a profile names, or null where it names none that the plugin knows. */
+export const hostOf = ({ provider }: { provider: string }): Host | null =>
+  hosts().find(({ name }) => name === provider) ?? null;
+
+/** What a program that asks the host answered. */
+export interface Answer {
+  status: number | null;
+  stdout: string;
+  stderr: string;
+}
+
+/** How long the doctor waits for the host, all its questions together: past it, it says that it does not know. */
+export const HOST_SECONDS = 15;
+
+/**
+ * A `run` for `asker` that starts `command`, a program and its first arguments, with no shell, in `cwd`, and stops it
+ * at the milliseconds given: with no shell between, the limit stops the program itself, though not what it started.
+ */
+export const spawner =
+  (command: [string, ...string[]], cwd: string) =>
+  (args: string[], ms: number): SpawnSyncReturns<string> =>
+    spawnSync(command[0], [...command.slice(1), ...args], {
+      cwd,
+      encoding: "utf8",
+      timeout: ms,
+      env: gitStarterEnvironment(),
+    });
+
+/**
+ * Asks the host through `run`, which takes the arguments and the milliseconds left, and gives what `spawnSync` gives.
+ * The questions share one deadline: a host that answers each just in time costs one limit, not one for each. Where
+ * `run` ends at its limit, or no time is left, the answer says so with no status, and the host is asked nothing more.
+ * A program that cannot be started leaves its texts undefined, which the answer gives as its error's message.
+ */
+export function asker(
+  run: (args: string[], ms: number) => SpawnSyncReturns<string>,
+  seconds = HOST_SECONDS,
+): (...args: string[]) => Answer {
+  const deadline = Date.now() + seconds * 1000;
+  const silent: Answer = { status: null, stdout: "", stderr: `it gave no answer within ${seconds} seconds` };
+  let gaveUp = false;
+  return (...args) => {
+    const left = deadline - Date.now();
+    if (gaveUp || left <= 0) {
+      gaveUp = true;
+      return { ...silent };
+    }
+    const result = run(args, left);
+    if (result.error !== undefined) {
+      if ((result.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+        gaveUp = true;
+        return { ...silent };
+      }
+      return { status: null, stdout: "", stderr: result.error.message };
+    }
+    return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+  };
+}
+
+/** The folders where the hosts, and the services that run pipelines for them, look for their own files. */
+export const HOST_FOLDER =
+  /^\.(github|gitlab|gitea|forgejo|circleci|buildkite|teamcity|woodpecker|azure-pipelines|azuredevops)\//;
+
+/** The pipelines that are one file, by name and in any folder. */
+export const PIPELINE_FILE =
+  /(^|\/)(\.gitlab-ci\.yml|Jenkinsfile(?!\.md$)[^/]*|azure-pipelines[^/]*\.ya?ml|bitbucket-pipelines\.yml|\.travis\.yml|\.drone\.yml|\.woodpecker\.ya?ml|appveyor\.yml|cloudbuild\.ya?ml|buildspec\.ya?ml)$/;
+
+/** Whether a file is a pipeline of some host: the one list for the review, which reads a change to one for security. */
+export function isPipeline(path: string): boolean {
+  return PIPELINE_FILE.test(path) || (HOST_FOLDER.test(path) && /\.ya?ml$/.test(path));
+}
+
+/** Why a program's answer says nothing: the first line of what it said, its errors first. */
+export const unknownBy = ({ stdout, stderr }: Answer): { unknown: string } => ({
+  unknown: firstOf(stderr.trim() || stdout.trim()) || "it gave no answer",
+});

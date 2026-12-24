@@ -1,0 +1,187 @@
+// The one place that starts git.
+
+import { PLUGIN_ROOT } from "./paths.ts";
+import { GIT_OPTIONS, hostEnvironment, spawnSync } from "./programs.ts";
+
+export interface GitOutcome {
+  ok: boolean;
+  /** Everything that git printed, to stdout and to stderr. */
+  output: string;
+}
+
+/** The option by which a git passes over the attributes of a repository, which came with 2.41. */
+const ATTRIBUTES = "--attr-source";
+
+const TOO_OLD =
+  "git is older than 2.41, the oldest that the plugin can compare commits with: `honsha doctor` says how to update it";
+
+/** What git printed as it ended, or, where it does not know that option, what the reader has to do about it. */
+function explained(status: number | null, output: string): string {
+  // Git ends with 129 on words that it does not know, and names the option, in the person's language.
+  return status === 129 && output.includes(ATTRIBUTES) ? TOO_OLD : output;
+}
+
+/**
+ * The commands of git that run the project's own hooks. Git hands an option on to them, and what a hook does in a
+ * repository of its own, as the bare one of a test, is not the plugin's to refuse. Each is run where git was asked for
+ * something before, under the options.
+ */
+const RUN_HOOKS = new Set(["commit", "merge", "push", "switch", "worktree"]);
+
+function run(folder: string, args: string[]): GitOutcome & { answer: string; stdout: string } {
+  // A path is read as its name is: left to itself, git writes one with letters beyond ASCII in quotes and escapes,
+  // and a path that is matched against a name would then match nothing.
+  // Git hands its environment on to the hooks of the project, which are its own: it gets the host's.
+  const result = spawnSync(
+    "git",
+    [...(RUN_HOOKS.has(args[0] ?? "") ? [] : GIT_OPTIONS), "-c", "core.quotepath=false", ...args],
+    {
+      cwd: folder,
+      encoding: "utf8",
+      maxBuffer: 64 * 1024 * 1024,
+      env: hostEnvironment(),
+    },
+  );
+  if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
+  return {
+    ok: result.status === 0,
+    answer: result.stdout.trim(),
+    stdout: result.stdout,
+    output: explained(result.status, `${result.stdout}${result.stderr}`.trim()),
+  };
+}
+
+function must(folder: string, args: string[]): ReturnType<typeof run> {
+  const outcome = run(folder, args);
+  if (outcome.output === TOO_OLD) throw new Error(TOO_OLD);
+  if (!outcome.ok) throw new Error(`git ${args.join(" ")} failed: ${outcome.output}`);
+  return outcome;
+}
+
+/**
+ * Asks git for a value or a path as git holds it: what it printed less the LF that ends it, or null where it ended
+ * with an error. Git ends its answer with LF on Windows too, so a CR before it is the value's own. `git` trims its
+ * answer, which would take a space, a tab or a CR of the value with it, and name another path than git's.
+ */
+export function gitValue(folder: string, ...args: string[]): string | null {
+  const outcome = run(folder, args);
+  return outcome.ok ? outcome.stdout.replace(/\n$/, "") : null;
+}
+
+/** Asks git a question whose answer may be "no": what it printed, or null when it ended with an error. */
+export function git(folder: string, ...args: string[]): string | null {
+  const outcome = run(folder, args);
+  return outcome.ok ? outcome.answer : null;
+}
+
+/** Whether the repository has a branch of this name: its own, or origin's, which a clone may not have taken out yet. */
+export function hasBranch(folder: string, name: string): boolean {
+  return [`refs/heads/${name}`, `refs/remotes/origin/${name}`].some(
+    (ref) => git(folder, "rev-parse", "--verify", "--quiet", ref) !== null,
+  );
+}
+
+/** Runs a git that has to succeed, and throws what it printed when it does not. */
+export function mustGit(folder: string, ...args: string[]): string {
+  return must(folder, args).answer;
+}
+
+/**
+ * Runs a git command that lists names, and has to succeed: the names as git holds them, ended by NUL with `-z` after
+ * the command and none trimmed. Otherwise git writes a name that holds a double quote, a backslash or a control
+ * character in quotes and escapes, and it matches no pattern; what a reader is shown of one is the caller's to quote.
+ */
+export function mustGitNames(folder: string, command: string, ...args: string[]): string[] {
+  return namesIn(must(folder, [command, "-z", ...args]).stdout);
+}
+
+const namesIn = (listed: string): string[] => listed.split("\0").filter((name) => name !== "");
+
+/** The tree that holds no file, as each folder's git names it: a repository's hashes are of one kind or another. */
+const emptyTrees = new Map<string, string>();
+
+function emptyTree(folder: string): string {
+  const known = emptyTrees.get(folder);
+  if (known !== undefined) return known;
+  // The tree is read from the standard input, which is empty.
+  const { answer } = must(folder, ["hash-object", "-t", "tree", "--stdin"]);
+  emptyTrees.set(folder, answer);
+  return answer;
+}
+
+/**
+ * The arguments of a git that compares commits by what they hold, whatever the repository or the person's git says of
+ * how a file is shown. Every diff that the plugin asks for takes them: what a reviewer reads, and what says that
+ * nothing changed, cannot hang on a file of the change itself.
+ * - The attributes are read from a tree that holds none: they can call a file of text binary, or have it converted.
+ * - No program of the person's shows the diff or converts a file for it, and no sign of colour is written.
+ * - The commit that a submodule is at is compared as any other entry, and so is what lies outside the folder.
+ * A git older than 2.41 does not know the first: the command stops, and says which git it needs.
+ */
+export function diffArgs(folder: string, ...args: string[]): string[] {
+  return [
+    `${ATTRIBUTES}=${emptyTree(folder)}`,
+    "diff",
+    "--no-ext-diff",
+    "--no-textconv",
+    "--no-color",
+    "--ignore-submodules=none",
+    "--no-relative",
+    ...args,
+  ];
+}
+
+/** The arguments of a git that says what each commit of a range changes, under the same rules: a merge, what it alone does. */
+export const commitsArgs = (folder: string, ...args: string[]): string[] => {
+  const [attributes = "", , ...options] = diffArgs(folder);
+  return [attributes, "log", ...options, "--patch", "--cc", "--reverse", "--format=commit %H%n%n%B", ...args];
+};
+
+/** The names that such a diff lists, with the option that has it list them, as `mustGitNames` gives names. */
+export function mustDiffNames(folder: string, ...args: string[]): string[] {
+  return namesIn(must(folder, diffArgs(folder, "-z", ...args)).stdout);
+}
+
+/**
+ * For a program that starts git by itself: what `GIT_ATTR_SOURCE` holds in its environment for that git to read no
+ * attribute of the repository, or null where git is older than 2.41. That one takes no notice of the variable and
+ * says nothing of it, so it is asked for the option, which it refuses.
+ */
+export function attributesPassedOver(folder: string, ask: typeof tryGit = tryGit): string | null {
+  const tree = emptyTree(folder);
+  return ask(folder, `${ATTRIBUTES}=${tree}`, "version").ok ? tree : null;
+}
+
+/** Runs a git whose failure the caller explains itself. */
+export function tryGit(folder: string, ...args: string[]): GitOutcome {
+  const { ok, output } = run(folder, args);
+  return { ok, output };
+}
+
+/** How long the plugin waits for the host of its own repository, in milliseconds: a session waits for it to start. */
+const PUBLISHED_MS = 6000;
+
+/**
+ * The last commit of the default branch of the repository at an address, or null where it does not answer in time. No
+ * folder of a project is read for it, whose git may send an address elsewhere, and nobody is asked for a password.
+ */
+export function publishedHead(address: string, most = PUBLISHED_MS): string | null {
+  const result = spawnSync("git", [...GIT_OPTIONS, "ls-remote", "--quiet", "--", address, "HEAD"], {
+    cwd: PLUGIN_ROOT,
+    encoding: "utf8",
+    timeout: most,
+    stdio: ["ignore", "pipe", "ignore"],
+    env: { ...hostEnvironment(), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
+  });
+  return result.status === 0 ? (/^[0-9a-f]+(?=\tHEAD$)/m.exec(result.stdout)?.[0] ?? null) : null;
+}
+
+/**
+ * What git said, without the credentials that an address holds before its host, as `https://user:token@host/`: the
+ * address of a remote can hold them, and what git or a hook says of a push that failed can repeat the address. What
+ * stands between `://` and the last `@` before the next `/` goes, whatever the scheme. A session reads what a
+ * command shows, and its transcript keeps it.
+ */
+export function withoutCredentials(said: string): string {
+  return said.replaceAll(/\b([a-z][a-z0-9+.-]*:\/\/)[^\s/]+@/gi, "$1");
+}

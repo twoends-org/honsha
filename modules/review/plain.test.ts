@@ -1,0 +1,194 @@
+// The review where the project keeps no work: a change is the commits that the default branch, as origin has it, does
+// not hold, and what the person asked is what the session wrote down.
+
+import assert from "node:assert/strict";
+import { readFileSync } from "node:fs";
+import { join } from "node:path";
+import { test } from "node:test";
+import { mustGit } from "../../base/git.ts";
+import { projectAt } from "../../base/project.ts";
+import { commitFile, isolateGit } from "../../base/testing.ts";
+import { plainProject } from "./plain-testing.ts";
+import { capture, head, record, runReview } from "./review-testing.ts";
+import { reviewAsk } from "./rounds.ts";
+
+isolateGit();
+
+const ask = (repository: string, text: string): string => capture((log) => reviewAsk(projectAt(repository), log, text));
+
+/** The pack that the review names for its reviewer. */
+function packOf(shown: string): string {
+  const file = /^ {2}honsha:reviewer {3}Pack: (.+)$/m.exec(shown)?.[1];
+  assert.ok(file !== undefined, shown);
+  return readFileSync(file, "utf8");
+}
+
+test("a change that no work holds is read against what the person asked, from where origin has the default branch", () => {
+  const { repository } = plainProject();
+  commitFile(repository, "src.txt", "one\n");
+  assert.throws(() => runReview(repository), /nothing says it of this one: write it down with `honsha review ask`/);
+  assert.match(ask(repository, "Greet the reader.\r\n\r\n1. It greets.\n"), /^written /);
+  const pack = packOf(runReview(repository));
+  assert.match(pack, /## Request\n\n.*Greet the reader\.\n\n1\. It greets\./s);
+  assert.match(pack, /src\.txt/);
+  // The profile was on origin before the change.
+  assert.doesNotMatch(pack, /honsha\.json/);
+  assert.match(record(repository, "reviewer", "pass"), /Round 1 passed[\s\S]*by `honsha publish`/);
+  assert.match(runReview(repository), /The review passed already on this change, in round 1/);
+});
+
+test("a round that failed is followed by another once the change is corrected, however many there are", () => {
+  const { repository } = plainProject();
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  for (const round of [1, 2, 3, 4]) {
+    assert.match(runReview(repository), new RegExp(`Round ${round}, on commit`));
+    record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+    assert.throws(() => runReview(repository), /failed, and neither the change nor what is asked of it is different/);
+    commitFile(repository, "src.txt", `${round} corrected\n`);
+  }
+  runReview(repository);
+  assert.match(record(repository, "reviewer", "pass"), /Round 5 passed/);
+});
+
+test("what is asked, written again after a round, is read by the next one", () => {
+  const { repository } = plainProject();
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  ask(repository, "Greet.\n\n1. It greets.\n2. It says goodbye.");
+  assert.match(runReview(repository), /Round 2, on commit/);
+});
+
+test("each branch is a change of its own, and on the default one so is each that goes out", () => {
+  const { repository } = plainProject();
+  ask(repository, "The first.\n\n1. One.");
+  mustGit(repository, "switch", "--create", "other/way");
+  commitFile(repository, "src.txt", "one\n");
+  assert.throws(() => runReview(repository), /write it down with `honsha review ask`/);
+  ask(repository, "The other.\n\n1. Two.");
+  assert.match(packOf(runReview(repository)), /The other\./);
+
+  mustGit(repository, "switch", "main");
+  commitFile(repository, "src.txt", "two\n");
+  assert.match(packOf(runReview(repository)), /The first\./);
+  // Once it is out, what was asked of it is asked of no other.
+  mustGit(repository, "push", "--quiet", "origin", "main");
+  commitFile(repository, "src.txt", "three\n");
+  assert.throws(() => runReview(repository), /write it down with `honsha review ask`/);
+});
+
+test("the review reads commits, and says so of a change that is not committed or is none", () => {
+  const { repository } = plainProject();
+  ask(repository, "Greet.\n\n1. It greets.");
+  assert.throws(() => runReview(repository), /there is nothing to review: no commit since origin\/main/);
+  commitFile(repository, "src.txt", "one\n");
+  mustGit(repository, "mv", "src.txt", "moved.txt");
+  assert.throws(() => runReview(repository), /there are changes that are not committed/);
+});
+
+test("where the project keeps works, the request is the open work's, and is written nowhere else", () => {
+  const { repository } = plainProject({ modulesOff: [] });
+  assert.throws(() => ask(repository, "Greet."), /the file of the open change says what the person asked/);
+});
+
+test("a change of a sensitive file is read for its security too", () => {
+  const { repository } = plainProject();
+  ask(repository, "Let people in.\n\n1. They log in.");
+  commitFile(repository, join("src", "auth.js"), "one\n");
+  assert.match(runReview(repository), /^ {2}honsha:security-reviewer {3}Pack: /m);
+  assert.equal(head(repository), mustGit(repository, "rev-parse", "main"));
+});
+
+test("a branch that goes on after its change went out holds another change, which is asked anew", () => {
+  const { repository } = plainProject();
+  mustGit(repository, "switch", "--create", "dev");
+  ask(repository, "The first.\n\n1. One.");
+  commitFile(repository, "src.txt", "one\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  mustGit(repository, "push", "--quiet", "origin", "dev:main");
+  commitFile(repository, "src.txt", "two\n");
+  assert.throws(() => runReview(repository), /write it down with `honsha review ask`/);
+});
+
+test("what the local default branch holds and origin's does not is a part of the change of another branch", () => {
+  const { repository } = plainProject();
+  commitFile(repository, "before.txt", "one\n");
+  mustGit(repository, "switch", "--create", "dev");
+  commitFile(repository, "src.txt", "one\n");
+  ask(repository, "Greet.\n\n1. It greets.");
+  const pack = packOf(runReview(repository));
+  assert.match(pack, /before\.txt/);
+  assert.match(pack, /src\.txt/);
+});
+
+test("a commit that adds what the next one takes away is read again before it goes out", () => {
+  const { repository } = plainProject();
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  commitFile(repository, "private.txt", "a name\n");
+  mustGit(repository, "rm", "--quiet", "private.txt");
+  mustGit(repository, "commit", "--quiet", "--message", "chore: take it away");
+  const pack = packOf(runReview(repository));
+  const [, file = ""] = /`(\S+\/commits\.patch)`/.exec(pack) ?? [];
+  assert.match(readFileSync(file, "utf8"), /^\+a name$/m);
+});
+
+test("the default branch brought in leaves the change the same one: what was asked, and its rounds", () => {
+  const { repository, origin } = plainProject();
+  mustGit(repository, "switch", "--create", "dev");
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  assert.doesNotMatch(packOf(runReview(repository)), /commits\.patch/);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  // Another change went out meanwhile.
+  mustGit(repository, "switch", "main");
+  commitFile(repository, "other.txt", "one\n");
+  mustGit(repository, "push", "--quiet", origin, "main");
+  mustGit(repository, "fetch", "--quiet", "origin");
+  mustGit(repository, "switch", "dev");
+  mustGit(repository, "merge", "--quiet", "--no-edit", "origin/main");
+  commitFile(repository, "src.txt", "two\n");
+  const shown = runReview(repository);
+  assert.match(shown, /Round 2, on commit/);
+  const pack = packOf(shown);
+  assert.match(pack, /The last round read .* from another base/);
+  const [, file = ""] = /`(\S+\/commits\.patch)`/.exec(pack) ?? [];
+  assert.doesNotMatch(readFileSync(file, "utf8"), /other\.txt/);
+});
+
+test("a branch that goes on once the host put its change on the default branch as one commit holds another change", () => {
+  const { repository, origin } = plainProject();
+  mustGit(repository, "switch", "--create", "dev");
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  commitFile(repository, "src.txt", "two\n");
+  runReview(repository);
+  mustGit(repository, "switch", "main");
+  mustGit(repository, "merge", "--quiet", "--squash", "dev");
+  mustGit(repository, "commit", "--quiet", "--message", "feat: greet");
+  mustGit(repository, "push", "--quiet", origin, "main");
+  mustGit(repository, "fetch", "--quiet", "origin");
+  mustGit(repository, "switch", "dev");
+  mustGit(repository, "merge", "--quiet", "--no-edit", "origin/main");
+  commitFile(repository, "src.txt", "three\n");
+  assert.throws(() => runReview(repository), /nothing says it of this one/);
+  ask(repository, "Greet twice.\n\n1. It greets twice.");
+  assert.match(runReview(repository), /Round 1, on commit/);
+});
+
+test("with no origin a change on the default branch has nothing to be read from, and is made on another", () => {
+  const { repository } = plainProject();
+  mustGit(repository, "remote", "remove", "origin");
+  const said = /a change on main is read from origin\/main, which is not here: make it on a branch of its own/;
+  assert.throws(() => ask(repository, "Greet."), said);
+  assert.throws(() => runReview(repository), said);
+  mustGit(repository, "switch", "--create", "greet");
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  assert.match(packOf(runReview(repository)), /src\.txt/);
+});

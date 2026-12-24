@@ -1,0 +1,18 @@
+{
+  "name": "honsha",
+  "owner": {
+    "name": "twoends"
+  },
+  "plugins": [
+    {
+      "name": "honsha",
+      "source": "./",
+      "description": "One good practice for every repository that holds a honsha.json, as modules that a project can turn off."
+    },
+    {
+      "name": "honsha-hub",
+      "source": { "source": "github", "repo": "twoends-org/honsha-hub" },
+      "description": "One place from which a person follows all their projects that use Honsha. It is optional, and needs honsha."
+    }
+  ]
+}

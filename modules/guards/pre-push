@@ -1,0 +1,63 @@
+#!/bin/sh
+# honsha:pre-push
+# Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
+# Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward. The
+# default branch is the profile's, and the one that the remote names as its own where git knows it. A hook that the
+# repository had before this one is kept beside it as `pre-push.own`, and runs after it where this one lets the push
+# through, with what git gave. Where the repository holds no profile, in the folder or in the last commit, the plugin
+# has nothing to say: a branch from before the project joined, or a project that left.
+
+root=$(git rev-parse --show-toplevel) || exit 1
+# A profile is a file, in the folder or in the last commit. A symbolic link is none: one that a repository holds may
+# lead out of it.
+in_folder() {
+  [ ! -L "$root/honsha.json" ] && [ -f "$root/honsha.json" ]
+}
+in_commit() {
+  case "$(git ls-tree --full-tree HEAD honsha.json 2>/dev/null)" in
+    100*) return 0 ;;
+  esac
+  return 1
+}
+if ! in_folder && ! in_commit; then
+  [ -x "$0.own" ] && exec "$0.own" "$@"
+  cat >/dev/null
+  exit 0
+fi
+# The profile of the folder, and the last commit's where the folder has lost it.
+branch=$({ { in_folder && cat "$root/honsha.json" 2>/dev/null; } || git show HEAD:honsha.json 2>/dev/null; } |
+  sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+[ -n "$branch" ] || branch=main
+head=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null)
+head=${head#"$1/"}
+
+is_zero() {
+  case "$1" in
+    *[!0]*) return 1 ;;
+    *) return 0 ;;
+  esac
+}
+
+# What git says of the push is read once and kept, for the repository's own hook to read it too.
+pushed=$(cat)
+while read -r local_ref local_sha remote_ref remote_sha; do
+  if is_zero "$remote_sha"; then
+    continue
+  fi
+  if [ "$remote_ref" = "refs/heads/$branch" ] || [ "$remote_ref" = "refs/heads/$head" ]; then
+    echo "honsha: a push to ${remote_ref#refs/heads/} is refused. Push a work branch: the person merges." >&2
+    exit 1
+  fi
+  if is_zero "$local_sha"; then
+    continue
+  fi
+  if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
+    echo "honsha: a push to $remote_ref that is not a fast-forward is refused. If the remote moved, fetch first." >&2
+    exit 1
+  fi
+done <<EOF
+$pushed
+EOF
+
+[ -x "$0.own" ] || exit 0
+if [ -n "$pushed" ]; then printf '%s\n' "$pushed"; fi | "$0.own" "$@"
