@@ -5,6 +5,7 @@ import { git } from "../../base/git.ts";
 import { hosts } from "../../base/host.ts";
 import { isBranchName } from "../../base/profile.ts";
 import { guardedKeys } from "../../base/project.ts";
+import { allModules } from "../../base/registry.ts";
 
 interface ShellAttempt {
   /** The line that the session is about to give to a shell. */
@@ -194,7 +195,7 @@ function runs(words: string[], program: string): boolean {
     literal(words[0] ?? "")
       .split(/[\\/]/)
       .at(-1) ?? "";
-  return name.toLowerCase().replace(/\.(exe|cmd)$/, "") === program;
+  return name.toLowerCase().replace(/\.(exe|cmd|ps1)$/, "") === program;
 }
 
 /** git's own options that take their value as the next word. */
@@ -353,10 +354,29 @@ function hostRefusal(words: string[]): string | null {
   return null;
 }
 
+/** What the words give to the plugin's own command: by a launcher of `bin/`, or by the script that each one starts. */
+function ownArguments(words: string[]): string[] {
+  if (runs(words, "honsha")) return words.slice(1).map(literal);
+  const script = words.findIndex((word) => /(^|[\\/])start\.mjs$/i.test(literal(word)));
+  return runs(words, "node") && script !== -1 && literal(words[script + 1] ?? "") === "cli"
+    ? words.slice(script + 2).map(literal)
+    : [];
+}
+
+/** Why a command of the plugin's is refused, or null: every module is asked, whichever is on. */
+function ownRefusal(words: string[]): string | null {
+  const given = ownArguments(words).filter((word) => word !== "");
+  for (const { commands = [] } of allModules())
+    for (const { name, persons } of commands)
+      if (persons === true && given.slice(0, name.split(" ").length).join(" ") === name)
+        return `\`honsha ${name}\` is the person's alone to run: you never do. Give them its line, and wait.`;
+  return null;
+}
+
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request or to move the default branch on the remote, or it would skip
- * the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be
+ * person's alone, to merge, to approve a pull request, to move the default branch on the remote or to run a command of
+ * the plugin that is theirs, or it would skip the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be
  * told apart. It reads the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
@@ -367,6 +387,8 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
   for (const words of commands) {
     const onHost = hostRefusal(words);
     if (onHost !== null) return onHost;
+    const own = ownRefusal(words);
+    if (own !== null) return own;
     if (!runs(words, "git")) continue;
     const { options, subcommand, rest } = gitCommand(words);
     const written = new Set(rest.map(literal));

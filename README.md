@@ -91,7 +91,8 @@ divided into several, that you merge one at a time.
 - **The plan and the merge.** From the start, a session is told never to merge, push to the default branch or rewrite
   what was pushed, and is stopped if it tries. The [modules](#the-modules) `flow` and `guards` do this.
 - **What the host protects.** The plugin stops mistakes, and is no lock. What really protects your default branch is the
-  rule that you set on GitHub, or on the host that you use. On GitHub, `honsha doctor` says whether it is there.
+  rule that you set on GitHub, or on the host that you use. On GitHub, `honsha host` says what differs from what the
+  plugin wants there, and gives you the line that puts it right: you run it, and a session with `guards` on is refused it.
 - **The decisions that nobody can take for you**, as whether to live with a vulnerability that has no correction yet.
   The session brings you each one, with what it recommends.
 
@@ -100,9 +101,10 @@ divided into several, that you merge one at a time.
 **What does it cost?** Time and tokens: each round of a review starts one or two agents that read the change. In return,
 less of what you merge comes back to be corrected. A project can go without the review, or choose which model does it.
 
-**What changes for a colleague who does not have the plugin?** Nothing. They work as before: the plugin and its git
-hooks are only on the machines of those who installed it. One case differs: a project that keeps its git hooks in a
-folder of the repository has the plugin's there too, and they run for everyone.
+**What changes for a colleague who does not have the plugin?** Little. The plugin and its git hooks are only on the
+machines of those who installed it. Two cases differ: a project that keeps its git hooks in a folder of the repository has
+the plugin's there too, and they run for everyone; and what you put right with `honsha host apply` is on GitHub, which holds
+everyone to it.
 
 **How do I know that there is a newer version?** The session tells you when it starts: once a day the plugin asks its own
 repository on GitHub. You take it with `claude plugin update honsha@honsha`, in a terminal, and the sessions that you start
@@ -114,7 +116,8 @@ auto-update on: it stays off where the variable `DISABLE_AUTOUPDATER` is set.
 version.
 
 **How does a project leave?** Delete its `honsha.json` yourself, commit that with a message as `chore: leave honsha`,
-and merge it. The plugin and its git hooks then do nothing there.
+and merge it. The plugin and its git hooks then do nothing there. What `honsha host apply` set on GitHub stays, until you
+change it in the repository's settings: the ruleset `honsha` is there under the rules.
 
 **How do I remove the plugin?** `claude plugin uninstall honsha@honsha`. Its git hooks stay in your clones, and go on
 refusing a push to the default branch where there is a `honsha.json`. `git rev-parse --git-path hooks` says in which
@@ -138,18 +141,18 @@ Every refusal says why and what to do next, and nearly always the session does i
 The plugin is made of modules, and each project keeps the ones that it wants. To go without one, name it in
 `honsha.json`, as `"modulesOff": ["upkeep"]`: it goes off once that change is merged.
 
-| Module         | What it does                                                                                         | Without it                                 |
-| -------------- | ---------------------------------------------------------------------------------------------------- | ------------------------------------------ |
-| `setup`        | Has a repository join, and says what is missing or wrong                                             | It is always on                            |
-| `flow`         | Leads a change from your request to the merge: the lanes, the plan, a branch for each change         | There are no lanes, and no plan to approve |
-| `review`       | Has the change read by agents that did not write it, until none finds a real problem                 | Nobody reads a change but you              |
-| `security`     | Looks for secrets and known vulnerabilities, and has a second agent read what is sensitive           | Nothing looks for them                     |
-| `quality`      | Runs the project's checks and, if you ask for it, has the tests cover a minimum of the new lines     | A change ends without a check              |
-| `dependencies` | Says how a package is added, updated or removed, and what that brings with it                        | A session adds packages as it sees fit     |
-| `guards`       | Refuses a session the merge, the push to the default branch and a rewritten history                  | Only the host stops it                     |
-| `lessons`      | Writes down what a mistake taught, and finds it again before the next change                         | The same mistake can come back             |
-| `upkeep`       | Tells you when it is time to look at the whole project for what is old, duplicated or left open      | Nothing says that it is time               |
-| `github`       | Tells the session how to open the pull request, what GitHub protects and who can read the repository | You open it, and look yourself             |
+| Module         | What it does                                                                                        | Without it                                 |
+| -------------- | --------------------------------------------------------------------------------------------------- | ------------------------------------------ |
+| `setup`        | Has a repository join, and says what is missing or wrong                                            | It is always on                            |
+| `flow`         | Leads a change from your request to the merge: the lanes, the plan, a branch for each change        | There are no lanes, and no plan to approve |
+| `review`       | Has the change read by agents that did not write it, until none finds a real problem                | Nobody reads a change but you              |
+| `security`     | Looks for secrets and known vulnerabilities, and has a second agent read what is sensitive          | Nothing looks for them                     |
+| `quality`      | Runs the project's checks and, if you ask for it, has the tests cover a minimum of the new lines    | A change ends without a check              |
+| `dependencies` | Says how a package is added, updated or removed, and what that brings with it                       | A session adds packages as it sees fit     |
+| `guards`       | Refuses a session the merge, the push to the default branch and a rewritten history                 | Only the host stops it                     |
+| `lessons`      | Writes down what a mistake taught, and finds it again before the next change                        | The same mistake can come back             |
+| `upkeep`       | Tells you when it is time to look at the whole project for what is old, duplicated or left open     | Nothing says that it is time               |
+| `github`       | Says how to open the pull request and who can read the repository, and puts GitHub's settings right | You open it, and look yourself             |
 
 `github` is turned on when a repository that is on GitHub joins. For one that goes there later, write `"provider":
 "github"` in `honsha.json`. **On another host**, as Bitbucket or Azure DevOps, a session plans, reviews and pushes in

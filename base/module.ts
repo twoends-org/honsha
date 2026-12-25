@@ -14,6 +14,8 @@ export interface Command {
   /** What follows the name, as `<slug> --lane quick|standard|planned`; empty for a command that takes nothing. */
   takes: string;
   summary: string;
+  /** True of one that is the person's alone to run: the guards refuse it to a session. */
+  persons?: true;
   /** `folder` is where the command runs. A command whose `takes` is empty is never run with an argument. */
   run(args: string[], folder: string, log: Log): void;
 }
@@ -163,14 +165,43 @@ export interface Measured {
 /** What a host answered: one of the values, or why it is not known, on one line. */
 export type Said<Value extends string> = Value | { unknown: string };
 
+/**
+ * Why a host did not do what it was asked: it does not offer it to this repository, by its plan or because it has no such
+ * thing, and there is nothing to try again; or another reason.
+ */
+export type NotDone = { refused: string } | { unknown: string };
+
+/** A setting of one repository on its host, which is as the plugin wants it or is not. */
+export interface Setting {
+  /** Whether it is so, by this rule or by a stricter one. */
+  read(): "yes" | "no" | NotDone;
+  /**
+   * Has the host make it so, and loosens nothing that is there. Null where the host took it: whether it is so then, a
+   * new `read` says.
+   */
+  write(): NotDone | null;
+}
+
+/** The settings that the plugin knows how to want of a host. One that a host does not have is refused there. */
+export interface Settings {
+  /** A pull request is merged by a squash alone, and the commit takes its title. */
+  squash: Setting;
+  /** A branch is deleted once its pull request is merged. */
+  deletion: Setting;
+  /** The default branch is neither deleted nor rewritten. */
+  history: Setting;
+  /** Nothing goes into the default branch but by a pull request. */
+  pullRequest: Setting;
+  /** The host warns of a vulnerability that is found in a dependency after the project took it. */
+  warnings: Setting;
+}
+
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
   /** Who can read the repository: anyone, or not everyone. */
   readers(): Said<"anyone" | "some">;
-  /** Whether the host stops a push or a merge into this branch that its rules do not allow. */
-  protects(branch: string): Said<"yes" | "no">;
-  /** Whether the host warns of a vulnerability that is found in a dependency after the project took it. */
-  warns(): Said<"on" | "off">;
+  /** `branch` is the default branch, by the profile. */
+  settings(branch: string): Settings;
 }
 
 /** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */
@@ -194,7 +225,8 @@ export interface Host {
   warnings: string;
   /** Whether a remote's address is of this host. */
   holds(address: string): boolean;
-  asked(root: string): Asking;
+  /** `seconds` is how long all that is asked of the host may take together, where it is not `HOST_SECONDS`. */
+  asked(root: string, seconds?: number): Asking;
   /** How a session proposes a change there, as lines for it. */
   propose(change: Proposal): string[];
   /** Whether a command of `program`, word by word, does what is the person's alone. */
@@ -237,7 +269,7 @@ interface Ending {
 interface Guards {
   /** `path` is the file from the project's root, with forward slashes. */
   edit?(root: string, path: string): string | null;
-  /** Asked of a line that names git or a host's program alone. `folder` is where the line runs. */
+  /** Asked of a line that names git, a host's program or the plugin's own command alone. `folder` is where the line runs. */
   shell?(root: string, line: string, folder: string, powershell: boolean): string | null;
 }
 
@@ -314,6 +346,8 @@ export interface Module {
   /** The host that the module is of. */
   host?: Host;
   keeper?: Keeper;
+  /** True where, while it is on, a change goes into the default branch by a pull request alone: the host is held to it. */
+  pullRequests?: true;
   /** Why a session publishes no change by itself while it is on, and how one goes out then. */
   unpublished?: string;
   verdict?(project: Project, asked: Asked): Verdict;

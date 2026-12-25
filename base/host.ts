@@ -23,21 +23,26 @@ export interface Answer {
   stderr: string;
 }
 
+/** A question to a host: the arguments of its program, and what the program reads on its input. */
+export type Ask = (args: string[], input?: string) => Answer;
+
 /** How long the doctor waits for the host, all its questions together: past it, it says that it does not know. */
 export const HOST_SECONDS = 15;
 
 /**
  * A `run` for `asker` that starts `command`, a program and its first arguments, with no shell, in `cwd`, and stops it
  * at the milliseconds given: with no shell between, the limit stops the program itself, though not what it started.
+ * `environment` is what the program is told beside what this process is.
  */
 export const spawner =
-  (command: [string, ...string[]], cwd: string) =>
-  (args: string[], ms: number): SpawnSyncReturns<string> =>
+  (command: [string, ...string[]], cwd: string, environment: NodeJS.ProcessEnv = {}) =>
+  (args: string[], ms: number, input = ""): SpawnSyncReturns<string> =>
     spawnSync(command[0], [...command.slice(1), ...args], {
       cwd,
       encoding: "utf8",
       timeout: ms,
-      env: gitStarterEnvironment(),
+      input,
+      env: gitStarterEnvironment(environment),
     });
 
 /**
@@ -47,19 +52,19 @@ export const spawner =
  * A program that cannot be started leaves its texts undefined, which the answer gives as its error's message.
  */
 export function asker(
-  run: (args: string[], ms: number) => SpawnSyncReturns<string>,
+  run: (args: string[], ms: number, input?: string) => SpawnSyncReturns<string>,
   seconds = HOST_SECONDS,
-): (...args: string[]) => Answer {
+): Ask {
   const deadline = Date.now() + seconds * 1000;
   const silent: Answer = { status: null, stdout: "", stderr: `it gave no answer within ${seconds} seconds` };
   let gaveUp = false;
-  return (...args) => {
+  return (args, input) => {
     const left = deadline - Date.now();
     if (gaveUp || left <= 0) {
       gaveUp = true;
       return { ...silent };
     }
-    const result = run(args, left);
+    const result = run(args, left, input);
     if (result.error !== undefined) {
       if ((result.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
         gaveUp = true;

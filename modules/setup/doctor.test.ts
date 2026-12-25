@@ -595,10 +595,13 @@ test("of a project on GitHub it says whether the host protects the default branc
   const project = joinedProject({ provider: "github", verify: ["pnpm test"] });
   const text = shown(project);
   // The repository has no remote, so a gh that is installed cannot read the branch, and one that is not is said.
-  assert.match(text, /^(unknown {2}whether GitHub protects `main`: it could not be read \(.+\)|missing {2}gh: )/m);
   assert.match(
     text,
-    /^(unknown {2}whether GitHub warns of vulnerable dependencies \(Dependabot alerts\): it could not be read \(.+\)|missing {2}gh: )/m,
+    /^(unknown {2}whether GitHub has the protection of `main` from being deleted or rewritten: it could not be read \(.+\)|missing {2}gh: )/m,
+  );
+  assert.match(
+    text,
+    /^(unknown {2}whether GitHub has the warnings of vulnerable dependencies \(Dependabot alerts\): it could not be read \(.+\)|missing {2}gh: )/m,
   );
   assert.match(
     text,

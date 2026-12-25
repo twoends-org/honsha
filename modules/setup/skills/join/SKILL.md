@@ -39,10 +39,15 @@ documents, and you fill them in with the person.
 5. Begin the change as `honsha init` said. In it, write their answers in the profile, and fill `docs/project/` in from
    the code, in the profile's language: what is so today. A goal or a decision that you do not know you ask for, or you
    write that none is recorded: you invent none.
-6. Run `honsha doctor`, which also places the git hooks where one is missing. Tell the person in one message each line that
+6. Where `provider` names a host that the plugin has a module for, as `github`, run `honsha host`. Show the person what
+   differs, what each one changes for them, and the line that it prints: they run it in a terminal of theirs, now or
+   later, and you never do. Go on without waiting for it. Where they say that they ran it, run `honsha host` again and
+   say what is left.
+7. Run `honsha doctor`, which also places the git hooks where one is missing. Tell the person in one message each line that
    is neither `ok` nor `off`, with what it asks of them: a tool that is missing, with the doctor's words on how to install
-   it; what the host does not protect or does not tell, which only they can set there; a pipeline that is missing, or not
-   known to run the checks, which is a change of its own after this one. Leave these: an assessment or a review of the
-   upkeep that is missing, since a project that has just joined has nothing to look back at yet.
-7. Finish as any change of the project. With `flow` on, that is the skill `honsha:work` from "Have it reviewed", or
+   it; what the host does not tell, which only they can look at there; a pipeline that is missing, or not known to run the
+   checks, which is a change of its own after this one. Leave these: a setting of the host that differs, which they saw
+   already; an assessment or a review of the upkeep that is missing, since a project that has just joined has nothing to
+   look back at yet.
+8. Finish as any change of the project. With `flow` on, that is the skill `honsha:work` from "Have it reviewed", or
    from "Finish" where the work is quick. With it off and `review` on: commit, `honsha review ask`, `honsha review`, and then what each prints.

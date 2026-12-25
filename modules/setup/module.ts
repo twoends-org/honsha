@@ -8,6 +8,7 @@ import type { Module } from "../../base/module.ts";
 
 const load = createRequire(import.meta.url);
 const joining = () => load("./init.ts") as typeof import("./init.ts");
+const settings = () => load("./host-settings.ts") as typeof import("./host-settings.ts");
 const upgrading = () => load("./upgrade.ts") as typeof import("./upgrade.ts");
 
 const setup: Module = {
@@ -19,7 +20,7 @@ const setup: Module = {
     "The form of the plugin's files in a project, and the steps that bring them from one to the next",
     "The modules, which of them are on in a project, and what it goes without where one is off",
     "The state of the machine and of the project, with how to put right what is missing",
-    "What the host protects and who can read the repository there",
+    "What the host protects and who can read the repository there, and how the person puts its settings right",
     "The model and the effort of each activity, and the cards of the practice",
   ],
   without: "nothing of the plugin runs",
@@ -83,10 +84,25 @@ const setup: Module = {
       run: (_, folder, log) => (load("./levels.ts") as typeof import("./levels.ts")).levels(folder, log),
     },
     {
+      name: "host",
+      takes: "",
+      summary:
+        "Say where the repository's settings on its host differ from what the plugin wants: how a pull request is merged, what becomes of its branch, the protection of the default branch, the warnings of vulnerable dependencies. It changes nothing, and gives the line with which the person puts them right.",
+      run: (_, folder, log) => settings().showSettings(folder, log),
+    },
+    {
+      name: "host apply",
+      takes: "",
+      persons: true,
+      summary:
+        "The person alone runs it, and a session never does: put right on the host each setting that differs. What the host does not offer to the repository, as by its plan, is said and stops nothing.",
+      run: (_, folder, log) => settings().applySettings(folder, log),
+    },
+    {
       name: "doctor",
       takes: "",
       summary:
-        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, what the host protects and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old.",
+        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old.",
       run: (_, folder, log) => (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log),
     },
   ],

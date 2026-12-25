@@ -13,6 +13,7 @@ const guards: Module = {
   competences: [
     "No merge, no approval of a pull request and no push to the default branch by a session",
     "No history rewritten on the host, and no git hook skipped",
+    "No command of the plugin that is the person's alone, as the one that changes the host's settings",
     "The form of a commit's first line, by Conventional Commits",
   ],
   without: "a session may merge, push to the default branch and skip a hook, and only the host stops it",

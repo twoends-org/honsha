@@ -5,8 +5,8 @@ Every command, every setting and the agents. The [README](../README.md) says wha
 ## Commands
 
 `honsha` works in the shell of a session of Claude Code. The session runs most of these by itself, and you can ask it for any
-of them; it runs `init`, `lesson share` and `lesson unshare` only when you say so. Each one prints what comes next, and
-`honsha help` prints them all. `honsha doctor` says first which commit of the plugin runs.
+of them; it runs `init`, `lesson share` and `lesson unshare` only when you say so, and `host apply` is yours alone to run.
+Each one prints what comes next, and `honsha help` prints them all. `honsha doctor` says first which commit of the plugin runs.
 
 | Command                                | Module         | What it does                                                                                                                 |
 | -------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
@@ -36,6 +36,8 @@ of them; it runs `init`, `lesson share` and `lesson unshare` only when you say s
 | `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                            |
 | `honsha upgrade`                       | `setup`        | Brings the plugin's files in the project to the form that this version writes.                                               |
 | `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                   |
+| `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                         |
+| `honsha host apply`                    | `setup`        | Puts them right. You run it, by the line that `honsha host` prints: `guards` refuses it to a session.                        |
 | `honsha doctor`                        | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks.           |
 | `honsha levels`                        | `setup`        | Says which model and effort each activity is at.                                                                             |
 | `honsha topics [card]`                 | `setup`        | Prints when to consider what, or one card: `code` or `security`.                                                             |
@@ -83,6 +85,27 @@ Conventional Commits.
 
 A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is held to it.
 `setup` is always on, and the module of a host follows `provider`.
+
+## What it wants of the host
+
+`honsha host` and `honsha doctor` say how each of these stands, and `honsha host apply` puts right what differs:
+
+- a pull request is merged by a squash alone, and the commit takes its title;
+- a branch is deleted once its pull request is merged;
+- the default branch is neither deleted nor rewritten, by anyone;
+- with `flow` on, nothing goes into the default branch but by a pull request. It asks for no approval;
+- the host warns of vulnerable dependencies.
+
+Both are about the repository of `origin`, and where its address does not say which that is they ask nothing and say why. On
+GitHub the rules of the default branch go in a ruleset named `honsha`, which you can change or take away in the repository's
+settings. A run that adds a rule to it keeps its other rules and branches, turns it on where you had turned it off, and lets
+nobody pass it. The command changes no other ruleset and no classic protection, and a stricter rule is no difference. Where
+GitHub's plan does not offer one to the repository, the line gives what GitHub answers, and the rest is put right all the
+same. Two things are not seen: whom a ruleset lets pass its rules, `honsha` too, and, for a user of `gh` who does not
+administer the repository, some of the settings, which are then said not to be known.
+
+A server of GitHub Enterprise with a name of its own is asked only where your `GH_HOST` is that name: set it on the machine.
+One under `ghe.com` needs nothing.
 
 ## The agents
 

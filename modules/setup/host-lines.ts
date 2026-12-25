@@ -3,22 +3,12 @@
 
 import { hasBranch, git } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
-import type { Host, Said } from "../../base/module.ts";
+import type { Host } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import type { Project } from "../../base/project.ts";
 import { NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
+import { BETWEEN, settingLine, wantedOf } from "./host-settings.ts";
 import { activityLines } from "./levels.ts";
-
-export function protectionLine(host: string, branch: string, protects: Said<"yes" | "no">): string {
-  if (protects === "yes") return `ok       ${host} protects \`${branch}\``;
-  if (protects === "no") {
-    return (
-      `missing  the protection of \`${branch}\` on ${host}: nothing there stops a push or a merge that the guards here ` +
-      "miss. The person sets a rule for the branch in the repository's settings"
-    );
-  }
-  return `unknown  whether ${host} protects \`${branch}\`: it could not be read (${protects.unknown})`;
-}
 
 /** Whether the profile says of the repository's readers what the host says. */
 export function readersLine(host: string, readers: Readers, saidPublic: boolean | null): string {
@@ -29,19 +19,6 @@ export function readersLine(host: string, readers: Readers, saidPublic: boolean 
   }
   if (readers === "some") return `ok       not everyone can read the repository on ${host}`;
   return `unknown  whether anyone can read the repository on ${host}: it could not be read (${readers.unknown})`;
-}
-
-/** A vulnerability that is found in what the project holds already comes with time, and no work brings it in. */
-const BETWEEN =
-  "between two reviews of the upkeep nothing else tells of a vulnerability that is found in a dependency the project holds already";
-
-/** Whether the host warns of a vulnerability that is found in a dependency after the project took it. */
-export function warningsLine({ label, warnings }: Pick<Host, "label" | "warnings">, warns: Said<"on" | "off">): string {
-  if (warns === "on") return `ok       ${label} warns of vulnerable dependencies (${warnings})`;
-  if (warns === "off") {
-    return `missing  ${label}'s warnings of vulnerable dependencies: they are off for this repository, and ${BETWEEN}. The person turns ${warnings} on in the repository's settings`;
-  }
-  return `unknown  whether ${label} warns of vulnerable dependencies (${warnings}): it could not be read (${warns.unknown})`;
 }
 
 /** Of a host that the plugin has no module for: the lines say what the person sees to by hand. */
@@ -57,11 +34,15 @@ export function elsewhereLines(branch: string, saidPublic: boolean | null): stri
   ];
 }
 
-function hostLines(host: Host, { root, profile }: Project): string[] {
+function hostLines(host: Host, project: Project): string[] {
+  const { root, profile } = project;
   const asked = host.asked(root);
   return [
-    protectionLine(host.label, profile.defaultBranch, asked.protects(profile.defaultBranch)),
-    warningsLine(host, asked.warns()),
+    ...wantedOf(host, project, asked).map((wanted) => {
+      const is = wanted.setting.read();
+      const how = is === "no" ? ". `honsha host` gives the person the line that sets it" : "";
+      return `${settingLine(host.label, wanted, is)}${how}`;
+    }),
     // A repository that anyone can read commits no finding of its security, and only its profile says that it is one.
     readersLine(host.label, asked.readers(), profile.public),
   ];

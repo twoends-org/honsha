@@ -22,9 +22,9 @@ function refusal(): string | null {
   const input = read as HookInput;
   const line = input.tool_input?.command;
   if (typeof line !== "string") return null;
-  // Most lines do not concern git: for them no project is looked for.
+  // Most lines concern neither git nor what is the person's alone: for them no project is looked for.
   const powershell = input.tool_name === "PowerShell";
-  const programs = ["git", ...hosts().flatMap(({ program }) => program ?? [])];
+  const programs = ["git", ...hosts().flatMap(({ program }) => program ?? []), "honsha", "start\\.mjs"];
   if (!new RegExp(`\\b(?:${programs.join("|")})\\b`, "i").test(line)) return null;
   const folder = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
   const root = guardedRoot(folder);

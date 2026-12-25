@@ -1,44 +1,141 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { either, warningsBy } from "./github.ts";
+import type { spawner } from "../../base/host.ts";
+import { mustGit } from "../../base/git.ts";
+import type { SpawnSyncReturns } from "../../base/programs.ts";
+import { isolateGit, temporaryRepository } from "../../base/testing.ts";
+import { asked, namedBy } from "./github.ts";
 
-const printed = (stdout: string) => ({ status: 0, stdout, stderr: "" });
-const failed = (stderr: string) => ({ status: 1, stdout: "", stderr });
+isolateGit();
+// The person who runs the tests may have named a host of theirs.
+delete process.env.GH_HOST;
 
-test("what gh says of a field is one of its two values, and anything else is said not to be known", () => {
-  assert.equal(either(printed("true\n"), "some", "anyone"), "some");
-  assert.equal(either(printed("false\n"), "some", "anyone"), "anyone");
-  assert.deepEqual(either(failed("gh: Not Found (HTTP 404)\nmore\n"), "yes", "no"), {
-    unknown: "gh: Not Found (HTTP 404)",
-  });
-  assert.deepEqual(either(printed("null\n"), "yes", "no"), { unknown: "null" });
-  assert.deepEqual(either({ status: 1, stdout: "true\n", stderr: "" }, "yes", "no"), { unknown: "true" });
-  assert.deepEqual(either({ status: null, stdout: "", stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
-  // What gh prints is shown with its control characters escaped: a CR would let a terminal draw another line over it.
-  assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\n"), "yes", "no"), {
-    unknown: "x\\u000dok       GitHub protects `main`\\u001b[K",
+/** What the machine's SSH says of a name: these are github.com, and any other is its own host. */
+const WORK = ["github.com-work", "github.com_work", "github.work", "work", "GitHub-Work"];
+const hostnameOf = (name: string): string => (WORK.includes(name) ? "github.com" : name);
+const unasked = (name: string): string => assert.fail(`SSH was asked of ${name}`);
+
+test("gh is told of a repository on GitHub's own hosts, by the remote's address", () => {
+  for (const address of [
+    "https://github.com/octo/hello.js.git",
+    "https://github.com/octo/hello.js/",
+    "https://GitHub.com/octo/hello.js",
+    "https://me:word@github.com/octo/hello.js",
+    "git@github.com:octo/hello.js.git",
+    "github.com:octo/hello.js",
+    "ssh://git@ssh.github.com:443/octo/hello.js.git",
+  ])
+    // Whatever other host is the person's own.
+    assert.deepEqual(
+      namedBy(address, "github.example.com", unasked),
+      { GH_HOST: "github.com", GH_REPO: "octo/hello.js" },
+      address,
+    );
+  assert.deepEqual(namedBy("git@example.ghe.com:team/project.git", "", unasked), {
+    GH_HOST: "example.ghe.com",
+    GH_REPO: "team/project",
   });
 });
 
-const never = () => assert.fail("the rights are not asked");
+test("another server is asked only where the person's own GH_HOST is that one", () => {
+  for (const host of ["github.example.com", "github.com.example.net", "10.0.0.7", "server"])
+    for (const address of [`https://${host}/team/project.git`, `git@${host}:team/project.git`]) {
+      for (const ownHost of ["", "github.com", "github.other.example"])
+        assert.deepEqual(namedBy(address, ownHost, hostnameOf), {
+          why: `\`origin\` is on ${host}: where that is a server of GitHub Enterprise, the person sets GH_HOST to its name`,
+        });
+      assert.deepEqual(namedBy(address, host, unasked), { GH_HOST: host, GH_REPO: "team/project" });
+    }
+});
 
-test("where GitHub finds no warnings, whether they are off is known only where gh's user administers the repository", () => {
-  const notFound = failed("gh: Not Found (HTTP 404)\n");
-  assert.equal(warningsBy(printed(""), never), "on");
-  assert.deepEqual(warningsBy(failed("gh: Forbidden (HTTP 403)\nmore\n"), never), {
-    unknown: "gh: Forbidden (HTTP 403)",
+test("a name that the machine's SSH gives a host is that host, in an address by SSH alone", () => {
+  for (const name of WORK) {
+    for (const address of [`git@${name}:octo/hello.js.git`, `ssh://git@${name}/octo/hello.js.git`])
+      assert.deepEqual(namedBy(address, "", hostnameOf), { GH_HOST: "github.com", GH_REPO: "octo/hello.js" }, address);
+    assert.ok("why" in namedBy(`https://${name}/octo/hello.js.git`, "", unasked));
+  }
+  assert.deepEqual(
+    namedBy("git@work:team/project.git", "github.example.com", () => "GitHub.example.com"),
+    { GH_HOST: "github.example.com", GH_REPO: "team/project" },
+  );
+  const why = "ssh does not say";
+  assert.deepEqual(
+    namedBy("git@work:team/project.git", "", () => ({ why })),
+    { why },
+  );
+});
+
+test("an address that names no repository of a host, or hides its host, is told to nobody", () => {
+  for (const address of [
+    "https://github.example.net?x.ghe.com/team/project.git",
+    "https://github.example.net#x.ghe.com/team/project.git",
+    "https://github.example.net/x@github.com/team/project.git",
+    "https://github.example.net\\@github.com/team/project.git",
+    "git@-oProxyCommand=x:team/project.git",
+    "-G:team/project.git",
+    "",
+    "../octo/hello.js",
+    "/srv/octo/hello.js.git",
+    "C:/octo/hello.js",
+    "https://github.com/octo",
+  ])
+    assert.deepEqual(
+      namedBy(address, "", unasked),
+      { why: "there is no `origin`, or its address names no repository of a host" },
+      address,
+    );
+});
+
+/** What `ssh -G` gives: the settings of a name, or why it cannot read its configuration. */
+const ssh = (name: string): SpawnSyncReturns<string> =>
+  (name === "broken"
+    ? { status: 255, stdout: "", stderr: "config: line 1: Bad configuration option\n" }
+    : {
+        status: 0,
+        stdout: `user git\nhostname ${hostnameOf(name)}\nport 22\n`,
+        stderr: "",
+      }) as SpawnSyncReturns<string>;
+
+/** What gh is started with, and told, for a question of the repository `me/hello` on `host`. */
+const question = (host: string): [string, NodeJS.ProcessEnv] => [
+  "gh api repos/{owner}/{repo}",
+  { GH_HOST: host, GH_REPO: "me/hello" },
+];
+
+test("the questions are of the repository of `origin`, whatever other remotes there are, within the limit given", (t) => {
+  t.after(() => delete process.env.GH_HOST);
+  const told: [string, NodeJS.ProcessEnv | undefined][] = [];
+  const limits: number[] = [];
+  const start: typeof spawner = (command, _, environment) => (args, ms) => {
+    told.push([[...command, args[0]].join(" "), environment]);
+    if (command[0] === "ssh") return ssh(args[0] ?? "");
+    limits.push(ms);
+    return { status: 0, stdout: "true\n", stderr: "" } as SpawnSyncReturns<string>;
+  };
+  const repository = temporaryRepository();
+  mustGit(repository, "remote", "add", "upstream", "https://github.com/octo/hello.git");
+  mustGit(repository, "remote", "add", "origin", "https://github.com/me/hello.git");
+  const toldOf = (address: string): typeof told => {
+    mustGit(repository, "remote", "set-url", "origin", address);
+    assert.equal(asked(repository, 60, start).readers(), "some");
+    return told.splice(0);
+  };
+  assert.deepEqual(toldOf("https://github.com/me/hello.git"), [question("github.com")]);
+  assert.deepEqual(toldOf("git@work:me/hello.git"), [["ssh -G work", undefined], question("github.com")]);
+  for (const limit of limits) assert.ok(limit > 50_000 && limit <= 60_000);
+
+  mustGit(repository, "remote", "set-url", "origin", "git@broken:me/hello.git");
+  assert.deepEqual(asked(repository, 60, start).readers(), {
+    unknown: "ssh does not say which host `broken` is: config: line 1: Bad configuration option",
   });
-  assert.equal(
-    warningsBy(notFound, () => printed("true\n")),
-    "off",
-  );
-  const hidden = 'GitHub answers "not found" to a user who does not administer the repository, and ';
-  assert.deepEqual(
-    warningsBy(notFound, () => printed("false\n")),
-    { unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings` },
-  );
-  assert.deepEqual(
-    warningsBy(notFound, () => failed("gh: Forbidden (HTTP 403)\n")),
-    { unknown: `${hidden}whether gh's user does is not known: gh: Forbidden (HTTP 403)` },
-  );
+  assert.deepEqual(told.splice(0), [["ssh -G broken", undefined]]);
+
+  const enterprise = "https://github.example.com/me/hello.git";
+  mustGit(repository, "remote", "set-url", "origin", enterprise);
+  const { readers, settings } = asked(repository, 60, start);
+  for (const answer of [readers(), settings("main").warnings.write()])
+    assert.match((answer as { unknown: string }).unknown, /^`origin` is on github\.example\.com: /);
+  assert.deepEqual(told, []);
+  process.env.GH_HOST = "github.example.com";
+  assert.deepEqual(toldOf(enterprise), [question("github.example.com")]);
 });

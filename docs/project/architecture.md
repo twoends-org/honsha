@@ -69,7 +69,7 @@ with the next session, `honsha doctor` or `honsha publish`.
 | Guard                              | Module     | What it stops                                                                                                         | What gets past it                                     |
 | ---------------------------------- | ---------- | --------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------------- |
 | Edits (`base/hook-edit.ts`)        | `flow`     | an edit outside a work's branch, on a closed work, or before the plan's approval; whatever is on, one in git's folder | what a shell command writes                           |
-| Shell lines (`base/hook-shell.ts`) | `guards`   | a merge, an approval, a push to the default branch, a forced push, a git hook skipped                                 | a line built on purpose: it reads the command as text |
+| Shell lines (`base/hook-shell.ts`) | `guards`   | a merge, an approval, a push to the default branch, a forced push, a hook skipped, a command that is the person's     | a line built on purpose: it reads the command as text |
 | Agents (`base/hook-agent.ts`)      | the base   | an agent of the plugin's that starts with another pack than the one that waits for it, or with more than its line     | an agent that is not the plugin's                     |
 | `pre-push` (`modules/guards/`)     | `guards`   | a push to the default branch, once the remote has it, and a push that is no fast-forward                              | `--no-verify`                                         |
 | `commit-msg` (`modules/guards/`)   | `guards`   | a first line that is not in the form of Conventional Commits                                                          | `--no-verify`                                         |
@@ -86,14 +86,17 @@ with the next session, `honsha doctor` or `honsha publish`.
   chooses: `honsha init --hooks replace` puts the plugin's there, `--hooks integrate` keeps theirs beside it, as
   `pre-push.own`, and runs both. Where git looks for the hooks elsewhere (`core.hooksPath`), the plugin writes nothing.
 
-What the host has to enforce, `honsha doctor` says as far as it can see: the protection of the default branch, the
-warnings of vulnerable dependencies, who can read the repository, and a pipeline that runs the project's checks. It asks
-through the module of the host; of one that has none it says what the person sees to.
+What the host has to enforce, `honsha doctor` says as far as it can see: the settings of the repository, who can read it,
+and a pipeline that runs the project's checks. It asks through the module of the host; of one that has none it says what
+the person sees to. A host's module reads and writes each setting (`Settings` in `base/module.ts`), `modules/setup/` says
+which ones the plugin wants and in which words, and a module that has every change go in by a pull request declares it
+(`pullRequests`). `honsha host apply` writes them, from the person's terminal: a command says that it is theirs alone
+(`persons`), and the shell guard refuses it. With `guards` off nothing does. It can only tighten what the host holds to.
 
 ## Flows
 
 - **Joining**: `honsha init` writes the profile, the documents of `docs/project/` as templates and the git hooks, each
-  only where it is missing.
+  only where it is missing. `honsha host` then says what the person puts right on the host.
 - **A change in a work** (`flow` on): `honsha work new` opens the file and the branch, from the default branch as the host
   has it. `honsha work plan` says what the plan lacks and which open works write the same paths; the edits wait for its
   approval. The review follows, then `honsha work check` and `honsha work close`, on the person's yes where anyone can

@@ -1,7 +1,9 @@
 // What the plugin asks GitHub through `gh`, in the repository's folder, and what it knows of its commands.
 
-import { type Answer, asker, spawner, unknownBy } from "../../base/host.ts";
-import type { Asking, Proposal, Said } from "../../base/module.ts";
+import { git } from "../../base/git.ts";
+import { type Answer, type Ask, asker, spawner, unknownBy } from "../../base/host.ts";
+import type { Asking, Proposal } from "../../base/module.ts";
+import { either, REPOSITORY, settingsBy } from "./settings.ts";
 
 /** Whether a remote's address is of GitHub: github.com, a GitHub Enterprise server whose name says so, or `ghe.com`. */
 export function isGitHub(address: string): boolean {
@@ -9,42 +11,73 @@ export function isGitHub(address: string): boolean {
   return /(^|\.)github\./.test(host) || /(^|\.)ghe\.com$/.test(host);
 }
 
-/** An answer of `gh api … --jq <a field that is true or false>`, by what each of the two says. */
-export function either<Yes extends string, No extends string>(answer: Answer, yes: Yes, no: No): Said<Yes | No> {
-  const said = answer.status === 0 ? answer.stdout.trim() : "";
-  return said === "true" ? yes : said === "false" ? no : unknownBy(answer);
-}
+/** A repository's address by HTTPS, by SSH, or in SSH's short form, where a host of one letter would be a drive. */
+const BY_HTTPS = /^https?:\/\/(?:[^@/\\?#]+@)?([a-z0-9][\w.-]*)(?::\d+)?\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
+const BY_SSH =
+  /^(?:ssh:\/\/(?:[^@/\\?#]+@)?([a-z0-9][\w.-]*)(?::\d+)?\/|(?:[^@/\\?#:]+@)?([a-z0-9][\w.-]+):\/?)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
+
+/** What tells gh which repository is meant, as variables of its environment, or why nothing is to be asked of it. */
+type Named = { GH_HOST: string; GH_REPO: string } | { why: string };
 
 /**
- * Whether GitHub warns of vulnerable dependencies, by the answer of `gh api repos/{owner}/{repo}/vulnerability-alerts`:
- * no content where the alerts are on, and "not found" where they are off, as to a user who does not administer the
- * repository, since only an administrator reads that setting. `rights` then says which of the two it is, by the answer
- * of `gh api repos/{owner}/{repo} --jq .permissions.admin`.
+ * How gh is told of the repository of `origin`, by its address: always both the host and the repository, or nothing is
+ * asked. Left to itself gh asks its default host, whatever the remote's, and takes a remote named `upstream`, or the
+ * `GH_REPO` of the environment, before `origin`: it would read, and write, another repository.
+ *
+ * The host is GitHub's own, github.com or one under `ghe.com`, or the one of the person's `GH_HOST`, and no other: the
+ * address is the repository's to choose, and gh sends the enterprise token of the environment to whatever host it is
+ * told of. By SSH the address may hold a name that the machine gives a host, as `github.com-work`: `hostnameOf` says
+ * which host that is, or why it is not known. It is given the name as it is written: SSH tells capitals apart.
  */
-export function warningsBy(alerts: Answer, rights: () => Answer): Said<"on" | "off"> {
-  if (alerts.status === 0) return "on";
-  const why = unknownBy(alerts);
-  if (!/\bHTTP 404\b/.test(why.unknown)) return why;
-  const administers = either(rights(), "yes", "no");
-  if (administers === "yes") return "off";
-  const user =
-    administers === "no"
-      ? "gh's user does not: the person looks for it in the repository's settings"
-      : `whether gh's user does is not known: ${administers.unknown}`;
+export function namedBy(
+  address: string,
+  ownHost: string,
+  hostnameOf: (name: string) => string | { why: string },
+): Named {
+  const [, web, webRepository] = BY_HTTPS.exec(address.trim()) ?? [];
+  const [, byUrl, byShortForm, sshRepository] = BY_SSH.exec(address.trim()) ?? [];
+  const name = web ?? byUrl ?? byShortForm;
+  const repository = webRepository ?? sshRepository;
+  if (name === undefined || repository === undefined)
+    return { why: "there is no `origin`, or its address names no repository of a host" };
+  const known = (written: string): string | null => {
+    const host = written.toLowerCase();
+    // github.com is reached by SSH under `ssh.github.com` too, which answers no question.
+    if (/^([a-z0-9-]+\.)?github\.com$/.test(host)) return "github.com";
+    return /^[a-z0-9-]+\.ghe\.com$/.test(host) || host === ownHost.toLowerCase() ? host : null;
+  };
+  const inAddress = known(name);
+  if (inAddress !== null) return { GH_HOST: inAddress, GH_REPO: repository };
+  const hostname = web === undefined ? hostnameOf(name) : name;
+  if (typeof hostname !== "string") return hostname;
+  const host = known(hostname);
+  if (host !== null) return { GH_HOST: host, GH_REPO: repository };
   return {
-    unknown: `GitHub answers "not found" to a user who does not administer the repository, and ${user}`,
+    why: `\`origin\` is on ${hostname}: where that is a server of GitHub Enterprise, the person sets GH_HOST to its name`,
   };
 }
 
-/** The questions to GitHub of one repository, all under one limit: gh is started with no shell, so it stops it. */
-export function asked(root: string): Asking {
-  const ask = asker(spawner(["gh", "api"], root));
-  const repository = "repos/{owner}/{repo}";
+/** How long SSH may take to read its configuration, which asks no host: it may start a program that the person names. */
+const SSH_SECONDS = 5;
+
+/**
+ * The questions to GitHub of `origin`'s repository, all under one limit: gh is started with no shell, so it stops it.
+ * `start` is another than the one that starts programs in a test alone.
+ */
+export function asked(root: string, seconds?: number, start = spawner): Asking {
+  const hostnameOf = (name: string): string | { why: string } => {
+    const answer = asker(start(["ssh", "-G"], root), SSH_SECONDS)([name]);
+    const hostname = answer.status === 0 ? /^hostname (\S+)/im.exec(answer.stdout)?.[1] : undefined;
+    return hostname ?? { why: `ssh does not say which host \`${name}\` is: ${unknownBy(answer).unknown}` };
+  };
+  const named = namedBy(git(root, "remote", "get-url", "origin") ?? "", process.env.GH_HOST ?? "", hostnameOf);
+  const ask: Ask =
+    "why" in named
+      ? (): Answer => ({ status: null, stdout: "", stderr: named.why })
+      : asker(start(["gh", "api"], root, named), seconds);
   return {
-    readers: () => either(ask(repository, "--jq", ".private"), "some", "anyone"),
-    protects: (branch) => either(ask(`${repository}/branches/${branch}`, "--jq", ".protected"), "yes", "no"),
-    warns: () =>
-      warningsBy(ask(`${repository}/vulnerability-alerts`), () => ask(repository, "--jq", ".permissions.admin")),
+    readers: () => either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone"),
+    settings: (branch) => settingsBy(ask, branch),
   };
 }
 

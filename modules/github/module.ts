@@ -13,7 +13,7 @@ const github: Module = {
   title: "a repository that is on GitHub",
   competences: [
     "Which addresses are GitHub's, an Enterprise server's among them",
-    "Who can read the repository there, and whether it protects the default branch and warns of vulnerable dependencies",
+    "Who can read the repository there, and the settings that the plugin wants there, read and put right: the merge, the default branch, the warnings of vulnerable dependencies",
     "How the pull request of a change is opened, and given another text",
     "Which commands of gh merge or approve, for the guards to refuse",
   ],
@@ -24,7 +24,7 @@ const github: Module = {
     program: "gh",
     warnings: "Dependabot alerts",
     holds: (address) => code().isGitHub(address),
-    asked: (root) => code().asked(root),
+    asked: (root, seconds) => code().asked(root, seconds),
     propose: (change) => code().propose(change),
     refuses: (words) => code().refuses(words),
   },

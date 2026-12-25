@@ -402,3 +402,26 @@ test("in PowerShell, where case is no word of the shell's, the `)` ends the comm
   assert.match(powershell('Write-Host "$(case)x"; git push --force') ?? "", /never rewrites/);
   assert.equal(powershell('Write-Host "$(case)"'), null);
 });
+
+test("a command of the plugin that is the person's alone is refused, by each launcher and by the line that they are given", () => {
+  const theirs = /^`honsha host apply` is the person's alone to run: you never do/;
+  for (const line of [
+    "honsha host apply",
+    "cd app && honsha host apply",
+    "/opt/honsha/bin/honsha host apply",
+    "honsha.cmd host apply",
+    'node "C:/x/honsha/base/start.mjs" cli host apply',
+    "node --no-warnings base/start.mjs cli host apply",
+  ])
+    assert.match(shell(line) ?? "", theirs, line);
+  assert.match(powershell('& "C:\\x\\bin\\honsha.ps1" host apply') ?? "", theirs);
+  for (const line of [
+    "honsha host",
+    "honsha doctor",
+    "honsha lesson find host apply",
+    "node base/start.mjs cli host",
+    "node dev/start.mjs host apply",
+    "echo 'honsha host apply'",
+  ])
+    assert.equal(shell(line), null, line);
+});

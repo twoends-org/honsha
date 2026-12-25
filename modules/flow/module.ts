@@ -33,6 +33,7 @@ const flow: Module = {
     passed: "Go on to finish the work.",
     elsewhere: "a work of its own",
   },
+  pullRequests: true,
   unpublished: "a change ends as its open work does, and the person merges it",
   rules: () => ["Change nothing outside a piece of work: before the first change, follow the skill `honsha:work`."],
   guards: { edit: (root, path) => (load("./edits.ts") as typeof import("./edits.ts")).editRefused(root, path) },

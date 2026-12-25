@@ -34,6 +34,8 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.equal(shell(join(repository), "gh pr merge 3 --squash").status, 2);
   assert.equal(shell(repository, "git push --no-verify").status, 2);
   assert.deepEqual(shell(repository, "git push --set-upstream origin work/0001-add-login"), { status: 0, errors: "" });
+  assert.equal(shell(repository, "honsha host apply").status, 2);
+  assert.equal(shell(repository, "node base/start.mjs cli host apply").status, 2);
   assert.deepEqual(shell(repository, "pnpm test"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
 });

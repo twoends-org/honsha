@@ -77,22 +77,25 @@ for (const host of hosts()) {
     test("a host that cannot be asked says why, in a line for each question, and stops nothing", () => {
       // The repository has no remote, and no program is found: nothing leaves the machine.
       const project = projectAt(joinedProject({ provider: host.name }));
+      const asked = host.asked(project.root);
       const { PATH } = process.env;
       process.env.PATH = "";
       try {
         const began = Date.now();
-        const asked = host.asked(project.root);
-        for (const answer of [asked.readers(), asked.protects("main"), asked.warns()]) {
-          assert.ok(typeof answer === "object", JSON.stringify(answer));
-          assert.match(answer.unknown, LINE);
+        const settings = Object.values(asked.settings("main"));
+        for (const answer of [asked.readers(), ...settings.flatMap(({ read, write }) => [read(), write()])]) {
+          assert.ok(typeof answer === "object" && answer !== null, JSON.stringify(answer));
+          // One that the host does not have is refused, whether it can be asked or not.
+          assert.match("refused" in answer ? answer.refused : answer.unknown, LINE);
         }
         assert.ok(Date.now() - began < HOST_SECONDS * 1000);
       } finally {
         process.env.PATH = PATH;
       }
       const lines = projectLines(project).filter((line) => line.includes(host.label));
-      assert.equal(lines.length, 3);
-      for (const line of lines) assert.match(line, /^unknown {2}whether /);
+      // Its five settings, and who can read the repository.
+      assert.equal(lines.length, 6);
+      for (const line of lines) assert.match(line, /^(unknown {2}whether |missing {2}on .+, which it does not offer )/);
     });
 
     test("the way to propose a change names the two branches, its title and its text as they are given", () => {
