@@ -92,16 +92,7 @@ function heldClosed(root: string, work: CurrentWork): void {
   // The commits and not what they leave: one that another took back is still in the history that the push sends, and
   // so is one that a merge brings in, which git's shorter history would leave out.
   const file = work.path.replaceAll("\\", "/");
-  const after = mustGit(
-    root,
-    "log",
-    "--full-history",
-    "--format=%H",
-    `${verified}..HEAD`,
-    "--",
-    ":/",
-    `:(exclude)${file}`,
-  );
+  const after = mustGit(root, "log", "--full-history", "--format=%H", `${verified}..HEAD`, "--", `:(exclude)${file}`);
   if (after !== "") {
     throw new Error(
       `commits were made after the close of ${work.name} verified it, on ${verified.slice(0, 7)}: nobody checked them, and the close is not ` +

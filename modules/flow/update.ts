@@ -44,8 +44,7 @@ interface Stage {
 /** The files that a merge left in conflict, by their path from the top of the repository, each with its versions by stage. */
 function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
   const files = new Map<string, Map<number, Stage>>();
-  // `:/` names the whole repository, whatever folder of it the project's root is.
-  for (const entry of mustGitNames(root, "ls-files", "--unmerged", "--full-name", "--", ":/")) {
+  for (const entry of mustGitNames(root, "ls-files", "--unmerged")) {
     const [, mode = "", blob = "", stage = "", path = ""] = /^(\d+) ([0-9a-f]+) ([123])\t(.+)$/s.exec(entry) ?? [];
     const stages = files.get(path) ?? new Map<number, Stage>();
     stages.set(Number(stage), { mode, blob });
@@ -60,12 +59,9 @@ function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
  * with its reason where it has one: the session resolves them.
  */
 function mendConflicts(root: string, merges: Merge[], log: Log): string[] {
-  // Git names a file from the top of the repository, and the project's root may be a folder inside it.
-  const prefix = mustGit(root, "rev-parse", "--show-prefix");
   const left: string[] = [];
   for (const [path, stages] of unmergedFiles(root)) {
     const shown = shownName(path);
-    const fromRoot = path.startsWith(prefix) ? path.slice(prefix.length) : null;
     // The version that both sides had, the work's and the one brought in: read where each is a plain file, never a
     // link, so that what is written in its place stays in the repository.
     const read = (number: number): string | null => {
@@ -73,21 +69,21 @@ function mendConflicts(root: string, merges: Merge[], log: Log): string[] {
       return stage?.mode.startsWith("100") === true ? git(root, "cat-file", "blob", stage.blob) : null;
     };
     const [base, ours, theirs] = [read(1), read(2), read(3)];
-    const how = fromRoot === null ? undefined : merges.find((each) => each.mends(root, fromRoot));
+    const how = merges.find((each) => each.mends(root, path));
     const mended =
       how !== undefined && (base !== null || !stages.has(1)) && ours !== null && theirs !== null
         ? how.mend(base, ours, theirs)
         : null;
-    if (fromRoot === null || how === undefined || mended === null) {
+    if (how === undefined || mended === null) {
       left.push(shown);
       continue;
     }
-    writeFileSync(join(root, fromRoot), mended.text);
+    writeFileSync(join(root, path), mended.text);
     if (mended.unresolved !== null) {
       left.push(`${shown}: ${mended.unresolved}`);
       continue;
     }
-    mustGit(root, "add", "--", fromRoot);
+    mustGit(root, "add", "--", path);
     log(`mended   ${shown}: ${how.said}`);
   }
   return left;
@@ -143,7 +139,7 @@ export function workUpdate(folder: string, log: Log): void {
   const message = `Merge ${hosted ? "remote-tracking " : ""}branch '${from}' into ${work.branch}`;
   const merged = tryGit(root, "merge", "--no-ff", "--no-edit", "--message", message, ref);
   if (!merged.ok) {
-    if (git(root, "ls-files", "--unmerged", "--", ":/") === "") {
+    if (git(root, "ls-files", "--unmerged") === "") {
       const going = git(root, "rev-parse", "--verify", "--quiet", "MERGE_HEAD") !== null;
       throw new Error(
         `git did not make the merge${going ? ", which is in progress: go back with `git merge --abort`" : ""}\n${merged.output}`,

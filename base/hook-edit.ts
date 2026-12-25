@@ -6,7 +6,7 @@
 import { dirname, relative, resolve } from "node:path";
 import { git } from "./git.ts";
 import { endHook, readInput, unreadRefusal } from "./hook.ts";
-import { findProjectRoot, PROFILE_FILE } from "./paths.ts";
+import { findProjectRoot, onAnotherHost, PROFILE_FILE } from "./paths.ts";
 import { guardedProject, isUnreadable } from "./project.ts";
 import { modulesOn } from "./registry.ts";
 
@@ -17,13 +17,13 @@ interface HookInput {
 
 /**
  * The file that the tool is about to write, as an absolute path with no `.` or `..` left in it, or null where the
- * input names none.
+ * input names none, or one on another host, which is no file of the project and is not asked for.
  */
 function target(input: HookInput): string | null {
   const named = input.tool_input?.file_path ?? input.tool_input?.notebook_path;
   if (typeof named !== "string" || named === "") return null;
   const folder = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
-  return resolve(folder, named);
+  return onAnotherHost(named, folder) ? null : resolve(folder, named);
 }
 
 function refusal(): string | null {

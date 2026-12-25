@@ -30,7 +30,7 @@ import {
   topicProblems,
   wordsHeld,
 } from "./lessons.ts";
-import { placeWithin, sharedFolders, sharedHere, sharedProblems } from "./shared.ts";
+import { placeFromTop, sharedFolders, sharedHere, sharedProblems } from "./shared.ts";
 
 /** What a reading gives, or null where it cannot be read. */
 function read<Read>(reading: () => Read): Read | null {
@@ -171,7 +171,7 @@ function writtenIn(root: string, store: Store, from: string): string {
   }
   if (more.length === 0) return join(root, folder);
   const all = [folder, ...more];
-  const at = placeWithin(root, from);
+  const at = placeFromTop(from);
   const chosen = all.filter((each) => at.startsWith(each)).toSorted((one, other) => other.length - one.length)[0];
   if (chosen !== undefined) return join(root, chosen);
   throw new Error(

@@ -9,7 +9,7 @@
 import { existsSync } from "node:fs";
 import { agentRefusal, ownAgent } from "./agents.ts";
 import { readInput, unreadRefusal } from "./hook.ts";
-import { findProjectRoot } from "./paths.ts";
+import { findProjectRoot, onAnotherHost } from "./paths.ts";
 import { type Project, projectAt } from "./project.ts";
 import { modulesOn, offHere } from "./registry.ts";
 
@@ -26,6 +26,7 @@ function ownRefusal(
   named: string,
   { agent, module }: OwnAgent,
   prompt: string,
+  folder: string,
 ): string | null {
   let awaited: string | null | undefined;
   if (project !== null) {
@@ -38,7 +39,8 @@ function ownRefusal(
       return `the pack that waits for ${named} in this project cannot be told, and the agent does not start: ${error instanceof Error ? error.message : String(error)}`;
     }
   }
-  return agentRefusal({ agent: named, prompt, exists: existsSync, awaited });
+  const exists = (path: string): boolean => !onAnotherHost(path, folder) && existsSync(path);
+  return agentRefusal({ agent: named, prompt, exists, awaited });
 }
 
 /** The project of a folder, null outside one, or why its profile cannot be read. */
@@ -56,13 +58,14 @@ try {
   const { cwd, tool_input: asked } = (input ?? {}) as HookInput;
   const named = typeof asked?.subagent_type === "string" ? asked.subagent_type : null;
   const own = named === null ? null : ownAgent(named);
-  const project = own === null ? null : projectOf(typeof cwd === "string" && cwd !== "" ? cwd : process.cwd());
+  const folder = typeof cwd === "string" && cwd !== "" ? cwd : process.cwd();
+  const project = own === null ? null : projectOf(folder);
   let reason: string | null = null;
   if (input === null) reason = unreadRefusal("say which agent starts or with what prompt");
   else if (project !== null && "why" in project)
     reason = `the pack that waits for ${named} in this project cannot be told, and the agent does not start: ${project.why}`;
   else if (named !== null && own !== null)
-    reason = ownRefusal(project, named, own, typeof asked?.prompt === "string" ? asked.prompt : "");
+    reason = ownRefusal(project, named, own, typeof asked?.prompt === "string" ? asked.prompt : "", folder);
   if (reason !== null) {
     process.stderr.write(`honsha: ${reason}\n`);
     process.exitCode = 2;

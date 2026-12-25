@@ -10,12 +10,11 @@ import {
   shareLessons,
   shareNothing,
   temporaryFolder,
-  temporaryRepository,
 } from "../../base/testing.ts";
 import { addLesson, parseTopic } from "../lessons/lessons.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
 import { workUpdate } from "./update.ts";
-import { hosted, landOnHost, open, told, NOW, PASSES } from "./work-testing.ts";
+import { hosted, landOnHost, open, told, NOW } from "./work-testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -243,29 +242,6 @@ test("where the default branch is not a branch here, nothing is brought in", () 
   fillWork(repository, "0001-add-login");
   mustGit(repository, "branch", "--quiet", "-D", "main");
   assert.match(updating(repository).error, /^main is not a branch here, so nothing was brought in$/);
-});
-
-test("in a project whose root is a folder of the repository, its lessons are mended and a file outside it is named", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "app/honsha.json", `${JSON.stringify({ verify: [PASSES] })}\n`);
-  const outside = "docs/lessons/git.md";
-  const inside = `app/${outside}`;
-  for (const file of [inside, outside]) commitFile(repository, file, topicOf("one"));
-  const app = join(repository, "app");
-  open(app, "add-login", "standard");
-  for (const file of [inside, outside]) writeFileSync(join(repository, file), topicOf("one", "the work's"));
-  fillWork(app, "0001-add-login");
-  const tree = join(temporaryFolder(), "main");
-  mustGit(repository, "worktree", "add", "--quiet", tree, "main");
-  for (const file of [inside, outside]) writeFileSync(join(tree, file), topicOf("one", "brought in"));
-  mustGit(tree, "commit", "--quiet", "--all", "--message", "docs(lessons): add one");
-
-  const { shown, error } = updating(app);
-  assert.match(shown, /^mended {3}app\/docs\/lessons\/git\.md: the lessons of both sides$/m);
-  assert.match(shown, /^conflict docs\/lessons\/git\.md$/m);
-  assert.match(error, /stops at 1 conflict/);
-  assert.deepEqual(symptomsIn(app, outside), ["one", "brought in", "the work's"]);
-  assert.equal(unmerged(repository), outside);
 });
 
 test("a topic's file that a side made a link is not mended, and nothing is written through it", () => {

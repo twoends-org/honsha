@@ -9,7 +9,6 @@ import {
   elsewhereWords,
   ensureHook,
   hooksFolder,
-  hooksPass,
   hooksPlace,
   type HookState,
   OLD_HELD,
@@ -32,7 +31,7 @@ import {
   type Profile,
   readProfile,
 } from "../../base/profile.ts";
-import { guardedProject } from "../../base/project.ts";
+import { guardedProject, refuseInside } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { shownName } from "../../base/text.ts";
 
@@ -200,9 +199,9 @@ export function init(
   { hooks, branch, without = [] }: { hooks?: OwnHookChoice; branch?: string; without?: string[] } = {},
 ): void {
   if (!existsSync(folder)) throw new Error(`${folder} does not exist`);
-  // A project that has joined may be a folder inside its repository; one that joins is the whole repository.
   const root = findProjectRoot(folder) ?? git(folder, "rev-parse", "--show-toplevel");
   if (root === null) throw new Error(`${folder} is not in a git repository: run \`git init\` first`);
+  refuseInside(root);
 
   const profileFile = join(root, PROFILE_FILE);
   if (holdsProfile(root)) {
@@ -248,9 +247,7 @@ export function init(
   const hooksHere = hooksPlace(root);
   const hooksAt = hooksFolder(root, hooksHere) ?? "";
   const on = modulesOn({ modulesOff: guardedProject(root).modulesOff });
-  const pass = hooksPass(root);
-  if (pass !== null) log(pass);
-  for (const { name, title } of pass === null ? on.flatMap(({ gitHooks }) => gitHooks ?? []) : [])
+  for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? []))
     log(hookLine(name, title, ensureHook(root, name, hooks, hooksHere), hooksAt));
   if (!joined && added === 0) return;
   // From here on the project's files change as the project says, and what was just written is the first change.

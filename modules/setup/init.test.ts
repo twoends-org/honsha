@@ -276,17 +276,15 @@ test("from a folder inside the repository it joins the whole repository", () => 
   assert.ok(!existsSync(join(inside, "honsha.json")));
 });
 
-test("in a project that is a folder of its repository it puts in place what that one lacks, and joins no other", () => {
+test("it refuses a profile that is in a folder inside the repository, and writes nothing", () => {
   const repository = startedRepository();
   commitFile(repository, "part/honsha.json", "{}\n");
   mkdirSync(join(repository, "part", "src"));
-  const said: string[] = [];
-  init(join(repository, "part", "src"), (line) => said.push(line));
-  // The git hooks read the profile at the top: that they do nothing here is said, and none is said to be in place.
-  assert.match(said.join("\n"), /^off {6}the git hooks: they read the profile at the top of the repository, /m);
-  assert.doesNotMatch(said.join("\n"), /pre-push|secret check/);
-  assert.ok(existsSync(join(repository, "part", "docs", "project", "vision.md")));
-  assert.ok(!existsSync(join(repository, "honsha.json")) && !existsSync(join(repository, "docs")));
+  assert.throws(
+    () => init(join(repository, "part", "src"), () => {}),
+    /a folder inside the repository .+: the plugin works/,
+  );
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
 
 test("it stops at a profile that is wrong, and writes nothing", () => {

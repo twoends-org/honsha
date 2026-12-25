@@ -115,6 +115,12 @@ test("in a project a line of git's that holds a case inside `$( )` is refused; o
   }
 });
 
+test("the guard stands on a profile that the commands refuse, in a folder inside its repository", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "part/honsha.json", "{}\n");
+  assert.equal(shell(join(repository, "part"), "git push origin main").status, 2);
+});
+
 test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", '{"defaultBranch": "main", "notAKey": 1}\n');

@@ -33,7 +33,7 @@ command -v gitleaks >/dev/null 2>&1 || pass "$@"
 # What it says is taken whole and printed after it ended: written straight to a reader that has gone, as the one of
 # `git commit | head` has, gitleaks would stop before its end and the secret would pass. For the same reason a line
 # that nobody reads ends this hook with its own code, and not before it. A comment on the secret's line that tells
-# gitleaks to look away is not heard: a value that is no secret is silenced in .gitleaksignore alone.
+# gitleaks to look away is not heard: a value that is no secret is let through in a file of gitleaks's own.
 # Gitleaks reads the patch of a git that it starts itself, and a file that the repository's attributes call binary would
 # have no line there: that git, and no hook that runs after this one, is told to read the attributes from an empty tree.
 # One older than 2.41 takes no notice of the variable and says nothing, so it is asked for the option, which it refuses.
@@ -47,7 +47,7 @@ code=$?
 case "$code" in
   0) pass "$@" ;;
   3)
-    echo "honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read; a value that is no secret is silenced by its Fingerprint, on a line of .gitleaksignore." >&2
+    echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". Not by the Fingerprint above: it lets through whatever comes to stand on that line.' >&2
     exit 1
     ;;
   *)

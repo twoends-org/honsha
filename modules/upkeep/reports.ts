@@ -18,8 +18,8 @@ export const assessorsOn = ({ profile }: Pick<Project, "profile">): Assessor[] =
 /** The file as the default branch holds it, or null: there is no such branch, no such file, or no repository. */
 function merged(root: string, defaultBranch: string, file: string): string | null {
   try {
-    // The whole name of the branch, which a tag of its name cannot stand for, and the path from the project's folder.
-    return git(root, "show", `refs/heads/${defaultBranch}:./${file}`);
+    // The whole name of the branch, which a tag of its name cannot stand for.
+    return git(root, "show", `refs/heads/${defaultBranch}:${file}`);
   } catch {
     return null;
   }

@@ -130,7 +130,7 @@ function learntSince(root: string, lessons: LessonText[], since: string | null):
     const known =
       then.get(topic) ??
       new Set(
-        placed("project", topic, git(root, "show", `${since}:./${LESSONS_FOLDER}/${topic}.md`) ?? "").map(
+        placed("project", topic, git(root, "show", `${since}:${LESSONS_FOLDER}/${topic}.md`) ?? "").map(
           ({ text }) => text,
         ),
       );

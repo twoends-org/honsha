@@ -20,6 +20,9 @@ test("a path shows a sensitive change by a whole word of it", () => {
     "hooks/hooks.json",
     ".husky/pre-commit",
     ".claude/settings.json",
+    "packages/one/.claude/settings.json",
+    ".mcp.json",
+    "packages/one/.mcp.json",
     "honsha.json",
     "CODEOWNERS",
     ".gitmodules",
@@ -67,6 +70,8 @@ test("a path that only resembles a sensitive word is not sensitive", () => {
     "README.md",
     "src/roleplay.ts",
     "docs/honsha.json.md",
+    "docs/a.mcp.json",
+    "src/a.claude/b.ts",
   ]) {
     assert.deepEqual(sensitiveReasons([path], []), [], path);
   }

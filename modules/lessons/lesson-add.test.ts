@@ -211,7 +211,7 @@ test("a shared lesson is written from every worktree of the repository that hold
   assert.ok(!existsSync(join(tree, "lessons", "tests.md")));
 });
 
-test("a clone of the repository that holds a shared folder, or another project in it, writes none", () => {
+test("a clone of the repository that holds a shared folder writes none", () => {
   const holder = joinedHolder();
   const clone = join(temporaryFolder(), "clone");
   mustGit(holder, "clone", "--quiet", holder, clone);
@@ -228,24 +228,6 @@ test("a clone of the repository that holds a shared folder, or another project i
     () => lessonAdd(clone, "shared", "build", LOCKFILE, TODAY, () => {}),
     /a shared lesson is written in the repository that holds the shared folder, with a change of it/,
   );
-
-  // A repository of git that holds the shared lessons in a project of its own, and another project.
-  const whole = temporaryRepository();
-  commitFile(whole, "shared/honsha.json", '{ "verify": [] }\n');
-  commitFile(whole, "other/honsha.json", '{ "verify": [] }\n');
-  shareLessons(join(whole, "shared", "lessons"));
-  workNew(join(whole, "other"), { slug: "beside", lane: "quick", now: NOW }, () => {});
-  assert.throws(
-    () => lessonAdd(join(whole, "other"), "shared", "build", LOCKFILE, TODAY, () => {}),
-    /a shared lesson is written in the repository that holds the shared folder, with a change of it/,
-  );
-  assert.ok(!existsSync(join(whole, "other", "lessons")));
-  // A worktree of that repository holds it too.
-  const tree = join(temporaryFolder(), "tree");
-  mustGit(whole, "worktree", "add", "--quiet", "--detach", tree, "main");
-  workNew(join(tree, "shared"), { slug: "inside", lane: "quick", now: NOW }, () => {});
-  lessonAdd(join(tree, "shared"), "shared", "build", LOCKFILE, TODAY, () => {});
-  assert.ok(existsSync(join(tree, "shared", "lessons", "build.md")));
 });
 
 test("a store that does not exist, a wrong topic and a wrong lesson write nothing", () => {

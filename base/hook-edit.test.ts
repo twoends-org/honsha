@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { byShare, commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -65,9 +65,22 @@ test("in a work the plan's approval opens the project, and before it the work's 
   assert.deepEqual(edit(repository, { file_path: "src/new.ts" }), { status: 0, errors: "" });
 });
 
+test("the guard stands on a profile that the commands refuse, in a folder inside its repository", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "part/honsha.json", "{}\n");
+  assert.equal(edit(join(repository, "part"), { file_path: "src/new.ts" }).status, 2);
+});
+
 test("a file outside the project is not the project's, wherever the session is", () => {
   const repository = project();
   assert.equal(edit(repository, { file_path: join(temporaryFolder(), "scratch.txt") }).status, 0);
+});
+
+test("a file that is named on another host is not looked for, and is not the project's", (t) => {
+  const repository = project();
+  const shared = byShare(join(repository, "honsha.json"));
+  if (shared === null) return t.skip("this machine shares no drive");
+  assert.deepEqual(edit(repository, { file_path: shared }), { status: 0, errors: "" });
 });
 
 test("a file is judged by the repository or worktree that holds it, not by a profile beyond its top", () => {

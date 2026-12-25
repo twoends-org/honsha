@@ -2,7 +2,7 @@
 // nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
 import { startContext } from "./context.ts";
 import { dayOf } from "./days.ts";
-import { dropHooksOff, ensureHook, hooksOf, hooksPass, hooksPlace } from "./git-hooks.ts";
+import { dropHooksOff, ensureHook, hooksOf, hooksPlace } from "./git-hooks.ts";
 import { git } from "./git.ts";
 import { readInput } from "./hook.ts";
 import { newerAtStart } from "./newer.ts";
@@ -32,9 +32,7 @@ function start(): string {
   }
   const place = hooksPlace(root);
   dropHooksOff(project, place);
-  // Where the hooks do nothing none is placed, and none is missing: `init` and the doctor say so.
-  const wanted = hooksPass(root) === null ? hooksOf(modulesOn(project.profile)) : [];
-  const missing = wanted.filter(({ name }) =>
+  const missing = hooksOf(modulesOn(project.profile)).filter(({ name }) =>
     ["elsewhere-none", "elsewhere-off", "foreign", "foreign-unmoved", "unplaced"].includes(
       ensureHook(root, name, undefined, place),
     ),

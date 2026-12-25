@@ -3,7 +3,7 @@ import { mkdirSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "./git.ts";
-import { findProjectRoot, holdsProfile, installed } from "./paths.ts";
+import { findProjectRoot, holdsProfile, installed, onAnotherHost } from "./paths.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 
 isolateGit();
@@ -26,6 +26,32 @@ test("the copy of the plugin that Claude Code installed is told by its folder: t
   // A clone, as in development, is named by no commit: its git says which one runs, and the doctor asks it.
   assert.equal(installed(join("home", "projects", "a-plugin")), null);
   assert.equal(installed(join(cache, "a-marketplace", "a-plugin", "1.2.0")), null);
+});
+
+/** Whether a path is on another host, for a session on Windows in this folder. */
+const fromWindows = (path: string, folder = "C:\\work"): boolean => onAnotherHost(path, folder, "win32");
+
+test("a path on another host is told on Windows, but for a share that holds the session's folder and a drive in the long form", () => {
+  for (const path of [
+    "\\\\host\\share\\a",
+    "//host/share/a",
+    "\\\\?\\UNC\\host\\share\\a",
+    "\\\\.\\UNC\\host\\share\\a",
+    "//?/unc/host/share/a",
+  ])
+    assert.equal(fromWindows(path), true, path);
+  for (const path of ["a", "..\\a", "/a", "D:\\a", "\\\\?\\C:\\a", "\\\\.\\c:\\a"])
+    assert.equal(fromWindows(path), false, path);
+  assert.equal(fromWindows("a.txt", "\\\\host\\share\\work"), false);
+  assert.equal(fromWindows("//HOST/share/other", "\\\\host\\share\\work"), false);
+  assert.equal(fromWindows("//host/other/a", "\\\\host\\share\\work"), true);
+  // A share in its long form is the same one, and another host's in that form is not.
+  const long = "\\\\?\\UNC\\host\\share\\work";
+  assert.equal(fromWindows(`${long}\\a`, "\\\\host\\share\\work"), false);
+  assert.equal(fromWindows("\\\\host\\share\\a", long), false);
+  assert.equal(fromWindows("\\\\?\\UNC\\other\\share\\a", long), true);
+  assert.equal(fromWindows("\\\\?\\UNC\\host", "C:\\work"), true);
+  assert.equal(onAnotherHost("//host/share/a", "/work", "linux"), false);
 });
 
 test("a folder of a project, and one that does not exist yet in it, find the project's top", () => {

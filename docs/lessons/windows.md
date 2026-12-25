@@ -22,7 +22,7 @@
 
 - Symptom: on Windows, path.relative from a project's root to a file that git named from --show-toplevel climbed out of the repository in a test, though both were in it.
 - Cause: the temporary folder that Node.js gives may hold the 8.3 short name of a folder of its path, where git's --show-toplevel gives the long one: the two name one folder and share no prefix.
-- Do: take a path that git names from the top of the repository to the project's root with git rev-parse --show-prefix, as workUpdate in modules/flow/update.ts does; never compare a folder that git gives with one that Node.js gives.
+- Do: ask git itself for a folder's place in its repository, with git rev-parse --show-prefix, as placeInRepository in modules/lessons/shared.ts does; never compare a folder that git gives with one that Node.js gives.
 
 ## 2026-12-24
 

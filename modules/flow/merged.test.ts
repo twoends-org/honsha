@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { heldInOwnCommits } from "./merged.ts";
 import { workClear } from "./update.ts";
 import { capture, hosted, landOnHost, open, unknown, PASSES } from "./work-testing.ts";
@@ -230,44 +230,6 @@ test("a work of a thousand files that was merged as one commit is cleared: git i
     capture((log) => workClear(repository, log)),
     leftBranch("0002-many-more", "3 commits"),
   );
-});
-
-test("in a project whose root is a folder of the repository, a commit made after the host's one commit keeps the work", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "app/honsha.json", `${JSON.stringify({ verify: [PASSES] })}\n`);
-  const app = join(repository, "app");
-  const tree = join(temporaryFolder(), "first");
-  mustGit(repository, "worktree", "add", "--quiet", "--detach", tree, "main");
-  open(join(tree, "app"), "first");
-  mustGit(tree, "add", "--all");
-  mustGit(tree, "commit", "--quiet", "--message", "docs(work): open first");
-  commitFile(tree, "app/feature.txt", "one\n");
-  squashHere(repository, "work/0001-first");
-  commitFile(tree, "app/feature.txt", "one\nand a line after the merge\n");
-
-  const shown = capture((log) => workClear(app, log));
-  assert.match(shown, leftBranch("0001-first", "3 commits"));
-  assert.doesNotMatch(shown, /^cleared/m);
-  assert.equal(mustGit(tree, "branch", "--show-current"), "work/0001-first");
-
-  // Once the default branch holds that too, in a commit of its own, the work is cleared.
-  commitFile(repository, "app/feature.txt", "one\nand a line after the merge\n");
-  assert.match(
-    capture((log) => workClear(app, log)),
-    /^cleared {2}work\/0001-first, whose changes main holds in commits of its own$/m,
-  );
-});
-
-test("in a project whose root is a folder of the repository, a commit outside the folder is one of the branch's, whatever git leaves out", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "app/honsha.json", "{}\n");
-  mustGit(repository, "config", "diff.relative", "true");
-  mustGit(repository, "switch", "--create", "side");
-  commitFile(repository, "app/one.txt", "one\n");
-  commitFile(repository, "outside.txt", "one\n");
-  mustGit(repository, "switch", "main");
-  commitFile(repository, "app/one.txt", "one\n");
-  assert.equal(heldInOwnCommits(join(repository, "app"), "refs/heads/main", "refs/heads/side"), "not");
 });
 
 test("a branch whose commits name no file, as one with an empty commit after its merge, shows no merge as one commit and stays", () => {

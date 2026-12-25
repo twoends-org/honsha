@@ -10,7 +10,20 @@
   ],
   "coverageReport": "coverage/lcov.info",
   "coverageMinimum": 90,
-  "sensitivePaths": ["base", "bin", "hooks", "dev/scans.ts", "modules/guards", "modules/review", "modules/security"],
+  "sensitivePaths": [
+    ".claude-plugin",
+    "base",
+    "bin",
+    "dev/scans.ts",
+    "dev/site.ts",
+    "hooks",
+    "modules/github",
+    "modules/guards",
+    "modules/quality",
+    "modules/review",
+    "modules/security",
+    "modules/setup"
+  ],
   "outdated": ["pnpm outdated"],
   "publish": ["claude plugin update honsha@honsha"]
 }

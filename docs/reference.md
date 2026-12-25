@@ -73,8 +73,8 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 What the plugin asks of a project, whatever its profile says:
 
 - **Node.js 26 or later** is the `node` of the PATH in the repository's folder, on every machine that uses the plugin there.
-- **The places are fixed**: `honsha.json` at the top, `docs/project/`, and the other folders of `docs/` that the modules
-  write in.
+- **The places are fixed**: `honsha.json` at the top of the repository, since one in a folder inside it is refused,
+  `docs/project/`, and the other folders of `docs/` that the modules write in.
 - **The commands of the profile** run in `sh`, on Windows too.
 - **A check at least**: with `quality` on and `verify` empty, no change can be reviewed or finished.
 - **Coverage**, where it is wanted, is a report in LCOV.

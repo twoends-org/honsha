@@ -1,11 +1,12 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { mustGit } from "../../base/git.ts";
+import { mustGit, tryGit } from "../../base/git.ts";
 import { isDependencyFile, isLockfile } from "../../base/manifests.ts";
 import { commitFile, isolateGit, madeUpToken, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
 import { GIT, installHint, isTooOld } from "../../base/tools.ts";
 import {
+  LET_THROUGH,
   missingScanner,
   readGitleaks,
   readOsv,
@@ -21,7 +22,7 @@ import { test } from "node:test";
 isolateGit();
 
 test("a version is too old below the oldest that the plugin can use", () => {
-  assert.ok(isTooOld("8.18.4", [8, 19]));
+  assert.ok(isTooOld("8.24.3", GITLEAKS.oldest ?? [0, 0]));
   assert.ok(isTooOld("7.6.1", [8, 19]));
   assert.ok(!isTooOld("8.19.0", [8, 19]));
   assert.ok(!isTooOld("9.0", [8, 19]));
@@ -346,12 +347,144 @@ test(
     assert.equal(result.state, "partial");
     assert.equal(
       scanLine(result),
-      "secrets, gitleaks: no secret in the history, but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read",
+      "secrets, gitleaks: no secret in the history, but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)",
     );
     commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
     assert.equal(scanSecrets(repository, temporaryFolder(), old).state, "findings");
   },
 );
+
+test(
+  "a secret that a merge brings in by itself is found, in the history and in a change's commits",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "a.txt", "a\n");
+    mustGit(repository, "switch", "--quiet", "--create", "side");
+    commitFile(repository, "b.txt", "b\n");
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "c.txt", "c\n");
+    mustGit(repository, "merge", "--quiet", "--no-commit", "side");
+    assert.equal(scanSecrets(repository, temporaryFolder()).state, "clean");
+    commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+    assert.equal(mustGit(repository, "rev-list", "--count", "--merges", "HEAD"), "1");
+    assert.match(scanSecrets(repository, temporaryFolder()).detail, /^1 finding, /);
+    assert.match(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).detail, /^1 finding, /);
+  },
+);
+
+/** Merges these branches into main with a file that no branch holds so, as whoever resolves a merge can write it. */
+function mergeAdding(repository: string, branches: string[], file: string, text: string): void {
+  tryGit(repository, "merge", "--quiet", "--no-commit", "--no-ff", ...branches);
+  commitFile(repository, file, text);
+}
+
+test(
+  "what a merge of two branches adds as its conflict is solved is found, and let through by an entry that holds for the file too",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "a.js", "one\n");
+    mustGit(repository, "switch", "--quiet", "--create", "side");
+    commitFile(repository, "a.js", "two\n");
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "a.js", "three\n");
+    const token = madeUpToken();
+    mergeAdding(repository, ["side"], "a.js", `export const token = "${token}";\n`);
+    assert.equal(mustGit(repository, "rev-list", "--count", "--merges", "HEAD"), "1");
+    const { state, log } = scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" });
+    assert.equal(state, "findings");
+    const [{ File: file }] = JSON.parse(readFileSync(log ?? "", "utf8"));
+    // Git writes a line of its own on the conflict, and gitleaks then takes the name as the line `+++` gives it.
+    assert.equal(file, "b/a.js");
+    const entry = `condition = "AND"\npaths = ['''^(b/)?a\\.js$''']\nregexes = ['''^${token}$''']\n`;
+    writeFileSync(join(repository, ".gitleaks.toml"), `[extend]\nuseDefault = true\n\n[[allowlists]]\n${entry}`);
+    assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).state, "clean");
+  },
+);
+
+test("a merge of more than two branches is said not to be read", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  for (const name of ["one", "two"]) {
+    mustGit(repository, "switch", "--quiet", "--create", name, "main");
+    commitFile(repository, `${name}.txt`, "a\n");
+  }
+  mustGit(repository, "switch", "--quiet", "main");
+  mergeAdding(repository, ["one", "two"], "settings.js", `export const token = "${madeUpToken()}";\n`);
+  const merge = mustGit(repository, "rev-parse", "HEAD").slice(0, 12);
+  for (const commits of [undefined, "HEAD^1..HEAD"]) {
+    const { state, detail } = scanSecrets(repository, temporaryFolder(), commits === undefined ? {} : { commits });
+    assert.equal(state, "partial");
+    assert.ok(detail.includes(`git shows nothing of what ${merge} adds, a merge of more than two branches`), detail);
+  }
+  assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "one..two" }).state, "clean");
+  // Beside a secret that was found it is said too.
+  commitFile(repository, "more.js", `export const token = "${madeUpToken()}";\n`);
+  const found = scanSecrets(repository, temporaryFolder());
+  assert.equal(found.state, "findings");
+  assert.ok(found.detail.includes(`git shows nothing of what ${merge} adds`), found.detail);
+});
+
+test("a stash that holds untracked files is no merge of many branches", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  writeFileSync(join(repository, "b.txt"), "b\n");
+  mustGit(repository, "stash", "push", "--quiet", "--include-untracked");
+  assert.notEqual(mustGit(repository, "rev-list", "--min-parents=3", "--all"), "");
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "clean");
+});
+
+test(
+  "a value that is no secret is let through by its file and its value, both whole, and by nothing less",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const token = madeUpToken();
+    commitFile(repository, "settings.js", `export const token = "${token}";\n`);
+    const lettingThrough = (file: string, value: string): string => {
+      const entry = `condition = "AND"\npaths = ['''^${file}$''']\nregexes = ['''^${value}$''']\n`;
+      writeFileSync(join(repository, ".gitleaks.toml"), `[extend]\nuseDefault = true\n\n[[allowlists]]\n${entry}`);
+      return scanSecrets(repository, temporaryFolder()).state;
+    };
+    assert.equal(lettingThrough("settings\\.js", token), "clean");
+    assert.equal(lettingThrough("settings\\.js", token.slice(0, -1)), "findings");
+    assert.equal(lettingThrough("other\\.js", token), "findings");
+  },
+);
+
+test("the hook of the commits says how a value is let through in the words of the scan", () => {
+  const hook = readFileSync(join(import.meta.dirname, "pre-commit"), "utf8");
+  assert.ok(hook.includes(`by ${LET_THROUGH}. `));
+});
+
+test("a file of dependencies that git holds and ignores is said, since the scanner passes over it", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "app/package-lock.json", "{}\n");
+  commitFile(repository, "notes.txt", "a\n");
+  // Whatever the scanner would say: it is not asked.
+  const scan = (): unknown => {
+    const { state, detail } = scanDependencies(repository, temporaryFolder(), "honsha-no-such-scanner");
+    return { state, ignored: /^git holds and ignores (.+), and osv-scanner passes over/.exec(detail)?.[1] };
+  };
+  assert.deepEqual(scan(), { state: "missing", ignored: undefined });
+  commitFile(repository, ".gitignore", "notes.txt\n");
+  assert.deepEqual(scan(), { state: "missing", ignored: undefined });
+  commitFile(repository, ".gitignore", "*.json\n*.txt\ninstalled/\n");
+  mkdirSync(join(repository, "installed"));
+  writeFileSync(join(repository, "installed", "a.js"), "a\n");
+  assert.deepEqual(scan(), { state: "failed", ignored: "app/package-lock.json" });
+});
+
+test("in a copy that holds nothing else, a file of dependencies that git holds and ignores is read", withOsv, () => {
+  const repository = temporaryRepository();
+  const lockfile = { name: "a", lockfileVersion: 3, packages: { "node_modules/ms": { version: "2.1.3" } } };
+  commitFile(repository, "package-lock.json", JSON.stringify(lockfile));
+  commitFile(repository, ".gitignore", "*.json\n");
+  const { state, log } = scanPackages(repository, temporaryFolder());
+  assert.equal(state, "clean");
+  assert.match(readFileSync(log ?? "", "utf8"), /"name": "ms"/);
+});
 
 test("gitleaks that cannot read its configuration failed, and what it printed is kept", withGitleaks, () => {
   const repository = temporaryRepository();

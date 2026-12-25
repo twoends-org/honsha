@@ -2,7 +2,7 @@
 
 import { existsSync, lstatSync } from "node:fs";
 import { homedir } from "node:os";
-import { basename, dirname, join, resolve } from "node:path";
+import { basename, dirname, join, resolve, win32 } from "node:path";
 import { fileURLToPath } from "node:url";
 
 export const PLUGIN_ROOT = resolve(dirname(fileURLToPath(import.meta.url)), "..");
@@ -49,6 +49,23 @@ export function holdsProfile(folder: string): boolean {
   } catch {
     return false;
   }
+}
+
+/**
+ * Whether to look for a path is to ask another host for it: on Windows one that opens with two slashes names a share,
+ * and the host that it names is sent the person's credentials. A session may be given such a path by what it reads, so a
+ * hook asks this before it asks the file system. A share that holds the session's own folder was opened already, and a
+ * drive of this machine in the long form, as `\\?\C:\`, is no share.
+ */
+export function onAnotherHost(path: string, folder: string, platform = process.platform): boolean {
+  if (platform !== "win32") return false;
+  // The long form of a share, `\\?\UNC\host\share`, is the same share.
+  const rootOf = (each: string): string => {
+    const whole = win32.resolve(folder, each).replace(/^\\\\[?.]\\UNC\\(?=[^\\]+\\[^\\])/i, "\\\\");
+    return win32.parse(whole).root.toLowerCase();
+  };
+  const root = rootOf(path);
+  return root.startsWith("\\\\") && !/^\\\\[?.]\\[a-z]:\\$/.test(root) && root !== rootOf(folder);
 }
 
 /**

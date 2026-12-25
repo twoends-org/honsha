@@ -54,7 +54,7 @@ const SENSITIVE: [RegExp, string][] = [
   ],
   // At the root alone: `src/hooks/` holds a framework's hooks, which are code like any other.
   [/^(hooks|\.husky|\.githooks)\//, "hooks, which run by themselves"],
-  [/^\.claude\//, "the session's own settings, hooks and permissions"],
+  [/(^|\/)(\.claude\/|\.mcp\.json$)/, "the session's own settings, hooks, permissions and servers"],
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 

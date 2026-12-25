@@ -9,7 +9,7 @@ import { isDependencyFile } from "../../base/manifests.ts";
 import type { Change, Passed } from "../../base/module.ts";
 import { type Project, stateFolder } from "../../base/project.ts";
 import { treeAt } from "../../base/worktrees.ts";
-import { scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
+import { LET_THROUGH, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
 import { settingsOf } from "./settings.ts";
 import { broughtIn, holeSaid, readHoles, takenBy } from "./vulnerabilities.ts";
 
@@ -30,10 +30,7 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): P
     return { line: `passed   ${said}`, problem: null, packed, proves: [said] };
   }
   if (result.state === "partial") {
-    // The diffs of a change ask for the same git, and stop the commands before this: nothing goes on without it.
-    return stopped(
-      `gitleaks could not read all of the change's commits: ${result.detail}. \`honsha doctor\` says how to update git`,
-    );
+    return stopped(`gitleaks could not read all of the change's commits: ${result.detail}`);
   }
   if (result.state === "missing") {
     const said = "not installed, so nothing read the change's commits for secrets";
@@ -49,7 +46,7 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): P
     `gitleaks found a secret in the change's commits (${result.detail}): \`${result.log}\`. A secret that was committed is ` +
       "compromised, and a later commit does not take it out of the branch: stop and tell the person, who has it changed " +
       "where it is used and decides how its commit leaves the branch. Where it is no secret, the person alone decides to " +
-      "silence the scanner for it: the finding's `Fingerprint`, from that file, on a line of `.gitleaksignore`",
+      `let it through: by ${LET_THROUGH}`,
   );
 }
 

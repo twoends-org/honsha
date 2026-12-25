@@ -81,8 +81,7 @@ export const unsure = (output: string): { unsure: string } => ({
  * or where its commits name no file, as an empty one, and nothing shows a squash; or what git said, where it could not
  * answer. The commits are asked and not the two tips, since a merge of the two would pass over a commit that sets a
  * line back, or takes out a file that the work added. `-c` has git name what a merge commit changed from all its
- * parents too. Git names a path from the top of the repository and reads a pattern from the folder where it runs, which
- * may be a folder inside it: each path is given as it is written, from the top.
+ * parents too. Each path is given as it is written, and not as a pattern.
  */
 export function heldInOwnCommits(root: string, local: string, ref: string): "held" | "not" | { unsure: string } {
   const log = [

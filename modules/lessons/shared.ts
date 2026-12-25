@@ -78,8 +78,8 @@ function placeInRepository(folder: string): { common: string; prefix: string } |
 }
 
 /**
- * Where a project's own repository holds shared folders, each from the project's root and with a `/` at its end: empty
- * where the folder is the root itself.
+ * Where a project's own repository holds shared folders, each from its top and with a `/` at its end: empty where the
+ * folder is the top itself.
  * Every worktree of the repository holds it, whichever of them the machine names. A clone is another repository.
  */
 export function sharedHere(root: string): string[] {
@@ -88,17 +88,12 @@ export function sharedHere(root: string): string[] {
   if (here === null) return [];
   return folders.flatMap((folder) => {
     const there = placeInRepository(folder);
-    if (there === null || relative(here.common, there.common) !== "" || !there.prefix.startsWith(here.prefix))
-      return [];
-    return [there.prefix.slice(here.prefix.length)];
+    return there === null || relative(here.common, there.common) !== "" ? [] : [there.prefix];
   });
 }
 
-/** A folder's place from the project's root, in the form of `sharedHere`: empty where git reads none. */
-export function placeWithin(root: string, folder: string): string {
-  const [here, there] = [placeInRepository(root), placeInRepository(folder)];
-  return here !== null && there?.prefix.startsWith(here.prefix) === true ? there.prefix.slice(here.prefix.length) : "";
-}
+/** A folder's place from the top of its repository, in the form of `sharedHere`: empty where git reads none. */
+export const placeFromTop = (folder: string): string => placeInRepository(folder)?.prefix ?? "";
 
 /** The lines of `honsha doctor` on what the file names and is not there, or on what is wrong with the file. */
 export function sharedProblems(home: string): string[] {

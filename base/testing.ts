@@ -3,7 +3,17 @@
 
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
-import { chmodSync, cpSync, mkdirSync, mkdtempSync, readdirSync, realpathSync, rmSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  chmodSync,
+  cpSync,
+  mkdirSync,
+  mkdtempSync,
+  readdirSync,
+  realpathSync,
+  rmSync,
+  writeFileSync,
+} from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { mustGit } from "./git.ts";
@@ -80,6 +90,16 @@ export function madeUpToken(): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   const body = Array.from({ length: 36 }, () => letters[randomInt(letters.length)]).join("");
   return ["ghp", body].join("_");
+}
+
+/**
+ * A path of this machine by the share that Windows gives of its drive, which names a host as any share does; null where
+ * there is none, as on another system.
+ */
+export function byShare(path: string): string | null {
+  const [, drive = "", rest = ""] = /^([a-z]):[\\/](.*)$/i.exec(path) ?? [];
+  const shared = `//localhost/${drive}$/${rest.replaceAll("\\", "/")}`;
+  return drive !== "" && existsSync(shared) ? shared : null;
 }
 
 /**

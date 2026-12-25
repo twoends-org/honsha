@@ -12,7 +12,6 @@ import {
   ensureHook,
   type FoundHook,
   hooksFolder,
-  hooksPass,
   hooksPlace,
   OLD_HELD,
   shownTemplate,
@@ -150,9 +149,7 @@ export function doctor(
   const place = hooksPlace(root);
   const hooksAt = hooksFolder(root, place) ?? "";
   dropHooksOff(project, place);
-  const pass = hooksPass(root);
-  if (pass !== null) log(pass);
-  for (const { name, title } of pass === null ? on.flatMap(({ gitHooks }) => gitHooks ?? []) : []) {
+  for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? [])) {
     const state = ensureHook(root, name, undefined, place);
     log(hookLine(name, title, state, hooksAt));
     if (state === "not-a-repository") return;

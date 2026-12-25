@@ -1,7 +1,7 @@
 // What the commands share to know where they are: the project that has joined, and the folder of the plugin's state
 // inside git's own.
 
-import { readFileSync, statSync } from "node:fs";
+import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { kindIn } from "./files.ts";
@@ -16,6 +16,24 @@ export interface Project {
   profile: Profile;
 }
 
+/**
+ * Refuses a profile in a folder inside its repository, where a `.git` lies above it and none beside it. Git names files
+ * from the top of the repository, and reads its hooks there: what is listed in the profile would match none of them, and
+ * a safeguard that finds nothing lets everything through. A folder that no repository holds is not refused here.
+ */
+export function refuseInside(root: string): void {
+  let top = root;
+  while (!existsSync(join(top, ".git"))) {
+    const parent = dirname(top);
+    if (parent === top) return;
+    top = parent;
+  }
+  if (top === root) return;
+  throw new Error(
+    `${PROFILE_FILE} is in ${root}, a folder inside the repository ${top}: the plugin works on a whole repository, by a profile at its top. Stop and tell the person, who has it moved there with the documents that go with it`,
+  );
+}
+
 export function projectAt(folder: string): Project {
   const root = findProjectRoot(folder);
   if (root === null) {
@@ -24,6 +42,7 @@ export function projectAt(folder: string): Project {
         "Joining is the person's to ask for, with `/honsha:join`: run no `honsha init` on your own",
     );
   }
+  refuseInside(root);
   const profile = readProfile(root);
   return { root, profile: { ...profile, modulesOff: offFor(root, profile.defaultBranch, profile.modulesOff) } };
 }

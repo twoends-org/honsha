@@ -313,7 +313,7 @@ test("a scan that could not read every file stops the work, and is no secret fou
   assert.equal(line, "");
   assert.equal(
     problem,
-    "gitleaks could not read all of the change's commits: no secret in the change's commits, but git is old. `honsha doctor` says how to update git",
+    "gitleaks could not read all of the change's commits: no secret in the change's commits, but git is old",
   );
 });
 

@@ -64,6 +64,6 @@ Each opens again only where the person opens it, or on the condition said.
 - A sturdier shell guard, or the hunt for the rare forms that it does not read.
 - A detector of duplicates, but for the sentences that `honsha upkeep` compares.
 - A store of lessons for what is proposed to the plugin, and a list of what is left over.
-- The git hooks for a project in a subfolder of its repository, which `honsha init` and `honsha doctor` say not to act
-  there: until a repository holds more projects than one.
+- A project in a folder inside its repository, which every command refuses: until a repository holds more projects than
+  one.
 - Windows in the plugin's pipeline.

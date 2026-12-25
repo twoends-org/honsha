@@ -97,18 +97,6 @@ test("a tag named as the default branch is not taken for it", () => {
   assert.equal(days(repository).security, "2026-12-01");
 });
 
-test("a project in a folder of its repository is read from that folder", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "README.md", "# A repository of many\n");
-  mustGit(repository, "switch", "--create", "work/0006-early");
-  mustGit(repository, "switch", "main");
-  commitFile(repository, `packages/one/${SECURITY}`, report("2026-12-01"));
-  mustGit(repository, "switch", "work/0006-early");
-  mkdirSync(join(repository, "packages", "one"), { recursive: true });
-
-  assert.equal(days(join(repository, "packages", "one")).security, "2026-12-01");
-});
-
 test("where there is no default branch, in a repository with no commit or a folder that is none, the files are read", () => {
   for (const folder of [temporaryRepository(), temporaryFolder()]) {
     assert.deepEqual(days(folder), { security: null, quality: null });

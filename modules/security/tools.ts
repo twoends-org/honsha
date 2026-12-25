@@ -7,8 +7,8 @@ export const GITLEAKS: Tool = {
   install: { win32: "winget install --id Gitleaks.Gitleaks --exact", darwin: "brew install gitleaks" },
   linux: [["brew", "brew install gitleaks"]],
   page: "https://github.com/gitleaks/gitleaks/releases",
-  // `gitleaks git`, which reads a range of commits, came with 8.19.
-  oldest: [8, 19],
+  // The entry `[[allowlists]]` of its configuration, by which a value is let through, came with 8.25.
+  oldest: [8, 25],
 };
 
 /**

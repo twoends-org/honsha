@@ -72,7 +72,7 @@ function closedSince(root: string, since: string | null): ClosedWork[] {
     .map((file) => ({ name: file.slice(0, -".md".length), text: readFileSync(join(folder, file), "utf8") }))
     .filter(({ name, text }) => highestNumber([name]) > 0 && isClosed(text))
     .filter(({ name, text }) => {
-      const then = since === null ? null : git(root, "show", `${since}:./${WORK_FOLDER}/${name}.md`);
+      const then = since === null ? null : git(root, "show", `${since}:${WORK_FOLDER}/${name}.md`);
       return then === null || then.trim() !== text.replaceAll("\r\n", "\n").trim();
     });
 }

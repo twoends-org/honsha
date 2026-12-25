@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { renameSync, symlinkSync } from "node:fs";
+import { renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { currentWork } from "../modules/flow/current.ts";
 import { baseOf } from "./change.ts";
@@ -157,6 +157,23 @@ test("the work of a branch is read from its file, which is missing where it is n
     () => currentWork(repository),
     /^Error: docs\/work\/0001-a\.md is a symbolic link, or lies behind one, and it is the file of this branch's work, which is read through none, since a link that a repository holds may lead out of it: stop and tell the person$/,
   );
+});
+
+test("a profile in a folder inside its repository is refused, in a worktree too, and one that no repository holds is not", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "app/honsha.json", "{}\n");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", ".side");
+  for (const top of [repository, join(repository, ".side")])
+    assert.throws(
+      () => projectAt(join(top, "app")),
+      ({ message }: Error) =>
+        message.startsWith(`honsha.json is in ${join(top, "app")}, a folder inside the repository ${top}: `),
+    );
+  commitFile(repository, "honsha.json", "{}\n");
+  assert.equal(projectAt(repository).root, repository);
+  const folder = temporaryFolder();
+  writeFileSync(join(folder, "honsha.json"), "{}\n");
+  assert.equal(projectAt(folder).root, folder);
 });
 
 const NO_PROFILE =

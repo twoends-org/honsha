@@ -20,7 +20,6 @@ import {
 import { join, relative, resolve } from "node:path";
 import { git, gitValue } from "./git.ts";
 import type { Module } from "./module.ts";
-import { holdsProfile } from "./paths.ts";
 import type { Project } from "./project.ts";
 import { allModules, modulesOffIn } from "./registry.ts";
 import { shownName } from "./text.ts";
@@ -127,19 +126,6 @@ export const hooksPlace = (root: string): HooksPlace => ({
  */
 export function hooksFolder(root: string, { folder, value } = hooksPlace(root)): string | null {
   return value === "" ? "" : (folder?.replaceAll("\\", "/") ?? null);
-}
-
-/**
- * Why the git hooks of the plugin do nothing in a project, as a line, or null where they act: they read the profile at
- * the top of the repository, and a project may be a folder inside it.
- */
-export function hooksPass(root: string): string | null {
-  const top = git(root, "rev-parse", "--show-toplevel");
-  if (top === null || holdsProfile(top) || git(root, "rev-parse", "--show-prefix") === "") return null;
-  return (
-    "off      the git hooks: they read the profile at the top of the repository, and this project is a folder inside it. " +
-    "No commit and no push is checked here by them"
-  );
 }
 
 /**

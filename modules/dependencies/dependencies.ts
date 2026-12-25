@@ -71,7 +71,7 @@ function branchLines(others: Map<string, OtherBranch>, files: string[], defaultB
 function changedHere(root: string, base: string, account: string[]): string[] {
   const names = [
     ...mustDiffNames(root, "--name-only", "--no-renames", base),
-    ...mustGitNames(root, "ls-files", "--others", "--exclude-standard", "--full-name"),
+    ...mustGitNames(root, "ls-files", "--others", "--exclude-standard"),
   ];
   return [...new Set(names)].filter((name) => !account.includes(name)).toSorted();
 }

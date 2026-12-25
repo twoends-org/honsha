@@ -7,7 +7,7 @@ import { review } from "../modules/review/rounds.ts";
 import { assess } from "../modules/upkeep/assess.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { byShare, commitFile, isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -150,6 +150,12 @@ test("a reviewer starts with the path of its pack, and with nothing more", () =>
   assert.equal(starts("honsha:reviewer", "Please review my change.").status, 2);
   assert.equal(starts("honsha:reviewer", `Pack: ${pack.replace("pack.md", "missing/pack.md")}`).status, 2);
   assert.equal(starts("honsha:reviewer", undefined).status, 2);
+});
+
+test("a pack that is named on another host is not looked for, and the agent does not start", (t) => {
+  const shared = byShare(packFile("pack.md"));
+  if (shared === null) return t.skip("this machine shares no drive");
+  assert.equal(starts("honsha:reviewer", `Pack: ${shared}`).status, 2);
 });
 
 test("outside a project an assessor starts with a pack too", () => {

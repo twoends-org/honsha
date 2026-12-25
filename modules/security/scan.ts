@@ -3,14 +3,16 @@
 // what a tool printed stays in git's folder: a finding is read there, and no secret reaches a committed file.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributesPassedOver } from "../../base/git.ts";
+import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
+import { isDependencyFile } from "../../base/manifests.ts";
 import { spawnSync, gitStarterEnvironment } from "../../base/programs.ts";
+import { shownName } from "../../base/text.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
   | "clean"
   | "findings"
-  /** The scanner found nothing, and git was too old to show it every file: `detail` says what was not read. */
+  /** The scanner found nothing in what git showed it, which was not all: `detail` says what was not read. */
   | "partial"
   /** The scanner ran and did not end as a scan does: nothing is known. */
   | "failed"
@@ -139,7 +141,39 @@ interface SecretScan {
   passedOver?: typeof attributesPassedOver;
 }
 
-const NOT_READ = "but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read";
+const NOT_READ =
+  "but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)";
+
+/**
+ * What `git log` shows of a merge of two branches: what it holds beside what git joins by itself. Left to itself it shows
+ * nothing, and of a merge of more branches it shows nothing either way.
+ */
+const MERGES = "--diff-merges=remerge";
+
+/** What gitleaks asks `git log` for by itself, where it is given nothing. */
+const HISTORY = "--full-history --all";
+
+/**
+ * How a value that is no secret is let through, by one entry of a file that the security reviewer always reads. The
+ * scanner's own Fingerprint is not asked for: the one of a commit is no more once the change goes out as another commit,
+ * and the one of what is staged silences the line for whatever comes to stand there. The entry names no rule, since what
+ * one lets through another takes for its own. `pre-commit` says the same words.
+ */
+export const LET_THROUGH =
+  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND"';
+
+/**
+ * What to say of a merge of more than two branches among these commits, or among all: git shows nothing of what one adds.
+ * A stash that holds untracked files is made as such a merge, and is no part of the history.
+ */
+function manyMerged(root: string, commits: string | undefined): string[] {
+  const among = commits === undefined ? ["--exclude=refs/stash", "--all"] : [commits];
+  const merge = git(root, "rev-list", "--min-parents=3", "--max-count=1", ...among);
+  if (!merge) return [];
+  return [
+    `but git shows nothing of what ${merge.slice(0, 12)} adds, a merge of more than two branches: made again, it is one merge for each`,
+  ];
+}
 
 /** Reads commits for secrets: the history of every branch, or the commits that are named. */
 export function scanSecrets(
@@ -153,7 +187,7 @@ export function scanSecrets(
   const said = join(folder, "gitleaks.log");
   rmSync(said, { force: true });
   // A comment on the secret's own line would silence gitleaks, in a file that nobody reads for security: what is no
-  // secret is silenced in `.gitleaksignore` alone, which the security reviewer always reads.
+  // secret is let through in a file that the security reviewer always reads, as `LET_THROUGH` says.
   const args = [
     "git",
     "--no-banner",
@@ -164,8 +198,8 @@ export function scanSecrets(
     "json",
     "--report-path",
     report,
+    `--log-opts=${MERGES} ${commits ?? HISTORY}`,
   ];
-  if (commits !== undefined) args.push(`--log-opts=${commits}`);
   // Gitleaks reads the patches of a git that it starts itself: an attribute of the repository that calls a file binary
   // would leave its lines out of them, and the scan would find nothing in it.
   let attributes: string | null = null;
@@ -210,15 +244,26 @@ export function scanSecrets(
   const log = slashes(written === null ? said : report);
   const read = commits === undefined ? "the history" : "the change's commits";
   const outcome = readGitleaks(result.status, written, read);
-  if (outcome.state === "clean" && attributes === null)
-    return {
-      what: "secrets",
-      scanner: GITLEAKS.name,
-      state: "partial",
-      detail: `${outcome.detail}, ${NOT_READ}`,
-      log: null,
-    };
-  return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
+  const unread = [...(attributes === null ? [NOT_READ] : []), ...manyMerged(root, commits)];
+  if (outcome.state === "failed" || unread.length === 0)
+    return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
+  const detail = [outcome.detail, ...unread].join(", ");
+  return outcome.state === "clean"
+    ? { what: "secrets", scanner: GITLEAKS.name, state: "partial", detail, log: null }
+    : { what: "secrets", scanner: GITLEAKS.name, state: outcome.state, detail, log };
+}
+
+/**
+ * What git ignores, by its names: the files that it holds all the same, or those that lie there and it does not hold.
+ * None where git does not start or reads no repository there: the scanner then says what it can read.
+ */
+function ignoredBy(root: string, which: "--cached" | "--others"): string[] {
+  try {
+    const listed = gitValue(root, "ls-files", "-z", which, "--ignored", "--exclude-standard", "--directory");
+    return (listed ?? "").split("\0").filter((name) => name !== "");
+  } catch {
+    return [];
+  }
 }
 
 /**
@@ -237,12 +282,25 @@ export function scanDependencies(
   const said = join(folder, "osv-scanner.log");
   rmSync(said, { force: true });
   const base = { what: "dependencies", scanner: OSV.name };
-  const result = spawnSync(command, ["scan", "source", "--recursive", "--format", "json", ...more, "."], {
-    cwd: root,
-    encoding: "utf8",
-    maxBuffer: 256 * 1024 * 1024,
-    env: gitStarterEnvironment(),
-  });
+  // The scanner passes over what git ignores, though git holds it, and refuses it by its name too. Told to ignore nothing
+  // it reads whatever lies there, as the packages installed: only where nothing does, as in a copy of a commit, is it told.
+  const ignored = ignoredBy(root, "--cached").filter(isDependencyFile);
+  const whole = ignored.length > 0 && ignoredBy(root, "--others").length === 0;
+  if (ignored.length > 0 && !whole) {
+    const detail = `git holds and ignores ${ignored.map(shownName).join(", ")}, and ${OSV.name} passes over what git ignores: have .gitignore leave it, or take it out of git`;
+    writeFileSync(said, `${detail}\n`);
+    return { ...base, state: "failed", detail, log: slashes(said) };
+  }
+  const result = spawnSync(
+    command,
+    ["scan", "source", "--recursive", "--format", "json", ...(whole ? ["--no-ignore"] : []), ...more, "."],
+    {
+      cwd: root,
+      encoding: "utf8",
+      maxBuffer: 256 * 1024 * 1024,
+      env: gitStarterEnvironment(),
+    },
+  );
   if (result.error && (result.error as NodeJS.ErrnoException).code === "ENOENT") {
     const detail = `${OSV.name} is not installed, so ${OSV.without} (\`honsha doctor\` says how to install it)`;
     return { ...base, state: "missing", detail, log: null };
