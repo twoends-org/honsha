@@ -107,8 +107,8 @@ function thereBeforeLines(root: string, name: string, last: Round): string[] {
 
 /**
  * Whether a round read the change that a commit holds. Where the person merges, two commits that hold the same are one
- * change. Where the session publishes, each commit goes out as it is, so the round has to have read that very one: a
- * file that a commit added and the next took away would otherwise go out unread.
+ * change. Elsewhere the round has to have read that very one: a branch that is pushed sends each commit out as it is, and
+ * a file that one added and the next took away would otherwise go out unread, as would a message.
  */
 export const readAsItIs = (project: Project, change: Change, { head }: Round, at: string): boolean =>
   isKept(project)

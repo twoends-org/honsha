@@ -126,7 +126,9 @@ export interface PackInput {
    * the change from this round's base: only then is there a patch of what changed since.
    */
   earlier: { folder: string; head: string; reviewers: string[]; sameBase: boolean } | null;
-  /** Whether there is a patch of each commit: the change goes out as more than one, none of which the person merges. */
+  /** Whether `honsha publish` sends the change out, as one commit with the first line of the request as its message. */
+  publishes: boolean;
+  /** Whether there is a patch of each commit: where the change holds more than one, and no work of the person's to merge. */
   commits: boolean;
   /** Why a reviewer that does not read every change reads this one, one line each: "Read for security because of …". */
   reasons: string[];
@@ -157,9 +159,16 @@ export function renderPack(input: PackInput): string {
     `- Base: ${input.base}, on \`${input.baseBranch}\``,
     `- The language of your answer's text: \`${input.language}\`. Its headings, the words in square brackets and the reviewer's three answers to a criterion stay as the form gives them, in English.`,
     `- The whole change: \`${input.folder}/diff.patch\``,
+    ...(input.publishes
+      ? [
+          "- The change goes out as one commit, and the first line of the request is its message: it has to be true of the whole change",
+        ]
+      : []),
     ...(input.commits
       ? [
-          `- Each commit of the change goes out as it is: \`${input.folder}/commits.patch\` holds what each one says and changes. Read it for what a commit adds and a later one takes away, which the whole change does not show and anyone who has the repository can read`,
+          input.publishes
+            ? `- What each commit of the change says and changes: \`${input.folder}/commits.patch\`. They are joined as the change goes out, but a branch that is pushed in its place sends each out as it is: read it for what a commit adds and a later one takes away`
+            : `- Each commit of the change goes out as it is: \`${input.folder}/commits.patch\` holds what each one says and changes. Read it for what a commit adds and a later one takes away, which the whole change does not show and anyone who has the repository can read`,
         ]
       : []),
     ...(earlier === null

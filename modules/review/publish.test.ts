@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../../base/git.ts";
 import { ensureHook } from "../../base/git-hooks.ts";
+import { writeRequest } from "../../base/keeper.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, temporaryFolder } from "../../base/testing.ts";
 import { plainProject } from "./plain-testing.ts";
@@ -36,9 +37,202 @@ test("a change that passed its checks and its review goes out, and the project's
   const shown = runPublish(repository);
   assert.equal(onOrigin(origin), head(repository));
   assert.match(shown, /^pushed {3}main, on [0-9a-f]{7}$/m);
+  assert.equal(messages(origin)[0], "Greet.");
   assert.match(shown, /^ran {6}node --version$/m);
   assert.ok(existsSync(join(repository, ".git", "used")));
   assert.match(shown, /Tell the person what was published, and what was verified of it:\n- /);
+});
+
+/** The commits that origin's branch holds, the last first, by their messages. */
+const messages = (origin: string): string[] =>
+  mustGit(origin, "--git-dir=.", "log", "--format=%B%x00", "main")
+    .split("\0")
+    .map((each) => each.trim())
+    .filter((each) => each !== "");
+
+/** A project whose change took three commits. */
+function inThree(): { repository: string; origin: string; before: string } {
+  const made = plainProject();
+  const before = onOrigin(made.origin);
+  ask(made.repository);
+  commitFile(made.repository, "src.txt", "one\n");
+  commitFile(made.repository, "private.txt", "a name\n");
+  mustGit(made.repository, "rm", "--quiet", "private.txt");
+  mustGit(made.repository, "commit", "--quiet", "--message", "fix: take it away");
+  runReview(made.repository);
+  record(made.repository, "reviewer", "pass");
+  return { ...made, before };
+}
+
+test("a change of more commits goes out as one, with what was judged, under the title of what was asked", () => {
+  const { repository, origin, before } = inThree();
+  const judged = head(repository);
+  const shown = runPublish(repository);
+  assert.match(shown, /^pushed {3}main, on [0-9a-f]{7}: 3 commits joined into one$/m);
+  assert.equal(mustGit(origin, "--git-dir=.", "rev-parse", "main^"), before);
+  assert.equal(messages(origin)[0], "Greet.");
+  assert.equal(mustGit(repository, "rev-parse", "HEAD^{tree}"), mustGit(repository, "rev-parse", `${judged}^{tree}`));
+  // The branch here follows, with nothing left to commit, and git still finds the commits that were joined.
+  assert.equal(head(repository), onOrigin(origin));
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  assert.equal(mustGit(repository, "rev-parse", "main@{1}"), judged);
+  assert.match(runPublish(repository), /^main is published already, on /);
+});
+
+/** Has origin refuse every push, until the function that it gives is called. */
+function refusing(origin: string): () => void {
+  const refusal = join(origin, "hooks", "pre-receive");
+  mkdirSync(join(origin, "hooks"), { recursive: true });
+  writeFileSync(refusal, "#!/bin/sh\nexit 1\n", { mode: 0o755 });
+  return () => rmSync(refusal);
+}
+
+test("where the push fails nothing is lost, and the next run sends the change out with no other round", () => {
+  const { repository, origin, before } = inThree();
+  const judged = head(repository);
+  const accept = refusing(origin);
+  assert.throws(() => runPublish(repository), /the push failed, and nothing here has changed/);
+  assert.equal(onOrigin(origin), before);
+  assert.equal(head(repository), judged);
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+  accept();
+  // Origin may be taking the first push still: the same commit is sent again, and no other.
+  const sent = mustGit(repository, "rev-parse", "refs/honsha/sent");
+  process.env.GIT_COMMITTER_DATE = "2001-02-03T04:05:06Z";
+  try {
+    runPublish(repository);
+  } finally {
+    delete process.env.GIT_COMMITTER_DATE;
+  }
+  assert.equal(onOrigin(origin), sent);
+  assert.equal(mustGit(origin, "--git-dir=.", "rev-parse", "main^"), before);
+  assert.equal(messages(origin)[0], "Greet.");
+});
+
+test("what was brought in from origin stays as it is, and the change is one commit on top of it", () => {
+  const { repository, origin } = reviewed();
+  const other = join(temporaryFolder(), "other");
+  mustGit(temporaryFolder(), "clone", "--quiet", origin, other);
+  commitFile(other, "other.txt", "one\n");
+  mustGit(other, "push", "--quiet", "origin", "main");
+  const theirs = onOrigin(origin);
+  mustGit(repository, "fetch", "--quiet", "origin");
+  mustGit(repository, "merge", "--quiet", "--no-edit", "origin/main");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  runPublish(repository);
+  assert.equal(mustGit(origin, "--git-dir=.", "rev-parse", "main^"), theirs);
+  assert.equal(messages(origin)[0], "Greet.");
+  assert.equal(mustGit(origin, "--git-dir=.", "show", "main:other.txt"), "one");
+});
+
+test("a change that went out in a run that did not learn of it is found out by the next one", () => {
+  const { repository, origin } = inThree();
+  const judged = head(repository);
+  // Origin's side takes the push, and then ends in an error.
+  const program = join(temporaryFolder(), "receive").replaceAll("\\", "/");
+  writeFileSync(program, '#!/bin/sh\ngit-receive-pack "$@"\nexit 1\n', { mode: 0o755 });
+  mustGit(repository, "config", "remote.origin.receivepack", program);
+  assert.throws(() => runPublish(repository), /the push failed/);
+  assert.equal(head(repository), judged);
+  assert.match(runPublish(repository), /^main is published already, on /);
+  assert.equal(head(repository), onOrigin(origin));
+  assert.equal(mustGit(repository, "status", "--porcelain"), "");
+});
+
+test("a commit that the branch took while the change was pushed is kept, and becomes a change of its own", () => {
+  const { repository, origin } = inThree();
+  const hook = join(repository, ".git", "hooks", "pre-push");
+  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+  writeFileSync(hook, "#!/bin/sh\ngit commit --quiet --allow-empty --message later\n", { mode: 0o755 });
+  const [, onto = "", judged = ""] = /^behind .*`git rebase --onto (\w+) (\w+)`/m.exec(runPublish(repository)) ?? [];
+  assert.equal(onto, onOrigin(origin));
+  assert.equal(messages(origin)[0], "Greet.");
+  // It says so for as long as it is not done, and takes nothing off the branch by itself.
+  assert.throws(() => runPublish(repository), /cannot be published yet: the change is out as/);
+  assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "later");
+  mustGit(repository, "rebase", "--quiet", "--keep-empty", "--onto", onto, judged);
+  assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "later");
+  assert.equal(mustGit(repository, "rev-parse", "HEAD^"), onOrigin(origin));
+  // What was asked of the change that is out is not read again for this one.
+  assert.throws(() => runPublish(repository), /nothing says it of this one/);
+});
+
+test("commits of origin that say other than those here are not followed, though they hold the same files", () => {
+  const { repository, origin } = inThree();
+  runPublish(repository);
+  const [ours, tree, before] = ["HEAD", "HEAD^{tree}", "HEAD^"].map((ref) => mustGit(repository, "rev-parse", ref));
+  const other = mustGit(repository, "commit-tree", "-p", `${before}`, "-m", "another", `${tree}`);
+  mustGit(repository, "push", "--quiet", "--force", "origin", `${other}:refs/heads/main`);
+  assert.throws(() => runPublish(repository), /holds commits that are not here/);
+  assert.equal(head(repository), ours);
+  assert.equal(onOrigin(origin), other);
+});
+
+test("what another published while the checks ran is not undone", () => {
+  const during = join(temporaryFolder(), "during").replaceAll("\\", "/");
+  writeFileSync(during, "");
+  const { repository, origin } = plainProject({ verify: [`sh "${during}"`] });
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  commitFile(repository, "src.txt", "two\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  const other = join(temporaryFolder(), "other").replaceAll("\\", "/");
+  mustGit(temporaryFolder(), "clone", "--quiet", origin, other);
+  commitFile(other, "other.txt", "one\n");
+  // The push of the other clone, and a fetch here by another program, as an editor makes.
+  writeFileSync(during, `git -C "${other}" push --quiet origin main && git fetch --quiet origin\n`);
+  assert.throws(() => runPublish(repository), /the push failed/);
+  assert.equal(onOrigin(origin), head(other));
+});
+
+test("a request that was kept with no title is asked for again before anyone reads the change or it goes out", () => {
+  const { repository, origin } = plainProject();
+  const before = onOrigin(origin);
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  // As one that was written while the person merged, or by an earlier version of the plugin.
+  writeRequest(projectAt(repository), "Greet the reader,\nwhoever comes in.\n\n1. It greets.");
+  for (const command of [runReview, runPublish])
+    assert.throws(() => command(repository), /has to open with the title of the change/);
+  assert.equal(onOrigin(origin), before);
+});
+
+/** A program that signs in the place of gpg. */
+function signer(): string {
+  const file = join(temporaryFolder(), "gpg").replaceAll("\\", "/");
+  const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nAAAA\\n-----END PGP SIGNATURE-----\\n";
+  const lines = ["#!/bin/sh", "cat > /dev/null", 'echo "[GNUPG:] SIG_CREATED " >&2', `printf -- '${signature}'`];
+  writeFileSync(file, `${lines.join("\n")}\n`, { mode: 0o755 });
+  return file;
+}
+
+test("where the person signs their commits the joined one is signed, or does not go out", () => {
+  const { repository, origin, before } = inThree();
+  // They began to sign after a push that failed: what goes out then is not the commit of before.
+  const accept = refusing(origin);
+  assert.throws(() => runPublish(repository), /the push failed/);
+  accept();
+  mustGit(repository, "config", "commit.gpgsign", "true");
+  mustGit(repository, "config", "gpg.program", join(temporaryFolder(), "none"));
+  assert.throws(() => runPublish(repository), /commit-tree/);
+  assert.equal(onOrigin(origin), before);
+  mustGit(repository, "config", "gpg.program", signer());
+  runPublish(repository);
+  assert.match(mustGit(origin, "--git-dir=.", "cat-file", "commit", "main"), /^gpgsig /m);
+});
+
+test("after a push that failed, a change that is asked under another title goes out under that one", () => {
+  const { repository, origin } = reviewed();
+  const accept = refusing(origin);
+  assert.throws(() => runPublish(repository), /the push failed/);
+  accept();
+  ask(repository, "Greet all.\n\n1. It greets.");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  runPublish(repository);
+  assert.equal(messages(origin)[0], "Greet all.");
 });
 
 test("nothing goes out that no one read, that failed, or that changed since it was read", () => {

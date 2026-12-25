@@ -294,6 +294,7 @@ const FIRST: PackInput = {
   baseBranch: "main",
   language: "en",
   folder: "C:/repo/.git/honsha/review/0007-add-login/round-1",
+  publishes: false,
   commits: false,
   earlier: null,
   reasons: [],

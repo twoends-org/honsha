@@ -15,6 +15,7 @@ import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
 import type { Asked } from "../../base/module.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
+import { modulesOn } from "../../base/registry.ts";
 import {
   heldBecause,
   keptReaders,
@@ -37,7 +38,7 @@ import {
   thereBefore,
 } from "./report.ts";
 import { criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
-import { answerFile, counted, packFile, readRounds, reportFile, roundFolder, slashes } from "./state.ts";
+import { answerFile, counted, packFile, readRounds, reportFile, roundFolder, slashes, titleOf } from "./state.ts";
 import { confidential, reviewersOn, wantedFor } from "./who.ts";
 
 /** `honsha review ask`: what the person asked, where the project's changes have no file that says it. */
@@ -46,9 +47,18 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
     throw new Error(
       "in this project the file of the open change says what the person asked, and the reviewers read it there",
     );
+  if (publishes(project)) titleOf([["Request", text]]);
   writeRequest(project, text);
   log("written  what the person asked of this change, for its reviewers. Written again, it takes this one's place.");
+  if (publishes(project))
+    log(
+      "Its first line goes out with the change, as the message of the commit: whoever reads the repository reads it.",
+    );
 }
+
+/** Whether `honsha publish` sends the project's changes out: no module that is on leaves that to the person. */
+const publishes = ({ profile }: Project): boolean =>
+  modulesOn(profile).every(({ unpublished }) => unpublished === undefined);
 
 /** The open change and its last round, where that round waits for this reviewer's report. */
 function waitingRound(project: Project, reviewer: string): { name: string; round: Round } | null {
@@ -150,6 +160,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const asked = keeper.asked(project, log);
   const { change, sections, since, unreviewed } = asked;
   if (unreviewed !== null) return log(`${opening(unreviewed.why)}.`);
+  if (publishes(project)) titleOf(sections);
   if (keeper.open(project)?.ended === true)
     throw new Error(`${change.name} is closed: what is asked of it now has it opened again first`);
   const uncommitted = mustGit(root, "status", "--porcelain");
@@ -230,9 +241,9 @@ export function review(folder: string, log: Log, readers = askReaders): void {
     return mustGit(root, ...diffArgs(root, output, from, head, "--", ...pathsOf(change)));
   };
   patch("diff.patch", change.base);
-  // Where the session publishes, what a commit adds and a later one takes away goes out too.
-  const commits = !isKept(project) && Number(mustGit(root, "rev-list", "--count", `${change.base}..${head}`)) > 1;
-  if (commits) {
+  // Where the change goes out by its branch, what a commit adds and a later one takes away goes out too.
+  const several = !isKept(project) && Number(mustGit(root, "rev-list", "--count", `${change.base}..${head}`)) > 1;
+  if (several) {
     // Git takes no `--output` beside the form that a merge is shown in.
     const patches = mustGit(root, ...commitsArgs(root, `${change.base}..${head}`));
     writeFileSync(join(target, "commits.patch"), `${patches}\n`);
@@ -253,7 +264,8 @@ export function review(folder: string, log: Log, readers = askReaders): void {
         earlier === null
           ? null
           : { ...earlier, folder: slashes(roundFolder(root, change.name, earlier.round)), sameBase },
-      commits,
+      publishes: publishes(project),
+      commits: several,
       reasons,
       gates: packed,
       account: change.account,

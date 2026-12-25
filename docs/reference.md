@@ -21,7 +21,7 @@ of them; it runs `init`, `lesson share` and `lesson unshare` only when you say s
 | `honsha review`                        | `review`       | Runs the gates, builds the pack, names the reviewers to start.                                                               |
 | `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                    |
 | `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                     |
-| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the default branch, once checks and review passed on that commit.                        |
+| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.     |
 | `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                   |
 | `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                 |
 | `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated.                                                                          |

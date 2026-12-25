@@ -10,13 +10,14 @@ meet elsewhere is closed here at once, in one session.
    (`node --test modules/<name>/*.test.ts`) and `pnpm check`.
 3. **Correct the documents** that the change makes untrue, in the same commit or in the next one. The README names every
    module and skill, `docs/reference.md` every command, agent and key of the profile, and a test holds both.
-4. **Have it reviewed.** Commit, then `honsha review ask` with what the person asked, whole, and what must hold at the end
-   as a numbered list. Then `honsha review`, and correct until a round passes. There is no limit of rounds. Correct what is
-   real: a wrong behaviour, a hole in the security, an instruction that leads a session astray. Where rounds do not find
-   less, make the approach simpler in place of one more patch.
-5. **Publish it** with `honsha publish`, without asking: it pushes `main` and updates the installed plugin, only where the
-   checks and the review passed on that very commit. Never push by hand, rewrite history or skip a hook. A version that
-   turns out wrong is corrected by publishing another.
+4. **Have it reviewed.** Commit, then `honsha review ask` with the title of the change, in the form of a commit's message,
+   what the person asked, whole, and what must hold at the end as a numbered list. Then `honsha review`, and correct until
+   a round passes. There is no limit of rounds. Correct what is real: a wrong behaviour, a hole in the security, an
+   instruction that leads a session astray. Where rounds do not find less, make the approach simpler in place of one more
+   patch.
+5. **Publish it** with `honsha publish`, without asking: it pushes the change to `main` as one commit and updates the
+   installed plugin, only where the checks and the review passed. Never push by hand, rewrite what is published or skip a
+   hook. A version that turns out wrong is corrected by publishing another.
 6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
 
 What you notice outside the change, and is no hole in the security, is one item (`- …`) in `docs/notes.md`, which the periodic

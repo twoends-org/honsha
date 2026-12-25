@@ -18,7 +18,7 @@ const review: Module = {
     "Rounds with no limit, until none finds a real problem; after three that fail in a row, the approach is looked at again",
     "The answers of the reviewers, kept as their agents end, so that the author carries no verdict",
     "What the last round left open and did not verify, for the person to hear",
-    "The publication of a change that no work holds, once its checks and its review passed on that very commit",
+    "The publication of a change that no work holds, as one commit, once its checks and its review passed on that very commit",
   ],
   without: "no agent reads a change before it ends",
   agents: ["reviewer"],
@@ -42,7 +42,7 @@ const review: Module = {
       name: "review ask",
       takes: "",
       summary:
-        "Where the project keeps no work: write down, from stdin, what the person asked of the change under way, whole, with what must hold at the end as a numbered list, for its reviewers.",
+        "Where the project keeps no work: write down, from stdin, what the person asked of the change under way, whole, under a first line that names the change, with what must hold at the end as a numbered list, for its reviewers.",
       run: (_, folder, log) => rounds().reviewAsk(projectAt(folder), log),
     },
     {
@@ -62,7 +62,7 @@ const review: Module = {
       name: "publish",
       takes: "",
       summary:
-        "Where the project's changes are made on the default branch: push it, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`.",
+        "Where the project's changes are made on the default branch: push the change as one commit, under the first line of what was asked, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`.",
       run: (_, folder, log) => (load("./publish.ts") as typeof import("./publish.ts")).publish(folder, log),
     },
   ],

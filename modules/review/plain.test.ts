@@ -37,6 +37,30 @@ test("a change that no work holds is read against what the person asked, from wh
   assert.match(runReview(repository), /The review passed already on this change, in round 1/);
 });
 
+test("only where the project publishes is a title asked for, and the reviewer told that the commits are joined", () => {
+  const untitled = [`${"a".repeat(101)}\n\n1. It greets.`, "Greet the reader,\nwhoever comes in.\n\n1. It greets."];
+  for (const [modulesOff, isJoined] of [
+    [["flow", "guards"], true],
+    [["flow"], false],
+  ] as const) {
+    const { repository } = plainProject({ modulesOff });
+    mustGit(repository, "switch", "--quiet", "--create", "dev");
+    for (const text of untitled) {
+      if (isJoined) assert.throws(() => ask(repository, text), /has to open with the title of the change/);
+      else assert.match(ask(repository, text), /^written /);
+    }
+    const shown = ask(repository, "Greet.\n\n1. It greets.");
+    assert.equal(shown.includes("Its first line goes out with the change"), isJoined);
+    const isMessage = "the first line of the request is its message";
+    commitFile(repository, "src.txt", "one\n");
+    assert.equal(packOf(runReview(repository)).includes(isMessage), isJoined);
+    commitFile(repository, "src.txt", "two\n");
+    const pack = packOf(runReview(repository));
+    assert.equal(pack.includes(isMessage), isJoined);
+    assert.equal(pack.includes("Each commit of the change goes out as it is"), !isJoined);
+  }
+});
+
 test("a round that failed is followed by another once the change is corrected, however many there are", () => {
   const { repository } = plainProject();
   ask(repository, "Greet.\n\n1. It greets.");

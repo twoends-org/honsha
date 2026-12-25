@@ -28,7 +28,11 @@ function explained(status: number | null, output: string): string {
  */
 const RUN_HOOKS = new Set(["commit", "merge", "push", "switch", "worktree"]);
 
-function run(folder: string, args: string[]): GitOutcome & { answer: string; stdout: string } {
+function run(
+  folder: string,
+  args: string[],
+  more: Record<string, string> = {},
+): GitOutcome & { answer: string; stdout: string } {
   // A path is read as its name is: left to itself, git writes one with letters beyond ASCII in quotes and escapes,
   // and a path that is matched against a name would then match nothing.
   // Git hands its environment on to the hooks of the project, which are its own: it gets the host's.
@@ -39,7 +43,7 @@ function run(folder: string, args: string[]): GitOutcome & { answer: string; std
       cwd: folder,
       encoding: "utf8",
       maxBuffer: 64 * 1024 * 1024,
-      env: hostEnvironment(),
+      env: { ...hostEnvironment(), ...more },
     },
   );
   if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
@@ -51,8 +55,8 @@ function run(folder: string, args: string[]): GitOutcome & { answer: string; std
   };
 }
 
-function must(folder: string, args: string[]): ReturnType<typeof run> {
-  const outcome = run(folder, args);
+function must(folder: string, args: string[], more?: Record<string, string>): ReturnType<typeof run> {
+  const outcome = run(folder, args, more);
   if (outcome.output === TOO_OLD) throw new Error(TOO_OLD);
   if (!outcome.ok) throw new Error(`git ${args.join(" ")} failed: ${outcome.output}`);
   return outcome;
@@ -66,6 +70,15 @@ function must(folder: string, args: string[]): ReturnType<typeof run> {
 export function gitValue(folder: string, ...args: string[]): string | null {
   const outcome = run(folder, args);
   return outcome.ok ? outcome.stdout.replace(/\n$/, "") : null;
+}
+
+/**
+ * Makes a commit out of a tree with no branch that moves, and gives its hash. It is dated as the commit `like`: made
+ * again out of the same, by the same person, it is the same commit.
+ */
+export function commitTree(folder: string, like: string, ...args: string[]): string {
+  const date = must(folder, ["log", "-1", "--no-show-signature", "--format=%cI", like]).answer;
+  return must(folder, ["commit-tree", ...args], { GIT_AUTHOR_DATE: date, GIT_COMMITTER_DATE: date }).answer;
 }
 
 /** Asks git a question whose answer may be "no": what it printed, or null when it ended with an error. */

@@ -89,7 +89,7 @@ divided into several, that you merge one at a time.
 ## What stays yours
 
 - **The plan and the merge.** From the start, a session is told never to merge, push to the default branch or rewrite
-  history, and is stopped if it tries. The [modules](#the-modules) `flow` and `guards` do this.
+  what was pushed, and is stopped if it tries. The [modules](#the-modules) `flow` and `guards` do this.
 - **What the host protects.** The plugin stops mistakes, and is no lock. What really protects your default branch is the
   rule that you set on GitHub, or on the host that you use. On GitHub, `honsha doctor` says whether it is there.
 - **The decisions that nobody can take for you**, as whether to live with a vulnerability that has no correction yet.
@@ -125,13 +125,13 @@ beside it, as `pre-push.own`: give it back its name.
 
 Every refusal says why and what to do next, and nearly always the session does it. These few are for you:
 
-| What stops                                                        | What you do                                                                                             |
-| ----------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| Node.js is older than 26, and every edit is refused               | Install a newer one, and check that `node --version` says so in that folder.                            |
-| `honsha.json` holds a setting that the plugin does not know       | Correct the setting, or update the plugin.                                                              |
-| A secret is in the commits of a change                            | Cancel it where it was made, and take it out of the commits yourself: a session never rewrites history. |
-| Anyone can read the repository, and `honsha.json` does not say so | Write `"public": true` there.                                                                           |
-| A change brings in a vulnerability that has no correction         | Tell the session that you accept it, and why, or give the package up.                                   |
+| What stops                                                        | What you do                                                                                     |
+| ----------------------------------------------------------------- | ----------------------------------------------------------------------------------------------- |
+| Node.js is older than 26, and every edit is refused               | Install a newer one, and check that `node --version` says so in that folder.                    |
+| `honsha.json` holds a setting that the plugin does not know       | Correct the setting, or update the plugin.                                                      |
+| A secret is in the commits of a change                            | Cancel it where it was made, and take it out of the commits yourself: a session does not do it. |
+| Anyone can read the repository, and `honsha.json` does not say so | Write `"public": true` there.                                                                   |
+| A change brings in a vulnerability that has no correction         | Tell the session that you accept it, and why, or give the package up.                           |
 
 ## The modules
 

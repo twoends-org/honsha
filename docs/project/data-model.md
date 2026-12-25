@@ -76,6 +76,12 @@ first lines say when it was made, of which commit, by which change, and the coun
 read the repository, or that is not known, the one on security holds the
 count alone, and nothing of the scans.
 
+### In git's own refs
+
+`refs/honsha/sent` is the commit that the last push of `honsha publish` sent, and `refs/honsha/judged` the one that it was
+made from. By them the next run knows a change that is out, though the push's answer was lost, and git keeps the commits
+that were joined. Every worktree of the clone shares them, and the next publication writes over them.
+
 ### In git's own folder
 
 In a folder `honsha/` inside git's own: the worktree's, but for what is marked as shared, which every worktree of the clone

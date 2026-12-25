@@ -84,7 +84,7 @@ export function writeRequest(project: Project, text: string): void {
 
 const NO_REQUEST =
   "the reviewers read a change against what the person asked, and nothing says it of this one: write it down " +
-  "with `honsha review ask`, which takes it on stdin, whole, with what must hold at the end as a numbered list. What " +
+  "with `honsha review ask`, which takes it on stdin, whole, under a line that names the change, with what must hold at the end as a numbered list. What " +
   "was written before the branch moved, with no commit of its own yet, or was rebased is written again";
 
 /** Where the name of a change that a command of the plugin is making stands, until it is committed. */

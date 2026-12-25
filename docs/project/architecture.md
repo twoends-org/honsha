@@ -101,9 +101,12 @@ through the module of the host; of one that has none it says what the person see
   the branch. The person merges, and `honsha work clear` takes away what the work left.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does not
   hold, and it is named after the branch and the commit that it was begun on. Its pack holds the patch of each commit too,
-  since each goes out as it is. `honsha review ask` keeps what the person asked, and the review reads the change against it. With `guards` off
-  too, `honsha publish` pushes the default branch, only where the checks pass and the last round passed on that very
-  commit, and then runs the commands of `publish`. With `guards` on, the session pushes a branch and the person merges.
+  since a branch that is pushed sends each out as it is. `honsha review ask` keeps what the person asked, and the review
+  reads the change against it. With `guards` off too, `honsha publish` pushes the change to the default branch, only where
+  the checks pass and the last round passed on that very commit, and then runs the commands of `publish`. It goes out as
+  one commit, with the files of the one that was judged and the first line of what was asked as its message. The branch
+  here follows once the push succeeded, and a run that did not learn of its push finds it out the next time. With `guards`
+  on, the session pushes a branch and the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own: secrets, known vulnerabilities, the project's checks,
   coverage. A review runs them before anyone reads the change, and its end runs them again. The first that fails stops the
   step.
@@ -158,7 +161,8 @@ is said nowhere else is `site/path.json`: the steps of a change, and what each m
 ## Decisions
 
 - No package at run time, and no build: installing the plugin from its repository is enough.
-- Every commit of `main` is a published version, and `honsha doctor` says which one runs. Nothing is tagged.
+- Every commit of `main` is a published version, `honsha publish` makes each change one, and `honsha doctor` says which
+  one runs. Nothing is tagged.
 - The plugin uses itself on its own repository in the version that is installed, which is the last one published: a change
   never approves itself. `CLAUDE.md` says how it is changed.
 - The plugin is neutral: it names no technology of a project, no model, no person's project and no machine. It
