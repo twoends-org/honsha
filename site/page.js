@@ -136,7 +136,8 @@ function list() {
 }
 
 async function copy(button) {
-  const said = button.textContent;
+  // What the button says by itself, kept once: at a second click it may still say how the first one ended.
+  const said = (button.dataset.said ??= button.textContent);
   try {
     await navigator.clipboard.writeText(one(button.dataset.copy).textContent);
     button.textContent = "Copied";

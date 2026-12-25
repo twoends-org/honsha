@@ -3,15 +3,19 @@
 // here: what the real one says is held by its own tests, and by the build, which stops where something is missing.
 
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../base/paths.ts";
+import { spawnSync } from "../base/programs.ts";
 import { allModules } from "../base/registry.ts";
 import { temporaryFolder } from "../base/testing.ts";
 import { acting, endsBy, goes, profileKey } from "../site/map.js";
 import { otherPlugin, README, REFERENCE } from "./other-plugin.ts";
-import { buildSite, html, pageOf, readPlugin, rowsOf, stepsOf } from "./site.ts";
+import { buildSite, declaredIn, html, pageOf, readDeclared, readPlugin, rowsOf, stepsOf } from "./site.ts";
+
+/** What a plugin that stands for the hub's says of itself. */
+const read = (folder: string) => readPlugin(folder, "honsha-hub", declaredIn(folder));
 
 test("the page names every module, command, skill and agent of the plugin, and leaves no place empty", () => {
   const out = join(temporaryFolder(), "out");
@@ -53,13 +57,51 @@ test("what a document says is text on the page, and never markup", () => {
     html("run `honsha x <y>` and [read](https://example.com) **this**"),
     "run <code>honsha x &lt;y&gt;</code> and read <b>this</b>",
   );
-  const plugin = readPlugin(otherPlugin(), "honsha-hub");
+  const plugin = read(otherPlugin());
   const steps = [{ id: "s", name: "S", modules: { one: "acts" } }];
   const page = pageOf("<!--{hub-details}--><!--{asked}--><!--{list}-->", plugin, plugin, steps);
   assert.ok(page.includes("Does &lt;one&gt; thing."));
   assert.ok(page.includes("<li>&lt;b&gt;</li>"));
   assert.ok(page.includes("<q>How are they?</q><span>It says <code>all</code>.</span>"));
   assert.ok(page.includes("<code>honsha-hub do &lt;a|b&gt;</code>"));
+});
+
+test("the page is made from declarations that are data, with none of the other plugin's code run", () => {
+  const folder = otherPlugin();
+  const printed = spawnSync(process.execPath, [join(PLUGIN_ROOT, "dev", "site.ts"), "--declared", folder], {
+    encoding: "utf8",
+  });
+  assert.equal(printed.status, 0, printed.stderr);
+  assert.deepEqual(readDeclared(printed.stdout), declaredIn(folder));
+
+  const ran = join(folder, "ran");
+  writeFileSync(
+    join(folder, "base", "registry.ts"),
+    `import { writeFileSync } from "node:fs";\nwriteFileSync(${JSON.stringify(ran)}, "");\n`,
+  );
+  const out = join(temporaryFolder(), "out");
+  const made = spawnSync(process.execPath, [join(PLUGIN_ROOT, "dev", "site.ts"), folder, out], {
+    encoding: "utf8",
+    env: { ...process.env, HUB_DECLARED: printed.stdout },
+  });
+  assert.equal(made.status, 0, made.stderr);
+  assert.ok(readFileSync(join(out, "index.html"), "utf8").includes('<article id="honsha-hub-one">'));
+  assert.ok(!existsSync(ran));
+});
+
+test("declarations in another form are refused, a name that leads to another folder among them", () => {
+  const [one = assert.fail()] = declaredIn(otherPlugin());
+  assert.deepEqual(readDeclared(JSON.stringify([one])), [one]);
+  for (const wrong of [
+    [],
+    {},
+    [null],
+    [{ ...one, name: "../one" }],
+    [{ ...one, title: 1 }],
+    [{ ...one, keeps: [1] }],
+    [{ ...one, turns: undefined }],
+  ])
+    assert.throws(() => readDeclared(JSON.stringify(wrong)), /not in the form that `--declared` prints/);
 });
 
 test("a table is read by its cells, and a section that is not there is an error", () => {
@@ -69,20 +111,14 @@ test("a table is read by its cells, and a section that is not there is an error"
 });
 
 test("the page is not made where a module or a command has no words", () => {
-  assert.throws(
-    () => readPlugin(otherPlugin(README.replace("| `one`", "| `two`")), "honsha-hub"),
-    /what the module `one` does/,
-  );
+  assert.throws(() => read(otherPlugin(README.replace("| `one`", "| `two`"))), /what the module `one` does/);
   for (const cell of ["Does <one> thing", "Nobody does"])
-    assert.throws(
-      () => readPlugin(otherPlugin(README.replace(cell, "")), "honsha-hub"),
-      /too little of the module `one`/,
-    );
+    assert.throws(() => read(otherPlugin(README.replace(cell, ""))), /too little of the module `one`/);
   assert.throws(
-    () => readPlugin(otherPlugin(README, REFERENCE.replace("honsha-hub do", "honsha-hub done")), "honsha-hub"),
+    () => read(otherPlugin(README, REFERENCE.replace("honsha-hub do", "honsha-hub done"))),
     /what `honsha-hub do` does/,
   );
-  const plugin = readPlugin(otherPlugin(), "honsha-hub");
+  const plugin = read(otherPlugin());
   assert.throws(() => pageOf("<!--{nothing}-->", plugin, plugin, []), /asks for "nothing"/);
   const without = (text: string) => ({ ...plugin, readme: README.replace(text, "") });
   assert.throws(() => pageOf("", without("/plugin install other\n"), plugin, []), /how the plugin is installed/);

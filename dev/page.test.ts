@@ -88,12 +88,21 @@ try {
 
     // A click that a script makes may not write what the person copies: this stands for the clipboard.
     const copied = [];
-    Object.defineProperty(navigator, "clipboard", { value: { writeText: async (text) => copied.push(text) } });
+    Object.defineProperty(navigator, "clipboard", { configurable: true, value: { writeText: async (text) => copied.push(text) } });
     const copies = seen("[data-copy]");
     for (const button of copies) button.click();
     await new Promise((done) => setTimeout(done, 100));
     said.copied = copied;
     said.copies = copies.map((button) => button.textContent);
+    // Where the browser refuses the clipboard, a second click comes while the button still says so.
+    Object.defineProperty(navigator, "clipboard", { value: { writeText: async () => { throw new Error("refused"); } } });
+    await new Promise((done) => setTimeout(done, 1700));
+    copies[0].click();
+    await new Promise((done) => setTimeout(done, 100));
+    said.refused = copies[0].textContent;
+    copies[0].click();
+    await new Promise((done) => setTimeout(done, 1800));
+    said.afterwards = copies[0].textContent;
     go("/", said);
   } else {
     said.kept = at("#key").textContent;
@@ -223,6 +232,8 @@ test(
         "/plugin install other",
       ],
       copies: ["Copied", "Copied", "Copied"],
+      refused: "Select it by hand",
+      afterwards: "Copy",
       // What is off is kept in the browser, for the next visit.
       kept: '"modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
     });

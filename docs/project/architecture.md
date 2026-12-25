@@ -152,6 +152,8 @@ modules, and the tables of the README and of `docs/reference.md`, by their headi
 is said nowhere else is `site/path.json`: the steps of a change, and what each module does at each. A new module goes in it.
 
 - The build stops where a module, a command, a skill or an agent has no words, and `dev/site.test.ts` runs it.
+- To know a plugin's declarations is to run its code. The pipeline runs the other plugin's in a job by itself, which prints
+  them, and the job that makes the page takes them as data: what is pushed there changes what is said of that plugin alone.
 - Every text is escaped as it goes in. The page loads nothing from another address, and its policy
   (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
 - Without its script the page shows everything, one thing below the other. What the map says with modules off is in

@@ -1,8 +1,12 @@
 // Builds the page that GitHub Pages serves, from the folder `site/` and from what the two plugins say of themselves:
 // the modules by their declarations, and what each one does, its commands, its skills and its agents by the tables of the
 // README and of `docs/reference.md`, which a test of each plugin holds to what there is. So nothing of it is written
-// twice, but the path of a change (`site/path.json`). It is run by the pipeline, as
-// `node dev/site.ts <the hub plugin's folder> <the folder to write>`.
+// twice, but the path of a change (`site/path.json`). `node dev/site.ts <the hub plugin's folder> <the folder to write>`
+// writes the page.
+//
+// To know a plugin's declarations is to run its code. The pipeline runs none of the hub's where the page is made, since
+// that code could then write anything in it: `node dev/site.ts --declared <the hub plugin's folder>` prints them in a job
+// by itself, and the page takes them as data, from the variable HUB_DECLARED, held to a form.
 //
 // It stops where a module, a command, a skill or an agent has no words: a page with a hole is never published. Every
 // text goes through `html`, so that none of it is markup.
@@ -10,12 +14,28 @@
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
+import { isObject } from "../base/json.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 
 const load = createRequire(import.meta.url);
 
-/** What the page reads of a module's declaration, in either of the plugins. */
+/** What the page reads of a module's declaration, in either of the plugins: names and words, and no code. */
 interface Declared {
+  name: string;
+  title: string;
+  competences: string[];
+  commands: string[];
+  agents: string[];
+  keys: string[];
+  gitHooks: string[];
+  tools: string[];
+  keeps: string[];
+  /** Whether a project may turn it off. */
+  turns: boolean;
+}
+
+/** A module as the registry of a plugin gives it, by what the page reads of it. */
+interface Loaded {
   name: string;
   title: string;
   competences: string[];
@@ -118,16 +138,56 @@ function said(rows: string[][], name: string, ...at: number[]): { name: string; 
   return { name: unquoted(row?.[0] ?? name), what };
 }
 
-/** What a plugin says of itself, by the folder that it is in. */
-export function readPlugin(folder: string, name: string): Plugin {
+const names = (each: { name: string }[] = []): string[] => each.map(({ name }) => name);
+
+/** The declarations of the plugin in a folder, by its own code, which runs here. */
+export function declaredIn(folder: string): Declared[] {
+  const { allModules } = load(join(folder, "base", "registry.ts")) as { allModules(): Loaded[] };
+  return allModules().map((module) => ({
+    name: module.name,
+    title: module.title,
+    competences: module.competences,
+    commands: names(module.commands),
+    agents: module.agents ?? [],
+    keys: Object.keys(module.keys ?? {}),
+    gitHooks: names(module.gitHooks),
+    tools: names(module.tools),
+    keeps: module.keeps ?? [],
+    turns: module.always !== true && module.host === undefined,
+  }));
+}
+
+const LISTS = ["competences", "commands", "agents", "keys", "gitHooks", "tools", "keeps"] as const;
+
+/** Whether a value has the form of a declaration. The name is that of a folder too, and leads to no other. */
+const isDeclared = (value: unknown): value is Declared =>
+  isObject(value) &&
+  typeof value["name"] === "string" &&
+  /^[a-z][a-z0-9-]*$/.test(value["name"]) &&
+  typeof value["title"] === "string" &&
+  typeof value["turns"] === "boolean" &&
+  LISTS.every((key) => {
+    const held = value[key];
+    return Array.isArray(held) && held.every((each) => typeof each === "string");
+  });
+
+/** The declarations that another job printed, read as data. */
+export function readDeclared(text: string): Declared[] {
+  const declared: unknown = JSON.parse(text);
+  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(isDeclared))
+    throw new Error("the declarations of the hub's plugin are not in the form that `--declared` prints");
+  return declared;
+}
+
+/** What a plugin says of itself, by the documents of the folder that it is in and by its declarations. */
+export function readPlugin(folder: string, name: string, declarations: Declared[]): Plugin {
   const read = (file: string): string => readFileSync(join(folder, file), "utf8").replaceAll("\r\n", "\n");
   const readme = read("README.md");
   const reference = read("docs/reference.md");
-  const { allModules } = load(join(folder, "base", "registry.ts")) as { allModules(): Declared[] };
   const rows = rowsOf(readme, "The modules");
   const order = rows.map(([first = ""]) => unquoted(first));
-  const modules = allModules().map((declared): Shown => {
-    const { agents = [], commands = [], gitHooks = [], keeps = [], keys = {}, tools = [] } = declared;
+  const modules = declarations.map((declared): Shown => {
+    const { agents, commands, gitHooks, keeps, keys, tools } = declared;
     const row = rows.find(([first = ""]) => unquoted(first) === declared.name);
     if (row === undefined) throw new Error(`no table says what the module \`${declared.name}\` does`);
     const [, does = "", without = ""] = row;
@@ -137,7 +197,7 @@ export function readPlugin(folder: string, name: string): Plugin {
     const things = [
       ...commands.map((each) => ({
         kind: "Commands",
-        ...said(rowsOf(reference, "Commands"), `${name} ${each.name}`, 2),
+        ...said(rowsOf(reference, "Commands"), `${name} ${each}`, 2),
       })),
       ...skills.map((each) => ({
         kind: "Skills",
@@ -147,12 +207,12 @@ export function readPlugin(folder: string, name: string): Plugin {
         kind: "Agents",
         ...said(rowsOf(reference, "The agents"), `${name}:${each}`, 1, 2),
       })),
-      ...Object.keys(keys).map((key) => ({ kind: "Settings", ...said(rowsOf(reference, "The settings"), key, 2) })),
-      ...gitHooks.map((each) => ({ kind: "Git hooks", name: each.name, what: "" })),
-      ...tools.map((each) => ({ kind: "Programs", name: each.name, what: "" })),
+      ...keys.map((key) => ({ kind: "Settings", ...said(rowsOf(reference, "The settings"), key, 2) })),
+      ...gitHooks.map((each) => ({ kind: "Git hooks", name: each, what: "" })),
+      ...tools.map((each) => ({ kind: "Programs", name: each, what: "" })),
       ...keeps.map((each) => ({ kind: "Keeps in your hub", name: each, what: "" })),
     ];
-    const { always, competences, host, title } = declared;
+    const { competences, title, turns } = declared;
     return {
       name: declared.name,
       title,
@@ -160,7 +220,7 @@ export function readPlugin(folder: string, name: string): Plugin {
       without,
       competences,
       things,
-      turns: always !== true && host === undefined,
+      turns,
     };
   });
   // The README's order is that of a change; the folders' is that of the alphabet.
@@ -308,14 +368,19 @@ export function pageOf(template: string, own: Plugin, hub: Plugin, steps: Step[]
 }
 
 /** Writes the page and what it loads in a folder. */
-export function buildSite(hubFolder: string, out: string): void {
+export function buildSite(hubFolder: string, out: string, hubDeclared = declaredIn(hubFolder)): void {
   const site = join(PLUGIN_ROOT, "site");
-  const own = readPlugin(PLUGIN_ROOT, "honsha");
+  const own = readPlugin(PLUGIN_ROOT, "honsha", declaredIn(PLUGIN_ROOT));
   const steps = stepsOf(
     readFileSync(join(site, "path.json"), "utf8"),
     own.modules.map(({ name }) => name),
   );
-  const page = pageOf(readFileSync(join(site, "index.html"), "utf8"), own, readPlugin(hubFolder, "honsha-hub"), steps);
+  const page = pageOf(
+    readFileSync(join(site, "index.html"), "utf8"),
+    own,
+    readPlugin(hubFolder, "honsha-hub", hubDeclared),
+    steps,
+  );
   mkdirSync(out, { recursive: true });
   for (const file of ["style.css", "page.js", "map.js", "icon.svg", "fonts"])
     cpSync(join(site, file), join(out, file), { recursive: true });
@@ -323,9 +388,11 @@ export function buildSite(hubFolder: string, out: string): void {
 }
 
 if (import.meta.main) {
-  const [hubFolder, out, ...more] = process.argv.slice(2);
-  if (hubFolder === undefined || out === undefined || more.length > 0) {
-    throw new Error("node dev/site.ts <the hub plugin's folder> <the folder to write>");
+  const [first, second, ...more] = process.argv.slice(2);
+  if (first === undefined || second === undefined || more.length > 0) {
+    throw new Error("node dev/site.ts <the hub plugin's folder> <the folder to write>, or --declared <its folder>");
   }
-  buildSite(resolve(hubFolder), resolve(out));
+  const declared = process.env["HUB_DECLARED"];
+  if (first === "--declared") process.stdout.write(`${JSON.stringify(declaredIn(resolve(second)))}\n`);
+  else buildSite(resolve(first), resolve(second), declared === undefined ? undefined : readDeclared(declared));
 }

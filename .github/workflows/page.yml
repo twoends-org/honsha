@@ -1,5 +1,6 @@
 # Publishes the page of the plugin on GitHub Pages at every change that lands. `page-daily.yml` calls it once a day. The
-# job that builds runs the code of the two repositories and may only read; the job that publishes runs none of it.
+# hub's plugin says what it has by its own code, which runs in a job by itself: the job that makes the page reads its
+# documents and what that code printed, and runs none of it, and the job that publishes runs the code of neither.
 name: page
 
 on:
@@ -15,11 +16,14 @@ concurrency:
   cancel-in-progress: false
 
 jobs:
-  build:
+  hub:
     runs-on: ubuntu-24.04
     timeout-minutes: 5
     permissions:
       contents: read
+    outputs:
+      commit: ${{ steps.commit.outputs.commit }}
+      declared: ${{ steps.declared.outputs.declared }}
     steps:
       # Each action is held to a commit, which a tag is not: the comment names the version that the commit is.
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -34,7 +38,37 @@ jobs:
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
+      # Asked before any code of that repository runs: the page is made from the documents of the same commit.
+      - id: commit
+        run: echo "commit=$(git -C honsha-hub rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+      - id: declared
+        run: |
+          declared=$(node honsha/dev/site.ts --declared honsha-hub)
+          echo "declared=$declared" >> "$GITHUB_OUTPUT"
+
+  build:
+    needs: hub
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    permissions:
+      contents: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: honsha
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          repository: twoends-org/honsha-hub
+          ref: ${{ needs.hub.outputs.commit }}
+          path: honsha-hub
+      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+        with:
+          node-version: 26
       - run: node honsha/dev/site.ts honsha-hub page
+        env:
+          HUB_DECLARED: ${{ needs.hub.outputs.declared }}
       - uses: actions/upload-pages-artifact@184611a949513b20f61dfa428290541c8711cfdf # v5.0.1
         with:
           path: page
