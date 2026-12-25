@@ -195,7 +195,13 @@ function nextSteps(project: Project, work: CurrentWork, body: string | null): st
     ];
   }
   const title = shellQuoted(parseWork(work.text).title);
-  const change = { base: profile.defaultBranch, branch: work.branch, title, file: shellQuoted(body) };
+  const change = {
+    root: project.root,
+    base: profile.defaultBranch,
+    branch: work.branch,
+    title,
+    file: shellQuoted(body),
+  };
   return [...host.propose(change), ...merge];
 }
 

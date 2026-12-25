@@ -249,6 +249,16 @@ test("an option that holds more than its name, a command inside it included, car
   assert.match(shell("git --git-dir$(printf =.git) push --force") ?? "", /never rewrites/);
 });
 
+test("a word with nothing between its quotes is a word, which an option may take as its value", () => {
+  assert.match(shell("git commit -m '' --no-verify") ?? "", /A commit never skips/);
+  assert.match(shell('git commit -m "" -n') ?? "", /A commit never skips/);
+  assert.match(shell("git -C '' push --force") ?? "", /never rewrites/);
+  assert.match(shell('"" git push --force') ?? "", /never rewrites/);
+  assert.match(powershell("git commit -m '' --no-verify") ?? "", /A commit never skips/);
+  assert.equal(shell("git commit --allow-empty-message -m ''"), null);
+  assert.match(shell("git push -o '' origin", "main") ?? "", /Only the person moves main/);
+});
+
 test("a command inside the line that stands alone before a command's name is not taken for the name", () => {
   assert.match(shell("env $(cat .env | xargs) git push --no-verify origin main") ?? "", /never skips/);
   assert.match(shell("env `cat .env` git push --force") ?? "", /never rewrites/);
@@ -311,6 +321,43 @@ test("a command that comes after a word of the shell's own, or after `&`, is rea
   for (const line of refused) assert.match(shell(line) ?? "", /never rewrites/, line);
   assert.equal(shell("git push origin work/0007-add-login 2>&1"), null);
   assert.match(shell("git push --force 2>&1 | tail -3") ?? "", /never rewrites/);
+});
+
+test("a command that sudo, timeout or nice starts is read as a command, after their own options", () => {
+  for (const before of [
+    "sudo",
+    "sudo -E",
+    "sudo -u deploy -H",
+    "sudo -Eu deploy",
+    "sudo -uroot",
+    "sudo -u$(whoami)",
+    "sudo -S -p ''",
+    'sudo --prompt ""',
+    "sudo --command-timeout 60 -h server",
+    "sudo --user=deploy GIT_TRACE=1",
+    "sudo --user deploy --",
+    "/usr/bin/sudo",
+    "timeout 60",
+    "timeout -k 5 60",
+    "timeout -k5 60",
+    "timeout -sKILL 60",
+    "timeout --signal KILL --foreground 60",
+    'timeout "$(cat limit)"',
+    "nice",
+    "nice -n 10",
+    "nice -10",
+    "sudo timeout 60 nice env A=1",
+    "time sudo",
+    "BRANCH=fix/timeout",
+    "FOR=x/sudo nice",
+  ]) {
+    assert.match(shell(`${before} git push --force`) ?? "", /never rewrites/, before);
+    assert.match(shell(`${before} gh pr merge 3`) ?? "", /The person merges/, before);
+    assert.match(shell(`${before} honsha host apply`) ?? "", /the person's alone to run/, before);
+    assert.equal(shell(`${before} git status`), null, before);
+  }
+  for (const line of ["sudo", "timeout 60", "nice -n", "sudo apt install git", "timeout 60 echo git push --force"])
+    assert.equal(shell(line), null, line);
 });
 
 test("what stands between quotes, or in a here-document, is text and no command", () => {

@@ -60,44 +60,134 @@ export function namedBy(
 /** How long SSH may take to read its configuration, which asks no host: it may start a program that the person names. */
 const SSH_SECONDS = 5;
 
-/**
- * The questions to GitHub of `origin`'s repository, all under one limit: gh is started with no shell, so it stops it.
- * `start` is another than the one that starts programs in a test alone.
- */
-export function asked(root: string, seconds?: number, start = spawner): Asking {
+/** What tells gh of the repository of `origin`, in the repository at `root`. */
+function named(root: string, start: typeof spawner): Named {
   const hostnameOf = (name: string): string | { why: string } => {
     const answer = asker(start(["ssh", "-G"], root), SSH_SECONDS)([name]);
     const hostname = answer.status === 0 ? /^hostname (\S+)/im.exec(answer.stdout)?.[1] : undefined;
     return hostname ?? { why: `ssh does not say which host \`${name}\` is: ${unknownBy(answer).unknown}` };
   };
-  const named = namedBy(git(root, "remote", "get-url", "origin") ?? "", process.env.GH_HOST ?? "", hostnameOf);
+  return namedBy(git(root, "remote", "get-url", "origin") ?? "", process.env.GH_HOST ?? "", hostnameOf);
+}
+
+/**
+ * The questions to GitHub of `origin`'s repository, all under one limit: gh is started with no shell, so it stops it.
+ * `start` is another than the one that starts programs in a test alone.
+ */
+export function asked(root: string, seconds?: number, start = spawner): Asking {
+  const origin = named(root, start);
   const ask: Ask =
-    "why" in named
-      ? (): Answer => ({ status: null, stdout: "", stderr: named.why })
-      : asker(start(["gh", "api"], root, named), seconds);
+    "why" in origin
+      ? (): Answer => ({ status: null, stdout: "", stderr: origin.why })
+      : asker(start(["gh", "api"], root, origin), seconds);
   return {
     readers: () => either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone"),
     settings: (branch) => settingsBy(ask, branch),
   };
 }
 
-export const propose = ({ base, branch, title, file }: Proposal): string[] => [
-  "Open the pull request:",
-  `  gh pr create --base ${base} --head ${branch} --title=${title} --body-file=${file}`,
-  "Where the branch's pull request is open already, as after a reopen, give it the new text instead:",
-  `  gh pr edit ${branch} --title=${title} --body-file=${file}`,
-];
+/**
+ * The lines that open the pull request on the repository of `origin`: gh, told of none, may open it on the one that
+ * this was forked from. Where the address of `origin` does not say which it is, the session is told to look first.
+ */
+export function propose({ root, base, branch, title, file }: Proposal, start = spawner): string[] {
+  const origin = named(root, start);
+  const repository = "why" in origin ? "" : ` --repo=${origin.GH_HOST}/${origin.GH_REPO}`;
+  return [
+    ...("why" in origin
+      ? [`The repository is not named to gh below, since ${origin.why}. See that it takes the one of \`origin\`.`]
+      : []),
+    "Open the pull request:",
+    `  gh pr create${repository} --base ${base} --head ${branch} --title=${title} --body-file=${file}`,
+    "Where the branch's pull request is open already, as after a reopen, give it the new text instead:",
+    `  gh pr edit ${branch}${repository} --title=${title} --body-file=${file}`,
+  ];
+}
 
 /** What `gh api` is given to merge: the address of a pull request's merge or of a branch's, or the action's name. */
 const API_MERGES =
   /\/pulls\/\d+\/merge\b|\brepos\/[^/\s]+\/[^/\s]+\/merges\b|mergePullRequest|enablePullRequestAutoMerge/i;
 
-/** Whether a command of `gh` merges, or approves a pull request, by its own command or through `gh api`. */
-export function refuses(words: string[]): "merges" | "approves" | null {
-  const [, group, action] = words;
+/**
+ * What holds the branches and the warnings, of a repository or of an organisation. The names before it may be in a
+ * variable, one for both of a repository's or one for each, and are empty where a command inside the line gives them. A
+ * file of the repository, under `contents/`, may have the same name.
+ */
+const HOLDS =
+  /^(?:repos\/(?:[^/$][^/]*\/[^/]*|(?:\$[^/]*)?(?:\/(?!contents\/)[^/]*)?)|orgs\/[^/]*)\/(?:rulesets(?:\/.*)?|branches\/.*\/protection(?:\/.*)?|vulnerability-alerts)\/?$/;
+
+/** The same changes by their names in GraphQL, where each is called. */
+const API_SETS =
+  /\b(?:updateRepository(?:WebCommitSignoffSetting)?|(?:un)?archiveRepository|(?:create|update|delete)(?:RepositoryRuleset|BranchProtectionRule))\s*\(/;
+
+/** The method that the words of `gh api` ask with: the one given, or with none a POST where they send something. */
+function methodOf(words: string[]): string {
+  let method: string | null = null;
+  let sends = false;
+  for (const [at, word] of words.entries()) {
+    const given = /^(?:-i*X(.*)|--method(=.*)?)$/.exec(word);
+    if (given !== null) method = (given[1] || given[2] || words[at + 1] || "").replace(/^=/, "");
+    else if (/^(-i*[fF]|--(raw-)?field|--input)/.test(word)) sends = true;
+  }
+  return (method ?? (sends ? "POST" : "GET")).toUpperCase();
+}
+
+/**
+ * Whether the address is the repository's own, asked by a method that changes it. With a name in a variable,
+ * `repos/$OWNER/app` is written as `repos/$REPOSITORY/issues` is. There only a change or a deletion is taken for one of
+ * the repository or of its settings, since what is made under a name such as `issues` is made by another method, and
+ * what is deleted there is a setting, but for the person's subscription.
+ */
+function setsRepository(address: string, method: string): boolean {
+  if (!/^repos\/[^/]*(\/[^/]*)?\/?$/.test(address)) return false;
+  if (/^repos\/(?:[^/]*\/?$|[^/$][^/]*\/[^/]|[^/]*\/[${])/.test(address)) return true;
+  return method === "PATCH" || (method === "DELETE" && !/\/subscription\/?$/.test(address));
+}
+
+/**
+ * The query of GraphQL among the words of `gh api`, without the texts inside it, which call nothing. One that comes from
+ * a file, from a variable or from a here-document is in no word, and is not read.
+ */
+const queriesIn = (words: string[]): string =>
+  words
+    .filter((word) => /^(-i*[fF]=?|--(raw-)?field=)?query=/.test(word))
+    .join("\n")
+    .replace(/"(\\.|[^"\\])*"/g, "");
+
+/** Whether the words of `gh api` change the repository's settings, or the rules that protect its branches. */
+function setsByApi(words: string[]): boolean {
+  const addresses = words.map((word) => word.replace(/^https?:\/\/[^/]+\/(api\/v3\/)?|^\//, "").replace(/\?.*$/, ""));
+  if (addresses.includes("graphql")) return API_SETS.test(queriesIn(words));
+  const method = methodOf(words);
+  if (method === "GET" || method === "HEAD") return false;
+  return addresses.some((each) => HOLDS.test(each) || setsRepository(each, method));
+}
+
+/**
+ * The group and the action of a command of `gh`, as `pr` and `merge`. gh takes any option before them with the word
+ * after it, but for one that holds `=` or a value of its own, and for `--help`, which shows the help alone.
+ */
+function groupAndAction(words: string[]): string[] {
+  const found: string[] = [];
+  for (let at = 1; at < words.length && found.length < 2; at++) {
+    const word = words[at] ?? "";
+    if (/^(--[^=]+|-[^-=])$/.test(word)) at++;
+    else if (word !== "" && !word.startsWith("-")) found.push(word);
+  }
+  return found;
+}
+
+/**
+ * Whether a command of `gh` merges, approves a pull request, or changes the repository's settings, by its own command
+ * or through `gh api`.
+ */
+export function refuses(words: string[]): "merges" | "approves" | "settings" | null {
+  const [group, action = ""] = groupAndAction(words);
   const given = words.slice(2).join(" ");
   if ((group === "pr" && action === "merge") || (group === "api" && API_MERGES.test(given))) return "merges";
   const approves =
-    group === "pr" && action === "review" && words.some((word) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)$/.test(word));
-  return approves || (group === "api" && /\bAPPROVE\b/.test(given)) ? "approves" : null;
+    group === "pr" && action === "review" && words.some((word) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)=?$/.test(word));
+  if (approves || (group === "api" && /\bAPPROVE\b/.test(given))) return "approves";
+  const sets = group === "repo" && /^(edit|rename|archive|unarchive|delete)$/.test(action);
+  return sets || (group === "api" && setsByApi(words)) ? "settings" : null;
 }

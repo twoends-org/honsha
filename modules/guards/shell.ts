@@ -20,6 +20,59 @@ interface ShellAttempt {
 /** What may come before a command's name and is not it: a variable set for it alone, a word of the shell's own, a program that only starts another. */
 const BEFORE_NAME = /^(\w+=.*|[{!]|if|while|until|then|do|else|elif|time|exec|command|env|nohup|xargs)$/i;
 
+/**
+ * The programs that start another after options of their own: the letters and the long names of those that take a value,
+ * and how many words come before the other's name, as how long `timeout` waits.
+ */
+const STARTERS = [
+  {
+    program: "sudo",
+    letters: /[CDghpRrTtUu]/,
+    names: [
+      "chdir",
+      "chroot",
+      "close-from",
+      "command-timeout",
+      "group",
+      "host",
+      "other-user",
+      "prompt",
+      "role",
+      "type",
+      "user",
+    ],
+    own: 0,
+  },
+  { program: "timeout", letters: /[ks]/, names: ["kill-after", "signal"], own: 1 },
+  { program: "nice", letters: /n/, names: ["adjustment"], own: 0 },
+];
+
+/**
+ * Whether an option, as the line gives it, takes the next word as its value: a long one by its name, and a bundle of
+ * short ones where the first letter that takes a value is its last, since what comes after that letter is the value.
+ */
+function takesNext(option: string, letters: RegExp, names: readonly string[]): boolean {
+  if (option.startsWith("--")) return namesLong(option, names);
+  return option.length > 1 && option.search(letters) === option.length - 1;
+}
+
+/** Where the name of a command stands among its words, after what may come before it: -1 where it has none. */
+function nameAt(words: string[]): number {
+  let at = 0;
+  while (at < words.length) {
+    const word = words[at] ?? "";
+    at++;
+    // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
+    if (literal(word) === "" || BEFORE_NAME.test(word)) continue;
+    const starter = STARTERS.find(({ program }) => runs([word], program));
+    if (starter === undefined) return at - 1;
+    for (; literal(words[at] ?? "").startsWith("-"); at++)
+      if (takesNext(words[at] ?? "", starter.letters, starter.names)) at++;
+    at += starter.own;
+  }
+  return -1;
+}
+
 /** Where the text of a here-document ends, at the end of the line that is its last: null where no line is. */
 function heredocEnd(line: string, from: number, last: string): number | null {
   let start = from + 1;
@@ -84,6 +137,8 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   const commands: string[][] = [];
   let words: string[] = [];
   let word = "";
+  // Whether the word has a quote in it, so that one with nothing between its quotes is a word all the same.
+  let quoted = false;
   // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(` or a pair of
   // backticks.
   const inside: string[] = [];
@@ -98,7 +153,8 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   let heredocs = !powershell;
   const { singles, doubles } = powershell ? POWERSHELL_QUOTES : SH_QUOTES;
   const endWord = (): void => {
-    if (word === "") return;
+    if (word === "" && !quoted) return;
+    quoted = false;
     // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
     if (!powershell && inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = true;
     words.push(word);
@@ -106,8 +162,7 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   };
   const endCommand = (): void => {
     endWord();
-    // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
-    const name = words.findIndex((each) => literal(each) !== "" && !BEFORE_NAME.test(each));
+    const name = nameAt(words);
     if (name !== -1) commands.push(words.slice(name));
     words = [];
   };
@@ -115,6 +170,7 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     around.push({ words, word });
     words = [];
     word = "";
+    quoted = false;
     inside.push(opens);
   };
   const substituted = (): void => {
@@ -150,11 +206,13 @@ function commandsOf(line: string, powershell = false): string[][] | null {
       substitute("$(");
       at++;
     } else if (doubles.includes(char)) {
+      quoted = true;
       if (top === '"') inside.pop();
       else inside.push('"');
     } else if (top === '"') {
       word += char;
     } else if (singles.includes(char)) {
+      quoted = true;
       single = true;
     } else if (char === ")" && top === "$(") {
       substituted();
@@ -259,9 +317,10 @@ const COMMIT_LONG_VALUED = [
 ];
 
 /**
- * Whether the word, as the line gives it, is one of these long options, whole or by the start of its name that git
- * takes for it. No option of `git commit` or `git config` that takes no value is named by the start of one that takes
- * one, and git refuses a start that begins two options, so taking a start for the option misses nothing.
+ * Whether the word, as the line gives it, is one of these long options, whole or by the start of its name that git and
+ * the starters take for it. No option of `git commit`, of `git config` or of a starter that takes no value is named by
+ * the start of one that takes one, and a start that begins two options is refused by the program, so taking a start for
+ * the option misses nothing.
  */
 function namesLong(word: string, names: readonly string[]): boolean {
   return /^--[a-z]/.test(word) && names.some((name) => name.startsWith(word.slice(2)));
@@ -325,7 +384,9 @@ function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): s
   if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.*)$/i.test(literal(word))))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
   // Where each word that is no option sends a branch: after `:`, or the whole word without one.
-  const destinations = rest.filter((word) => !literal(word).startsWith("-")).map((word) => word.replace(/^.*:/, ""));
+  const destinations = rest
+    .filter((word) => word !== "" && !literal(word).startsWith("-"))
+    .map((word) => word.replace(/^.*:/, ""));
   // `HEAD` and `@`, with no `:`, send the branch that the folder is on to its own name.
   const named = new Set([
     defaultBranch,
@@ -339,6 +400,10 @@ function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): s
   return toDefault ? `Only the person moves ${defaultBranch}: you never push to it.` : null;
 }
 
+/** A word as a host's `refuses` takes it: an option that a command inside the line goes on may have its value from it. */
+const forHost = (word: string): string =>
+  /^-[^=]*$/.test(word) && word.includes(SUBSTITUTED) ? `${literal(word)}=` : literal(word);
+
 /**
  * Why a command of a host's own program is refused, or null. Every host that the plugin knows is asked, whichever the
  * profile names: a name written wrong there lifts no guard.
@@ -346,10 +411,15 @@ function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): s
 function hostRefusal(words: string[]): string | null {
   for (const { program, refuses } of hosts()) {
     if (program === undefined || !runs(words, program)) continue;
-    const does = refuses?.(words.map(literal)) ?? null;
+    const does = refuses?.(words.map(forHost)) ?? null;
     if (does === "merges") return "The person merges: you never do. Tell them that the change is ready.";
     if (does === "approves")
       return "The person approves a pull request: you never do. Say what you found, and leave the approval to them.";
+    if (does === "settings")
+      return (
+        "The person changes the settings of the repository on the host, and the rules that protect its branches: you " +
+        "never do. Tell them what to change; `honsha host` says what the plugin wants there, and gives them its line."
+      );
   }
   return null;
 }
@@ -375,9 +445,10 @@ function ownRefusal(words: string[]): string | null {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request, to move the default branch on the remote or to run a command of
- * the plugin that is theirs, or it would skip the plugin's git hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be
- * told apart. It reads the line as text, so it stops a mistake and is no boundary.
+ * person's alone, to merge, to approve a pull request, to change the host's settings, to move the default branch on the
+ * remote or to run a command of the plugin that is theirs, or it would skip the plugin's git hooks, on a commit, a merge
+ * or a push or by setting `core.hooksPath`; or its commands cannot be told apart. It reads the line as text, so it
+ * stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;

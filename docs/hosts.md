@@ -32,15 +32,15 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 | `warnings` | What it calls its warnings of vulnerable dependencies                                                      |
 | `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it           |
 | `asked`    | What is asked on one repository: who can read it, and each setting, read and put right (`Settings`)        |
-| `propose`  | The lines that tell a session how to open the pull request, and how to give an open one another text       |
+| `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text |
 | `program`  | The host's own program, where it has one. The guards read each command of it                               |
-| `refuses`  | Whether a command of that program merges or approves: both are the person's, whichever way the program has |
+| `refuses`  | Whether a command of that program merges, approves or changes the settings: each is the person's alone     |
 
 ## How to make one
 
 1. Copy `modules/github/`, and rename what is GitHub's.
-2. Write `EXAMPLES` first: the addresses, and every way in which the program merges or approves, its direct calls to the
-   host's interface among them. Run `node --test dev/hosts.test.ts`, and go on until it passes.
+2. Write `EXAMPLES` first: the addresses, and every way in which the program merges, approves or changes the settings,
+   its direct calls to the host's interface among them. Run `node --test dev/hosts.test.ts`, and go on until it passes.
 3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing. Ask of the repository of `origin`, whatever the program would
    choose by itself. `spawner` starts a program with no shell, and Windows starts no `.cmd` that way: a
@@ -56,5 +56,6 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 The tests start no request: they prove that the module keeps the contract, and not that the host answers as you expect.
 Try `honsha host` and, by the person's hand, `honsha host apply` in a repository of that host before you rely on it.
 
-A host without a program of its own leaves out `program` and `refuses`. Then the guards cannot see a merge that a session
-makes there by another way, and the host's protection of the default branch is the one control.
+A host without a program of its own leaves out `program` and `refuses`. Then the guards cannot see a merge, or a change of
+the settings, that a session makes there by another way, and the host's protection of the default branch is the one
+control.

@@ -9,6 +9,8 @@ export interface HostExamples {
   merges: string[];
   /** Lines that approve a change. */
   approves: string[];
+  /** Lines that change the repository's settings, or the rules that protect its branches. */
+  settings: string[];
   /** Lines of the same program that a session needs, to open a change and to read one. */
   allowed: string[];
 }

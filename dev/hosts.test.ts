@@ -68,9 +68,11 @@ for (const host of hosts()) {
         module?.tools?.some(({ name }) => name === host.program),
         "its program is one of its tools",
       );
-      assert.ok(EXAMPLES.merges.length > 0 && EXAMPLES.approves.length > 0 && EXAMPLES.allowed.length > 0);
+      for (const lines of [EXAMPLES.merges, EXAMPLES.approves, EXAMPLES.settings, EXAMPLES.allowed])
+        assert.ok(lines.length > 0);
       for (const line of EXAMPLES.merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
       for (const line of EXAMPLES.approves) assert.match(refused(line) ?? "", /The person approves/, line);
+      for (const line of EXAMPLES.settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
       for (const line of EXAMPLES.allowed) assert.equal(refused(line), null, line);
     });
 
@@ -100,7 +102,7 @@ for (const host of hosts()) {
 
     test("the way to propose a change names the two branches, its title and its text as they are given", () => {
       const change = { base: "trunk", branch: "work/0007-add-login", title: "'Add a login'", file: "'C:/x/text.md'" };
-      const lines = host.propose(change);
+      const lines = host.propose({ root: temporaryRepository(), ...change });
       for (const each of Object.values(change)) assert.ok(lines.join("\n").includes(each), each);
       for (const line of lines) assert.match(line, /^ {0,2}\S[^\r\n]*$/);
     });

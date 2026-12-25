@@ -43,6 +43,9 @@ the module, and is left out where the change is of none.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
   digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
   vulnerabilities.
+- What the host covers already is not done here too. Before a guard or a check is added or made finer, see whether a
+  setting of the host stops the same thing: where one does, `honsha host` asks for that setting, and nothing is built
+  beside it.
 - A version of a package younger than seven days is refused (`pnpm-workspace.yaml`), in the lockfile too: one that was
   tampered with is most often withdrawn within hours. `dev/release-age.test.ts` holds the file to its three settings, so
   an exception is a change of that test too, on the person's yes, and goes as soon as its version is old enough.

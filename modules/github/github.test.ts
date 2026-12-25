@@ -4,7 +4,7 @@ import type { spawner } from "../../base/host.ts";
 import { mustGit } from "../../base/git.ts";
 import type { SpawnSyncReturns } from "../../base/programs.ts";
 import { isolateGit, temporaryRepository } from "../../base/testing.ts";
-import { asked, namedBy } from "./github.ts";
+import { asked, namedBy, propose } from "./github.ts";
 
 isolateGit();
 // The person who runs the tests may have named a host of theirs.
@@ -138,4 +138,25 @@ test("the questions are of the repository of `origin`, whatever other remotes th
   assert.deepEqual(told, []);
   process.env.GH_HOST = "github.example.com";
   assert.deepEqual(toldOf(enterprise), [question("github.example.com")]);
+});
+
+/** Starts `ssh -G` alone, as above. */
+const startsSsh: typeof spawner = () => (args) => ssh(args[0] ?? "");
+
+test("a pull request is opened on the repository of `origin`, and not on the one that it was forked from", () => {
+  const root = temporaryRepository();
+  mustGit(root, "remote", "add", "upstream", "https://github.com/octo/hello.git");
+  mustGit(root, "remote", "add", "origin", "git@work:me/hello.git");
+  const change = { root, base: "main", branch: "work/0007-add-login", title: "'Add a login'", file: "'text.md'" };
+  assert.deepEqual(propose(change, startsSsh), [
+    "Open the pull request:",
+    "  gh pr create --repo=github.com/me/hello --base main --head work/0007-add-login --title='Add a login' --body-file='text.md'",
+    "Where the branch's pull request is open already, as after a reopen, give it the new text instead:",
+    "  gh pr edit work/0007-add-login --repo=github.com/me/hello --title='Add a login' --body-file='text.md'",
+  ]);
+
+  mustGit(root, "remote", "set-url", "origin", "https://github.example.com/me/hello.git");
+  const [first, , create] = propose(change, startsSsh);
+  assert.match(first ?? "", /^The repository is not named to gh below, since `origin` is on github\.example\.com: /);
+  assert.doesNotMatch(create ?? "", /--repo/);
 });

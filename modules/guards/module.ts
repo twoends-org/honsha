@@ -12,13 +12,15 @@ const guards: Module = {
   title: "the guards on git and on the host",
   competences: [
     "No merge, no approval of a pull request and no push to the default branch by a session",
+    "No change by a session of the host's settings, nor of the rules that protect its branches",
     "No history rewritten on the host, and no git hook skipped",
     "No command of the plugin that is the person's alone, as the one that changes the host's settings",
     "The form of a commit's first line, by Conventional Commits",
   ],
-  without: "a session may merge, push to the default branch and skip a hook, and only the host stops it",
+  without:
+    "a session may merge, push to the default branch, change the host's settings and skip a hook, and only the host stops it",
   rules: ({ profile }) => [
-    `Never merge, push to \`${profile.defaultBranch}\`, force-push or skip a hook (\`--no-verify\`), even when asked.`,
+    `Never merge, push to \`${profile.defaultBranch}\`, force-push, change the host's settings or skip a hook (\`--no-verify\`), even when asked.`,
   ],
   unpublished: "the default branch is the person's to push to: push the branch of the change, and they merge it",
   gitHooks: [
