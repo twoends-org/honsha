@@ -9,6 +9,10 @@ import { outdated } from "./outdated.ts";
 
 isolateGit();
 
+/** What is said where nothing that git holds names a package. */
+const NONE =
+  "ok       no file of dependencies is in the repository, of those that the plugin knows by name, or only settings of a package manager: none names a package to update";
+
 /** What the command prints in a project whose profile names these commands. */
 function printed(commands: string[], limit?: number): { lines: string[]; repository: string } {
   const repository = joinedProject({ outdated: commands });
@@ -107,11 +111,34 @@ test("where the profile names no command and git holds no file of dependencies t
   const repository = joinedProject({});
   // One that git does not hold, as of a package that something installed there, is not the project's.
   writeFileSync(join(repository, "package.json"), "{}\n");
-  assert.deepEqual(linesIn(repository), [
-    "ok       no file of dependencies is in the repository, of those that the plugin knows by name: none names a package to update",
-  ]);
+  assert.deepEqual(linesIn(repository), [NONE]);
   // A command of the profile runs all the same: it may list what no such file names.
   assert.ok(printed(["echo three"]).lines.includes("  three"));
+});
+
+test("the settings of a package manager alone name nothing to update, whatever they hold, and what may be more counts", () => {
+  // A program outside the plugin reads which of the two lines is said: `docs/project/architecture.md` names them.
+  const repository = joinedProject({});
+  for (const name of [
+    "pnpm-workspace.yaml",
+    ".npmrc",
+    ".yarnrc",
+    ".yarnrc.yml",
+    "bunfig.toml",
+    "pip.conf",
+    "pip.ini",
+    ".pypirc",
+    "poetry.toml",
+    "NuGet.Config",
+  ])
+    commitFile(repository, `baselines/${name}`, "minimumReleaseAge: 10080\ncatalog:\n  react: 19.0.0\n");
+  assert.deepEqual(linesIn(repository), [NONE]);
+  for (const path of ["pnpm-lock.yaml", "uv.toml", ".cargo/config.toml", ".bundle/config", ".pnpmfile.cjs"]) {
+    const other = joinedProject({});
+    commitFile(other, "pnpm-workspace.yaml", "minimumReleaseAge: 10080\n");
+    commitFile(other, path, "x\n");
+    assert.match(linesIn(other)[0] ?? "", /^missing /, path);
+  }
 });
 
 const run = (folder: string, ...args: string[]) =>

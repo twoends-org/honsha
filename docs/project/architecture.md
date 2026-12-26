@@ -197,7 +197,7 @@ that holds one says so.
   plugin's own, `  and <n> more, in the file that the last line gives`. The last line is an `ok` that
   ends with a file for each command, in their order, which holds all that it printed. Where it
   names none, one line: `missing`; or an `ok` that opens with `no file of dependencies `, where git holds none of the names
-  that `base/manifests.ts` has, which says nothing of any other.
+  that `base/manifests.ts` has, or only settings of a package manager, which bring no package in by themselves. It says nothing of any other.
 - The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.
 - The first word of each line of `honsha levels`: `plan`, `code` or `review`.
 - The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and
