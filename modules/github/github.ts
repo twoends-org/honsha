@@ -179,16 +179,28 @@ function groupAndAction(words: string[]): string[] {
 }
 
 /**
- * Whether a command of `gh` merges, approves a pull request, or changes the repository's settings, by its own command
- * or through `gh api`.
+ * Whether `gh auth` has the session act as another account: gh may hold the person's own beside the one of the
+ * sessions, and theirs may be what administers the repository. A token that is printed is an account too, for whoever
+ * gives it back to gh: of one that is named, or by `status`, which prints that of each.
  */
-export function refuses(words: string[]): "merges" | "approves" | "settings" | null {
+function changesAccount(action: string, words: string[]): boolean {
+  if (action === "token") return words.some((word) => /^(-u|--user(=|$))/.test(word));
+  if (action === "status") return words.some((word) => /^(-a*t|--show-token)/.test(word));
+  return /^(switch|login|logout)$/.test(action);
+}
+
+/**
+ * Whether a command of `gh` merges, approves a pull request, or changes the repository's settings, by its own command
+ * or through `gh api`, or changes the account that it works as.
+ */
+export function refuses(words: string[]): "merges" | "approves" | "settings" | "account" | null {
   const [group, action = ""] = groupAndAction(words);
   const given = words.slice(2).join(" ");
   if ((group === "pr" && action === "merge") || (group === "api" && API_MERGES.test(given))) return "merges";
   const approves =
     group === "pr" && action === "review" && words.some((word) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)=?$/.test(word));
   if (approves || (group === "api" && /\bAPPROVE\b/.test(given))) return "approves";
+  if (group === "auth" && changesAccount(action, words)) return "account";
   const sets = group === "repo" && /^(edit|rename|archive|unarchive|delete)$/.test(action);
   return sets || (group === "api" && setsByApi(words)) ? "settings" : null;
 }

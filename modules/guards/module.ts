@@ -13,14 +13,15 @@ const guards: Module = {
   competences: [
     "No merge, no approval of a pull request and no push to the default branch by a session",
     "No change by a session of the host's settings, nor of the rules that protect its branches",
+    "No change by a session of the account that it works as on the host, and no token of another account taken",
     "No history rewritten on the host, and no git hook skipped",
     "No command of the plugin that is the person's alone, as the one that changes the host's settings",
     "The form of a commit's first line, by Conventional Commits",
   ],
   without:
-    "a session may merge, push to the default branch, change the host's settings and skip a hook, and only the host stops it",
+    "a session may merge, push to the default branch, change the host's settings and skip a hook, and only the host stops it; and it may work as another account that the host's program holds, which nothing stops",
   rules: ({ profile }) => [
-    `Never merge, push to \`${profile.defaultBranch}\`, force-push, change the host's settings or skip a hook (\`--no-verify\`), even when asked.`,
+    `Never merge, push to \`${profile.defaultBranch}\`, force-push, change host settings or account, or skip a hook (\`--no-verify\`), even when asked.`,
   ],
   unpublished: "the default branch is the person's to push to: push the branch of the change, and they merge it",
   gitHooks: [

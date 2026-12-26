@@ -254,12 +254,13 @@ export interface Host {
   /** How a session proposes a change there, as lines for it. */
   propose(change: Proposal): string[];
   /**
-   * Whether a command of `program`, word by word, does what is the person's alone: it merges, approves a change, or
-   * changes the repository's settings or the rules that protect its branches. What a command inside the line gives is
+   * Whether a command of `program`, word by word, does what is the person's alone: it merges, approves a change,
+   * changes the repository's settings or the rules that protect its branches, or has the session act as another
+   * account, by a change of the one that the program works as or by the secret of one that it holds. What a command inside the line gives is
    * not in the words: a word that it gives alone is empty, and an option that it goes on ends in `=`, since its value
    * may be in it, and is not the next word.
    */
-  refuses?(words: string[]): "merges" | "approves" | "settings" | null;
+  refuses?(words: string[]): "merges" | "approves" | "settings" | "account" | null;
 }
 
 /** Where the review of a change stands, for whoever is to end it. */

@@ -18,7 +18,7 @@ interface ShellAttempt {
 }
 
 /** What may come before a command's name and is not it: a variable set for it alone, a word of the shell's own, a program that only starts another. */
-const BEFORE_NAME = /^(\w+=.*|[{!]|if|while|until|then|do|else|elif|time|exec|command|env|nohup|xargs)$/i;
+const BEFORE_NAME = /^(\w+=.*|[{!]|if|while|until|then|do|else|elif|time|exec|command|env|nohup|xargs|return)$/i;
 
 /**
  * The programs that start another after options of their own: the letters and the long names of those that take a value,
@@ -132,6 +132,10 @@ const UNREAD_LINE =
  * words of bash's own is a grammar that the guard does not copy: in bash, a word that reads one of them, however it is
  * quoted, while a `$(` is open makes a line whose commands it cannot tell apart, and it gives null for it. PowerShell
  * has no such word.
+ *
+ * PowerShell runs a command in two places more, with no bracket or `$( )` around it: inside a block, between `{` and
+ * `}`, which is read as a command inside another is; and after the `=` that gives its output to a variable or to a key
+ * of a table, where a new command begins. Elsewhere an `=` is text, as in `--author=name`.
  */
 function commandsOf(line: string, powershell = false): string[][] | null {
   const commands: string[][] = [];
@@ -139,8 +143,8 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   let word = "";
   // Whether the word has a quote in it, so that one with nothing between its quotes is a word all the same.
   let quoted = false;
-  // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(` or a pair of
-  // backticks.
+  // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(`, a pair of
+  // backticks, or PowerShell's block, `{`, and table, `@{`.
   const inside: string[] = [];
   // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
   const around: { words: string[]; word: string }[] = [];
@@ -179,6 +183,10 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     ({ words, word } = around.pop() ?? { words: [], word: "" });
     word += SUBSTITUTED;
   };
+  // Whether what the command holds so far is what PowerShell gives a value to: a variable, with a type before it and an
+  // index or a property after it, whose brackets may have ended a command already, or the key of a table.
+  const takesValue = (): boolean =>
+    /^([$[\]]|\.\w)/.test(words[0] ?? word) || (inside.at(-1) === "@{" && words.length + (word === "" ? 0 : 1) <= 1);
   for (let at = 0; at < line.length; at++) {
     const char = line.charAt(at);
     const next = line.charAt(at + 1);
@@ -214,6 +222,12 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     } else if (singles.includes(char)) {
       quoted = true;
       single = true;
+    } else if (powershell && char === "{") {
+      substitute(word.endsWith("@") ? "@{" : "{");
+    } else if (powershell && char === "}" && (top === "{" || top === "@{")) {
+      substituted();
+    } else if (powershell && char === "=" && takesValue()) {
+      endCommand();
     } else if (char === ")" && top === "$(") {
       substituted();
     } else if (char === "(" || char === ")") {
@@ -420,6 +434,11 @@ function hostRefusal(words: string[]): string | null {
         "The person changes the settings of the repository on the host, and the rules that protect its branches: you " +
         "never do. Tell them what to change; `honsha host` says what the plugin wants there, and gives them its line."
       );
+    if (does === "account")
+      return (
+        "The person chooses the account that you work as on the host: you never change it, and never take the token " +
+        "of another. Tell them which command needs their account and why, and give them its line."
+      );
   }
   return null;
 }
@@ -445,10 +464,10 @@ function ownRefusal(words: string[]): string | null {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request, to change the host's settings, to move the default branch on the
- * remote or to run a command of the plugin that is theirs, or it would skip the plugin's git hooks, on a commit, a merge
- * or a push or by setting `core.hooksPath`; or its commands cannot be told apart. It reads the line as text, so it
- * stops a mistake and is no boundary.
+ * person's alone, to merge, to approve a pull request, to change the host's settings or the account there, to move the
+ * default branch on the remote or to run a command of the plugin that is theirs, or it would skip the plugin's git
+ * hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be told apart. It reads
+ * the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { branch, defaultBranch } = attempt;

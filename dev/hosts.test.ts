@@ -68,11 +68,13 @@ for (const host of hosts()) {
         module?.tools?.some(({ name }) => name === host.program),
         "its program is one of its tools",
       );
-      for (const lines of [EXAMPLES.merges, EXAMPLES.approves, EXAMPLES.settings, EXAMPLES.allowed])
-        assert.ok(lines.length > 0);
+      for (const lines of [EXAMPLES.merges, EXAMPLES.approves, EXAMPLES.settings, EXAMPLES.accounts, EXAMPLES.allowed])
+        assert.ok(lines === null || lines.length > 0);
       for (const line of EXAMPLES.merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
       for (const line of EXAMPLES.approves) assert.match(refused(line) ?? "", /The person approves/, line);
       for (const line of EXAMPLES.settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
+      for (const line of EXAMPLES.accounts ?? [])
+        assert.match(refused(line) ?? "", /The person chooses the account/, line);
       for (const line of EXAMPLES.allowed) assert.equal(refused(line), null, line);
     });
 

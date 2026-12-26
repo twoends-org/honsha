@@ -431,6 +431,81 @@ test("a line of PowerShell is read with its own quotes, where the backtick takes
   assert.equal(powershell("git commit -m 'it''s said; git push --force'"), null);
 });
 
+test("a command of PowerShell whose output goes to a variable is read as any other", () => {
+  const merges = [
+    "$out = gh pr merge 3",
+    "$out=gh pr merge 3",
+    "$out= gh pr merge 3",
+    "$out =gh pr merge 3",
+    "$out += gh pr merge 3",
+    "$a = $b = gh pr merge 3",
+    "$a, $b = gh pr merge 3",
+    "[string]$out = gh pr merge 3",
+    "[string] $out = gh pr merge 3",
+    '$out["a=b"] = gh pr merge 3',
+    "${out} = gh pr merge 3",
+    "$out = & gh pr merge 3",
+    "[string[]]$out=gh pr merge 3",
+    "$list[$i + 1] = gh pr merge 3",
+    "$list[(Get-Next)] = gh pr merge 3",
+    "$found.Get(1).out = gh pr merge 3",
+    "if ($?) { $out = gh pr merge 3 }",
+    "git push; if (-not $out) {$out=gh pr merge 3}",
+    "foreach ($n in 3, 4) { $r = gh pr merge $n }",
+    "$out = if ($?) { gh pr merge 3 }",
+    "@{ merged = gh pr merge 3 }",
+    "[pscustomobject]@{ a = 1; merged = gh pr merge 3 }",
+  ];
+  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
+  for (const line of ["$log = git push --force", "if ($?) { $log = git push --force }"])
+    assert.match(powershell(line) ?? "", /never rewrites/, line);
+  // Only the `=` of a variable begins a command: after another, the options are still those of the same command.
+  assert.match(powershell("$log = git push --push-option=x --force") ?? "", /never rewrites/);
+  assert.match(powershell("@{ log = git push --push-option=x --force }") ?? "", /never rewrites/);
+  for (const line of [
+    "$env:GH_TOKEN = gh auth token --user someone; gh pr list",
+    "if (-not $env:GH_TOKEN) { $env:GH_TOKEN = gh auth token --user someone }; gh pr list",
+    "$token = gh auth status -t",
+  ])
+    assert.match(powershell(line) ?? "", /The person chooses the account/, line);
+  for (const line of [
+    "$text = 'gh pr merge 3'",
+    '$text = "$name gh pr merge"',
+    "$out = gh pr list --label merge",
+    "$env:GH_TOKEN = gh auth token",
+    "$count = 3",
+    "$out =",
+    "Write-Host $a = gh pr merge 3",
+    "if ($?) { $out = gh pr list }",
+    "@{ text = 'gh pr merge 3' }",
+  ])
+    assert.equal(powershell(line), null, line);
+});
+
+test("a command inside a block of PowerShell is read, and the one around it goes on after the block", () => {
+  const merges = [
+    "try { gh pr merge 3 } catch { }",
+    "try { gh pr view 3 } catch { gh pr merge 3 }",
+    "if ($?) {gh pr merge 3}",
+    "if ($a) { gh pr view 3 } else { gh pr merge 3 }",
+    "3, 4 | ForEach-Object { gh pr merge $_ }",
+    "& { param($n) gh pr merge $n } 3",
+    "function Merge { gh pr merge 3 }",
+    "if ($?) { return gh pr merge 3 }",
+    "if ($?) { if ($a) { gh pr merge 3 } }",
+    "if ($a) { gh pr view 3 } gh pr merge 3",
+  ];
+  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
+  assert.match(powershell("git push origin HEAD@{1}:x --force") ?? "", /never rewrites/);
+  for (const line of [
+    "if ($?) { gh pr list }",
+    "if ($?) { git config core.hooksPath }",
+    "Write-Host '{ gh pr merge 3 }'",
+    "git stash drop stash@{0}",
+  ])
+    assert.equal(powershell(line), null, line);
+});
+
 test("a line of PowerShell is read with its typographic quotes, which PowerShell takes as quotes", () => {
   const refused = [
     "Write-Host “it's”; git push --force",

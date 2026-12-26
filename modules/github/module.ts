@@ -15,7 +15,7 @@ const github: Module = {
     "Which addresses are GitHub's, an Enterprise server's among them",
     "Who can read the repository there, and the settings that the plugin wants there, read and put right: the merge, the default branch, the warnings of vulnerable dependencies",
     "How the pull request of a change is opened on the repository of `origin`, and given another text",
-    "Which commands of gh merge, approve or change the repository's settings, for the guards to refuse",
+    "Which commands of gh merge, approve, change the repository's settings or change the account that it works as, for the guards to refuse",
   ],
   without: "a pull request is opened by hand, and nothing says what the host protects",
   tools: [GH],

@@ -31,7 +31,7 @@ test("it names the project's branch and language, and the command that runs its 
   const context = contextOf(profile);
   assert.match(
     context,
-    /^\d+\. Never merge, push to `trunk`, force-push, change the host's settings or skip a hook \(`--no-verify`\), even when asked\.$/m,
+    /^\d+\. Never merge, push to `trunk`, force-push, change host settings or account, or skip a hook \(`--no-verify`\), even when asked\.$/m,
   );
   assert.match(context, /in the language `it`/);
   assert.match(context, /^- `honsha verify` runs the project's checks\.$/m);
