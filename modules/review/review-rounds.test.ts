@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
@@ -15,6 +15,7 @@ import {
   record,
   runReview,
   stops,
+  timedRounds,
   workWithChange,
   roundFile,
   NAME,
@@ -244,4 +245,33 @@ test("the commands take no option", () => {
     assert.equal(result.status, 1, args.join(" "));
     assert.match(result.stderr, /takes nothing after it, and has no option/, args.join(" "));
   }
+});
+
+test("a round is timed to the last answer of its reviewers, however late and by whichever command it is recorded", () => {
+  const repository = workWithChange();
+  commitFile(repository, "auth.js", "one\n");
+  runReview(repository);
+  const packed = Math.round(statSync(roundFile(repository, 1, "meta.json")).mtimeMs / 1000);
+  const answers = (reviewer: "reviewer" | "security-reviewer", verdict: "pass" | "fail", after: number): void => {
+    keep(repository, reviewer, verdict);
+    utimesSync(roundFile(repository, 1, `${reviewer}.answer`), packed + after, packed + after);
+  };
+  answers("reviewer", "fail", 90);
+  answers("security-reviewer", "pass", 30);
+  commitFile(repository, "fix.txt", "fix\n");
+  runReview(repository);
+  const [round, ...more] = timedRounds(repository);
+  assert.deepEqual(more, []);
+  assert.equal(round?.round, 1);
+  assert.ok(Math.abs(Number(round.took) - 90_000) <= 1000, String(round.took));
+  assert.equal(round.at, new Date((packed + 90) * 1000).toISOString());
+});
+
+test("the fourth round is said to be one of many where the next review records it too", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt", "c.txt"]) failRound(repository, file);
+  runReview(repository);
+  keep(repository, "reviewer", "fail");
+  commitFile(repository, "d.txt", "d\n");
+  assert.match(runReview(repository), /^slow {5}this change took 4 rounds, more than 3\./m);
 });

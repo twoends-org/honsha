@@ -41,6 +41,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha host apply`                    | `setup`        | Puts them right, and notes for the sessions what the host shows to you alone. You run it, by the line that `honsha host` prints: `guards` refuses it to a session. |
 | `honsha doctor`                        | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks.                                                 |
 | `honsha levels`                        | `setup`        | Says which model and effort each activity is at.                                                                                                                   |
+| `honsha times`                         | `setup`        | Prints how long the last checks, reviews and publications took here, for another program to read.                                                                  |
 | `honsha topics [card]`                 | `setup`        | Prints when to consider what, or one card: `code` or `security`.                                                                                                   |
 
 ## The settings

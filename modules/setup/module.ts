@@ -84,6 +84,13 @@ const setup: Module = {
       run: (_, folder, log) => (load("./levels.ts") as typeof import("./levels.ts")).levels(folder, log),
     },
     {
+      name: "times",
+      takes: "",
+      summary:
+        "Print how long the last runs of the checks, rounds of review and publications took here, one JSON object a line, in the order in which they were kept. The plugin keeps them in git's folder on this machine.",
+      run: (_, folder, log) => (load("../../base/times.ts") as typeof import("../../base/times.ts")).times(folder, log),
+    },
+    {
       name: "host",
       takes: "",
       summary:

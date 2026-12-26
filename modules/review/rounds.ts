@@ -4,13 +4,13 @@
 // while these read, by `honsha review checks`, and the round passes only where both pass. A round's state is kept in
 // git's folder, never committed.
 
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { startLines } from "../../base/agents.ts";
 import { keepFirst } from "../../base/answers.ts";
 import { cardsFor } from "../../base/cards.ts";
 import { changedFiles, pathsOf } from "../../base/change.ts";
-import { findingsLine, reportText } from "../../base/findings.ts";
+import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
 import { heldMeanwhile, passGates, runGates } from "../../base/gates.ts";
 import { commitsArgs, diffArgs, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
@@ -29,6 +29,7 @@ import {
   UNSAID,
 } from "../../base/readers.ts";
 import { slashes, opening } from "../../base/text.ts";
+import { keepRound } from "../../base/times.ts";
 import {
   filesShown,
   isComplete,
@@ -38,11 +39,13 @@ import {
   RETHINK_AFTER,
   type Round,
   type RoundRecord,
+  reviewersPassed,
   roundPassed,
   thereBefore,
 } from "./report.ts";
 import { criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
 import {
+  answeredIn,
   answerFile,
   checksRunning,
   counted,
@@ -185,8 +188,12 @@ function recordKept(project: Project, name: string, round: Round, log: Log): voi
   for (const reviewer of missingReports(round)) {
     const file = answerFile(project.root, name, round.round, reviewer);
     if (!existsSync(file)) continue;
+    const { atime, mtime } = statSync(file);
     recordAnswer(project, name, round, reviewer, readFileSync(file, "utf8"), log);
+    // The report is as old as the answer, however late it is recorded.
+    utimesSync(reportFile(project.root, name, round.round, reviewer), atime, mtime);
     rmSync(file);
+    if (missingReports(round).length === 0) sayTime(project, name, round, log);
   }
 }
 
@@ -466,6 +473,21 @@ function recordAnswer(
       "the person decided about it too, name it by its round and its number. A finding that the change corrects is told by its correction, its test and its lesson, as any other.",
     );
   }
+}
+
+/**
+ * Keeps how long the reviewers of a round took and what they found, by severity, as the last of their answers is
+ * recorded. It says where the change takes many rounds.
+ */
+function sayTime({ root }: Project, change: string, round: Round, log: Log): void {
+  const found = Object.values(round.reports).map((report) => countFindings(report).findings);
+  const all = (severity: Severity): number => found.reduce((sum, each) => sum + each[severity], 0);
+  const findings = { critical: all("critical"), high: all("high"), medium: all("medium"), low: all("low") };
+  keepRound(
+    root,
+    { change, round: round.round, ...answeredIn(root, change, round), passed: reviewersPassed(round), findings },
+    log,
+  );
 }
 
 /** Says what comes next in a round whose kept answers are recorded: what is still to come, or how the round ended. */

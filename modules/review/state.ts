@@ -1,6 +1,6 @@
 // The rounds of a review as they are kept, in the plugin's folder inside git's own and never committed.
 
-import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readRecord } from "../../base/json.ts";
 import type { Asked } from "../../base/module.ts";
@@ -76,6 +76,18 @@ export function runAlone(root: string, name: string, run: () => void): void {
   } finally {
     rmSync(file, { force: true });
   }
+}
+
+/** When the last reviewer of a round answered, and how long after its record, written with its pack, in milliseconds. */
+export function answeredIn(
+  root: string,
+  name: string,
+  { round, reports }: Pick<Round, "round" | "reports">,
+): { at: string; took: number } {
+  const answered = Object.keys(reports).map((reviewer) => statSync(reportFile(root, name, round, reviewer)).mtimeMs);
+  const last = Math.max(...answered);
+  const packed = statSync(join(roundFolder(root, name, round), "meta.json")).mtimeMs;
+  return { at: new Date(last).toISOString(), took: Math.max(0, Math.round(last - packed)) };
 }
 
 function readChecks(root: string, name: string, round: number): Checks | null {

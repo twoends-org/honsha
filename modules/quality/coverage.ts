@@ -8,6 +8,7 @@ import { diffArgs, mustGit, tryGit } from "../../base/git.ts";
 import type { Change, Passed } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { shownName } from "../../base/text.ts";
+import { keepChecks } from "../../base/times.ts";
 import {
   addedLines,
   asRanges,
@@ -80,6 +81,7 @@ function checked(project: Project, checks: Checks, report: string, problem: stri
   const before = takePassed(root, checks, here);
   if (before !== null) {
     for (const command of commands) log(`passed   ${command} (before, on these same files: it is not run again)`);
+    keepChecks(root, { key: checks, commands, took: before.took, passed: true, reused: true }, log);
     return { line: "", problem: null, packed: [], proves: proves(before.took) };
   }
   forgetPassed(root, checks);
@@ -91,6 +93,7 @@ function checked(project: Project, checks: Checks, report: string, problem: stri
   const started = Date.now();
   const run = runVerify(root, commands, log);
   const took = Date.now() - started;
+  keepChecks(root, { key: checks, commands, took, passed: run.passed, reused: false }, log);
   // Each command said how it ended as it ran.
   if (!run.passed) return { line: "", problem, packed: [], proves: [] };
   keepPassed(root, checks, here, took);

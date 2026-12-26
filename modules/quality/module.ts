@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
+import { keepChecks } from "../../base/times.ts";
 import { KEYS, settingsOf } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
@@ -79,10 +80,14 @@ const quality: Module = {
       run(_, folder, log) {
         const project = projectAt(folder);
         const { runVerify } = load("./run.ts") as typeof import("./run.ts");
-        if (runVerify(project.root, settingsOf(project).verify, log).passed) return;
+        const commands = settingsOf(project).verify;
+        const started = Date.now();
+        const { passed } = runVerify(project.root, commands, log);
+        const took = Date.now() - started;
         // What passed before on the same files is not to be taken after a run that failed on them.
-        (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root, "verify");
-        throw new Error("the project's checks fail");
+        if (!passed) (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root, "verify");
+        keepChecks(project.root, { key: "verify", commands, took, passed, reused: false }, log);
+        if (!passed) throw new Error("the project's checks fail");
       },
     },
   ],

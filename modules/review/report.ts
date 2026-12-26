@@ -285,14 +285,15 @@ export const missingReports = (round: Round): string[] =>
 /** Whether nothing of a round is still to come: every reviewer answered, and the checks ended. */
 export const isComplete = (round: Round): boolean => missingReports(round).length === 0 && round.checks !== null;
 
-/** Whether every reviewer of a round answered and passed the change, and its commit passed the checks. */
-export function roundPassed(round: Round): boolean {
-  if (round.checks === null || round.checks.problem !== null) return false;
-  return round.reviewers.every((reviewer) => {
+/** Whether every reviewer of a round answered and passed the change. */
+export const reviewersPassed = (round: Round): boolean =>
+  round.reviewers.every((reviewer) => {
     const report = round.reports[reviewer];
     return report !== undefined && parseReport(report).verdict === "pass";
   });
-}
+
+/** Whether every reviewer of a round passed the change, and its commit passed the checks. */
+export const roundPassed = (round: Round): boolean => round.checks?.problem === null && reviewersPassed(round);
 
 /** `unverified` is how many criteria the round's reviewer did not verify, where that is to be said. */
 function roundLine(round: Round, unverified: number): string {

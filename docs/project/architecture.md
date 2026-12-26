@@ -22,6 +22,9 @@
 - **Newer versions**: each commit of the default branch is one. The start of a session in a project that has joined asks the
   repository that the manifest names for its last commit, once a day and for six seconds at most, and `honsha doctor`
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
+- **What takes long is said**: the checks that took more than three minutes, or twice what the last runs of the same commands
+  took on the same system, and a change of more than three rounds: `base/times.ts` keeps the times and says it, in the output
+  of the command. It stops nothing: the session looks for the cause, and the person decides.
 - **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
 - **What git answered**: a question on the commits and the refs is asked once in a process, until the process starts a
@@ -150,13 +153,22 @@ the person how things stood, and no gate and no guard reads it.
 
 ### What other programs read
 
-A program may run `honsha doctor`, `honsha upkeep` and `honsha levels` in a project and read what they print. These forms are
+A program may run `honsha doctor`, `honsha upkeep`, `honsha levels` and `honsha times` in a project and read what they print. These forms are
 kept for it: a change of one breaks whoever reads it, so the commit that makes it says so in its first line, as
 `feat!: …`. Each test that holds one says so.
 
 - The headings `On this machine:` and `In this project, <root>:`, the root with forward slashes, and the doctor's
   sentence that opens with `No project to look at:`.
-- Every other line: a word of eight small letters at most, two spaces or more, and the text. The doctor's words are `ok`,
+- Every line of `honsha times`: one JSON object, in the order in which they were kept, 500 at most. `what` says of what,
+  and a program passes over one that it does not know. Each has `at`, when it ended (ISO 8601), `took`, in milliseconds,
+  and `platform`, the system and the processor. `checks`, a run of the project's checks: `key`, `verify` or
+  `verifyAtEnd`, `commands`, `passed`, and `reused`, true where what an earlier run passed was taken, whose `took` it
+  then gives. `review`, the reviewers of a round, from its pack to the last of their answers: `change`, `round`,
+  `passed`, whether each of them passed it, whatever its checks did, and `findings`, how many by severity (`critical`,
+  `high`, `medium`, `low`). `publish`, a run that pushed a change, until its push and not what the commands of `publish`
+  took after it: `change` and `rounds`, how many. The last line may be `{"what":"unread","lines":<n>}`, the lines that
+  could not be read.
+- Every other line of the first three: a word of eight small letters at most, two spaces or more, and the text. The doctor's words are `ok`,
   `missing`, `old`, `off`, `wrong` and `unknown`; those of `upkeep` are `ok`, `wrong`, `double`, `old`, `open`, `left`,
   `finding`, `held`, `hole` and `lesson`. A line that opens with `ok` or `off` names nothing to do.
 - The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.

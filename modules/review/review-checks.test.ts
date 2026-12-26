@@ -8,7 +8,7 @@ import { spawnSync } from "../../base/programs.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, temporaryFolder } from "../../base/testing.ts";
 import { plainProject } from "./plain-testing.ts";
-import { capture, head, keep, record, runReview } from "./review-testing.ts";
+import { capture, head, keep, record, runReview, timedRounds } from "./review-testing.ts";
 import { review, reviewAsk, reviewChecks, reviewRecord } from "./rounds.ts";
 
 isolateGit();
@@ -94,6 +94,20 @@ test("checks that failed for a cause outside the change run again on the same ro
   const again = checks(repository);
   assert.equal(again.stopped, "");
   assert.match(again.shown, /^Round 1 passed\./m);
+  // The round is one and is counted once, and what is kept of it is the reviewers'.
+  assert.deepEqual(
+    timedRounds(repository).map(({ round, passed }) => [round, passed]),
+    [[1, true]],
+  );
+});
+
+test("a round is kept with its time as its reviewers answered, though its checks are still to end", () => {
+  const { repository } = built();
+  keep(repository, "reviewer", "pass");
+  assert.match(recorded(repository), /Still to come in round 1: its checks/);
+  assert.equal(timedRounds(repository).length, 1);
+  assert.match(checks(repository).shown, /^Round 1 passed\./m);
+  assert.equal(timedRounds(repository).length, 1);
 });
 
 test("a reviewer's answer that is recorded while the checks run is counted as they end", () => {

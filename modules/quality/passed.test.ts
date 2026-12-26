@@ -3,8 +3,11 @@ import { readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../../base/git.ts";
+import { PLUGIN_ROOT } from "../../base/paths.ts";
+import { spawnSync } from "../../base/programs.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { times } from "../../base/times.ts";
 import { checksGate, endGate } from "./coverage.ts";
 
 isolateGit();
@@ -39,6 +42,21 @@ test("checks that passed are not run again on the same files, whatever the commi
   assert.equal(checks(), null);
   assert.equal(ran(), 1);
   assert.equal(readFileSync(join(repository, REPORT), "utf8"), "SF:a\n");
+});
+
+test("`honsha verify` keeps how long the checks took, whether they passed or not", () => {
+  const { repository } = project();
+  const verify = (): number | null =>
+    spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "cli.ts"), "verify"], { cwd: repository }).status;
+  assert.equal(verify(), 0);
+  writeFileSync(join(repository, ".git", "fails"), "");
+  assert.notEqual(verify(), 0);
+  const said: string[] = [];
+  times(repository, (line) => said.push(line));
+  assert.deepEqual(
+    said.map((line) => /"key":"verify".*"passed":(true|false),"reused":false/.exec(line)?.[1]),
+    ["true", "false"],
+  );
 });
 
 test("other files, other commands and another system each have the checks run", () => {

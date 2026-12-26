@@ -7,6 +7,7 @@ import { ensureHook } from "../../base/git-hooks.ts";
 import { writeRequest } from "../../base/keeper.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, temporaryFolder } from "../../base/testing.ts";
+import { times } from "../../base/times.ts";
 import { plainProject } from "./plain-testing.ts";
 import { publish } from "./publish.ts";
 import { capture, head, record, runReview } from "./review-testing.ts";
@@ -41,6 +42,35 @@ test("a change that passed its checks and its review goes out, and the project's
   assert.match(shown, /^ran {6}node --version$/m);
   assert.ok(existsSync(join(repository, ".git", "used")));
   assert.match(shown, /Tell the person what was published, and what was verified of it:\n- /);
+});
+
+test("how long the checks, the rounds and the publication of a change took is kept, with what each round found", () => {
+  const { repository } = plainProject();
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong\n2. [low] src.txt:1 — odd");
+  commitFile(repository, "src.txt", "two\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  runPublish(repository);
+  const kept = capture((log) => times(repository, log)).split("\n");
+  assert.deepEqual(
+    kept.map((line) => {
+      const { what, key, reused, round, rounds, passed, findings } = JSON.parse(line) as Record<string, unknown>;
+      return [what, key ?? round ?? rounds, reused ?? null, passed ?? null, findings ?? null];
+    }),
+    [
+      ["checks", "verify", false, true, null],
+      ["review", 1, null, false, { critical: 0, high: 0, medium: 1, low: 1 }],
+      ["checks", "verify", false, true, null],
+      ["review", 2, null, true, { critical: 0, high: 0, medium: 0, low: 0 }],
+      ["checks", "verify", true, true, null],
+      ["publish", 2, null, null, null],
+    ],
+  );
+  // No text of a finding is kept.
+  assert.doesNotMatch(kept.join("\n"), /wrong|odd|src\.txt/);
 });
 
 /** The commits that origin's branch holds, the last first, by their messages. */

@@ -12,8 +12,9 @@ import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { keepTime } from "../../base/times.ts";
 import { settingsOf } from "./settings.ts";
-import { titleOf } from "./state.ts";
+import { readRounds, titleOf } from "./state.ts";
 
 /** What the last push sent, and the commit that was judged, which the branch here was on then. */
 const SENT = { out: "refs/honsha/sent", judged: "refs/honsha/judged" };
@@ -97,6 +98,7 @@ function runAfter(project: Project, out: string, log: Log): void {
 }
 
 export function publish(folder: string, log: Log): void {
+  const started = Date.now();
   const project = projectAt(folder);
   const { root, profile } = project;
   const modules = modulesOn(profile);
@@ -141,6 +143,10 @@ export function publish(folder: string, log: Log): void {
     );
   const from = count === "1" ? "" : `: ${count} commits joined into one`;
   log(`pushed   ${profile.defaultBranch}, on ${out.slice(0, 7)}${from}`);
+  // The change is out: what the commands of `publish` take after it is the project's, and one that fails ends this.
+  const change = asked.change.name;
+  const rounds = readRounds(root, change).length;
+  keepTime(root, { what: "publish", change, rounds, took: Date.now() - started }, log);
   const behind = followOut(root, profile.defaultBranch);
   if (behind !== null) log(`behind   ${behind}`);
   log("");

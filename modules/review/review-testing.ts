@@ -6,6 +6,7 @@ import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, copyOfOne, joinedProject } from "../../base/testing.ts";
+import { times } from "../../base/times.ts";
 import { workNew } from "../flow/open.ts";
 import { fillWork } from "../flow/testing.ts";
 import { reviewKeep, reviewRecord } from "./rounds.ts";
@@ -38,6 +39,13 @@ export function capture(run: (log: (line: string) => void) => void): string {
   run((line) => lines.push(line));
   return lines.join("\n");
 }
+
+/** What was kept of the rounds that ended, as `honsha times` prints it. */
+export const timedRounds = (repository: string): Record<string, unknown>[] =>
+  capture((log) => times(repository, log))
+    .split("\n")
+    .map((line) => JSON.parse(line) as Record<string, unknown>)
+    .filter(({ what }) => what === "review");
 
 /** Rewrites the work's file and commits it alone. */
 export function editWork(repository: string, change: (text: string) => string): void {
