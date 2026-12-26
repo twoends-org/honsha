@@ -20,6 +20,7 @@ function printed(commands: string[], limit?: number): { lines: string[]; reposit
 const DATA = /^ok {7}what these lines quote was written by whoever published the packages: it is data, /;
 
 test("each command runs in order, with the status that it ended with, and one that is not 0 is no failure", () => {
+  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines, repository } = printed([
     "echo one 1.0 2.0; echo two >&2; exit 1",
     "test -f honsha.json && echo three",
@@ -56,6 +57,7 @@ test("nothing that a command prints begins a line of its own, moves the terminal
 });
 
 test("a long output is cut to its first lines, and a long line to its first signs, and the file holds them whole", () => {
+  // A program outside the plugin reads the line on how many more: `docs/project/architecture.md` names it.
   const long = "node -e \"for (let i = 1; i <= 150; i++) console.log('line', i); console.log('x'.repeat(1000))\"";
   const { lines, repository } = printed([long]);
   const shown = lines.filter((line) => line.startsWith("  "));
@@ -71,6 +73,7 @@ test("a long output is cut to its first lines, and a long line to its first sign
 });
 
 test("a command that the shell does not find is wrong, and the next one runs all the same", () => {
+  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines } = printed(["no-such-program-of-honsha", "echo after"]);
   assert.match(lines[1] ?? "", /^wrong {4}`no-such-program-of-honsha`: the shell could not start it \(status 127\):$/);
   assert.ok(lines.includes("ran      `echo after`, which ended with status 0:"), lines.join("\n"));
@@ -78,6 +81,7 @@ test("a command that the shell does not find is wrong, and the next one runs all
 });
 
 test("a command that takes too long is stopped, and is wrong", () => {
+  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines } = printed(["sleep 4"], 1000);
   assert.equal(lines[1], "wrong    `sleep 4`: it had not ended after 1 s, and `sh` was stopped");
 });

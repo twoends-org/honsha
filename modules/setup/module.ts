@@ -107,10 +107,13 @@ const setup: Module = {
     },
     {
       name: "doctor",
-      takes: "",
+      takes: "[--read-only]",
       summary:
-        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old.",
-      run: (_, folder, log) => (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log),
+        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old; with --read-only it says so of them and changes nothing in the project.",
+      run(args, folder, log) {
+        const { values } = parseArgs({ args, options: { "read-only": { type: "boolean" } } });
+        (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log, values["read-only"] !== true);
+      },
     },
   ],
 };

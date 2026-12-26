@@ -233,6 +233,17 @@ export function publishedProject(
   return { repository, origin };
 }
 
+/** Every file under a folder with its text, git's own among them. */
+export function filesUnder(folder: string): Map<string, string> {
+  const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
+  return new Map(
+    files.map((entry) => {
+      const path = join(entry.parentPath, entry.name);
+      return [path, readFileSync(path, "latin1")];
+    }),
+  );
+}
+
 /** The words of each git that starts while `run` runs, but those that another git starts: git itself writes them down. */
 export function startsOfGit(run: () => void): string[] {
   const folder = temporaryFolder();

@@ -153,9 +153,13 @@ the person how things stood, and no gate and no guard reads it.
 
 ### What other programs read
 
-A program may run `honsha doctor`, `honsha upkeep`, `honsha levels` and `honsha times` in a project and read what they print. These forms are
-kept for it: a change of one breaks whoever reads it, so the commit that makes it says so in its first line, as
-`feat!: …`. Each test that holds one says so.
+A program may run `honsha doctor`, `honsha upkeep`, `honsha outdated`, `honsha levels` and `honsha times` in a project
+and read what they print. One that has to change nothing there runs `honsha doctor --read-only`: a git hook that the
+other would place it says is `missing` or `old`, and it says the rest as the other does. It does not run `honsha outdated`,
+which runs whatever commands the project's profile names and keeps what they print in git's folder: whoever can change
+that profile then has a command run by whoever runs the program, with nobody looking. These forms are kept for it: a
+change of one breaks whoever reads it, so the commit that makes it says so in its first line, as `feat!: …`. Each test
+that holds one says so.
 
 - The headings `On this machine:` and `In this project, <root>:`, the root with forward slashes, and the doctor's
   sentence that opens with `No project to look at:`.
@@ -168,9 +172,24 @@ kept for it: a change of one breaks whoever reads it, so the commit that makes i
   `high`, `medium`, `low`). `publish`, a run that pushed a change, until its push and not what the commands of `publish`
   took after it: `change` and `rounds`, how many. The last line may be `{"what":"unread","lines":<n>}`, the lines that
   could not be read.
-- Every other line of the first three: a word of eight small letters at most, two spaces or more, and the text. The doctor's words are `ok`,
-  `missing`, `old`, `off`, `wrong` and `unknown`; those of `upkeep` are `ok`, `wrong`, `double`, `old`, `open`, `left`,
-  `finding`, `held`, `hole` and `lesson`. A line that opens with `ok` or `off` names nothing to do.
+- Every other line of `honsha doctor`, `honsha upkeep` and `honsha levels`: a word of eight small letters at most, two
+  spaces or more, and the text. The doctor's words are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`; those of
+  `upkeep` are `ok`, `off`, `wrong`, `double`, `old`, `open`, `left`, `finding`, `held`, `hole` and `lesson`. A line
+  that opens with `ok` or `off` names nothing to do.
+- The openings of the doctor's texts on the machine: `git`, `gh`, `gitleaks` and `osv-scanner`, with a space and a
+  version after them, or with a colon where the tool is missing; `the plugin: `; and
+  `whether a newer version of the plugin `.
+- Those on a project: `the security assessment`, `the quality assessment` and `the review of the upkeep`, in one line
+  each; and, in a line `off`, `` the module `<name>` ``. A line `off` of `upkeep` opens so too: nothing of what that
+  module says there was looked at, which is not that nothing was found.
+- The text of a `hole`: `<package> <version>, <vulnerability> (<severity>): `, the vulnerability by its `MAL-` name
+  where it has one; or `<vulnerability> in <package>: the scan does not find it any more, `; or, where the scan read
+  nothing, a text that opens with `dependencies`. Where it found none, an `ok` line opens with
+  `no dependency has a known vulnerability`.
+- The lines of `honsha outdated`, where the profile names a command: for each, `ran` or `wrong`, spaces and the command
+  between backquotes, and under it the first lines that it printed, each after two spaces: a hundred at most, and where there were more, one of the
+  plugin's own, `  and <n> more, in the file that the last line gives`. The last line is an `ok` that
+  ends with a file for each command, in their order, which holds all that it printed.
 - The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.
 - The first word of each line of `honsha levels`: `plan`, `code` or `review`.
 - The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and

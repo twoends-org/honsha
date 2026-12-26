@@ -1,8 +1,8 @@
 // `honsha outdated`: runs the commands that the profile's `outdated` names, each the project's package manager listing
 // the dependencies that can be updated, and prints what they say. The plugin names no package manager and reads none of
 // their forms: a review of the upkeep has the session run this, and judge the list by the skill `honsha:dependencies`.
-// It is a command apart from `honsha upkeep`, which another program may run in each project: this one runs what a project names,
-// and that asks a registry over the network.
+// It is a command apart from `honsha upkeep`, which only reads: this one runs what the project names, and that asks a
+// registry over the network. Another program that runs it runs the project's own commands.
 
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -4,14 +4,14 @@
 
 import { asList, asObject, asText, type Json, parseObject } from "../../base/json.ts";
 import type { AcceptedVulnerability } from "./settings.ts";
-import { gravityOf, type Gravity } from "./scan.ts";
+import { graver, gravityOf, type Gravity } from "./scan.ts";
 
 export interface Hole {
   /** The package, as its ecosystem names it. */
   package: string;
   ecosystem: string;
   version: string;
-  /** The names that the databases give to the hole, the report's own first. */
+  /** The names that the databases give to the hole: that of a malicious package first, then the report's own. */
   names: string[];
   gravity: Gravity;
   /** The versions of the package that the database says correct the hole, and none where it names none. */
@@ -37,10 +37,13 @@ function correctedIn(vulnerability: Json, name: string, ecosystem: string): stri
     .filter(Boolean);
 }
 
+/** Whether a name is one that the database gives to a malicious package. */
+const isMalicious = (id: string): boolean => id.startsWith("MAL-");
+
 /**
  * Reads the report that `osv-scanner --format json` printed, which `file` names. A hole is one of a package's
  * `groups`, which hold under one entry the names that the databases give to the same hole; a report without groups
- * gives one for each name. A package that two files name at one version is read once. A report that is no JSON object
+ * gives one for each entry. What is said by one name, of a package at one version, is one hole, as where two files name it. A report that is no JSON object
  * is said by its file and where it breaks, and none of its text.
  */
 export function readHoles(report: string, file: string): Hole[] {
@@ -55,19 +58,23 @@ export function readHoles(report: string, file: string): Hole[] {
         : vulnerabilities.map((vulnerability): Json => ({ ids: [vulnerability.id], aliases: vulnerability.aliases }));
       for (const group of groups) {
         const ids = texts(group.ids);
-        const names = [...new Set([...ids, ...texts(group.aliases)])];
+        const given = [...new Set([...ids, ...texts(group.aliases)])];
+        // A package that is malicious is known by this name alone, whatever the severity, and only the first one is said.
+        const names = [...given.filter(isMalicious), ...given.filter((id) => !isMalicious(id))];
         const [first] = names;
         if (first === undefined) continue;
         const corrected = vulnerabilities
           .filter((vulnerability) => ids.includes(asText(vulnerability.id)))
           .flatMap((vulnerability) => correctedIn(vulnerability, name, ecosystem));
-        holes.set([ecosystem, name, version, first].join("\n"), {
+        const key = [ecosystem, name, version, first].join("\n");
+        const same = holes.get(key);
+        holes.set(key, {
           package: name,
           ecosystem,
           version,
-          names,
-          gravity: gravityOf(group.max_severity),
-          corrected: [...new Set(corrected)],
+          names: [...new Set([...(same?.names ?? []), ...names])],
+          gravity: graver(same?.gravity ?? "unrated", gravityOf(group.max_severity)),
+          corrected: [...new Set([...(same?.corrected ?? []), ...corrected])],
         });
       }
     }

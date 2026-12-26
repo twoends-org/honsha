@@ -128,6 +128,26 @@ export function hooksFolder(root: string, { folder, value } = hooksPlace(root)):
   return value === "" ? "" : folder === null ? null : slashes(folder);
 }
 
+/** What stands where the plugin's hook goes, before anything is written: `none` and `old` are for the plugin to correct. */
+export type SeenHook = Exclude<FoundHook, "placed" | "updated" | "unplaced" | "old-held"> | "none" | "old";
+
+/** Looks at the place of the plugin's hook, and writes nothing. */
+export function seenHook(root: string, name: string, { folder: hooks, value }: HooksPlace): SeenHook {
+  if (hooks === null) return "not-a-repository";
+  // Git names `./` for an empty value, and runs no hook from the top of the worktree (git 2.53): it is no folder.
+  if (value === "") return "elsewhere-off";
+  if (value !== null) return foundElsewhere(root, resolve(root, hooks), name);
+  const there = readHook(join(resolve(root, hooks), name));
+  if (there === "none") return "none";
+  // What cannot be read, or is no file, is not the plugin's, and is not moved: a folder kept beside the plugin's hook
+  // as its own would be run, and one taken away would take what it holds.
+  if (there === "other" || there === "unread") return "foreign-unmoved";
+  // A link is the repository's own, and is moved as a file is: what it points to stays as it is.
+  if (there === "link") return "foreign";
+  if (there.whole && there.text === readFileSync(hookTemplate(name), "utf8") && there.runs) return "current";
+  return there.text.split("\n").includes(`# honsha:${name}`) ? "old" : "foreign";
+}
+
 /**
  * Has the plugin's hook in place, and says how it found the place. A hook that is not the plugin's is the
  * repository's own: it stays as it is unless `own` says what the person chose for it. Where git looks for the hooks
@@ -136,25 +156,15 @@ export function hooksFolder(root: string, { folder, value } = hooksPlace(root)):
 export function ensureHook(root: string, name: string, own?: undefined, place?: HooksPlace): FoundHook;
 export function ensureHook(root: string, name: string, own?: OwnHookChoice, place?: HooksPlace): HookState;
 export function ensureHook(root: string, name: string, own?: OwnHookChoice, place = hooksPlace(root)): HookState {
-  const { folder: hooks, value } = place;
-  if (hooks === null) return "not-a-repository";
-  // Git names `./` for an empty value, and runs no hook from the top of the worktree (git 2.53): it is no folder.
-  if (value === "") return "elsewhere-off";
-  if (value !== null) return foundElsewhere(root, resolve(root, hooks), name);
+  const seen = seenHook(root, name, place);
+  if (seen !== "none" && seen !== "old" && seen !== "foreign") return seen;
 
   const wanted = readFileSync(hookTemplate(name), "utf8");
-  const folder = resolve(root, hooks);
+  const folder = resolve(root, place.folder ?? "");
   const file = join(folder, name);
-  const there = readHook(file);
-  if (there === "none")
+  if (seen === "none")
     return refused(() => mkdirSync(folder, { recursive: true })) || !put(file, wanted) ? "unplaced" : "placed";
-  // What cannot be read, or is no file, is not the plugin's, and is not moved: a folder kept beside the plugin's hook
-  // as its own would be run, and one taken away would take what it holds.
-  if (there === "other" || there === "unread") return "foreign-unmoved";
-  // A link is the repository's own, and is moved as a file is: what it points to stays as it is.
-  const found = there === "link" ? null : there;
-  if (found?.whole === true && found.text === wanted && found.runs) return "current";
-  if (found?.text.split("\n").includes(`# honsha:${name}`) === true) return put(file, wanted) ? "updated" : "old-held";
+  if (seen === "old") return put(file, wanted) ? "updated" : "old-held";
   if (own === undefined) return "foreign";
   const kept = join(folder, ownHookName(name));
   // One was kept before, and a third hook came after it: which of the two runs is the person's to say.
@@ -207,7 +217,7 @@ export function dropHooksOff({ root, profile }: Project, place = hooksPlace(root
  * file that can be run: one added on Windows, which keeps no mode, enters the index without it, and a clone on Linux
  * or macOS does not run it.
  */
-function foundElsewhere(root: string, folder: string, name: string): FoundHook {
+function foundElsewhere(root: string, folder: string, name: string): SeenHook {
   let isFolder: boolean;
   try {
     isFolder = statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true;

@@ -27,6 +27,7 @@ function said(state: ScanResult["state"], packages: object[] = [], profile: obje
 }
 
 test("the review of the upkeep names each known vulnerability that the person did not take, and a scan that did not run", () => {
+  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const packages = [holed("ip", "GHSA-1"), holed("tar", "GHSA-2")];
   assert.deepEqual(said("findings", packages), [
     "hole     ip 1.0.0, GHSA-1 (high): no version corrects it",
@@ -46,6 +47,7 @@ test("the review of the upkeep names each known vulnerability that the person di
 });
 
 test("the review of the upkeep names a vulnerability that the person took once a version corrects it, or it is gone", () => {
+  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const taken = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "ip", accepted: "It is never called." }] };
   const events = [{ introduced: "0" }, { fixed: "1.0.1" }];
   const affected = [{ package: { name: "ip", ecosystem: "npm" }, ranges: [{ type: "SEMVER", events }] }];

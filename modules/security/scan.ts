@@ -60,6 +60,10 @@ export function readGitleaks(status: number | null, report: string | null, read 
 const GRAVITY = ["critical", "high", "medium", "low", "unrated"] as const;
 export type Gravity = (typeof GRAVITY)[number];
 
+/** The graver of the two. */
+export const graver = (one: Gravity, other: Gravity): Gravity =>
+  GRAVITY.indexOf(one) < GRAVITY.indexOf(other) ? one : other;
+
 export function gravityOf(score: unknown): Gravity {
   const number = typeof score === "string" && score.trim() !== "" ? Number(score) : NaN;
   if (Number.isNaN(number) || number <= 0) return "unrated";

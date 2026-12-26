@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { cpSync, mkdirSync, readdirSync, readFileSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, renameSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
@@ -8,6 +8,7 @@ import { spawnSync } from "../../base/programs.ts";
 import { projectAt } from "../../base/project.ts";
 import {
   commitFile,
+  filesUnder,
   isolateGit,
   joinedProject,
   placeShared,
@@ -95,11 +96,22 @@ test("a project with nothing to say has a line that says so for each thing, and 
   );
 });
 
-test("a module that is off has no line, and what it wrote before is not read", () => {
+test("a module that is off is said to be, has no other line, and what it wrote before is not read", () => {
   const repository = projectWithWorks();
   commitFile(repository, "honsha.json", '{"modulesOff": ["flow", "lessons"]}\n');
   const { project } = printed(repository);
   for (const word of ["left", "finding", "held", "lesson"]) assert.deepEqual(of(project, word), [], word);
+  // Else nothing found and nothing looked at would read the same. The opening is the doctor's, for who reads both.
+  const off = of(project, "off");
+  assert.equal(off.length, 2);
+  assert.match(off[0] ?? "", /^the module `flow` \(.+\): nothing of what it says in this review was looked at$/);
+  assert.match(off[1] ?? "", /^the module `lessons` \(/);
+  // One that gives the review the findings of its last assessment alone, too; and no module that gives it nothing.
+  commitFile(repository, "honsha.json", '{"modulesOff": ["dependencies", "guards", "quality", "security"]}\n');
+  assert.deepEqual(
+    of(printed(repository).project, "off").map((line) => line.split(" (")[0]),
+    ["the module `quality`", "the module `security`"],
+  );
 });
 
 test("a file that a lesson or a document of the project names and that is not there is old", () => {
@@ -266,17 +278,6 @@ test("nothing that a file holds adds a line or a heading to what is printed", ()
   assert.ok(machine.every((line) => line.startsWith("ok ")));
   assert.doesNotMatch(whole.replaceAll("\n", ""), /[\p{Cc}\u2028\u2029]/u);
 });
-
-/** Every file under a folder with its text, git's own among them. */
-function filesUnder(folder: string): Map<string, string> {
-  const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
-  return new Map(
-    files.map((entry) => {
-      const path = join(entry.parentPath, entry.name);
-      return [path, readFileSync(path, "latin1")];
-    }),
-  );
-}
 
 test("the command changes no file of the project or of the home, nor of git's own folder", () => {
   const repository = projectWithWorks();

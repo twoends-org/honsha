@@ -1,7 +1,8 @@
 // `honsha doctor`: says what the plugin finds on this machine and in this project, and for what is missing, what it
 // costs and how to install it. Each module that is on gives its own lines. It installs no tool, which comes onto the
 // machine by the person's hand, and it places the plugin's git hooks where they are missing or old, as the start of a
-// session does.
+// session does. `honsha doctor --read-only` says the same and writes nothing in the project: a hook that the other would
+// place it says is missing or old.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -14,6 +15,8 @@ import {
   hooksFolder,
   hooksPlace,
   OLD_HELD,
+  type SeenHook,
+  seenHook,
   shownTemplate,
   unmoved,
   UNPLACED,
@@ -42,10 +45,13 @@ function tool(each: Tool, log: Log): boolean {
  * `where` is where git looks for the hooks, which the lines of a folder that `core.hooksPath` names show as a name is
  * shown, on one line whatever it holds; it is empty where the value is.
  */
-function hookLine(name: string, title: string, state: FoundHook, where: string): string {
+function hookLine(name: string, title: string, state: FoundHook | SeenHook, where: string): string {
   const { folder, looks, off, unread, chmod } = elsewhereWords(name, where);
   const mode = `give it git's mode with ${chmod}`;
-  const lines: Record<FoundHook, string> = {
+  const placedBy = "`honsha doctor` places the plugin's, and so does the start of a session";
+  const lines: Record<FoundHook | SeenHook, string> = {
+    none: `missing  ${title}: no ${name} hook is there. ${placedBy}`,
+    old: `old      ${title}: the hook there is not the plugin's of today. ${placedBy}`,
     placed: `ok       ${title}, which was missing and is now in place`,
     updated: `ok       ${title}, which was old and is now the plugin's`,
     current: `ok       ${title}`,
@@ -113,9 +119,11 @@ function newerLines(today: string, plugin: string, home: string, ask?: (address:
   ];
 }
 
+/** `writes` is whether it may place the git hooks: without, it changes nothing in the project. */
 export function doctor(
   folder: string,
   log: Log,
+  writes = true,
   home = homeFolder(),
   today = dayOf(new Date()),
   plugin = PLUGIN_ROOT,
@@ -149,9 +157,9 @@ export function doctor(
     log(`off      the module \`${name}\` (${title}): without it ${without}`);
   const place = hooksPlace(root);
   const hooksAt = hooksFolder(root, place) ?? "";
-  dropHooksOff(project, place);
+  if (writes) dropHooksOff(project, place);
   for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? [])) {
-    const state = ensureHook(root, name, undefined, place);
+    const state = writes ? ensureHook(root, name, undefined, place) : seenHook(root, name, place);
     log(hookLine(name, title, state, hooksAt));
     if (state === "not-a-repository") return;
   }
