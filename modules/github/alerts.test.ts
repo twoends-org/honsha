@@ -53,16 +53,27 @@ test("the open alerts are asked for, on all pages, and each vulnerability of a p
 test("none is said only where GitHub said so: an answer that failed, or in another form, is not known", () => {
   assert.deepEqual(answered(""), []);
   const off = "gh: Dependabot alerts are disabled for this repository. (HTTP 403)";
-  // A program outside the plugin reads how this opens: `docs/project/architecture.md` names it.
   assert.deepEqual(failed(`${off}\n`), {
     unknown: "they are off there, and the person turns them on: `honsha host` says how",
+    stands: true,
   });
   assert.deepEqual(
     failed(
       'gh: Not Found (HTTP 404)\ngh: This API operation needs the "security_events" scope. To request it, run: …\n',
     ),
-    { unknown: "gh: Not Found (HTTP 404): the sign-in of gh lacks the scope `security_events`" },
+    { unknown: "gh: Not Found (HTTP 404): the sign-in of gh lacks the scope `security_events`", stands: true },
   );
+  // A right that is missing is refused with no word on the scope too, and stays so. A limit of the requests passes.
+  for (const [said, isLasting] of [
+    ["gh: You are not authorized to perform this operation. (HTTP 403)", true],
+    ["gh: Resource not accessible by personal access token (HTTP 403)", true],
+    ["gh: Not Found (HTTP 404)", true],
+    ["gh: Bad credentials (HTTP 401)", true],
+    ["gh: API rate limit exceeded for user ID 1. (HTTP 403)", false],
+    ["gh: You have exceeded a secondary rate limit. (HTTP 403)", false],
+    ["error connecting to api.github.com", false],
+  ] as const)
+    assert.deepEqual(failed(`${said}\n`), { unknown: said, ...(isLasting ? { stands: true } : {}) }, said);
   // What came before the page that failed is not all of it.
   assert.deepEqual(
     alertsBy(() => ({ status: 1, stdout: `${alert()}\n`, stderr: "gh: Server Error (HTTP 502)\n" })),

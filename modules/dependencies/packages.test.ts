@@ -25,7 +25,7 @@ isolateGit();
 const missing: Scan = () => ({ ...SCANNED, state: "missing", detail: "osv-scanner is not installed", log: null });
 const fails: Scan = () => ({ ...SCANNED, state: "failed", detail: "it ended with code 127", log: "/x/osv.log" });
 
-const NO_FILE = "files    none that osv-scanner reads, or that has the usual name of a file of dependencies";
+const NO_FILE = "files    none that the scanner reads, or that has the usual name of a file of dependencies";
 
 /** The same line where the scanner did not answer. */
 const byName = (files: string): string =>
@@ -64,7 +64,7 @@ test("a lockfile that the scanner reads on one side of the work alone is said, b
   assert.deepEqual(run(repository, readsLockfiles).packages, [
     filesLine("package-lock.json"),
     "removed  ms 2.1.2 (npm), in package-lock.json",
-    "unread   osv-scanner names no package from package-lock.json as the change leaves it: read the diff",
+    "unread   the scanner names no package from package-lock.json as the change leaves it: read the diff",
   ]);
   const broken = joinedProject();
   commitFile(broken, "package-lock.json", "broken\n");
@@ -73,7 +73,7 @@ test("a lockfile that the scanner reads on one side of the work alone is said, b
   assert.deepEqual(run(broken, readsLockfiles).packages, [
     filesLine("package-lock.json"),
     "added    ms 2.1.2 (npm), in package-lock.json",
-    "unread   osv-scanner names no package from package-lock.json as it was before the change: read the diff",
+    "unread   the scanner names no package from package-lock.json as it was before the change: read the diff",
   ]);
 });
 
@@ -91,7 +91,7 @@ test("each package that the work changes has a line, the ones that nobody named 
     "added    ms 2.1.2 (npm), in app/package-lock.json",
     "changed  lodash 4.17.20 -> 4.17.21 (npm), in package-lock.json",
     "removed  left 1.0.0 (npm), in package-lock.json",
-    "unread   osv-scanner names no package from package.json as the change leaves it: read the diff",
+    "unread   the scanner names no package from package.json as the change leaves it: read the diff",
   ]);
   // The report that the gates keep of their own scan is another, which the pack of a review names.
   assert.ok(!existsSync(join(stateFolder(repository), "scans")));

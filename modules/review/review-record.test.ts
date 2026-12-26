@@ -7,9 +7,9 @@ import { projectAt } from "../../base/project.ts";
 import { isolateGit, temporaryFolder } from "../../base/testing.ts";
 import { workCheck } from "../flow/close.ts";
 import { closeOnYes } from "../flow/testing.ts";
-import { openFindings } from "../flow/upkeep.ts";
 import { parseWork } from "../flow/work-file.ts";
 import { capture, editWork, head, NOW, record, runReview, workWithChange, roundFile, NAME } from "./review-testing.ts";
+import { leftOpen } from "./left-open.ts";
 import { reviewKeep, reviewRecord } from "./rounds.ts";
 import { readRounds } from "./state.ts";
 import { recordReport } from "./testing.ts";
@@ -191,7 +191,7 @@ test("the close writes each criterion that was not verified under Verification, 
     ],
   );
   // The person has decided on them: a review of the upkeep reads no finding there.
-  assert.deepEqual(openFindings(text), { findings: [], held: false });
+  assert.deepEqual(leftOpen(projectAt(repository), sections.get("Outcome/Review") ?? []), { findings: [], held: null });
 });
 
 test("where `honsha review` records the answer that passes a round, it names the criteria that were not verified", () => {

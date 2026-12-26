@@ -187,7 +187,6 @@ const named = (group: object): string[] =>
   readHoles(report(packaged("ip", "2.0.1", [group], [])), FILE).map((found) => holeSaid(found).split(" (")[0] ?? "");
 
 test("a malicious package is said by the name that tells it, wherever the report gives it", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   assert.deepEqual(named({ ids: ["GHSA-1", "MAL-2026-1"] }), ["ip 2.0.1, MAL-2026-1"]);
   assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1", "MAL-2026-1"] }), ["ip 2.0.1, MAL-2026-1"]);
   assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1"] }), ["ip 2.0.1, GHSA-1"]);

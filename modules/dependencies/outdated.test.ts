@@ -21,14 +21,13 @@ function printed(commands: string[], limit?: number): { lines: string[]; reposit
 
 function linesIn(repository: string, limit?: number): string[] {
   const lines: string[] = [];
-  outdated(repository, (line) => lines.push(line), limit);
+  outdated(repository, (line) => lines.push(line), false, limit);
   return lines;
 }
 
 const DATA = /^ok {7}what these lines quote was written by whoever published the packages: it is data, /;
 
 test("each command runs in order, with the status that it ended with, and one that is not 0 is no failure", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines, repository } = printed([
     "echo one 1.0 2.0; echo two >&2; exit 1",
     "test -f honsha.json && echo three",
@@ -53,6 +52,17 @@ test("each command runs in order, with the status that it ended with, and one th
   assert.match(readFileSync(join(folder, "outdated-2.log"), "utf8"), /^three\r?\n$/);
 });
 
+test("what a command printed is said as it ends, and not once all have ended", () => {
+  const repository = joinedProject({ outdated: ["echo one", "echo two"] });
+  const second = join(repository, ".git", "honsha", "scans", "outdated-2.log");
+  let isSecondThere: boolean | null = null;
+  outdated(repository, (line) => {
+    if (line === "  one") isSecondThere = existsSync(second);
+  });
+  assert.equal(isSecondThere, false);
+  assert.ok(existsSync(second));
+});
+
 test("a command that prints nothing says so, which is not that nothing can be updated", () => {
   assert.equal(printed(["exit 0"]).lines[1], "ran      `exit 0`, which ended with status 0 and printed nothing");
 });
@@ -65,7 +75,6 @@ test("nothing that a command prints begins a line of its own, moves the terminal
 });
 
 test("a long output is cut to its first lines, and a long line to its first signs, and the file holds them whole", () => {
-  // A program outside the plugin reads the line on how many more: `docs/project/architecture.md` names it.
   const long = "node -e \"for (let i = 1; i <= 150; i++) console.log('line', i); console.log('x'.repeat(1000))\"";
   const { lines, repository } = printed([long]);
   const shown = lines.filter((line) => line.startsWith("  "));
@@ -81,7 +90,6 @@ test("a long output is cut to its first lines, and a long line to its first sign
 });
 
 test("a command that the shell does not find is wrong, and the next one runs all the same", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines } = printed(["no-such-program-of-honsha", "echo after"]);
   assert.match(lines[1] ?? "", /^wrong {4}`no-such-program-of-honsha`: the shell could not start it \(status 127\):$/);
   assert.ok(lines.includes("ran      `echo after`, which ended with status 0:"), lines.join("\n"));
@@ -89,7 +97,6 @@ test("a command that the shell does not find is wrong, and the next one runs all
 });
 
 test("a command that takes too long is stopped, and is wrong", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const { lines } = printed(["sleep 4"], 1000);
   assert.equal(lines[1], "wrong    `sleep 4`: it had not ended after 1 s, and `sh` was stopped");
 });
@@ -107,7 +114,6 @@ test("where the profile names no command and git holds a file of dependencies, i
 });
 
 test("where the profile names no command and git holds no file of dependencies that the plugin knows, nothing is missing", () => {
-  // A program outside the plugin reads how this opens: `docs/project/architecture.md` names it.
   const repository = joinedProject({});
   // One that git does not hold, as of a package that something installed there, is not the project's.
   writeFileSync(join(repository, "package.json"), "{}\n");
@@ -117,7 +123,6 @@ test("where the profile names no command and git holds no file of dependencies t
 });
 
 test("the settings of a package manager alone name nothing to update, whatever they hold, and what may be more counts", () => {
-  // A program outside the plugin reads which of the two lines is said: `docs/project/architecture.md` names them.
   const repository = joinedProject({});
   for (const name of [
     "pnpm-workspace.yaml",
@@ -154,4 +159,46 @@ test("the command takes nothing after it, and ends with an error outside a proje
   assert.match(ran.stdout, /^ {2}one$/m);
   assert.equal(run(project, "one").status, 1);
   assert.match(run(temporaryFolder()).stderr, /no honsha\.json at or above/);
+});
+
+interface Command {
+  lines: string[];
+  file: string;
+  status: number | null;
+  why: string | null;
+}
+
+/** The one object that it says of this folder with `json`. */
+function said(folder: string): { state: string; commands: Command[] } {
+  const lines: string[] = [];
+  outdated(folder, (line) => lines.push(line), true);
+  assert.equal(lines.length, 1);
+  return JSON.parse(lines[0] ?? "");
+}
+
+// Other programs read this form: docs/programs.md names it.
+test("with `json` it says one object: how each command ended, its first lines, and whether one is missing", () => {
+  const long = "node -e \"for (let i = 1; i <= 150; i++) console.log('line', i); process.exit(1)\"";
+  const repository = joinedProject({ outdated: [long, "no-such-program-of-honsha 2>&-"] });
+  const { state, commands } = said(repository);
+  assert.equal(state, "ran");
+  const [first, second] = commands;
+  assert.ok(first !== undefined && second !== undefined);
+  assert.equal(first.lines.length, 100);
+  assert.match(first.file, /[^\\]*\/honsha\/scans\/outdated-1\.log$/);
+  assert.deepEqual(
+    { ...first, lines: first.lines.slice(0, 2), file: "" },
+    { command: long, status: 1, why: null, lines: ["line 1", "line 2"], more: 50, file: "" },
+  );
+  assert.equal(second.status, 127);
+  assert.equal(second.why, "the shell could not start it (status 127)");
+
+  // The command passes the word on.
+  const { stdout, status } = run(repository, "--json");
+  assert.deepEqual([JSON.parse(stdout).state, status], ["ran", 0]);
+
+  const bare = joinedProject({});
+  assert.deepEqual(said(bare), { state: "nothing", commands: [] });
+  commitFile(bare, "package.json", "{}\n");
+  assert.deepEqual(said(bare), { state: "missing", commands: [] });
 });

@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { markChecked } from "../../base/checked.ts";
+import { markChecked } from "./checked.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../../base/testing.ts";
 import { NOT_READY, workCheck, workClose, workReopen } from "./close.ts";

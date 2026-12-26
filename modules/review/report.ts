@@ -352,6 +352,10 @@ export interface Held {
   kept(reviewer: string): string;
 }
 
+/** The lines of a record that `left-open.ts` passes over as it reads one back. */
+export const NOTHING_LEFT = "The last round left nothing open.";
+export const LEFT_HEAD = "What the last round left open, in the reviewers' words:";
+
 /**
  * The lines that record a review: every round in one line, and what the last round left open in the reviewers' words.
  * `folders` are those that a reviewer may have written before a path (`withoutFolders`): the record is committed, and
@@ -390,8 +394,6 @@ export function reviewRecord(
   return [
     ...rounds.map((round) => roundLine(round, round === last ? unverified : 0)),
     "",
-    ...(open.length === 0
-      ? ["The last round left nothing open."]
-      : ["What the last round left open, in the reviewers' words:", ...open]),
+    ...(open.length === 0 ? [NOTHING_LEFT] : [LEFT_HEAD, ...open]),
   ];
 }

@@ -2,41 +2,40 @@
 // costs and how to install it. Each module that is on gives its own lines. It installs no tool, which comes onto the
 // machine by the person's hand, and it places the plugin's git hooks where they are missing or old, as the start of a
 // session does. `honsha doctor --read-only` says the same and writes nothing in the project: a hook that the other would
-// place it says is missing or old.
+// place it says is missing or old. With `--json` it says it as one object, for another program.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
 import { dayOf } from "../../base/days.ts";
 import {
   dropHooksOff,
-  elsewhereWords,
   ensureHook,
   type FoundHook,
   hooksFolder,
   hooksPlace,
-  OLD_HELD,
   type SeenHook,
   seenHook,
-  unmoved,
-  UNPLACED,
 } from "../../base/git-hooks.ts";
 import { git } from "../../base/git.ts";
 import { askPublished, updateWith } from "../../base/newer.ts";
-import { findProjectRoot, homeFolder, installed, noProfileAt, PLUGIN_ROOT, PROFILE_FILE } from "../../base/paths.ts";
+import { findProjectRoot, homeFolder, installed, PLUGIN_ROOT, PROFILE_FILE } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { allModules, modulesOffIn, modulesOn } from "../../base/registry.ts";
+import { type Report, reported } from "../../base/report.ts";
 import { GIT, installHint, isTooOld, type Tool, toolVersion } from "../../base/tools.ts";
 import { slashes } from "../../base/text.ts";
+import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
-function tool(each: Tool, log: Log): boolean {
+function tool(each: Tool, say: Report["say"]): boolean {
   const version = toolVersion(each);
-  if (version === null) log(`missing  ${each.name}: without it ${each.without}. Install: ${installHint(each)}`);
+  const said = (line: string): void => say({ line, about: "tool", name: each.name, version });
+  if (version === null) said(`missing  ${each.name}: without it ${each.without}. Install: ${installHint(each)}`);
   else if (each.oldest !== undefined && isTooOld(version, each.oldest))
-    log(
+    said(
       `old      ${each.name} ${version}: the plugin needs ${each.oldest.join(".")} or later. Update: ${installHint(each)}`,
     );
-  else log(`ok       ${each.name} ${version}`);
+  else said(`ok       ${each.name} ${version}`);
   return version !== null;
 }
 
@@ -111,51 +110,58 @@ function newerLines(today: string, plugin: string, home: string, ask?: (address:
   ];
 }
 
-/** `writes` is whether it may place the git hooks: without, it changes nothing in the project. */
-export function doctor(
+interface Options {
+  /** Whether it may place the git hooks: without, it changes nothing in the project. */
+  writes?: boolean;
+  json?: boolean;
+  home?: string;
+  today?: string;
+  plugin?: string;
+  ask?: (address: string) => string | null;
+}
+
+export const doctor = (folder: string, log: Log, { json = false, ...options }: Options = {}): void =>
+  reported(log, json, (report) => look(folder, report, options));
+
+function look(
   folder: string,
-  log: Log,
-  writes = true,
-  home = homeFolder(),
-  today = dayOf(new Date()),
-  plugin = PLUGIN_ROOT,
-  ask?: (address: string) => string | null,
+  report: Report,
+  { writes = true, home = homeFolder(), today = dayOf(new Date()), plugin = PLUGIN_ROOT, ask }: Omit<Options, "json">,
 ): void {
+  const { say } = report;
   const root = findProjectRoot(folder);
-  log("On this machine:");
-  log(pluginLine(plugin));
-  for (const line of newerLines(today, plugin, home, ask)) log(line);
-  log(`ok       Node.js ${process.versions.node}`);
-  const hasGit = tool(GIT, log);
+  report.machine();
+  for (const line of [pluginLine(plugin), ...newerLines(today, plugin, home, ask)]) say({ line, about: "plugin" });
+  const node = process.versions.node;
+  say({ line: `ok       Node.js ${node}`, about: "tool", name: "Node.js", version: node });
+  const hasGit = tool(GIT, say);
   if (root !== null && !hasGit) throw new Error("git is missing");
   // A profile that cannot be read hides nothing of the machine: every module says its own, and the project's lines
   // then say what is wrong with it.
   const project = root === null ? null : read(() => projectAt(folder));
   const on = project === null || "why" in project ? allModules() : modulesOn(project.profile);
-  for (const each of on.flatMap(({ tools }) => tools ?? [])) tool(each, log);
-  for (const line of on.flatMap((module) => module.doctor?.machine?.(home) ?? [])) log(line);
+  for (const each of on.flatMap(({ tools }) => tools ?? [])) tool(each, say);
+  for (const line of on.flatMap((module) => module.doctor?.machine?.(home) ?? [])) say(line);
 
-  log("");
   if (project === null || root === null) {
-    // Other programs read this sentence, as "What other programs read" in docs/project/architecture.md says.
-    log(`No project to look at: ${noProfileAt(slashes(folder))}.`);
+    report.nowhere(folder);
     if (!hasGit) throw new Error("git is missing");
     return;
   }
   if ("why" in project) throw new Error(project.why);
-  log(`In this project, ${slashes(root)}:`);
-  log(`ok       ${PROFILE_FILE}`);
+  report.project(root);
+  say(`ok       ${PROFILE_FILE}`);
   for (const { name, title, without } of modulesOffIn(project.profile))
-    log(`off      the module \`${name}\` (${title}): without it ${without}`);
+    say({ line: `off      the module \`${name}\` (${title}): without it ${without}`, about: "module", name });
   const place = hooksPlace(root);
   const hooksAt = hooksFolder(root, place) ?? "";
   if (writes) dropHooksOff(project, place);
   for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? [])) {
     const state = writes ? ensureHook(root, name, undefined, place) : seenHook(root, name, place);
-    log(hookLine(name, title, state, hooksAt));
+    say(hookLine(name, title, state, hooksAt));
     if (state === "not-a-repository") return;
   }
-  for (const line of on.flatMap((module) => module.doctor?.project?.(project, today) ?? [])) log(line);
+  for (const line of on.flatMap((module) => module.doctor?.project?.(project, today) ?? [])) say(line);
 }
 
 function read<Read>(reading: () => Read): Read | { why: string } {

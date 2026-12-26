@@ -101,7 +101,7 @@ interface Packages {
 
 /** The line of the files that the scanner passed over, on one side of the change. */
 const silent = (held: string[], when: string): string[] =>
-  held.length === 0 ? [] : [`unread   osv-scanner names no package from ${shown(held)} ${when}: read the diff`];
+  held.length === 0 ? [] : [`unread   the scanner names no package from ${shown(held)} ${when}: read the diff`];
 
 /** What the change alters in the project's packages, a line for each, and each file whose packages are not known. */
 function changedPackages({ files, before, after, wasThere, isThere }: Packages): string[] {
@@ -113,7 +113,7 @@ function changedPackages({ files, before, after, wasThere, isThere }: Packages):
   ];
   if ("why" in after) return unread(after.why);
   if ("why" in before) return unread(`of the project as it was before the change: ${before.why}`);
-  if (!some) return ["files    none that osv-scanner reads, or that has the usual name of a file of dependencies"];
+  if (!some) return ["files    none that the scanner reads, or that has the usual name of a file of dependencies"];
   const lines = packageLines(before, after);
   // Of a file that is there on both sides, and that the scanner reads on one alone, the lines above say that all its
   // packages are added or taken away: they tell what the scanner missed, and not what the change did.
@@ -121,7 +121,7 @@ function changedPackages({ files, before, after, wasThere, isThere }: Packages):
   const now = files.filter((file) => isThere(file) && !has.has(file));
   const then = files.filter((file) => has.has(file) && wasThere(file) && !had.has(file));
   return [
-    `files    ${shown(files)}, and no other that osv-scanner reads or that has the usual name of a file of dependencies`,
+    `files    ${shown(files)}, and no other that the scanner reads or that has the usual name of a file of dependencies`,
     ...(lines.length > 0 ? lines : ["none     no package is added, taken away or at another version"]),
     ...silent(now, "as the change leaves it"),
     ...silent(then, "as it was before the change"),

@@ -125,15 +125,25 @@ export function takenBy(hole: Hole, accepted: AcceptedVulnerability[]): Accepted
  * How each vulnerability that the person took stands against a scan of all the project's dependencies, one line for
  * each: still there, with the versions that correct it now, or gone. `holes` is null where no scan read them.
  */
-export function acceptedSaid(accepted: AcceptedVulnerability[], holes: Hole[] | null): string[] {
+export const acceptedSaid = (accepted: AcceptedVulnerability[], holes: Hole[] | null): string[] =>
+  acceptedStand(accepted, holes).map(({ text }) => text);
+
+/** One that the person took, as it stands: with the hole that is still there, or null. */
+interface Accepted {
+  text: string;
+  entry: AcceptedVulnerability;
+  hole: Hole | null;
+}
+
+export function acceptedStand(accepted: AcceptedVulnerability[], holes: Hole[] | null): Accepted[] {
   return accepted.flatMap((entry) => {
     const person = `The person: ${entry.accepted}`;
     const named = `${entry.id} in ${entry.package}`;
-    if (holes === null) return [`${named}: no scan read the dependencies, so nothing is known of it. ${person}`];
+    const without = (text: string): Accepted[] => [{ text: `${named}: ${text}. ${person}`, entry, hole: null }];
+    if (holes === null) return without("no scan read the dependencies, so nothing is known of it");
     const found = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
-    if (found.length === 0)
-      return [`${named}: the scan does not find it any more, and its entry can leave the profile. ${person}`];
-    return found.map((hole) => `${holeSaid(hole)}. ${person}`);
+    if (found.length === 0) return without("the scan does not find it any more, and its entry can leave the profile");
+    return found.map((hole) => ({ text: `${holeSaid(hole)}. ${person}`, entry, hole }));
   });
 }
 

@@ -33,7 +33,6 @@ const DEFAULTS = [
 ];
 
 test("a project whose profile says nothing has the defaults, each activity on a line of its own", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it. It finds an activity by the word that its line begins with: the form is held whole.
   const project = joinedProject();
   const lines = said(project);
   assert.deepEqual(lines.slice(1, 4), DEFAULTS);
@@ -73,11 +72,24 @@ test("no command sets a level, and a file of the levels left on the machine chan
   ]) {
     const refused = honsha(project, home, "levels", ...words);
     assert.equal(refused.status, 1);
-    assert.match(refused.err, /`honsha levels` takes nothing after it/);
+    assert.match(refused.err, /Unexpected argument '(?:un)?set'/);
   }
   const help = honsha(project, home, "help").out.split(/\r?\n/);
   assert.deepEqual(
     help.filter((line) => line.startsWith("  honsha levels")),
-    ["  honsha levels"],
+    ["  honsha levels [--json]"],
   );
+});
+
+// Other programs read this form: docs/programs.md names it.
+test("with `--json` it says one object: the model of an activity, null where the profile names none, and its effort", () => {
+  const project = joinedProject({ activities: { review: { model: "modely", effort: "max" } } });
+  const { out, status } = honsha(project, temporaryFolder(), "levels", "--json");
+  assert.equal(status, 0);
+  assert.deepEqual(JSON.parse(out), {
+    root: project.replaceAll("\\", "/"),
+    plan: { model: null, effort: "high" },
+    code: { model: null, effort: "high" },
+    review: { model: "modely", effort: "max" },
+  });
 });

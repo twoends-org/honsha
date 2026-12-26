@@ -9,7 +9,8 @@ This skill belongs to the module `flow`: where the session's start, or `honsha m
 project, stop here, and make the change as the lines of the session's start say.
 
 One request is one piece of work: one file under `docs/work/` and one branch. The steps that need no judgement are
-commands, and their output says what comes next: run each as this skill names it, and do what it prints.
+commands, and their output says what comes next: run each as this skill names it, and do what it prints. Another
+module that is off takes its commands with it: a step that names one of them goes on without it.
 
 ## 1. Understand
 
@@ -79,8 +80,8 @@ before their yes; then put their words after `Approved:`. A plan that changes af
   the lesson goes on stdin as three lines, `Symptom:`, `Cause:` and `Do:`. One that rests on how a tool behaves names
   the tool with its version, as `git 2.53.0`, so that `honsha upkeep` finds it once another runs. A project's lesson is
   a part of the change, and the reviewers read it: before `honsha review`, ask yourself what the work taught.
-- Where something can be checked only later, as after weeks of use, read [later-check.md](later-check.md), beside this
-  file.
+- Where something can be checked only later, as after weeks of use, and the module `upkeep` is on, which names a check on
+  its day, read [later-check.md](later-check.md), beside this file.
 
 ## 6. Have it reviewed (standard and planned)
 

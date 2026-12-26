@@ -36,6 +36,34 @@ test("the base names no module, and a module names the base and itself alone", (
         assert.ok(other.startsWith("base/") || other.startsWith(`modules/${name}/`), `${file} imports ${other}`);
 });
 
+test("a file of the base that one module alone uses is none: it is that module's", () => {
+  const sources = ["base", ...allModules().map(({ name }) => `modules/${name}`)].flatMap(sourcesOf);
+  const users = new Map<string, Set<string>>();
+  for (const file of sources)
+    for (const name of namedBy(file))
+      users.set(name, (users.get(name) ?? new Set()).add(file.split("/", file.startsWith("base/") ? 1 : 2).join("/")));
+  const single = [...users].filter(([file, by]) => file.startsWith("base/") && by.size === 1 && !by.has("base"));
+  assert.deepEqual(
+    single.map(([file, by]) => `${file}: ${[...by].join()}`),
+    [],
+  );
+});
+
+test("no line that the code prints names a command of a module that may be off, but in that module", () => {
+  // The next step is said by whoever offers it. A module that is always on may be named, and a comment says nothing.
+  const owners = allModules().flatMap(({ name, always, commands }) =>
+    always === true ? [] : (commands ?? []).map((command) => ({ module: name, command: command.name })),
+  );
+  const files = ["base", ...allModules().map(({ name }) => `modules/${name}`)].flatMap(sourcesOf);
+  for (const file of files) {
+    const lines = readFileSync(join(PLUGIN_ROOT, file), "utf8").split("\n");
+    const code = lines.filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line)).join("\n");
+    for (const { module, command } of owners)
+      if (!file.startsWith(`modules/${module}/`))
+        assert.doesNotMatch(code, new RegExp(`honsha ${command}\\b`), `${file} names \`honsha ${command}\``);
+  }
+});
+
 test("every script opens with a comment that says what it is for", () => {
   // A file of tests is named after the script that it holds.
   const scripts = ["base", "bin", "modules", "dev", "site"]

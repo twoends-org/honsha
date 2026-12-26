@@ -4,7 +4,7 @@
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { checkedOn, forgetChecked, markChecked } from "../../base/checked.ts";
+import { checkedOn, forgetChecked, markChecked } from "./checked.ts";
 import { dayOf } from "../../base/days.ts";
 import { passGates } from "../../base/gates.ts";
 import { askingOrigin, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";

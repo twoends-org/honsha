@@ -79,11 +79,6 @@ export function writeRequest(project: Project, text: string): void {
   writeFileSync(file, `${text.replaceAll("\r\n", "\n").trim()}\n`);
 }
 
-const NO_REQUEST =
-  "the reviewers read a change against what the person asked, and nothing says it of this one: write it down " +
-  "with `honsha review ask`, which takes it on stdin, whole, under a line that names the change, with what must hold at the end as a numbered list. What " +
-  "was written before the branch moved, with no commit of its own yet, or was rebased is written again";
-
 /** Where the name of a change that a command of the plugin is making stands, until it is committed. */
 const ownFile = (root: string, slug: string): string => join(stateFolder(root), `own-${slug}`);
 
@@ -108,10 +103,10 @@ function ownOf(root: string, slug: string, name: string): OwnChange {
 
 const plain: Keeper = {
   open: (project) => ({ name: nameHere(project), account: [], ended: false }),
-  asked(project: Project): Asked {
+  asked(project: Project): Asked | null {
     const { commit, branch } = baseHere(project);
     const file = requestFile(project);
-    if (!existsSync(file)) throw new Error(NO_REQUEST);
+    if (!existsSync(file)) return null;
     const request = readFileSync(file, "utf8").trim();
     return {
       change: { name: nameHere(project), base: commit, baseBranch: branch, account: [] },
@@ -138,7 +133,6 @@ const plain: Keeper = {
   },
   begins:
     "A change is made on a branch of its own, begun before its first commit, or on the default branch where the project publishes from there and origin holds it",
-  passed:
-    "Have the change go out as the project says: by `honsha publish`, or where that refuses by a branch, which the person merges. A branch sends each commit out as it is, so it is reviewed on the branch.",
+  passed: null,
   elsewhere: "a change of its own",
 };

@@ -4,11 +4,11 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
-import { keepChecks } from "../../base/times.ts";
 import { KEYS, settingsOf } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const checks = () => load("./coverage.ts") as typeof import("./coverage.ts");
+const slow = () => load("./slow.ts") as typeof import("./slow.ts");
 const lines = () => load("./doctor.ts") as typeof import("./doctor.ts");
 const file = (name: string): string => join(import.meta.dirname, name);
 
@@ -85,7 +85,7 @@ const quality: Module = {
         const took = Date.now() - started;
         // What passed before on the same files is not to be taken after a run that failed on them.
         if (!passed) (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root);
-        keepChecks(project.root, { key: "verify", commands, took, passed, reused: false }, log);
+        slow().keepChecks(project.root, { key: "verify", commands, took, passed, reused: false }, log);
         if (!passed) throw new Error("the project's checks fail");
       },
     },

@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Host, NotDone, Warning } from "../../base/module.ts";
+import type { Host, Warning } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
 import { isolateGit, joinedProject } from "../../base/testing.ts";
 import { upkeepOfDependencies } from "./project.ts";
 import type { ScanResult } from "./scan.ts";
+import { type Line, lineOf } from "../../base/report.ts";
 
 isolateGit();
 
@@ -18,7 +19,7 @@ const holed = (name: string, id: string, vulnerabilities: object[] = []): object
 });
 
 /** A host that warns of these, or does not say. */
-const hostWith = (warned: Warning[] | NotDone) => (): Host => ({
+const hostWith = (warned: ReturnType<ReturnType<Host["asked"]>["vulnerabilities"]>) => (): Host => ({
   label: "Example",
   warnings: "Alerts",
   holds: () => false,
@@ -30,13 +31,13 @@ const hostWith = (warned: Warning[] | NotDone) => (): Host => ({
   }),
 });
 
+type Found = [state: ScanResult["state"], packages?: object[], profile?: object, hostFor?: () => Host];
+
 /** What the review of the upkeep says where the scan ends so, and the project's host as given, or on none. */
-function said(
-  state: ScanResult["state"],
-  packages: object[] = [],
-  profile: object = {},
-  hostFor?: () => Host,
-): string[] {
+const said = (...found: Found): string[] => told(...found).map(lineOf);
+
+/** The same, with what another program is to know of each line. */
+function told(...[state, packages = [], profile = {}, hostFor]: Found): Line[] {
   const scan = (_: string, folder: string): ScanResult => {
     mkdirSync(folder, { recursive: true });
     const log = join(folder, "osv-scanner.json");
@@ -55,7 +56,6 @@ const warning = (name: string, ...names: string[]): Warning => ({
 });
 
 test("the review of the upkeep names each known vulnerability that the person did not take, and a scan that did not run", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const packages = [holed("ip", "GHSA-1"), holed("tar", "GHSA-2")];
   assert.deepEqual(said("findings", packages), [
     "hole     ip 1.0.0, GHSA-1 (high): no version corrects it",
@@ -75,7 +75,6 @@ test("the review of the upkeep names each known vulnerability that the person di
 });
 
 test("the review of the upkeep names a vulnerability that the person took once a version corrects it, or it is gone", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const taken = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "ip", accepted: "It is never called." }] };
   const events = [{ introduced: "0" }, { fixed: "1.0.1" }];
   const affected = [{ package: { name: "ip", ecosystem: "npm" }, ranges: [{ type: "SEMVER", events }] }];
@@ -88,7 +87,6 @@ test("the review of the upkeep names a vulnerability that the person took once a
 });
 
 test("what the scan of the folder and the host both saw is one line, by any of its names, and each line says who saw it", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const packages = [holed("Some-Thing", "GHSA-1"), holed("tar", "GHSA-2")];
   const host = hostWith([warning("some-thing", "CVE-1", "GHSA-1", "MAL-1"), warning("ip", "GHSA-3", "CVE-3")]);
   const there = "Example (Alerts) warns of it on the default branch";
@@ -133,7 +131,6 @@ test("a vulnerability that the person took is gone only where neither the scan n
 });
 
 test("what the host warns of is said not to be known, and never none, where it did not say it", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it.
   const none =
     "ok       no dependency has a known vulnerability, but those that the person took and no version corrects: osv-scanner looked in this folder";
   assert.deepEqual(said("clean", [], {}, hostWith([])), [`${none}, and Example (Alerts) on the default branch`]);
@@ -150,4 +147,33 @@ test("what the host warns of is said not to be known, and never none, where it d
     "hole     ip 1.0.0, GHSA-1 (high): no version corrects it. osv-scanner finds it in this folder",
     "unknown  what Example (Alerts) warns of in the dependencies: why",
   ]);
+});
+
+/** What each line gives but itself. */
+const facts = (...found: Found): object[] =>
+  told(...found).map((line) => {
+    assert.ok(typeof line !== "string");
+    const { line: _, ...rest } = line;
+    return rest;
+  });
+
+// Other programs read these facts: docs/programs.md names them.
+test("each line gives what another program is to know of it: the vulnerability, the scan, one that is gone, the host", () => {
+  const hole = { about: "hole", package: "ip", vulnerability: "GHSA-1", severity: "high" };
+  assert.deepEqual(facts("findings", [holed("ip", "GHSA-1")]), [hole]);
+  assert.deepEqual(facts("clean"), [{ about: "scan" }]);
+  assert.deepEqual(facts("missing"), [{ about: "scan" }]);
+  const taken = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "ip", accepted: "It is never called." }] };
+  assert.deepEqual(facts("clean", [], taken), [{ about: "gone", package: "ip", vulnerability: "GHSA-1" }]);
+  assert.deepEqual(facts("clean", [], taken, hostWith([warning("ip", "GHSA-1")])), [{ ...hole, severity: "critical" }]);
+  const silent = { unknown: "it did not answer" };
+  assert.deepEqual(facts("clean", [], {}, hostWith(silent)).at(-1), { about: "host", stands: false });
+  // What no other try would change: it is off there, the host has none, or it shows it to another account.
+  for (const standing of [
+    { ...silent, stands: true },
+    { refused: "no plan has it" },
+    { ...silent, shownTo: "others" },
+  ] as const)
+    assert.deepEqual(facts("clean", [], {}, hostWith(standing)).at(-1), { about: "host", stands: true });
+  assert.deepEqual(facts("clean", [], { provider: "other" }).at(-1), { about: "host", stands: true });
 });

@@ -43,7 +43,7 @@ import {
   roundPassed,
   thereBefore,
 } from "./report.ts";
-import { CORRECT, criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
+import { afterPass, askedOf, CORRECT, criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
 import {
   answeredIn,
   answerFile,
@@ -129,7 +129,7 @@ function instructions(root: string, name: string, round: Round, reasons: string[
 export function reviewChecks(folder: string, log: Log): void {
   const project = projectAt(folder);
   const { root } = project;
-  const asked = keeperOf(project).asked(project, log);
+  const asked = askedOf(project, log);
   const { change } = asked;
   const { name } = change;
   const round = readRounds(root, name).at(-1);
@@ -212,7 +212,7 @@ function recordKept(project: Project, name: string, round: Round, log: Log): boo
 /** `honsha review record`: records the answers that were kept as the reviewers ended, and says what comes next. */
 export function reviewRecord(folder: string, log: Log): void {
   const project = projectAt(folder);
-  const asked = keeperOf(project).asked(project, log);
+  const asked = askedOf(project, log);
   const { name } = asked.change;
   const round = readRounds(project.root, name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
@@ -273,7 +273,7 @@ function standsFor(
   if (!stands) return false;
   const complete = isComplete(last);
   if (complete && roundPassed(last) && sameAsked(project, asked, last)) {
-    log(`The review passed already on this change, in round ${last.round}. ${keeperOf(project).passed}`);
+    log(`The review passed already on this change, in round ${last.round}. ${afterPass(project)}`);
     sayUnverified(project, asked, last, log);
     return true;
   }
@@ -357,7 +357,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const project = projectAt(folder);
   const { root } = project;
   const keeper = keeperOf(project);
-  const asked = keeper.asked(project, log);
+  const asked = askedOf(project, log);
   const { change, sections, unreviewed } = asked;
   if (unreviewed !== null) return log(`${opening(unreviewed.why)}.`);
   if (publishes(project)) titleOf(sections);
@@ -520,7 +520,7 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
   }
   log("");
   if (roundPassed(round)) {
-    log(`Round ${round.round} passed. ${keeperOf(project).passed}`);
+    log(`Round ${round.round} passed. ${afterPass(project)}`);
     log(
       "The review has ended, and what is changed from here on is read in another round. Tell the person what it left open, and correct that only where they ask.",
     );

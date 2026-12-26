@@ -21,7 +21,7 @@ import { git, gitValue } from "./git.ts";
 import type { Module } from "./module.ts";
 import type { Project } from "./project.ts";
 import { allModules, modulesOffIn } from "./registry.ts";
-import { slashes, shownName } from "./text.ts";
+import { slashes } from "./text.ts";
 
 /** A hook that a module gives. */
 export interface GitHook {
@@ -71,19 +71,6 @@ export type HookState =
   /** Something else is there, or something that cannot be read, which may run the plugin's or not. */
   | "elsewhere-own"
   | "not-a-repository";
-
-/** What the lines of `foreign-unmoved` say of the hook, the doctor's and `honsha init`'s alike. */
-export const unmoved = (name: string): string =>
-  `what stands under the name ${name} in the repository's hooks folder cannot be read or moved, or is no file, so ` +
-  "the plugin cannot place its hook there whatever the person chooses";
-
-/** What the lines of `unplaced` say, the doctor's and `honsha init`'s alike. */
-export const UNPLACED = "the repository's hooks folder refuses a new file, so the plugin cannot place its hook there";
-
-/** What the lines of `old-held` say, the doctor's and `honsha init`'s alike. */
-export const OLD_HELD =
-  "the copy of it in the repository's hooks folder is not the plugin's text of today, and cannot be renewed: another " +
-  "program holds it, or the folder refuses a new file. It stays as it is";
 
 /** How a hook is found by whoever brings no choice of the person's. */
 export type FoundHook = Exclude<HookState, "replaced" | "integrated">;
@@ -329,30 +316,4 @@ function dropped<T>(draft: string, state: T): T {
 function put(file: string, text: string): boolean {
   const draft = written(file, text);
   return draft !== null && (moved(draft, file) || dropped(draft, false));
-}
-
-/**
- * What `honsha init` and `honsha doctor` say alike of a repository where git looks for its hooks elsewhere than in
- * its own folder. `where` is that place, as `core.hooksPath` names it, empty where the value is: it is shown as a name
- * is shown, on one line whatever it holds.
- */
-export function elsewhereWords(name: string, where: string): { folder: string; none: string; own: string } {
-  const folder = `\`${shownName(where)}\` (\`core.hooksPath\`)`;
-  const looks =
-    where === ""
-      ? "`core.hooksPath` is empty, so git looks for the hooks nowhere, and"
-      : `git looks for the hooks in ${folder}, where the plugin writes nothing, and`;
-  const t = slashes(hookTemplate(name));
-  const runnable =
-    "as a file that can be run (where git tracks it, `git update-index --chmod=+x`, with its path, has it so in every clone)";
-  const unset = "where `git config --show-origin core.hooksPath` says that it is set, and the plugin places its own";
-  return {
-    folder,
-    none: `${looks} no ${name} hook is there. The person ${
-      where === ""
-        ? `takes that key away ${unset}`
-        : `copies \`${t}\` into that folder as \`${name}\`, ${runnable}; or, where that is no folder of hooks, takes the key away ${unset}`
-    }`,
-    own: `${looks} what is there as ${name} is not the plugin's text of today in a file that git runs, or cannot be read. The person copies \`${t}\` over it, ${runnable}, with a hook of their own renamed \`${ownHookName(name)}\`, which it runs after itself; or leaves theirs, where it runs the plugin's`,
-  };
 }

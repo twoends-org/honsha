@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { baseOf } from "../../base/change.ts";
+import { baseOf } from "./base.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
 import {
   commitFile,

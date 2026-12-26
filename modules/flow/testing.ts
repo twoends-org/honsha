@@ -2,7 +2,7 @@
 
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { markChecked } from "../../base/checked.ts";
+import { markChecked } from "./checked.ts";
 import { passGates } from "../../base/gates.ts";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";

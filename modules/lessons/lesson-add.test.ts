@@ -50,7 +50,7 @@ test("a lesson of the repository that is added after a round passed is said to b
   commitFile(repository, "src.txt", "one\n");
   const after = [
     "The review passed on this change already, and no reviewer reads what is learnt after it: unless the person asked for this lesson, take it out of its file, and tell them its three lines with what the change leaves over.",
-    "Where they asked, commit it with the change: `honsha review` then runs another round, which reads it.",
+    "Where they asked, commit it with the change, and have the review read it in another round.",
   ].join("\n");
   // Before the review, and while a round waits for its report, a lesson is a part of the change that is read.
   const before = capture((log) => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, log));

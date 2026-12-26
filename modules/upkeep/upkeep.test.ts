@@ -26,12 +26,12 @@ isolateGit();
 
 /**
  * The form of each line but the headings: a word of eight letters at most, two spaces or more, and the text, as the
- * doctor's. A program outside the plugin reads this: `docs/project/architecture.md` names it.
+ * doctor's.
  */
 const LINE = /^([a-z]{1,8}) {2,}\S/;
 const WORDS = ["wrong", "double", "old", "open", "left", "finding", "held", "hole", "lesson"];
 
-/** What the command prints, in its two parts, each without its heading. A program outside the plugin reads this: `docs/project/architecture.md` names it. */
+/** What the command prints, in its two parts, each without its heading. */
 function printed(repository: string, all = false): { project: string[]; machine: string[]; whole: string } {
   const lines: string[] = [];
   upkeep(projectAt(repository), all, (line) => lines.push(line));
@@ -52,6 +52,9 @@ const lesson = (heading: string, symptom: string): string =>
   `\n## ${heading}\n\n- Symptom: ${symptom}\n- Cause: A cause.\n- Do: A thing.\n`;
 
 const topic = (name: string, ...lessons: string[]): string => `# Lessons: ${name}\n${lessons.join("")}`;
+
+/** A line of the object, by what the tests read of it. */
+type Fact = Record<"word" | "text" | "about" | "name", string>;
 
 interface Closed {
   left?: string;
@@ -112,6 +115,14 @@ test("a module that is off is said to be, has no other line, and what it wrote b
     of(printed(repository).project, "off").map((line) => line.split(" (")[0]),
     ["the module `quality`", "the module `security`"],
   );
+  // One that gives it what the reviewers left open alone: without it, none would read as none left open.
+  commitFile(repository, "honsha.json", '{"modulesOff": ["review"]}\n');
+  const { project: unreviewed } = printed(repository);
+  assert.deepEqual(
+    of(unreviewed, "off").map((line) => line.split(" (")[0]),
+    ["the module `review`"],
+  );
+  assert.deepEqual(of(unreviewed, "finding"), []);
 });
 
 test("a file that a lesson or a document of the project names and that is not there is old", () => {
@@ -297,7 +308,7 @@ const run = (folder: string, ...args: string[]) =>
   });
 
 test("the command takes `all` or nothing, and ends with an error outside a project that has joined", () => {
-  // A program outside the plugin reads this: `docs/project/architecture.md` names it. Its status says whether the lines were said.
+  // Its status says whether the lines were said.
   const repository = projectWithWorks();
   const whole = run(repository);
   assert.equal(whole.status, 0);
@@ -310,7 +321,7 @@ test("the command takes `all` or nothing, and ends with an error outside a proje
   for (const args of [["0010"], ["All"], [""], ["all", "all"], ["--from=2"]]) {
     const refused = run(repository, ...args);
     assert.equal(refused.status, 1, args.join(" "));
-    assert.match(refused.stderr, /upkeep takes `all`, or nothing/);
+    assert.match(refused.stderr, /upkeep takes `all` and `--json`, or nothing|Unknown option '--from'/);
     assert.equal(refused.stdout, "");
   }
   for (const folder of [temporaryFolder(), temporaryRepository()]) {
@@ -451,4 +462,24 @@ test("what a symbolic link of the repository leads to is not read: its works, it
   // A name behind a link is not looked for, and so not said to be missing.
   assert.deepEqual(of(project, "old"), []);
   assert.deepEqual(of(project, "lesson"), ["build, 2026-12-06, 0001-first: linked/gone.ts fails."]);
+});
+
+// Other programs read this form: docs/programs.md names it.
+test("with `--json` it says one object, with the modules that nothing looked at, and none of what only a session needs", () => {
+  bareMachine();
+  const repository = joinedProject({ modulesOff: ["security"] });
+  commitFile(repository, "docs/notes.md", "- The help names a key twice.\n");
+  const { stdout, status } = run(repository, "--json");
+  assert.equal(status, 0);
+  const said = JSON.parse(stdout);
+  assert.equal(said.root, repository.replaceAll("\\", "/"));
+  assert.ok(
+    said.project.some(({ about, name, word }: Fact) => about === "module" && name === "security" && word === "off"),
+  );
+  assert.ok(
+    said.project.some(
+      ({ word, text }: Fact) => word === "left" && text === "docs/notes.md: The help names a key twice.",
+    ),
+  );
+  assert.doesNotMatch(stdout, /is data|upkeep record/);
 });

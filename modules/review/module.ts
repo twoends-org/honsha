@@ -35,6 +35,7 @@ const review: Module = {
   answer: (project, agent, answer) => rounds().reviewKeep(project, agent, answer),
   verdict: (project, asked) => standing().verdictOn(project, asked),
   wasRead: (project) => standing().wasRead(project),
+  leftOpen: (project, record) => (load("./left-open.ts") as typeof import("./left-open.ts")).leftOpen(project, record),
   commands: [
     {
       name: "review ask",

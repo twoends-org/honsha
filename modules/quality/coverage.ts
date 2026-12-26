@@ -8,7 +8,6 @@ import { diffArgs, mustGit, tryGit } from "../../base/git.ts";
 import type { Change, Passed } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { shownName } from "../../base/text.ts";
-import { keepChecks } from "../../base/times.ts";
 import {
   addedLines,
   asRanges,
@@ -23,6 +22,7 @@ import {
 import { forgetPassed, keepPassed, ranHere, takePassed } from "./passed.ts";
 import { NO_COMMAND, runVerify } from "./run.ts";
 import { settingsOf } from "./settings.ts";
+import { keepChecks } from "./slow.ts";
 
 /** How many files a list names before it says how many more there are. */
 const SHOWN = 20;

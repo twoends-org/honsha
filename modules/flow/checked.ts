@@ -4,12 +4,12 @@
 
 import { existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { isObject, readRecord } from "./json.ts";
-import { stateFolder } from "./project.ts";
+import { isObject, readRecord } from "../../base/json.ts";
+import { stateFolder } from "../../base/project.ts";
 
 const CHECKED = "checked-commit.json";
 
-export interface Checked {
+interface Checked {
   head: string;
   /** What the gates proved on it, one item each, without the hyphen: none where no gate ran there. */
   verified: string[];

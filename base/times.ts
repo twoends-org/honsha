@@ -18,7 +18,7 @@ interface Time {
 }
 
 /** A run of the project's checks. */
-interface ChecksTime extends Time {
+export interface ChecksTime extends Time {
   what: "checks";
   /** The key of the profile whose commands ran. */
   key: "verify";
@@ -50,12 +50,12 @@ interface PublishTime extends Time {
 
 type Kept = ChecksTime | ReviewTime | PublishTime;
 /** What a command gives of a time: it ends as it is kept, where no `at` says when it did. */
-type New<T> = T extends Kept ? Omit<T, "at" | "platform"> & { at?: string } : never;
+export type New<T> = T extends Kept ? Omit<T, "at" | "platform"> & { at?: string } : never;
 
 /** How many are kept: the oldest go. */
 const MOST = 500;
 
-const PLATFORM = `${process.platform} ${process.arch}`;
+export const PLATFORM = `${process.platform} ${process.arch}`;
 
 const isNumber = (value: unknown): value is number => typeof value === "number" && value >= 0;
 
@@ -121,59 +121,11 @@ export function keepTime(root: string, time: New<Kept>, log: Log): void {
   }
 }
 
-const MINUTE = 60_000;
-
-/** Checks that take longer than this are said to be slow, whatever they took before. */
-const LONG = 3 * MINUTE;
-/** With fewer runs behind it nothing is usual yet; and what takes less than this is slow for nobody. */
-const USUAL_FROM = 3;
-const SHORT = MINUTE / 6;
-
-const inWords = (took: number): string => {
-  const seconds = Math.round(took / 1000);
-  return seconds < 60 ? `${seconds}s` : `${Math.floor(seconds / 60)}m ${seconds % 60}s`;
-};
-
-const TELL =
-  "Look for the cause, and at the end of this work tell the person what it is and what you would do. It stops nothing, and nothing is changed for it without their yes";
-
-/** The time that the last runs of the same commands on this system took, by the one in the middle, or null. */
-function usual(root: string, { key, commands }: Pick<ChecksTime, "key" | "commands">): number | null {
-  let lines: string[];
-  try {
-    lines = linesOf(fileOf(root));
-  } catch {
-    // Nothing is usual where nothing can be read, and `keepTime` says why.
-    return null;
-  }
-  const took = lines.map(parsed).flatMap((time) => {
-    const isSame =
-      time?.what === "checks" &&
-      time.key === key &&
-      time.passed &&
-      !time.reused &&
-      time.platform === PLATFORM &&
-      JSON.stringify(time.commands) === JSON.stringify(commands);
-    return isSame ? [time.took] : [];
-  });
-  const last = took.slice(-9);
-  if (last.length < USUAL_FROM) return null;
-  return last.toSorted((one, other) => one - other)[Math.floor((last.length - 1) / 2)] ?? null;
-}
-
-/** Keeps a run of the checks, and says where it was slow: over three minutes, or twice what is usual. */
-export function keepChecks(root: string, run: Omit<New<ChecksTime>, "what">, log: Log): void {
-  const before = run.reused ? null : usual(root, run);
-  keepTime(root, { what: "checks", ...run }, log);
-  if (run.reused) return;
-  const isTwice = before !== null && run.took > 2 * before && run.took > SHORT;
-  if (run.took <= LONG && !isTwice) return;
-  const than = [
-    ...(run.took > LONG ? [`more than ${LONG / MINUTE} minutes`] : []),
-    ...(isTwice ? [`more than twice the ${inWords(before)} that is usual`] : []),
-  ];
-  log(`slow     \`${run.key}\` took ${inWords(run.took)}, ${than.join(" and ")}. ${TELL}.`);
-}
+/** What is kept, in the order in which it was: the lines that cannot be read are left out. It throws where the file cannot be. */
+export const keptTimes = (root: string): Kept[] =>
+  linesOf(fileOf(root))
+    .map(parsed)
+    .filter((time) => time !== null);
 
 /** `honsha times`: prints what is kept, one JSON object a line, in the order in which they were kept. */
 export function times(folder: string, log: Log): void {

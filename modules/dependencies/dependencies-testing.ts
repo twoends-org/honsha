@@ -88,6 +88,6 @@ export const NO_BRANCH = "none     no other branch changes one";
 
 /** The line that names the files of dependencies that the work changes. */
 export const filesLine = (files: string): string =>
-  `files    ${files}, and no other that osv-scanner reads or that has the usual name of a file of dependencies`;
+  `files    ${files}, and no other that the scanner reads or that has the usual name of a file of dependencies`;
 
 export const branchesOf = (repository: string): string[] => run(repository, readsLockfiles).branches;

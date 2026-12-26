@@ -45,6 +45,10 @@ export function ownHook(repository: string, name: string, ending = "exit 0"): st
   return file;
 }
 
+/** What the hooks of `ownHook` were given so far. */
+export const ran = (repository: string): string =>
+  existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
+
 /** A repository where git looks for the hooks in the folder that `value` names. */
 export function elsewhere(value = ".githooks"): string {
   const repository = temporaryRepository();

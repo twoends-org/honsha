@@ -10,12 +10,15 @@ import { projectAt } from "../../base/project.ts";
 import { allModules } from "../../base/registry.ts";
 import { commitFile, isolateGit, joinedProject, placeShared, shareNothing } from "../../base/testing.ts";
 import { doubles, type PlacedLesson, TOOLS, upkeepOfLessons, versionsNamed } from "./upkeep.ts";
+import { lineOf } from "../../base/report.ts";
 
 isolateGit();
 
 /** The lines, where these are the versions of the tools that run: by default none answers. */
-const printed = (repository: string, versions: Record<string, string> = {}) =>
-  upkeepOfLessons(projectAt(repository), null, (tool) => versions[tool] ?? null);
+function printed(repository: string, versions: Record<string, string> = {}): { project: string[]; machine: string[] } {
+  const { project, machine } = upkeepOfLessons(projectAt(repository), null, (tool) => versions[tool] ?? null);
+  return { project: project.map(lineOf), machine: machine.map(lineOf) };
+}
 
 /** The lines that open with this word, without it. */
 const of = (lines: string[], word: string): string[] =>
@@ -182,7 +185,7 @@ test("each tool that runs here is asked for its version by its own program", () 
   assert.deepEqual(TOOLS.map(({ name }) => name).toSorted(), Object.keys(PROGRAMS).toSorted());
   const lessons = TOOLS.map(({ name }, at) => lesson(`2026-12-06, 000${at + 1}-a`, `${name} 0.0.1 fails.`));
   commitFile(repository, "docs/lessons/build.md", topic("build", ...lessons));
-  const lines = upkeepOfLessons(projectAt(repository), null).project;
+  const lines = upkeepOfLessons(projectAt(repository), null).project.map(lineOf);
   const said = of(lines, "old").map((line) => /^(.+) is (\S+) here, /.exec(line)?.slice(1) ?? []);
   // Git and Node.js run these tests; another tool may be missing here, and then nothing is said of it.
   for (const [name, command] of Object.entries(PROGRAMS)) {
@@ -221,7 +224,21 @@ test("the lessons that a commit did not hold as they are now are those learnt si
     "docs/lessons/build.md",
     topic("build", one, two.replace("A thing", "Another"), lesson("2026-12-08, 0002-b", "Three.")),
   );
-  const learnt = (from: string | null): string[] => of(upkeepOfLessons(projectAt(repository), from).project, "lesson");
+  const learnt = (from: string | null): string[] =>
+    of(upkeepOfLessons(projectAt(repository), from).project.map(lineOf), "lesson");
   assert.deepEqual(learnt(since), ["build, 2026-12-07: Two.", "build, 2026-12-08, 0002-b: Three."]);
   assert.equal(learnt(null).length, 3);
+});
+
+// Other programs read these facts: docs/programs.md names them.
+test("a lesson that the project learnt gives its topic and its text to another program", () => {
+  const repository = joinedProject();
+  commitFile(repository, "docs/lessons/build.md", topic("build", lesson("2026-12-06, 0001-a", "It fails.")));
+  const { project } = upkeepOfLessons(projectAt(repository), null, () => null);
+  assert.deepEqual(project.at(-1), {
+    line: "lesson   build, 2026-12-06, 0001-a: It fails.",
+    about: "lesson",
+    topic: "build",
+    lesson: "2026-12-06, 0001-a: It fails.",
+  });
 });

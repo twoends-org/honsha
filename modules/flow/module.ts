@@ -1,7 +1,6 @@
 // The module `flow`: how a change begins, goes on and ends, from a request to a branch that the person can merge.
 
 import { createRequire } from "node:module";
-import { baseOf } from "../../base/change.ts";
 import { parseArgs } from "node:util";
 import type { Module } from "../../base/module.ts";
 
@@ -24,18 +23,19 @@ const flow: Module = {
     "The default branch brought into a work, and what merged works leave behind cleared",
   ],
   without:
-    "a change needs no work, no lane and no plan: what the person asked is given to the review by `honsha review ask`",
+    "a change needs no work, no lane and no plan, and the session writes down for the review what the person asked",
   keeper: {
     open: (project) => keeper().openWork(project),
     asked: (project, log) => keeper().askedOf(project, log),
     ownOpen: (project, slug) => keeper().ownOpen(project, slug),
     isOwn: (project, slug) => keeper().isOwn(project, slug),
-    start: ({ root, profile }) => baseOf(root, profile.defaultBranch),
+    start: ({ root, profile }) => (load("./base.ts") as typeof import("./base.ts")).baseOf(root, profile.defaultBranch),
     own: (project, about, now, log) => keeper().ownWork(project, about, now, log),
     begins: "A work is opened with `honsha work new`, as the skill `honsha:work` says",
     passed: "Go on to finish the work.",
     elsewhere: "a work of its own",
   },
+  accounts: ["docs/work"],
   pullRequests: true,
   unpublished: "a change ends as its open work does, and the person merges it",
   rules: () => ["Change nothing outside a piece of work: before the first change, follow the skill `honsha:work`."],

@@ -7,7 +7,7 @@ import { changedFiles, sameChange } from "../../base/change.ts";
 import { mustGit } from "../../base/git.ts";
 import { isKept, keeperOf } from "../../base/keeper.ts";
 import type { Asked, Change, Verdict } from "../../base/module.ts";
-import { machineFolders, type Project, sharedStateFolder } from "../../base/project.ts";
+import { type Log, machineFolders, type Project, sharedStateFolder } from "../../base/project.ts";
 import { heldBecause } from "../../base/readers.ts";
 import {
   type CriteriaStanding,
@@ -45,6 +45,23 @@ function keepReports(root: string, name: string, last: Round | undefined): void 
     }
   }
 }
+
+const NO_REQUEST =
+  "the reviewers read a change against what the person asked, and nothing says it of this one: write it down " +
+  "with `honsha review ask`, which takes it on stdin, whole, under a line that names the change, with what must hold at the end as a numbered list. What " +
+  "was written before the branch moved, with no commit of its own yet, or was rebased is written again";
+
+/** What was asked of the change that is open. It throws where nobody wrote it down. */
+export function askedOf(project: Project, log: Log): Asked {
+  const asked = keeperOf(project).asked(project, log);
+  if (asked === null) throw new Error(NO_REQUEST);
+  return asked;
+}
+
+/** What the session does once the review passed. */
+export const afterPass = (project: Project): string =>
+  keeperOf(project).passed ??
+  "Have the change go out as the project says: by `honsha publish`, or where that refuses by a branch, which the person merges. A branch sends each commit out as it is, so it is reviewed on the branch.";
 
 /**
  * Whether the last round of the open change is complete and passed on what this commit holds: what is then added to

@@ -14,6 +14,7 @@ import { type Log, type Project, projectAt, stateFolder } from "../../base/proje
 import { modulesOn } from "../../base/registry.ts";
 import { keepTime } from "../../base/times.ts";
 import { settingsOf } from "./settings.ts";
+import { askedOf } from "./standing.ts";
 import { readRounds, titleOf } from "./state.ts";
 
 /** What the last push sent, and the commit that was judged, which the branch here was on then. */
@@ -117,7 +118,7 @@ export function publish(folder: string, log: Log): void {
     return runAfter(project, head, log);
   }
   const keeper = keeperOf(project);
-  const asked = keeper.asked(project, log);
+  const asked = askedOf(project, log);
   const title = titleOf(asked.sections);
   const open = keeper.open(project);
   const verdicts = modules.flatMap(({ verdict }) => (verdict === undefined ? [] : [verdict(project, asked)]));

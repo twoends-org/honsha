@@ -9,6 +9,7 @@ import type { GitHook } from "./git-hooks.ts";
 import type { Key } from "./profile.ts";
 import type { Log, Project } from "./project.ts";
 import type { Tool } from "./tools.ts";
+import type { Line } from "./report.ts";
 
 export interface Command {
   /** Its first word, or its first two: `review record`. */
@@ -85,8 +86,8 @@ export interface OwnChange extends OpenChange {
 export interface Keeper {
   /** The change that is open, or null where none is. It throws where what says so cannot be read. */
   open(project: Project): OpenChange | null;
-  /** Of the change that is open. It throws where none is, or where what was asked is not said. */
-  asked(project: Project, log: Log): Asked;
+  /** Of the change that is open, or null where nobody wrote down what was asked. It throws where none is open. */
+  asked(project: Project, log: Log): Asked | null;
   /** The open change that a command made under this name, or null where none is open; it throws where another is. */
   ownOpen(project: Project, slug: string): OwnChange | null;
   /** Whether the change that is open is one that a command made under this name. */
@@ -96,8 +97,8 @@ export interface Keeper {
   start(project: Project): Base;
   /** How a change is opened, as a sentence. */
   begins: string;
-  /** What the session does once the review passed, as a sentence. */
-  passed: string;
+  /** What the session does once the review passed, as a sentence, or null where the review says it. */
+  passed: string | null;
   /** How whoever corrects a thing later goes about it, as "a work of its own". */
   elsewhere: string;
 }
@@ -247,9 +248,10 @@ export interface Asking {
   settings(branch: string): Settings;
   /**
    * What the host warns of today in the dependencies, on the default branch, but for what the person dismissed there.
-   * None only where the host said so: where its warnings are off, or it gave not all of them, why it is not known.
+   * None only where the host said so: where it gave not all of them, why it is not known. It `stands` where the host's own
+   * answer says that it stays so until somebody changes something: its warnings are off, or the sign-in lacks a right.
    */
-  vulnerabilities(): Warning[] | NotDone;
+  vulnerabilities(): Warning[] | (NotDone & { stands?: true });
 }
 
 /** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */
@@ -306,6 +308,14 @@ export interface Verdict {
   keep(): void;
 }
 
+/** What the record of a review says is still open. */
+export interface LeftOpen {
+  /** Each thing, after whose it is and the part of the report that held it: `reviewer, weak points: …`. */
+  findings: string[];
+  /** The kept reports that are here, where something left open is not in the record; null where the record holds it all. */
+  held: string[] | null;
+}
+
 /** What a module has to say of a change that is about to end. */
 interface Ending {
   problems: string[];
@@ -350,8 +360,8 @@ export interface Text {
 
 /** What a review of the upkeep reads: lines that open with a word, `ok` where there is nothing to look at. */
 export interface UpkeepLines {
-  project: string[];
-  machine: string[];
+  project: Line[];
+  machine: Line[];
 }
 
 export interface Module {
@@ -378,7 +388,7 @@ export interface Module {
   /** Its lines on this project in the start context, each a list's item. They are few and short. */
   start?(project: Project, today: string): string[];
   /** Its lines of `honsha doctor`, each after a word: `ok`, `off`, `old`, `missing`, `wrong`, `unknown`. */
-  doctor?: { machine?(home?: string): string[]; project?(project: Project, today: string): string[] };
+  doctor?: { machine?(home?: string): Line[]; project?(project: Project, today: string): Line[] };
   guards?: Guards;
   /** The pack that waits for an agent, or null. Asked of every module, whosever the agent is. */
   pack?(project: Project, agent: string): string | null;
@@ -393,11 +403,15 @@ export interface Module {
   /** The host that the module is of. */
   host?: Host;
   keeper?: Keeper;
+  /** The folders where the project keeps the account of its changes: what is written there alters nothing of the project. */
+  accounts?: string[];
   /** True where, while it is on, a change goes into the default branch by a pull request alone: the host is held to it. */
   pullRequests?: true;
   /** Why a session publishes no change by itself while it is on, and how one goes out then. */
   unpublished?: string;
   verdict?(project: Project, asked: Asked): Verdict;
+  /** What is still open by a record that its `verdict` gave, as the lines of a file hold it. */
+  leftOpen?(project: Project, record: string[]): LeftOpen;
   /** Whether the last review is complete and passed on the change as it is committed now. */
   wasRead?(project: Project): boolean;
   merges?: Merge[];

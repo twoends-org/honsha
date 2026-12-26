@@ -17,11 +17,18 @@ export function activityLines({ activities }: Profile): { activity: Activity; li
   return ACTIVITIES.map((activity) => ({ activity, line: settingLine(activities[activity]) }));
 }
 
-export function levels(folder: string, log: Log): void {
+/** With `json`, one object for another program: the model of an activity is null where the profile names none. */
+export function levels(folder: string, log: Log, json = false): void {
   const { root, profile } = projectAt(folder);
+  if (json) {
+    const said = ACTIVITIES.map((activity) => {
+      const { model = null, effort } = profile.activities[activity];
+      return [activity, { model, effort }];
+    });
+    log(JSON.stringify({ root: slashes(root), ...Object.fromEntries(said) }));
+    return;
+  }
   log(`The model and the effort of each activity in this project, ${slashes(root)}:`);
-  // Another program finds an activity by the first word of its line, as "What other programs read" in
-  // docs/project/architecture.md says: a test holds the form.
   for (const { activity, line } of activityLines(profile)) log(`${activity.padEnd(8)} ${line}`);
   log("");
   log(

@@ -23,8 +23,7 @@
   repository that the manifest names for its last commit, once a day and for six seconds at most, and `honsha doctor`
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
 - **What takes long is said**: the checks that took more than three minutes, or twice what the last runs of the same commands
-  took on the same system. `base/times.ts` keeps the times and says it, in the output
-  of the command. It stops nothing: the session looks for the cause, and the person decides.
+  took on the same system. `base/times.ts` keeps the times, and the module `quality` says it in the output of the command. It stops nothing: the session looks for the cause, and the person decides.
 - **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
 - **What git answered**: a question on the commits and the refs is asked once in a process, until the process starts a
@@ -45,6 +44,7 @@
 
 - `base/`: what every module may use, and the contract that they keep. `module.ts` is the contract, and
   `registry.ts` finds the modules and says which are on.
+- `docs/programs.md`: the forms that other programs read, by `--json`.
 - `modules/<name>/`: a module. `module.ts` is the one file that the others see: it declares what the module gives, and
   loads the rest when it is called. Its code, its tests, its skills, its agents and its cards lie beside it.
 - `dev/`: what the work on the plugin runs, and no project: the trials with a model, the test of the packages' age, the
@@ -65,14 +65,17 @@ The full list of each one's competences is in its `module.ts`.
 3. What a module gives to the others it declares under a kind of `base/module.ts`: commands, keys of the profile, lines of
    the start context and of the doctor, guards, git hooks, gates, reviewers, assessors, and the rest that the file
    says. Whoever uses a kind asks the registry for all that is on, and works where none gives it.
-4. No text of a module sends a session to a command of another. The next step is said by the module that offers it.
+4. A line that the code prints names no command of another module that may be off: the module that offers the next step
+   says it. The skills and the agents are apart: some name commands of other modules, so whoever changes a command looks for
+   it in the `skills/` and the `agents/` of every module. A module that is off takes its commands away. A file of the base that one module alone uses is
+   that module's, and `dev/shape.test.ts` holds both.
 5. The module of a host is on where the profile's `provider` names it, and `modulesOff` takes no name of one. What the others
    need of a host they ask for through `base/host.ts`, and none names one. The guards alone ask every host, whichever is on,
    so that a wrong `provider` lifts none. `docs/hosts.md` says how another is made, and `dev/hosts.test.ts` tries each.
 6. A module that is off offers no command, checks nothing and says nothing. Its keys stay valid in the profile.
 7. The start of a session and `honsha doctor` name the modules that are off: what does not run is never silent.
 
-`dev/shape.test.ts` holds the first two, and `dev/without.test.ts` carries a change from its beginning to its end with
+`dev/shape.test.ts` holds the first two and the code of the fourth, and `dev/without.test.ts` carries a change from its beginning to its end with
 each module off, and starts the plugin with each one's folder gone.
 
 `"modulesOff": ["lessons"]` in `honsha.json` turns a module off. A change that turns one off is still held to it until
@@ -150,58 +153,6 @@ the person how things stood, and no gate and no guard reads it.
 - **What a change does to the packages**: `honsha dependencies` compares the packages before and after, as OSV-Scanner
   names them, and names the other branches that change a file of dependencies. It moves no ref of origin's, and refuses
   nothing. `honsha outdated` runs the project's own commands that list what can be updated.
-
-### What other programs read
-
-A program may run `honsha doctor`, `honsha upkeep`, `honsha outdated`, `honsha levels` and `honsha times` in a project
-and read what they print. One that has to change nothing there runs `honsha doctor --read-only`: a git hook that the
-other would place it says is `missing` or `old`, and it says the rest as the other does. It does not run `honsha outdated`,
-which runs whatever commands the project's profile names and keeps what they print in git's folder: whoever can change
-that profile then has a command run by whoever runs the program, with nobody looking. These forms are kept for it: a
-change of one breaks whoever reads it, so the commit that makes it says so in its first line, as `feat!: …`. Each test
-that holds one says so.
-
-- The headings `On this machine:` and `In this project, <root>:`, the root with forward slashes, and the doctor's
-  sentence that opens with `No project to look at:`.
-- Every line of `honsha times`: one JSON object, in the order in which they were kept, 500 at most. `what` says of what,
-  and a program passes over one that it does not know. Each has `at`, when it ended (ISO 8601), `took`, in milliseconds,
-  and `platform`, the system and the processor. `checks`, a run of the project's checks: `key`, which is
-  `verify`, `commands`, `passed`, and `reused`, true where what an earlier run passed was taken, whose `took` it
-  then gives. `review`, the reviewers of a round, from its pack to the last of their answers: `change`, `round`,
-  `passed`, whether each of them passed it, whatever its checks did, and `findings`, how many by severity (`critical`,
-  `high`, `medium`, `low`). `publish`, a run that pushed a change, until its push and not what the commands of `publish`
-  took after it: `change` and `rounds`, how many. The last line may be `{"what":"unread","lines":<n>}`, the lines that
-  could not be read.
-- Every other line of `honsha doctor`, `honsha upkeep` and `honsha levels`: a word of eight small letters at most, two
-  spaces or more, and the text. The doctor's words are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`; those of
-  `upkeep` are `ok`, `off`, `unknown`, `wrong`, `double`, `old`, `open`, `left`, `finding`, `held`, `hole` and `lesson`. A line
-  that opens with `ok` or `off` names nothing to do.
-- The openings of the doctor's texts on the machine: `git`, `gh`, `gitleaks` and `osv-scanner`, with a space and a
-  version after them, or with a colon where the tool is missing; `the plugin: `; and
-  `whether a newer version of the plugin `.
-- Those on a project: `the security assessment`, `the quality assessment` and `the review of the upkeep`, in one line
-  each; and, in a line `off`, `` the module `<name>` ``. A line `off` of `upkeep` opens so too: nothing of what that
-  module says there was looked at, which is not that nothing was found.
-- The text of a `hole`: `<package> <version>, <vulnerability> (<severity>): `, the vulnerability by its `MAL-` name
-  where it has one; or `<vulnerability> in <package>: the scan does not find it any more, `; or, where the scan read
-  nothing, a text that opens with `dependencies`. Where it found none, an `ok` line opens with
-  `no dependency has a known vulnerability`.
-- Where the profile names a host (`provider`), a `hole` of a package holds, after the versions that correct it, who saw it: the
-  scan of the folder, the warnings of the host, which are of the default branch, or both. Where both did, it has the
-  versions that either names, and the graver severity. The version of the package is `unknown` where the host alone did,
-  since it does not say it. What the host did not say is a line `unknown` that opens with `what ` and has
-  `warns of in the dependencies:` and why: with it, that none was found is of the scan alone. Where the warnings are off, the
-  why opens with `they are off there`.
-- The lines of `honsha outdated`, where the profile names a command: for each, `ran` or `wrong`, spaces and the command
-  between backquotes, and under it the first lines that it printed, each after two spaces: a hundred at most, and where there were more, one of the
-  plugin's own, `  and <n> more, in the file that the last line gives`. The last line is an `ok` that
-  ends with a file for each command, in their order, which holds all that it printed. Where it
-  names none, one line: `missing`; or an `ok` that opens with `no file of dependencies `, where git holds none of the names
-  that `base/manifests.ts` has, or only settings of a package manager, which bring no package in by themselves. It says nothing of any other.
-- The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.
-- The first word of each line of `honsha levels`: `plan`, `code` or `review`.
-- The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and
-  `honsha: "<words>" is not a command.` says that the plugin has no such command.
 
 ## The page
 

@@ -3,7 +3,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { baseOf } from "../../base/change.ts";
+import { baseOf } from "./base.ts";
 import { git, mustGit } from "../../base/git.ts";
 import type { Asked, OpenChange, OwnChange } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";

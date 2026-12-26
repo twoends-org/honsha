@@ -10,73 +10,15 @@ import {
   symlinkSync,
   writeFileSync,
 } from "node:fs";
-import { delimiter, join } from "node:path";
-import { TEMPLATE, elsewhere, foundElsewhere, guardedClone, joinedRepository, ownHook } from "./git-hooks-testing.ts";
-import { withGitleaks } from "../modules/security/testing.ts";
+import { join } from "node:path";
+import { TEMPLATE, elsewhere, foundElsewhere, joinedRepository, ownHook, ran } from "./git-hooks-testing.ts";
 import { ensureHook, hooksFolder, hookTemplate } from "./git-hooks.ts";
 import { mustGit, tryGit } from "./git.ts";
-import { spawn, spawnSync } from "./programs.ts";
-import {
-  temporaryOrigin,
-  commitFile,
-  isolateGit,
-  madeUpToken,
-  temporaryFolder,
-  temporaryRepository,
-} from "./testing.ts";
-import { once } from "node:events";
+import { spawnSync } from "./programs.ts";
+import { temporaryOrigin, commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
 isolateGit();
-
-test("the first push of the default branch, which creates it, passes", () => {
-  const clone = guardedClone();
-  assert.ok(tryGit(clone, "push", "origin", "main").ok);
-});
-
-test("the default branch is the profile's", () => {
-  const clone = guardedClone();
-  writeFileSync(join(clone, "honsha.json"), '{\n  "defaultBranch": "trunk"\n}\n');
-  mustGit(clone, "push", "origin", "main");
-  mustGit(clone, "push", "origin", "main:trunk");
-  commitFile(clone, "second.txt", "two\n");
-  assert.ok(tryGit(clone, "push", "origin", "main").ok);
-  assert.match(tryGit(clone, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
-});
-
-test("the branch that the remote names as its default is refused too, under a profile that names another", () => {
-  const clone = guardedClone();
-  mustGit(clone, "push", "origin", "main");
-  mustGit(clone, "remote", "set-head", "origin", "main");
-  writeFileSync(join(clone, "honsha.json"), '{\n  "defaultBranch": "trunk"\n}\n');
-  commitFile(clone, "second.txt", "two\n");
-  const push = tryGit(clone, "push", "origin", "main");
-  assert.equal(push.ok, false);
-  assert.match(push.output, /a push to main is refused/);
-  assert.ok(tryGit(clone, "push", "origin", "main:work/0001-add-login").ok);
-});
-
-test("a work branch is pushed, and pushed again", () => {
-  const clone = guardedClone();
-  mustGit(clone, "push", "origin", "main");
-  mustGit(clone, "switch", "--create", "work");
-  commitFile(clone, "second.txt", "two\n");
-  assert.ok(tryGit(clone, "push", "origin", "work").ok);
-  commitFile(clone, "third.txt", "three\n");
-  assert.ok(tryGit(clone, "push", "origin", "work").ok);
-});
-
-test("a force push of a work branch is refused, and its deletion passes", () => {
-  const clone = guardedClone();
-  mustGit(clone, "switch", "--create", "work");
-  commitFile(clone, "second.txt", "two\n");
-  mustGit(clone, "push", "origin", "work");
-  mustGit(clone, "commit", "--amend", "--message", "rewritten");
-  const push = tryGit(clone, "push", "--force", "origin", "work");
-  assert.equal(push.ok, false);
-  assert.match(push.output, /not a fast-forward is refused/);
-  assert.ok(tryGit(clone, "push", "origin", "--delete", "work").ok);
-});
 
 test("the guard is placed once, and rewritten when its text is old", () => {
   const repository = temporaryRepository();
@@ -178,9 +120,6 @@ test(
   },
 );
 
-const ran = (repository: string): string =>
-  existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
-
 test("a hook of the repository's own is replaced on the person's choice, and not before", () => {
   const repository = temporaryRepository();
   const file = ownHook(repository, "pre-push");
@@ -235,103 +174,6 @@ test("the commit check and the secret check run the repository's own hooks after
   assert.ok(tryGit(repository, "commit", "--message", "chore: add the list").ok);
   assert.match(ran(repository), /^given: \n/);
   assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
-});
-
-test("where the repository holds no profile the three hooks refuse nothing, and its own hooks still run", () => {
-  const remote = temporaryOrigin();
-  // As the default branch is before the work that joins is merged, and as a repository is after it left.
-  const repository = temporaryRepository();
-  mustGit(repository, "remote", "add", "origin", remote);
-  for (const name of ["pre-push", "commit-msg", "pre-commit"] as const) {
-    ownHook(repository, name);
-    assert.equal(ensureHook(repository, name, "integrate"), "integrated");
-  }
-  writeFileSync(join(repository, ".gitignore"), "ran.txt\n");
-  mustGit(repository, "add", ".gitignore");
-  assert.ok(tryGit(repository, "commit", "--message", "Add the list").ok);
-  mustGit(repository, "push", "origin", "main");
-  commitFile(repository, "second.txt", "two\n");
-  const push = tryGit(repository, "push", "origin", "main");
-  assert.ok(push.ok, push.output);
-  assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
-  assert.match(ran(repository), /given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main [0-9a-f]{40}\n/);
-
-  // A profile that the last commit holds counts where the folder has lost it: taking the file away opens nothing.
-  commitFile(repository, "honsha.json", "{}\n");
-  rmSync(join(repository, "honsha.json"));
-  assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
-  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
-  // And the branch that it names is still the one that only the person moves.
-  commitFile(repository, "honsha.json", '{\n  "defaultBranch": "trunk"\n}\n');
-  mustGit(repository, "push", "origin", "main:trunk");
-  rmSync(join(repository, "honsha.json"));
-  commitFile(repository, "third.txt", "three\n");
-  assert.match(tryGit(repository, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
-});
-
-test("a profile that the last commit holds as a symbolic link is none to the hooks", () => {
-  const remote = temporaryOrigin();
-  const repository = temporaryRepository();
-  mustGit(repository, "remote", "add", "origin", remote);
-  for (const name of ["pre-push", "commit-msg"] as const) assert.equal(ensureHook(repository, name), "placed");
-  // The link is written in git's own tree, as a clone would hold it: the folder needs none for it.
-  writeFileSync(join(repository, "target.txt"), "../elsewhere/honsha.json");
-  const blob = mustGit(repository, "hash-object", "-w", "target.txt");
-  rmSync(join(repository, "target.txt"));
-  mustGit(repository, "update-index", "--add", "--cacheinfo", `120000,${blob},honsha.json`);
-  mustGit(repository, "commit", "--message", "Add the link");
-  assert.match(mustGit(repository, "ls-tree", "HEAD", "honsha.json"), /^120000 /);
-  // Neither the commit check nor the guard acts: the repository has not joined.
-  const made = tryGit(repository, "commit", "--allow-empty", "--message", "Add the form");
-  assert.ok(made.ok, made.output);
-  mustGit(repository, "push", "origin", "main");
-  mustGit(repository, "commit", "--allow-empty", "--message", "Add more");
-  const push = tryGit(repository, "push", "origin", "main");
-  assert.ok(push.ok, push.output);
-});
-
-test("a profile that is a symbolic link in the folder is none to the hooks, and is not read", (t) => {
-  const remote = temporaryOrigin();
-  const repository = temporaryRepository();
-  mustGit(repository, "remote", "add", "origin", remote);
-  for (const name of ["pre-push", "commit-msg"] as const) assert.equal(ensureHook(repository, name), "placed");
-  const outside = join(temporaryFolder(), "honsha.json");
-  writeFileSync(outside, '{\n  "defaultBranch": "trunk"\n}\n');
-  try {
-    symlinkSync(outside, join(repository, "honsha.json"));
-  } catch {
-    t.skip("this machine lets no link be made");
-    return;
-  }
-  writeFileSync(join(repository, ".gitignore"), "honsha.json\n");
-  mustGit(repository, "add", ".gitignore");
-  const made = tryGit(repository, "commit", "--message", "Add the list");
-  assert.ok(made.ok, made.output);
-  mustGit(repository, "push", "origin", "main", "main:trunk");
-  mustGit(repository, "commit", "--allow-empty", "--message", "Add more");
-  const push = tryGit(repository, "push", "origin", "main", "main:trunk");
-  assert.ok(push.ok, push.output);
-
-  // Where the last commit holds the profile as a file, it is the one that counts, and the link's is still not read.
-  rmSync(join(repository, "honsha.json"));
-  rmSync(join(repository, ".gitignore"));
-  mustGit(repository, "add", "--all");
-  mustGit(repository, "commit", "--message", "Drop the list");
-  commitFile(repository, "honsha.json", "{}\n");
-  rmSync(join(repository, "honsha.json"));
-  symlinkSync(outside, join(repository, "honsha.json"));
-  assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
-  mustGit(repository, "commit", "--allow-empty", "--message", "chore: go on");
-  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
-  assert.ok(tryGit(repository, "push", "origin", "main:trunk").ok);
-});
-
-test("a secret passes the check of a repository that holds no profile", withGitleaks, () => {
-  const repository = temporaryRepository();
-  assert.equal(ensureHook(repository, "pre-commit"), "placed");
-  writeFileSync(join(repository, "settings.js"), `export const token = "${madeUpToken()}";\n`);
-  mustGit(repository, "add", "settings.js");
-  assert.ok(tryGit(repository, "commit", "--message", "feat: add the settings").ok);
 });
 
 test("a hook that was kept beside the plugin's is not written over by another", () => {
@@ -521,64 +363,6 @@ test("a folder that is no repository is said to be none", () => {
   assert.equal(ensureHook(temporaryFolder(), "pre-push"), "not-a-repository");
 });
 
-/** A repository with the commit check and one commit. */
-function checkedRepository(): string {
-  const repository = joinedRepository();
-  assert.equal(ensureHook(repository, "commit-msg"), "placed");
-  mustGit(repository, "commit", "--allow-empty", "--message", "chore: start");
-  return repository;
-}
-
-function commit(repository: string, ...message: string[]): { ok: boolean; output: string } {
-  return tryGit(repository, "commit", "--allow-empty", ...message.flatMap((part) => ["--message", part]));
-}
-
-test("a commit in the form of Conventional Commits passes", () => {
-  const repository = checkedRepository();
-  for (const subject of [
-    "feat(login): add the form",
-    "fix: read a profile that names no branch",
-    "feat(api)!: drop the old route",
-    "docs(work): close 0007-count-notes",
-    "chore(deps): bump pnpm to 12.25.1",
-    "fix: x",
-  ]) {
-    assert.ok(commit(repository, subject, "A body, With Anything in it.").ok, subject);
-  }
-});
-
-test("a commit in another form is refused, with the form that is asked", () => {
-  const repository = checkedRepository();
-  for (const subject of [
-    "add the form",
-    "Feat: add the form",
-    "feature: add the form",
-    "feat(login) add the form",
-    "feat(login):add the form",
-    "feat(): add the form",
-    "feat(login): Add the form",
-    "feat(login): add the form.",
-  ]) {
-    const refused = commit(repository, subject);
-    assert.equal(refused.ok, false, subject);
-    assert.match(refused.output, /not in the form of Conventional Commits/);
-    assert.ok(refused.output.includes(`  ${subject}\n`), subject);
-  }
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
-});
-
-test("what git writes by itself passes: a merge, a revert, a fixup", () => {
-  const repository = checkedRepository();
-  mustGit(repository, "switch", "--create", "work");
-  mustGit(repository, "commit", "--allow-empty", "--message", "feat: add a thing");
-  mustGit(repository, "switch", "main");
-  assert.ok(tryGit(repository, "merge", "--no-ff", "--no-edit", "work").ok);
-  assert.match(mustGit(repository, "log", "-1", "--format=%s"), /^Merge branch 'work'/);
-  commitFile(repository, "first.txt", "one\n");
-  assert.ok(tryGit(repository, "revert", "--no-edit", "HEAD").ok);
-  assert.ok(tryGit(repository, "commit", "--allow-empty", "--fixup", "HEAD").ok);
-});
-
 test("the commit check is placed beside the guard, each known by its own line", () => {
   const repository = temporaryRepository();
   assert.equal(ensureHook(repository, "pre-push"), "placed");
@@ -587,129 +371,4 @@ test("the commit check is placed beside the guard, each known by its own line", 
   const file = join(repository, ".git", "hooks", "commit-msg");
   writeFileSync(file, readFileSync(join(repository, ".git", "hooks", "pre-push"), "utf8"));
   assert.equal(ensureHook(repository, "commit-msg"), "foreign");
-});
-
-/** A repository with the secret check, one commit, and a file that holds a made-up token and is not staged yet. */
-function scannedRepository(): { repository: string; token: string } {
-  const repository = joinedRepository();
-  assert.equal(ensureHook(repository, "pre-commit"), "placed");
-  assert.equal(ensureHook(repository, "pre-commit"), "current");
-  commitFile(repository, "first.txt", "one\n");
-  const token = madeUpToken();
-  writeFileSync(join(repository, "settings.js"), `export const token = "${token}";\n`);
-  return { repository, token };
-}
-
-test("a commit that would bring a secret in is refused, and its value is not printed", withGitleaks, () => {
-  const { repository, token } = scannedRepository();
-  mustGit(repository, "add", "settings.js");
-  const refused = tryGit(repository, "commit", "--message", "feat: add the settings");
-  assert.equal(refused.ok, false);
-  assert.match(refused.output, /honsha: gitleaks found a secret in what this commit would add/);
-  assert.match(refused.output, /settings\.js/);
-  assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
-});
-
-test("the secret is refused also where nobody reads what the check says to its end", withGitleaks, async () => {
-  const { repository } = scannedRepository();
-  mustGit(repository, "add", "settings.js");
-  // As `git commit … | head -n 1` leaves it: whoever reads the commit's output has gone before gitleaks writes.
-  const unread = spawn("git", ["commit", "--message", "feat: add the settings"], {
-    cwd: repository,
-    stdio: ["ignore", "pipe", "pipe"],
-  });
-  unread.stdout.destroy();
-  unread.stderr.destroy();
-  await once(unread, "close");
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
-});
-
-test("a comment on the secret's line that tells gitleaks to look away silences nothing", withGitleaks, () => {
-  const { repository, token } = scannedRepository();
-  writeFileSync(join(repository, "settings.js"), `export const token = "${token}"; // gitleaks:allow\n`);
-  mustGit(repository, "add", "settings.js");
-  assert.equal(tryGit(repository, "commit", "--message", "feat: add the settings").ok, false);
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
-});
-
-test("a secret in a file that the attributes keep out of a diff is refused", withGitleaks, () => {
-  const { repository } = scannedRepository();
-  writeFileSync(join(repository, ".gitattributes"), "*.js -diff\n");
-  mustGit(repository, "add", ".gitattributes", "settings.js");
-  const refused = tryGit(repository, "commit", "--message", "feat: add the settings");
-  assert.equal(refused.ok, false);
-  assert.match(refused.output, /honsha: gitleaks found a secret in what this commit would add/);
-});
-
-test(
-  "where git is too old to pass over the attributes, the secret check says so and lets the commit through",
-  withGitleaks,
-  () => {
-    const { repository } = scannedRepository();
-    writeFileSync(join(repository, "second.txt"), "two\n");
-    mustGit(repository, "add", "second.txt");
-    // Git puts its own programs before the PATH's for a hook: this one stands before them there, and knows no option
-    // of a later version.
-    const programs = temporaryFolder();
-    const real = mustGit(repository, "--exec-path").replaceAll("\\", "/");
-    const old = `#!/bin/sh\ncase "$1" in --attr-source*) echo "unknown option: $1" >&2; exit 129 ;; esac\nexec "${real}/git" "$@"\n`;
-    writeFileSync(join(programs, "git"), old, { mode: 0o755 });
-    const hook = join(repository, ".git", "hooks", "pre-commit");
-    const made = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):$PATH" sh "$2"', "sh", programs, hook], {
-      cwd: repository,
-      encoding: "utf8",
-    });
-    assert.equal(made.status, 0, made.stderr);
-    assert.equal(
-      made.stderr,
-      "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets.\n",
-    );
-  },
-);
-
-test("a commit passes where the secret is in a file that it does not hold", withGitleaks, () => {
-  const { repository } = scannedRepository();
-  commitFile(repository, "second.txt", "two\n");
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "2");
-});
-
-test("gitleaks that does not run to its end lets the commit through, and says so", withGitleaks, () => {
-  const { repository } = scannedRepository();
-  writeFileSync(join(repository, ".gitleaks.toml"), "this is [not toml\n");
-  mustGit(repository, "add", "settings.js");
-  const made = tryGit(repository, "commit", "--message", "feat: add the settings");
-  assert.ok(made.ok, made.output);
-  assert.match(made.output, /honsha: gitleaks did not run to its end, so nothing read this commit for secrets/);
-});
-
-test("where gitleaks is not installed the secret check lets the commit through", () => {
-  const { repository } = scannedRepository();
-  mustGit(repository, "add", "settings.js");
-  // The folders of the PATH but for those that hold gitleaks, under the name that the PATH has on this host.
-  const key = Object.keys(process.env).find((each) => each.toUpperCase() === "PATH") ?? "PATH";
-  const without = (process.env[key] ?? "")
-    .split(delimiter)
-    .filter((folder) => !["gitleaks", "gitleaks.exe"].some((name) => existsSync(join(folder, name))))
-    .join(delimiter);
-  const made = spawnSync("git", ["commit", "--message", "feat: add the settings"], {
-    cwd: repository,
-    encoding: "utf8",
-    env: { ...process.env, [key]: without },
-  });
-  assert.equal(made.status, 0, made.stderr);
-  assert.ok(!made.stderr.includes("honsha:"), made.stderr);
-  assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "2");
-});
-
-test("a commit that holds no secret passes, and the secret check says nothing", withGitleaks, () => {
-  const { repository } = scannedRepository();
-  writeFileSync(join(repository, "second.txt"), "two\n");
-  mustGit(repository, "add", "second.txt");
-  const made = spawnSync("git", ["commit", "--message", "feat: add the second file"], {
-    cwd: repository,
-    encoding: "utf8",
-  });
-  assert.equal(made.status, 0, made.stderr);
-  assert.equal(made.stderr, "");
 });

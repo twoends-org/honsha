@@ -6,6 +6,8 @@ import { daysBetween, inDays } from "../../base/days.ts";
 import { kindIn } from "../../base/files.ts";
 import { diffArgs, git, tryGit } from "../../base/git.ts";
 import type { Project } from "../../base/project.ts";
+import { allModules } from "../../base/registry.ts";
+import type { Line } from "../../base/report.ts";
 import { cut } from "../../base/text.ts";
 import { CHECK_FORM, CHECKS_FILE, readChecks } from "./checks.ts";
 import { lastUpkeepReview, REWRITTEN, upkeepDueLine } from "./last-review.ts";
@@ -15,13 +17,15 @@ import { settingsOf } from "./settings.ts";
 const reviewDays = (project: Project): number => settingsOf(project).upkeepReviewDays;
 
 /**
- * Whether the default branch holds what an assessment read at this commit, but for the reports and the files of works:
+ * Whether the default branch holds what an assessment read at this commit, but for the reports and the account of its changes:
  * the local one and origin's alike, since what is merged on the host reaches the local one later. A commit that this
  * clone does not hold says nothing, and the project counts as changed.
  */
 function unchangedSince(project: Project, commit: string): boolean {
   const { root, profile } = project;
-  const apart = [...assessorsOn(project).map(({ report }) => report), "docs/work"].map((path) => `:(exclude)${path}`);
+  // Of a module that is off too: what it left in the project is still no part of what an assessment reads.
+  const accounts = allModules().flatMap(({ accounts: folders }) => folders ?? []);
+  const apart = [...assessorsOn(project).map(({ report }) => report), ...accounts].map((path) => `:(exclude)${path}`);
   const branches = [`refs/heads/${profile.defaultBranch}`, `refs/remotes/origin/${profile.defaultBranch}`].filter(
     (ref) => git(root, "rev-parse", "--verify", "--quiet", ref) !== null,
   );
@@ -55,21 +59,27 @@ export const dueLines = (project: Project, today: string): string[] => [
  * there. A report dated after the day is no age to count from: the clock of the machine that made it was ahead, or a
  * hand wrote the date.
  */
-function assessmentLines(project: Project, today: string): string[] {
-  return standingsOf(project).map(({ assessor, last }) => {
-    const what = `the ${assessor.kind} assessment`;
-    const days = assessor.days(project);
-    if (days === 0) return `off      ${what}: the profile asks for none, by 0 days`;
-    if (last === null)
-      return `missing  ${what}: the project holds no report of one. \`/honsha:assessment\` starts one, in a session`;
-    const age = daysBetween(last.date, today);
-    if (age < 0) return `wrong    ${what}: its report is dated ${inDays(-age)} after today`;
-    const stands = `${what} is ${inDays(age)} old, and current for ${days}`;
-    if (age < days) return `ok       ${stands}`;
-    return unchangedSince(project, last.commit)
-      ? `ok       ${what} is ${inDays(age)} old, and the project has not changed since`
-      : `old      ${stands}: \`/honsha:assessment\` starts another, in a session`;
-  });
+function assessmentLines(project: Project, today: string): Line[] {
+  return standingsOf(project).map((standing) => ({
+    line: assessmentStands(project, standing, today),
+    about: "review",
+    name: standing.assessor.kind,
+  }));
+}
+
+function assessmentStands(project: Project, { assessor, last }: Standing, today: string): string {
+  const what = `the ${assessor.kind} assessment`;
+  const days = assessor.days(project);
+  if (days === 0) return `off      ${what}: the profile asks for none, by 0 days`;
+  if (last === null)
+    return `missing  ${what}: the project holds no report of one. \`/honsha:assessment\` starts one, in a session`;
+  const age = daysBetween(last.date, today);
+  if (age < 0) return `wrong    ${what}: its report is dated ${inDays(-age)} after today`;
+  const stands = `${what} is ${inDays(age)} old, and current for ${days}`;
+  if (age < days) return `ok       ${stands}`;
+  return unchangedSince(project, last.commit)
+    ? `ok       ${what} is ${inDays(age)} old, and the project has not changed since`
+    : `old      ${stands}: \`/honsha:assessment\` starts another, in a session`;
 }
 
 /** How the last review of the upkeep stands on a day, by the record that this clone keeps of it. */
@@ -118,9 +128,9 @@ function checkLines(root: string, today: string): string[] {
   return [`ok       ${CHECKS_FILE}: ${wait} ${nearest.day}`];
 }
 
-export const upkeepLines = (project: Project, today: string): string[] => [
+export const upkeepLines = (project: Project, today: string): Line[] => [
   ...assessmentLines(project, today),
-  reviewLine(project, reviewDays(project), today),
+  { line: reviewLine(project, reviewDays(project), today), about: "review", name: "upkeep" },
   ...checkLines(project.root, today),
 ];
 

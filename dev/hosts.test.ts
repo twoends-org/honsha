@@ -115,6 +115,8 @@ for (const host of hosts()) {
           assert.ok(typeof answer === "object" && answer !== null && !Array.isArray(answer), JSON.stringify(answer));
           // One that the host does not have is refused, whether it can be asked or not.
           assert.match("refused" in answer ? answer.refused : answer.unknown, LINE);
+          // Nor is it known that it stays so: that is the host's own answer to say.
+          assert.ok(!("stands" in answer), JSON.stringify(answer));
         }
         assert.ok(Date.now() - began < HOST_SECONDS * 1000);
       } finally {

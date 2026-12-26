@@ -1,5 +1,5 @@
 // The mark of a close that was cut short, in the plugin's folder inside git's own. What the check leaves for the close is
-// in `base/checked.ts`.
+// in `checked.ts`.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";

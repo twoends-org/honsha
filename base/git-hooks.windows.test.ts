@@ -3,22 +3,12 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
-import { drafts, elsewhere, foundElsewhere, guardedClone, oldCopy, ownHook, TEMPLATE } from "./git-hooks-testing.ts";
+import { drafts, elsewhere, foundElsewhere, oldCopy, ownHook, TEMPLATE } from "./git-hooks-testing.ts";
 import { ensureHook } from "./git-hooks.ts";
-import { mustGit, tryGit } from "./git.ts";
 import { spawn } from "./programs.ts";
-import { commitFile, isolateGit, noRefusal, refusingNewFiles, temporaryRepository } from "./testing.ts";
+import { isolateGit, noRefusal, refusingNewFiles, temporaryRepository } from "./testing.ts";
 
 isolateGit();
-
-test("a later push to the default branch is refused", () => {
-  const clone = guardedClone();
-  mustGit(clone, "push", "origin", "main");
-  commitFile(clone, "second.txt", "two\n");
-  const push = tryGit(clone, "push", "origin", "main");
-  assert.equal(push.ok, false);
-  assert.match(push.output, /a push to main is refused/);
-});
 
 test(
   "where the hooks folder refuses a new file, nothing in it changes and nothing stops, whatever the person chose",

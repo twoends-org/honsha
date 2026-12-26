@@ -26,8 +26,8 @@ review reads and empties. A hole in the security is told to the person at once, 
 
 The commands here run the installed version, which is the last one published: `node base/start.mjs cli <command>` runs the
 one that you are changing. A new key of the profile goes in this repository's own `honsha.json` once the version that
-knows it is published. A form that other programs read (`docs/project/architecture.md`, "What other programs
-read") changes only where it has to, and the commit says so.
+knows it is published. A form that other programs read (`docs/programs.md`) changes only where it has to, and
+the commit says so.
 
 | To                                        | Run                                                |
 | ----------------------------------------- | -------------------------------------------------- |

@@ -60,19 +60,25 @@ function alertIn(line: string): Warning | undefined {
   };
 }
 
-/** Another program tells by how it opens that nothing is wrong, and that the person has it to turn on: a form that is kept. */
 const OFF = "they are off there, and the person turns them on: `honsha host` says how";
 
-/** Why GitHub did not answer, with the right that the sign-in of gh lacks, which gh names on a line of its own. */
-function missed(answer: Answer): NotDone {
-  if (saysOff(answer)) return { unknown: OFF };
+/**
+ * Whether GitHub refused the question to this sign-in, which it does until somebody gives it the right. It hides behind a
+ * 404 what a sign-in may not see. A limit of the requests passes by itself, and so does an error of GitHub's own.
+ */
+const isRefused = ({ stderr }: Answer): boolean => /\(HTTP 40[134]\)/.test(stderr) && !/\brate limit\b/i.test(stderr);
+
+/** Why GitHub did not answer, with the right that the sign-in of gh lacks, where gh names it on a line of its own. */
+function missed(answer: Answer): NotDone & { stands?: true } {
+  if (saysOff(answer)) return { unknown: OFF, stands: true };
   const { unknown } = unknownBy(answer);
   const scope = /\bneeds the "([\w:]+)" scope\b/.exec(answer.stderr)?.[1];
-  return { unknown: scope === undefined ? unknown : `${unknown}: the sign-in of gh lacks the scope \`${scope}\`` };
+  const why = scope === undefined ? unknown : `${unknown}: the sign-in of gh lacks the scope \`${scope}\``;
+  return { unknown: why, ...(isRefused(answer) ? { stands: true } : {}) };
 }
 
 /** The open alerts, of all pages, or why they are not known: none is said only where GitHub answered that there is none. */
-export function alertsBy(ask: Ask): Warning[] | NotDone {
+export function alertsBy(ask: Ask): Warning[] | (NotDone & { stands?: true }) {
   const answer = ask(["--paginate", OPEN, "--jq", FIELDS]);
   if (answer.status !== 0) return missed(answer);
   const lines = answer.stdout.split("\n").filter((line) => line.trim() !== "");

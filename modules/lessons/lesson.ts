@@ -265,7 +265,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
       "The review passed on this change already, and no reviewer reads what is learnt after it: unless the person asked " +
         "for this lesson, take it out of its file, and tell them its three lines with what the change leaves over.",
     );
-    log("Where they asked, commit it with the change: `honsha review` then runs another round, which reads it.");
+    log("Where they asked, commit it with the change, and have the review read it in another round.");
     return;
   }
   log("Commit it with the change.");

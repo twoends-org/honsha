@@ -6,16 +6,12 @@ import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileS
 import { dirname, join, relative } from "node:path";
 import { kindIn, refuseLink } from "../../base/files.ts";
 import {
-  elsewhereWords,
   ensureHook,
   hooksFolder,
   hooksPlace,
   type HookState,
-  OLD_HELD,
   type OwnHookChoice,
   ownHookName,
-  unmoved,
-  UNPLACED,
 } from "../../base/git-hooks.ts";
 import { git, hasBranch } from "../../base/git.ts";
 import { hosts } from "../../base/host.ts";
@@ -33,6 +29,7 @@ import {
 import { guardedProject, refuseInside } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes, shownName } from "../../base/text.ts";
+import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
 const PROJECT_DOCS = "docs/project";
@@ -243,6 +240,5 @@ export function init(
   log(
     `Next, in ${relative(process.cwd(), root) || "this folder"}: what was created is a change like any other. ${begins}.`,
   );
-  if (joined) log("In it, set `verify` in the profile to the commands that check the project.");
   log(`Fill in what is new under ${PROJECT_DOCS}/, and finish as any change.`);
 }

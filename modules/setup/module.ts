@@ -64,9 +64,13 @@ const setup: Module = {
     },
     {
       name: "levels",
-      takes: "",
-      summary: "Say which model and which effort each activity of this project is at: plan, code and review.",
-      run: (_, folder, log) => (load("./levels.ts") as typeof import("./levels.ts")).levels(folder, log),
+      takes: "[--json]",
+      summary:
+        "Say which model and which effort each activity of this project is at: plan, code and review. With --json, as one object, for another program.",
+      run(args, folder, log) {
+        const { values } = parseArgs({ args, options: { json: { type: "boolean" } } });
+        (load("./levels.ts") as typeof import("./levels.ts")).levels(folder, log, values.json === true);
+      },
     },
     {
       name: "times",
@@ -92,12 +96,16 @@ const setup: Module = {
     },
     {
       name: "doctor",
-      takes: "[--read-only]",
+      takes: "[--read-only] [--json]",
       summary:
-        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old; with --read-only it says so of them and changes nothing in the project.",
+        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old; with --read-only it says so of them and changes nothing in the project. With --json, it says it as one object, for another program.",
       run(args, folder, log) {
-        const { values } = parseArgs({ args, options: { "read-only": { type: "boolean" } } });
-        (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log, values["read-only"] !== true);
+        const { values } = parseArgs({
+          args,
+          options: { "read-only": { type: "boolean" }, json: { type: "boolean" } },
+        });
+        const options = { writes: values["read-only"] !== true, json: values.json === true };
+        (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log, options);
       },
     },
   ],

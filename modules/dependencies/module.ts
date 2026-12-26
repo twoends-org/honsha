@@ -1,6 +1,7 @@
 // The module `dependencies`: how a package comes into a project, moves to another version or leaves.
 
 import { createRequire } from "node:module";
+import { parseArgs } from "node:util";
 import type { Module } from "../../base/module.ts";
 import { KEYS } from "./settings.ts";
 
@@ -28,10 +29,13 @@ const dependencies: Module = {
     },
     {
       name: "outdated",
-      takes: "",
+      takes: "[--json]",
       summary:
-        "Run the commands of the profile's `outdated`, which list the dependencies that can be updated, and print what they say. It judges nothing; what it runs asks the packages' registry.",
-      run: (_, folder, log) => (load("./outdated.ts") as typeof import("./outdated.ts")).outdated(folder, log),
+        "Run the commands of the profile's `outdated`, which list the dependencies that can be updated, and print what they say. It judges nothing; what it runs asks the packages' registry. With --json, it says it as one object, for another program.",
+      run(args, folder, log) {
+        const { values } = parseArgs({ args, options: { json: { type: "boolean" } } });
+        (load("./outdated.ts") as typeof import("./outdated.ts")).outdated(folder, log, values.json === true);
+      },
     },
   ],
 };

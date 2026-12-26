@@ -1,6 +1,7 @@
 // The module `upkeep`: the look at the whole project that no single change gives, from time to time.
 
 import { createRequire } from "node:module";
+import { parseArgs } from "node:util";
 import { dayOf } from "../../base/days.ts";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
@@ -53,13 +54,19 @@ const upkeep: Module = {
     },
     {
       name: "upkeep",
-      takes: "[all]",
+      takes: "[all] [--json]",
       summary:
-        "Print what a review of the project's upkeep reads, since the last one or, with `all`, since ever: what is wrong, double, old, left over or left open. It judges nothing and changes nothing.",
+        "Print what a review of the project's upkeep reads, since the last one or, with `all`, since ever: what is wrong, double, old, left over or left open. It judges nothing and changes nothing. With --json, it says it as one object, for another program.",
       run(args, folder, log) {
-        if (args.length > 1 || (args[0] !== undefined && args[0] !== "all"))
-          throw new Error("upkeep takes `all`, or nothing");
-        upkeepOf().upkeep(projectAt(folder), args[0] === "all", log);
+        const { values, positionals } = parseArgs({
+          args,
+          options: { json: { type: "boolean" } },
+          allowPositionals: true,
+        });
+        const [all, ...more] = positionals;
+        if (more.length > 0 || (all !== undefined && all !== "all"))
+          throw new Error("upkeep takes `all` and `--json`, or nothing");
+        upkeepOf().upkeep(projectAt(folder), all === "all", log, values.json === true);
       },
     },
   ],

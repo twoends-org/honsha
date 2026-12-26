@@ -7,10 +7,11 @@ import type { UpkeepLines } from "../../base/module.ts";
 import { homeFolder } from "../../base/paths.ts";
 import type { Project } from "../../base/project.ts";
 import { allModules } from "../../base/registry.ts";
-import { slashes, bareText, cut, linesOf } from "../../base/text.ts";
+import { bareText, cut, linesOf, oneLine, slashes } from "../../base/text.ts";
 import { GIT, toolVersion } from "../../base/tools.ts";
 import { topicsOf } from "./lesson.ts";
 import { LESSONS_FOLDER, MACHINE_LESSONS, parseTopic, type Store, STORES, topicProblems } from "./lessons.ts";
+import type { Line } from "../../base/report.ts";
 
 export interface PlacedLesson {
   store: Store;
@@ -140,6 +141,11 @@ function learntSince(root: string, lessons: LessonText[], since: string | null):
   return lessons.filter(({ topic, text }) => !heldThen(topic).has(text));
 }
 
+function lessonLine({ topic, heading, symptom }: LessonText): Line {
+  const lesson = `${heading}: ${cut(symptom)}`;
+  return { line: `lesson   ${oneLine(`${topic}, ${lesson}`)}`, about: "lesson", topic, lesson: oneLine(lesson) };
+}
+
 const isOwn = ({ store }: PlacedLesson): boolean => store === "project";
 
 /** The versions are others in the tests. */
@@ -148,6 +154,7 @@ export function upkeepOfLessons(project: Project, since: string | null, versionO
   const lessons = STORES.flatMap((store) => lessonsIn(root, store));
   const [own, others] = [lessons.filter(isOwn), lessons.filter((each) => !isOwn(each))];
   const shared = doubles(lessons);
+  const learnt = learntSince(root, own, since);
   return {
     project: [
       ...linesOf(
@@ -165,11 +172,7 @@ export function upkeepOfLessons(project: Project, since: string | null, versionO
         otherVersions(own, versionOf),
         "no lesson of the project names a tool at another version than the one here",
       ),
-      ...linesOf(
-        "lesson",
-        learntSince(root, own, since).map(({ topic, heading, symptom }) => `${topic}, ${heading}: ${cut(symptom)}`),
-        "the project learnt no lesson since",
-      ),
+      ...(learnt.length === 0 ? linesOf("lesson", [], "the project learnt no lesson since") : learnt.map(lessonLine)),
     ],
     machine: [
       ...linesOf(
