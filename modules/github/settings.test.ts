@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import type { Ask } from "../../base/host.ts";
+import type { Answer, Ask } from "../../base/host.ts";
 import { either, heldToBy, settingsBy, warningsBy } from "./settings.ts";
 
 const printed = (stdout: string) => ({ status: 0, stdout, stderr: "" });
@@ -23,32 +23,46 @@ test("what gh says of a field is one of its two values, and anything else is sai
 
 const never = () => assert.fail("nothing calls for it");
 
-test("where GitHub finds no warnings, whether they are off is known only where gh's user administers the repository", () => {
+test("where GitHub finds no warnings, whether they are off says an administrator's right, or the list of the alerts", () => {
   const notFound = failed("gh: Not Found (HTTP 404)\n");
-  assert.equal(warningsBy(printed(""), never), "yes");
-  assert.deepEqual(warningsBy(failed("gh: Forbidden (HTTP 403)\nmore\n"), never), {
+  assert.equal(warningsBy(printed(""), never, never), "yes");
+  assert.deepEqual(warningsBy(failed("gh: Forbidden (HTTP 403)\nmore\n"), never, never), {
     unknown: "gh: Forbidden (HTTP 403)",
   });
   assert.equal(
-    warningsBy(notFound, () => printed("true\n")),
+    warningsBy(notFound, () => printed("true\n"), never),
     "no",
   );
   const hidden = 'GitHub answers "not found" to a user who does not administer the repository, and ';
-  assert.deepEqual(
-    warningsBy(notFound, () => printed("false\n")),
-    {
-      unknown: `${hidden}gh's user does not`,
-      shownTo: "administrators",
-    },
-  );
-  assert.deepEqual(
-    warningsBy(notFound, () => failed("gh: Forbidden (HTTP 403)\n")),
-    { unknown: `${hidden}whether gh's user does is not known: gh: Forbidden (HTTP 403)` },
-  );
+  const toOthers = (list: Answer) =>
+    warningsBy(
+      notFound,
+      () => printed("false\n"),
+      () => list,
+    );
+  assert.equal(toOthers(printed("0\n")), "yes");
+  assert.equal(toOthers(failed("gh: Dependabot alerts are disabled for this repository. (HTTP 403)\n")), "no");
+  // Another refusal may be a right that gh's user lacks.
+  for (const refusal of [
+    "gh: You are not authorized to perform this operation. (HTTP 403)",
+    "gh: Not Found (HTTP 404)",
+  ])
+    assert.deepEqual(toOthers(failed(refusal)), { unknown: `${hidden}gh's user does not`, shownTo: "administrators" });
+  const unsure = (list: Answer) =>
+    warningsBy(
+      notFound,
+      () => failed("gh: Forbidden (HTTP 403)\n"),
+      () => list,
+    );
+  assert.equal(unsure(printed("1\n")), "yes");
+  assert.deepEqual(unsure(notFound), {
+    unknown: `${hidden}whether gh's user does is not known: gh: Forbidden (HTTP 403)`,
+  });
 });
 
 const REPOSITORY = "repos/{owner}/{repo}";
 const HISTORY = [{ type: "deletion" }, { type: "non_fast_forward" }];
+const NOT_FOUND = new Error("gh: Not Found (HTTP 404)");
 const PLAN = "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)";
 
 /** A GitHub that answers each question by the start of its address, the first that fits, and keeps what is written. */
@@ -68,6 +82,23 @@ function gitHub(answers: Record<string, unknown>): { ask: Ask; asked: string[]; 
   };
   return { ask, asked, written };
 }
+
+test("to who does not administer the repository, the list of its alerts tells whether the warnings are on", () => {
+  const list = `${REPOSITORY}/dependabot/alerts`;
+  const read = (answer: unknown) => {
+    const { ask, asked } = gitHub({
+      [list]: answer,
+      [`${REPOSITORY}/vulnerability-alerts`]: NOT_FOUND,
+      [REPOSITORY]: false,
+    });
+    return { is: settingsBy(ask, "main").warnings.read(), asked };
+  };
+  const on = read(1);
+  assert.equal(on.is, "yes");
+  assert.deepEqual(on.asked, [`${REPOSITORY}/vulnerability-alerts`, REPOSITORY, `${list}?per_page=1`]);
+  assert.equal(read(new Error("gh: Dependabot alerts are disabled for this repository. (HTTP 403)")).is, "no");
+  assert.ok(typeof read(NOT_FOUND).is === "object");
+});
 
 const AS_WANTED = {
   allow_squash_merge: true,
@@ -478,14 +509,13 @@ test("GitHub, which says for a moment what a setting was before its change, is a
 });
 
 test("a change that GitHub does not find is said to be another account's to make, where gh's user is no administrator", () => {
-  const NOT_FOUND = "gh: Not Found (HTTP 404)";
   const why = (admin: unknown) => {
-    const { ask } = gitHub({ [`PATCH ${REPOSITORY}`]: new Error(NOT_FOUND), [REPOSITORY]: admin });
+    const { ask } = gitHub({ [`PATCH ${REPOSITORY}`]: NOT_FOUND, [REPOSITORY]: admin });
     return settingsBy(ask, "main", never).squash.write();
   };
   assert.deepEqual(why(false), {
-    unknown: `${NOT_FOUND}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
+    unknown: `${NOT_FOUND.message}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
   });
-  assert.deepEqual(why(true), { unknown: NOT_FOUND });
-  assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND });
+  assert.deepEqual(why(true), { unknown: NOT_FOUND.message });
+  assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND.message });
 });

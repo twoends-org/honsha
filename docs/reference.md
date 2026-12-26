@@ -25,7 +25,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.                                                  |
 | `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                                                                |
 | `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                                                              |
-| `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated.                                                                                                                       |
+| `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated, or says that no file of dependencies is there.                                                                        |
 | `honsha lesson add <store> <topic>`    | `lessons`      | Writes a lesson from stdin, in `project`, `machine` or `shared`.                                                                                                          |
 | `honsha lesson find [word…]`           | `lessons`      | Prints the ten lessons that hold the most of the words; alone, the topics.                                                                                                |
 | `honsha lesson share [folder]`         | `lessons`      | Has every project on this machine read a folder of lessons of yours; alone, names them.                                                                                   |
@@ -107,8 +107,9 @@ GitHub's plan does not offer one to the repository, the line gives what GitHub a
 same.
 
 Of the rules of the default branch the lines say whom GitHub lets pass them. Where it is someone, and not by a pull request
-alone, the line opens with `wrong`: you take them out in the repository's settings, and the command never does. That list, and
-whether the warnings are on, GitHub shows to whoever administers the repository alone. Where the sessions work as another
+alone, the line opens with `wrong`: you take them out in the repository's settings, and the command never does. That list
+GitHub shows to whoever administers the repository alone, and so the setting of the warnings. Whether they are on, another
+account learns from the list of the warnings, where GitHub lets it read that. For what is not shown, where the sessions work as another
 account, what your `honsha host apply` sees is noted in git's own folder of this clone, and they say it with its day, until
 you run it again. Without that run they say that it is not known, and `honsha host` gives you the line. The list of a
 ruleset of the organisation GitHub shows only to whoever may change that ruleset, and it does not tell the command whether a

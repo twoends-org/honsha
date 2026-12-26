@@ -46,8 +46,8 @@ the module, and is left out where the change is of none.
   of the machine. Its image (`dev/linux.Dockerfile`) is named by its digest and holds the scanners of the pipeline, which a
   test compares, and is built once for each text of that file. Where Docker does not run, the suite runs on the machine: the
   last line that the script prints says where it ran, and why. A container takes three tenths of Docker's memory at most,
-  so that two sessions run theirs side by side and none waits for the other, and the processors after the other
-  containers of the machine.
+  so that two sessions run theirs side by side and none waits for the other. Where all the processors are taken, it weighs half of what
+  another container of the machine does.
 - On Windows only the files named `*.windows.test.ts` run, by a command of `verify`: what behaves otherwise there. That is
   how a program is started, hidden and ended, a path and its drive, the shell, the launcher, a file held open, a link and
   a right. The name is the whole mark: a test of such a thing goes in a file of that name, and most run in the container

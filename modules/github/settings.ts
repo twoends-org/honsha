@@ -396,18 +396,26 @@ function writeRules(host: Remembering, ref: string, wanted: { type: string }[]):
   );
 }
 
+/** Whether GitHub refused the list of the alerts since they are off: it says so to who does not administer the repository too. */
+export const saysOff = (list: Answer): boolean =>
+  list.status !== 0 && /\balerts are disabled for this repository\b.*\bHTTP 403\b/i.test(unknownBy(list).unknown);
+
 /**
  * Whether GitHub warns of vulnerable dependencies, by the answer of `gh api repos/{owner}/{repo}/vulnerability-alerts`:
  * no content where the alerts are on, and "not found" where they are off, as to a user who does not administer the
  * repository, since only an administrator reads that setting. `rights` then says which of the two it is, by the answer
- * of `gh api repos/{owner}/{repo} --jq .permissions.admin`.
+ * of `gh api repos/{owner}/{repo} --jq .permissions.admin`. To who does not administer it the list of the alerts tells:
+ * GitHub gives it only where they are on, and where they are off says so. Any other refusal of it says nothing of that.
  */
-export function warningsBy(alerts: Answer, rights: () => Answer): "yes" | "no" | NotDone {
+export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Answer): "yes" | "no" | NotDone {
   if (alerts.status === 0) return "yes";
   const why = notDone(alerts);
   if ("refused" in why || !/\bHTTP 404\b/.test(why.unknown)) return why;
   const rightsSay = either(rights(), "yes", "no");
   if (rightsSay === "yes") return "no";
+  const listed = list();
+  if (listed.status === 0) return "yes";
+  if (saysOff(listed)) return "no";
   const hides = 'GitHub answers "not found" to a user who does not administer the repository, and';
   if (rightsSay === "no") return { unknown: `${hides} gh's user does not`, shownTo: "administrators" };
   return { unknown: `${hides} whether gh's user does is not known: ${rightsSay.unknown}` };
@@ -424,7 +432,12 @@ export function settingsBy(ask: Ask, branch: string, pause = sleep): Settings {
     history: settled(ofBranch(host, branch, HISTORY)),
     pullRequest: settled(ofBranch(host, branch, PULL_REQUEST)),
     warnings: settled({
-      read: () => warningsBy(host.read(alerts), () => host.read(REPOSITORY, "--jq", ADMINISTERS)),
+      read: () =>
+        warningsBy(
+          host.read(alerts),
+          () => host.read(REPOSITORY, "--jq", ADMINISTERS),
+          () => host.read(`${REPOSITORY}/dependabot/alerts?per_page=1`, "--jq", "length"),
+        ),
       write: () => send(host, "PUT", alerts),
     }),
   };

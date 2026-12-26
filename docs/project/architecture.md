@@ -174,7 +174,7 @@ that holds one says so.
   could not be read.
 - Every other line of `honsha doctor`, `honsha upkeep` and `honsha levels`: a word of eight small letters at most, two
   spaces or more, and the text. The doctor's words are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`; those of
-  `upkeep` are `ok`, `off`, `wrong`, `double`, `old`, `open`, `left`, `finding`, `held`, `hole` and `lesson`. A line
+  `upkeep` are `ok`, `off`, `unknown`, `wrong`, `double`, `old`, `open`, `left`, `finding`, `held`, `hole` and `lesson`. A line
   that opens with `ok` or `off` names nothing to do.
 - The openings of the doctor's texts on the machine: `git`, `gh`, `gitleaks` and `osv-scanner`, with a space and a
   version after them, or with a colon where the tool is missing; `the plugin: `; and
@@ -186,10 +186,18 @@ that holds one says so.
   where it has one; or `<vulnerability> in <package>: the scan does not find it any more, `; or, where the scan read
   nothing, a text that opens with `dependencies`. Where it found none, an `ok` line opens with
   `no dependency has a known vulnerability`.
+- Where the profile names a host (`provider`), a `hole` of a package holds, after the versions that correct it, who saw it: the
+  scan of the folder, the warnings of the host, which are of the default branch, or both. Where both did, it has the
+  versions that either names, and the graver severity. The version of the package is `unknown` where the host alone did,
+  since it does not say it. What the host did not say is a line `unknown` that opens with `what ` and has
+  `warns of in the dependencies:` and why: with it, that none was found is of the scan alone. Where the warnings are off, the
+  why opens with `they are off there`.
 - The lines of `honsha outdated`, where the profile names a command: for each, `ran` or `wrong`, spaces and the command
   between backquotes, and under it the first lines that it printed, each after two spaces: a hundred at most, and where there were more, one of the
   plugin's own, `  and <n> more, in the file that the last line gives`. The last line is an `ok` that
-  ends with a file for each command, in their order, which holds all that it printed.
+  ends with a file for each command, in their order, which holds all that it printed. Where it
+  names none, one line: `missing`; or an `ok` that opens with `no file of dependencies `, where git holds none of the names
+  that `base/manifests.ts` has, which says nothing of any other.
 - The line of a lesson in `upkeep`: `lesson`, spaces, the topic, a comma, a space and the text.
 - The first word of each line of `honsha levels`: `plan`, `code` or `review`.
 - The status of each command: 0 where its lines were said. On stderr, `honsha: ` opens every error, and

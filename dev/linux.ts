@@ -84,7 +84,8 @@ function inContainer(root: string, machine: Machine): { why: string } | { status
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
       // Two of them run side by side, as those of two sessions: the memory of both leaves room for the other containers
-      // of the machine, and the processors, of which each takes what is free up to its part, are those containers' first.
+      // of the machine. Of the processors each takes what is free up to its part, and where all are taken it weighs half
+      // of what another container does.
       `--cpus=${Math.max(1, Math.floor(Number(cpus) * 0.75))}`,
       "--cpu-shares=512",
       `--memory=${Math.floor(Number(memory) * 0.3)}`,

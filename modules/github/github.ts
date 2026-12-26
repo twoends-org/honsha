@@ -3,6 +3,7 @@
 import { git } from "../../base/git.ts";
 import { type Answer, type Ask, asker, spawner, unknownBy } from "../../base/host.ts";
 import type { Asking, Proposal } from "../../base/module.ts";
+import { alertsBy } from "./alerts.ts";
 import { either, REPOSITORY, settingsBy } from "./settings.ts";
 
 /** Whether a remote's address is of GitHub: github.com, a GitHub Enterprise server whose name says so, or `ghe.com`. */
@@ -83,6 +84,7 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
   return {
     readers: () => either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone"),
     settings: (branch) => settingsBy(ask, branch),
+    vulnerabilities: () => alertsBy(ask),
   };
 }
 

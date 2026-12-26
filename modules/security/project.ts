@@ -4,13 +4,14 @@
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
-import type { Measured } from "../../base/module.ts";
+import { hostOf } from "../../base/host.ts";
+import type { Measured, Warning } from "../../base/module.ts";
 import type { Project } from "../../base/project.ts";
-import { linesOf } from "../../base/text.ts";
+import { linesOf, oneLine } from "../../base/text.ts";
 import { sensitiveReasons } from "./paths.ts";
 import { missingScanner, runScans, scanDependencies, scanLine, type ScanResult } from "./scan.ts";
 import { settingsOf } from "./settings.ts";
-import { acceptedSaid, type Hole, holeSaid, readHoles, takenBy } from "./vulnerabilities.ts";
+import { acceptedSaid, type Hole, holeSaid, readHoles, takenBy, togetherWith } from "./vulnerabilities.ts";
 
 /** How many files of one reason the pack names. */
 const FILES_SHOWN = 40;
@@ -22,32 +23,51 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
   return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8"), scan.log) : [];
 }
 
+/** The host's name, what it warns of, null where that is not known, and then why, in a line. Null where there is no host. */
+function warnedOf(
+  { root, profile }: Project,
+  hostFor: typeof hostOf,
+): { by: string; warnings: Warning[] | null; unknown: string[] } | null {
+  const host = hostFor(profile);
+  if (host === null && profile.provider === "none") return null;
+  const by = host === null ? "the repository's host" : `${host.label} (${host.warnings})`;
+  const why = (text: string): string => `unknown  ${oneLine(`what ${by} warns of in the dependencies: ${text}`)}`;
+  if (host === null) return { by, warnings: null, unknown: [why("the plugin does not know it")] };
+  const said = host.asked(root).vulnerabilities();
+  if (Array.isArray(said)) return { by, warnings: said, unknown: [] };
+  return { by, warnings: null, unknown: [why("refused" in said ? said.refused : said.unknown)] };
+}
+
 /**
  * What the dependencies ask for today, for the review of the upkeep: a vulnerability is found, and corrected, in a
- * project that nobody changes too. It names each that the person did not take, and of those that they took each that a
- * version corrects now or that is gone. It writes nothing in the project, nor keeps what the scanner printed.
+ * project that nobody changes too. It is looked for by the scan of the folder and by the host, which reads the default
+ * branch, and what both saw is one line. It names each that the person did not take, and of those that they took each
+ * that a version corrects now or that is gone. It writes nothing in the project, nor keeps what the scanner printed.
  */
-export function upkeepOfDependencies(project: Project, scan = scanDependencies): string[] {
+export function upkeepOfDependencies(project: Project, scan = scanDependencies, hostFor = hostOf): string[] {
   const folder = mkdtempSync(join(tmpdir(), "honsha-upkeep-"));
   try {
     const found = scan(project.root, folder);
-    const holes = holesOf([found]);
+    const read = holesOf([found]);
     // A scan that found something and names no vulnerability says nothing that can be told apart.
-    if (holes === null || (found.state === "findings" && holes.length === 0))
-      return [`hole     ${scanLine({ ...found, log: null })}`];
+    const scanned = found.state === "findings" && read?.length === 0 ? null : read;
+    const warned = warnedOf(project, hostFor);
+    const holes = warned === null ? (scanned ?? []) : togetherWith(scanned, warned.warnings, warned.by);
     const { acceptedVulnerabilities } = settingsOf(project);
     const taken = acceptedVulnerabilities.filter((entry) => {
       const still = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
-      return still.length === 0 || still.some(({ corrected }) => corrected.length > 0);
+      // That one is gone, a scan that read nothing does not say.
+      return still.length === 0 ? scanned !== null : still.some(({ corrected }) => corrected.length > 0);
     });
-    return linesOf(
-      "hole",
-      [
-        ...holes.filter((hole) => takenBy(hole, acceptedVulnerabilities) === undefined).map(holeSaid),
-        ...acceptedSaid(taken, holes),
-      ],
-      "no dependency has a known vulnerability, but those that the person took and no version corrects",
-    );
+    const said = [
+      ...(scanned === null ? [scanLine({ ...found, log: null })] : []),
+      ...holes.filter((hole) => takenBy(hole, acceptedVulnerabilities) === undefined).map(holeSaid),
+      ...acceptedSaid(taken, holes),
+    ];
+    const none = "no dependency has a known vulnerability, but those that the person took and no version corrects";
+    const looked = "osv-scanner looked in this folder";
+    const both = (warned?.warnings ?? null) === null ? looked : `${looked}, and ${warned?.by} on the default branch`;
+    return [...linesOf("hole", said, `${none}: ${both}`), ...(warned?.unknown ?? [])];
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }

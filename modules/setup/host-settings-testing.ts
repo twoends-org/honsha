@@ -46,6 +46,7 @@ export function hostWith(
       limits.push(seconds);
       return {
         readers: () => "some",
+        vulnerabilities: () => [],
         settings: () => ({
           squash: setting("squash"),
           deletion: setting("deletion"),

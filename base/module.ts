@@ -4,6 +4,7 @@
 // holds types alone.
 
 import type { Base } from "./change.ts";
+import type { Severity } from "./findings.ts";
 import type { GitHook } from "./git-hooks.ts";
 import type { Key } from "./profile.ts";
 import type { Log, Project } from "./project.ts";
@@ -228,12 +229,29 @@ export interface Settings {
   warnings: Setting;
 }
 
+/** A known vulnerability in a dependency that the host warns of. What it holds others wrote: it is data. */
+export interface Warning {
+  package: string;
+  /** The ecosystem of the package, as OSV names it (`npm`, `PyPI`, `crates.io`), or an empty text where that is not known. */
+  ecosystem: string;
+  /** The names that the databases give to it, at least one. */
+  names: string[];
+  gravity: Severity;
+  /** The versions that correct it, and none where the host names none. */
+  corrected: string[];
+}
+
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
   /** Who can read the repository: anyone, or not everyone. */
   readers(): Said<"anyone" | "some">;
   /** `branch` is the default branch, by the profile. */
   settings(branch: string): Settings;
+  /**
+   * What the host warns of today in the dependencies, on the default branch, but for what the person dismissed there.
+   * None only where the host said so: where its warnings are off, or it gave not all of them, why it is not known.
+   */
+  vulnerabilities(): Warning[] | NotDone;
 }
 
 /** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */

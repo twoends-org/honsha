@@ -19,6 +19,7 @@ const security: Module = {
     "The changes that are read for security, by the paths that they touch: authentication, secrets, dependencies, pipelines, data schemas, and those that the profile lists",
     "Secrets, looked for in every commit as it is made and in the commits of a change (gitleaks)",
     "Known vulnerabilities that a change brings in with its dependencies (OSV-Scanner), and those that the person took",
+    "Those that the project holds today, by the scan of the folder and by the warnings of the host, for the review of the upkeep",
     "The assessment of the whole project's security",
     "What stays off a repository that anyone can read",
   ],

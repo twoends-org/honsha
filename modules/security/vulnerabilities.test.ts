@@ -63,7 +63,28 @@ test("a hole is one group of a package: its names, its gravity, and the versions
   ]);
 });
 
-test("a group of two entries takes the versions of both, a report without groups gives a hole for each name", () => {
+/** What corrects a hole of a package that the lockfile calls `name`, and the database `other`. */
+const correctedFor = (name: string, other: string, ecosystem: string): string[] | undefined => {
+  const affected = [
+    { package: { name: other, ecosystem }, ranges: [{ type: "ECOSYSTEM", events: [{ fixed: "2.0.0" }] }] },
+  ];
+  const groups = [{ ids: ["GHSA-1"], aliases: [], max_severity: "7.2" }];
+  const found = {
+    package: { name, version: "1.0.0", ecosystem },
+    groups,
+    vulnerabilities: [{ id: "GHSA-1", affected }],
+  };
+  return readHoles(report(found), FILE)[0]?.corrected;
+};
+
+test("the versions that correct a hole are found where the lockfile and the database spell the package otherwise", () => {
+  assert.deepEqual(correctedFor("Some_Thing", "some-thing", "PyPI"), ["2.0.0"]);
+  assert.deepEqual(correctedFor("Newtonsoft.Json", "newtonsoft.json", "NuGet"), ["2.0.0"]);
+  // Outside PyPI another sign between the words is another package.
+  assert.deepEqual(correctedFor("some_thing", "some-thing", "npm"), []);
+});
+
+test("a group of two entries takes the versions of both, a report without groups gives a hole for each entry", () => {
   const grouped = report(
     packaged(
       "ws",

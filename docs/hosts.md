@@ -31,7 +31,7 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 | `label`    | The host's name, as a person writes it                                                                                                                                                                                                                 |
 | `warnings` | What it calls its warnings of vulnerable dependencies                                                                                                                                                                                                  |
 | `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it                                                                                                                                                       |
-| `asked`    | What is asked on one repository: who can read it, and each setting, read and put right (`Settings`)                                                                                                                                                    |
+| `asked`    | What is asked on one repository: who can read it, each setting, read and put right (`Settings`), and the vulnerabilities that the host warns of today (`Warning`)                                                                                      |
 | `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text                                                                                                                                             |
 | `program`  | The host's own program, where it has one. The guards read each command of it                                                                                                                                                                           |
 | `refuses`  | Whether a command of that program merges, approves, changes the settings, the secrets or the collaborators, or has the session act as another account, by a change of the one that it works as or by the secret of another: each is the person's alone |
@@ -55,9 +55,14 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    it to whoever administers the repository, and the sessions then tell what the person's run saw, or ask for one;
    `"others"` where only another account may see it, and they tell what a run saw, but ask for none; `"nobody"` where the
    host does not answer it at all, and no run is told or asked for. A host that failed has none.
-5. Name no secret and ask for none: the program has its own sign-in, which the person makes.
-6. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
-7. Add the module to the table of modules in `README.md`, and run `node --test` and `pnpm check`.
+5. `vulnerabilities` gives what the host warns of in the dependencies, on the default branch: all of it, and not what the
+   person dismissed there. Where the warnings are off, a page did not come, or the host has none, it says why it is not known,
+   and never an empty list. Name each as a public database does: where one has no
+   such name, the whole is not known. The review of the upkeep puts them beside what the scan of the folder found, and its
+   session may write them where anyone reads.
+6. Name no secret and ask for none: the program has its own sign-in, which the person makes.
+7. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
+8. Add the module to the table of modules in `README.md`, and run `node --test` and `pnpm check`.
 
 The tests start no request: they prove that the module keeps the contract, and not that the host answers as you expect.
 Try `honsha host` and, by the person's hand, `honsha host apply` in a repository of that host before you rely on it.

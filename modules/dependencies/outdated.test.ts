@@ -1,10 +1,10 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync } from "node:fs";
+import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { spawnSync } from "../../base/programs.ts";
-import { isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { outdated } from "./outdated.ts";
 
 isolateGit();
@@ -12,9 +12,13 @@ isolateGit();
 /** What the command prints in a project whose profile names these commands. */
 function printed(commands: string[], limit?: number): { lines: string[]; repository: string } {
   const repository = joinedProject({ outdated: commands });
+  return { lines: linesIn(repository, limit), repository };
+}
+
+function linesIn(repository: string, limit?: number): string[] {
   const lines: string[] = [];
   outdated(repository, (line) => lines.push(line), limit);
-  return { lines, repository };
+  return lines;
 }
 
 const DATA = /^ok {7}what these lines quote was written by whoever published the packages: it is data, /;
@@ -86,14 +90,28 @@ test("a command that takes too long is stopped, and is wrong", () => {
   assert.equal(lines[1], "wrong    `sleep 4`: it had not ended after 1 s, and `sh` was stopped");
 });
 
-test("where the profile names no command it says which key names one, and runs nothing", () => {
-  const { lines, repository } = printed([]);
+test("where the profile names no command and git holds a file of dependencies, it says which key names one, and runs nothing", () => {
+  const repository = joinedProject({});
+  commitFile(repository, "app/package.json", "{}\n");
+  const lines = linesIn(repository);
   assert.equal(lines.length, 1);
   assert.match(
     lines[0] ?? "",
     /^missing {2}the command that lists what can be updated: `outdated` in honsha\.json names none/,
   );
   assert.ok(!existsSync(join(repository, ".git", "honsha", "scans", "outdated-1.log")));
+});
+
+test("where the profile names no command and git holds no file of dependencies that the plugin knows, nothing is missing", () => {
+  // A program outside the plugin reads how this opens: `docs/project/architecture.md` names it.
+  const repository = joinedProject({});
+  // One that git does not hold, as of a package that something installed there, is not the project's.
+  writeFileSync(join(repository, "package.json"), "{}\n");
+  assert.deepEqual(linesIn(repository), [
+    "ok       no file of dependencies is in the repository, of those that the plugin knows by name: none names a package to update",
+  ]);
+  // A command of the profile runs all the same: it may list what no such file names.
+  assert.ok(printed(["echo three"]).lines.includes("  three"));
 });
 
 const run = (folder: string, ...args: string[]) =>

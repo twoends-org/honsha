@@ -7,6 +7,8 @@
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInShell } from "../../base/commands.ts";
+import { mustGitNames } from "../../base/git.ts";
+import { isDependencyFile } from "../../base/manifests.ts";
 import { type Log, projectAt, stateFolder } from "../../base/project.ts";
 import { slashes, cut, oneLine } from "../../base/text.ts";
 import { stripVTControlCharacters } from "node:util";
@@ -50,12 +52,20 @@ function endLine(command: string, ended: ReturnType<typeof runInShell>, printed:
   return `ran      \`${command}\`, which ended with status ${ended.status}${printed ? ":" : " and printed nothing"}`;
 }
 
+/** Git holds no file whose name the plugin knows as one of dependencies: it says no more than that. */
+const NONE =
+  "ok       no file of dependencies is in the repository, of those that the plugin knows by name: none names a package to update";
+
 /** `honsha outdated`: see the top of this file. The limit is another in the tests. */
 export function outdated(folder: string, log: Log, limit = LIMIT_MS): void {
   const project = projectAt(folder);
   const { root } = project;
   const { outdated: commands } = settingsOf(project);
   if (commands.length === 0) {
+    if (!mustGitNames(root, "ls-files").some(isDependencyFile)) {
+      log(NONE);
+      return;
+    }
     log(
       "missing  the command that lists what can be updated: `outdated` in honsha.json names none. Where the project has dependencies, propose to the person the command of its package manager that lists them and changes nothing",
     );

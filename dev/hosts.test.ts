@@ -91,6 +91,7 @@ for (const host of hosts()) {
         const passing = [wanted.history.passing(), wanted.pullRequest.passing()];
         for (const answer of [
           asked.readers(),
+          asked.vulnerabilities(),
           ...passing,
           ...settings.flatMap(({ read, write }) => [read(), write()]),
         ]) {
