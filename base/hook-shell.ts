@@ -22,8 +22,11 @@ function refusal(): string | null {
   const line = input.tool_input?.command;
   if (typeof line !== "string") return null;
   // Most lines concern neither git nor what is the person's alone: for them no project is looked for.
+  // A line of PowerShell is refused by the name alone: there `start.mjs` counts where it is run as `honsha` is, and a
+  // project's own script of that name goes on.
   const powershell = input.tool_name === "PowerShell";
-  const programs = ["git", ...hosts().flatMap(({ program }) => program ?? []), "honsha", "start\\.mjs"];
+  const script = powershell ? "start\\.mjs\\W+cli" : "start\\.mjs";
+  const programs = ["git", ...hosts().flatMap(({ program }) => program ?? []), "honsha", script];
   if (!new RegExp(`\\b(?:${programs.join("|")})\\b`, "i").test(line)) return null;
   const folder = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
   const root = guardedRoot(folder);

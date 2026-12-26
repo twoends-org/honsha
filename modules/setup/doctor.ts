@@ -17,7 +17,6 @@ import {
   OLD_HELD,
   type SeenHook,
   seenHook,
-  shownTemplate,
   unmoved,
   UNPLACED,
 } from "../../base/git-hooks.ts";
@@ -41,13 +40,9 @@ function tool(each: Tool, log: Log): boolean {
   return version !== null;
 }
 
-/**
- * `where` is where git looks for the hooks, which the lines of a folder that `core.hooksPath` names show as a name is
- * shown, on one line whatever it holds; it is empty where the value is.
- */
+/** `where` is where git looks for the hooks, as `core.hooksPath` names it where it does. */
 function hookLine(name: string, title: string, state: FoundHook | SeenHook, where: string): string {
-  const { folder, looks, off, unread, chmod } = elsewhereWords(name, where);
-  const mode = `give it git's mode with ${chmod}`;
+  const { folder, none, own } = elsewhereWords(name, where);
   const placedBy = "`honsha doctor` places the plugin's, and so does the start of a session";
   const lines: Record<FoundHook | SeenHook, string> = {
     none: `missing  ${title}: no ${name} hook is there. ${placedBy}`,
@@ -59,12 +54,9 @@ function hookLine(name: string, title: string, state: FoundHook | SeenHook, wher
     "foreign-unmoved": `missing  ${title}: ${unmoved(name)}. Tell the person`,
     unplaced: `missing  ${title}: ${UNPLACED}. Tell the person`,
     "old-held": `old      ${title}: ${OLD_HELD}. Tell the person`,
-    "elsewhere-current": `ok       ${title}, in \`${folder}\` (\`core.hooksPath\`)`,
-    "elsewhere-old": `old      ${title}: \`${folder}/${name}\` is a copy of the plugin's hook that is not its text of today, or that git cannot run. Copy \`${shownTemplate(name)}\` over it as a file that can be run, and where git tracks the folder, as a change of the project, ${mode}`,
-    "elsewhere-none": `missing  ${title}: ${looks}, where the plugin writes nothing, and no ${name} hook is there. Copy \`${shownTemplate(name)}\` there under that name, as a file that can be run, and where git tracks the folder ${mode}`,
-    "elsewhere-own": `unknown  whether ${title} runs: ${looks}, and the ${name} hook there is not the plugin's. \`honsha init\` says what the person can choose`,
-    "elsewhere-unread": `unknown  whether ${title} runs: ${unread}`,
-    "elsewhere-off": `missing  ${title}: ${off}. Where git looks for them is the person's to say`,
+    "elsewhere-current": `ok       ${title}, in ${folder}`,
+    "elsewhere-none": `missing  ${title}: ${none}`,
+    "elsewhere-own": `unknown  whether ${title} runs: ${own}`,
     "not-a-repository": "missing  a git repository: the folder holds a profile and no repository",
   };
   return lines[state];

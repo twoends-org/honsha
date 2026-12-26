@@ -150,8 +150,8 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
 }
 
 /**
- * An option's value for a shell, as `sh` and PowerShell both read it: between single quotes, where neither reads a sign
- * of it or runs any of it. A sign that ends them, as a typographic one does too in PowerShell, stands between double
+ * An option's value for a shell, as `sh` and PowerShell both read it, since a person may run the line too: between
+ * single quotes, where neither reads a sign of it or runs any of it. A sign that ends them, as a typographic one does too in PowerShell, stands between double
  * quotes: the single ones close before it and open again after it. PowerShell takes quoted parts that touch as one
  * argument only where the argument begins outside quotes, so the value is joined to its option with `=`. A `"` in the
  * value is read as it is, but Windows PowerShell 5.1 may lose it as it starts the program.
@@ -204,7 +204,7 @@ export const NOT_READY =
 
 /**
  * It closes the commit that `honsha work check` passed on. It examines the work again, and takes what the check's gates
- * verified on that commit; it runs the gates where they proved nothing there. `now` is when it closes: the work's file gives its moment, and how long the development took up to when that commit became ready.
+ * verified on that commit. `now` is when it closes: the work's file gives its moment, and how long the development took up to when that commit became ready.
  */
 export function workClose(folder: string, now: Date, log: Log): void {
   const project = projectAt(folder);
@@ -221,10 +221,8 @@ export function workClose(folder: string, now: Date, log: Log): void {
     const { since } = asked;
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const today = dayOf(now);
-    // Where nothing was proved on this commit, the gates run now.
-    const checked = ready.verified.length > 0;
-    if (checked) log(`passed   the gates of \`honsha work check\` on ${commit}: they are not run again`);
-    const verified = checked ? ready.verified : passGates(project, asked.change, "end", STOPPED, log).proves;
+    const { verified } = ready;
+    if (verified.length > 0) log(`passed   the gates of \`honsha work check\` on ${commit}: they are not run again`);
     const sections = (since?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const items = [
       ...(verified.length > 0 ? verified : ["nothing: no module that checks a change is on in this project"]),
@@ -236,9 +234,7 @@ export function workClose(folder: string, now: Date, log: Log): void {
     const verification = [
       ...items.map((item) => `- ${item}`),
       "",
-      checked
-        ? `Verified on commit ${commit} by \`honsha work check\`, and closed on ${today} by \`honsha work close\`.`
-        : `Verified on commit ${commit}, ${today}, by \`honsha work close\`.`,
+      `Verified on commit ${commit} by \`honsha work check\`, and closed on ${today} by \`honsha work close\`.`,
     ];
     // Kept before the file is written: a close that cannot keep them stops before the file and the record, and runs again.
     for (const { keep } of verdicts) keep();

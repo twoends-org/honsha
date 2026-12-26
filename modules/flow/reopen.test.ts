@@ -254,7 +254,7 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   assert.ok(!closed.header.has("Reopened"));
   assert.match(
     closed.sections.get("Outcome/Verification")?.join("\n") ?? "",
-    new RegExp(`Verified on commit ${verified}, 2026-12-10`),
+    new RegExp(`Verified on commit ${verified} by .*, and closed on 2026-12-10 `),
   );
   assert.equal((readFileSync(file, "utf8").match(/Verified on commit/g) ?? []).length, 1);
 });

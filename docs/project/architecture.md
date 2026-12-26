@@ -63,7 +63,7 @@ The full list of each one's competences is in its `module.ts`.
 2. A module is found by its folder: with the folder it goes, and no other line of the code changes. A profile that names
    it under `modulesOff` drops the name.
 3. What a module gives to the others it declares under a kind of `base/module.ts`: commands, keys of the profile, lines of
-   the start context and of the doctor, guards, git hooks, steps from one form of its files to the next, gates, reviewers, assessors, and the rest that the file
+   the start context and of the doctor, guards, git hooks, gates, reviewers, assessors, and the rest that the file
    says. Whoever uses a kind asks the registry for all that is on, and works where none gives it.
 4. No text of a module sends a session to a command of another. The next step is said by the module that offers it.
 5. The module of a host is on where the profile's `provider` names it, and `modulesOff` takes no name of one. What the others
@@ -82,14 +82,14 @@ with the next session, `honsha doctor` or `honsha publish`.
 
 ### The guards
 
-| Guard                              | Module     | What it stops                                                                                                                                                                                                                                                  | What gets past it                                                     |
-| ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
-| Edits (`base/hook-edit.ts`)        | `flow`     | an edit outside a work's branch, on a closed work, or before the plan's approval; whatever is on, one in git's folder                                                                                                                                          | what a shell command writes; on Windows, a file named through a share |
-| Shell lines (`base/hook-shell.ts`) | `guards`   | of the host's program, each command that is not on the host's list of what a session runs: a merge, an approval, a change of the settings or of the account there; a push to the default branch, a forced push, a hook skipped, a command that is the person's | a line built on purpose: it reads the command as text                 |
-| Agents (`base/hook-agent.ts`)      | the base   | an agent of the plugin's that starts with another pack than the one that waits for it, or with more than its line                                                                                                                                              | an agent that is not the plugin's                                     |
-| `pre-push` (`modules/guards/`)     | `guards`   | a push to the default branch, once the remote has it, and a push that is no fast-forward                                                                                                                                                                       | `--no-verify`                                                         |
-| `commit-msg` (`modules/guards/`)   | `guards`   | a first line that is not in the form of Conventional Commits                                                                                                                                                                                                   | `--no-verify`                                                         |
-| `pre-commit` (`modules/security/`) | `security` | a commit that adds what gitleaks takes for a secret                                                                                                                                                                                                            | `--no-verify`; gitleaks missing or failing                            |
+| Guard                              | Module     | What it stops                                                                                                                                                                                                                                                                                                                                            | What gets past it                                                     |
+| ---------------------------------- | ---------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------- |
+| Edits (`base/hook-edit.ts`)        | `flow`     | an edit outside a work's branch, on a closed work, or before the plan's approval; whatever is on, one in git's folder                                                                                                                                                                                                                                    | what a shell command writes; on Windows, a file named through a share |
+| Shell lines (`base/hook-shell.ts`) | `guards`   | of the host's program, each command that is not on the host's list of what a session runs: a merge, an approval, a change of the settings or of the account there; a push to the default branch, a forced push, a hook skipped, a command that is the person's; of PowerShell, each line that names git, that program or `honsha`, which is sent to Bash | a line built on purpose: it reads the command as text                 |
+| Agents (`base/hook-agent.ts`)      | the base   | an agent of the plugin's that starts with another pack than the one that waits for it, or with more than its line                                                                                                                                                                                                                                        | an agent that is not the plugin's                                     |
+| `pre-push` (`modules/guards/`)     | `guards`   | a push to the default branch, once the remote has it, and a push that is no fast-forward                                                                                                                                                                                                                                                                 | `--no-verify`                                                         |
+| `commit-msg` (`modules/guards/`)   | `guards`   | a first line that is not in the form of Conventional Commits                                                                                                                                                                                                                                                                                             | `--no-verify`                                                         |
+| `pre-commit` (`modules/security/`) | `security` | a commit that adds what gitleaks takes for a secret                                                                                                                                                                                                                                                                                                      | `--no-verify`; gitleaks missing or failing                            |
 
 - The shell guard and `pre-push` stand on the profile's default branch and on the one that a remote names as its default.
 - A profile that another key makes invalid switches no guard off: each reads the keys that it needs alone.
@@ -131,7 +131,7 @@ the person how things stood, and no gate and no guard reads it.
   here follows once the push succeeded, and a run that did not learn of its push finds it out the next time. With `guards`
   on, the session pushes a branch and the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own: secrets, known vulnerabilities, the project's checks,
-  coverage, and the checks that the project keeps for the end (`verifyAtEnd`). The first two come before anyone reads the
+  and coverage. The first two come before anyone reads the
   change; the checks and the coverage run while the reviewers read; the end passes the change through all of them. The first that
   fails stops the step. What the project's commands passed counts for the same files, commands and system, so the end does
   not run again what the review ran; the scans run each time, since what a database knows changes with no commit.
@@ -165,8 +165,8 @@ that holds one says so.
   sentence that opens with `No project to look at:`.
 - Every line of `honsha times`: one JSON object, in the order in which they were kept, 500 at most. `what` says of what,
   and a program passes over one that it does not know. Each has `at`, when it ended (ISO 8601), `took`, in milliseconds,
-  and `platform`, the system and the processor. `checks`, a run of the project's checks: `key`, `verify` or
-  `verifyAtEnd`, `commands`, `passed`, and `reused`, true where what an earlier run passed was taken, whose `took` it
+  and `platform`, the system and the processor. `checks`, a run of the project's checks: `key`, which is
+  `verify`, `commands`, `passed`, and `reused`, true where what an earlier run passed was taken, whose `took` it
   then gives. `review`, the reviewers of a round, from its pack to the last of their answers: `change`, `round`,
   `passed`, whether each of them passed it, whatever its checks did, and `findings`, how many by severity (`critical`,
   `high`, `medium`, `low`). `publish`, a run that pushed a change, until its push and not what the commands of `publish`

@@ -9,7 +9,6 @@ import type { Module } from "../../base/module.ts";
 const load = createRequire(import.meta.url);
 const joining = () => load("./init.ts") as typeof import("./init.ts");
 const settings = () => load("./host-settings.ts") as typeof import("./host-settings.ts");
-const upgrading = () => load("./upgrade.ts") as typeof import("./upgrade.ts");
 
 const setup: Module = {
   name: "setup",
@@ -17,22 +16,15 @@ const setup: Module = {
   always: true,
   competences: [
     "The join of a repository: its profile, its documents, its git hooks",
-    "The form of the plugin's files in a project, and the steps that bring them from one to the next",
     "The modules, which of them are on in a project, and what it goes without where one is off",
     "The state of the machine and of the project, with how to put right what is missing",
     "What the host protects and who can read the repository there, and how the person puts its settings right",
     "The model and the effort of each activity, and the cards of the practice",
   ],
   without: "nothing of the plugin runs",
-  start: (at) => [
-    ...(load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
-    ...upgrading().startLine(at.profile),
-  ],
+  start: (at) => (load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
   doctor: {
-    project: (at) => [
-      ...upgrading().doctorLine(at.profile),
-      ...(load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
-    ],
+    project: (at) => (load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
   },
   ending: ({ root }) => ({ problems: joining().templateProblems(root), tell: [] }),
   commands: [
@@ -54,13 +46,6 @@ const setup: Module = {
         const without = values.without?.split(",").map((name) => name.trim());
         joining().init(positionals[0] ?? folder, log, { hooks, branch: values.branch, without });
       },
-    },
-    {
-      name: "upgrade",
-      takes: "",
-      summary:
-        "Bring the files that the plugin wrote in this project to the form that this version writes, after an update that changed it, and put in place what `init` would and is missing. What it changes is a change of the project.",
-      run: (_, folder, log) => upgrading().upgrade(folder, log),
     },
     {
       name: "modules",

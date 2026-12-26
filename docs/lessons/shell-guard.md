@@ -26,12 +26,12 @@
 
 ## 2026-12-26
 
-- Symptom: round after round, a review found a line of PowerShell where the shell guard took an `=` or the end of a block for the start of a new command and it was not, or the reverse, as `$out.'acme/app' = gh pr merge 3`, and so a line that hid a refused command.
-- Cause: whether a command begins there is PowerShell's grammar, which depends on the kind of statement, on the sign before and on quotes that are out of the word by then: each rule that copied a part of it left a case out.
-- Do: in `commandsOf` of modules/guards/shell.ts, where the grammar leaves a doubt give both readings (`mayBegin`), and let a refusal of either refuse the line: add no rule that chooses between them. A reading in doubt takes no refusal away: it may put the guard on the default branch, and never takes it off, which only a plain `git switch` or `git checkout` does.
+- Symptom: round after round, a review found a line of PowerShell where the shell guard took a sign for the start of a new command and it was not, or the reverse, and so a line that hid a refused command.
+- Cause: whether a command begins there is PowerShell's grammar, which the guard copied by hand, and each rule left a case out, for a shell that a session need not use.
+- Do: read the lines of Bash alone. base/hook-shell.ts finds the lines that name one of the guarded programs, and lineRefused in modules/guards/shell.ts sends each of them that is of PowerShell to Bash, whatever it holds: teach the guard nothing of PowerShell.
 
 ## 2026-12-26
 
 - Symptom: round after round, a review found one more command of `gh` that the guard let through, as the ones that add a key to a repository, that move a branch or that ask for more rights.
 - Cause: the guard named what is refused, so whatever nobody had thought of went on, and so would each command that a later version of the program adds.
-- Do: for a program of which a session needs little, name what goes on, as `modules/github/commands.ts` does, refuse the rest, and tell in the refusal what the list holds. Refuse too a word of which the line does not say what it is, as one from a variable, where it may be the command's name or change what the command does; not where it can only be a number or a text.
+- Do: for a program of which a session needs little, name what goes on, as modules/github/commands.ts does, refuse the rest, and say what the list holds. Refuse too a word that the line does not tell, as one from a variable, where it may be the command's name or change what it does.

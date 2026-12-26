@@ -21,7 +21,7 @@ interface Time {
 interface ChecksTime extends Time {
   what: "checks";
   /** The key of the profile whose commands ran. */
-  key: "verify" | "verifyAtEnd";
+  key: "verify";
   commands: string[];
   passed: boolean;
   /** Whether what an earlier run passed was taken in place of one: `took` is then that run's. */

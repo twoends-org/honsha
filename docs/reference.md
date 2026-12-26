@@ -35,7 +35,6 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha upkeep [all]`                  | `upkeep`       | Gathers what a review of the upkeep reads. Changes nothing.                                                                                                               |
 | `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done.                                                                                                                                            |
 | `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                                                                         |
-| `honsha upgrade`                       | `setup`        | Brings the plugin's files in the project to the form that this version writes.                                                                                            |
 | `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                                                                |
 | `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                                                                      |
 | `honsha host apply`                    | `setup`        | Puts them right, and notes for the sessions what the host shows to you alone. You run it, by the line that `honsha host` prints: `guards` refuses it to a session.        |
@@ -50,7 +49,7 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 
 | Key                       | Default  | What                                                                                                              |
 | ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `format`                  | `1`      | The form of the plugin's files in the project: `honsha upgrade` writes it.                                        |
+| `format`                  | `1`      | The form of the plugin's files in the project: `honsha init` writes it.                                           |
 | `language`                | `"en"`   | The language of the project's documents.                                                                          |
 | `defaultBranch`           | `"main"` | The branch that you merge into.                                                                                   |
 | `provider`                | `"none"` | The name of a host's module, as `"github"`, or `"other"`, or `"none"`.                                            |
@@ -58,7 +57,6 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 | `modulesOff`              | `[]`     | The modules that the project goes without.                                                                        |
 | `activities`              | –        | The model and the effort of `plan`, `code` and `review`, that of `review` by its short name: see `honsha levels`. |
 | `verify`                  | `[]`     | The commands that check the project, in order.                                                                    |
-| `verifyAtEnd`             | `[]`     | The commands that check a change once, as it ends, and that no round of the review waits for, in order.           |
 | `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                |
 | `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                               |
 | `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                     |
@@ -132,6 +130,9 @@ command. The session starts it.
 | `honsha:quality-assessor`  | In an assessment of the quality.                                             | Hold the code of the whole project against the plugin's practice: its answer becomes the report.    |
 
 ## The shells of Windows
+
+A session runs `honsha`, git and the host's program with Bash: `guards` sends a line of PowerShell that names one of them
+there, since it reads the lines of Bash alone. In your own terminal you use the shell that you like.
 
 On Windows each shell has a launcher of its own: Git Bash takes `honsha`, PowerShell `honsha.ps1` and cmd
 `honsha.cmd`. PowerShell hands the command its arguments as they were written. cmd reads the line that calls

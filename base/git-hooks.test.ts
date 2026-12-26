@@ -157,14 +157,14 @@ test(
     mkdirSync(folder);
     chmodSync(folder, 0o600);
     try {
-      assert.equal(ensureHook(repository, "commit-msg", "replace"), "elsewhere-unread");
+      assert.equal(ensureHook(repository, "commit-msg", "replace"), "elsewhere-own");
     } finally {
       chmodSync(folder, 0o755);
     }
     // A file that cannot be opened is not known either, there; in .git/hooks it is the repository's own.
     const file = join(folder, "commit-msg");
     writeFileSync(file, TEMPLATE, { mode: 0o000 });
-    assert.equal(ensureHook(repository, "commit-msg", "replace"), "elsewhere-unread");
+    assert.equal(ensureHook(repository, "commit-msg", "replace"), "elsewhere-own");
     // In .git/hooks it is not moved, whatever the person chose.
     const plain = temporaryRepository();
     const hooks = join(plain, ".git", "hooks");
@@ -412,7 +412,7 @@ test("where git looks for the hooks elsewhere, the plugin writes nothing there a
   writeFileSync(file, TEMPLATE, { mode: 0o755 });
   assert.equal(foundElsewhere(repository), "elsewhere-current");
   writeFileSync(file, `${TEMPLATE}# an older text\n`);
-  assert.equal(foundElsewhere(repository), "elsewhere-old");
+  assert.equal(foundElsewhere(repository), "elsewhere-own");
   writeFileSync(file, "#!/bin/sh\nexit 0\n");
   assert.equal(foundElsewhere(repository), "elsewhere-own");
   rmSync(file);
@@ -420,26 +420,14 @@ test("where git looks for the hooks elsewhere, the plugin writes nothing there a
   assert.equal(foundElsewhere(repository), "elsewhere-own");
 });
 
-test("where git tracks the folder of the hooks, a copy without git's mode to run is old on every system", () => {
-  const repository = elsewhere();
-  mkdirSync(join(repository, ".githooks"));
-  writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE, { mode: 0o755 });
-  mustGit(repository, "add", ".githooks/commit-msg");
-  mustGit(repository, "update-index", "--chmod=-x", ".githooks/commit-msg");
-  assert.equal(foundElsewhere(repository), "elsewhere-old");
-  // What the lines say to run.
-  mustGit(repository, "update-index", "--chmod=+x", ".githooks/commit-msg");
-  assert.equal(foundElsewhere(repository), "elsewhere-current");
-});
-
 test(
-  "where git looks for the hooks elsewhere, a copy that git cannot run is old",
+  "where git looks for the hooks elsewhere, a copy that git cannot run is not taken for the plugin's",
   { skip: process.platform === "win32" && "Windows keeps no such mode" },
   () => {
     const repository = elsewhere();
     mkdirSync(join(repository, ".githooks"));
     writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE, { mode: 0o644 });
-    assert.equal(foundElsewhere(repository), "elsewhere-old");
+    assert.equal(foundElsewhere(repository), "elsewhere-own");
   },
 );
 
@@ -460,22 +448,22 @@ test("where git looks for the hooks elsewhere, a link there is not the plugin's,
 test("where core.hooksPath names no folder, git runs no hook from it, and the plugin writes nothing", () => {
   const file = elsewhere("a-file");
   writeFileSync(join(file, "a-file"), "not a folder\n");
-  assert.equal(ensureHook(file, "commit-msg", "replace"), "elsewhere-off");
+  assert.equal(ensureHook(file, "commit-msg", "replace"), "elsewhere-none");
   assert.equal(readFileSync(join(file, "a-file"), "utf8"), "not a folder\n");
   const missing = elsewhere("not-here");
-  assert.equal(ensureHook(missing, "commit-msg", "replace"), "elsewhere-off");
+  assert.equal(ensureHook(missing, "commit-msg", "replace"), "elsewhere-none");
   assert.ok(!existsSync(join(missing, "not-here")));
   // An empty value names `./` to rev-parse, and git runs no hook from the top of the worktree: a copy there is no hook.
   const empty = elsewhere("");
   writeFileSync(join(empty, "commit-msg"), TEMPLATE, { mode: 0o755 });
-  assert.equal(ensureHook(empty, "commit-msg", "replace"), "elsewhere-off");
+  assert.equal(ensureHook(empty, "commit-msg", "replace"), "elsewhere-none");
   assert.ok(!existsSync(join(empty, ".git", "hooks", "commit-msg")));
   assert.equal(hooksFolder(empty), "");
   // The value is read as git holds it: ` .githooks` is not `.githooks`, where the plugin's copy stands.
   const spaced = elsewhere(" .githooks");
   mkdirSync(join(spaced, ".githooks"));
   writeFileSync(join(spaced, ".githooks", "commit-msg"), TEMPLATE, { mode: 0o755 });
-  assert.equal(ensureHook(spaced, "commit-msg"), "elsewhere-off");
+  assert.equal(ensureHook(spaced, "commit-msg"), "elsewhere-none");
 });
 
 test("where git looks for the hooks through a loop of links, git runs none, and nothing stops", (t) => {
@@ -486,20 +474,26 @@ test("where git looks for the hooks through a loop of links, git runs none, and 
     t.skip("this machine lets no link be made");
     return;
   }
-  assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-off");
+  assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-none");
 });
 
-test("the mode of a copy is read from the index by its own name, whatever the folder's name holds", () => {
-  // `h[A]` read as a pattern matches `hA`, whose copy git could run where that of `h[A]` it could not.
+test("where git tracks a copy, it is the plugin's only where every clone can run it, by its own name in the index", () => {
+  // `[A]` is a pattern to git, which `hA` matches: the index of the one folder says nothing of the other.
   const repository = elsewhere("h[A]");
-  for (const folder of ["h[A]", "hA"]) {
-    mkdirSync(join(repository, folder));
-    writeFileSync(join(repository, folder, "commit-msg"), TEMPLATE, { mode: 0o755 });
+  const other = join("hA", "commit-msg");
+  const copy = join("h[A]", "commit-msg");
+  for (const each of [copy, other]) {
+    mkdirSync(join(repository, each, ".."));
+    writeFileSync(join(repository, each), TEMPLATE, { mode: 0o755 });
   }
-  mustGit(repository, "add", "--", ":(literal)h[A]/commit-msg", "hA/commit-msg");
+  mustGit(repository, "--literal-pathspecs", "add", "--", other);
+  mustGit(repository, "update-index", "--chmod=-x", "--", "hA/commit-msg");
+  assert.equal(foundElsewhere(repository), "elsewhere-current");
+  mustGit(repository, "--literal-pathspecs", "add", "--", copy);
   mustGit(repository, "update-index", "--chmod=-x", "--", "h[A]/commit-msg");
-  mustGit(repository, "update-index", "--chmod=+x", "--", "hA/commit-msg");
-  assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-old");
+  assert.equal(foundElsewhere(repository), "elsewhere-own");
+  mustGit(repository, "update-index", "--chmod=+x", "--", "h[A]/commit-msg");
+  assert.equal(foundElsewhere(repository), "elsewhere-current");
 });
 
 test("the folder where git looks for the hooks is git's, from the root, with forward slashes", () => {
@@ -520,7 +514,7 @@ test("a value that ends with a CR names another folder than the one without it, 
   const repository = elsewhere("hk\r");
   mkdirSync(join(repository, "hk"));
   writeFileSync(join(repository, "hk", "commit-msg"), TEMPLATE, { mode: 0o755 });
-  assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-off");
+  assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-none");
 });
 
 test("a folder that is no repository is said to be none", () => {

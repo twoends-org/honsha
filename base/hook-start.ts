@@ -33,9 +33,7 @@ function start(): string {
   const place = hooksPlace(root);
   dropHooksOff(project, place);
   const missing = hooksOf(modulesOn(project.profile)).filter(({ name }) =>
-    ["elsewhere-none", "elsewhere-off", "foreign", "foreign-unmoved", "unplaced"].includes(
-      ensureHook(root, name, undefined, place),
-    ),
+    ["elsewhere-none", "foreign", "foreign-unmoved", "unplaced"].includes(ensureHook(root, name, undefined, place)),
   );
   const said = missing.map(({ title }) => `- Not in place here: ${title}. \`honsha doctor\` says why.\n`);
   const today = dayOf(new Date());

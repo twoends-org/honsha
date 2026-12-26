@@ -14,6 +14,16 @@ test("an empty profile takes every default, so that a new key breaks no project"
   assert.deepEqual(parseProfile("{}"), defaultProfile());
 });
 
+test("a form of the files that this version does not know is refused, with how the person takes a later version", () => {
+  assert.equal(parseProfile("{}").format, 1);
+  for (const format of [2, 0, "1", 1.5])
+    assert.throws(
+      () => parseProfile(JSON.stringify({ format })),
+      /"format" must be .+ `claude plugin update honsha@honsha`/,
+      String(format),
+    );
+});
+
 test("a key that is given replaces its default and leaves the others", () => {
   const profile = parseProfile('{"language": "it", "verify": ["pnpm test"]}');
   assert.equal(profile.language, "it");

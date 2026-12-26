@@ -14,7 +14,6 @@ import {
   OLD_HELD,
   type OwnHookChoice,
   ownHookName,
-  shownTemplate,
   unmoved,
   UNPLACED,
 } from "../../base/git-hooks.ts";
@@ -116,14 +115,9 @@ function place(root: string, path: string, content: () => string, log: Log): boo
   return true;
 }
 
-/**
- * `where` is where git looks for the hooks, which the lines of a folder that `core.hooksPath` names show as a name is
- * shown, on one line whatever it holds; it is empty where the value is.
- */
+/** `where` is where git looks for the hooks, as `core.hooksPath` names it where it does. */
 function hookLine(name: string, title: string, state: HookState, where: string): string {
-  const { folder, looks, off, unread, chmod } = elsewhereWords(name, where);
-  const mode = `where git tracks the folder give it git's mode with ${chmod}`;
-  const t = shownTemplate(name);
+  const { folder, none, own } = elsewhereWords(name, where);
   const lines: Record<HookState, string> = {
     placed: `created  ${title}`,
     updated: `updated  ${title}`,
@@ -140,16 +134,9 @@ function hookLine(name: string, title: string, state: HookState, where: string):
     replaced: `replaced ${title}: the ${name} hook that was there is gone`,
     integrated: `created  ${title}: the ${name} hook that was there is kept beside it as ${ownHookName(name)}, and runs after it`,
     // Where git looks for the hooks elsewhere, `--hooks` acts not: what the person chooses is made by hand.
-    "elsewhere-current": `kept     ${title}, in \`${folder}\``,
-    "elsewhere-old": `skipped  ${title}: \`${folder}/${name}\` is a copy of the plugin's hook that is not its text of today, or that git cannot run. Copy \`${t}\` over it as a file that can be run, and ${mode}`,
-    "elsewhere-none": `skipped  ${title}: ${looks}, where the plugin writes nothing. Copy \`${t}\` there as ${name}, a file that can be run, once, and ${mode}: \`honsha doctor\` says when the copy is old`,
-    "elsewhere-own":
-      `waiting  ${title}: ${looks}, and a ${name} hook that is not the plugin's is there; \`--hooks\` acts not there. ` +
-      `Ask the person which they want, made by hand in that folder: theirs renamed \`${ownHookName(name)}\` and \`${t}\` ` +
-      `copied as \`${name}\`, a file that can be run, which runs theirs after itself; \`${t}\` copied over theirs; or ` +
-      "theirs left, where it runs the plugin's by itself",
-    "elsewhere-unread": `skipped  ${title}: ${unread}. Tell the person`,
-    "elsewhere-off": `skipped  ${title}: ${off}. Where git looks for them is the person's to say`,
+    "elsewhere-current": `kept     ${title}, in ${folder}`,
+    "elsewhere-none": `skipped  ${title}: ${none}`,
+    "elsewhere-own": `waiting  ${title}: ${own}`,
     "not-a-repository": `skipped  ${title}: not a git repository`,
   };
   return lines[state];

@@ -10,9 +10,6 @@ const shell = (line: string, branch = "work/0007-add-login"): string | null =>
 /** What the guard says of a line whose commands it cannot tell apart. */
 const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
 
-const powershell = (line: string): string | null =>
-  shellRefusal({ line, branch: "work/0007-add-login", defaultBranch: "main", powershell: true });
-
 test("a shell's line that merges on the host, or into the default branch, is refused", () => {
   assert.match(shell("gh pr merge 12 --squash") ?? "", /The person merges: you never do/);
   assert.match(shell("cd app && gh pr merge") ?? "", /The person merges/);
@@ -249,7 +246,6 @@ test("a word with nothing between its quotes is a word, which an option may take
   assert.match(shell('git commit -m "" -n') ?? "", /A commit never skips/);
   assert.match(shell("git -C '' push --force") ?? "", /never rewrites/);
   assert.match(shell('"" git push --force') ?? "", /never rewrites/);
-  assert.match(powershell("git commit -m '' --no-verify") ?? "", /A commit never skips/);
   assert.equal(shell("git commit --allow-empty-message -m ''"), null);
   assert.match(shell("git push -o '' origin", "main") ?? "", /Only the person moves main/);
 });
@@ -446,162 +442,11 @@ test("a comment, a sign that a backslash takes as it is and a text that never en
   for (const line of fine) assert.equal(shell(line), null, line);
 });
 
-test("a text of PowerShell's between `@'` and `'@`, and a line that its backtick goes on with, hide no command", () => {
-  const refused = [
-    "git commit -m @'\nfix: don't crash\n'@; git push --force",
-    "$m = @'\ndon't\n'@\ngit commit -m $m\ngit push --force",
-    '$m = @"\na 5" nail\n"@\ngit commit -m $m; git push --force',
-    "git push `\r\n  --force origin x",
-    "# don't\ngit push --force",
-  ];
-  for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
-  assert.equal(powershell('$text = "@"; Write-Host "git push --force"'), null);
-});
+const onMain = (line: string): string | null => shellRefusal({ line, branch: "main", defaultBranch: "main" });
 
-test("a line of PowerShell is read with its own quotes, where the backtick takes the next sign as it is", () => {
-  assert.match(powershell('Write-Host "one`ntwo"; git push --force') ?? "", /never rewrites/);
-  assert.match(powershell('Write-Host "C:\\temp\\"; git push --force') ?? "", /never rewrites/);
-  assert.match(powershell("git push `\n  --force origin") ?? "", /never rewrites/);
-  assert.match(powershell('$out = "$(gh pr merge 3)"') ?? "", /The person merges/);
-  assert.equal(powershell('git commit -m "say `"gh pr merge`"; git push --force is refused"'), null);
-  assert.equal(powershell("git commit -m 'it''s said; git push --force'"), null);
+test("a typographic quote is no quote of `sh`: the plain one opens a text that runs nothing", () => {
+  assert.equal(shell("echo “it's”; git push --force'"), null);
 });
-
-test("a command of PowerShell whose output goes to a variable is read as any other", () => {
-  const merges = [
-    "$out = gh pr merge 3",
-    "$out=gh pr merge 3",
-    "$out= gh pr merge 3",
-    "$out =gh pr merge 3",
-    "$out += gh pr merge 3",
-    "$a = $b = gh pr merge 3",
-    "$a, $b = gh pr merge 3",
-    "[string]$out = gh pr merge 3",
-    "[string] $out = gh pr merge 3",
-    '$out["a=b"] = gh pr merge 3',
-    "${out} = gh pr merge 3",
-    "$out = & gh pr merge 3",
-    "$out = gh pr merge (Get-Number)",
-    "gh pr merge(Get-Number)--squash",
-    "$out.'acme/app' = gh pr merge 3",
-    '$out."$owner/$repo" = gh pr merge 3',
-    "(Get-Item x).'a/b' = gh pr merge 3",
-    "(Get-Item x)[$i + 1] = gh pr merge 3",
-    "gh pr list && $out = gh pr merge 3",
-    "gh pr list & $out = gh pr merge 3",
-    "(gh pr list) & $out = gh pr merge 3",
-    "3 | foreach { $_ } & $out = gh pr merge 3",
-    "param($n) ${out} = gh pr merge $n",
-    '[ValidateSet("a")]${out} = gh pr merge 3',
-    "(Get-Item x).a[${i}] = gh pr merge 3",
-    "$list[(Get-Next) + 1] = gh pr merge 3",
-    "$list[\n$i\n] = gh pr merge 3",
-    "[string[]]$out=gh pr merge 3",
-    "$list[$i + 1] = gh pr merge 3",
-    "$list[(Get-Next)] = gh pr merge 3",
-    "$found.Get(1).out = gh pr merge 3",
-    "if ($?) { $out = gh pr merge 3 }",
-    "git push; if (-not $out) {$out=gh pr merge 3}",
-    "foreach ($n in 3, 4) { $r = gh pr merge $n }",
-    "$out = if ($?) { gh pr merge 3 }",
-    "@{ merged = gh pr merge 3 }",
-    "[pscustomobject]@{ a = 1; merged = gh pr merge 3 }",
-  ];
-  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
-  for (const line of ["$log = git push --force", "if ($?) { $log = git push --force }"])
-    assert.match(powershell(line) ?? "", /never rewrites/, line);
-  // The options after another `=` are still those of the same command.
-  assert.match(powershell("$log = git push --push-option=x --force") ?? "", /never rewrites/);
-  assert.match(powershell("@{ log = git push --push-option=x --force }") ?? "", /never rewrites/);
-  for (const line of [
-    "$env:GH_TOKEN = gh auth token --user someone; gh pr list",
-    "if (-not $env:GH_TOKEN) { $env:GH_TOKEN = gh auth token --user someone }; gh pr list",
-    "$token = gh auth status -t",
-    "$env:GH_TOKEN = gh auth token",
-  ])
-    assert.match(powershell(line) ?? "", /The person chooses the account/, line);
-  for (const line of [
-    "$text = 'gh pr merge 3'",
-    '$text = "$name gh pr merge"',
-    "$out = gh pr list --label merge",
-    "$count = 3",
-    "$out =",
-    "Write-Host $a = gh pr list",
-    "if ($?) { $out = gh pr list }",
-    "@{ text = 'gh pr merge 3' }",
-  ])
-    assert.equal(powershell(line), null, line);
-});
-
-test("a command inside a block of PowerShell is read, and the one around it goes on after the block", () => {
-  const merges = [
-    "try { gh pr merge 3 } catch { }",
-    "try { gh pr view 3 } catch { gh pr merge 3 }",
-    "if ($?) {gh pr merge 3}",
-    "if ($a) { gh pr view 3 } else { gh pr merge 3 }",
-    "3, 4 | ForEach-Object { gh pr merge $_ }",
-    "& { param($n) gh pr merge $n } 3",
-    "function Merge { gh pr merge 3 }",
-    "if ($?) { return gh pr merge 3 }",
-    "if ($?) { if ($a) { gh pr merge 3 } }",
-    "if ($a) { gh pr view 3 } gh pr merge 3",
-    "if ($a) { gh pr view 3 } $out = gh pr merge 3",
-    "if ($a) { 1 } else { 2 } $out = gh pr merge 3",
-    "try { gh pr view 3 } catch { } gh pr merge 3",
-    "try { 1 } catch [IO.IOException] { 2 } finally { 3 } gh pr merge 3",
-    "foreach ($n in 3) { $n } gh pr merge 3",
-    "function Get-It { 1 } gh pr merge 3",
-    "class C { } gh pr merge 3",
-    "param($n) $out = gh pr merge $n",
-    "& { param($n) try { gh pr checks $n } catch { } gh pr merge $n } 3",
-  ];
-  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
-  for (const line of ["git push origin HEAD@{1}:x --force", "git push origin (git branch --show-current) --force"])
-    assert.match(powershell(line) ?? "", /never rewrites/, line);
-  for (const line of [
-    "if ($?) { gh pr list }",
-    "if ($?) { git config core.hooksPath }",
-    "Write-Host '{ gh pr merge 3 }'",
-    "git stash drop stash@{0}",
-  ])
-    assert.equal(powershell(line), null, line);
-});
-
-test("a comment of PowerShell's between `<#` and `#>` hides no command, whatever it holds", () => {
-  for (const line of [
-    "<# it's here #> gh pr merge 3",
-    "gh pr list <# it's\nhere #>; gh pr merge 3",
-    "<##> gh pr merge 3",
-    "gh pr list<# it's here #>; gh pr merge 3",
-    "gh pr<# it's here #>merge 3",
-    "3 | ForEach-Object { $_ }<# it's #>; gh pr merge 3",
-    "if ($a) { 1 }# it's\ngh pr merge 3",
-  ])
-    assert.match(powershell(line) ?? "", /The person merges/, line);
-  for (const line of ["<# gh pr merge 3 #> gh pr list", "<# a; gh pr merge 3", "Write-Host '<#'; gh pr list"])
-    assert.equal(powershell(line), null, line);
-  for (const line of ["Write-Host '<#'; gh pr merge 3", 'Write-Host "<#"; gh pr merge 3'])
-    assert.match(powershell(line) ?? "", /The person merges/, line);
-});
-
-test("a `#` that is stuck to a word of PowerShell's hides no command, whether it is text or begins a comment", () => {
-  const merges = [
-    "Write-Host $(Get-It)#a; gh pr merge 3",
-    "Write-Host --a=#b; gh pr merge 3",
-    "Write-Host Merging ${repo}#3; gh pr merge 3",
-    "$count =# it's the first\n3; gh pr merge 3",
-    '"x"# it\'s\ngh pr merge 3',
-    "$count =# it's the first\n3; Write-Host a#b; gh pr merge 3",
-    "$total = $count# it's the sum\ngh pr merge 3",
-    "$total = 3# it's the sum\ngh pr merge 3",
-  ];
-  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
-  for (const line of ["gh issue view 3#a", "$out = 3 # it's; gh pr merge 3"])
-    assert.equal(powershell(line), null, line);
-});
-
-const onMain = (line: string, inPowerShell = false): string | null =>
-  shellRefusal({ line, branch: "main", defaultBranch: "main", powershell: inPowerShell });
 
 test("on the default branch a line has left it only by a plain switch, and a push is read without redirections", () => {
   const refused = [
@@ -618,6 +463,7 @@ test("on the default branch a line has left it only by a plain switch, and a pus
     "git push origin >push.log 2> err.log",
     "git push origin >& push.log",
     "git push origin &> push.log",
+    "git push origin *> push.log",
     "git push origin >> push.log < in.txt",
     "git push origin main>push.log",
     "git push origin main&>push.log",
@@ -661,98 +507,12 @@ test("where the output of a command goes is no part of its last word", () => {
   ];
   for (const line of [...lines, "A=2>&1 gh pr merge 3", "gh&>log pr merge 3", "echo \\>& gh pr merge 3"])
     assert.match(shell(line) ?? "", /The person merges/, line);
-  for (const line of [...lines, "gh pr > (Get-Target) merge 3", "gh pr > $env:LOG merge 3", "gh *> log pr merge 3"])
-    assert.match(powershell(line) ?? "", /The person merges/, line);
   assert.equal(shell("gh pr list>merge"), null);
   assert.equal(shell("gh pr > merge list"), null);
   // A sign between quotes, or after a backslash, is a text like any other.
   assert.match(shell('git commit -m ">" --no-verify') ?? "", /never skips/);
   assert.match(shell("git commit -m \\> --no-verify") ?? "", /never skips/);
   assert.match(shell('git commit -m "2">log --no-verify') ?? "", /never skips/);
-});
-
-test("a command of PowerShell that may begin in too many places is refused, with how to write it", () => {
-  assert.match(powershell("$a = ".repeat(600) + "3") ?? "", /holds more brackets and `=` than the guard reads/);
-  assert.equal(powershell("$a = 3\n".repeat(600)), null);
-  assert.equal(shell("a = ".repeat(600)), null);
-});
-
-test("a second reading of a line of PowerShell takes no refusal away", () => {
-  const refused = [
-    "Write-Host now = git switch x; git merge y",
-    "Write-Host (1) git switch x; git merge y",
-    "git push origin (git branch --show-current) v1.2.0",
-    "git push origin v1.2.0 (git branch --show-current)",
-    "git push origin(git branch --show-current) v1.2.0 v1.2.1",
-    "git push (git remote) > push.log",
-    "git push (git remote) *> $null",
-    "git push (Get-Target) v1.2.0 v1.2.1",
-    "git -C (Join-Path .. other) switch x; git merge y",
-    "git (Get-Where) switch x; git merge y",
-  ];
-  for (const line of refused) assert.match(onMain(line, true) ?? "", /The person merges into main|moves main/, line);
-  assert.equal(onMain("git switch x; git merge y", true), null);
-  assert.match(powershell("$out = git switch main; git merge y") ?? "", /The person merges into main/);
-  assert.equal(onMain("git push origin v1.2.0 v1.2.1", true), null);
-});
-
-test("what follows `--%` in PowerShell is read as it is written, up to the end of the line or a `|`", () => {
-  assert.match(powershell("gh api --% repos/{owner}/{repo}/merges -f base=main -f head=x") ?? "", /not on the list/);
-  assert.equal(powershell("gh api --% repos/{owner}/{repo}/pulls"), null);
-  // Words from a variable of PowerShell's.
-  assert.match(powershell("gh api repos/acme/app @words") ?? "", /not on the list/);
-  assert.match(powershell("gh auth status @words") ?? "", /The person chooses the account/);
-  const merges = [
-    "gh --% pr merge 3",
-    'gh --% pr "merge" 3',
-    "Write-Host --% it's; here\ngh pr merge 3",
-    "Write-Host --% it's | gh pr merge 3",
-    "gh pr list --%\ngh pr merge 3",
-    "gh pr list --% && gh pr merge 3",
-    'Write-Host --% "a” | gh pr merge 3',
-    "Write-Host --% “a“ | gh pr merge 3",
-  ];
-  for (const line of merges) assert.match(powershell(line) ?? "", /The person merges/, line);
-  for (const line of ['Write-Host --% "a | gh pr merge 3"', "Write-Host --% a; gh pr merge 3", "gh pr list --%"])
-    assert.equal(powershell(line), null, line);
-});
-
-test("in PowerShell the `=` of an option ends no command, wherever the program is", () => {
-  assert.match(powershell("param($n) git push --push-option=x --force") ?? "", /never rewrites/);
-  const git = [
-    ".tools/git.exe",
-    ".tools\\git.exe",
-    "..\\bin\\git.exe",
-    "& $env:TOOLS\\git.exe",
-    '& "$env:TOOLS\\Git\\bin\\git.exe"',
-    "& ${env:TOOLS}/git",
-  ];
-  for (const program of git)
-    for (const before of ["", "param($n) ", "if ($a) { 1 } "])
-      assert.match(powershell(`${before}${program} push --push-option=x --force`) ?? "", /never rewrites/, program);
-});
-
-test("a line of PowerShell is read with its typographic quotes, which PowerShell takes as quotes", () => {
-  const refused = [
-    "Write-Host “it's”; git push --force",
-    "Write-Host „it's“; git push --force",
-    "git commit -m @'\nfix: x\n’@; git push --force",
-    "$m = @“\nfix: don't\n”@\ngit commit -m $m; git push --force",
-  ];
-  for (const line of refused) assert.match(powershell(line) ?? "", /never rewrites/, line);
-  // A typographic single quote opens a text as the plain one does, and closes one that the plain one opened.
-  for (const text of ["'x’", "‘x'", "‚x‛"]) {
-    const pushed = `Write-Host ${text}; git push --force`;
-    assert.match(powershell(pushed) ?? "", /never rewrites/, pushed);
-  }
-  assert.equal(powershell("Write-Host ‘git push --force’"), null);
-  // In bash a typographic quote is no quote: the plain one opens a text that runs nothing.
-  assert.equal(shell("echo “it's”; git push --force'"), null);
-});
-
-test("in PowerShell, where case is no word of the shell's, the `)` ends the command inside the line", () => {
-  assert.match(powershell('Write-Host "$(case)x"; git push --force') ?? "", /never rewrites/);
-  assert.equal(powershell('Write-Host "$(case)"'), null);
 });
 
 test("a command of the plugin that is the person's alone is refused, by each launcher and by the line that they are given", () => {
@@ -766,7 +526,6 @@ test("a command of the plugin that is the person's alone is refused, by each lau
     "node --no-warnings base/start.mjs cli host apply",
   ])
     assert.match(shell(line) ?? "", theirs, line);
-  assert.match(powershell('& "C:\\x\\bin\\honsha.ps1" host apply') ?? "", theirs);
   for (const line of [
     "honsha host",
     "honsha doctor",

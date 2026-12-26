@@ -114,9 +114,9 @@ repository on GitHub. You take it with `claude plugin update honsha@honsha`, in 
 after that use it. To have Claude Code do it by itself, type `/plugin`, open **Marketplaces**, choose `honsha` and turn
 auto-update on: it stays off where the variable `DISABLE_AUTOUPDATER` is set.
 
-**Can a newer version change my project?** Not by itself. Where it writes its files in a new form, the session says so, and
-`honsha upgrade` prepares the change. Once you merge it, everyone who uses the plugin on that project needs the newer
-version.
+**Can a newer version change my project?** Not by itself. Where it writes its files in a new form, the change that takes
+your project there waits for you like any other. Once you merge it, everyone who uses the plugin on that project needs the
+newer version.
 
 **How does a project leave?** Delete its `honsha.json` yourself, commit that with a message as `chore: leave honsha`,
 and merge it. The plugin and its git hooks then do nothing there. What `honsha host apply` set on GitHub stays, until you

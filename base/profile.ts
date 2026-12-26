@@ -12,9 +12,8 @@ import { slashes } from "./text.ts";
 
 /**
  * The form that this version of the plugin writes a project's files in, the profile and what the modules keep in the
- * repository. A change of the form counts one more, and comes with the `steps` of the modules whose files it changes,
- * which `honsha upgrade` runs. A version reads the form before its own too, so that the upgrade is a change of the
- * project like any other.
+ * repository. A change of the form counts one more, and comes with the command that takes a project there, which nothing
+ * needs before. A version reads the form before its own too, so that a project is taken there by a change of its own.
  */
 export const FORMAT = 1;
 

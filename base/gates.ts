@@ -14,7 +14,6 @@ type Step = "before" | "meanwhile" | "end";
 
 const isOf = (step: Step, gate: Gate): boolean => {
   if (step === "end") return true;
-  if (gate.atEnd === true) return false;
   return (step === "meanwhile") === (gate.meanwhile !== undefined);
 };
 

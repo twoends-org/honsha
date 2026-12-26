@@ -130,61 +130,26 @@ test("where git looks for the hooks elsewhere it writes nothing there, and says 
     runInit(repository, hooks).find((line) => line.includes("the commit check")) ?? "";
   assert.equal(
     commitCheck(),
-    "skipped  the commit check: git looks for the hooks in `.githooks` (`core.hooksPath`), which is no folder, so git runs no hook of the repository. Where git looks for them is the person's to say",
+    `skipped  the commit check: git looks for the hooks in \`.githooks\` (\`core.hooksPath\`), where the plugin writes nothing, and no commit-msg hook is there. The person copies \`${t}\` into that folder as \`commit-msg\`, as a file that can be run (where git tracks it, \`git update-index --chmod=+x\`, with its path, has it so in every clone); or, where that is no folder of hooks, takes the key away where \`git config --show-origin core.hooksPath\` says that it is set, and the plugin places its own`,
   );
   mkdirSync(folder);
-  assert.equal(
-    commitCheck(),
-    `skipped  the commit check: git looks for the hooks in \`.githooks\` (\`core.hooksPath\`), where the plugin writes nothing. Copy \`${t}\` there as commit-msg, a file that can be run, once, and where git tracks the folder give it git's mode with \`git update-index --chmod=+x .githooks/commit-msg\`: \`honsha doctor\` says when the copy is old`,
-  );
   writeFileSync(file, readFileSync(template, "utf8"), { mode: 0o755 });
-  assert.equal(commitCheck(), "kept     the commit check, in `.githooks`");
-  writeFileSync(file, `${readFileSync(template, "utf8")}# an older text\n`);
-  assert.equal(
-    commitCheck(),
-    `skipped  the commit check: \`.githooks/commit-msg\` is a copy of the plugin's hook that is not its text of today, or that git cannot run. Copy \`${t}\` over it as a file that can be run, and where git tracks the folder give it git's mode with \`git update-index --chmod=+x .githooks/commit-msg\``,
-  );
-  writeFileSync(file, "#!/bin/sh\nexit 0\n");
-  const waiting = `waiting  the commit check: git looks for the hooks in \`.githooks\` (\`core.hooksPath\`), and a commit-msg hook that is not the plugin's is there; \`--hooks\` acts not there. Ask the person which they want, made by hand in that folder: theirs renamed \`commit-msg.own\` and \`${t}\` copied as \`commit-msg\`, a file that can be run, which runs theirs after itself; \`${t}\` copied over theirs; or theirs left, where it runs the plugin's by itself`;
-  assert.equal(commitCheck(), waiting);
-  assert.equal(commitCheck("replace"), waiting);
+  assert.equal(commitCheck(), "kept     the commit check, in `.githooks` (`core.hooksPath`)");
+  const waiting = `waiting  the commit check: git looks for the hooks in \`.githooks\` (\`core.hooksPath\`), where the plugin writes nothing, and what is there as commit-msg is not the plugin's text of today in a file that git runs, or cannot be read. The person copies \`${t}\` over it, as a file that can be run (where git tracks it, \`git update-index --chmod=+x\`, with its path, has it so in every clone), with a hook of their own renamed \`commit-msg.own\`, which it runs after itself; or leaves theirs, where it runs the plugin's`;
+  for (const text of [`${readFileSync(template, "utf8")}# an older text\n`, "#!/bin/sh\nexit 0\n"]) {
+    writeFileSync(file, text);
+    assert.equal(commitCheck(), waiting);
+    assert.equal(commitCheck("replace"), waiting);
+  }
   assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\nexit 0\n");
   assert.ok(!existsSync(join(repository, ".git", "hooks", "commit-msg")));
-  mustGit(repository, "config", "core.hooksPath", "");
-  assert.equal(
-    commitCheck(),
-    "skipped  the commit check: `core.hooksPath` is empty, so git looks for no hook in the repository. Where git looks for them is the person's to say",
-  );
   // A value that holds a control character is shown as a name is, on one line.
   mustGit(repository, "config", "core.hooksPath", "hk\nok");
-  assert.equal(
+  assert.match(
     commitCheck(),
-    'skipped  the commit check: git looks for the hooks in `"hk\\nok"` (`core.hooksPath`), which is no folder, so git runs no hook of the repository. Where git looks for them is the person\'s to say',
+    /^skipped {2}the commit check: git looks for the hooks in `"hk\\nok"` \(`core\.hooksPath`\)/,
   );
 });
-
-test(
-  "where git looks for the hooks elsewhere and a hook there cannot be read, it skips it and asks for no renaming",
-  {
-    skip:
-      (process.platform === "win32" && "Windows keeps no such mode") ||
-      (process.getuid?.() === 0 && "root reads any file"),
-  },
-  () => {
-    const repository = startedRepository();
-    runInit(repository);
-    mustGit(repository, "config", "core.hooksPath", ".githooks");
-    const file = join(repository, ".githooks", "commit-msg");
-    mkdirSync(join(repository, ".githooks"));
-    writeFileSync(file, "#!/bin/sh\nexit 0\n", { mode: 0o000 });
-    const line = runInit(repository, "replace").find((each) => each.includes("the commit check")) ?? "";
-    assert.equal(
-      line,
-      "skipped  the commit check: git looks for the hooks in `.githooks` (`core.hooksPath`), and what stands there under the name commit-msg cannot be read, so the plugin cannot tell what it is. Tell the person",
-    );
-    assert.ok(!existsSync(join(repository, ".githooks", "commit-msg.own")));
-  },
-);
 
 test("a hook in the way that is no file is left as it is, whatever the person chose", () => {
   const repository = startedRepository();

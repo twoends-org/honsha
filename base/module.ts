@@ -115,8 +115,8 @@ export interface Passed {
 }
 
 /**
- * What a change passes before it ends. It passes it before anyone reads the change too, unless the gate says otherwise by
- * one of the two below.
+ * What a change passes before it ends. It passes it before anyone reads the change too, or while its reviewers read
+ * where the gate says so by `meanwhile`.
  */
 export interface Gate {
   name: string;
@@ -127,8 +127,6 @@ export interface Gate {
    * them to be told. It throws where the profile or the project keeps the gate from running, before a reviewer is started.
    */
   meanwhile?(project: Project): string[];
-  /** Of a gate that a change passes once, as it ends, and no round waits for. */
-  atEnd?: true;
   /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
   run(project: Project, change: Change, changed: string[], log: Log): Passed | null;
 }
@@ -308,17 +306,6 @@ export interface Verdict {
   keep(): void;
 }
 
-/** Brings what a module keeps in a project's repository from one form to the next. */
-interface Step {
-  /** The form that the files are in once it ran. */
-  to: number;
-  /**
-   * Changes the files, and gives a line for each change. A run that was cut short runs it again: what is in the new form
-   * already it leaves as it is.
-   */
-  run(root: string): string[];
-}
-
 /** What a module has to say of a change that is about to end. */
 interface Ending {
   problems: string[];
@@ -398,7 +385,6 @@ export interface Module {
   /** Keeps an agent's answer where it waits for one. It gives what to tell the agent where it cannot be kept. */
   answer?(project: Project, agent: string, answer: string): string | null;
   gitHooks?: GitHook[];
-  steps?: Step[];
   gates?: Gate[];
   reviewers?: Reviewer[];
   assessors?: Assessor[];

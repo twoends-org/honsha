@@ -31,7 +31,7 @@ the module, and is left out where the change is of none.
 - The tests say what the scripts do, and run in a home and a git of their own (`base/testing.ts`). What they wait for is
   the start of a program: take a repository from the helpers, which copy one made once (`copyOfOne`), have a command ask
   git nothing twice, and split a file of tests that grows long, since the files run together.
-- No test starts PowerShell: a change of `bin/honsha.ps1` gives the person one line to run there, with what it should
+- No test starts `bin/honsha.ps1`: a change of it gives the person one line to run there, with what it should
   print.
 - The trials with a model (`evals/`) cost money and run on the person's yes alone: `pnpm evals --runs 1 --ablation none`,
   for a change of a skill, of an agent or of what a command tells a session.
@@ -67,8 +67,9 @@ the module, and is left out where the change is of none.
   tampered with is most often withdrawn within hours. `dev/release-age.test.ts` holds the file to its three settings, so
   an exception is a change of that test too, on the person's yes, and goes as soon as its version is old enough.
 
-- A change of the form of what the plugin writes in a project counts one more in `FORMAT`, brings the `steps` of the modules
-  that keep it, and goes on reading the form before: a project is upgraded by a change of its own, and works until then.
+- A change of the form of what the plugin writes in a project counts one more in `FORMAT`, brings the command that takes
+  a project there, and goes on reading the form before: a project is taken there by a change of its own, and works until
+  then.
 
 ### Not to be proposed again
 

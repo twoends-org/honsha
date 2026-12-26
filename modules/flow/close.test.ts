@@ -93,10 +93,10 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(work.header.get("Closed"), momentOf(NOW));
   const verification = work.sections.get("Outcome/Verification")?.join("\n") ?? "";
   assert.match(verification, /- `node -e "process\.exit\(0\)"`: passed/);
-  // The close ran the gates itself: how long the checks took is one line, after the commands'.
+  // How long the checks took is one line, after the commands'.
   assert.match(verification, /: passed\n- `verify` took \d+m \d+s, on the machine that ran it\n/);
   assert.equal(verification.split("`verify` took").length, 2, verification);
-  assert.match(verification, new RegExp(`Verified on commit ${verified}, ${TODAY}`));
+  assert.match(verification, new RegExp(`Verified on commit ${verified} by .*, and closed on ${TODAY} `));
   assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "docs(work): close 0001-add-login");
   assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
@@ -182,13 +182,9 @@ test("where the repository has a host, closing pushes the branch and says how th
     ),
     shown,
   );
-  // The shell guard lets the session run them, in `sh` and in PowerShell.
-  for (const line of [create, edit]) {
-    for (const powershell of [false, true]) {
-      const attempt = { line, branch: "work/0001-add-login", defaultBranch: "main", powershell };
-      assert.equal(shellRefusal(attempt), null, line);
-    }
-  }
+  // The shell guard lets the session run them.
+  for (const line of [create, edit])
+    assert.equal(shellRefusal({ line, branch: "work/0001-add-login", defaultBranch: "main" }), null, line);
   // It holds the path of the work's file and the outcome as the close committed it, and nothing else of the file.
   const committed = mustGit(repository, "show", "HEAD:docs/work/0001-add-login.md");
   assert.equal(
@@ -362,7 +358,7 @@ test("a reopened work that closes again gives its pull request the text with the
   const first = mustGit(repository, "rev-parse", "--short", "HEAD");
   closeOnYes(repository, NOW, () => {});
   const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
-  assert.match(readFileSync(body, "utf8"), new RegExp(`Verified on commit ${first}, ${TODAY}`));
+  assert.match(readFileSync(body, "utf8"), new RegExp(`Verified on commit ${first} by .*, and closed on ${TODAY} `));
 
   workReopen(repository, NOW, () => {});
   commitFile(repository, "more.txt", "more\n");
@@ -370,7 +366,7 @@ test("a reopened work that closes again gives its pull request the text with the
   const second = mustGit(repository, "rev-parse", "--short", "HEAD");
   closeOnYes(repository, LATER, () => {});
   const text = readFileSync(body, "utf8");
-  assert.match(text, new RegExp(`Verified on commit ${second}, 2026-12-08`));
+  assert.match(text, new RegExp(`Verified on commit ${second} by .*, and closed on 2026-12-08 `));
   assert.doesNotMatch(text, new RegExp(`Verified on commit ${first}`));
 });
 

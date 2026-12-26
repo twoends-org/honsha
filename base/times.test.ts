@@ -45,7 +45,7 @@ test("what was kept is printed, one JSON object a line, in the order in which it
   const { ran, round, publishes, kept } = project();
   assert.deepEqual(kept(), []);
   ran(5);
-  ran(5, { key: "verifyAtEnd", reused: true });
+  ran(5, { reused: true });
   round(1);
   publishes();
   const all = kept();
@@ -57,7 +57,7 @@ test("what was kept is printed, one JSON object a line, in the order in which it
     all.map(({ at: _at, platform: _platform, ...rest }) => rest),
     [
       { what: "checks", key: "verify", commands: ["pnpm test"], passed: true, reused: false, took: 5 },
-      { what: "checks", key: "verifyAtEnd", commands: ["pnpm test"], passed: true, reused: true, took: 5 },
+      { what: "checks", key: "verify", commands: ["pnpm test"], passed: true, reused: true, took: 5 },
       {
         what: "review",
         change: "0001-greet",
@@ -92,7 +92,6 @@ test("checks that take more than twice their usual time are said to be slow, onc
   // On another system, by other commands, failed or taken from before: none says what is usual here.
   writeFileSync(file, readFileSync(file, "utf8").replace(/"platform":"[^"]*"/, '"platform":"plan9 mips"'));
   ran(20_000, { commands: ["pnpm lint"] });
-  ran(20_000, { key: "verifyAtEnd" });
   ran(20_000, { passed: false });
   ran(20_000, { reused: true });
   ran(20_000);

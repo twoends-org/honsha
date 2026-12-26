@@ -110,14 +110,33 @@ test("in a project a commit that skips the plugin's git hooks is refused, and on
   assert.deepEqual(shell(repository, 'git commit -m "feat: x"'), { status: 0, errors: "" });
 });
 
-test("a line of PowerShell is read as PowerShell reads it", () => {
+test("in a project a line of PowerShell that names git, the host's program or honsha is sent to Bash", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  for (const line of ["git status", "gh pr merge 3", "honsha doctor"]) {
+    const refused = shell(repository, line, "PowerShell");
+    assert.equal(refused.status, 2, line);
+    assert.match(refused.errors, /^honsha: The guard reads the lines of Bash alone, .* run it with the tool Bash\./);
+  }
+  // The plugin's own script stands for `honsha`; a project's of the same name does not.
+  assert.equal(shell(repository, 'node "C:/a plugin/base/start.mjs" cli publish', "PowerShell").status, 2);
+  for (const line of ["Get-ChildItem", "node scripts/start.mjs --port 3000"])
+    assert.deepEqual(shell(repository, line, "PowerShell"), { status: 0, errors: "" }, line);
+  assert.deepEqual(shell(temporaryRepository(), "git push --force", "PowerShell"), { status: 0, errors: "" });
+  commitFile(repository, "honsha.json", '{"modulesOff": ["guards"]}\n');
+  assert.deepEqual(shell(repository, "git status", "PowerShell"), { status: 0, errors: "" });
+});
+
+// Each line of a session waits for the hook, and on Windows a start of git is a third of what it takes.
+test("the guard starts git only for a line that a branch decides on", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", "{}\n");
   mustGit(repository, "switch", "--create", "work/0001-add-login");
-  // The backtick takes the quote as it is: for `sh` the quote would close, and hide what comes after.
-  const line = 'Write-Host "one`"two"; git push --force';
-  assert.equal(shell(repository, line, "PowerShell").status, 2);
-  assert.deepEqual(shell(repository, 'Write-Host "say `"git push --force`""', "PowerShell"), { status: 0, errors: "" });
+  const starts = (line: string): string[] => startsOfGit(() => assert.equal(shell(repository, line).status, 0, line));
+  for (const line of ["git status", "gh pr list", 'git commit -m "docs: push"', "honsha doctor"])
+    assert.deepEqual(starts(line), [], line);
+  for (const line of ["git push origin work/0001-add-login", "cd x && git -C . push origin v1.2.0"])
+    assert.equal(starts(line).length, 2, line);
 });
 
 test("in a project a line of git's that holds a case inside `$( )` is refused; outside one it goes on", () => {

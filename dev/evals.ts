@@ -2,16 +2,14 @@
 // it is given (`pnpm evals --case lane-first --runs 1`). The cases run on a copy of the plugin without what git
 // ignores, and with a temporary folder of the run's own, where `claude plugin eval` makes its sandboxes. It cleans up
 // after itself: the report of the run before is removed as it starts, and the copy and the run's temporary folder as
-// it ends. It ends with the run's record, one line that names the commit and the result, which it also writes beside
-// the report. It belongs to the work on the plugin: no project that uses the plugin runs it.
+// it ends. It belongs to the work on the plugin: no project that uses the plugin runs it.
 
-import { mustGit, mustGitNames } from "../base/git.ts";
+import { mustGitNames } from "../base/git.ts";
 import { spawnSync } from "../base/programs.ts";
-import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
+import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { childEnvironment, runFolder, withGitBash } from "./evals-folder.ts";
-import { isRecord, recordOfRun } from "./evals-record.ts";
 
 const plugin = resolve(import.meta.dirname, "..");
 
@@ -45,14 +43,8 @@ function remove(folder: string): void {
   }
 }
 
-/** What git answers in the plugin's folder, for the run's record. */
-const gitSays = (...args: string[]): string => mustGit(plugin, ...args);
-
 const given = process.argv.slice(2);
 const results = join(plugin, "evals", "results");
-// What the cases run on, read before the run writes anything: the record names it.
-const commit = gitSays("rev-parse", "--short=12", "HEAD");
-const changed = gitSays("status", "--porcelain") !== "";
 // Only the last run's report is kept.
 rmSync(results, { recursive: true, force: true });
 const copy = copyOfPlugin();
@@ -78,8 +70,4 @@ remove(copy);
 // temporary folder is touched. `--keep-temp` asks for the sandboxes, so it keeps them.
 if (given.includes("--keep-temp")) console.log(`honsha: the sandboxes are kept in ${temporary}`);
 else remove(temporary);
-// Last, so that it is the line that the run ends with. A run with no record did not end well, whatever `claude` said.
-const record = recordOfRun(results, commit, changed);
-console.log(record);
-if (existsSync(results)) writeFileSync(join(results, "record.txt"), `${record}\n`);
-process.exitCode = isRecord(record) ? (result.status ?? 1) : result.status || 1;
+process.exitCode = result.status ?? 1;

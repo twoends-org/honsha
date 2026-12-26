@@ -97,5 +97,5 @@ test("where git looks for the hooks elsewhere, a copy with the line ends of Wind
   mkdirSync(join(repository, ".githooks"));
   writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE.replaceAll("\n", "\r\n"), { mode: 0o755 });
   // The sh of Git for Windows runs it as it is, and sh elsewhere cannot.
-  assert.equal(foundElsewhere(repository), process.platform === "win32" ? "elsewhere-current" : "elsewhere-old");
+  assert.equal(foundElsewhere(repository), process.platform === "win32" ? "elsewhere-current" : "elsewhere-own");
 });

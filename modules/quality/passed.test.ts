@@ -8,7 +8,7 @@ import { spawnSync } from "../../base/programs.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { times } from "../../base/times.ts";
-import { checksGate, endGate } from "./coverage.ts";
+import { checksGate } from "./coverage.ts";
 
 isolateGit();
 
@@ -122,22 +122,4 @@ test("a record that cannot be read, or is not as the plugin writes it, has the c
     assert.equal(checks(), null);
     assert.equal(ran(), 2 + index);
   }
-});
-
-test("the checks of the end are kept apart from the others, and a project that names none has none", () => {
-  assert.equal(
-    endGate(projectAt(joinedProject()), () => {}),
-    null,
-  );
-  const repository = joinedProject({ verify: ["true"], verifyAtEnd: ["true"] });
-  const lines: string[] = [];
-  checksGate(projectAt(repository), () => {});
-  endGate(projectAt(repository), (line) => lines.push(line));
-  const again = endGate(projectAt(repository), (line) => lines.push(line));
-  assert.match(lines[0] ?? "", /^passed {3}true \([0-9.]+s\)$/);
-  assert.equal(lines[1], "passed   true (before, on these same files: it is not run again)");
-  assert.match(
-    again?.proves.join("\n") ?? "",
-    /^`true`: passed\n`verifyAtEnd` took 0m \ds, on the machine that ran it$/,
-  );
 });

@@ -18,7 +18,7 @@ const quality: Module = {
   competences: [
     "The first principles, which every session and every reviewer receives, and the index of when to consider what",
     "The card on code: simplicity, tests, errors, names",
-    "The project's own checks, by the commands of `verify`, which a change passes while its reviewers read and before its end, once for the same files, and those of `verifyAtEnd`, which it passes before its end alone",
+    "The project's own checks, by the commands of `verify`, which a change passes while its reviewers read and before its end, once for the same files",
     "How many of the lines that a change adds its tests run",
     "The assessment of the quality of the whole project's code",
   ],
@@ -51,7 +51,6 @@ const quality: Module = {
       meanwhile: (project) => checks().coverageHeld(project),
       run: (project, change) => checks().coverageGate(project, change),
     },
-    { name: "checks at the end", order: 50, atEnd: true, run: (project, _, __, log) => checks().endGate(project, log) },
   ],
   assessors: [
     {
@@ -85,7 +84,7 @@ const quality: Module = {
         const { passed } = runVerify(project.root, commands, log);
         const took = Date.now() - started;
         // What passed before on the same files is not to be taken after a run that failed on them.
-        if (!passed) (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root, "verify");
+        if (!passed) (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root);
         keepChecks(project.root, { key: "verify", commands, took, passed, reused: false }, log);
         if (!passed) throw new Error("the project's checks fail");
       },

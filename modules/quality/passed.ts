@@ -9,9 +9,6 @@ import { git } from "../../base/git.ts";
 import { isObject, readRecord } from "../../base/json.ts";
 import { stateFolder } from "../../base/project.ts";
 
-/** The key of the profile whose commands ran. */
-export type Checks = "verify" | "verifyAtEnd";
-
 /** What has to be the same for a run to say of a commit what another would. */
 interface Ran {
   /** The files, by git's tree of the commit. */
@@ -36,7 +33,7 @@ const isPassed = (value: unknown): value is Passed =>
   [value.tree, value.platform, value.reportAt, value.report].every((each) => typeof each === "string") &&
   typeof value.took === "number";
 
-const fileOf = (root: string, checks: Checks): string => join(stateFolder(root), `passed-${checks}.json`);
+const fileOf = (root: string): string => join(stateFolder(root), "passed-verify.json");
 
 /** What a run here and now would be, or null where the folder does not hold a commit and nothing else. */
 export function ranHere(root: string, commands: string[], reportAt: string): Ran | null {
@@ -52,8 +49,8 @@ const isSame = (one: Ran, other: Ran): boolean =>
   JSON.stringify(one.commands) === JSON.stringify(other.commands);
 
 /** What passed already of this very run, its coverage report back in its place, or null where the commands have to run. */
-export function takePassed(root: string, checks: Checks, run: Ran | null): Passed | null {
-  const file = fileOf(root, checks);
+export function takePassed(root: string, run: Ran | null): Passed | null {
+  const file = fileOf(root);
   if (run === null || !existsSync(file)) return null;
   let passed: Passed;
   try {
@@ -74,7 +71,7 @@ export function takePassed(root: string, checks: Checks, run: Ran | null): Passe
  * Keeps a run that passed, begun as `run`. Nothing is kept where the folder holds something else by now, or where the
  * commands wrote no report and one is asked of them.
  */
-export function keepPassed(root: string, checks: Checks, run: Ran | null, took: number): void {
+export function keepPassed(root: string, run: Ran | null, took: number): void {
   if (run === null) return;
   const now = ranHere(root, run.commands, run.reportAt);
   if (now === null || !isSame(now, run)) return;
@@ -82,10 +79,10 @@ export function keepPassed(root: string, checks: Checks, run: Ran | null, took: 
   if (report !== null && !existsSync(report)) return;
   const passed: Passed = { ...run, took, report: report === null ? "" : readFileSync(report, "utf8") };
   mkdirSync(stateFolder(root), { recursive: true });
-  writeFileSync(fileOf(root, checks), `${JSON.stringify(passed)}\n`);
+  writeFileSync(fileOf(root), `${JSON.stringify(passed)}\n`);
 }
 
 /** A run begins, or failed: what an earlier one passed is not to be taken after it. */
-export function forgetPassed(root: string, checks: Checks): void {
-  rmSync(fileOf(root, checks), { force: true });
+export function forgetPassed(root: string): void {
+  rmSync(fileOf(root), { force: true });
 }

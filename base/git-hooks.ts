@@ -14,7 +14,6 @@ import {
   renameSync,
   rmSync,
   type Stats,
-  statSync,
   writeFileSync,
 } from "node:fs";
 import { join, relative, resolve } from "node:path";
@@ -42,9 +41,6 @@ export function hookTemplate(name: string): string {
   return hook.file;
 }
 
-/** The file of a hook's text as a line shows it to a person, with forward slashes as the other paths. */
-export const shownTemplate = (name: string): string => slashes(hookTemplate(name));
-
 export type HookState =
   /** Written where there was none. */
   | "placed"
@@ -68,18 +64,12 @@ export type HookState =
   | "integrated"
   // Git looks for the hooks elsewhere (`core.hooksPath`): a folder that git may track and another tool may write, where
   // the plugin writes nothing, and says what it finds by `hooksFolder`.
-  /** The plugin's text is there, in a file that git runs. */
+  /** The plugin's text is there, in a file that can be run. */
   | "elsewhere-current"
-  /** A copy of the plugin's hook is there that is not its text of today, or that git cannot run. */
-  | "elsewhere-old"
   /** No hook of that name is there, so git runs none. */
   | "elsewhere-none"
-  /** Another hook is there, which may run the plugin's or not: a link, a folder or a file without its line. */
+  /** Something else is there, or something that cannot be read, which may run the plugin's or not. */
   | "elsewhere-own"
-  /** What stands there cannot be read, the folder searched or the file opened, so what it is is not known. */
-  | "elsewhere-unread"
-  /** What `core.hooksPath` names is no folder, or the value is empty, so git runs no hook from it. */
-  | "elsewhere-off"
   | "not-a-repository";
 
 /** What the lines of `foreign-unmoved` say of the hook, the doctor's and `honsha init`'s alike. */
@@ -135,8 +125,8 @@ export type SeenHook = Exclude<FoundHook, "placed" | "updated" | "unplaced" | "o
 export function seenHook(root: string, name: string, { folder: hooks, value }: HooksPlace): SeenHook {
   if (hooks === null) return "not-a-repository";
   // Git names `./` for an empty value, and runs no hook from the top of the worktree (git 2.53): it is no folder.
-  if (value === "") return "elsewhere-off";
-  if (value !== null) return foundElsewhere(root, resolve(root, hooks), name);
+  if (value === "") return "elsewhere-none";
+  if (value !== null) return foundElsewhere(root, join(resolve(root, hooks), name), name);
   const there = readHook(join(resolve(root, hooks), name));
   if (there === "none") return "none";
   // What cannot be read, or is no file, is not the plugin's, and is not moved: a folder kept beside the plugin's hook
@@ -213,38 +203,26 @@ export function dropHooksOff({ root, profile }: Project, place = hooksPlace(root
 /**
  * What stands in the folder of `core.hooksPath` under a hook's name, read and never written. A copy that git takes
  * out on Windows has the line ends of `core.autocrlf`, which the sh of Git for Windows runs as they are: there it is
- * read with LF. Git runs a file where it can be run and, where git tracks it, where its mode in the index is that of a
- * file that can be run: one added on Windows, which keeps no mode, enters the index without it, and a clone on Linux
- * or macOS does not run it.
+ * read with LF. A copy that git tracks runs in every clone only where its mode in the index is that of a file that can
+ * be run: one added on Windows, which keeps no mode, enters the index without it.
  */
-function foundElsewhere(root: string, folder: string, name: string): SeenHook {
-  let isFolder: boolean;
-  try {
-    isFolder = statSync(folder, { throwIfNoEntry: false })?.isDirectory() === true;
-  } catch {
-    // A path that is not there, or that goes through a file, gives no stat and throws nothing; what cannot be looked at
-    // throws (a folder above that cannot be searched, a loop of links), and git runs no hook from there either.
-    isFolder = false;
-  }
-  if (!isFolder) return "elsewhere-off";
-  const file = join(folder, name);
+function foundElsewhere(root: string, file: string, name: string): SeenHook {
   let there: ReturnType<typeof readHook>;
   try {
     there = readHook(file);
-  } catch {
-    // A folder that can be looked at and not searched: what stands there is not known, and the doctor says so, where a
-    // throw would stop it and a session's start.
-    return "elsewhere-unread";
+  } catch (error) {
+    // A throw would stop the doctor and a session's start. Through a file, as `/dev/null`, or a loop of links no hook is
+    // reached, by git either; in a folder that cannot be searched, what is there is not known.
+    const { code } = error as NodeJS.ErrnoException;
+    return code === "ENOTDIR" || code === "ELOOP" ? "elsewhere-none" : "elsewhere-own";
   }
   if (there === "none") return "elsewhere-none";
-  if (there === "link" || there === "other") return "elsewhere-own";
-  if (there === "unread") return "elsewhere-unread";
+  if (typeof there === "string" || !there.whole || !there.runs) return "elsewhere-own";
   const text = process.platform === "win32" ? there.text.replaceAll("\r\n", "\n") : there.text;
+  if (text !== readFileSync(hookTemplate(name), "utf8")) return "elsewhere-own";
   // Named literally: a pathspec reads `[`, `*` and `?` of the folder's name as a pattern, which may match another file.
-  const indexed = git(root, "ls-files", "--stage", "--", `:(literal)${slashes(relative(root, file))}`);
-  const runs = there.runs && (indexed === null || indexed === "" || indexed.startsWith("100755 "));
-  if (there.whole && runs && text === readFileSync(hookTemplate(name), "utf8")) return "elsewhere-current";
-  return there.text.split(/\r?\n/).includes(`# honsha:${name}`) ? "elsewhere-old" : "elsewhere-own";
+  const indexed = git(root, "ls-files", "--stage", "--", `:(literal)${slashes(relative(root, file))}`) ?? "";
+  return indexed === "" || indexed.startsWith("100755 ") ? "elsewhere-current" : "elsewhere-own";
 }
 
 /** The most of a hook's file that is read: far more than any text of the plugin's, and little enough to hold at once. */
@@ -355,19 +333,26 @@ function put(file: string, text: string): boolean {
 
 /**
  * What `honsha init` and `honsha doctor` say alike of a repository where git looks for its hooks elsewhere than in
- * its own folder. `where` is that place, as `core.hooksPath` names it, and empty where the value is: it is shown as
- * a name is shown, on one line whatever it holds.
+ * its own folder. `where` is that place, as `core.hooksPath` names it, empty where the value is: it is shown as a name
+ * is shown, on one line whatever it holds.
  */
-export function elsewhereWords(
-  name: string,
-  where: string,
-): { folder: string; looks: string; off: string; unread: string; chmod: string } {
-  const folder = shownName(where);
-  const looks = `git looks for the hooks in \`${folder}\` (\`core.hooksPath\`)`;
-  const off =
+export function elsewhereWords(name: string, where: string): { folder: string; none: string; own: string } {
+  const folder = `\`${shownName(where)}\` (\`core.hooksPath\`)`;
+  const looks =
     where === ""
-      ? "`core.hooksPath` is empty, so git looks for no hook in the repository"
-      : `${looks}, which is no folder, so git runs no hook of the repository`;
-  const unread = `${looks}, and what stands there under the name ${name} cannot be read, so the plugin cannot tell what it is`;
-  return { folder, looks, off, unread, chmod: `\`git update-index --chmod=+x ${folder}/${name}\`` };
+      ? "`core.hooksPath` is empty, so git looks for the hooks nowhere, and"
+      : `git looks for the hooks in ${folder}, where the plugin writes nothing, and`;
+  const t = slashes(hookTemplate(name));
+  const runnable =
+    "as a file that can be run (where git tracks it, `git update-index --chmod=+x`, with its path, has it so in every clone)";
+  const unset = "where `git config --show-origin core.hooksPath` says that it is set, and the plugin places its own";
+  return {
+    folder,
+    none: `${looks} no ${name} hook is there. The person ${
+      where === ""
+        ? `takes that key away ${unset}`
+        : `copies \`${t}\` into that folder as \`${name}\`, ${runnable}; or, where that is no folder of hooks, takes the key away ${unset}`
+    }`,
+    own: `${looks} what is there as ${name} is not the plugin's text of today in a file that git runs, or cannot be read. The person copies \`${t}\` over it, ${runnable}, with a hook of their own renamed \`${ownHookName(name)}\`, which it runs after itself; or leaves theirs, where it runs the plugin's`,
+  };
 }

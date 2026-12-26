@@ -3,13 +3,23 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { markChecked } from "../../base/checked.ts";
+import { passGates } from "../../base/gates.ts";
 import { mustGit } from "../../base/git.ts";
+import { projectAt } from "../../base/project.ts";
 import { workClose } from "./close.ts";
+import { currentWork } from "./current.ts";
+import { askedOf } from "./keeper.ts";
+import { isClosed } from "./work-file.ts";
 
-/** `honsha work close`, on the commit that the repository is on as if a check had passed there and proved nothing. */
-export const closeOnYes: typeof workClose = (repository, ...rest) => {
-  markChecked(repository, mustGit(repository, "rev-parse", "HEAD"));
-  workClose(repository, ...rest);
+/** `honsha work close`, on the commit that the repository is on as if a check had passed there, by what its gates prove. */
+export const closeOnYes: typeof workClose = (repository, now, log) => {
+  const project = projectAt(repository);
+  const work = currentWork(project.root);
+  if (!isClosed(work.text)) {
+    const { proves } = passGates(project, askedOf(project, log).change, "end", "the work cannot be closed yet", log);
+    markChecked(repository, mustGit(repository, "rev-parse", "HEAD"), proves);
+  }
+  workClose(repository, now, log);
 };
 
 /** Writes in a work's file, as the template gave it, all that a session and a person write, and commits everything. */

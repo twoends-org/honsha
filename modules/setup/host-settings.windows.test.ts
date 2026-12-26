@@ -18,15 +18,8 @@ test("the line names Node.js and the plugin by their whole paths, as the shell o
     /^& "C:\/Program Files\/nodejs\/node\.exe" "/,
   );
   assert.match(applyLine("linux", "/usr/bin/node"), /^"\/usr\/bin\/node" "/);
-  for (const [line, powershell] of [
-    [applyLine("win32", "C:\\Program Files\\nodejs\\node.exe"), true],
-    [applyLine("linux", "/usr/bin/node"), false],
-  ] as const)
-    assert.match(
-      shellRefusal({ line, branch: "x", defaultBranch: "main", powershell }) ?? "",
-      /the person's alone/,
-      line,
-    );
+  const line = applyLine("linux", "/usr/bin/node");
+  assert.match(shellRefusal({ line, branch: "x", defaultBranch: "main" }) ?? "", /the person's alone/);
 });
 
 test("the person is told of PowerShell on Windows alone, where the line is written for it", () => {
