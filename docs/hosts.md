@@ -19,29 +19,33 @@ the person's:
 
 A folder `modules/<name>/`, whose name is what the profile writes as `provider`. Nothing else in the plugin names it.
 
-| File         | Holds                                                                                            |
-| ------------ | ------------------------------------------------------------------------------------------------ |
-| `module.ts`  | The declaration, with a `host` (`Host` in `base/module.ts`). It loads the rest when it is called |
-| `<name>.ts`  | The questions to the host, the steps to propose a change, the commands to refuse                 |
-| `tools.ts`   | The host's command-line program, where it has one: how it is found and installed                 |
-| `testing.ts` | `EXAMPLES`, what the common tests try it with (`HostExamples` in `base/host-testing.ts`)         |
+| File          | Holds                                                                                            |
+| ------------- | ------------------------------------------------------------------------------------------------ |
+| `module.ts`   | The declaration, with a `host` (`Host` in `base/module.ts`). It loads the rest when it is called |
+| `<name>.ts`   | The questions to the host, the steps to propose a change                                         |
+| `commands.ts` | Which commands of the host's program a session may run, where it has one                         |
+| `tools.ts`    | The host's command-line program, where it has one: how it is found and installed                 |
+| `testing.ts`  | `EXAMPLES`, what the common tests try it with (`HostExamples` in `base/host-testing.ts`)         |
 
-| Of `host`  | What it is                                                                                                                                                                                                                                                                                        |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `label`    | The host's name, as a person writes it                                                                                                                                                                                                                                                            |
-| `warnings` | What it calls its warnings of vulnerable dependencies                                                                                                                                                                                                                                             |
-| `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it                                                                                                                                                                                                  |
-| `asked`    | What is asked on one repository: who can read it, each setting, read and put right (`Settings`), and the vulnerabilities that the host warns of today (`Warning`)                                                                                                                                 |
-| `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text                                                                                                                                                                                        |
-| `program`  | The host's own program, where it has one. The guards read each command of it                                                                                                                                                                                                                      |
-| `refuses`  | Whether a command of that program merges, approves, changes the settings, the secrets or the collaborators, or has the session act as another account, by a change of the one that it works as or by the secret of another, or with other rights than its sign-in has: each is the person's alone |
+| Of `host`  | What it is                                                                                                                                                                                                         |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `label`    | The host's name, as a person writes it                                                                                                                                                                             |
+| `warnings` | What it calls its warnings of vulnerable dependencies                                                                                                                                                              |
+| `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it                                                                                                                   |
+| `asked`    | What is asked on one repository: who can read it, each setting, read and put right (`Settings`), and the vulnerabilities that the host warns of today (`Warning`)                                                  |
+| `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text                                                                                                         |
+| `program`  | The host's own program, where it has one. The guards read each command of it                                                                                                                                       |
+| `refuses`  | Why a session may not run a command of that program, and nothing for one that is on the host's list: what reads, and what opens and works on a change. Every other is refused, one that the host does not know too |
+| `runs`     | What that list holds, in one line for a session that was refused                                                                                                                                                   |
 
 ## How to make one
 
 1. Copy `modules/github/`, and rename what is GitHub's.
-2. Write `EXAMPLES` first: the addresses, and every way in which the program merges, approves, changes the settings, the
-   secrets and the collaborators, its direct calls to the host's interface among them, and has a session act as another
-   account that it holds, or with other rights than its sign-in has. Run `node --test dev/hosts.test.ts`, and go on until it passes.
+2. Write `EXAMPLES` first: the addresses, the lines of the program that a session may run, and those that are refused, by
+   what they do. The program's own commands that merge, approve, change the settings, or act as another account or with
+   other rights have each their list. Of all the rest, try what changes something, as a direct call to the host's
+   interface, what may stand for another command, as an alias, and what the line does not say. Let a direct call through
+   only where the line shows that it reads. Run `node --test dev/hosts.test.ts`, and go on until it passes.
 3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing. Ask of the repository of `origin`, whatever the program would
    choose by itself. `spawner` starts a program with no shell, and Windows starts no `.cmd` that way: a
@@ -67,6 +71,6 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 The tests start no request: they prove that the module keeps the contract, and not that the host answers as you expect.
 Try `honsha host` and, by the person's hand, `honsha host apply` in a repository of that host before you rely on it.
 
-A host without a program of its own leaves out `program` and `refuses`. Then the guards cannot see a merge, or a change of
+A host without a program of its own leaves out `program`, `refuses` and `runs`. Then the guards cannot see a merge, or a change of
 the settings, that a session makes there by another way, and the host's protection of the default branch is the one
 control.

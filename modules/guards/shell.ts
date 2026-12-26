@@ -78,6 +78,8 @@ function nameAt(words: string[]): number {
     at++;
     // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
     if (literal(word) === "" || BEFORE_NAME.test(word)) continue;
+    // `command -v` says where the programs that it names are, and starts none.
+    if (runs([word], "command") && /^-[a-z]*v/i.test(literal(words[at] ?? ""))) return -1;
     const starter = STARTERS.find(({ program }) => runs([word], program));
     if (starter === undefined) return at - 1;
     for (; literal(words[at] ?? "").startsWith("-"); at++)
@@ -507,9 +509,10 @@ const forHost = (word: string): string =>
  * profile names: a name written wrong there lifts no guard.
  */
 function hostRefusal(words: string[]): string | null {
-  for (const { program, refuses } of hosts()) {
+  for (const host of hosts()) {
+    const { program } = host;
     if (program === undefined || !runs(words, program)) continue;
-    const does = refuses?.(words.map(forHost)) ?? null;
+    const does = host.refuses?.(words.map(forHost)) ?? null;
     if (does === "merges") return "The person merges: you never do. Tell them that the change is ready.";
     if (does === "approves")
       return "The person approves a pull request: you never do. Say what you found, and leave the approval to them.";
@@ -522,8 +525,15 @@ function hostRefusal(words: string[]): string | null {
     if (does === "account")
       return (
         "The person chooses the account that you work as on the host, and the rights of its sign-in: you never change " +
-        "them, and never take the token of another. Tell them which command needs their account or the right, and why, " +
-        "and give them its line."
+        "them, and never have a token printed, or what may print one. Tell them which command needs their account or the " +
+        "right, and why, and give them its line."
+      );
+    if (does === "unlisted")
+      return (
+        `This command of \`${program}\`, as the line gives it, is not on the list of what a session runs: ${host.runs}. ` +
+        "Whatever else is the person's, and you take no other way to it. Where the change is ready to be merged or approved, " +
+        "say so; for a setting that the plugin asks for, `honsha host` gives them its line; for the rest that the work " +
+        "needs, tell them why, and give them the line."
       );
   }
   return null;
@@ -549,11 +559,11 @@ function ownRefusal(words: string[]): string | null {
 }
 
 /**
- * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request, to change the host's settings, the account there or its rights, to move the
- * default branch on the remote or to run a command of the plugin that is theirs, or it would skip the plugin's git
- * hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be told apart. It reads
- * the line as text, so it stops a mistake and is no boundary.
+ * Why a shell's line is refused, in words for the session, or null where it may go on: it would run a command of the
+ * host's program that is not on the host's list of what a session runs, move the default branch on the remote or run a
+ * command of the plugin that is the person's, or it would skip the plugin's git hooks, on a commit, a merge or a push or
+ * by setting `core.hooksPath`; or its commands cannot be told apart. It reads the line as text, so it stops a mistake
+ * and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
   const { line, powershell } = attempt;

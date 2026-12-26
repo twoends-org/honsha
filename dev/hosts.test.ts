@@ -68,18 +68,30 @@ for (const host of hosts()) {
         module?.tools?.some(({ name }) => name === host.program),
         "its program is one of its tools",
       );
-      for (const lines of [EXAMPLES.merges, EXAMPLES.approves, EXAMPLES.settings, EXAMPLES.accounts, EXAMPLES.allowed])
+      const { merges, approves, settings, accounts, unlisted, allowed } = EXAMPLES;
+      for (const lines of [merges, approves, settings, accounts, unlisted, allowed])
         assert.ok(lines === null || lines.length > 0);
-      for (const line of EXAMPLES.merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
-      for (const line of EXAMPLES.approves) assert.match(refused(line) ?? "", /The person approves/, line);
-      for (const line of EXAMPLES.settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
-      for (const line of EXAMPLES.accounts ?? [])
+      for (const line of merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
+      for (const line of approves) assert.match(refused(line) ?? "", /The person approves/, line);
+      for (const line of settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
+      for (const line of accounts ?? [])
         assert.match(
           refused(line) ?? "",
           /The person chooses the account .+ and the rights of its sign-in: .+ give them its line/,
           line,
         );
-      for (const line of EXAMPLES.allowed) assert.equal(refused(line), null, line);
+      // The refusal gives the session what it may run, in one line, so that it does not have to try.
+      assert.match(host.runs ?? "", LINE);
+      for (const line of unlisted) {
+        const why = refused(line) ?? "";
+        assert.match(why, /is not on the list of what a session runs/, line);
+        assert.ok(why.includes(host.runs ?? "?"), line);
+        // It may be a merge, an approval or a setting by a direct call: the words say what to do with each.
+        assert.match(why, /Where the change is ready to be merged or approved, say so;/, line);
+        assert.match(why, /for a setting that the plugin asks for, `honsha host` gives them its line;/, line);
+        assert.match(why, /for the rest that the work needs, tell them why, and give them the line\.$/, line);
+      }
+      for (const line of allowed) assert.equal(refused(line), null, line);
     });
 
     test("a host that cannot be asked says why, in a line for each question, and stops nothing", () => {

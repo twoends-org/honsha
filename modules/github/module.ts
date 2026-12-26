@@ -7,6 +7,7 @@ import { GH } from "./tools.ts";
 
 const load = createRequire(import.meta.url);
 const code = () => load("./github.ts") as typeof import("./github.ts");
+const commands = () => load("./commands.ts") as typeof import("./commands.ts");
 
 const github: Module = {
   name: "github",
@@ -16,7 +17,7 @@ const github: Module = {
     "Who can read the repository there, and the settings that the plugin wants there, read and put right: the merge, the default branch, the warnings of vulnerable dependencies",
     "What GitHub warns of in the dependencies, its open Dependabot alerts, for the review of the upkeep",
     "How the pull request of a change is opened on the repository of `origin`, and given another text",
-    "Which commands of gh merge, approve, change the repository's settings, or change the account that it works as or the rights of its sign-in, for the guards to refuse",
+    "Which commands of gh a session may run, to read and to work on a pull request, for the guards to refuse every other",
   ],
   without: "a pull request is opened by hand, and nothing says what the host protects",
   tools: [GH],
@@ -27,7 +28,10 @@ const github: Module = {
     holds: (address) => code().isGitHub(address),
     asked: (root, seconds) => code().asked(root, seconds),
     propose: (change) => code().propose(change),
-    refuses: (words) => code().refuses(words),
+    refuses: (words) => commands().refuses(words),
+    get runs() {
+      return commands().RUNS;
+    },
   },
 };
 

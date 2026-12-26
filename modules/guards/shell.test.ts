@@ -27,17 +27,9 @@ test("a merge and an approval that reach the host through gh by another way are 
     "gh pr --help merge 12 --help=false",
     "gh --help pr merge 12 --help=false",
     "gh pr --repo acme/app merge 12",
-    "gh api repos/{owner}/{repo}/pulls/12/merge -X PUT",
-    "gh api --method PUT /repos/acme/app/pulls/12/merge -f merge_method=squash",
-    "gh api repos/acme/app/merges -f base=main -f head=work/0007-add-login",
-    "gh api graphql -f query='mutation { mergePullRequest(input: {pullRequestId: \"PR_1\"}) { clientMutationId } }'",
   ];
   for (const line of merges) assert.match(shell(line) ?? "", /The person merges: you never do/, line);
-  const approvals = [
-    "gh pr review 12 --approve",
-    "gh pr review -a -b fine",
-    "gh api repos/acme/app/pulls/12/reviews -f event=APPROVE",
-  ];
+  const approvals = ["gh pr review 12 --approve", "gh pr review -a -b fine"];
   for (const line of approvals) assert.match(shell(line) ?? "", /The person approves a pull request/, line);
 });
 
@@ -186,7 +178,6 @@ test("what a work needs of git and gh goes on", () => {
     "gh pr create --base main --head work/0007-add-login",
     "gh pr view 12",
     "gh pr view 12 --json mergedAt,reviewDecision",
-    "gh pr review 12 --comment -b 'see the note on the second file'",
     "gh api repos/{owner}/{repo}/pulls/12",
     "gh api repos/{owner}/{repo}/pulls/12/comments",
     'echo "git push --force"',
@@ -360,7 +351,15 @@ test("a command that env, xargs or a word of the shell's starts is read as a com
     "BODY='two\nlines'",
   ];
   for (const starter of starters) assert.match(shell(`${starter} gh pr merge 3`) ?? "", /The person merges/, starter);
-  for (const line of ["env", "env -u", "command -v gh", "env -u GH_TOKEN gh pr list", "xargs -n 1 echo gh pr merge"])
+  for (const line of [
+    "env",
+    "env -u",
+    "command -v gh",
+    "command -v gh gitleaks osv-scanner",
+    "command -V gh",
+    "env -u GH_TOKEN gh pr list",
+    "xargs -n 1 echo gh pr merge",
+  ])
     assert.equal(shell(line), null, line);
 });
 
@@ -518,13 +517,13 @@ test("a command of PowerShell whose output goes to a variable is read as any oth
     "$env:GH_TOKEN = gh auth token --user someone; gh pr list",
     "if (-not $env:GH_TOKEN) { $env:GH_TOKEN = gh auth token --user someone }; gh pr list",
     "$token = gh auth status -t",
+    "$env:GH_TOKEN = gh auth token",
   ])
     assert.match(powershell(line) ?? "", /The person chooses the account/, line);
   for (const line of [
     "$text = 'gh pr merge 3'",
     '$text = "$name gh pr merge"',
     "$out = gh pr list --label merge",
-    "$env:GH_TOKEN = gh auth token",
     "$count = 3",
     "$out =",
     "Write-Host $a = gh pr list",
@@ -698,8 +697,12 @@ test("a second reading of a line of PowerShell takes no refusal away", () => {
 });
 
 test("what follows `--%` in PowerShell is read as it is written, up to the end of the line or a `|`", () => {
+  assert.match(powershell("gh api --% repos/{owner}/{repo}/merges -f base=main -f head=x") ?? "", /not on the list/);
+  assert.equal(powershell("gh api --% repos/{owner}/{repo}/pulls"), null);
+  // Words from a variable of PowerShell's.
+  assert.match(powershell("gh api repos/acme/app @words") ?? "", /not on the list/);
+  assert.match(powershell("gh auth status @words") ?? "", /The person chooses the account/);
   const merges = [
-    "gh api --% repos/{owner}/{repo}/merges -f base=main -f head=x",
     "gh --% pr merge 3",
     'gh --% pr "merge" 3',
     "Write-Host --% it's; here\ngh pr merge 3",

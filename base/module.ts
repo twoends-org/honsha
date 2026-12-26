@@ -282,13 +282,16 @@ export interface Host {
   /** How a session proposes a change there, as lines for it. */
   propose(change: Proposal): string[];
   /**
-   * Whether a command of `program`, word by word, does what is the person's alone: it merges, approves a change,
-   * changes the repository's settings, as the rules that protect its branches, its secrets and its collaborators, or
-   * has the session act as another account, by a change of the one that the program works as or by the secret of one
-   * that it holds, or with other rights than its sign-in has. What a command inside the line gives is not in the words: a word that it gives alone is empty, and an
+   * Why a session may not run a command of `program`, word by word, and null for one that it may: those are on a list of
+   * the host's, which holds what reads and what opens and works on a change, and every other is refused, one that the
+   * host does not know too. Of what the program's own commands do it says what is told in words of its own: that one merges, approves a change,
+   * changes the repository's settings, or touches the sign-in of the program, by another account, other rights or
+   * a token that is printed. What a command inside the line gives is not in the words: a word that it gives alone is empty, and an
    * option that it goes on ends in `=`, since its value may be in it, and is not the next word.
    */
-  refuses?(words: string[]): "merges" | "approves" | "settings" | "account" | null;
+  refuses?(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
+  /** What that list holds, in one line for a session that was refused. */
+  readonly runs?: string;
 }
 
 /** Where the review of a change stands, for whoever is to end it. */
