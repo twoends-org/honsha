@@ -21,7 +21,7 @@ test("what gh says of a field is one of its two values, and anything else is sai
   });
 });
 
-const never = () => assert.fail("the rights are not asked");
+const never = () => assert.fail("nothing calls for it");
 
 test("where GitHub finds no warnings, whether they are off is known only where gh's user administers the repository", () => {
   const notFound = failed("gh: Not Found (HTTP 404)\n");
@@ -36,7 +36,9 @@ test("where GitHub finds no warnings, whether they are off is known only where g
   const hidden = 'GitHub answers "not found" to a user who does not administer the repository, and ';
   assert.deepEqual(
     warningsBy(notFound, () => printed("false\n")),
-    { unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings` },
+    {
+      unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings, or runs \`honsha host apply\` with the account that does`,
+    },
   );
   assert.deepEqual(
     warningsBy(notFound, () => failed("gh: Forbidden (HTTP 403)\n")),
@@ -93,10 +95,12 @@ test("the merge and the branch that is deleted are read of the repository, in on
 });
 
 test("each writes its own fields alone, and what is read after it is asked again", () => {
-  const { ask, asked, written } = gitHub({ [REPOSITORY]: { ...AS_WANTED, allow_merge_commit: true } });
-  const { squash, deletion } = settingsBy(ask, "main");
+  const fields = { ...AS_WANTED, allow_merge_commit: true };
+  const { ask, asked, written } = gitHub({ [REPOSITORY]: fields });
+  const { squash, deletion } = settingsBy(ask, "main", never);
   squash.read();
   assert.equal(squash.write(), null);
+  fields.allow_merge_commit = false;
   squash.read();
   assert.equal(deletion.write(), null);
   const { delete_branch_on_merge, ...merge } = AS_WANTED;
@@ -226,4 +230,45 @@ test("the warnings are turned on by a question with no body", () => {
   const { ask, written } = gitHub({});
   assert.equal(settingsBy(ask, "main").warnings.write(), null);
   assert.deepEqual(written, [[`PUT ${REPOSITORY}/vulnerability-alerts`, undefined]]);
+});
+
+test("GitHub, which says for a moment what a setting was before its change, is asked again until it says what it took", () => {
+  const fields = { ...AS_WANTED, delete_branch_on_merge: false };
+  const { ask, asked } = gitHub({ [REPOSITORY]: fields });
+  const waited: number[] = [];
+  const { deletion } = settingsBy(ask, "main", (ms) => {
+    waited.push(ms);
+    fields.delete_branch_on_merge = waited.length === 2;
+  });
+  assert.equal(deletion.read(), "no");
+  assert.equal(waited.length, 0);
+  assert.equal(deletion.write(), null);
+  assert.equal(deletion.read(), "yes");
+  assert.deepEqual(waited, [500, 1000]);
+  assert.deepEqual(asked, [REPOSITORY, `PATCH ${REPOSITORY}`, REPOSITORY, REPOSITORY, REPOSITORY]);
+
+  // It is not waited for without end, nor where it did not take the change.
+  fields.delete_branch_on_merge = false;
+  const stays = settingsBy(ask, "main", (ms) => waited.push(ms)).deletion;
+  stays.write();
+  waited.length = 0;
+  assert.equal(stays.read(), "no");
+  assert.equal(waited.length, 4);
+  const fails = gitHub({ [`PATCH ${REPOSITORY}`]: new Error("gh: Server Error (HTTP 500)"), [REPOSITORY]: fields });
+  const { deletion: refused } = settingsBy(fails.ask, "main", never);
+  assert.deepEqual(refused.write(), { unknown: "gh: Server Error (HTTP 500)" });
+  assert.equal(refused.read(), "no");
+});
+
+test("a change that GitHub does not find is said to be another account's to make, where gh's user is no administrator", () => {
+  const NOT_FOUND = "gh: Not Found (HTTP 404)";
+  const why = (admin: unknown) => {
+    const { ask } = gitHub({ [`PATCH ${REPOSITORY}`]: new Error(NOT_FOUND), [REPOSITORY]: admin });
+    return settingsBy(ask, "main", never).squash.write();
+  };
+  assert.deepEqual(why(false), {
+    unknown: `${NOT_FOUND}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
+  });
+  assert.deepEqual(why(true), { unknown: NOT_FOUND });
+  assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND });
 });

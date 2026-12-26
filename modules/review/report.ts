@@ -128,7 +128,7 @@ export interface PackInput {
   earlier: { folder: string; head: string; reviewers: string[]; sameBase: boolean } | null;
   /** Whether `honsha publish` sends the change out, as one commit with the first line of the request as its message. */
   publishes: boolean;
-  /** Whether there is a patch of each commit: where the change holds more than one, and no work of the person's to merge. */
+  /** Whether there is a patch of each commit, with its message: where there is no work of the person's to merge. */
   commits: boolean;
   /** Why a reviewer that does not read every change reads this one, one line each: "Read for security because of …". */
   reasons: string[];
@@ -148,7 +148,7 @@ export interface PackInput {
 
 /**
  * The one file that a reviewer starts from. It holds no account by the author of what the change does, and so not the
- * messages of the commits either.
+ * messages of the commits either, but where they go out with the change.
  */
 export function renderPack(input: PackInput): string {
   const { earlier, since } = input;

@@ -53,11 +53,12 @@ test("only where the project publishes is a title asked for, and the reviewer to
     assert.equal(shown.includes("Its first line goes out with the change"), isJoined);
     const isMessage = "the first line of the request is its message";
     commitFile(repository, "src.txt", "one\n");
-    assert.equal(packOf(runReview(repository)).includes(isMessage), isJoined);
-    commitFile(repository, "src.txt", "two\n");
-    const pack = packOf(runReview(repository));
-    assert.equal(pack.includes(isMessage), isJoined);
-    assert.equal(pack.includes("Each commit of the change goes out as it is"), !isJoined);
+    for (const text of ["two\n", "three\n"]) {
+      const pack = packOf(runReview(repository));
+      assert.equal(pack.includes(isMessage), isJoined);
+      assert.equal(pack.includes("Each commit of the change goes out as it is"), !isJoined);
+      commitFile(repository, "src.txt", text);
+    }
   }
 });
 
@@ -148,6 +149,15 @@ test("what the local default branch holds and origin's does not is a part of the
   assert.match(pack, /src\.txt/);
 });
 
+test("what the one commit of a change says is read too, since it goes out where its branch is pushed", () => {
+  const { repository } = plainProject();
+  ask(repository, "Greet.\n\n1. It greets.");
+  commitFile(repository, "src.txt", "one\n");
+  mustGit(repository, "commit", "--quiet", "--amend", "--message", "feat: greet", "--message", "Asked by a client.");
+  const [, file = ""] = /`(\S+\/commits\.patch)`/.exec(packOf(runReview(repository))) ?? [];
+  assert.match(readFileSync(file, "utf8"), /^Asked by a client\.$/m);
+});
+
 test("a commit that adds what the next one takes away is read again before it goes out", () => {
   const { repository } = plainProject();
   ask(repository, "Greet.\n\n1. It greets.");
@@ -167,7 +177,7 @@ test("the default branch brought in leaves the change the same one: what was ask
   mustGit(repository, "switch", "--create", "dev");
   ask(repository, "Greet.\n\n1. It greets.");
   commitFile(repository, "src.txt", "one\n");
-  assert.doesNotMatch(packOf(runReview(repository)), /commits\.patch/);
+  runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
   // Another change went out meanwhile.
   mustGit(repository, "switch", "main");

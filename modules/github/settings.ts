@@ -38,8 +38,8 @@ const isRecord = (value: unknown): value is Record<string, unknown> =>
 const isTexts = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((each) => typeof each === "string");
 
-/** Asks each question once, as long as nothing is written: two settings read the same answer. */
-function remembering(ask: Ask): { read: (...args: string[]) => Answer; write: Ask } {
+/** Asks each question once, until something is written or it is told to forget: two settings read the same answer. */
+function remembering(ask: Ask): { read: (...args: string[]) => Answer; write: Ask; forget: () => void } {
   const kept = new Map<string, Answer>();
   return {
     read(...args) {
@@ -52,15 +52,56 @@ function remembering(ask: Ask): { read: (...args: string[]) => Answer; write: As
       kept.clear();
       return ask(args, input);
     },
+    forget: () => kept.clear(),
   };
 }
 
 type Remembering = ReturnType<typeof remembering>;
 
-function send({ write }: Remembering, method: string, path: string, body?: object): NotDone | null {
+const ADMINISTERS = ".permissions.admin";
+
+/** Whether gh's user administers the repository: nobody else changes its settings. */
+const administers = ({ read }: Remembering): "yes" | "no" | NotDone =>
+  either(read(REPOSITORY, "--jq", ADMINISTERS), "yes", "no");
+
+/** GitHub answers "not found" to a user who may not change a setting, which says nothing of what is missing. */
+function send(host: Remembering, method: string, path: string, body?: object): NotDone | null {
   const args = ["--method", method, path];
-  const answer = body === undefined ? write(args) : write([...args, "--input", "-"], JSON.stringify(body));
-  return answer.status === 0 ? null : notDone(answer);
+  const answer = body === undefined ? host.write(args) : host.write([...args, "--input", "-"], JSON.stringify(body));
+  if (answer.status === 0) return null;
+  const why = notDone(answer);
+  if ("refused" in why || !/\bHTTP 40[34]\b/.test(why.unknown) || administers(host) !== "no") return why;
+  return {
+    unknown: `${why.unknown}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
+  };
+}
+
+/** How long GitHub is given to say what it took, in milliseconds: for a moment after a change it answers as before. */
+const WAITS = [500, 1000, 2000, 2000];
+
+const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+
+/** A setting that is read again for a while after GitHub took its change, as long as it is still said not to be so. */
+function settling(host: Remembering, { read, write }: Setting, pause: (ms: number) => void): Setting {
+  let taken = false;
+  return {
+    read() {
+      let is = read();
+      for (const ms of taken ? WAITS : []) {
+        if (is !== "no") break;
+        pause(ms);
+        host.forget();
+        is = read();
+      }
+      taken = false;
+      return is;
+    },
+    write() {
+      const why = write();
+      taken = why === null;
+      return why;
+    },
+  };
 }
 
 const SQUASH = {
@@ -210,28 +251,30 @@ export function warningsBy(alerts: Answer, rights: () => Answer): "yes" | "no" |
   if (alerts.status === 0) return "yes";
   const why = notDone(alerts);
   if ("refused" in why || !/\bHTTP 404\b/.test(why.unknown)) return why;
-  const administers = either(rights(), "yes", "no");
-  if (administers === "yes") return "no";
+  const rightsSay = either(rights(), "yes", "no");
+  if (rightsSay === "yes") return "no";
   const user =
-    administers === "no"
-      ? "gh's user does not: the person looks for it in the repository's settings"
-      : `whether gh's user does is not known: ${administers.unknown}`;
+    rightsSay === "no"
+      ? "gh's user does not: the person looks for it in the repository's settings, or runs `honsha host apply` with the account that does"
+      : `whether gh's user does is not known: ${rightsSay.unknown}`;
   return {
     unknown: `GitHub answers "not found" to a user who does not administer the repository, and ${user}`,
   };
 }
 
-export function settingsBy(ask: Ask, branch: string): Settings {
+/** `pause` waits as long as it is told, and not at all in a test. */
+export function settingsBy(ask: Ask, branch: string, pause = sleep): Settings {
   const host = remembering(ask);
   const alerts = `${REPOSITORY}/vulnerability-alerts`;
+  const settled = (setting: Setting): Setting => settling(host, setting, pause);
   return {
-    squash: ofRepository(host, SQUASH),
-    deletion: ofRepository(host, DELETION),
-    history: ofBranch(host, branch, HISTORY),
-    pullRequest: ofBranch(host, branch, PULL_REQUEST),
-    warnings: {
-      read: () => warningsBy(host.read(alerts), () => host.read(REPOSITORY, "--jq", ".permissions.admin")),
+    squash: settled(ofRepository(host, SQUASH)),
+    deletion: settled(ofRepository(host, DELETION)),
+    history: settled(ofBranch(host, branch, HISTORY)),
+    pullRequest: settled(ofBranch(host, branch, PULL_REQUEST)),
+    warnings: settled({
+      read: () => warningsBy(host.read(alerts), () => host.read(REPOSITORY, "--jq", ADMINISTERS)),
       write: () => send(host, "PUT", alerts),
-    },
+    }),
   };
 }

@@ -241,9 +241,9 @@ export function review(folder: string, log: Log, readers = askReaders): void {
     return mustGit(root, ...diffArgs(root, output, from, head, "--", ...pathsOf(change)));
   };
   patch("diff.patch", change.base);
-  // Where the change goes out by its branch, what a commit adds and a later one takes away goes out too.
-  const several = !isKept(project) && Number(mustGit(root, "rev-list", "--count", `${change.base}..${head}`)) > 1;
-  if (several) {
+  // Where the change goes out by its branch, so does what a commit says, and what one adds and a later one takes away.
+  const byCommit = !isKept(project);
+  if (byCommit) {
     // Git takes no `--output` beside the form that a merge is shown in.
     const patches = mustGit(root, ...commitsArgs(root, `${change.base}..${head}`));
     writeFileSync(join(target, "commits.patch"), `${patches}\n`);
@@ -265,7 +265,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
           ? null
           : { ...earlier, folder: slashes(roundFolder(root, change.name, earlier.round)), sameBase },
       publishes: publishes(project),
-      commits: several,
+      commits: byCommit,
       reasons,
       gates: packed,
       account: change.account,

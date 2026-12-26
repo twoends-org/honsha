@@ -159,10 +159,9 @@ export function treeAt<T>(root: string, base: string, read: (tree: string) => T)
     return read(tree);
   } finally {
     // The copy's folder goes first, as a work's worktree does, and git then forgets the worktree: Git for Windows's
-    // own removal of a folder that is there follows a junction out of it. Where git does not know the copy by this
-    // path, the prune forgets it, its folder being gone.
+    // own removal of a folder that is there follows a junction out of it. Only where git does not know the copy by this
+    // path does the prune forget it, its folder being gone: it forgets every other one whose folder is away too.
     deleteFolder(tree);
-    tryGit(root, "worktree", "remove", tree);
-    tryGit(root, "worktree", "prune");
+    if (!tryGit(root, "worktree", "remove", tree).ok) tryGit(root, "worktree", "prune");
   }
 }

@@ -7,7 +7,7 @@ import { dirname, join } from "node:path";
 import { checkedOn, forgetChecked, markChecked } from "../../base/checked.ts";
 import { dayOf } from "../../base/days.ts";
 import { passGates } from "../../base/gates.ts";
-import { mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
+import { askingOrigin, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
 import type { Asked, Verdict } from "../../base/module.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
@@ -269,7 +269,7 @@ export function workClose(folder: string, now: Date, log: Log): void {
   // text of what it committed.
   const body = profile.provider === "none" ? null : writePullRequest(root, work, text);
   if (profile.provider !== "none") {
-    const push = tryGit(root, "push", "--set-upstream", "origin", work.branch);
+    const push = askingOrigin(root, ["push", "--set-upstream", "origin", work.branch]);
     if (!push.ok) {
       throw new Error(
         `the work is closed, and its push failed. Run \`honsha work close\` again once this is solved:\n${withoutCredentials(push.output)}`,

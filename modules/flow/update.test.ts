@@ -192,7 +192,7 @@ test("bringing the default branch in changes nothing on a closed work, over chan
   // What git said is not shown: it may hold the address of origin, credentials and all.
   assert.equal(
     updating(repository).error,
-    "origin did not answer, so nothing was brought in: run this again once it does",
+    "origin did not answer, so nothing was brought in: run this again once it does. Where it is only slow, the person runs `git fetch origin` by hand, which has no limit of time",
   );
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), before);
   assert.ok(!existsSync(join(repository, "merged.txt")));

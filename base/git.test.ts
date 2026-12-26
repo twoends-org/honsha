@@ -1,7 +1,18 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { once } from "node:events";
+import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { createServer } from "node:net";
 import { join } from "node:path";
-import { attributesPassedOver, diffArgs, mustDiffNames, mustGit, tryGit, withoutCredentials } from "./git.ts";
+import { Worker } from "node:worker_threads";
+import {
+  askingOrigin,
+  attributesPassedOver,
+  diffArgs,
+  mustDiffNames,
+  mustGit,
+  tryGit,
+  withoutCredentials,
+} from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { commitFile, isolateGit, scriptsOf, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
@@ -113,4 +124,66 @@ test("a hook of the project's own that git starts for the plugin works in a bare
   });
   assert.deepEqual(tryGit(repository, "switch", "--create", "other").ok, true);
   assert.equal(tryGit(bare, "rev-parse", "--git-dir").ok, false);
+});
+
+test("an origin that takes the call and never answers is waited for no longer than the limit, and asks for no password", async () => {
+  const repository = temporaryRepository();
+  // The system takes the call for the server, which says nothing: this process waits for git and answers nobody.
+  const server = createServer().listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  mustGit(repository, "remote", "add", "origin", `git://127.0.0.1:${address.port}/none.git`);
+  const started = Date.now();
+  const { ok, output } = askingOrigin(repository, ["fetch", "--quiet", "origin"], 1000);
+  assert.deepEqual({ ok, output }, { ok: false, output: "git gave no answer within 1 s, and was stopped" });
+  assert.ok(Date.now() - started < 20_000);
+  server.close();
+
+  // A hook of the push says what git was told of the person who is not there to answer.
+  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+  const hook = '#!/bin/sh\necho "$GIT_TERMINAL_PROMPT $GCM_INTERACTIVE"\nexit 1\n';
+  writeFileSync(join(repository, ".git", "hooks", "pre-push"), hook, { mode: 0o755 });
+  mustGit(repository, "remote", "set-url", "origin", temporaryRepository());
+  commitFile(repository, "a.txt", "a\n");
+  assert.match(askingOrigin(repository, ["push", "origin", "HEAD:refs/heads/new"]).output, /^0 never$/m);
+});
+
+test("an origin that wants a password opens no window of the system's, and a program that git was given answers", async () => {
+  const repository = temporaryRepository();
+  // The server is on a thread of its own, since this one waits for git: it lets nobody in, and says its port.
+  const text =
+    "const server = require('node:http').createServer((_, answer) => answer.writeHead(401, { 'WWW-Authenticate': 'Basic realm=\"x\"' }).end()); " +
+    "server.listen(0, '127.0.0.1', () => require('node:worker_threads').parentPort.postMessage(server.address().port));";
+  const server = new Worker(text, { eval: true });
+  const [port] = await once(server, "message");
+  mustGit(repository, "remote", "add", "origin", `http://127.0.0.1:${String(port)}/none.git`);
+  const folder = temporaryFolder().replaceAll("\\", "/");
+  const asks = (name: string): string => {
+    writeFileSync(join(folder, name), `#!/bin/sh\necho x > '${folder}/${name}.ran'\necho made-up\n`, { mode: 0o755 });
+    return `${folder}/${name}`;
+  };
+  const before = { SSH_ASKPASS: process.env["SSH_ASKPASS"], GIT_ASKPASS: process.env["GIT_ASKPASS"] };
+  try {
+    delete process.env["GIT_ASKPASS"];
+    process.env["SSH_ASKPASS"] = asks("window");
+    const refused = askingOrigin(repository, ["fetch", "--quiet", "origin"]);
+    assert.equal(refused.ok, false);
+    assert.match(refused.output, /terminal prompts disabled/);
+    assert.ok(!existsSync(join(folder, "window.ran")));
+    process.env["GIT_ASKPASS"] = asks("given");
+    assert.equal(askingOrigin(repository, ["fetch", "--quiet", "origin"]).ok, false);
+    assert.ok(existsSync(join(folder, "given.ran")));
+  } finally {
+    for (const [name, value] of Object.entries(before))
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+    await server.terminate();
+  }
+});
+
+test("an answer that is longer than what is read of git is said to be so", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "long.txt", "a".repeat(65 * 1024 * 1024));
+  assert.throws(() => mustGit(repository, "show", "HEAD:long.txt"), /git show answered with more than the 64 MiB/);
 });

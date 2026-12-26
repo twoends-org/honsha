@@ -71,6 +71,9 @@ test("each setting is a line, and where none differs nothing is asked of the per
   const { lines } = said(showSettings, joinedProject(), hostFor);
   assert.deepEqual(words(lines), ["ok", "ok", "ok", "ok", "ok"]);
   assert.match(lines[0] ?? "", /^ok {7}on Example: the merge by a squash alone/);
+  // A host does not say of a branch's rules whom they let pass: the lines of the two that are such rules tell it.
+  const unseen = lines.map((line) => line.endsWith(". Whom a rule there lets pass is not seen"));
+  assert.deepEqual(unseen, [false, false, true, true, false]);
   assert.deepEqual(written, []);
 });
 

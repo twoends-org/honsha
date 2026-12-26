@@ -22,6 +22,8 @@
 - **Newer versions**: each commit of the default branch is one. The start of a session in a project that has joined asks the
   repository that the manifest names for its last commit, once a day and for six seconds at most, and `honsha doctor`
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
+- **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
+  counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
 - **Trust**: whoever runs a session in a repository that holds a `honsha.json`. Elsewhere the plugin does nothing, but
   refuse an agent of its own that is started with more than the line of its pack. Its guards stop a session's mistakes
   and are no boundary: that is the host's protection of the default branch. The checks run the code of a change before
@@ -108,7 +110,8 @@ which ones the plugin wants and in which words, and a module that has every chan
   hold, and it is named after the branch and the commit that it was begun on. Its pack holds the patch of each commit too,
   since a branch that is pushed sends each out as it is. `honsha review ask` keeps what the person asked, and the review
   reads the change against it. With `guards` off too, `honsha publish` pushes the change to the default branch, only where
-  the checks pass and the last round passed on that very commit, and then runs the commands of `publish`. It goes out as
+  the checks pass and the last round passed on that very commit, and then runs the commands of `publish`, where the folder
+  still holds what went out and nothing else: elsewhere it says that they did not run, and ends with an error. It goes out as
   one commit, with the files of the one that was judged and the first line of what was asked as its message. The branch
   here follows once the push succeeded, and a run that did not learn of its push finds it out the next time. With `guards`
   on, the session pushes a branch and the person merges.
@@ -153,7 +156,7 @@ is said nowhere else is `site/path.json`: the steps of a change, and what each m
 
 - The build stops where a module, a command, a skill or an agent has no words, and `dev/site.test.ts` runs it.
 - To know a plugin's declarations is to run its code. The pipeline runs the other plugin's in a job by itself, which prints
-  them, and the job that makes the page takes them as data: what is pushed there changes what is said of that plugin alone.
+  them, and the job that makes the page takes them as data, and stops where it is given none.
 - Every text is escaped as it goes in. The page loads nothing from another address, and its policy
   (`Content-Security-Policy`) refuses it; its typeface lies in `site/fonts/`, with its licence.
 - Without its script the page shows everything, one thing below the other. What the map says with modules off is in

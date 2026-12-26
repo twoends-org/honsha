@@ -99,6 +99,14 @@ test("on a Node.js too old, outside a project that has joined no hook says anyth
   }
 });
 
+test("on a Node.js too old, a repository inside a project's folder has not joined by the profile above it", () => {
+  const inside = join(project(), "inside");
+  mkdirSync(join(inside, "src"), { recursive: true });
+  writeFileSync(join(inside, ".git"), "gitdir: elsewhere\n");
+  const input = JSON.stringify({ cwd: join(inside, "src") });
+  for (const hook of HOOKS) assert.deepEqual(start(hook, { older: true, input }), SILENT, hook);
+});
+
 test("on a Node.js too old, a folder whose profile is a link has not joined, as on one that runs the plugin", () => {
   const folder = temporaryRepository();
   // A junction, which Windows lets anyone make; elsewhere a link to a folder.

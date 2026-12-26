@@ -1,10 +1,19 @@
 import assert from "node:assert/strict";
-import { existsSync, mkdirSync, readFileSync, realpathSync, rmSync, symlinkSync, writeFileSync } from "node:fs";
+import {
+  existsSync,
+  mkdirSync,
+  readFileSync,
+  realpathSync,
+  renameSync,
+  rmSync,
+  symlinkSync,
+  writeFileSync,
+} from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "./git.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
-import { removeWorktree, type Worktree, worktrees } from "./worktrees.ts";
+import { removeWorktree, treeAt, type Worktree, worktrees } from "./worktrees.ts";
 
 isolateGit();
 
@@ -172,4 +181,17 @@ test("a folder that cannot be removed whole, as one that a running program holds
   );
   assert.equal(registered(repository), 2);
   assert.ok(existsSync(join(tree, ".gitignore")));
+});
+
+test("a commit is read in a copy that goes, and a worktree whose folder is away meanwhile is not forgotten", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "one\n");
+  const away = join(temporaryFolder(), "away");
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", away);
+  renameSync(away, `${away}-elsewhere`);
+  assert.equal(
+    treeAt(repository, "HEAD", (tree) => readFileSync(join(tree, "a.txt"), "utf8")),
+    "one\n",
+  );
+  assert.equal(worktrees(repository)?.length, 2);
 });

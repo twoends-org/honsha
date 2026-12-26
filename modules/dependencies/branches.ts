@@ -1,7 +1,7 @@
 // The other branches, here and on origin, and which files the merge of each would change on the default one: what a work
 // asks before it changes a file that two works cannot change at once.
 
-import { attributesPassedOver, gitValue, mustDiffNames, mustGit, tryGit } from "../../base/git.ts";
+import { askingOrigin, attributesPassedOver, gitValue, mustDiffNames, mustGit, tryGit } from "../../base/git.ts";
 
 export interface OtherBranch {
   /** Where it is: `here`, `on origin`, or both. */
@@ -71,10 +71,10 @@ function tipsUnder(root: string, folder: string): Tip[] {
  * `honsha work clear` cleared here does not come back.
  */
 export function askOrigin(root: string, defaultBranch: string): Tip[] | null {
-  if (!tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok) return null;
-  const listed = gitValue(root, "ls-remote", "--heads", "origin");
-  if (listed === null) return null;
-  const tips = originTips(listed);
+  if (!askingOrigin(root, ["fetch", "--quiet", "origin", defaultBranch]).ok) return null;
+  const listed = askingOrigin(root, ["ls-remote", "--heads", "origin"]);
+  if (!listed.ok) return null;
+  const tips = originTips(listed.stdout);
   const here = new Set(
     inParts(tips.map(({ commit }) => commit)).flatMap((part) =>
       mustGit(root, "rev-list", "--no-walk", "--ignore-missing", ...part).split("\n"),
@@ -82,7 +82,8 @@ export function askOrigin(root: string, defaultBranch: string): Tip[] | null {
   );
   const lacking = tips.filter(({ commit }) => !here.has(commit)).map(({ name }) => `refs/heads/${name}`);
   for (const part of inParts(lacking)) {
-    if (!tryGit(root, "fetch", "--quiet", "--no-tags", "--no-prune", "--refmap=", "origin", ...part).ok) return null;
+    if (!askingOrigin(root, ["fetch", "--quiet", "--no-tags", "--no-prune", "--refmap=", "origin", ...part]).ok)
+      return null;
   }
   return tips;
 }

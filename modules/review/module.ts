@@ -62,7 +62,7 @@ const review: Module = {
       name: "publish",
       takes: "",
       summary:
-        "Where the project's changes are made on the default branch: push the change as one commit, under the first line of what was asked, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`.",
+        "Where the project's changes are made on the default branch: push the change as one commit, under the first line of what was asked, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`, where the folder holds that commit and nothing else.",
       run: (_, folder, log) => (load("./publish.ts") as typeof import("./publish.ts")).publish(folder, log),
     },
   ],

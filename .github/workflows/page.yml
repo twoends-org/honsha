@@ -40,7 +40,9 @@ jobs:
           node-version: 26
       # Asked before any code of that repository runs: the page is made from the documents of the same commit.
       - id: commit
-        run: echo "commit=$(git -C honsha-hub rev-parse HEAD)" >> "$GITHUB_OUTPUT"
+        run: |
+          commit=$(git -C honsha-hub rev-parse HEAD)
+          echo "commit=$commit" >> "$GITHUB_OUTPUT"
       - id: declared
         run: |
           declared=$(node honsha/dev/site.ts --declared honsha-hub)

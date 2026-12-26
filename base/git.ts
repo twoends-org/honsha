@@ -28,10 +28,14 @@ function explained(status: number | null, output: string): string {
  */
 const RUN_HOOKS = new Set(["commit", "merge", "push", "switch", "worktree"]);
 
+/** What git may answer at most, in MiB: what is longer is read by nobody. */
+const MOST_MIB = 64;
+
 function run(
   folder: string,
   args: string[],
   more: Record<string, string> = {},
+  most?: number,
 ): GitOutcome & { answer: string; stdout: string } {
   // A path is read as its name is: left to itself, git writes one with letters beyond ASCII in quotes and escapes,
   // and a path that is matched against a name would then match nothing.
@@ -42,10 +46,17 @@ function run(
     {
       cwd: folder,
       encoding: "utf8",
-      maxBuffer: 64 * 1024 * 1024,
+      maxBuffer: MOST_MIB * 1024 * 1024,
+      timeout: most,
       env: { ...hostEnvironment(), ...more },
     },
   );
+  if (result.error !== undefined && "code" in result.error && result.error.code === "ETIMEDOUT") {
+    const output = `git gave no answer within ${(most ?? 0) / 1000} s, and was stopped`;
+    return { ok: false, answer: "", stdout: "", output };
+  }
+  if (result.error !== undefined && "code" in result.error && result.error.code === "ENOBUFS")
+    throw new Error(`git ${args[0]} answered with more than the ${MOST_MIB} MiB that are read of it, in ${folder}`);
   if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
   return {
     ok: result.status === 0,
@@ -74,7 +85,7 @@ export function gitValue(folder: string, ...args: string[]): string | null {
 
 /**
  * Makes a commit out of a tree with no branch that moves, and gives its hash. It is dated as the commit `like`: made
- * again out of the same, by the same person, it is the same commit.
+ * again out of the same, by the same person, it is the same commit, but where a signature holds the time it was made at.
  */
 export function commitTree(folder: string, like: string, ...args: string[]): string {
   const date = must(folder, ["log", "-1", "--no-show-signature", "--format=%cI", like]).answer;
@@ -171,6 +182,30 @@ export function tryGit(folder: string, ...args: string[]): GitOutcome {
   return { ok, output };
 }
 
+/**
+ * What has git ask nobody for a password, in the terminal, by its credential manager or by the system's window, which
+ * Git for Windows names in SSH_ASKPASS: a session could not answer, and would wait. A program that the person or their
+ * editor gave git itself, by GIT_ASKPASS or `core.askPass`, is where their credentials are, and goes on answering.
+ */
+const ASKS_NOBODY = { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", SSH_ASKPASS: "" };
+
+/** How long a git that asks origin may take, in milliseconds; a push also runs the project's own hook. */
+const ORIGIN_MS = 2 * 60 * 1000;
+const PUSH_MS = 15 * 60 * 1000;
+
+/**
+ * Runs a git that reaches origin, and so may wait on a host that does not answer: a `fetch`, a `push` or an
+ * `ls-remote`. It is stopped once it is past its limit, and its failure, which the caller explains, then says so.
+ */
+export function askingOrigin(
+  folder: string,
+  args: ["fetch" | "ls-remote" | "push", ...string[]],
+  most = args[0] === "push" ? PUSH_MS : ORIGIN_MS,
+): GitOutcome & { stdout: string } {
+  const { ok, output, stdout } = run(folder, args, ASKS_NOBODY, most);
+  return { ok, output, stdout };
+}
+
 /** How long the plugin waits for the host of its own repository, in milliseconds: a session waits for it to start. */
 const PUBLISHED_MS = 6000;
 
@@ -184,7 +219,7 @@ export function publishedHead(address: string, most = PUBLISHED_MS): string | nu
     encoding: "utf8",
     timeout: most,
     stdio: ["ignore", "pipe", "ignore"],
-    env: { ...hostEnvironment(), GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never" },
+    env: { ...hostEnvironment(), ...ASKS_NOBODY },
   });
   return result.status === 0 ? (/^[0-9a-f]+(?=\tHEAD$)/m.exec(result.stdout)?.[0] ?? null) : null;
 }

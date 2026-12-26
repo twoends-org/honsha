@@ -7,7 +7,7 @@ import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runInShell } from "../../base/commands.ts";
 import { passGates } from "../../base/gates.ts";
-import { commitTree, git, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
+import { askingOrigin, commitTree, git, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
@@ -19,7 +19,8 @@ const SENT = { out: "refs/honsha/sent", judged: "refs/honsha/judged" };
 
 /**
  * The commit that a change goes out as: on its base, with the files of the one that was judged, by its tree, under the
- * title that was read. After a push that failed it is the same one again, which origin may be taking still.
+ * title that was read. After a push that failed it is the same one again, which origin may be taking still, but
+ * where the person signs, since a signature may hold the time that it was made at: git refuses then the second of two.
  */
 function joined(root: string, base: string, head: string, title: string): string {
   // Unlike `git commit`, this one does not sign by itself where the person signs their commits.
@@ -54,8 +55,8 @@ function notReady({ root, profile }: Project): string | null {
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") return `there are changes that are not committed:\n${uncommitted}`;
   // What git says of a fetch that failed is not shown: it may hold the address of origin, credentials and all.
-  if (!tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok)
-    return `origin did not answer for ${defaultBranch}, so what is there is not known`;
+  if (!askingOrigin(root, ["fetch", "--quiet", "origin", defaultBranch]).ok)
+    return `origin did not answer for ${defaultBranch}, so what is there is not known. Where it is only slow, the person runs \`git fetch origin\` by hand, which has no limit of time`;
   const behind = followOut(root, defaultBranch);
   if (behind !== null) return behind;
   if (!tryGit(root, "merge-base", "--is-ancestor", `refs/remotes/origin/${defaultBranch}`, "HEAD").ok)
@@ -63,9 +64,17 @@ function notReady({ root, profile }: Project): string | null {
   return null;
 }
 
-/** Runs the commands that bring what was published to where it is used. */
-function runAfter({ root, profile }: Project, log: Log): void {
+/**
+ * Runs the commands that bring what was published, the commit `out`, to where it is used. They run in this folder, and
+ * so only where it holds that commit and nothing else.
+ */
+function runAfter({ root, profile }: Project, out: string, log: Log): void {
   const { publish: commands } = profile as unknown as { publish: string[] };
+  if (commands.length === 0) return;
+  if (mustGit(root, "rev-parse", "HEAD") !== out || mustGit(root, "status", "--porcelain") !== "")
+    throw new Error(
+      `the change is published, and the commands of \`publish\` did not run: this folder holds something else than ${out.slice(0, 7)}, which went out. Once it holds that commit alone, or the next change goes out, \`honsha publish\` runs them`,
+    );
   const folder = stateFolder(root);
   mkdirSync(folder, { recursive: true });
   const logFile = join(folder, "publish.log");
@@ -101,7 +110,7 @@ export function publish(folder: string, log: Log): void {
   if (head === mustGit(root, "rev-parse", `refs/remotes/origin/${profile.defaultBranch}`)) {
     // A run that was cut short after its push, or whose commands failed, goes on from there.
     log(`${profile.defaultBranch} is published already, on ${head.slice(0, 7)}`);
-    return runAfter(project, log);
+    return runAfter(project, head, log);
   }
   const keeper = keeperOf(project);
   const asked = keeper.asked(project, log);
@@ -123,7 +132,7 @@ export function publish(folder: string, log: Log): void {
   // since: on top of a commit that came to origin meanwhile, the files that were judged would undo it.
   const count = mustGit(root, "rev-list", "--count", `${asked.change.base}..${head}`);
   const out = joined(root, asked.change.base, head, title);
-  const push = tryGit(root, "push", "origin", `${out}:refs/heads/${profile.defaultBranch}`);
+  const push = askingOrigin(root, ["push", "origin", `${out}:refs/heads/${profile.defaultBranch}`]);
   if (!push.ok)
     throw new Error(
       `the push failed, and nothing here has changed. Run this again once the way is clear:\n${withoutCredentials(push.output)}`,
@@ -140,5 +149,5 @@ export function publish(folder: string, log: Log): void {
   log("Tell the person what was published, and what was verified of it:");
   for (const proof of [...proves, ...verdicts.flatMap((each) => each.unproved)]) log(`- ${proof}`);
   // Last, since a command that fails ends this one: the change is out, and what was verified of it is said already.
-  runAfter(project, log);
+  runAfter(project, out, log);
 }

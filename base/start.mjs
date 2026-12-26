@@ -8,7 +8,7 @@
 // joined. In one, the session is told at its start, and every edit is refused: no hook can say whether an edit is
 // inside a piece of work. The other hooks let the session go on, for what they would refuse they cannot read.
 
-import { lstatSync, readFileSync } from "node:fs";
+import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 
 const MINIMUM = 26;
@@ -25,7 +25,10 @@ function holdsProfile(folder) {
   }
 }
 
-/** The folder of the session, which the platform gives a hook on its input, where it is in a project that has joined. */
+/**
+ * Whether the folder of the session, which the platform gives a hook on its input, is in a project that has joined: a
+ * profile above the top of the repository that holds the folder is another's, as `findProjectRoot` takes it.
+ */
 function inProject() {
   let folder;
   try {
@@ -38,7 +41,7 @@ function inProject() {
   for (;;) {
     if (holdsProfile(folder)) return true;
     const parent = dirname(folder);
-    if (parent === folder) return false;
+    if (parent === folder || existsSync(join(folder, ".git"))) return false;
     folder = parent;
   }
 }

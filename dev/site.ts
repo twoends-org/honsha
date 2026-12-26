@@ -173,9 +173,14 @@ const isDeclared = (value: unknown): value is Declared =>
 
 /** The declarations that another job printed, read as data. */
 export function readDeclared(text: string): Declared[] {
-  const declared: unknown = JSON.parse(text);
-  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(isDeclared))
-    throw new Error("the declarations of the hub's plugin are not in the form that `--declared` prints");
+  const wrong = "the declarations of the hub's plugin, in HUB_DECLARED, are not in the form that `--declared` prints";
+  let declared: unknown;
+  try {
+    declared = JSON.parse(text);
+  } catch {
+    throw new Error(wrong);
+  }
+  if (!Array.isArray(declared) || declared.length === 0 || !declared.every(isDeclared)) throw new Error(wrong);
   return declared;
 }
 
@@ -394,5 +399,7 @@ if (import.meta.main) {
   }
   const declared = process.env["HUB_DECLARED"];
   if (first === "--declared") process.stdout.write(`${JSON.stringify(declaredIn(resolve(second)))}\n`);
+  else if (declared === undefined && process.env["CI"] !== undefined)
+    throw new Error("in a pipeline the page is made from HUB_DECLARED, and none of the hub's code runs beside it");
   else buildSite(resolve(first), resolve(second), declared === undefined ? undefined : readDeclared(declared));
 }

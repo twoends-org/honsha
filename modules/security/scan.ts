@@ -130,6 +130,15 @@ export function missingScanner(scans: ScanResult[]): string | null {
     : null;
 }
 
+/** How long a scan may take, in milliseconds: OSV-Scanner asks a service, which may not answer. */
+const SCAN_MS = 10 * 60 * 1000;
+
+/** Why a scanner that is there gave no answer. */
+const silence = (scanner: string, error: NodeJS.ErrnoException, most: number): string =>
+  error.code === "ETIMEDOUT"
+    ? `${scanner} had not ended after ${most / 1000} s, and was stopped`
+    : `${scanner} did not start`;
+
 const slashes = (path: string): string => path.replaceAll("\\", "/");
 
 interface SecretScan {
@@ -139,6 +148,8 @@ interface SecretScan {
   command?: string;
   /** What has gitleaks's git pass over the repository's attributes, and another in the tests. */
   passedOver?: typeof attributesPassedOver;
+  /** How long it may take, in milliseconds. */
+  most?: number;
 }
 
 const NOT_READ =
@@ -179,7 +190,7 @@ function manyMerged(root: string, commits: string | undefined): string[] {
 export function scanSecrets(
   root: string,
   folder: string,
-  { commits, command = GITLEAKS.name, passedOver = attributesPassedOver }: SecretScan = {},
+  { commits, command = GITLEAKS.name, passedOver = attributesPassedOver, most = SCAN_MS }: SecretScan = {},
 ): ScanResult {
   mkdirSync(folder, { recursive: true });
   const report = join(folder, "gitleaks.json");
@@ -211,6 +222,7 @@ export function scanSecrets(
   const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], {
     cwd: root,
     encoding: "utf8",
+    timeout: most,
     env: gitStarterEnvironment(attributes === null ? {} : { GIT_ATTR_SOURCE: attributes }),
   });
   // Only a command that is not there is "not installed": one that is there and does not start has failed.
@@ -229,7 +241,7 @@ export function scanSecrets(
       what: "secrets",
       scanner: GITLEAKS.name,
       state: "failed",
-      detail: `${GITLEAKS.name} did not start`,
+      detail: silence(GITLEAKS.name, result.error, most),
       log: slashes(said),
     };
   }
@@ -244,9 +256,9 @@ export function scanSecrets(
   const log = slashes(written === null ? said : report);
   const read = commits === undefined ? "the history" : "the change's commits";
   const outcome = readGitleaks(result.status, written, read);
+  if (outcome.state === "failed") return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
   const unread = [...(attributes === null ? [NOT_READ] : []), ...manyMerged(root, commits)];
-  if (outcome.state === "failed" || unread.length === 0)
-    return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
+  if (unread.length === 0) return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
   const detail = [outcome.detail, ...unread].join(", ");
   return outcome.state === "clean"
     ? { what: "secrets", scanner: GITLEAKS.name, state: "partial", detail, log: null }
@@ -275,6 +287,7 @@ export function scanDependencies(
   folder: string,
   command = OSV.name,
   more: readonly string[] = [],
+  most = SCAN_MS,
 ): ScanResult {
   mkdirSync(folder, { recursive: true });
   const report = join(folder, "osv-scanner.json");
@@ -298,6 +311,7 @@ export function scanDependencies(
       cwd: root,
       encoding: "utf8",
       maxBuffer: 256 * 1024 * 1024,
+      timeout: most,
       env: gitStarterEnvironment(),
     },
   );
@@ -307,7 +321,7 @@ export function scanDependencies(
   }
   if (result.error) {
     writeFileSync(said, `${result.error.message}\n`);
-    return { ...base, state: "failed", detail: `${OSV.name} did not start`, log: slashes(said) };
+    return { ...base, state: "failed", detail: silence(OSV.name, result.error, most), log: slashes(said) };
   }
   const outcome = readOsv(result.status, result.stdout);
   if (outcome.state === "nothing") return { ...base, ...outcome, log: null };

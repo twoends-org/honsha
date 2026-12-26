@@ -87,6 +87,16 @@ test("the page is made from declarations that are data, with none of the other p
   assert.equal(made.status, 0, made.stderr);
   assert.ok(readFileSync(join(out, "index.html"), "utf8").includes('<article id="honsha-hub-one">'));
   assert.ok(!existsSync(ran));
+
+  // A pipeline that does not give them is stopped: this code would run there where the page is made.
+  const { HUB_DECLARED: _, ...without } = process.env;
+  const stopped = spawnSync(process.execPath, [join(PLUGIN_ROOT, "dev", "site.ts"), folder, out], {
+    encoding: "utf8",
+    env: { ...without, CI: "true" },
+  });
+  assert.notEqual(stopped.status, 0);
+  assert.match(stopped.stderr, /in a pipeline the page is made from HUB_DECLARED/);
+  assert.ok(!existsSync(ran));
 });
 
 test("declarations in another form are refused, a name that leads to another folder among them", () => {
@@ -102,6 +112,7 @@ test("declarations in another form are refused, a name that leads to another fol
     [{ ...one, turns: undefined }],
   ])
     assert.throws(() => readDeclared(JSON.stringify(wrong)), /not in the form that `--declared` prints/);
+  assert.throws(() => readDeclared(""), /HUB_DECLARED, are not in the form/);
 });
 
 test("a table is read by its cells, and a section that is not there is an error", () => {

@@ -1,7 +1,7 @@
 // What the person merged: the default branch brought to where the host has it, and what the merged works left on this
 // machine, their branches and their worktrees, cleared.
 
-import { diffArgs, git, gitValue, tryGit } from "../../base/git.ts";
+import { askingOrigin, diffArgs, git, gitValue, tryGit } from "../../base/git.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { removeWorktree, type Worktree, worktrees } from "../../base/worktrees.ts";
 import { BRANCH_PREFIX, nameOfBranch, WORK_FOLDER } from "./work-file.ts";
@@ -21,7 +21,7 @@ export const WORK_REFS = [`refs/heads/${BRANCH_PREFIX}`, `refs/remotes/origin/${
 export function catchUp(root: string, { defaultBranch, provider }: Project["profile"], log: Log): void {
   if (provider === "none") return;
   const remote = `origin/${defaultBranch}`;
-  if (!tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok)
+  if (!askingOrigin(root, ["fetch", "--quiet", "origin", defaultBranch]).ok)
     log(`warning  origin did not answer, so ${defaultBranch} may be behind it`);
   const local = `refs/heads/${defaultBranch}`;
   const behind = Number(git(root, "rev-list", "--count", `${local}..refs/remotes/${remote}`) ?? 0);
@@ -84,16 +84,7 @@ export const unsure = (output: string): { unsure: string } => ({
  * parents too. Each path is given as it is written, and not as a pattern.
  */
 export function heldInOwnCommits(root: string, local: string, ref: string): "held" | "not" | { unsure: string } {
-  const log = [
-    "log",
-    "-z",
-    "-c",
-    "--format=",
-    "--name-only",
-    "--no-renames",
-    "--ignore-submodules=none",
-    "--no-relative",
-  ];
+  const log = ["log", "-z", "-c", "--format=", "--name-only", "--no-renames", "--ignore-submodules=none"];
   log.push(`${local}..${ref}`);
   // As git wrote them: a name that begins or ends with a space is another file's once trimmed.
   const listed = gitValue(root, ...log);

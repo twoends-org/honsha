@@ -3,7 +3,7 @@
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, mustGit, mustGitNames, tryGit } from "../../base/git.ts";
+import { askingOrigin, git, mustGit, mustGitNames, tryGit } from "../../base/git.ts";
 import type { Merge } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
@@ -121,8 +121,10 @@ export function workUpdate(folder: string, log: Log): void {
   const { defaultBranch, provider } = profile;
   const hosted = provider !== "none";
   // What git says of a fetch that failed is not shown: it may hold the address of origin, credentials and all.
-  if (hosted && !tryGit(root, "fetch", "--quiet", "origin", defaultBranch).ok) {
-    throw new Error("origin did not answer, so nothing was brought in: run this again once it does");
+  if (hosted && !askingOrigin(root, ["fetch", "--quiet", "origin", defaultBranch]).ok) {
+    throw new Error(
+      "origin did not answer, so nothing was brought in: run this again once it does. Where it is only slow, the person runs `git fetch origin` by hand, which has no limit of time",
+    );
   }
   const from = hosted ? `origin/${defaultBranch}` : defaultBranch;
   const ref = hosted ? `refs/remotes/${from}` : `refs/heads/${from}`;

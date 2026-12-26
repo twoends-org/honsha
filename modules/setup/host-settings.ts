@@ -14,12 +14,17 @@ const APPLY_SECONDS = 60;
 export const BETWEEN =
   "between two reviews of the upkeep nothing else tells of a vulnerability that is found in a dependency the project holds already";
 
+/** A rule may name some that it does not hold, and a host does not say of a branch's rules which these are. */
+const PASSED = "Whom a rule there lets pass is not seen";
+
 interface Wanted {
   setting: Setting;
   /** What it is, as a name. */
   name: string;
   /** What the project goes without where it is not so. */
   without: string;
+  /** What the host does not say of it where it is so. */
+  unseen?: string;
 }
 
 /** What the plugin wants there: a pull request only where a module that is on takes every change in by one. */
@@ -38,10 +43,12 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Proj
     history: {
       name: `the protection of ${branch} from being deleted or rewritten`,
       without: "nothing there stops a push that does either and that the guards here miss",
+      unseen: PASSED,
     },
     pullRequest: {
       name: `the rule that a change goes into ${branch} by a pull request alone`,
       without: "nothing there stops a push that the guards here miss",
+      unseen: PASSED,
     },
     warnings: { name: `the warnings of vulnerable dependencies (${warnings})`, without: BETWEEN },
   };
@@ -52,8 +59,12 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Proj
 }
 
 /** One setting in a line, after a word of the doctor's. */
-export function settingLine(host: string, { name, without }: Omit<Wanted, "setting">, is: "yes" | "no" | NotDone) {
-  if (is === "yes") return `ok       on ${host}: ${name}`;
+export function settingLine(
+  host: string,
+  { name, without, unseen }: Omit<Wanted, "setting">,
+  is: "yes" | "no" | NotDone,
+) {
+  if (is === "yes") return `ok       on ${host}: ${name}${unseen === undefined ? "" : `. ${unseen}`}`;
   if (is === "no") return `missing  on ${host}: ${name}. Without it ${without}`;
   if ("refused" in is)
     return `missing  on ${host}: ${name}, which it does not offer to this repository (${is.refused}). Without it ${without}`;

@@ -260,6 +260,18 @@ test("a scanner of dependencies that is not installed is said, with what its abs
   );
 });
 
+test("a scanner that does not end is stopped at its limit, and nothing is known", () => {
+  // The scanners' words begin with `git` and `scan`: with Node.js as the command, a file of that name stands for each.
+  const root = temporaryRepository();
+  for (const name of ["git", "scan"]) writeFileSync(join(root, name), "setTimeout(() => {}, 60_000);\n");
+  const [folder, command, most] = [temporaryFolder(), process.execPath, 1000];
+  for (const [scanner, { state, detail }] of [
+    ["gitleaks", scanSecrets(root, folder, { command, most })],
+    ["osv-scanner", scanDependencies(root, folder, command, [], most)],
+  ] as const)
+    assert.deepEqual([state, detail], ["failed", `${scanner} had not ended after 1 s, and was stopped`]);
+});
+
 test("the scan of the packages asks the scanner for all of them, and the scan for vulnerabilities does not", () => {
   // The scanner's words are `scan source …`: with Node.js as the command, a file of that name stands for the scanner.
   const root = temporaryFolder();
@@ -350,7 +362,9 @@ test(
       "secrets, gitleaks: no secret in the history, but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)",
     );
     commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
-    assert.equal(scanSecrets(repository, temporaryFolder(), old).state, "findings");
+    const found = scanSecrets(repository, temporaryFolder(), old);
+    assert.equal(found.state, "findings");
+    assert.ok(found.detail.includes("git is older than 2.41"), found.detail);
   },
 );
 
@@ -400,6 +414,39 @@ test(
     const entry = `condition = "AND"\npaths = ['''^(b/)?a\\.js$''']\nregexes = ['''^${token}$''']\n`;
     writeFileSync(join(repository, ".gitleaks.toml"), `[extend]\nuseDefault = true\n\n[[allowlists]]\n${entry}`);
     assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).state, "clean");
+    // The same value in the same file, in a commit that is no merge.
+    commitFile(repository, "a.js", "one\n");
+    commitFile(repository, "a.js", `export const token = "${token}";\n`);
+    assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).state, "clean");
+  },
+);
+
+test(
+  "a conflict that was solved as git left it hides neither what is beside it nor an older commit",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const held = (file: string): void => commitFile(repository, file, `export const token = "${madeUpToken()}";\n`);
+    commitFile(repository, "kept.txt", "one\n");
+    held("old.js");
+    mustGit(repository, "switch", "--quiet", "--create", "side");
+    mustGit(repository, "rm", "--quiet", "kept.txt");
+    mustGit(repository, "commit", "--quiet", "--message", "Take a file away");
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "kept.txt", "two\n");
+    tryGit(repository, "merge", "--quiet", "--no-commit", "side");
+    mustGit(repository, "add", "--", "kept.txt");
+    mustGit(repository, "commit", "--quiet", "--message", "Merge");
+    // Git's line on the conflict stands alone there, with no line of the file below it.
+    assert.match(
+      mustGit(repository, "show", "--diff-merges=remerge", "--format="),
+      /^diff --git .+\nremerge CONFLICT .+$/,
+    );
+    assert.match(scanSecrets(repository, temporaryFolder()).detail, /^1 finding, /);
+    writeFileSync(join(repository, "zz.js"), `export const token = "${madeUpToken()}";\n`);
+    mustGit(repository, "add", "--", "zz.js");
+    mustGit(repository, "commit", "--quiet", "--amend", "--no-edit");
+    assert.match(scanSecrets(repository, temporaryFolder()).detail, /^2 findings, /);
   },
 );
 

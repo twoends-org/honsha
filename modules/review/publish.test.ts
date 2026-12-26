@@ -98,10 +98,12 @@ test("where the push fails nothing is lost, and the next run sends the change ou
   accept();
   // Origin may be taking the first push still: the same commit is sent again, and no other.
   const sent = mustGit(repository, "rev-parse", "refs/honsha/sent");
+  process.env.GIT_AUTHOR_DATE = "2001-02-03T04:05:06Z";
   process.env.GIT_COMMITTER_DATE = "2001-02-03T04:05:06Z";
   try {
     runPublish(repository);
   } finally {
+    delete process.env.GIT_AUTHOR_DATE;
     delete process.env.GIT_COMMITTER_DATE;
   }
   assert.equal(onOrigin(origin), sent);
@@ -156,6 +158,32 @@ test("a commit that the branch took while the change was pushed is kept, and bec
   assert.equal(mustGit(repository, "rev-parse", "HEAD^"), onOrigin(origin));
   // What was asked of the change that is out is not read again for this one.
   assert.throws(() => runPublish(repository), /nothing says it of this one/);
+});
+
+/** Publishes while the push does something to the folder, and gives the project back. */
+function publishedDuring(does: string): string {
+  const { repository, origin } = reviewed({ publish: ["node --version"] });
+  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
+  writeFileSync(join(repository, ".git", "hooks", "pre-push"), `#!/bin/sh\n${does}\n`, { mode: 0o755 });
+  const before = onOrigin(origin);
+  const lines: string[] = [];
+  assert.throws(
+    () => publish(repository, (line) => lines.push(line)),
+    /the change is published, and the commands of `publish` did not run: this folder holds something else than/,
+  );
+  assert.notEqual(onOrigin(origin), before);
+  assert.doesNotMatch(lines.join("\n"), /^ran /m);
+  return repository;
+}
+
+test("the project's commands do not run in a folder that holds something else than what went out", () => {
+  // A commit that nobody published leaves nothing uncommitted.
+  const later = publishedDuring("git commit --quiet --allow-empty --message later");
+  assert.equal(mustGit(later, "status", "--porcelain"), "");
+  const repository = publishedDuring("echo other > src.txt");
+  // The next run goes on from there, once the folder holds that commit alone.
+  mustGit(repository, "restore", ".");
+  assert.match(runPublish(repository), /^ran {6}node --version$/m);
 });
 
 test("commits of origin that say other than those here are not followed, though they hold the same files", () => {
