@@ -74,7 +74,11 @@ for (const host of hosts()) {
       for (const line of EXAMPLES.approves) assert.match(refused(line) ?? "", /The person approves/, line);
       for (const line of EXAMPLES.settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
       for (const line of EXAMPLES.accounts ?? [])
-        assert.match(refused(line) ?? "", /The person chooses the account/, line);
+        assert.match(
+          refused(line) ?? "",
+          /The person chooses the account .+ and the rights of its sign-in: .+ give them its line/,
+          line,
+        );
       for (const line of EXAMPLES.allowed) assert.equal(refused(line), null, line);
     });
 

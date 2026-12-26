@@ -26,22 +26,22 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 | `tools.ts`   | The host's command-line program, where it has one: how it is found and installed                 |
 | `testing.ts` | `EXAMPLES`, what the common tests try it with (`HostExamples` in `base/host-testing.ts`)         |
 
-| Of `host`  | What it is                                                                                                                                                                                                                                             |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `label`    | The host's name, as a person writes it                                                                                                                                                                                                                 |
-| `warnings` | What it calls its warnings of vulnerable dependencies                                                                                                                                                                                                  |
-| `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it                                                                                                                                                       |
-| `asked`    | What is asked on one repository: who can read it, each setting, read and put right (`Settings`), and the vulnerabilities that the host warns of today (`Warning`)                                                                                      |
-| `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text                                                                                                                                             |
-| `program`  | The host's own program, where it has one. The guards read each command of it                                                                                                                                                                           |
-| `refuses`  | Whether a command of that program merges, approves, changes the settings, the secrets or the collaborators, or has the session act as another account, by a change of the one that it works as or by the secret of another: each is the person's alone |
+| Of `host`  | What it is                                                                                                                                                                                                                                                                                        |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `label`    | The host's name, as a person writes it                                                                                                                                                                                                                                                            |
+| `warnings` | What it calls its warnings of vulnerable dependencies                                                                                                                                                                                                                                             |
+| `holds`    | Whether a remote's address is of this host. A repository that joins takes its `provider` from it                                                                                                                                                                                                  |
+| `asked`    | What is asked on one repository: who can read it, each setting, read and put right (`Settings`), and the vulnerabilities that the host warns of today (`Warning`)                                                                                                                                 |
+| `propose`  | The lines that open the pull request on the repository of `origin`, and that give an open one another text                                                                                                                                                                                        |
+| `program`  | The host's own program, where it has one. The guards read each command of it                                                                                                                                                                                                                      |
+| `refuses`  | Whether a command of that program merges, approves, changes the settings, the secrets or the collaborators, or has the session act as another account, by a change of the one that it works as or by the secret of another, or with other rights than its sign-in has: each is the person's alone |
 
 ## How to make one
 
 1. Copy `modules/github/`, and rename what is GitHub's.
 2. Write `EXAMPLES` first: the addresses, and every way in which the program merges, approves, changes the settings, the
    secrets and the collaborators, its direct calls to the host's interface among them, and has a session act as another
-   account that it holds. Run `node --test dev/hosts.test.ts`, and go on until it passes.
+   account that it holds, or with other rights than its sign-in has. Run `node --test dev/hosts.test.ts`, and go on until it passes.
 3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing. Ask of the repository of `origin`, whatever the program would
    choose by itself. `spawner` starts a program with no shell, and Windows starts no `.cmd` that way: a

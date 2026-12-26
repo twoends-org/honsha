@@ -11,7 +11,10 @@ export interface HostExamples {
   approves: string[];
   /** Lines that change the repository's settings, its branches' rules, its secrets or its collaborators. */
   settings: string[];
-  /** Lines that change the account that the program works as, or print the secret of another: null where it holds no account. */
+  /**
+   * Lines that change the account that the program works as or the rights of its sign-in, or print the secret of another:
+   * null where it holds no account.
+   */
   accounts: string[] | null;
   /** Lines of the same program that a session needs, to open a change and to read one. */
   allowed: string[];

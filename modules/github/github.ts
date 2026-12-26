@@ -210,17 +210,18 @@ function groupAndAction(words: string[]): string[] {
 /**
  * Whether `gh auth` has the session act as another account: gh may hold the person's own beside the one of the
  * sessions, and theirs may be what administers the repository. A token that is printed is an account too, for whoever
- * gives it back to gh: of one that is named, or by `status`, which prints that of each.
+ * gives it back to gh: of one that is named, or by `status`, which prints that of each. And so are other rights of the
+ * account in use, which `refresh` asks for or takes away: the person's yes in the browser would be to what they did not ask.
  */
 function changesAccount(action: string, words: string[]): boolean {
   if (action === "token") return words.some((word) => /^(-u|--user(=|$))/.test(word));
   if (action === "status") return words.some((word) => /^(-a*t|--show-token)/.test(word));
-  return /^(switch|login|logout)$/.test(action);
+  return /^(switch|login|logout|refresh)$/.test(action);
 }
 
 /**
  * Whether a command of `gh` merges, approves a pull request, or changes the repository's settings, by its own command
- * or through `gh api`, or changes the account that it works as.
+ * or through `gh api`, or changes the account that it works as or the rights of its sign-in.
  */
 export function refuses(words: string[]): "merges" | "approves" | "settings" | "account" | null {
   const [group, action = ""] = groupAndAction(words);

@@ -521,8 +521,9 @@ function hostRefusal(words: string[]): string | null {
       );
     if (does === "account")
       return (
-        "The person chooses the account that you work as on the host: you never change it, and never take the token " +
-        "of another. Tell them which command needs their account and why, and give them its line."
+        "The person chooses the account that you work as on the host, and the rights of its sign-in: you never change " +
+        "them, and never take the token of another. Tell them which command needs their account or the right, and why, " +
+        "and give them its line."
       );
   }
   return null;
@@ -549,7 +550,7 @@ function ownRefusal(words: string[]): string | null {
 
 /**
  * Why a shell's line is refused, in words for the session, or null where it may go on: it would do what is the
- * person's alone, to merge, to approve a pull request, to change the host's settings or the account there, to move the
+ * person's alone, to merge, to approve a pull request, to change the host's settings, the account there or its rights, to move the
  * default branch on the remote or to run a command of the plugin that is theirs, or it would skip the plugin's git
  * hooks, on a commit, a merge or a push or by setting `core.hooksPath`; or its commands cannot be told apart. It reads
  * the line as text, so it stops a mistake and is no boundary.
