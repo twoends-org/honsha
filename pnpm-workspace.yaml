@@ -1,5 +1,4 @@
-# A version of a package younger than seven days is refused: see the Rules of docs/project/conventions.md. The test
-# dev/release-age.test.ts holds every line of this file.
+# A version of a package younger than seven days is refused: one that was tampered with is most often withdrawn sooner.
 minimumReleaseAge: 10080
 minimumReleaseAgeStrict: true
 minimumReleaseAgeIgnoreMissingTime: false
