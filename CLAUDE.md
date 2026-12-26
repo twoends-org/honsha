@@ -15,8 +15,9 @@ meet elsewhere is closed here at once, in one session.
    a round passes. Correct what is real: a wrong behaviour, a hole in the security, an instruction that leads a session
    astray. Where rounds do not find less, make the approach simpler in place of one more patch.
 5. **Publish it** with `honsha publish`, without asking: it pushes the change to `main` as one commit and updates the
-   installed plugin, only where the checks and the review passed. Never push by hand, rewrite what is published or skip a
-   hook. A version that turns out wrong is corrected by publishing another.
+   installed plugin, only where the checks and the review passed. At each round the suite runs in Linux, in a container,
+   in about a minute; as the change is published it runs once on this machine too, which on Windows takes many. Never push
+   by hand, rewrite what is published or skip a hook. A version that turns out wrong is corrected by publishing another.
 6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
 
 What you notice outside the change, and is no hole in the security, is one item (`- …`) in `docs/notes.md`, which the periodic
@@ -30,6 +31,7 @@ read") changes only where it has to, and the commit says so.
 | To                                        | Run                                                |
 | ----------------------------------------- | -------------------------------------------------- |
 | Run the tests                             | `node --test`                                      |
+| Run them in Linux, on what is committed   | `node dev/linux.ts`                                |
 | Install what checks the scripts           | `pnpm install --frozen-lockfile`                   |
 | Check types, lint, unused code and format | `pnpm check`                                       |
 | Try a checkout for a session              | `claude --plugin-dir <this folder>`                |

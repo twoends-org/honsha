@@ -52,6 +52,17 @@ test("the plugin starts programs with the variable set, and a command of the pro
   // The launcher of Windows says "honsha" where the host said nothing: the host's word is still none.
   assert.equal(inFolder(folder, "honsha", script), '["1",null]');
 
+  // So does a command of the profile, however many processes stand between.
+  const command = `
+    const { runInShell } = await import(${moduleOf("commands.ts")});
+    const { readFileSync } = await import("node:fs");
+    runInShell(process.cwd(), "echo \${${VARIABLE}:-unset}", "said.log");
+    console.log(readFileSync("said.log", "utf8").trim());
+  `;
+  assert.equal(inFolder(temporaryFolder(), undefined, command), "unset");
+  assert.equal(inFolder(temporaryFolder(), "1", command), "1");
+  assert.equal(inFolder(temporaryFolder(), "honsha", command), "unset");
+
   // Git hands its environment on to the project's own hooks: what git gets is what the host says, too.
   const asked = `
     const { tryGit } = await import(${moduleOf("git.ts")});

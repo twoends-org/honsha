@@ -2,7 +2,7 @@
 import { existsSync } from "node:fs";
 import { join, win32 } from "node:path";
 import { git } from "./git.ts";
-import { hostEnvironment, spawnSync, type SpawnSyncOptionsWithStringEncoding } from "./programs.ts";
+import { hostEnvironment, spawnSync } from "./programs.ts";
 import type { Supervised } from "./supervise.ts";
 
 /**
@@ -64,19 +64,16 @@ export function runInShell(
   if (shell === null) return { status: null, started: false, why: `there is no \`sh\` for it: ${NO_SHELL}` };
   const launcher = process.platform === "win32" ? process.ppid : 0;
   const words = [shell, SCRIPT, String(limit ?? 0), String(process.pid), String(launcher)];
-  const options: SpawnSyncOptionsWithStringEncoding & { detached: true } = {
+  const { stdout, error } = spawnSync(process.execPath, [join(import.meta.dirname, "supervise.ts"), ...words], {
     cwd: root,
     encoding: "utf8",
     stdio: ["ignore", "pipe", "ignore"],
     env: { ...hostEnvironment(), [COMMAND]: command, [LOG]: logFile },
     windowsHide: true,
-    // On Windows the system ends what this process starts together with it, and the one that is to see its end with them.
-    detached: true,
-  };
-  const { stdout, error } = spawnSync(process.execPath, [join(import.meta.dirname, "supervise.ts"), ...words], options);
+  });
   if (error !== undefined) return { status: null, started: false, why: `the shell did not start: ${error.message}` };
   // One that was ended itself says nothing.
-  if (stdout === "") return { status: null, started: true, why: "what runs it was ended" };
+  if (stdout.trim() === "") return { status: null, started: true, why: "what runs it was ended" };
   const ended = JSON.parse(stdout) as Supervised;
   if (ended.late)
     return {

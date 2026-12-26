@@ -4,16 +4,16 @@
   "provider": "github",
   "public": true,
   "modulesOff": ["flow", "guards"],
-  "verify": [
-    "pnpm check",
-    "mkdir -p coverage && node --test --experimental-test-coverage --test-reporter=dot --test-reporter-destination=stdout --test-reporter=lcov --test-reporter-destination=coverage/lcov.info"
-  ],
+  "verify": ["pnpm check", "node dev/linux.ts"],
+  "verifyAtEnd": ["node --test --test-reporter=dot"],
   "coverageReport": "coverage/lcov.info",
   "coverageMinimum": 90,
   "sensitivePaths": [
     ".claude-plugin",
     "base",
     "bin",
+    "dev/linux.Dockerfile",
+    "dev/linux.ts",
     "dev/scans.ts",
     "dev/site.ts",
     "hooks",

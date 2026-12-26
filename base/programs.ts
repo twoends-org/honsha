@@ -1,13 +1,7 @@
 // How the plugin starts a program by its name: the host's, never one that a project's folder holds under that name.
 // Whatever starts a program takes `spawnSync` from this file, which sets the process up for it first.
 
-export {
-  execFile,
-  spawn,
-  spawnSync,
-  type SpawnSyncOptionsWithStringEncoding,
-  type SpawnSyncReturns,
-} from "node:child_process";
+export { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
 
 const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
 

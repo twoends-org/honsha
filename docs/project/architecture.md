@@ -26,7 +26,8 @@
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
 - **A command that is interrupted**: a command of the profile ends, with what it started, where the `honsha` that waits for it
   is ended, and on Windows where what launched `honsha` is: a process of its own sees to it (`base/supervise.ts`), since
-  `honsha` waits with nothing else running.
+  `honsha` waits with nothing else running. That process does not descend from `honsha`, or it would be ended with it. The
+  container of `dev/linux.ts` is no program of the machine: it ends by itself, as its tests end or after fifteen minutes.
 - **Trust**: whoever runs a session in a repository that holds a `honsha.json`. Elsewhere the plugin does nothing, but
   refuse an agent of its own that is started with more than the line of its pack. Its guards stop a session's mistakes
   and are no boundary: that is the host's protection of the default branch. The checks run the code of a change before
