@@ -32,6 +32,9 @@ export function workName(number: number, slug: string): string {
   return `${workNumber(number)}-${slug}`;
 }
 
+/** What a work's name says after its number. */
+export const slugOf = (name: string): string => name.replace(/^\d+-/, "");
+
 /** The name of the work that a branch belongs to, or null for a branch that is no work's. */
 export function nameOfBranch(branch: string): string | null {
   const name = branch.startsWith(BRANCH_PREFIX) ? branch.slice(BRANCH_PREFIX.length) : "";

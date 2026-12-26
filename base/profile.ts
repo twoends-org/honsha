@@ -8,6 +8,7 @@ import { isObject, parseObject, shownKey } from "./json.ts";
 import type { Module } from "./module.ts";
 import { holdsProfile, installed, type Installed, PROFILE_FILE } from "./paths.ts";
 import { allModules } from "./registry.ts";
+import { slashes } from "./text.ts";
 
 /**
  * The form that this version of the plugin writes a project's files in, the profile and what the modules keep in the
@@ -17,9 +18,9 @@ import { allModules } from "./registry.ts";
  */
 export const FORMAT = 1;
 
-/** A key of the profile. */
-export interface Key {
-  default: unknown;
+/** A key of the profile, whose values are as its default. */
+export interface Key<Value = unknown> {
+  default: Value;
   isValid(value: unknown): boolean;
   /** What a valid value is, after "must be". */
   expected: string;
@@ -41,7 +42,7 @@ export interface Setting {
 
 /**
  * The profile as it was read: the keys of the base, and beside them those of every module, each checked and with its
- * default. A module reads its own through a type of its own.
+ * default. A module reads its own by `settingsIn`, typed as it declares them.
  */
 export interface Profile {
   /** The form of the plugin's files in the project. One that says none is of the first. */
@@ -76,20 +77,20 @@ const NOT_IN_A_LINE = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
 export const isLine = (value: unknown): boolean => isText(value) && !NOT_IN_A_LINE.test(value as string);
 export const ONE_LINE = "on one line, with no control or format character";
 /** The key of a list of commands that run in `sh`, in order. */
-export const COMMANDS: Key = {
+export const COMMANDS: Key<string[]> = {
   default: [],
   isValid: (value) => Array.isArray(value) && value.every(isLine),
   expected: `a list of commands, each ${ONE_LINE}`,
 };
 /** The key of a number of days. */
-export const daysKey = (days: number): Key => ({
+export const daysKey = (days: number): Key<number> => ({
   default: days,
   isValid: (value) => Number.isInteger(value) && (value as number) > 0,
   expected: "a whole number of days, 1 or more",
 });
 
 /** For how many days an assessment is current, or 0 where the project asks for none, as one that holds no code. */
-export const assessmentDaysKey = (days: number): Key => ({
+export const assessmentDaysKey = (days: number): Key<number> => ({
   default: days,
   isValid: (value) => Number.isInteger(value) && (value as number) >= 0,
   expected: "a whole number of days, or 0 for no assessment",
@@ -198,6 +199,16 @@ function keysOf(modules: Module[]): Record<string, Key> {
   return Object.assign({}, baseKeys(modules), ...modules.map((module) => module.keys ?? {})) as Record<string, Key>;
 }
 
+/** What a profile holds of a module's keys, typed by what the module declares of each. */
+export function settingsIn<Keys extends Record<string, Key>>(
+  profile: Profile,
+  keys: Keys,
+): { [Name in keyof Keys]: Keys[Name]["default"] } {
+  const held: Record<string, unknown> = { ...profile };
+  // Each was checked by its own key as the profile was read.
+  return Object.fromEntries(Object.keys(keys).map((name) => [name, held[name]])) as ReturnType<typeof settingsIn<Keys>>;
+}
+
 export function defaultProfile(modules = allModules()): Profile {
   const defaults = Object.entries(keysOf(modules)).map(([name, key]) => [name, structuredClone(key.default)]);
   return Object.fromEntries(defaults) as unknown as Profile;
@@ -257,7 +268,7 @@ export function parseProfile(text: string, plugin = installed(), modules = allMo
 export function profileText(root: string): string {
   if (!holdsProfile(root)) {
     throw new Error(
-      `${root.replaceAll("\\", "/")} holds no ${PROFILE_FILE} that is a file: one that is a symbolic link is no profile, since a link that a repository holds may lead out of it`,
+      `${slashes(root)} holds no ${PROFILE_FILE} that is a file: one that is a symbolic link is no profile, since a link that a repository holds may lead out of it`,
     );
   }
   return readFileSync(join(root, PROFILE_FILE), "utf8");

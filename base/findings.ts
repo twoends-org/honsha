@@ -1,3 +1,5 @@
+// A reviewer's or an assessor's answer, read: its findings by severity, and what it says was there before.
+
 const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
 export type Severity = (typeof SEVERITIES)[number];

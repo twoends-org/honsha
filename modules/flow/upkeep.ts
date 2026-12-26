@@ -7,7 +7,7 @@ import { isFile, kindIn } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
 import type { UpkeepLines } from "../../base/module.ts";
 import { type Project, sharedStateFolder } from "../../base/project.ts";
-import { itemsOf, linesOf } from "../../base/text.ts";
+import { slashes, itemsOf, linesOf } from "../../base/text.ts";
 import { highestNumber, isClosed, parseWork, WORK_FOLDER } from "./work-file.ts";
 
 /** The items under "Left over" in a work's file. */
@@ -83,7 +83,7 @@ function keptReports(root: string, text: string): string[] {
   return [...text.matchAll(/`(review\/[\w.-]+\/[a-z-]+-report\.md)`/g)]
     .map(([, path = ""]) => join(shared, path))
     .filter(isFile)
-    .map((path) => path.replaceAll("\\", "/"));
+    .map((path) => slashes(path));
 }
 
 export function upkeepOfWorks({ root }: Project, since: string | null): UpkeepLines {

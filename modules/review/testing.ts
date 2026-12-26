@@ -1,3 +1,5 @@
+// How the tests of any module record a reviewer's answer.
+
 import { type Log, projectAt } from "../../base/project.ts";
 import { reviewKeep, reviewRecord } from "./rounds.ts";
 

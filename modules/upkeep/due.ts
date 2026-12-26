@@ -10,9 +10,9 @@ import { cut } from "../../base/text.ts";
 import { CHECK_FORM, CHECKS_FILE, readChecks } from "./checks.ts";
 import { lastUpkeepReview, REWRITTEN, upkeepDueLine } from "./last-review.ts";
 import { assessorsOn, type Standing, standingsOf } from "./reports.ts";
+import { settingsOf } from "./settings.ts";
 
-const reviewDays = ({ profile }: Project): number =>
-  (profile as unknown as { upkeepReviewDays: number }).upkeepReviewDays;
+const reviewDays = (project: Project): number => settingsOf(project).upkeepReviewDays;
 
 /**
  * Whether the default branch holds what an assessment read at this commit, but for the reports and the files of works:

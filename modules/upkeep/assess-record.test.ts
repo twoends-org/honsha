@@ -22,7 +22,7 @@ import {
   QUALITY,
   SECURITY,
 } from "./assess-testing.ts";
-import { assess } from "./assess.ts";
+import { assess, assessRecord } from "./assess.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -85,6 +85,12 @@ test("it refuses to begin on changes that are not committed, and on another work
   const busy = joinedProject();
   workNew(busy, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   assert.throws(() => assess(busy, [], NOW, () => {}), /the work 0001-add-login is open here/);
+
+  // A work whose name ends as the assessment's does is another work all the same.
+  const near = joinedProject();
+  workNew(near, { slug: "risk-assessment", lane: "quick", now: NOW }, () => {});
+  assert.throws(() => assess(near, [], NOW, () => {}), /the work 0001-risk-assessment is open here/);
+  assert.throws(() => assessRecord(near, TODAY, () => {}), /the work 0001-risk-assessment is open here/);
 });
 
 test("each answer becomes its report, and the last one writes the work's outcome and commits", () => {

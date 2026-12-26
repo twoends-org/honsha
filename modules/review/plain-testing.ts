@@ -1,3 +1,5 @@
+// A project that keeps no works, for the tests of its review and of its publication.
+
 import { mustGit } from "../../base/git.ts";
 import { joinedProject, temporaryFolder } from "../../base/testing.ts";
 

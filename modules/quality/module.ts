@@ -3,9 +3,8 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
-import { COMMANDS, assessmentDaysKey, isInside, isLine, ONE_LINE } from "../../base/profile.ts";
 import { projectAt } from "../../base/project.ts";
-import { settingsOf } from "./settings.ts";
+import { KEYS, settingsOf } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const checks = () => load("./coverage.ts") as typeof import("./coverage.ts");
@@ -24,20 +23,7 @@ const quality: Module = {
   ],
   without: "no check runs before a change is reviewed or ends, and nobody holds its code against the cards",
   agents: ["quality-assessor"],
-  keys: {
-    verify: COMMANDS,
-    coverageReport: {
-      default: "",
-      isValid: (value) => value === "" || (isInside(value) && isLine(value)),
-      expected: `the path of a file, from the repository's root and inside it, ${ONE_LINE}, or empty where there is none`,
-    },
-    coverageMinimum: {
-      default: 90,
-      isValid: (value) => typeof value === "number" && value > 0 && value <= 100,
-      expected: "a number of lines in a hundred, over 0 and 100 at most",
-    },
-    qualityAssessmentDays: assessmentDaysKey(90),
-  },
+  keys: KEYS,
   cards: [
     { name: "principles", file: file("first-principles.md"), use: "start", readers: "all" },
     { name: "index", file: file("index.md"), use: "index", readers: ["quality-assessor"] },

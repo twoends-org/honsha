@@ -1,3 +1,5 @@
+// Who can read the repository, as its host or the profile says it, and what follows for what is written in it.
+
 import { git } from "./git.ts";
 import { hostOf } from "./host.ts";
 import type { Said } from "./module.ts";

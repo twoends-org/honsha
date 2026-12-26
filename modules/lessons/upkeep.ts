@@ -7,7 +7,7 @@ import type { UpkeepLines } from "../../base/module.ts";
 import { homeFolder } from "../../base/paths.ts";
 import type { Project } from "../../base/project.ts";
 import { allModules } from "../../base/registry.ts";
-import { bareText, cut, linesOf } from "../../base/text.ts";
+import { slashes, bareText, cut, linesOf } from "../../base/text.ts";
 import { GIT, toolVersion } from "../../base/tools.ts";
 import { topicsOf } from "./lesson.ts";
 import { LESSONS_FOLDER, MACHINE_LESSONS, parseTopic, type Store, STORES, topicProblems } from "./lessons.ts";
@@ -175,7 +175,7 @@ export function upkeepOfLessons(project: Project, since: string | null, versionO
       ...linesOf(
         "wrong",
         wrongIn(root, "machine", (topic, problem) => {
-          const file = join(homeFolder(), MACHINE_LESSONS, `${topic}.md`).replaceAll("\\", "/");
+          const file = slashes(join(homeFolder(), MACHINE_LESSONS, `${topic}.md`));
           return `the machine's lessons of \`${topic}\`: ${problem} (${file})`;
         }),
         "no file of the machine's lessons is wrong",

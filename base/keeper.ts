@@ -4,6 +4,7 @@
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
+import type { Base } from "./change.ts";
 import { git, mustGit } from "./git.ts";
 import type { Asked, Keeper, OwnChange } from "./module.ts";
 import { stateFolder, type Project } from "./project.ts";
@@ -15,19 +16,15 @@ export const keeperOf = ({ profile }: Project): Keeper =>
 /** Whether a module keeps the project's changes, or the plain way stands for it. */
 export const isKept = ({ profile }: Project): boolean => modulesOn(profile).some(({ keeper }) => keeper !== undefined);
 
-/** Where the change that HEAD holds begins, and the branch that says it. */
-interface Start {
-  commit: string | null;
-  /** The default branch as origin has it or, where origin's is not here, as this clone has it. */
-  branch: string;
-}
-
-/** Whatever the local default branch holds that origin's does not is a part of the change: nobody read it yet. */
-function startOf({ root, profile: { defaultBranch } }: Project): Start {
+/**
+ * The start of a change that no module keeps. Whatever the local default branch holds that origin's does not is a part
+ * of the change: nobody read it yet.
+ */
+function startOf({ root, profile: { defaultBranch } }: Project): Base {
   const published = `refs/remotes/origin/${defaultBranch}`;
   const isThere = git(root, "rev-parse", "--verify", "--quiet", published) !== null;
   const commit = git(root, "merge-base", "HEAD", isThere ? published : `refs/heads/${defaultBranch}`);
-  return { commit, branch: isThere ? `origin/${defaultBranch}` : defaultBranch };
+  return { commit, branch: isThere ? `origin/${defaultBranch}` : defaultBranch, line: null };
 }
 
 /**
@@ -131,6 +128,8 @@ const plain: Keeper = {
     // One that was left unfinished is not taken up again on another commit: what it measured is of the old one.
     return name === ownName(root, slug) ? ownOf(root, slug, name) : null;
   },
+  isOwn: (project, slug) => plain.ownOpen(project, slug) !== null,
+  start: startOf,
   own({ root }, { slug }) {
     const name = ownName(root, slug);
     mkdirSync(stateFolder(root), { recursive: true });

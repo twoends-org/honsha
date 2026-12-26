@@ -8,8 +8,9 @@ import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runInShell } from "../../base/commands.ts";
 import { type Log, projectAt, stateFolder } from "../../base/project.ts";
-import { cut, oneLine } from "../../base/text.ts";
+import { slashes, cut, oneLine } from "../../base/text.ts";
 import { stripVTControlCharacters } from "node:util";
+import { settingsOf } from "./settings.ts";
 
 /** How long one command may take: it asks a registry, which may not answer. */
 const LIMIT_MS = 120_000;
@@ -51,8 +52,9 @@ function endLine(command: string, ended: ReturnType<typeof runInShell>, printed:
 
 /** `honsha outdated`: see the top of this file. The limit is another in the tests. */
 export function outdated(folder: string, log: Log, limit = LIMIT_MS): void {
-  const { root, profile } = projectAt(folder);
-  const { outdated: commands } = profile as unknown as { outdated: string[] };
+  const project = projectAt(folder);
+  const { root } = project;
+  const { outdated: commands } = settingsOf(project);
   if (commands.length === 0) {
     log(
       "missing  the command that lists what can be updated: `outdated` in honsha.json names none. Where the project has dependencies, propose to the person the command of its package manager that lists them and changes nothing",
@@ -72,6 +74,6 @@ export function outdated(folder: string, log: Log, limit = LIMIT_MS): void {
     log(endLine(command, ended, lines.length > 0));
     for (const line of lines) log(line);
   }
-  const files = logs.map(({ file }) => file.replaceAll("\\", "/"));
+  const files = logs.map(({ file }) => slashes(file));
   log(`ok       all that they printed, which is data too: ${files.join(", ")}`);
 }

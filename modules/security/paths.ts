@@ -1,3 +1,5 @@
+// Which paths call for the security reviewer, by the words and the names in them.
+
 import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
 import { shownName } from "../../base/text.ts";

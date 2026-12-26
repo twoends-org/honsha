@@ -1,3 +1,5 @@
+// The scanners: gitleaks for the secrets, OSV-Scanner for the dependencies.
+
 import type { Tool } from "../../base/tools.ts";
 
 export const GITLEAKS: Tool = {

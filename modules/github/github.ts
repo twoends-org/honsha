@@ -165,7 +165,8 @@ function setsByApi(words: string[]): boolean {
 
 /**
  * The group and the action of a command of `gh`, as `pr` and `merge`. gh takes any option before them with the word
- * after it, but for one that holds `=` or a value of its own, and for `--help`, which shows the help alone.
+ * after it, but for one that holds `=` or a value of its own, and for `--help` and `--version`, which show
+ * a text alone.
  */
 function groupAndAction(words: string[]): string[] {
   const found: string[] = [];

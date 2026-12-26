@@ -10,6 +10,7 @@ import type { Log, Project } from "../../base/project.ts";
 import { currentWork, type CurrentWork, sinceApproval } from "./current.ts";
 import { workNew } from "./open.ts";
 import {
+  slugOf,
   ASKED_SECTIONS,
   askedProblems,
   isClosed,
@@ -86,10 +87,15 @@ function ownOf(root: string, work: CurrentWork): OwnChange {
   };
 }
 
+export function isOwn({ root }: Project, slug: string): boolean {
+  const name = nameHere(root);
+  return name !== null && slugOf(name) === slug;
+}
+
 export function ownOpen({ root, profile }: Project, slug: string): OwnChange | null {
   const name = nameHere(root);
   if (name === null) return null;
-  if (!name.endsWith(`-${slug}`)) {
+  if (slugOf(name) !== slug) {
     throw new Error(
       `the work ${name} is open here, and what this command makes is a work of its own: it starts from ${profile.defaultBranch}`,
     );

@@ -5,7 +5,7 @@
 - **Storage**: files alone, no database: in the repository of a project that has joined, in git's own folder of its clone,
   and in `.honsha/` in the person's home. The plugin owns the shape of each.
 - **Definitions**: the types and parsers of the file that owns each: the profile in `base/profile.ts`, with the keys of
-  each module in its `module.ts`; the rest in the module that writes it, named below.
+  each module in its `settings.ts`; the rest in the module that writes it, named below.
 
 ## Entities
 
@@ -29,7 +29,7 @@ each key is for and its default.
 | `coverageMinimum`         | `quality`      | more than 0, and 100 at most                                                                                                                       |
 | `qualityAssessmentDays`   | `quality`      | whole days, or 0 where no assessment is asked                                                                                                      |
 | `sensitivePaths`          | `security`     | paths from the root, with `/`: no pattern, no `./` or `/` first, no `..`                                                                           |
-| `securityAssessmentDays`  | `security`     | whole days, or 0 where no assessment is asked                                                                                                      |
+| `securityAssessmentDays`  | `security`     | as `qualityAssessmentDays`                                                                                                                         |
 | `acceptedVulnerabilities` | `security`     | objects of `id`, `package` and `accepted` and no other key, each text on one line                                                                  |
 | `outdated`                | `dependencies` | commands, each on one line                                                                                                                         |
 | `upkeepReviewDays`        | `upkeep`       | whole days, one at least                                                                                                                           |
@@ -107,8 +107,9 @@ reads.
 change was read from (`base`), the reviewers called, and the mark of what was asked (`asked`). Where the host was asked who
 reads the repository, it holds the answer too (`readers`).
 
-- The base is the commit where the change leaves the default branch, or origin's, as the last fetch left it, where that is
-  ahead: `baseOf` in `base/change.ts`.
+- The base is the commit where the change leaves the default branch, by the module that keeps the project's changes
+  (`start` in `Keeper`, `base/module.ts`): with `flow`, the local branch, or origin's, as the last fetch left it, where
+  that is ahead; without it, origin's wherever it is here, since what only this clone holds nobody read yet.
 - A round stands for a commit where it read the same change from the same base, with every reviewer that the change calls
   for now.
 - An answer is kept as its agent ends, the first for a round, and is never erased. A round with no answer gives its number

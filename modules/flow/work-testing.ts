@@ -1,3 +1,5 @@
+// What the tests of the works share: works opened and closed on set days, with a host or without one.
+
 import { mustGit } from "../../base/git.ts";
 import { commitFile, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import type { Lesson } from "../lessons/lessons.ts";

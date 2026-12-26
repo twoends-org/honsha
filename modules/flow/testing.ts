@@ -1,3 +1,5 @@
+// How the tests of any module fill in a work and close it.
+
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { markChecked } from "../../base/checked.ts";

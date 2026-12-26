@@ -56,6 +56,7 @@ export const EXAMPLES: HostExamples = {
     "gh api -X PATCH repos/{owner}/{repo} -F allow_merge_commit=true",
     "gh api repos/acme/app -XPATCH -F delete_branch_on_merge=false",
     "gh api --method=PATCH repos/$OWNER/$REPO --input settings.json",
+    'gh api "repos/$REPO/" -F delete_branch_on_merge=false',
     'gh api -X PATCH "repos/$(gh repo view --json nameWithOwner -q .nameWithOwner)" -F allow_rebase_merge=true',
     'gh api -X PATCH "repos/$OWNER/app" -F allow_merge_commit=true',
     'gh api -X PATCH "repos/$(gh api user -q .login)/app" -F allow_merge_commit=true',

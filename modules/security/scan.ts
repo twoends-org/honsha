@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
 import { isDependencyFile } from "../../base/manifests.ts";
 import { spawnSync, gitStarterEnvironment } from "../../base/programs.ts";
-import { shownName } from "../../base/text.ts";
+import { slashes, shownName } from "../../base/text.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
@@ -138,8 +138,6 @@ const silence = (scanner: string, error: NodeJS.ErrnoException, most: number): s
   error.code === "ETIMEDOUT"
     ? `${scanner} had not ended after ${most / 1000} s, and was stopped`
     : `${scanner} did not start`;
-
-const slashes = (path: string): string => path.replaceAll("\\", "/");
 
 interface SecretScan {
   /** The commits to read, as `git log` takes them (`<base>..HEAD`): a change's own. Without it, the history of every branch. */

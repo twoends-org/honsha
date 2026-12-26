@@ -378,6 +378,18 @@ test("what a branch alone holds is read by the next review, once the default bra
   assert.deepEqual(of(printed(repository).project, "left"), ["0012-aside: Aside"]);
 });
 
+test("where no module keeps the changes, what only this clone's default branch holds is for the next review", () => {
+  const repository = joinedProject({ modulesOff: ["flow", "guards"] });
+  const origin = temporaryFolder();
+  mustGit(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
+  mustGit(repository, "remote", "add", "origin", origin);
+  mustGit(repository, "push", "--quiet", "origin", "main");
+  const published = mustGit(repository, "rev-parse", "HEAD");
+  commitFile(repository, "a.txt", "a\n");
+  mustGit(repository, "switch", "--quiet", "--create", "dev");
+  assert.match(printed(repository).project.at(-1) ?? "", new RegExp(`honsha upkeep record ${published.slice(0, 12)}`));
+});
+
 test("where the commit that the last review read is gone from the clone, everything is read", () => {
   const repository = projectWithWorks();
   recordUpkeepReview(repository, { date: "2026-12-22", commit: "a".repeat(40) });

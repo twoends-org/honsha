@@ -2,6 +2,7 @@
 // answers is read here into a value of the contract, and nothing of it goes further as it came.
 
 import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
+import { isObject } from "../../base/json.ts";
 import type { NotDone, Said, Setting, Settings } from "../../base/module.ts";
 
 /** The repository that gh is told of (`namedBy` in `github.ts`), which it writes in the address itself. */
@@ -31,9 +32,6 @@ function parsed(answer: Answer): unknown {
     return undefined;
   }
 }
-
-const isRecord = (value: unknown): value is Record<string, unknown> =>
-  typeof value === "object" && value !== null && !Array.isArray(value);
 
 const isTexts = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((each) => typeof each === "string");
@@ -119,7 +117,7 @@ function ofRepository(host: Remembering, wanted: Record<string, boolean | string
     read() {
       const answer = host.read(REPOSITORY, "--jq", FIELDS);
       const held = parsed(answer);
-      if (!isRecord(held)) return notDone(answer);
+      if (!isObject(held)) return notDone(answer);
       // GitHub leaves these fields out of its answer to a user who may not write in the repository.
       if (Object.keys(wanted).some((field) => (held[field] ?? null) === null))
         return { unknown: "GitHub shows it to whoever may write in the repository, and not to gh's user" };
@@ -145,7 +143,7 @@ const PULL_REQUEST = [
   },
 ];
 
-const isOn = (held: unknown): boolean => isRecord(held) && held.enabled === true;
+const isOn = (held: unknown): boolean => isObject(held) && held.enabled === true;
 
 /**
  * What a classic protection, as GitHub gives it, holds everyone to, in the names of the rules. One that lets
@@ -154,12 +152,12 @@ const isOn = (held: unknown): boolean => isRecord(held) && held.enabled === true
 export function heldToBy(protection: Record<string, unknown>): string[] {
   if (!isOn(protection.enforce_admins)) return [];
   const { allow_deletions, allow_force_pushes, required_pull_request_reviews: reviews } = protection;
-  const passes = isRecord(reviews) ? (reviews.bypass_pull_request_allowances ?? {}) : {};
-  const nobodyPasses = isRecord(passes) && ["users", "teams", "apps"].every((each) => isNone(passes[each] ?? []));
+  const passes = isObject(reviews) ? (reviews.bypass_pull_request_allowances ?? {}) : {};
+  const nobodyPasses = isObject(passes) && ["users", "teams", "apps"].every((each) => isNone(passes[each] ?? []));
   return [
     ...(isOn(allow_deletions) ? [] : ["deletion"]),
     ...(isOn(allow_force_pushes) ? [] : ["non_fast_forward"]),
-    ...(isRecord(reviews) && nobodyPasses ? ["pull_request"] : []),
+    ...(isObject(reviews) && nobodyPasses ? ["pull_request"] : []),
   ];
 }
 
@@ -170,7 +168,7 @@ function classicRules({ read }: Remembering, branch: string): string[] | NotDone
   const at = `${REPOSITORY}/branches/${encodeURIComponent(branch)}`;
   const answer = read(`${at}/protection`);
   const held = parsed(answer);
-  if (isRecord(held)) return heldToBy(held);
+  if (isObject(held)) return heldToBy(held);
   const why = notDone(answer);
   if (/\bBranch not protected\b/i.test("unknown" in why ? why.unknown : "")) return [];
   // Only an administrator reads the protection; whether there is any, everyone who reads the repository does.
@@ -225,9 +223,9 @@ function writeRules(host: Remembering, ref: string, wanted: { type: string }[]):
   if (typeof id !== "number") return notDone(listed);
   const found = host.read(`${at}/${id}`, "--jq", "{rules} + (.conditions.ref_name | {include, exclude})");
   const held = parsed(found);
-  if (!isRecord(held)) return notDone(found);
+  if (!isObject(held)) return notDone(found);
   const { include, exclude, rules } = held;
-  if (!isTexts(include) || !isTexts(exclude) || !Array.isArray(rules) || !rules.every(isRecord)) return notDone(found);
+  if (!isTexts(include) || !isTexts(exclude) || !Array.isArray(rules) || !rules.every(isObject)) return notDone(found);
   const missing = wanted.filter(({ type }) => rules.every((rule) => rule.type !== type));
   return send(
     host,
@@ -255,7 +253,7 @@ export function warningsBy(alerts: Answer, rights: () => Answer): "yes" | "no" |
   if (rightsSay === "yes") return "no";
   const user =
     rightsSay === "no"
-      ? "gh's user does not: the person looks for it in the repository's settings, or runs `honsha host apply` with the account that does"
+      ? "gh's user does not: the person looks for it in the repository's settings, with the account that does"
       : `whether gh's user does is not known: ${rightsSay.unknown}`;
   return {
     unknown: `GitHub answers "not found" to a user who does not administer the repository, and ${user}`,

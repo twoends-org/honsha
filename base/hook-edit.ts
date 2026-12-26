@@ -9,6 +9,7 @@ import { endHook, readInput, unreadRefusal } from "./hook.ts";
 import { findProjectRoot, onAnotherHost, PROFILE_FILE } from "./paths.ts";
 import { guardedProject, isUnreadable } from "./project.ts";
 import { modulesOn } from "./registry.ts";
+import { slashes } from "./text.ts";
 
 interface HookInput {
   cwd?: unknown;
@@ -36,7 +37,7 @@ function refusal(): string | null {
   const inGit = /^(.*?[\\/])\.git(?:[\\/]|$)/i.exec(file);
   const root = findProjectRoot(inGit?.[1] ?? dirname(file));
   if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
-  const path = relative(root, file).replaceAll("\\", "/");
+  const path = slashes(relative(root, file));
   // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks. Where
   // the names of files have no case it is the same folder under any.
   if (/^\.git(\/|$)/i.test(path)) {

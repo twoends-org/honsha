@@ -1,3 +1,5 @@
+// What the tests of the lessons share: lessons as a session writes them, and the folders that hold them.
+
 import assert from "node:assert/strict";
 import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";

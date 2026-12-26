@@ -3,6 +3,7 @@
 // report, and the profile names it.
 
 import { isAbsolute, relative, resolve } from "node:path";
+import { slashes } from "../../base/text.ts";
 
 /** For each file, by its path from the repository's root with forward slashes, the numbers of some of its lines. */
 export type Lines = Map<string, Set<number>>;
@@ -75,7 +76,7 @@ export function parseLcov(text: string, root: string): Coverage {
   for (const line of text.split(/\r?\n/)) {
     if (line.startsWith("SF:")) {
       const named = line.slice(3);
-      const path = relative(root, isAbsolute(named) ? named : resolve(root, named)).replaceAll("\\", "/");
+      const path = slashes(relative(root, isAbsolute(named) ? named : resolve(root, named)));
       lines = coverage.get(path) ?? new Map<number, number>();
       coverage.set(path, lines);
       continue;

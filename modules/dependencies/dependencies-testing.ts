@@ -1,3 +1,5 @@
+// What the tests of `honsha dependencies` share: a scanner that reads lockfiles of theirs, and projects that hold them.
+
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -7,6 +9,7 @@ import { workNew } from "../flow/open.ts";
 import type { Scan } from "../security/change.ts";
 import { packagesIn } from "../security/packages.ts";
 import { dependencies } from "./dependencies.ts";
+import { slashes } from "../../base/text.ts";
 
 export const WORK = "0001-add-settings";
 
@@ -27,14 +30,14 @@ export const readsLockfiles: Scan = (root, folder) => {
       (file) => existsSync(join(root, file)) && readFileSync(join(root, file), "utf8").trimStart().startsWith("{"),
     )
     .map((file) => ({
-      source: { path: join(root, file).replaceAll("\\", "/"), type: "lockfile" },
+      source: { path: slashes(join(root, file)), type: "lockfile" },
       packages: Object.entries(JSON.parse(readFileSync(join(root, file), "utf8")) as Lockfile).map(
         ([name, version]) => ({ package: { name, version, ecosystem: "npm" } }),
       ),
     }));
   if (results.length === 0) return { ...SCANNED, state: "nothing", detail: "no file to read", log: null };
   mkdirSync(folder, { recursive: true });
-  const log = join(folder, "osv-scanner.json").replaceAll("\\", "/");
+  const log = slashes(join(folder, "osv-scanner.json"));
   writeFileSync(log, JSON.stringify({ results }));
   return { ...SCANNED, state: "clean", detail: "no dependency with a known vulnerability", log };
 };

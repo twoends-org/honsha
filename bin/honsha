@@ -1,2 +1,3 @@
 #!/bin/sh
+# Starts the command line of the plugin, `honsha`, in sh: on macOS and Linux, and in Git Bash on Windows.
 exec node "$(dirname "$0")/../base/start.mjs" cli "$@"

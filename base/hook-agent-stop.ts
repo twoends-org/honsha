@@ -12,6 +12,7 @@ import { appendFileSync, existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { ownAgent } from "./agents.ts";
 import { endHook, readInput } from "./hook.ts";
+import { isObject } from "./json.ts";
 import { findProjectRoot } from "./paths.ts";
 import { projectAt, stateFolder } from "./project.ts";
 import { modulesOn } from "./registry.ts";
@@ -30,7 +31,7 @@ interface HookInput {
 
 /** The report that a hand-back delivers, or undefined where the input is no hand-back's. */
 function handedBack(input: unknown): unknown {
-  return typeof input === "object" && input !== null && "message" in input ? input.message : undefined;
+  return isObject(input) ? input["message"] : undefined;
 }
 
 /**

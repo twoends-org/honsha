@@ -5,7 +5,6 @@
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
-import { baseOf } from "../../base/change.ts";
 import { git, mustDiffNames, mustGitNames, tryGit } from "../../base/git.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { isDependencyFile, isLockfile } from "../../base/manifests.ts";
@@ -138,7 +137,7 @@ export function dependencies(folder: string, log: Log, read?: Reads): void {
   const asked = provider === "none" ? null : askOrigin(root, defaultBranch);
   if (provider !== "none" && asked === null)
     log("warning  origin did not answer: its branches are read as the last fetch left them here");
-  const taken = baseOf(root, defaultBranch);
+  const taken = keeperOf(project).start(project);
   if (taken.line !== null) log(taken.line);
   const base = taken.commit;
   if (base === null) throw new Error(`${defaultBranch} is not a branch here, so nothing says what the change touches`);

@@ -33,7 +33,7 @@ import {
 } from "../../base/profile.ts";
 import { guardedProject, refuseInside } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { shownName } from "../../base/text.ts";
+import { slashes, shownName } from "../../base/text.ts";
 
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
 const PROJECT_DOCS = "docs/project";
@@ -105,7 +105,7 @@ function branchToJoinOn(root: string, said: string | undefined): string {
 /** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. Says whether it wrote. */
 function place(root: string, path: string, content: () => string, log: Log): boolean {
   const file = join(root, path);
-  const shown = path.replaceAll("\\", "/");
+  const shown = slashes(path);
   if (existsSync(file)) {
     log(`kept     ${shown}`);
     return false;

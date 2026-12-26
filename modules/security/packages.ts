@@ -5,6 +5,7 @@ import { relative } from "node:path";
 import { asList, asObject, asText, parseObject } from "../../base/json.ts";
 import type { Package } from "../../base/module.ts";
 import { scanPackages } from "./scan.ts";
+import { slashes } from "../../base/text.ts";
 
 /** The packages of a tree, or why nothing is known of them. What the scanner printed is kept in `keep`. */
 export function packagesIn(tree: string, keep: string, scan = scanPackages): Package[] | { why: string } {
@@ -15,9 +16,7 @@ export function packagesIn(tree: string, keep: string, scan = scanPackages): Pac
   // The scanner names a file by its whole path. Both paths are taken by their one name: a temporary folder is often
   // reached through a link, or written in a short form.
   const from = realpathSync.native(tree);
-  return readPackages(readFileSync(log, "utf8"), log, (path) =>
-    relative(from, realpathSync.native(path)).replaceAll("\\", "/"),
-  );
+  return readPackages(readFileSync(log, "utf8"), log, (path) => slashes(relative(from, realpathSync.native(path))));
 }
 
 /**

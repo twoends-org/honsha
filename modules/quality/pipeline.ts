@@ -1,3 +1,5 @@
+// Whether the pipelines of the repository run the project's checks, as `honsha doctor` says it.
+
 /**
  * Whether a pipeline of the repository, on whatever host, names one of the project's checks. It reads the pipelines
  * as text, so one that runs a check under another form is not seen: where pipelines are there and none names a check,

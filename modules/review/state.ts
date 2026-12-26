@@ -6,8 +6,7 @@ import { readRecord } from "../../base/json.ts";
 import type { Asked } from "../../base/module.ts";
 import { stateFolder } from "../../base/project.ts";
 import { isRoundRecord, type Round } from "./report.ts";
-
-export const slashes = (path: string): string => path.replaceAll("\\", "/");
+import { slashes } from "../../base/text.ts";
 
 export const counted = (lines: number): string => `${lines} ${lines === 1 ? "line" : "lines"}`;
 

@@ -12,7 +12,7 @@ import type { Text } from "../../base/module.ts";
 import { homeFolder } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { cut, oneLine } from "../../base/text.ts";
+import { slashes, cut, oneLine } from "../../base/text.ts";
 import {
   addLesson,
   checkTopic,
@@ -88,7 +88,7 @@ function topicsIn({ folder, within }: Place): Topic[] {
     .flatMap((file) => {
       const path = join(folder, file);
       const text = read(() => readFileSync(path, "utf8"));
-      return text === null ? [] : [{ topic: file.slice(0, -".md".length), file: path.replaceAll("\\", "/"), text }];
+      return text === null ? [] : [{ topic: file.slice(0, -".md".length), file: slashes(path), text }];
     });
 }
 
@@ -125,7 +125,7 @@ const BY_HAND =
 export function sharedLines(home = homeFolder()): string[] {
   const lines = sharedFolders(home).flatMap((folder) => {
     const topics = topicsIn({ folder, within: folder });
-    const place = folder.replaceAll("\\", "/");
+    const place = slashes(folder);
     if (topics.length === 0) return [`off      the shared lessons of ${place}: it holds none. By hand, ${BY_HAND}`];
     const wrong = topics.flatMap(({ topic, file, text }) =>
       topicProblems(text).map(
@@ -209,7 +209,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   const within = store === "machine" ? null : root;
   if (within !== null && kindIn(within, file) === "link") {
     throw new Error(
-      `${file.replaceAll("\\", "/")} is a symbolic link, or lies behind one, and a lesson of a repository is read and ` +
+      `${slashes(file)} is a symbolic link, or lies behind one, and a lesson of a repository is read and ` +
         "written through none, since a link that a repository holds may lead out of it: stop and tell the person",
     );
   }
@@ -219,7 +219,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
     text = addLesson(existsSync(file) ? readFileSync(file, "utf8") : null, topic, { heading, ...lesson });
   } catch (error) {
     // A refusal sends its reader to the topic's file, and the machine's is no file of the project: say where it is.
-    throw new Error(`${error instanceof Error ? error.message : String(error)} (${file.replaceAll("\\", "/")})`, {
+    throw new Error(`${error instanceof Error ? error.message : String(error)} (${slashes(file)})`, {
       cause: error,
     });
   }
@@ -229,7 +229,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   const shown: Record<Store, string> = {
     project: `${LESSONS_FOLDER}/${topic}.md`,
     machine: `${topic}.md, in the machine's lessons`,
-    shared: relative(root, file).replaceAll("\\", "/"),
+    shared: slashes(relative(root, file)),
   };
   log(`added    ${shown[store]} (${parseTopic(text).length} of ${TOPIC_CAP})`);
   if (!others.includes(topic) && others.length > 0) {
@@ -239,7 +239,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   // one who adds to a topic is the one who reads its file next, and hears of them here.
   const problems = topicProblems(text);
   if (problems.length > 0) {
-    const place = file.replaceAll("\\", "/");
+    const place = slashes(file);
     log("The lessons that the file held before this one have what their readers miss:");
     for (const problem of problems) log(`- ${oneLine(problem)}`);
     // A file of a repository is corrected in the open work, whose change is reviewed; the machine's is of no work.

@@ -23,8 +23,8 @@ the module, and is left out where the change is of none.
 
 ## Rules
 
-- Every script opens with a comment that says what it is for: the code is read by sessions and by reviewers that start
-  with a fresh context.
+- Every script opens with a comment that says what it is for, but a file of tests, which is named after what it holds: the
+  code is read by sessions and by reviewers that start with a fresh context.
 - No syntax that would need a build (`erasableSyntaxOnly`, strict, no unchecked index).
 - `pnpm check` passes: the types, the lint, nothing exported or installed and never used, the format.
 - The tests say what the scripts do, and run in a home and a git of their own (`base/testing.ts`). What they wait for is

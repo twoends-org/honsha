@@ -11,11 +11,10 @@ import { findProjectRoot, homeFolder, PLUGIN_ROOT } from "../../base/paths.ts";
 import type { Log } from "../../base/project.ts";
 import { isWithin } from "../../base/worktrees.ts";
 import { LESSONS_FOLDER } from "./lessons.ts";
+import { slashes } from "../../base/text.ts";
 
 /** The file of the plugin's folder in the person's home that names the shared folders. */
 export const SHARED_FILE = "shared-lessons.json";
-
-const shown = (path: string): string => path.replaceAll("\\", "/");
 
 /**
  * Whether a path names one place from wherever it is read. On Windows a path that names no drive is absolute, and is
@@ -97,13 +96,13 @@ export const placeFromTop = (folder: string): string => placeInRepository(folder
 
 /** The lines of `honsha doctor` on what the file names and is not there, or on what is wrong with the file. */
 export function sharedProblems(home: string): string[] {
-  const file = shown(join(home, SHARED_FILE));
+  const file = slashes(join(home, SHARED_FILE));
   try {
     return readShared(home)
       .filter((folder) => !isThere(folder))
       .map(
         (folder) =>
-          `missing  shared lessons: ${file} names ${shown(folder)}, and no folder is there, or a link leads elsewhere. \`honsha lesson unshare <folder>\` takes it out`,
+          `missing  shared lessons: ${file} names ${slashes(folder)}, and no folder is there, or a link leads elsewhere. \`honsha lesson unshare <folder>\` takes it out`,
       );
   } catch (error) {
     const why = error instanceof Error ? error.message : String(error);
@@ -121,7 +120,7 @@ function writeShared(home: string, folders: string[]): void {
 function logShared(home: string, log: Log): void {
   const folders = readShared(home);
   if (folders.length === 0) log("No folder of lessons is shared on this machine.");
-  for (const folder of folders) log(`${isThere(folder) ? "ok     " : "missing"}  ${shown(folder)}`);
+  for (const folder of folders) log(`${isThere(folder) ? "ok     " : "missing"}  ${slashes(folder)}`);
 }
 
 /** A folder as a person gives it, from where the command runs, which is not where the paths of the file are read. */
@@ -136,19 +135,19 @@ function givenFolder(from: string, given: string): string {
 export function share(from: string, given: string | undefined, log: Log, home = homeFolder()): void {
   if (given === undefined) return logShared(home, log);
   const folder = givenFolder(from, given);
-  if (!isFolder(folder)) throw new Error(`${shown(folder)} is no folder: what is shared is a folder that is there`);
+  if (!isFolder(folder)) throw new Error(`${slashes(folder)} is no folder: what is shared is a folder that is there`);
   // What the plugin keeps in the home, its lessons of the machine among it, every project reads already.
   if (isFolder(home) && isWithin(realpathSync.native(folder), realpathSync.native(home)))
-    throw new Error(`${shown(folder)} is in the plugin's own folder on this machine: every project reads it already`);
+    throw new Error(`${slashes(folder)} is in the plugin's own folder on this machine: every project reads it already`);
   if (isWithin(realpathSync.native(folder), realpathSync.native(PLUGIN_ROOT)))
     throw new Error(
-      `${shown(folder)} is inside the plugin, ${shown(PLUGIN_ROOT)}: what is shared is a folder of yours`,
+      `${slashes(folder)} is inside the plugin, ${slashes(PLUGIN_ROOT)}: what is shared is a folder of yours`,
     );
   // The project would read each of its own lessons twice.
   const project = findProjectRoot(folder);
   if (project !== null && isSame(folder, join(project, LESSONS_FOLDER)))
     throw new Error(
-      `${shown(folder)} is where a project keeps its own lessons: what is shared is a folder beside them`,
+      `${slashes(folder)} is where a project keeps its own lessons: what is shared is a folder beside them`,
     );
   const folders = readShared(home);
   if (!folders.some((each) => isSame(each, folder))) writeShared(home, [...folders, realpathSync.native(folder)]);
@@ -160,7 +159,7 @@ export function unshare(from: string, given: string, log: Log, home = homeFolder
   const folder = givenFolder(from, given);
   const folders = readShared(home);
   const left = folders.filter((each) => !isSame(each, folder));
-  if (left.length === folders.length) throw new Error(`${shown(folder)} is not shared on this machine`);
+  if (left.length === folders.length) throw new Error(`${slashes(folder)} is not shared on this machine`);
   writeShared(home, left);
   logShared(home, log);
 }

@@ -1,3 +1,5 @@
+// The files of dependencies by their names, in any ecosystem: the one list for the scans and for the security review.
+
 /** The lockfiles by name, in any ecosystem: the files that hold the versions which a package manager chose. */
 const LOCKFILES = [
   // JavaScript

@@ -26,6 +26,7 @@ import {
   replaceSection,
   workProblems,
 } from "./work-file.ts";
+import { slashes } from "../../base/text.ts";
 
 interface Examined {
   asked: Asked;
@@ -91,7 +92,7 @@ function heldClosed(root: string, work: CurrentWork): void {
   }
   // The commits and not what they leave: one that another took back is still in the history that the push sends, and
   // so is one that a merge brings in, which git's shorter history would leave out.
-  const file = work.path.replaceAll("\\", "/");
+  const file = slashes(work.path);
   const after = mustGit(root, "log", "--full-history", "--format=%H", `${verified}..HEAD`, "--", `:(exclude)${file}`);
   if (after !== "") {
     throw new Error(
@@ -167,7 +168,7 @@ function writePullRequest(root: string, work: CurrentWork, text: string): string
   const file = join(stateFolder(root), "pull-request", `${work.name}.md`);
   mkdirSync(dirname(file), { recursive: true });
   writeFileSync(file, pullRequestText(text, work.path));
-  return file.replaceAll("\\", "/");
+  return slashes(file);
 }
 
 /** What comes after the close: how the change is proposed, with the pull request's text where there is a host. */

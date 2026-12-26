@@ -12,9 +12,8 @@ meet elsewhere is closed here at once, in one session.
    module and skill, `docs/reference.md` every command, agent and key of the profile, and a test holds both.
 4. **Have it reviewed.** Commit, then `honsha review ask` with the title of the change, in the form of a commit's message,
    what the person asked, whole, and what must hold at the end as a numbered list. Then `honsha review`, and correct until
-   a round passes. There is no limit of rounds. Correct what is real: a wrong behaviour, a hole in the security, an
-   instruction that leads a session astray. Where rounds do not find less, make the approach simpler in place of one more
-   patch.
+   a round passes. Correct what is real: a wrong behaviour, a hole in the security, an instruction that leads a session
+   astray. Where rounds do not find less, make the approach simpler in place of one more patch.
 5. **Publish it** with `honsha publish`, without asking: it pushes the change to `main` as one commit and updates the
    installed plugin, only where the checks and the review passed. Never push by hand, rewrite what is published or skip a
    hook. A version that turns out wrong is corrected by publishing another.

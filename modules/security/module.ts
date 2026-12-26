@@ -3,8 +3,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
-import { assessmentDaysKey } from "../../base/profile.ts";
-import { ACCEPTED_KEY, isListedPath, settingsOf } from "./settings.ts";
+import { KEYS, settingsOf } from "./settings.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 const load = createRequire(import.meta.url);
@@ -26,16 +25,7 @@ const security: Module = {
   without: "nothing looks for secrets or known vulnerabilities, and no agent reads a change for security",
   agents: ["security-reviewer", "security-assessor"],
   tools: [GITLEAKS, OSV],
-  keys: {
-    sensitivePaths: {
-      default: [],
-      isValid: (value) => Array.isArray(value) && value.every(isListedPath),
-      expected:
-        "a list of paths, each a file or a folder from the repository's root, written with `/` as git names it: no pattern is read, `*` and `?` included",
-    },
-    securityAssessmentDays: assessmentDaysKey(30),
-    acceptedVulnerabilities: ACCEPTED_KEY,
-  },
+  keys: KEYS,
   cards: [
     { name: "security", file: file("security.md"), use: "card", readers: ["security-reviewer", "security-assessor"] },
   ],

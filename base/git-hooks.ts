@@ -22,7 +22,7 @@ import { git, gitValue } from "./git.ts";
 import type { Module } from "./module.ts";
 import type { Project } from "./project.ts";
 import { allModules, modulesOffIn } from "./registry.ts";
-import { shownName } from "./text.ts";
+import { slashes, shownName } from "./text.ts";
 
 /** A hook that a module gives. */
 export interface GitHook {
@@ -43,7 +43,7 @@ export function hookTemplate(name: string): string {
 }
 
 /** The file of a hook's text as a line shows it to a person, with forward slashes as the other paths. */
-export const shownTemplate = (name: string): string => hookTemplate(name).replaceAll("\\", "/");
+export const shownTemplate = (name: string): string => slashes(hookTemplate(name));
 
 export type HookState =
   /** Written where there was none. */
@@ -125,7 +125,7 @@ export const hooksPlace = (root: string): HooksPlace => ({
  * the value may hold any character.
  */
 export function hooksFolder(root: string, { folder, value } = hooksPlace(root)): string | null {
-  return value === "" ? "" : (folder?.replaceAll("\\", "/") ?? null);
+  return value === "" ? "" : folder === null ? null : slashes(folder);
 }
 
 /**
@@ -231,7 +231,7 @@ function foundElsewhere(root: string, folder: string, name: string): FoundHook {
   if (there === "unread") return "elsewhere-unread";
   const text = process.platform === "win32" ? there.text.replaceAll("\r\n", "\n") : there.text;
   // Named literally: a pathspec reads `[`, `*` and `?` of the folder's name as a pattern, which may match another file.
-  const indexed = git(root, "ls-files", "--stage", "--", `:(literal)${relative(root, file).replaceAll("\\", "/")}`);
+  const indexed = git(root, "ls-files", "--stage", "--", `:(literal)${slashes(relative(root, file))}`);
   const runs = there.runs && (indexed === null || indexed === "" || indexed.startsWith("100755 "));
   if (there.whole && runs && text === readFileSync(hookTemplate(name), "utf8")) return "elsewhere-current";
   return there.text.split(/\r?\n/).includes(`# honsha:${name}`) ? "elsewhere-old" : "elsewhere-own";

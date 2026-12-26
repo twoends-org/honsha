@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { isKept } from "../../base/keeper.ts";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
-import { COMMANDS } from "../../base/profile.ts";
+import { KEYS } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const rounds = () => load("./rounds.ts") as typeof import("./rounds.ts");
@@ -22,10 +22,7 @@ const review: Module = {
   ],
   without: "no agent reads a change before it ends",
   agents: ["reviewer"],
-  keys: {
-    // Run once the default branch is pushed: they bring what was published to where it is used.
-    publish: COMMANDS,
-  },
+  keys: KEYS,
   reviewers: [{ agent: "reviewer", always: true, reasons: () => [], what: "", confidential: false }],
   rules: (project) =>
     isKept(project)

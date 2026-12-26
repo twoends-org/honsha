@@ -1,3 +1,5 @@
+// What the tests of the rounds share: a work with a change to review, and the reports of its reviewers.
+
 import assert from "node:assert/strict";
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";

@@ -20,6 +20,7 @@ import { mustGit } from "./git.ts";
 import { homeFolder } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
 import { type Tool, toolVersion } from "./tools.ts";
+import { slashes } from "./text.ts";
 
 const made: string[] = [];
 
@@ -98,7 +99,7 @@ export function madeUpToken(): string {
  */
 export function byShare(path: string): string | null {
   const [, drive = "", rest = ""] = /^([a-z]):[\\/](.*)$/i.exec(path) ?? [];
-  const shared = `//localhost/${drive}$/${rest.replaceAll("\\", "/")}`;
+  const shared = `//localhost/${drive}$/${slashes(rest)}`;
   return drive !== "" && existsSync(shared) ? shared : null;
 }
 
@@ -198,6 +199,6 @@ export function joinedProject(profile?: object): string {
 export const scriptsOf = (plugin: string): string[] =>
   ["base", "modules", "dev"].flatMap((folder) =>
     readdirSync(join(plugin, folder), { recursive: true, encoding: "utf8" })
-      .map((file) => `${folder}/${file.replaceAll("\\", "/")}`)
+      .map((file) => `${folder}/${slashes(file)}`)
       .filter((file) => /\.(ts|mjs)$/.test(file)),
   );

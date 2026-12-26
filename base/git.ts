@@ -55,8 +55,11 @@ function run(
     const output = `git gave no answer within ${(most ?? 0) / 1000} s, and was stopped`;
     return { ok: false, answer: "", stdout: "", output };
   }
-  if (result.error !== undefined && "code" in result.error && result.error.code === "ENOBUFS")
-    throw new Error(`git ${args[0]} answered with more than the ${MOST_MIB} MiB that are read of it, in ${folder}`);
+  if (result.error !== undefined && "code" in result.error && result.error.code === "ENOBUFS") {
+    // An option of git's own may come before it, and two of them take the word that follows.
+    const command = args.find((each, at) => !each.startsWith("-") && !/^-[cC]$/.test(args[at - 1] ?? ""));
+    throw new Error(`git ${command} answered with more than the ${MOST_MIB} MiB that are read of it, in ${folder}`);
+  }
   if (result.error) throw new Error(`git could not be started in ${folder}: ${result.error.message}`);
   return {
     ok: result.status === 0,
@@ -185,7 +188,8 @@ export function tryGit(folder: string, ...args: string[]): GitOutcome {
 /**
  * What has git ask nobody for a password, in the terminal, by its credential manager or by the system's window, which
  * Git for Windows names in SSH_ASKPASS: a session could not answer, and would wait. A program that the person or their
- * editor gave git itself, by GIT_ASKPASS or `core.askPass`, is where their credentials are, and goes on answering.
+ * editor gave git itself, by GIT_ASKPASS or `core.askPass`, is where their credentials are, and goes on answering. `ssh`
+ * takes the passphrase of a key from its agent, and asks for it only where there is a terminal.
  */
 const ASKS_NOBODY = { GIT_TERMINAL_PROMPT: "0", GCM_INTERACTIVE: "never", SSH_ASKPASS: "" };
 

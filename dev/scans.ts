@@ -44,7 +44,7 @@ if (import.meta.main) {
   // What the scanners print stays out of the repository's folder: a runner's is checked for nothing left behind.
   const scans = runScans(PLUGIN_ROOT, mkdtempSync(join(tmpdir(), "honsha-scans-")));
   for (const scan of scans) process.stdout.write(`${scanLine(scan)}\n`);
-  const { acceptedVulnerabilities } = settingsOf({ root: PLUGIN_ROOT, profile: readProfile(PLUGIN_ROOT) });
+  const { acceptedVulnerabilities } = settingsOf({ profile: readProfile(PLUGIN_ROOT) });
   const problems = scanProblems(scans, acceptedVulnerabilities, (file) => readFileSync(file, "utf8"));
   for (const problem of problems) process.stderr.write(`failed   ${problem}\n`);
   process.exitCode = problems.length === 0 ? 0 : 1;

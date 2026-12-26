@@ -37,7 +37,7 @@ test("where GitHub finds no warnings, whether they are off is known only where g
   assert.deepEqual(
     warningsBy(notFound, () => printed("false\n")),
     {
-      unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings, or runs \`honsha host apply\` with the account that does`,
+      unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings, with the account that does`,
     },
   );
   assert.deepEqual(

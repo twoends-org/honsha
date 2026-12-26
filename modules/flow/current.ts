@@ -1,3 +1,5 @@
+// The work that is open on the branch, with its file.
+
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";

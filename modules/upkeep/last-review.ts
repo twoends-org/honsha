@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { daysBetween, inDays, isDay } from "../../base/days.ts";
 import { isObject, readRecord } from "../../base/json.ts";
 import { sharedStateFolder } from "../../base/project.ts";
+import { slashes } from "../../base/text.ts";
 
 const RECORD = "upkeep-review.json";
 
@@ -56,7 +57,7 @@ export function lastUpkeepReview(root: string): LastUpkeepReview {
     // What the file system refuses has a code, and names neither the file nor the way out: there the next review could
     // not write the record either, as over a folder in its place.
     const refused = error instanceof Error && "code" in error;
-    const shown = file.replaceAll("\\", "/");
+    const shown = slashes(file);
     return {
       state: "unreadable",
       problem: refused ? `${shown} cannot be read: ${said}. Take it away: the next review writes it anew` : said,

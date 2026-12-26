@@ -19,7 +19,8 @@ import {
   thereBefore,
   verifiedCriteria,
 } from "./report.ts";
-import { counted, readRounds, reportFile, slashes } from "./state.ts";
+import { slashes } from "../../base/text.ts";
+import { counted, readRounds, reportFile } from "./state.ts";
 import { confidential, reviewersOn, wantedFor } from "./who.ts";
 
 /**

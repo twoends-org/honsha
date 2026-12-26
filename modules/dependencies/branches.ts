@@ -2,6 +2,7 @@
 // asks before it changes a file that two works cannot change at once.
 
 import { askingOrigin, attributesPassedOver, gitValue, mustDiffNames, mustGit, tryGit } from "../../base/git.ts";
+import { inParts } from "../../base/text.ts";
 
 export interface OtherBranch {
   /** Where it is: `here`, `on origin`, or both. */
@@ -20,24 +21,6 @@ interface Tip {
 }
 
 const ORIGIN = "refs/remotes/origin/";
-
-/** How many signs of names or commits one git is given: a line of a command has an end, and Windows's comes first. */
-const MOST_SIGNS = 8000;
-
-/** These words in as many parts as it takes for each to fit the line of one command. */
-function inParts(words: string[]): string[][] {
-  const parts: string[][] = [];
-  let left = 0;
-  for (const word of words) {
-    const last = parts.at(-1);
-    if (last === undefined || word.length > left) {
-      parts.push([word]);
-      left = MOST_SIGNS;
-    } else last.push(word);
-    left -= word.length + 1;
-  }
-  return parts;
-}
 
 /**
  * The tips that git lists, a line for each: the commit, one space or tab, and the ref, which gives the branch's name

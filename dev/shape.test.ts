@@ -8,8 +8,7 @@ import { test } from "node:test";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { defaultProfile } from "../base/profile.ts";
 import { allModules } from "../base/registry.ts";
-
-const slashes = (path: string): string => path.replaceAll("\\", "/");
+import { slashes } from "../base/text.ts";
 
 /** The files of a folder of the plugin, at any depth, from the plugin's root. */
 const filesOf = (folder: string): string[] =>
@@ -35,6 +34,19 @@ test("the base names no module, and a module names the base and itself alone", (
     for (const file of sourcesOf(`modules/${name}`))
       for (const other of namedBy(file))
         assert.ok(other.startsWith("base/") || other.startsWith(`modules/${name}/`), `${file} imports ${other}`);
+});
+
+test("every script opens with a comment that says what it is for", () => {
+  // A file of tests is named after the script that it holds.
+  const scripts = ["base", "bin", "modules", "dev", "site"]
+    .flatMap(filesOf)
+    .filter(
+      (file) => /(?<!\.test)\.(ts|js|mjs|cmd|ps1)$|\/[^/.]+$/.test(file) && statSync(join(PLUGIN_ROOT, file)).isFile(),
+    );
+  for (const one of ["bin/honsha", "bin/honsha.cmd", "modules/guards/pre-push"]) assert.ok(scripts.includes(one), one);
+  // One for sh says first which program reads it.
+  for (const file of scripts)
+    assert.match(readFileSync(join(PLUGIN_ROOT, file), "utf8"), /^(#!.+\r?\n)?(\/\/|#|@rem) \S/, file);
 });
 
 test("a module declares, and loads its code only when it is called", () => {

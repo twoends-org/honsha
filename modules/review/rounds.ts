@@ -26,7 +26,7 @@ import {
   unknownReaders,
   UNSAID,
 } from "../../base/readers.ts";
-import { opening } from "../../base/text.ts";
+import { slashes, opening } from "../../base/text.ts";
 import {
   filesShown,
   missingReports,
@@ -38,7 +38,7 @@ import {
   thereBefore,
 } from "./report.ts";
 import { criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
-import { answerFile, counted, packFile, readRounds, reportFile, roundFolder, slashes, titleOf } from "./state.ts";
+import { answerFile, counted, packFile, readRounds, reportFile, roundFolder, titleOf } from "./state.ts";
 import { confidential, reviewersOn, wantedFor } from "./who.ts";
 
 /** `honsha review ask`: what the person asked, where the project's changes have no file that says it. */
@@ -150,90 +150,51 @@ function readersOfRound(
 }
 
 /**
- * It takes no option: there is one way to have a change reviewed, and none to make a review lighter. `readers` asks
- * the host who can read the repository, another in a test alone.
+ * Whether the last round answers for this commit, so that no other is made: it passed on this very change, or some of
+ * its reports are still to come. It says so, and what comes next. One that failed on it, with nothing asked otherwise
+ * since, is an error: another round would read the same again.
  */
-export function review(folder: string, log: Log, readers = askReaders): void {
-  const project = projectAt(folder);
-  const { root, profile } = project;
-  const keeper = keeperOf(project);
-  const asked = keeper.asked(project, log);
-  const { change, sections, since, unreviewed } = asked;
-  if (unreviewed !== null) return log(`${opening(unreviewed.why)}.`);
-  if (publishes(project)) titleOf(sections);
-  if (keeper.open(project)?.ended === true)
-    throw new Error(`${change.name} is closed: what is asked of it now has it opened again first`);
-  const uncommitted = mustGit(root, "status", "--porcelain");
-  if (uncommitted !== "")
-    throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
-
-  const head = mustGit(root, "rev-parse", "HEAD");
-  // The names as git holds them, each shown then as the plugin quotes a name: git's own quoting is not the plugin's.
-  const files = filesShown(mustDiffNames(root, "--name-status", change.base, head, "--", ...pathsOf(change)));
-  if (files.length === 0) {
-    const but = change.account.length === 0 ? "" : ` but ${change.account.join(", ")}, the author's account of it`;
-    throw new Error(`there is nothing to review: no commit since ${change.baseBranch} changes anything${but}`);
-  }
-  const mark = markOf(sections);
-
-  const rounds = readRounds(root, change.name);
-  const last = rounds.at(-1);
-  // What the reviewers answered is recorded before anything is decided from the rounds: whether one stands, the number
-  // of the next, the count of rounds that fail. An answer left kept would count in none of them.
-  if (last !== undefined) recordKept(project, change.name, last, log);
-  const wanted = wantedFor(project, asked, changedFiles(root, change, head));
-  for (const { agent, what } of reviewersOn(project)) {
-    // Once a reviewer has read a round, it reads those that follow: it sees what became of what it found.
-    if (wanted.every((each) => each.agent !== agent) && rounds.some((round) => round.reviewers.includes(agent)))
-      wanted.push({ agent, what, reasons: ["an earlier round of this change, which it read"] });
-  }
-  const reasons = wanted
-    .filter((each) => each.reasons.length > 0)
-    .map((each) => `Read for ${each.what} too, because of ${each.reasons.join("; ")}`);
+function standsFor(
+  project: Project,
+  { asked, head, reviewers, reasons }: { asked: Asked; head: string; reviewers: string[]; reasons: string[] },
+  last: Round,
+  log: Log,
+): boolean {
+  const { change, sections } = asked;
   // A round stands for this commit where it read the same change from the same base, with every reviewer that the
   // change calls for now.
   const stands =
-    last !== undefined &&
     readAsItIs(project, change, last, head) &&
     last.base === change.base &&
-    wanted.every(({ agent }) => last.reviewers.includes(agent));
-  if (last !== undefined && stands) {
-    const complete = missingReports(last).length === 0;
-    if (complete && roundPassed(last) && sameAsked(project, asked, last)) {
-      log(`The review passed already on this change, in round ${last.round}. ${keeper.passed}`);
-      return sayUnverified(project, asked, last, log);
-    }
-    // What the person decided about a finding is written in what is asked, and the next round reads the change against it.
-    if (last.asked === mark) {
-      if (!complete) return instructions(root, change.name, last, reasons, log);
-      throw new Error(
-        `round ${last.round} failed, and neither the change nor what is asked of it is different: correct what fails it and commit, then run this again`,
-      );
-    }
+    reviewers.every((agent) => last.reviewers.includes(agent));
+  if (!stands) return false;
+  const complete = missingReports(last).length === 0;
+  if (complete && roundPassed(last) && sameAsked(project, asked, last)) {
+    log(`The review passed already on this change, in round ${last.round}. ${keeperOf(project).passed}`);
+    sayUnverified(project, asked, last, log);
+    return true;
   }
+  // What the person decided about a finding is written in what is asked, and the next round reads the change against it.
+  if (last.asked !== markOf(sections)) return false;
+  if (complete)
+    throw new Error(
+      `round ${last.round} failed, and neither the change nor what is asked of it is different: correct what fails it and commit, then run this again`,
+    );
+  instructions(project.root, change.name, last, reasons, log);
+  return true;
+}
 
-  // A round that holds a report is kept, and the new one takes the next number; one that holds none was not run, and
-  // the new one takes its place and its number. What changed is read from the last round that is complete.
-  const earlier = rounds.findLast((round) => missingReports(round).length === 0) ?? null;
-  const answered = rounds.filter((round) => missingReports(round).length < round.reviewers.length);
-  const number = (answered.at(-1)?.round ?? 0) + 1;
-
-  // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
-  // ran for them, on the commit that they read.
-  const { packed } = passGates(project, change, "the change cannot be reviewed yet", log);
-
-  const reviewers = wanted.map(({ agent }) => agent);
-  const found = readersOfRound(project, reviewers, readers, log);
-  const record = {
-    round: number,
-    head,
-    base: change.base,
-    reviewers,
-    asked: mark,
-    ...(found === undefined ? {} : { readers: found }),
-  };
-
-  const target = roundFolder(root, change.name, number);
+/** Writes a round's folder: the patches that its reviewers read, the pack that they start from, and its record. */
+function writeRound(
+  project: Project,
+  { change, sections, since }: Asked,
+  record: Omit<Round, "reports">,
+  told: { earlier: Round | null; reasons: string[]; gates: string[]; files: string[] },
+): void {
+  const { root, profile } = project;
+  const { earlier } = told;
+  const { head } = record;
+  const target = roundFolder(root, change.name, record.round);
   rmSync(target, { recursive: true, force: true });
   mkdirSync(target, { recursive: true });
   const patch = (file: string, from: string): string => {
@@ -266,16 +227,82 @@ export function review(folder: string, log: Log, readers = askReaders): void {
           : { ...earlier, folder: slashes(roundFolder(root, change.name, earlier.round)), sameBase },
       publishes: publishes(project),
       commits: byCommit,
-      reasons,
-      gates: packed,
+      reasons: told.reasons,
+      gates: told.gates,
       account: change.account,
-      files,
+      files: told.files,
       sections,
       since,
-      cards: cardsFor(profile, reviewers),
+      cards: cardsFor(profile, record.reviewers),
     }),
   );
   writeFileSync(join(target, "meta.json"), `${JSON.stringify(record, null, 2)}\n`);
+}
+
+/**
+ * It takes no option: there is one way to have a change reviewed, and none to make a review lighter. `readers` asks
+ * the host who can read the repository, another in a test alone.
+ */
+export function review(folder: string, log: Log, readers = askReaders): void {
+  const project = projectAt(folder);
+  const { root } = project;
+  const keeper = keeperOf(project);
+  const asked = keeper.asked(project, log);
+  const { change, sections, unreviewed } = asked;
+  if (unreviewed !== null) return log(`${opening(unreviewed.why)}.`);
+  if (publishes(project)) titleOf(sections);
+  if (keeper.open(project)?.ended === true)
+    throw new Error(`${change.name} is closed: what is asked of it now has it opened again first`);
+  const uncommitted = mustGit(root, "status", "--porcelain");
+  if (uncommitted !== "")
+    throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
+
+  const head = mustGit(root, "rev-parse", "HEAD");
+  // The names as git holds them, each shown then as the plugin quotes a name: git's own quoting is not the plugin's.
+  const files = filesShown(mustDiffNames(root, "--name-status", change.base, head, "--", ...pathsOf(change)));
+  if (files.length === 0) {
+    const but = change.account.length === 0 ? "" : ` but ${change.account.join(", ")}, the author's account of it`;
+    throw new Error(`there is nothing to review: no commit since ${change.baseBranch} changes anything${but}`);
+  }
+  const mark = markOf(sections);
+
+  const rounds = readRounds(root, change.name);
+  const last = rounds.at(-1);
+  // What the reviewers answered is recorded before anything is decided from the rounds: whether one stands, the number
+  // of the next, the count of rounds that fail. An answer left kept would count in none of them.
+  if (last !== undefined) recordKept(project, change.name, last, log);
+  const wanted = wantedFor(project, asked, changedFiles(root, change, head));
+  for (const { agent, what } of reviewersOn(project)) {
+    // Once a reviewer has read a round, it reads those that follow: it sees what became of what it found.
+    if (wanted.every((each) => each.agent !== agent) && rounds.some((round) => round.reviewers.includes(agent)))
+      wanted.push({ agent, what, reasons: ["an earlier round of this change, which it read"] });
+  }
+  const reasons = wanted
+    .filter((each) => each.reasons.length > 0)
+    .map((each) => `Read for ${each.what} too, because of ${each.reasons.join("; ")}`);
+  const reviewers = wanted.map(({ agent }) => agent);
+  if (last !== undefined && standsFor(project, { asked, head, reviewers, reasons }, last, log)) return;
+
+  // A round that holds a report is kept, and the new one takes the next number; one that holds none was not run, and
+  // the new one takes its place and its number. What changed is read from the last round that is complete.
+  const earlier = rounds.findLast((round) => missingReports(round).length === 0) ?? null;
+  const answered = rounds.filter((round) => missingReports(round).length < round.reviewers.length);
+  const number = (answered.at(-1)?.round ?? 0) + 1;
+
+  // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
+  // ran for them, on the commit that they read.
+  const { packed } = passGates(project, change, "the change cannot be reviewed yet", log);
+
+  const found = readersOfRound(project, reviewers, readers, log);
+  const record = {
+    round: number,
+    head,
+    base: change.base,
+    reviewers,
+    asked: mark,
+    ...(found === undefined ? {} : { readers: found }),
+  };
+  writeRound(project, asked, record, { earlier, reasons, gates: packed, files });
   instructions(root, change.name, { ...record, reports: {} }, reasons, log);
 }
 

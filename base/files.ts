@@ -1,5 +1,8 @@
+// What a path inside a repository leads to, asked with no symbolic link of the repository followed.
+
 import { lstatSync, statSync } from "node:fs";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
+import { slashes } from "./text.ts";
 
 /**
  * What a path is inside a folder, asked of each name on the way down from the folder, with no symbolic link followed:
@@ -57,7 +60,7 @@ export function isFolder(path: string): boolean {
  */
 export function refuseLink(folder: string, path: string, what: string, then = ": stop and tell the person"): void {
   if (kindIn(folder, path) !== "link") return;
-  const shown = relative(folder, resolve(folder, path)).replaceAll("\\", "/");
+  const shown = slashes(relative(folder, resolve(folder, path)));
   throw new Error(
     `${shown} is a symbolic link, or lies behind one, and ${what} is written through none, since a link that a repository holds may lead out of it${then}`,
   );

@@ -1,4 +1,29 @@
-// How a text is shown on one line, quoted, cut or set under a heading, and how a list in one is read.
+// How a text is shown on one line, quoted, cut or set under a heading, how a list in one is read, and how many words go
+// in one command.
+
+/** A path with forward slashes, as git writes one and as the plugin shows one on every system. */
+export const slashes = (path: string): string => path.replaceAll("\\", "/");
+
+/**
+ * How many signs of names, paths or commits one git is given: Windows gives a program 32,767 for all its arguments,
+ * each quote counting twice, and past them git is not started.
+ */
+const MOST_SIGNS = 8000;
+
+/** These words in as many parts as it takes for each to fit one command, or to be one word alone. */
+export function inParts(words: string[]): string[][] {
+  const parts: string[][] = [];
+  let left = 0;
+  for (const word of words) {
+    const last = parts.at(-1);
+    if (last === undefined || word.length > left) {
+      parts.push([word]);
+      left = MOST_SIGNS;
+    } else last.push(word);
+    left -= word.length + 1;
+  }
+  return parts;
+}
 
 /**
  * The characters that a name never shows as they are: a control character could end a line or move a terminal, a
@@ -44,7 +69,7 @@ const PATH_BEGINS = String.raw`(?:(?<![\p{L}\p{N}_.~)\]}@+$%/\\\-])|(?<=:\/\/)|(
  */
 export function withoutFolders(text: string, folders: string[]): string {
   return folders.reduce((left, folder) => {
-    const forward = folder.replaceAll("\\", "/").replace(/\/+$/, "");
+    const forward = slashes(folder).replace(/\/+$/, "");
     if (forward === "") return left;
     // A drive's letter, or a share's two slashes, stands nowhere else in a path.
     if (!/^\/(?!\/)/.test(forward))

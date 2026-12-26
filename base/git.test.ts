@@ -186,4 +186,8 @@ test("an answer that is longer than what is read of git is said to be so", () =>
   const repository = temporaryRepository();
   commitFile(repository, "long.txt", "a".repeat(65 * 1024 * 1024));
   assert.throws(() => mustGit(repository, "show", "HEAD:long.txt"), /git show answered with more than the 64 MiB/);
+  assert.throws(
+    () => mustGit(repository, "--no-pager", "-c", "a.b=c", "show", "HEAD:long.txt"),
+    /^Error: git show answered with/,
+  );
 });

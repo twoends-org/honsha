@@ -2,7 +2,7 @@
 
 import { createRequire } from "node:module";
 import type { Module } from "../../base/module.ts";
-import { COMMANDS } from "../../base/profile.ts";
+import { KEYS } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 
@@ -16,7 +16,7 @@ const dependencies: Module = {
     "What can be updated, by the command of the project's own package manager",
   ],
   without: "a session adds and updates packages by its own judgement alone",
-  keys: { outdated: COMMANDS },
+  keys: KEYS,
   commands: [
     {
       name: "dependencies",

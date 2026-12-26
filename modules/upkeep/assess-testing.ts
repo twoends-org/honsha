@@ -1,3 +1,5 @@
+// What the tests of the assessments share: projects to assess, and the answers of the assessors.
+
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { projectAt, stateFolder } from "../../base/project.ts";

@@ -3,8 +3,8 @@
 import { createRequire } from "node:module";
 import { dayOf } from "../../base/days.ts";
 import type { Module } from "../../base/module.ts";
-import { daysKey } from "../../base/profile.ts";
 import { projectAt } from "../../base/project.ts";
+import { KEYS } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const assess = () => load("./assess.ts") as typeof import("./assess.ts");
@@ -21,7 +21,7 @@ const upkeep: Module = {
     "What would be better taken away, or made by a script in place of a text",
   ],
   without: "nothing says that a review of the whole project is due, and none can be made",
-  keys: { upkeepReviewDays: daysKey(30) },
+  keys: KEYS,
   start: (project, today) => due().dueLines(project, today),
   doctor: { project: (project, today) => due().upkeepLines(project, today) },
   after: (project) => due().firstAssessment(project),

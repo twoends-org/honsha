@@ -3,6 +3,7 @@
 // declares here and loads its code only when it is called, since a hook runs at every action of a session. This file
 // holds types alone.
 
+import type { Base } from "./change.ts";
 import type { GitHook } from "./git-hooks.ts";
 import type { Key } from "./profile.ts";
 import type { Log, Project } from "./project.ts";
@@ -87,7 +88,11 @@ export interface Keeper {
   asked(project: Project, log: Log): Asked;
   /** The open change that a command made under this name, or null where none is open; it throws where another is. */
   ownOpen(project: Project, slug: string): OwnChange | null;
+  /** Whether the change that is open is one that a command made under this name. */
+  isOwn(project: Project, slug: string): boolean;
   own(project: Project, about: { slug: string; title: string; intent: string[] }, now: Date, log: Log): OwnChange;
+  /** Where the change that HEAD holds begins: every command that reads it reads it from there. */
+  start(project: Project): Base;
   /** How a change is opened, as a sentence. */
   begins: string;
   /** What the session does once the review passed, as a sentence. */

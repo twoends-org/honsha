@@ -1,3 +1,5 @@
+// The programs that the plugin uses and does not bring: what each is for, how it is installed, which version is too old.
+
 import { spawnSync } from "./programs.ts";
 export interface Tool {
   name: string;

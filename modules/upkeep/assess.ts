@@ -32,7 +32,7 @@ import {
   unknownReaders,
   UNSAID,
 } from "../../base/readers.ts";
-import { opening } from "../../base/text.ts";
+import { slashes, opening } from "../../base/text.ts";
 import {
   type AssessmentPack,
   countedIn,
@@ -42,8 +42,6 @@ import {
   renderReport,
 } from "./assessment.ts";
 import { assessorsOn, standingsOf } from "./reports.ts";
-
-const slashes = (path: string): string => path.replaceAll("\\", "/");
 
 /** What the change of an assessment is called, whatever it assesses. */
 const SLUG = "assessment";
@@ -149,8 +147,7 @@ function underWay(project: Project): { change: OwnChange; meta: Meta } | null {
 /** The same, where another change is open: none is under way, and nobody is stopped. */
 function waitingFor(project: Project, agent: string): { assessor: Assessor; meta: Meta } | null {
   const assessor = assessorsOn(project).find((each) => each.agent === agent);
-  const open = keeperOf(project).open(project);
-  if (assessor === undefined || (open?.account.length && !open.name.endsWith(`-${SLUG}`))) return null;
+  if (assessor === undefined || !keeperOf(project).isOwn(project, SLUG)) return null;
   const going = underWay(project);
   if (going === null || !notRecorded(project.root, going.meta).includes(assessor.kind)) return null;
   return { assessor, meta: going.meta };

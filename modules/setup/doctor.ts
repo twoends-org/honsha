@@ -24,6 +24,7 @@ import { findProjectRoot, homeFolder, installed, noProfileAt, PLUGIN_ROOT, PROFI
 import { type Log, projectAt } from "../../base/project.ts";
 import { allModules, modulesOffIn, modulesOn } from "../../base/registry.ts";
 import { GIT, installHint, isTooOld, type Tool, toolVersion } from "../../base/tools.ts";
+import { slashes } from "../../base/text.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, log: Log): boolean {
@@ -72,7 +73,7 @@ function hookLine(name: string, title: string, state: FoundHook, where: string):
  * and the line of git that follows says that it is missing; a status that fails leaves the changes unknown.
  */
 function pluginLine(plugin: string): string {
-  const where = plugin.replaceAll("\\", "/");
+  const where = slashes(plugin);
   if (!existsSync(join(plugin, ".git"))) {
     const copy = installed(plugin);
     return copy !== null
@@ -137,12 +138,12 @@ export function doctor(
   log("");
   if (project === null || root === null) {
     // Other programs read this sentence, as "What other programs read" in docs/project/architecture.md says.
-    log(`No project to look at: ${noProfileAt(folder.replaceAll("\\", "/"))}.`);
+    log(`No project to look at: ${noProfileAt(slashes(folder))}.`);
     if (!hasGit) throw new Error("git is missing");
     return;
   }
   if ("why" in project) throw new Error(project.why);
-  log(`In this project, ${root.replaceAll("\\", "/")}:`);
+  log(`In this project, ${slashes(root)}:`);
   log(`ok       ${PROFILE_FILE}`);
   for (const { name, title, without } of modulesOffIn(project.profile))
     log(`off      the module \`${name}\` (${title}): without it ${without}`);

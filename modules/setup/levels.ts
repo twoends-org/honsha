@@ -5,6 +5,7 @@
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { ACTIVITIES, type Activity, type Profile, type Setting } from "../../base/profile.ts";
 import { type Log, projectAt } from "../../base/project.ts";
+import { slashes } from "../../base/text.ts";
 
 /** What an activity is at, in a few words. The plugin names no model: one that is unsaid is the starting session's. */
 function settingLine({ model, effort }: Setting): string {
@@ -18,7 +19,7 @@ export function activityLines({ activities }: Profile): { activity: Activity; li
 
 export function levels(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
-  log(`The model and the effort of each activity in this project, ${root.replaceAll("\\", "/")}:`);
+  log(`The model and the effort of each activity in this project, ${slashes(root)}:`);
   // Another program finds an activity by the first word of its line, as "What other programs read" in
   // docs/project/architecture.md says: a test holds the form.
   for (const { activity, line } of activityLines(profile)) log(`${activity.padEnd(8)} ${line}`);

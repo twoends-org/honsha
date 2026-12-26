@@ -6,14 +6,14 @@
 
 import { existsSync, readFileSync } from "node:fs";
 import { dirname, join } from "node:path";
-import { baseOf } from "../../base/change.ts";
+import { keeperOf } from "../../base/keeper.ts";
 import { kindIn } from "../../base/files.ts";
 import { git, mustGit, mustGitNames } from "../../base/git.ts";
 import type { Module, Text } from "../../base/module.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { allModules, modulesOn } from "../../base/registry.ts";
-import { cut, itemsOf, linesOf, oneLine } from "../../base/text.ts";
+import { slashes, cut, itemsOf, linesOf, oneLine } from "../../base/text.ts";
 import { countedIn } from "./assessment.ts";
 import { CHECKS_FILE } from "./checks.ts";
 import { filesNamed, notOfPlugin, type PluginNames, saidTwice } from "./gather.ts";
@@ -84,7 +84,7 @@ function pluginTexts(modules: Module[]): Text[] {
     ...skillsOf(module).map(({ file }) => file),
   ]);
   return files.filter(existsSync).map((file) => ({
-    path: `the plugin's ${file.slice(PLUGIN_ROOT.length + 1).replaceAll("\\", "/")}`,
+    path: `the plugin's ${slashes(file.slice(PLUGIN_ROOT.length + 1))}`,
     text: readFileSync(file, "utf8"),
   }));
 }
@@ -161,12 +161,12 @@ export function upkeep(project: Project, all: boolean, log: Log): void {
     ...parts.flatMap((part) => part.project),
   ];
   const held = standingsOf(project).some(({ last }) => last?.whole === false);
-  log(`In this project, ${root.replaceAll("\\", "/")}:`);
+  log(`In this project, ${slashes(root)}:`);
   log(DATA);
   if (profile.public !== false || held || ofProject.some((line) => line.startsWith("held "))) log(IN_SESSION);
   for (const line of ofProject) log(line);
   // What is on a branch alone may never be merged: the next review starts after what the default branch holds.
-  const commit = baseOf(root, profile.defaultBranch).commit ?? mustGit(root, "rev-parse", "HEAD");
+  const commit = keeperOf(project).start(project).commit ?? mustGit(root, "rev-parse", "HEAD");
   log(
     `ok       read ${since === null ? "whole" : `since ${since.slice(0, 7)}`}. Once the review is done, \`honsha upkeep record ${commit.slice(0, 12)}\` has the next one start after that commit`,
   );

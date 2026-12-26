@@ -6,6 +6,7 @@
 // repeated only where it is a plain word, through `shownKey`.
 
 import { readFileSync } from "node:fs";
+import { slashes } from "./text.ts";
 
 export function isObject(value: unknown): value is Record<string, unknown> {
   return typeof value === "object" && value !== null && !Array.isArray(value);
@@ -17,7 +18,7 @@ export type Json = Record<string, unknown>;
 // as empty.
 export const asList = (value: unknown): unknown[] => (Array.isArray(value) ? value : []);
 export const asText = (value: unknown): string => (typeof value === "string" ? value : "");
-export const asObject = (value: unknown): Json => (typeof value === "object" && value !== null ? (value as Json) : {});
+export const asObject = (value: unknown): Json => (isObject(value) ? value : {});
 
 /**
  * A key of one of these files as an error names it. The key's name is the file's text, and the error is told to a
@@ -50,7 +51,7 @@ export function parseObject(text: string, file: string, holds: string): Record<s
  * says the way out, since every later command would stop on the same file.
  */
 export function readRecord<T>(file: string, again: string, isRecord: (value: unknown) => value is T): T {
-  const shown = file.replaceAll("\\", "/");
+  const shown = slashes(file);
   const text = readFileSync(file, "utf8");
   let parsed: Record<string, unknown>;
   try {

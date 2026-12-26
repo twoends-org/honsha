@@ -1,3 +1,5 @@
+// The program by which the plugin asks GitHub.
+
 import type { Tool } from "../../base/tools.ts";
 
 /** GitHub's own tool. */

@@ -1,8 +1,9 @@
 import assert from "node:assert/strict";
 import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
+import { mustGit } from "../../base/git.ts";
 import { stateFolder } from "../../base/project.ts";
-import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import type { Scan } from "../security/change.ts";
 import {
@@ -136,4 +137,15 @@ test("packages that could not be read, as they are or as they were, are said wit
     byName("package-lock.json"),
     `unread   of the project as it was before the change: osv-scanner did not run to its end (it ended with code 127): \`/x/osv.log\`. ${READ}`,
   ]);
+});
+
+test("where no module keeps the changes, a package that the default branch holds and origin's does not is of the change", () => {
+  const repository = joinedProject({ modulesOff: ["flow", "guards"] });
+  const origin = temporaryFolder();
+  mustGit(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
+  mustGit(repository, "remote", "add", "origin", origin);
+  mustGit(repository, "push", "--quiet", "origin", "main");
+  commitFile(repository, "package-lock.json", lockfile({ ms: "2.1.2" }));
+  mustGit(repository, "switch", "--quiet", "--create", "dev");
+  assert.match(run(repository, readsLockfiles).packages.join("\n"), /^added .*ms/m);
 });

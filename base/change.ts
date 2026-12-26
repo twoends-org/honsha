@@ -15,8 +15,9 @@ export interface Base {
 }
 
 /**
- * The base of the change that HEAD holds: the commit where it leaves the default branch, from which every gate and
- * choice of a command reads it. What is merged on the host reaches the local default branch later, and a branch that
+ * The base of the work that HEAD holds, by the rule of `flow`: a command does not call this, but asks `start` of the
+ * keeper, since without `flow` a change begins elsewhere. It is the commit where the work leaves the default branch. What
+ * is merged on the host reaches the local default branch later, and a branch that
  * brought it in since would otherwise read it as its own. So the base is taken on origin's branch, as the last fetch
  * left it, where that holds the local one and is ahead of it; and where HEAD is on the default branch itself, whose own
  * commits are then the change. It reads refs alone and fetches nothing: a command that judges a change does not reach

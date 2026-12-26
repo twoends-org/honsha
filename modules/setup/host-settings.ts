@@ -6,6 +6,7 @@ import type { Asking, Host, NotDone, Setting, Settings } from "../../base/module
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { slashes } from "../../base/text.ts";
 
 /** How long all that `honsha host apply` asks may take together: it writes each setting, and reads it again. */
 const APPLY_SECONDS = 60;
@@ -71,15 +72,13 @@ export function settingLine(
   return `unknown  whether ${host} has ${name}: it could not be read (${is.unknown})`;
 }
 
-const slashed = (path: string): string => path.replaceAll("\\", "/");
-
 /**
  * The line that the person runs. `honsha` is on the PATH in a session alone; and Node.js is named by its whole path,
  * since cmd would take a `node` that the project's folder holds before the one of the PATH. PowerShell runs a quoted
  * name after `&` alone, which cmd refuses.
  */
 export function applyLine(platform = process.platform, node = process.execPath): string {
-  return `${platform === "win32" ? "& " : ""}"${slashed(node)}" "${slashed(PLUGIN_ROOT)}/base/start.mjs" cli host apply`;
+  return `${platform === "win32" ? "& " : ""}"${slashes(node)}" "${slashes(PLUGIN_ROOT)}/base/start.mjs" cli host apply`;
 }
 
 /** The project and its host, or the error that says why there is nothing to ask. */
@@ -108,7 +107,7 @@ export function showSettings(folder: string, log: Log, hostFor = hostOf): void {
     `${differ === 1 ? "One of them" : `${differ} of them`} can be put right, by the person alone: no session does it.`,
   );
   log(
-    `Give them this line, for a terminal of theirs${process.platform === "win32" ? " with PowerShell" : ""}, in ${slashed(project.root)}:`,
+    `Give them this line, for a terminal of theirs${process.platform === "win32" ? " with PowerShell" : ""}, in ${slashes(project.root)}:`,
   );
   log(`  ${applyLine()}`);
 }

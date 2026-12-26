@@ -12,6 +12,7 @@ import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { settingsOf } from "./settings.ts";
 import { titleOf } from "./state.ts";
 
 /** What the last push sent, and the commit that was judged, which the branch here was on then. */
@@ -68,8 +69,9 @@ function notReady({ root, profile }: Project): string | null {
  * Runs the commands that bring what was published, the commit `out`, to where it is used. They run in this folder, and
  * so only where it holds that commit and nothing else.
  */
-function runAfter({ root, profile }: Project, out: string, log: Log): void {
-  const { publish: commands } = profile as unknown as { publish: string[] };
+function runAfter(project: Project, out: string, log: Log): void {
+  const { root } = project;
+  const { publish: commands } = settingsOf(project);
   if (commands.length === 0) return;
   if (mustGit(root, "rev-parse", "HEAD") !== out || mustGit(root, "status", "--porcelain") !== "")
     throw new Error(

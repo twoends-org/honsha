@@ -5,6 +5,7 @@ import { askingOrigin, diffArgs, git, gitValue, tryGit } from "../../base/git.ts
 import type { Log, Project } from "../../base/project.ts";
 import { removeWorktree, type Worktree, worktrees } from "../../base/worktrees.ts";
 import { BRANCH_PREFIX, nameOfBranch, WORK_FOLDER } from "./work-file.ts";
+import { inParts } from "../../base/text.ts";
 
 export const named = (file: string): string => file.replace(/\.md$/, "");
 
@@ -46,29 +47,6 @@ function folderOf(root: string, ref: string): string | null {
   return worktrees(root)?.find((tree) => tree.branch === ref)?.folder ?? null;
 }
 
-/**
- * The most signs of the paths that one git is given: Windows gives a program 32,767 for all its arguments, each quote
- * counting twice, and past them git is not started.
- */
-const MOST_PATHS = 8_000;
-
-/** The paths in groups, each within `MOST_PATHS` signs or of one path alone. */
-function inGroups(paths: string[]): string[][] {
-  const groups: string[][] = [];
-  let signs = 0;
-  for (const path of paths) {
-    const last = groups.at(-1);
-    if (last === undefined || signs + path.length > MOST_PATHS) {
-      groups.push([path]);
-      signs = path.length;
-      continue;
-    }
-    last.push(path);
-    signs += path.length;
-  }
-  return groups;
-}
-
 /** What git said where it could not answer, as a reason within a line: its first line. */
 export const unsure = (output: string): { unsure: string } => ({
   unsure: output.split("\n")[0]?.trim() || "git said nothing",
@@ -91,7 +69,7 @@ export function heldInOwnCommits(root: string, local: string, ref: string): "hel
   if (listed === null) return unsure(tryGit(root, ...log).output);
   const paths = [...new Set(listed.split("\0").filter((path) => path !== ""))];
   if (paths.length === 0) return "not";
-  for (const group of inGroups(paths.map((path) => `:(top,literal)${path}`))) {
+  for (const group of inParts(paths.map((path) => `:(top,literal)${path}`))) {
     const same = tryGit(root, ...diffArgs(root, "--quiet", local, ref, "--", ...group));
     // Git ends a diff that finds a difference with an error and no word.
     if (!same.ok) return same.output === "" ? "not" : unsure(same.output);
