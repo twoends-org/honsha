@@ -9,7 +9,7 @@ export interface HostExamples {
   merges: string[];
   /** Lines that approve a change. */
   approves: string[];
-  /** Lines that change the repository's settings, or the rules that protect its branches. */
+  /** Lines that change the repository's settings, its branches' rules, its secrets or its collaborators. */
   settings: string[];
   /** Lines that change the account that the program works as, or print the secret of another: null where it holds no account. */
   accounts: string[] | null;

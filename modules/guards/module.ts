@@ -12,7 +12,7 @@ const guards: Module = {
   title: "the guards on git and on the host",
   competences: [
     "No merge, no approval of a pull request and no push to the default branch by a session",
-    "No change by a session of the host's settings, nor of the rules that protect its branches",
+    "No change by a session of the host's settings, nor of a repository's collaborators, its secrets and the rules that protect its branches",
     "No change by a session of the account that it works as on the host, and no token of another account taken",
     "No history rewritten on the host, and no git hook skipped",
     "No command of the plugin that is the person's alone, as the one that changes the host's settings",

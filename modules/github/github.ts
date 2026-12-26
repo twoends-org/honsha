@@ -106,19 +106,37 @@ export function propose({ root, base, branch, title, file }: Proposal, start = s
 
 /** What `gh api` is given to merge: the address of a pull request's merge or of a branch's, or the action's name. */
 const API_MERGES =
-  /\/pulls\/\d+\/merge\b|\brepos\/[^/\s]+\/[^/\s]+\/merges\b|mergePullRequest|enablePullRequestAutoMerge/i;
+  /\/pulls\/\d+\/merge\b|\b(?:repos\/[^/\s]+|repositories)\/[^/\s]+\/merges\b|mergePullRequest|enablePullRequestAutoMerge/i;
 
 /**
- * What holds the branches and the warnings, of a repository or of an organisation. The names before it may be in a
- * variable, one for both of a repository's or one for each, and are empty where a command inside the line gives them. A
- * file of the repository, under `contents/`, may have the same name.
+ * The start of an address under a repository or an organisation. The names may be in a variable, one for both of a
+ * repository's or one for each, and are empty where a command inside the line gives them. A file of the repository, under
+ * `contents/`, may have the same name as what the person alone changes.
  */
-const HOLDS =
-  /^(?:repos\/(?:[^/$][^/]*\/[^/]*|(?:\$[^/]*)?(?:\/(?!contents\/)[^/]*)?)|orgs\/[^/]*)\/(?:rulesets(?:\/.*)?|branches\/.*\/protection(?:\/.*)?|vulnerability-alerts)\/?$/;
+const HOLDER = /^(?:repos\/(?:[^/$][^/]*\/[^/]*|(?:\$[^/]*)?(?:\/(?!contents\/)[^/]*)?)|orgs\/[^/]*)\//;
+
+/** What holds the branches, the warnings and the secrets there, with what is under it. */
+const HOLDS = new RegExp(
+  `${HOLDER.source}(?:rulesets|branches/.*/protection|vulnerability-alerts|` +
+    "(?:actions|dependabot|codespaces|environments/[^/]*)/secrets)(?:/.*)?$",
+);
+
+/** One collaborator of a repository or of an organisation, or one invitation to a repository. */
+const COLLABORATORS =
+  /^(?:repos\/(?:[^/$][^/]*\/[^/]*|[^/]*\/(?!contents\/)[^/]*)\/(?:collaborators|invitations)|orgs\/[^/]*\/outside_collaborators)\/[^/]*\/?$/;
+
+/**
+ * The same where one variable, or a command inside the line, gives the repository's owner and name: or gives the owner
+ * alone, and the repository has one of these names. There a POST makes what is under the repository, as in
+ * `repos/$OWNER/invitations/issues`, but where the last name is a number or is not known.
+ */
+const maybeCollaborators = (address: string, method: string): boolean =>
+  /^repos\/(?:\$[^/]*)?\/(?:collaborators|invitations)\/[^/]*\/?$/.test(address) &&
+  (method !== "POST" || /\/(?:\d*|\$[^/]*)\/?$/.test(address));
 
 /** The same changes by their names in GraphQL, where each is called. */
 const API_SETS =
-  /\b(?:updateRepository(?:WebCommitSignoffSetting)?|(?:un)?archiveRepository|(?:create|update|delete)(?:RepositoryRuleset|BranchProtectionRule))\s*\(/;
+  /\b(?:updateRepository(?:WebCommitSignoffSetting)?|(?:un)?archiveRepository|(?:create|update|delete)(?:RepositoryRuleset|BranchProtectionRule)|removeOutsideCollaborator)\s*\(/;
 
 /** The method that the words of `gh api` ask with: the one given, or with none a POST where they send something. */
 function methodOf(words: string[]): string {
@@ -154,13 +172,22 @@ const queriesIn = (words: string[]): string =>
     .join("\n")
     .replace(/"(\\.|[^"\\])*"/g, "");
 
-/** Whether the words of `gh api` change the repository's settings, or the rules that protect its branches. */
+/** Whether the words of `gh api` change the repository's settings, its branches' rules, its secrets or its collaborators. */
 function setsByApi(words: string[]): boolean {
-  const addresses = words.map((word) => word.replace(/^https?:\/\/[^/]+\/(api\/v3\/)?|^\//, "").replace(/\?.*$/, ""));
+  // GitHub answers for a repository by its number too, and there what is under it has the same names.
+  const addresses = words.map((word) =>
+    word
+      .replace(/^https?:\/\/[^/]+\/(api\/v3\/)?|^\//, "")
+      .replace(/\?.*$/, "")
+      .replace(/^repositories\/[^/]*/, "repos/by/number"),
+  );
   if (addresses.includes("graphql")) return API_SETS.test(queriesIn(words));
   const method = methodOf(words);
   if (method === "GET" || method === "HEAD") return false;
-  return addresses.some((each) => HOLDS.test(each) || setsRepository(each, method));
+  return addresses.some(
+    (each) =>
+      HOLDS.test(each) || COLLABORATORS.test(each) || maybeCollaborators(each, method) || setsRepository(each, method),
+  );
 }
 
 /**
@@ -201,6 +228,8 @@ export function refuses(words: string[]): "merges" | "approves" | "settings" | "
     group === "pr" && action === "review" && words.some((word) => /^(--approve|-[a-zA-Z]*a[a-zA-Z]*)=?$/.test(word));
   if (approves || (group === "api" && /\bAPPROVE\b/.test(given))) return "approves";
   if (group === "auth" && changesAccount(action, words)) return "account";
-  const sets = group === "repo" && /^(edit|rename|archive|unarchive|delete)$/.test(action);
+  const sets =
+    (group === "repo" && /^(edit|rename|archive|unarchive|delete)$/.test(action)) ||
+    (group === "secret" && /^(set|delete|remove)$/.test(action));
   return sets || (group === "api" && setsByApi(words)) ? "settings" : null;
 }

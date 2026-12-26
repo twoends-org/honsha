@@ -17,8 +17,8 @@ interface ShellAttempt {
   powershell?: boolean;
 }
 
-/** What may come before a command's name and is not it: a variable set for it alone, a word of the shell's own, a program that only starts another. */
-const BEFORE_NAME = /^(\w+=.*|[{!]|if|while|until|then|do|else|elif|time|exec|command|env|nohup|xargs|return)$/i;
+/** What may come before a command's name and is not it: a variable set for it alone, a word or a sign of the shell's. */
+const BEFORE_NAME = /^(\w+=[^]*|[{!.]|if|while|until|then|do|else|elif|return)$/i;
 
 /**
  * The programs that start another after options of their own: the letters and the long names of those that take a value,
@@ -45,7 +45,21 @@ const STARTERS = [
   },
   { program: "timeout", letters: /[ks]/, names: ["kill-after", "signal"], own: 1 },
   { program: "nice", letters: /n/, names: ["adjustment"], own: 0 },
+  { program: "env", letters: /[uCaP]/, names: ["unset", "chdir", "argv0"], own: 0 },
+  {
+    program: "xargs",
+    letters: /[adEIJLnPRSs]/,
+    names: ["arg-file", "delimiter", "max-args", "max-chars", "max-procs", "process-slot-var"],
+    own: 0,
+  },
+  { program: "time", letters: /[fo]/, names: ["format", "output"], own: 0 },
+  { program: "exec", letters: /a/, names: [], own: 0 },
+  { program: "command", letters: /(?!)/, names: [], own: 0 },
+  { program: "nohup", letters: /(?!)/, names: [], own: 0 },
 ];
+
+/** What follows `--%` in PowerShell: up to the line's end, a `|` or `&&`, but between double quotes. */
+const VERBATIM = /^(?:["“”„][^"“”„\n]*["“”„]?|(?!&&)[^"“”„|\n])*/;
 
 /**
  * Whether an option, as the line gives it, takes the next word as its value: a long one by its name, and a bundle of
@@ -114,13 +128,40 @@ function hereString(line: string, at: number, quotes: string): boolean {
   return quote !== "" && quotes.includes(quote) && /^\r?\n/.test(line.slice(at + 2, at + 4));
 }
 
+/** One reading of a command: from the word at `at`, without its first `from` signs. Several may share the same words. */
+interface Reading {
+  words: string[];
+  at: number;
+  from: number;
+  /** Whether it is no more than what may begin there. */
+  doubtful: boolean;
+}
+
+/**
+ * The words of a command from its name on, or null where the reading has no name; and whether it is certain that a
+ * command begins there and that no other starts it. Whether the shell comes to run it is not known.
+ */
+function commandIn({ words, at, from, doubtful }: Reading): { words: string[]; certain: boolean } | null {
+  const read = [(words[at] ?? "").slice(from), ...words.slice(at + 1)];
+  const name = nameAt(read);
+  return name === -1 ? null : { words: read.slice(name), certain: name === 0 && !doubtful };
+}
+
 /** Why a line is refused whose commands the guard cannot tell apart, with how to write it instead. */
 const UNREAD_LINE =
   "The guard cannot tell where a `$( )` that holds `case` or `esac` ends, so it cannot read the commands of this " +
   "line, and the line is not run. Write the `case` outside the `$( )`, and pass its result on through a variable.";
 
+/** From how many places at most one command is read, so that a line made of them does not keep the guard busy. */
+const MOST_STARTS = 500;
+
+/** Why a line is refused where a command of PowerShell may begin in more places than those. */
+const TOO_MANY_STARTS =
+  "One command of this line holds more brackets and `=` than the guard reads, so the line is not run. Divide it into " +
+  "several, or put what it holds in a file.";
+
 /**
- * The commands of a shell's line, each as its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
+ * The commands of a shell's line, each by its words: one for each part between `&&`, `||`, `;`, `|`, `&` and line
  * ends, and one for a command that stands inside another, between brackets or backticks. The command around one
  * between `$(` and `)` or backticks goes on after it, where the inner one stands as `SUBSTITUTED` in a word. What is
  * between quotes is one word and is not read for commands, but for one inside `"` that the shell would run; a comment,
@@ -130,27 +171,35 @@ const UNREAD_LINE =
  *
  * A `)` closes the innermost `$(`, as in bash but at the end of a pattern of a `case`. Where `case` and `esac` are
  * words of bash's own is a grammar that the guard does not copy: in bash, a word that reads one of them, however it is
- * quoted, while a `$(` is open makes a line whose commands it cannot tell apart, and it gives null for it. PowerShell
- * has no such word.
+ * quoted, while a `$(` is open makes a line whose commands it cannot tell apart, and it gives the reason for the
+ * session in their place. PowerShell has no such word.
  *
- * PowerShell runs a command in two places more, with no bracket or `$( )` around it: inside a block, between `{` and
- * `}`, which is read as a command inside another is; and after the `=` that gives its output to a variable or to a key
- * of a table, where a new command begins. Elsewhere an `=` is text, as in `--author=name`.
+ * In PowerShell, what is between brackets of any kind is a command inside another, a block and a table too. After one of
+ * them, and after an `=`, a new command may begin, as in `if ($a) { … } gh …` and `$out = gh …`, or the one around may
+ * go on, as in `git push (…) --force` and `--author=name`. Which of the two is a grammar that the guard does not copy
+ * either: it reads both. What is between `<#` and `#>` is a comment, and what follows `--%` is words as they are written
+ * (`VERBATIM`). A `#` that is stuck to a sign, as in `$out =# …` and `--body=#3`, may begin a comment or be text: it is
+ * what `stuck` says, and the line is read once with each. After a letter or a digit, in a word that begins with a letter,
+ * it is text. Where the output goes and where the input comes from, as `2>&1` and `> log`, is none of the words.
  */
-function commandsOf(line: string, powershell = false): string[][] | null {
-  const commands: string[][] = [];
+function commandsOf(line: string, powershell = false, stuck = false): Reading[] | string {
+  const commands: Reading[] = [];
   let words: string[] = [];
   let word = "";
   // Whether the word has a quote in it, so that one with nothing between its quotes is a word all the same.
   let quoted = false;
+  // Whether the word is where the output goes, or where the input comes from.
+  let redirects = false;
   // What the place is inside of, the innermost last: `"` for double quotes of any sign, a bracket, `$(`, a pair of
-  // backticks, or PowerShell's block, `{`, and table, `@{`.
+  // backticks, or PowerShell's block or table, `{`.
   const inside: string[] = [];
-  // The words of each command that a substitution stands inside, the innermost last, taken up where it closes.
-  const around: { words: string[]; word: string }[] = [];
+  // Where else than at its first word the command may be read from, in PowerShell.
+  let starts: { at: number; from: number }[] = [];
+  // Each command that a substitution stands inside, the innermost last, taken up where it closes.
+  const around: { words: string[]; word: string; redirects: boolean; starts: { at: number; from: number }[] }[] = [];
   let single = false;
-  // Whether a word has read `case` or `esac` inside a `$(`.
-  let unread = false;
+  // Why the commands cannot be told apart, once it is so.
+  let unread: string | null = null;
   // The last line of a here-document that begins at the next line end. One that has no end is no here-document, and
   // after it none is looked for, so that the text is read once.
   let heredoc: string | null = null;
@@ -160,19 +209,29 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     if (word === "" && !quoted) return;
     quoted = false;
     // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
-    if (!powershell && inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = true;
-    words.push(word);
+    if (!powershell && inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", "")))
+      unread = UNREAD_LINE;
+    if (!redirects) words.push(word);
+    redirects = false;
     word = "";
   };
   const endCommand = (): void => {
     endWord();
-    const name = nameAt(words);
-    if (name !== -1) commands.push(words.slice(name));
+    commands.push({ words, at: 0, from: 0, doubtful: false });
+    for (const start of starts) commands.push({ words, ...start, doubtful: true });
+    if (starts.length > MOST_STARTS) unread = TOO_MANY_STARTS;
     words = [];
+    starts = [];
+    redirects = false;
+  };
+  const mayBegin = (): void => {
+    starts.push({ at: words.length, from: word.length });
   };
   const substitute = (opens: string): void => {
-    around.push({ words, word });
+    around.push({ words, word, redirects, starts });
+    redirects = false;
     words = [];
+    starts = [];
     word = "";
     quoted = false;
     inside.push(opens);
@@ -180,13 +239,9 @@ function commandsOf(line: string, powershell = false): string[][] | null {
   const substituted = (): void => {
     endCommand();
     inside.pop();
-    ({ words, word } = around.pop() ?? { words: [], word: "" });
+    ({ words, word, redirects, starts } = around.pop() ?? { words: [], word: "", redirects: false, starts: [] });
     word += SUBSTITUTED;
   };
-  // Whether what the command holds so far is what PowerShell gives a value to: a variable, with a type before it and an
-  // index or a property after it, whose brackets may have ended a command already, or the key of a table.
-  const takesValue = (): boolean =>
-    /^([$[\]]|\.\w)/.test(words[0] ?? word) || (inside.at(-1) === "@{" && words.length + (word === "" ? 0 : 1) <= 1);
   for (let at = 0; at < line.length; at++) {
     const char = line.charAt(at);
     const next = line.charAt(at + 1);
@@ -194,9 +249,17 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     if (single) {
       if (singles.includes(char)) single = false;
       else word += char;
-    } else if (char === "#" && word === "" && top !== '"') {
+    } else if (
+      char === "#" &&
+      (word === "" || (stuck && !(/^[a-z_]/i.test(word) && /\w/.test(line.charAt(at - 1))))) &&
+      top !== '"'
+    ) {
       const end = line.indexOf("\n", at);
       at = end === -1 ? line.length : end - 1;
+    } else if (powershell && char === "<" && next === "#" && top !== '"') {
+      endWord();
+      const end = line.indexOf("#>", at + 2);
+      at = end === -1 ? line.length : end + 1;
     } else if (powershell && char === "@" && top !== '"' && hereString(line, at, singles + doubles)) {
       // PowerShell's text of more lines than one, which ends at the line that begins with a quote of its kind and `@`.
       const end = line.slice(at).search(new RegExp(`\\n[${singles.includes(next) ? singles : doubles}]@`));
@@ -222,12 +285,17 @@ function commandsOf(line: string, powershell = false): string[][] | null {
     } else if (singles.includes(char)) {
       quoted = true;
       single = true;
-    } else if (powershell && char === "{") {
-      substitute(word.endsWith("@") ? "@{" : "{");
-    } else if (powershell && char === "}" && (top === "{" || top === "@{")) {
+    } else if (powershell && (char === "{" || char === "(")) {
+      // A bracket ends the word on both its sides, but not braces, which may be of a variable's name.
+      if (char === "(") endWord();
+      substitute(char);
+    } else if (powershell && ((char === "}" && top === "{") || (char === ")" && top === "("))) {
       substituted();
-    } else if (powershell && char === "=" && takesValue()) {
-      endCommand();
+      if (char === ")") endWord();
+      mayBegin();
+    } else if (powershell && char === "=") {
+      word += char;
+      mayBegin();
     } else if (char === ")" && top === "$(") {
       substituted();
     } else if (char === "(" || char === ")") {
@@ -240,25 +308,42 @@ function commandsOf(line: string, powershell = false): string[][] | null {
       if (heredoc !== null && end === null) heredocs = false;
       heredoc = null;
       at = end ?? at;
-    } else if (char === ";" || char === "|" || (char === "&" && line.charAt(at - 1) !== ">" && next !== ">")) {
+    } else if (char === ";" || char === "|" || (char === "&" && next !== ">")) {
       endCommand();
     } else if (/\s/.test(char)) {
+      if (powershell && word === "--%" && !quoted) {
+        const rest = VERBATIM.exec(line.slice(at))?.[0] ?? "";
+        words.push(
+          ...(rest.match(/(?:["“”„][^"“”„]*["“”„]?|[^\s"“”„])+/g) ?? []).map((each) => each.replace(/["“”„]/g, "")),
+        );
+        at += rest.length - 1;
+        word = "";
+      }
       endWord();
     } else {
       // `<<` and a name begin a here-document: `<<<` gives a text, and is none.
       const begins = heredocs && char === "<" && next === "<" && line.charAt(at - 1) !== "<";
       const named = begins ? /^<<-?\s*(["']?)([\w.-]+)\1/.exec(line.slice(at, at + 200)) : null;
-      if (named === null) word += char;
-      else {
+      const redirection = /^(<{1,3}|>{1,2})[&>]?/.exec(line.slice(at, at + 4))?.[0];
+      if (named !== null) {
         heredoc = named[2] ?? null;
         at += named[0].length - 1;
+      } else if (redirection === undefined) {
+        word += char;
+      } else {
+        // What stands before it is a word of its own, but for the number or the sign of what it sends.
+        if (line.charAt(at - 1) === "&") word = word.slice(0, -1);
+        if (/^(\d+|\*)$/.test(word)) word = "";
+        endWord();
+        redirects = true;
+        at += redirection.length - 1;
       }
     }
   }
   // A substitution that never closes ends with the line, and so does each command around it.
   while (around.length > 0) substituted();
   endCommand();
-  return unread ? null : commands;
+  return unread ?? commands;
 }
 
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
@@ -407,10 +492,9 @@ function pushRefusal(rest: string[], { branch, defaultBranch }: ShellAttempt): s
     `refs/heads/${defaultBranch}`,
     ...(branch === defaultBranch ? ["HEAD", "@"] : []),
   ]);
-  const toDefault =
-    destinations.some((each) => named.has(literal(each))) ||
-    // A destination that a command inside the push gives is not known here: it names no branch.
-    (branch === defaultBranch && destinations.filter((each) => !each.includes(SUBSTITUTED)).length <= 1);
+  // What a command inside the push gives is not known here: on the default branch it may be that one.
+  const unsaid = destinations.length <= 1 || destinations.some((each) => each.includes(SUBSTITUTED));
+  const toDefault = destinations.some((each) => named.has(literal(each))) || (branch === defaultBranch && unsaid);
   return toDefault ? `Only the person moves ${defaultBranch}: you never push to it.` : null;
 }
 
@@ -431,8 +515,9 @@ function hostRefusal(words: string[]): string | null {
       return "The person approves a pull request: you never do. Say what you found, and leave the approval to them.";
     if (does === "settings")
       return (
-        "The person changes the settings of the repository on the host, and the rules that protect its branches: you " +
-        "never do. Tell them what to change; `honsha host` says what the plugin wants there, and gives them its line."
+        "The person changes the settings of the repository on the host, with the rules that protect its branches, its " +
+        "secrets and its collaborators: you never do. Tell them what to change and why. Where it is a setting that the " +
+        "plugin asks for, `honsha host` gives them its line."
       );
     if (does === "account")
       return (
@@ -470,11 +555,35 @@ function ownRefusal(words: string[]): string | null {
  * the line as text, so it stops a mistake and is no boundary.
  */
 export function shellRefusal(attempt: ShellAttempt): string | null {
+  const { line, powershell } = attempt;
+  const refusal = refusalOf(commandsOf(line, powershell), attempt);
+  if (refusal !== null || powershell !== true || !/\S#/.test(line)) return refusal;
+  return refusalOf(commandsOf(line, powershell, true), attempt);
+}
+
+/**
+ * Whether a `git switch` or a `git checkout` names a branch to leave this one for, in this folder. A `checkout` of a path,
+ * or of more words than one with no new branch, restores files. One word may be a file's name too, and is taken for a
+ * branch.
+ */
+function leavesBranch(subcommand: string, options: string[], rest: string[]): boolean {
+  if (options.some((option) => option.includes(SUBSTITUTED) || /^(-C|--git-dir|--work-tree)/.test(option)))
+    return false;
+  const named = rest.filter((word) => word === "-" || !literal(word).startsWith("-"));
+  if (subcommand === "switch" || rest.some((word) => /^(-[bB]|--orphan)/.test(word))) return named.length > 0;
+  return named.length === 1 && !rest.includes("--") && !/^\.{0,2}\/|^\.|\/$/.test(named[0] ?? "");
+}
+
+/** Why one of the commands of a line is refused, or null where all of them may go on, one after the other. */
+function refusalOf(commands: Reading[] | string, attempt: ShellAttempt): string | null {
+  if (typeof commands === "string") return commands;
   const { branch, defaultBranch } = attempt;
+  // Whether a command may be on the default branch: it is taken to be until it is certain that the line has left it.
   let onDefault = branch === defaultBranch;
-  const commands = commandsOf(attempt.line, attempt.powershell);
-  if (commands === null) return UNREAD_LINE;
-  for (const words of commands) {
+  for (const reading of commands) {
+    const command = commandIn(reading);
+    if (command === null) continue;
+    const { words, certain } = command;
     const onHost = hostRefusal(words);
     if (onHost !== null) return onHost;
     const own = ownRefusal(words);
@@ -497,7 +606,8 @@ export function shellRefusal(attempt: ShellAttempt): string | null {
     }
     if (subcommand === "merge" && onDefault && !written.has("--abort"))
       return `The person merges into ${defaultBranch}: you never do.`;
-    if (subcommand === "switch" || subcommand === "checkout") onDefault = written.has(defaultBranch);
+    if (subcommand === "switch" || subcommand === "checkout")
+      onDefault = written.has(defaultBranch) || (onDefault && !(certain && leavesBranch(subcommand, options, rest)));
   }
   return null;
 }
