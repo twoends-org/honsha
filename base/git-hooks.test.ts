@@ -17,6 +17,7 @@ import { ensureHook, type FoundHook, hooksFolder, hookTemplate } from "./git-hoo
 import { mustGit, tryGit } from "./git.ts";
 import { spawn, spawnSync } from "./programs.ts";
 import {
+  temporaryOrigin,
   commitFile,
   isolateGit,
   madeUpToken,
@@ -39,8 +40,7 @@ function joinedRepository(): string {
 
 /** A repository with the guard, one commit on `main`, and a remote that holds it. */
 function guardedClone(): string {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const clone = joinedRepository();
   mustGit(clone, "remote", "add", "origin", remote);
   assert.equal(ensureHook(clone, "pre-push"), "placed");
@@ -315,8 +315,7 @@ test("a hook of the repository's own is replaced on the person's choice, and not
 });
 
 test("integrated, the repository's own hook is kept beside the guard and runs after it, with what git gave", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const clone = joinedRepository();
   mustGit(clone, "remote", "add", "origin", remote);
   const file = ownHook(clone, "pre-push");
@@ -360,8 +359,7 @@ test("the commit check and the secret check run the repository's own hooks after
 });
 
 test("where the repository holds no profile the three hooks refuse nothing, and its own hooks still run", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   // As the default branch is before the work that joins is merged, and as a repository is after it left.
   const repository = temporaryRepository();
   mustGit(repository, "remote", "add", "origin", remote);
@@ -393,8 +391,7 @@ test("where the repository holds no profile the three hooks refuse nothing, and 
 });
 
 test("a profile that the last commit holds as a symbolic link is none to the hooks", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = temporaryRepository();
   mustGit(repository, "remote", "add", "origin", remote);
   for (const name of ["pre-push", "commit-msg"] as const) assert.equal(ensureHook(repository, name), "placed");
@@ -415,8 +412,7 @@ test("a profile that the last commit holds as a symbolic link is none to the hoo
 });
 
 test("a profile that is a symbolic link in the folder is none to the hooks, and is not read", (t) => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = temporaryRepository();
   mustGit(repository, "remote", "add", "origin", remote);
   for (const name of ["pre-push", "commit-msg"] as const) assert.equal(ensureHook(repository, name), "placed");

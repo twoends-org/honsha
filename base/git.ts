@@ -1,7 +1,7 @@
 // The one place that starts git.
 
 import { PLUGIN_ROOT } from "./paths.ts";
-import { GIT_OPTIONS, hostEnvironment, spawnSync } from "./programs.ts";
+import { GIT_OPTIONS, hostEnvironment, reading, spawnSync } from "./programs.ts";
 
 export interface GitOutcome {
   ok: boolean;
@@ -31,12 +31,44 @@ const RUN_HOOKS = new Set(["commit", "merge", "push", "switch", "worktree"]);
 /** What git may answer at most, in MiB: what is longer is read by nobody. */
 const MOST_MIB = 64;
 
-function run(
-  folder: string,
-  args: string[],
-  more: Record<string, string> = {},
-  most?: number,
-): GitOutcome & { answer: string; stdout: string } {
+interface Ran extends GitOutcome {
+  answer: string;
+  stdout: string;
+}
+
+/** The commands of git that read the commits and the refs: what one answered holds until something may have changed them. */
+const READ_COMMITS = new Set([
+  "cat-file",
+  "for-each-ref",
+  "log",
+  "ls-tree",
+  "merge-base",
+  "rev-list",
+  "rev-parse",
+  "show",
+]);
+
+/** Those that change neither, and may read what changes with no program started, as the files of the folder. */
+const READ_MORE = new Set(["diff", "hash-object", "ls-files", "status", "version"]);
+
+/** Whether a git reads the commits and the refs and nothing else, as a diff does that names two and writes no file. */
+function readsCommits(command: string, args: string[]): boolean {
+  if (command !== "diff") return READ_COMMITS.has(command) || args.join(" ") === "branch --show-current";
+  const words = args.slice(args.indexOf("diff") + 1, args.includes("--") ? args.indexOf("--") : 0);
+  return (
+    words.filter((word) => !word.startsWith("-")).length === 2 && !words.some((word) => word.startsWith("--output"))
+  );
+}
+
+/** Runs a git, or gives what the same one answered where nothing can have changed it since. */
+function run(folder: string, args: string[], more: Record<string, string> = {}, most?: number): Ran {
+  const command = args[args[0]?.startsWith(`${ATTRIBUTES}=`) ? 1 : 0] ?? "";
+  const ask = (): Ran => start(folder, args, more, most);
+  if (readsCommits(command, args)) return reading(JSON.stringify([folder, args, more]), ask);
+  return READ_MORE.has(command) ? reading(null, ask) : ask();
+}
+
+function start(folder: string, args: string[], more: Record<string, string>, most?: number): Ran {
   // A path is read as its name is: left to itself, git writes one with letters beyond ASCII in quotes and escapes,
   // and a path that is matched against a name would then match nothing.
   // Git hands its environment on to the hooks of the project, which are its own: it gets the host's.
@@ -124,6 +156,9 @@ export function mustGitNames(folder: string, command: string, ...args: string[])
 
 const namesIn = (listed: string): string[] => listed.split("\0").filter((name) => name !== "");
 
+/** Whether the machine's git can pass over the attributes of a repository, once it was asked. */
+let knowsAttributes: boolean | undefined;
+
 /** The tree that holds no file, as each folder's git names it: a repository's hashes are of one kind or another. */
 const emptyTrees = new Map<string, string>();
 
@@ -174,9 +209,13 @@ export function mustDiffNames(folder: string, ...args: string[]): string[] {
  * attribute of the repository, or null where git is older than 2.41. That one takes no notice of the variable and
  * says nothing of it, so it is asked for the option, which it refuses.
  */
-export function attributesPassedOver(folder: string, ask: typeof tryGit = tryGit): string | null {
+export function attributesPassedOver(folder: string, ask?: typeof tryGit): string | null {
   const tree = emptyTree(folder);
-  return ask(folder, `${ATTRIBUTES}=${tree}`, "version").ok ? tree : null;
+  const passesOver = (by: typeof tryGit): boolean => by(folder, `${ATTRIBUTES}=${tree}`, "version").ok;
+  if (ask !== undefined) return passesOver(ask) ? tree : null;
+  // The git of the machine is one, whatever the folder.
+  knowsAttributes ??= passesOver(tryGit);
+  return knowsAttributes ? tree : null;
 }
 
 /** Runs a git whose failure the caller explains itself. */

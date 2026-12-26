@@ -10,7 +10,7 @@ import { mustGit } from "../base/git.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { execFile } from "../base/programs.ts";
 import { allModules } from "../base/registry.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../base/testing.ts";
 import { fillWork } from "../modules/flow/testing.ts";
 
 isolateGit();
@@ -79,8 +79,7 @@ async function answered({ hook }: Session, shown: string, answer: () => string):
 
 /** Carries a change of a sensitive file from its beginning to its end, with what the modules that are there ask. */
 async function wholeChange(plugin: string, repository: string, there: (name: string) => boolean): Promise<void> {
-  const origin = temporaryFolder();
-  mustGit(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
+  const origin = temporaryOrigin();
   mustGit(repository, "remote", "add", "origin", origin);
   mustGit(repository, "push", "--quiet", "origin", "main");
   mustGit(repository, "fetch", "--quiet", "origin");

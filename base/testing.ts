@@ -10,6 +10,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readdirSync,
+  readFileSync,
   realpathSync,
   rmSync,
   writeFileSync,
@@ -138,10 +139,24 @@ function newRepository(): string {
   return folder;
 }
 
-// The repositories that the helpers below copy, made at their first call in the file's process, after its
+// The folders that the helpers below copy, each made at the first call for it in the file's process, after its
 // `isolateGit()`: a copy costs no start of git, and the starts of git are what the tests wait for.
-let emptyRepository: string | undefined;
-let joinedRepository: string | undefined;
+const madeOnce = new Map<string, string>();
+
+/** A copy of the folder that `make` makes, which is made once for a key and given to no test. */
+export function copyOfOne(key: string, make: () => string): string {
+  const one = madeOnce.get(key) ?? make();
+  madeOnce.set(key, one);
+  return copyOf(one);
+}
+
+/** An empty bare repository, for a test's origin. */
+export const temporaryOrigin = (): string =>
+  copyOfOne("origin", () => {
+    const folder = temporaryFolder();
+    mustGit(folder, "init", "--quiet", "--bare", "--initial-branch", "main");
+    return folder;
+  });
 
 /** Why a test of a folder that refuses a new file cannot run here, or false: root makes a file in any folder. */
 export const noRefusal = process.getuid?.() === 0 && "root makes a file in any folder";
@@ -168,10 +183,7 @@ export function refusingNewFiles<T>(folder: string, act: () => T): T {
 }
 
 /** An empty repository on `main`, in a temporary folder. */
-export function temporaryRepository(): string {
-  emptyRepository ??= newRepository();
-  return copyOf(emptyRepository);
-}
+export const temporaryRepository = (): string => copyOfOne("repository", newRepository);
 
 export function commitFile(repository: string, name: string, content: string): void {
   mkdirSync(dirname(join(repository, name)), { recursive: true });
@@ -183,16 +195,60 @@ export function commitFile(repository: string, name: string, content: string): v
 /** A command of a profile's `verify` that passes on every host. */
 const PASSES = 'node -e "process.exit(0)"';
 
-function withProfile(repository: string, profile: object): string {
-  commitFile(repository, "honsha.json", `${JSON.stringify(profile)}\n`);
-  return repository;
+/** A repository that has joined, with one commit on `main` that adds its profile: one whose `verify` passes, unless another is given. */
+export function joinedProject(profile: object = { verify: [PASSES] }): string {
+  const text = `${JSON.stringify(profile)}\n`;
+  return copyOfOne(`joined ${text}`, () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "honsha.json", text);
+    return repository;
+  });
 }
 
-/** A repository that has joined, with one commit on `main` that adds its profile: one whose `verify` passes, unless another is given. */
-export function joinedProject(profile?: object): string {
-  if (profile !== undefined) return withProfile(temporaryRepository(), profile);
-  joinedRepository ??= withProfile(temporaryRepository(), { verify: [PASSES] });
-  return copyOf(joinedRepository);
+/**
+ * A repository that has joined, with these files too, each in a commit of its own, and its origin, a bare one of its
+ * own that has all of it. Both are copies, and git keeps where the second is in the first's configuration.
+ */
+export function publishedProject(
+  profile: object,
+  files: Record<string, string> = {},
+): { repository: string; origin: string } {
+  const pair = copyOfOne(JSON.stringify(["published", profile, files]), () => {
+    const holder = temporaryFolder();
+    cpSync(joinedProject(profile), join(holder, "repository"), { recursive: true });
+    cpSync(temporaryOrigin(), join(holder, "origin"), { recursive: true });
+    const first = join(holder, "repository");
+    for (const [name, content] of Object.entries(files)) commitFile(first, name, content);
+    mustGit(first, "remote", "add", "origin", "ORIGIN-OF-THE-TEST");
+    mustGit(first, "-c", `remote.origin.pushurl=${join(holder, "origin")}`, "push", "--quiet", "origin", "main");
+    return holder;
+  });
+  const [repository, origin] = [join(pair, "repository"), join(pair, "origin")];
+  const configuration = join(repository, ".git", "config");
+  const at = JSON.stringify(origin).slice(1, -1);
+  writeFileSync(
+    configuration,
+    readFileSync(configuration, "utf8").replace("ORIGIN-OF-THE-TEST", () => at),
+  );
+  return { repository, origin };
+}
+
+/** The words of each git that starts while `run` runs, but those that another git starts: git itself writes them down. */
+export function startsOfGit(run: () => void): string[] {
+  const folder = temporaryFolder();
+  process.env.GIT_TRACE2_EVENT = folder;
+  try {
+    run();
+  } finally {
+    delete process.env.GIT_TRACE2_EVENT;
+  }
+  const events = readdirSync(folder).map((name) => readFileSync(join(folder, name), "utf8").split("\n"));
+  return events.flatMap((lines) => {
+    const start = lines.find((line) => line.includes('"event":"start"'));
+    const { sid, argv } = JSON.parse(start ?? "{}") as { sid?: string; argv?: string[] };
+    // The name of a git that another one started holds that one's name before its own.
+    return sid === undefined || sid.includes("/") ? [] : [(argv ?? []).slice(1).join(" ")];
+  });
 }
 
 /** The scripts of the plugin, from its root: those of the base, of the modules and of the work on the plugin itself. */

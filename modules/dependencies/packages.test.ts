@@ -3,7 +3,7 @@ import { existsSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { stateFolder } from "../../base/project.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryOrigin } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import type { Scan } from "../security/change.ts";
 import {
@@ -141,8 +141,7 @@ test("packages that could not be read, as they are or as they were, are said wit
 
 test("where no module keeps the changes, a package that the default branch holds and origin's does not is of the change", () => {
   const repository = joinedProject({ modulesOff: ["flow", "guards"] });
-  const origin = temporaryFolder();
-  mustGit(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
+  const origin = temporaryOrigin();
   mustGit(repository, "remote", "add", "origin", origin);
   mustGit(repository, "push", "--quiet", "origin", "main");
   commitFile(repository, "package-lock.json", lockfile({ ms: "2.1.2" }));

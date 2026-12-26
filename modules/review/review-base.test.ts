@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryOrigin } from "../../base/testing.ts";
 import { workCheck } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
@@ -32,8 +32,7 @@ function commitAside(repository: string, ref: string, from: string, file: string
  * the commit that the host's `main` moved to.
  */
 function broughtFromHost(repository: string, file: string): string {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--quiet", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "--quiet", "origin", "main");
   const merged = commitAside(repository, ORIGIN, "main", file);

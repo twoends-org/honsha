@@ -62,8 +62,9 @@ export const pathsOf = ({ account }: Pick<Change, "account">): string[] => [
  */
 export function changedFiles(root: string, change: Change, head = "HEAD"): string[] {
   const paths = mustDiffNames(root, "--name-only", "--no-renames", change.base, head, "--", ...pathsOf(change));
-  const joining = !tryGit(root, "cat-file", "-e", `${change.base}:${PROFILE_FILE}`).ok;
-  return paths.filter((path) => !(joining && path === PROFILE_FILE));
+  const isJoining =
+    paths.includes(PROFILE_FILE) && git(root, "cat-file", "-e", `${change.base}:${PROFILE_FILE}`) === null;
+  return isJoining ? paths.filter((path) => path !== PROFILE_FILE) : paths;
 }
 
 /** Whether two commits hold the same change, the author's account apart. */

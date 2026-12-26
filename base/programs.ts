@@ -1,7 +1,54 @@
 // How the plugin starts a program by its name: the host's, never one that a project's folder holds under that name.
 // Whatever starts a program takes `spawnSync` from this file, which sets the process up for it first.
 
-export { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+import * as processes from "node:child_process";
+
+export type { SpawnSyncReturns } from "node:child_process";
+
+/** What programs that only read answered, until this process starts one that may change what they read. */
+const kept = new Map<string, unknown>();
+/** Whether what starts now changes nothing that is kept. */
+let isReading = false;
+/** Whether a program was started that goes on beside this process, and may change anything at any time. */
+let isAccompanied = false;
+
+/** `start`, which forgets what was kept: before, since a program may write as it starts, and after, for what it wrote. */
+const forgetting = <T extends (...args: never[]) => unknown>(start: T, goesOn = false): T =>
+  ((...args: Parameters<T>) => {
+    if (isReading) return start(...args);
+    if (goesOn) isAccompanied = true;
+    kept.clear();
+    try {
+      return start(...args);
+    } finally {
+      kept.clear();
+    }
+  }) as T;
+
+/** Has everything asked again: for who looks once more on purpose, whether or not a program was started since. */
+export const forgetRead = (): void => kept.clear();
+
+export const spawnSync = forgetting(processes.spawnSync);
+export const spawn = forgetting(processes.spawn, true);
+export const execFile = forgetting(processes.execFile, true);
+
+/**
+ * What a program answers that only reads. Under a key it is asked once until this process starts a program that may
+ * write, so no answer outlives a commit, a fetch, a switch or a push of the plugin's, a scan or a command of the
+ * project's: a command waits for each start of a program, and asks git the same thing often. With no key it is asked
+ * each time.
+ */
+export function reading<T>(key: string | null, ask: () => T): T {
+  if (key !== null && kept.has(key)) return kept.get(key) as T;
+  isReading = true;
+  try {
+    const answer = ask();
+    if (key !== null && !isAccompanied) kept.set(key, answer);
+    return answer;
+  } finally {
+    isReading = false;
+  }
+}
 
 const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
 

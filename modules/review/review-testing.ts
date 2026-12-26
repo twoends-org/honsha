@@ -5,7 +5,7 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
-import { commitFile, copyOf, joinedProject } from "../../base/testing.ts";
+import { commitFile, copyOfOne, joinedProject } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import { fillWork } from "../flow/testing.ts";
 import { reviewKeep, reviewRecord } from "./rounds.ts";
@@ -27,15 +27,10 @@ function newWorkWithChange(file: string, lane: string, profile: object | undefin
   return repository;
 }
 
-// The work that `workWithChange` copies where it is called with the values of its defaults, made at its first such
-// call; no test is given it. It holds nothing of the plugin's state yet, which a review or a check would leave.
-let defaultWork: string | undefined;
-
 /** An open work, of the standard lane unless another is named, its file complete, with one committed change of the project. */
 export function workWithChange(file = "src.txt", lane = "standard", profile?: object): string {
-  if (file !== "src.txt" || lane !== "standard" || profile !== undefined) return newWorkWithChange(file, lane, profile);
-  defaultWork ??= newWorkWithChange(file, lane, profile);
-  return copyOf(defaultWork);
+  // The one that is copied holds nothing of the plugin's state yet, which a review or a check would leave.
+  return copyOfOne(JSON.stringify(["work", file, lane, profile]), () => newWorkWithChange(file, lane, profile));
 }
 
 export function capture(run: (log: (line: string) => void) => void): string {

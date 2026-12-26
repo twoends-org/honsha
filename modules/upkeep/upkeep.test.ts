@@ -13,6 +13,7 @@ import {
   placeShared,
   shareNothing,
   temporaryFolder,
+  temporaryOrigin,
   temporaryRepository,
 } from "../../base/testing.ts";
 import { withOsv } from "../security/testing.ts";
@@ -380,8 +381,7 @@ test("what a branch alone holds is read by the next review, once the default bra
 
 test("where no module keeps the changes, what only this clone's default branch holds is for the next review", () => {
   const repository = joinedProject({ modulesOff: ["flow", "guards"] });
-  const origin = temporaryFolder();
-  mustGit(origin, "init", "--quiet", "--bare", "--initial-branch", "main");
+  const origin = temporaryOrigin();
   mustGit(repository, "remote", "add", "origin", origin);
   mustGit(repository, "push", "--quiet", "origin", "main");
   const published = mustGit(repository, "rev-parse", "HEAD");

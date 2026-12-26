@@ -98,6 +98,8 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
   const local = `refs/heads/${defaultBranch}`;
   const tip = git(root, "rev-parse", "--verify", "--quiet", local);
   const files = git(root, "ls-tree", "-z", "--name-only", local, `${WORK_FOLDER}/`);
+  // No work was merged, so none left anything, and what git may not be able to list of the others matters to nobody.
+  if (files === "") return lines;
   const trees = worktrees(root);
   // The works' branches here and origin's refs of them, which the default branch holds whole, or does not.
   const ofWorks = (which: "--merged" | "--no-merged") =>

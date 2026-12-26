@@ -28,8 +28,8 @@ the module, and is left out where the change is of none.
 - No syntax that would need a build (`erasableSyntaxOnly`, strict, no unchecked index).
 - `pnpm check` passes: the types, the lint, nothing exported or installed and never used, the format.
 - The tests say what the scripts do, and run in a home and a git of their own (`base/testing.ts`). What they wait for is
-  the start of a program: ask git once for what a command needs twice, and split a file of tests that grows long, since
-  the files run together.
+  the start of a program: take a repository from the helpers, which copy one made once (`copyOfOne`), have a command ask
+  git nothing twice, and split a file of tests that grows long, since the files run together.
 - No test starts PowerShell: a change of `bin/honsha.ps1` gives the person one line to run there, with what it should
   print.
 - The trials with a model (`evals/`) cost money and run on the person's yes alone: `pnpm evals --runs 1 --ablation none`,

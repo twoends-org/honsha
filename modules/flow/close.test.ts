@@ -11,6 +11,7 @@ import {
   placeShared,
   shareNothing,
   temporaryFolder,
+  temporaryOrigin,
   temporaryRepository,
 } from "../../base/testing.ts";
 import { shellRefusal } from "../guards/shell.ts";
@@ -152,8 +153,7 @@ test("closing again does nothing more", () => {
 });
 
 test("where the repository has a host, closing pushes the branch and says how the change is proposed", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
@@ -210,8 +210,7 @@ test("where the repository has a host, closing pushes the branch and says how th
 });
 
 test("the lines that the close prints give gh the title and the path as they are, run in sh", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
@@ -236,8 +235,7 @@ test("the lines that the close prints give gh the title and the path as they are
 });
 
 test("a work starts from where the host has the default branch, which follows the person's merge there", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
@@ -264,8 +262,7 @@ test("a work starts from where the host has the default branch, which follows th
 });
 
 test("from a worktree the default branch follows the host in the folder that has it, or by its name where none has", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
@@ -333,8 +330,7 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
 });
 
 test("a push that the remote refuses at the close shows what was said without the credentials of an address", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   // The remote's own hook refuses every push, with an address in its line. Git takes the credentials out of the
   // address that it tried itself, and hands on what a remote says as it is: this is the line that the close mends.
   writeFileSync(
@@ -358,8 +354,7 @@ test("a push that the remote refuses at the close shows what was said without th
 });
 
 test("a reopened work that closes again gives its pull request the text with the new verification", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "other" });
   mustGit(repository, "remote", "add", "origin", remote);
   open(repository, "add-login");

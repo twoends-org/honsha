@@ -78,3 +78,15 @@ test("no script but this file's own takes the module that starts programs: each 
   const others = scriptsOf(PLUGIN_ROOT).filter((file) => takes.test(readFileSync(join(PLUGIN_ROOT, file), "utf8")));
   assert.deepEqual(others, ["base/programs.ts"]);
 });
+
+test("nothing is kept of what was read once a program goes on beside the plugin", () => {
+  const script = `
+    const { reading, spawn } = await import(${moduleOf("programs.ts")});
+    let asked = 0;
+    const ask = () => reading("a question", () => ++asked);
+    const before = [ask(), ask()];
+    spawn(process.execPath, ["--version"], { stdio: "ignore" });
+    console.log(JSON.stringify([before, ask(), ask()]));
+  `;
+  assert.equal(inFolder(temporaryFolder(), undefined, script), "[[1,1],2,3]");
+});

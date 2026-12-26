@@ -1,7 +1,7 @@
 // What the tests of the works share: works opened and closed on set days, with a host or without one.
 
 import { mustGit } from "../../base/git.ts";
-import { commitFile, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, publishedProject, temporaryFolder } from "../../base/testing.ts";
 import type { Lesson } from "../lessons/lessons.ts";
 import { workNew } from "./open.ts";
 
@@ -29,13 +29,11 @@ export function capture(run: (log: (line: string) => void) => void): string {
 
 /** A repository that has joined, with a host of its own, a bare one, that has its default branch. */
 export function hosted(): { repository: string; host: string } {
-  const host = temporaryFolder();
-  mustGit(host, "init", "--bare", "--initial-branch", "main");
-  const repository = joinedProject({ verify: [PASSES], provider: "github" });
-  commitFile(repository, ".gitignore", "node_modules/\n");
-  mustGit(repository, "remote", "add", "origin", host);
-  mustGit(repository, "push", "--quiet", "origin", "main");
-  return { repository, host };
+  const { repository, origin } = publishedProject(
+    { verify: [PASSES], provider: "github" },
+    { ".gitignore": "node_modules/\n" },
+  );
+  return { repository, host: origin };
 }
 
 /** The line of a worktree on no branch that stays since which is the work's is not known: it says of none that it is. */

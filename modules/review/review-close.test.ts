@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync } from "node:f
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import type { Readers } from "../../base/readers.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../../base/testing.ts";
 import { workCheck, workReopen } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
@@ -29,8 +29,7 @@ function reviewedOnGitHub(
   const verify = ['node -e "process.exit(0)"'];
   const repository = workWithChange("auth.js", "standard", { provider: "github", verify, ...profile });
   // The close pushes the work's branch where the project has a host.
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   mustGit(repository, "remote", "add", "origin", remote);
   let asked = 0;
   const host = (): Readers => {
@@ -266,8 +265,7 @@ test("where GitHub says that not everyone reads the repository, the close writes
 });
 
 test("in a repository that anyone can read, the pull request's text holds no word of what the security reviewer found", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const profile = { public: true, provider: "other", verify: ['node -e "process.exit(0)"'] };
   const repository = workWithChange("auth.js", "standard", profile);
   mustGit(repository, "remote", "add", "origin", remote);

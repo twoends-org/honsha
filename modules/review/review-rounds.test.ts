@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { spawnSync } from "../../base/programs.ts";
-import { commitFile, isolateGit } from "../../base/testing.ts";
+import { commitFile, isolateGit, startsOfGit } from "../../base/testing.ts";
 import { closeOnYes } from "../flow/testing.ts";
 import { parseWork } from "../flow/work-file.ts";
 import {
@@ -43,6 +43,13 @@ test("a report that says pass and names a finding that fails a change is a faile
     /^recorded reviewer: fail \(1 high\)\nIt says `pass` and names a finding of medium severity or more/,
   );
   assert.match(shown, /Round 1 failed/);
+});
+
+// On Windows a command waits a tenth of a second for each git, and the tests for all of theirs.
+test("a round is built with few starts of git", () => {
+  const repository = workWithChange();
+  const starts = startsOfGit(() => review(repository, () => {}));
+  assert.ok(starts.length <= 20, `${starts.length} starts:\n${starts.join("\n")}`);
 });
 
 test("the next round gives the reviewers what changed and their last report", () => {

@@ -432,3 +432,20 @@ test("the hooks of a module that was turned off since the session started do not
   assert.equal(onOrigin(origin), head(repository));
   assert.equal(existsSync(join(repository, ".git", "hooks", "pre-push")), false);
 });
+
+test("a branch that moved while nothing but kept answers was read is seen before the push", () => {
+  const { repository, origin } = plainProject({ modulesOff: ["flow", "guards", "security"] });
+  const before = onOrigin(origin);
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  // Another commit of the same files, which `git status` does not tell from the one that was judged.
+  const other = mustGit(repository, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "another");
+  // The checks are taken from the round's: no program starts that would have git asked again.
+  const move = (line: string): void => {
+    if (/is not run again/.test(line)) writeFileSync(join(repository, ".git", "refs", "heads", "main"), `${other}\n`);
+  };
+  assert.throws(() => publish(repository, move), /the folder changed while the checks ran/);
+  assert.equal(onOrigin(origin), before);
+});

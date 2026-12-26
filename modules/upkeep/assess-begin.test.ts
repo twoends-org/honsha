@@ -3,7 +3,7 @@ import { existsSync, readFileSync, rmSync, statSync, writeFileSync } from "node:
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../../base/testing.ts";
 import { assessed, capture, folderOf, NOW, quality, record, security, TODAY, WORK } from "./assess-testing.ts";
 import { assess, assessKeep, assessRecord, isMeta } from "./assess.ts";
 import { test } from "node:test";
@@ -56,8 +56,7 @@ test("opening an assessment passes on what opening its work says, but the next s
 });
 
 test("an assessment says that it brought the default branch up to where its host has it", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");

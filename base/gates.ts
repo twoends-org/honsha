@@ -6,6 +6,7 @@
 import { changedFiles } from "./change.ts";
 import type { Change, Gate } from "./module.ts";
 import type { Log, Project } from "./project.ts";
+import { forgetRead } from "./programs.ts";
 import { modulesOn } from "./registry.ts";
 
 /** Before anyone reads the change, while the reviewers read it, or as it ends. */
@@ -37,9 +38,18 @@ export const heldMeanwhile = (project: Project): string[] =>
 
 /**
  * Runs the gates of a step. It stops at the first that fails, and gives what it found as `problem`; each that passes says
- * so in a line.
+ * so in a line. Whoever ran them looks again at what they were run on, and git is then asked again, though each gate took
+ * what it had kept and started nothing.
  */
 export function runGates(project: Project, change: Change, step: Step, log: Log): Gates & { problem: string | null } {
+  try {
+    return runEach(project, change, step, log);
+  } finally {
+    forgetRead();
+  }
+}
+
+function runEach(project: Project, change: Change, step: Step, log: Log): Gates & { problem: string | null } {
   const changed = changedFiles(project.root, change);
   const passed: Gates = { packed: [], proves: [] };
   for (const gate of gatesOf(project, step)) {

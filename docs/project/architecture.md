@@ -24,6 +24,11 @@
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
 - **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
+- **What git answered**: a question on the commits and the refs is asked once in a process, until the process starts a
+  program that may change them, be it a git that writes, a scanner or a command of the profile, or one that goes on beside
+  it: `reading` in `base/programs.ts`, by which `base/git.ts` asks. What is read of the folder is asked each time, and all of it again after
+  the gates. On
+  Windows a start costs about a tenth of a second, and a command and its tests wait for each.
 - **A command that is interrupted**: a command of the profile ends, with what it started, where the `honsha` that waits for it
   is ended, and on Windows where what launched `honsha` is: a process of its own sees to it (`base/supervise.ts`), since
   `honsha` waits with nothing else running. That process does not descend from `honsha`, or it would be ended with it. The

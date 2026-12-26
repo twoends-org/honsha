@@ -55,8 +55,8 @@ export function projectAt(folder: string): Project {
 function offFor(root: string, defaultBranch: string, named: string[]): string[] {
   if (named.length === 0) return [];
   for (const ref of [`refs/remotes/origin/${defaultBranch}`, `refs/heads/${defaultBranch}`]) {
-    if (git(root, "rev-parse", "--verify", "--quiet", ref) === null) continue;
     const held = git(root, "show", `${ref}:./${PROFILE_FILE}`);
+    if (held === null && git(root, "rev-parse", "--verify", "--quiet", ref) === null) continue;
     if (held === null) return named;
     const off = offIn(held);
     return named.filter((name) => off.includes(name));
@@ -103,9 +103,15 @@ export function guardedProject(root: string): Pick<Profile, "defaultBranch" | "m
   return { defaultBranch, modulesOff: offFor(root, defaultBranch, modulesOff) };
 }
 
+/** Where the plugin's state is in git's own folder: that of the worktree, and that of the repository. */
+interface StateFolders {
+  own: string;
+  shared: string;
+}
+
 // What git answered for each root in this process, which is one command, one hook or one file of tests, with what the
 // root's `.git` was when git was asked: a start of git is what a command waits for, and one command asks often.
-const keptStateFolders = new Map<string, { gitEntry: string; folder: string }>();
+const keptFolders = new Map<string, { gitEntry: string; folders: StateFolders }>();
 
 /**
  * What a root's `.git` is: its path, and "folder", or the text of a worktree's file `.git`, which names git's folder
@@ -129,34 +135,35 @@ function gitEntryOf(root: string): string | null {
 }
 
 /**
- * The folder where the plugin keeps a project's state that is never committed: inside git's own folder. Git is asked
- * once for a root in a process, and again where the root's `.git` is no longer what it was then, as when its worktree
- * was removed, moved or added again, and git may have given its folder to another worktree. `ask` is the git that is
- * asked, another in a test alone.
+ * Git is asked once for a root in a process, and again where the root's `.git` is no longer what it was then, as when
+ * its worktree was removed, moved or added again, and git may have given its folder to another worktree.
  */
-export function stateFolder(root: string, ask: typeof git = git): string {
+function stateFolders(root: string, ask: typeof git): StateFolders {
   const key = resolve(root);
   // Read before git is asked: a `.git` that changes meanwhile is another at the next call, and git is asked again.
   const gitEntry = gitEntryOf(key);
-  const kept = keptStateFolders.get(key);
-  if (kept !== undefined && gitEntry !== null && kept.gitEntry === gitEntry) return kept.folder;
-  keptStateFolders.delete(key);
-  const answer = ask(root, "rev-parse", "--git-path", "honsha");
+  const kept = keptFolders.get(key);
+  if (kept !== undefined && gitEntry !== null && kept.gitEntry === gitEntry) return kept.folders;
+  keptFolders.delete(key);
+  const answer = ask(root, "rev-parse", "--git-path", "honsha", "--git-common-dir");
   if (answer === null) throw new Error(`${root} is not a git repository`);
-  const folder = resolve(root, answer);
-  if (gitEntry !== null) keptStateFolders.set(key, { gitEntry, folder });
-  return folder;
+  const [own = "", common = ""] = answer.split("\n");
+  const folders = { own: resolve(root, own), shared: resolve(root, common, "honsha") };
+  if (gitEntry !== null) keptFolders.set(key, { gitEntry, folders });
+  return folders;
 }
+
+/**
+ * The folder where the plugin keeps a project's state that is never committed: inside git's own folder. `ask` is the
+ * git that is asked, another in a test alone.
+ */
+export const stateFolder = (root: string, ask: typeof git = git): string => stateFolders(root, ask).own;
 
 /**
  * The same folder for what outlives a worktree, or is read from another one: in the repository's own folder of git,
  * which every worktree shares. Outside a worktree the two are one.
  */
-export function sharedStateFolder(root: string): string {
-  const common = git(root, "rev-parse", "--git-common-dir");
-  if (common === null) throw new Error(`${root} is not a git repository`);
-  return resolve(root, common, "honsha");
-}
+export const sharedStateFolder = (root: string): string => stateFolders(root, git).shared;
 
 /**
  * The folders of this machine that an agent may write before a path of what is then committed: the project's, the main

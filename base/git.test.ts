@@ -8,13 +8,15 @@ import {
   askingOrigin,
   attributesPassedOver,
   diffArgs,
+  git,
   mustDiffNames,
   mustGit,
   tryGit,
   withoutCredentials,
 } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
-import { commitFile, isolateGit, scriptsOf, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { spawnSync } from "./programs.ts";
+import { commitFile, isolateGit, scriptsOf, startsOfGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -190,4 +192,50 @@ test("an answer that is longer than what is read of git is said to be so", () =>
     () => mustGit(repository, "--no-pager", "-c", "a.b=c", "show", "HEAD:long.txt"),
     /^Error: git show answered with/,
   );
+});
+
+test("a question on the commits is asked once, until a program starts that may change what they are", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "one.txt", "one\n");
+  const head = (): string | null => git(repository, "rev-parse", "HEAD");
+  const added = (): string | null => git(repository, "rev-parse", "--verify", "--quiet", "refs/heads/added");
+  const first = head();
+  assert.equal(added(), null);
+  // Neither the same question nor one on the files of the folder has it asked again, and those are asked each time.
+  const starts = startsOfGit(() => {
+    for (let time = 0; time < 2; time++) {
+      assert.equal(head(), first);
+      assert.equal(added(), null);
+      assert.equal(git(repository, "status", "--porcelain"), "");
+    }
+  });
+  assert.equal(starts.length, 2);
+  assert.ok(starts.every((words) => words.endsWith("status --porcelain")));
+
+  // A diff of two commits reads them alone; one with the folder reads its files, and one with `--output` writes one.
+  commitFile(repository, "one.txt", "more\n");
+  const names = (...of: string[]): string[] => mustDiffNames(repository, "--name-only", ...of, "--");
+  const diffs = startsOfGit(() => {
+    for (let time = 0; time < 2; time++) {
+      assert.deepEqual(names(first ?? "", "HEAD"), ["one.txt"]);
+      assert.deepEqual(names(first ?? ""), ["one.txt"]);
+      mustGit(
+        repository,
+        ...diffArgs(repository, `--output=${join(repository, ".git", "out")}`, first ?? "", "HEAD", "--"),
+      );
+    }
+  });
+  assert.equal(diffs.filter((words) => words.includes(" diff ")).length, 1 + 2 + 2, diffs.join("\n"));
+  mustGit(repository, "reset", "--quiet", "--hard", first ?? "");
+
+  // A git that writes, whether or not it is asked by the same function, and any program that is not git.
+  mustGit(repository, "branch", "added");
+  assert.equal(added(), first);
+  commitFile(repository, "one.txt", "two\n");
+  const second = head();
+  assert.notEqual(second, first);
+  spawnSync("git", ["reset", "--quiet", "--hard", "added"], { cwd: repository });
+  assert.equal(head(), first);
+  // The answer is the folder's own.
+  assert.notEqual(git(temporaryRepository(), "rev-parse", "HEAD"), first);
 });

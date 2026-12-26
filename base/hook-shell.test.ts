@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { commitFile, isolateGit, temporaryFolder, temporaryOrigin, temporaryRepository } from "./testing.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -131,8 +131,7 @@ test("a profile that is wrong does not switch the guard off, and its default bra
 });
 
 test("the branch that the remote names as its default is guarded too, whatever the profile names", () => {
-  const remote = temporaryFolder();
-  mustGit(remote, "init", "--bare", "--initial-branch", "main");
+  const remote = temporaryOrigin();
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", '{"defaultBranch": "trunk"}\n');
   mustGit(repository, "remote", "add", "origin", remote);
