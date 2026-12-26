@@ -51,6 +51,37 @@ test("each link within the page leads to something that is there, and each name 
     assert.ok(ids.includes(id), id);
 });
 
+test("the page calls the person's own folder their home, as the other plugin does", () => {
+  const out = join(temporaryFolder(), "out");
+  buildSite(otherPlugin(), out);
+  const seen = readFileSync(join(out, "index.html"), "utf8")
+    .replace(/<!--[\s\S]*?-->/g, " ")
+    // Some texts stand in a tag: what a screen reader says, what a field shows while it is empty, what a search finds.
+    // The rest of a tag is a space: without one, the words on its two sides would be read as one.
+    .replace(/<[^>]*>/g, (tag) =>
+      [
+        "",
+        ...[...tag.matchAll(/ (?:aria-label|placeholder|content|title|alt)="([^"]*)"/g)].map(([, text]) => text),
+        "",
+      ].join(" "),
+    )
+    .replaceAll("honsha-hub", "");
+  assert.match(seen, /On this page/);
+  assert.match(seen, /Your home is a private folder of yours/);
+  assert.doesNotMatch(seen, /\bhub\b/i);
+});
+
+test("the page says which commands are the person's own to run, as the reference does", () => {
+  const rows = rowsOf(readFileSync(join(PLUGIN_ROOT, "docs", "reference.md"), "utf8"), "Commands");
+  const theirs = rows
+    .filter((row) => /\b(you run it|yours (alone )?to run)\b/i.test(row.join(" ")))
+    .map(([command = ""]) => html(command));
+  assert.ok(theirs.length > 0);
+  const [, said = ""] =
+    /id="list">[\s\S]*?<p>([\s\S]*?)<\/p>/.exec(readFileSync(join(PLUGIN_ROOT, "site", "index.html"), "utf8")) ?? [];
+  for (const command of theirs) assert.ok(said.includes(command), command);
+});
+
 test("what a document says is text on the page, and never markup", () => {
   assert.equal(html('a <b> & "c"'), "a &lt;b&gt; &amp; &quot;c&quot;");
   assert.equal(

@@ -215,7 +215,7 @@ export function readPlugin(folder: string, name: string, declarations: Declared[
       ...keys.map((key) => ({ kind: "Settings", ...said(rowsOf(reference, "The settings"), key, 2) })),
       ...gitHooks.map((each) => ({ kind: "Git hooks", name: each, what: "" })),
       ...tools.map((each) => ({ kind: "Programs", name: each, what: "" })),
-      ...keeps.map((each) => ({ kind: "Keeps in your hub", name: each, what: "" })),
+      ...keeps.map((each) => ({ kind: "Keeps in your home", name: each, what: "" })),
     ];
     const { competences, title, turns } = declared;
     return {

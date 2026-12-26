@@ -766,6 +766,10 @@ footer {
 }
 
 @media (max-width: 400px) {
+  nav {
+    column-gap: 13px;
+  }
+
   .tiles,
   .field.red .tiles {
     grid-template-columns: minmax(0, 1fr);
