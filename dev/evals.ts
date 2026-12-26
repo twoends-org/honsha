@@ -5,36 +5,19 @@
 // it ends. It ends with the run's record, one line that names the commit and the result, which it also writes beside
 // the report. It belongs to the work on the plugin: no project that uses the plugin runs it.
 
-import { git, mustGit, mustGitNames } from "../base/git.ts";
+import { mustGit, mustGitNames } from "../base/git.ts";
 import { spawnSync } from "../base/programs.ts";
 import { copyFileSync, cpSync, existsSync, mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { tmpdir } from "node:os";
-import { delimiter, dirname, join, resolve } from "node:path";
-import { childEnvironment, runFolder } from "./evals-folder.ts";
+import { dirname, join, resolve } from "node:path";
+import { childEnvironment, runFolder, withGitBash } from "./evals-folder.ts";
 import { isRecord, recordOfRun } from "./evals-record.ts";
 
 const plugin = resolve(import.meta.dirname, "..");
 
-/**
- * The folder of the bash that comes with Git for Windows, or null where it is not found. A case's fixture is a bash
- * script, and the `bash` that Windows finds first may be another, which does not run it.
- */
-function gitBashFolder(): string | null {
-  const asked = git(plugin, "--exec-path");
-  if (asked === null) return null;
-  // Git says `<its folder>/ucrt64/libexec/git-core`, or `mingw64` in an older one, and its bash is in `<its folder>/usr/bin`.
-  const folder = join(resolve(asked, "..", "..", ".."), "usr", "bin");
-  return existsSync(join(folder, "bash.exe")) ? folder : null;
-}
-
-const env = { ...process.env };
-if (process.platform === "win32") {
-  const bash = gitBashFolder();
-  // Windows names the variable `Path`, and a second one under another case would not replace it.
-  const path = Object.keys(env).find((key) => key.toLowerCase() === "path") ?? "PATH";
-  if (bash !== null) env[path] = `${bash}${delimiter}${env[path] ?? ""}`;
-  else console.error("honsha: the bash of Git for Windows was not found, and the cases' fixtures need a bash to start");
-}
+const env = withGitBash(process.env, plugin);
+if (env === null)
+  console.error("honsha: the bash of Git for Windows was not found, and the cases' fixtures need a bash to start");
 
 /**
  * The folder that the cases run on: the plugin as it is in the working folder, without what git ignores. With the
@@ -81,7 +64,7 @@ const temporary = runFolder(tmpdir());
 const result = spawnSync(
   "claude",
   ["plugin", "eval", ".", "--scaffold", "--allow-tools", "Write", "Edit", "--no-publish", ...given],
-  { cwd: copy, env: childEnvironment(env, temporary), stdio: "inherit" },
+  { cwd: copy, env: childEnvironment(env ?? process.env, temporary), stdio: "inherit" },
 );
 if (result.error) console.error(`honsha: claude did not start: ${result.error.message}`);
 

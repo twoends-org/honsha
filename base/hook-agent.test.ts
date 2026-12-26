@@ -1,67 +1,14 @@
 import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { workNew } from "../modules/flow/open.ts";
-import { fillWork } from "../modules/flow/testing.ts";
-import { review } from "../modules/review/rounds.ts";
+import { NOW, PASSES, lineIn, packFile, starts, startsIn, withRound } from "./hook-agent-testing.ts";
 import { assess } from "../modules/upkeep/assess.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { byShare, commitFile, isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
 isolateGit();
-
-/** Starts the hook as the platform does before an agent starts: the tool's input on stdin, the verdict as the exit code. */
-function starts(agent: unknown, prompt: unknown): { status: number | null; errors: string } {
-  const { status, errors } = startsIn(temporaryFolder(), agent, prompt);
-  return { status, errors };
-}
-
-/** The same in a session that is in this folder, with what the hook answers the platform. */
-function startsIn(
-  folder: string,
-  agent: unknown,
-  prompt: unknown,
-  home = temporaryFolder(),
-): { status: number | null; errors: string; answer: string } {
-  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-agent.ts")], {
-    input: JSON.stringify({ cwd: folder, tool_name: "Agent", tool_input: { subagent_type: agent, prompt } }),
-    encoding: "utf8",
-    // The home of whoever runs the tests is not this test's: Node reads it from one of these, by the system.
-    env: { ...process.env, HOME: home, USERPROFILE: home },
-  });
-  return { status: result.status, errors: result.stderr, answer: result.stdout };
-}
-
-/** A pack as a command leaves it, with forward slashes in its path. */
-function packFile(name: string): string {
-  const folder = temporaryFolder();
-  mkdirSync(join(folder, "round-1"));
-  writeFileSync(join(folder, "round-1", name), "# Pack\n");
-  return join(folder, "round-1", name).replaceAll("\\", "/");
-}
-
-const NOW = new Date(2026, 11, 6, 9, 0);
-const PASSES = 'node -e "process.exit(0)"';
-
-/** The line for an agent that a command prints among its lines, as the session gives it to the agent. */
-function lineIn(lines: string[], opens: string): string {
-  const line = lines.map((each) => each.slice(each.indexOf(opens))).find((each) => each.startsWith(opens));
-  assert.ok(line !== undefined, lines.join("\n"));
-  return line;
-}
-
-/** A project where a round of the review waits for its reviewer, and the line that the round's command prints for it. */
-function withRound(profile: object = {}): { project: string; prompt: string } {
-  const project = joinedProject({ verify: [PASSES], ...profile });
-  workNew(project, { slug: "add-login", lane: "standard", now: NOW }, () => {});
-  fillWork(project, "0001-add-login");
-  commitFile(project, "src.txt", "one\n");
-  const lines: string[] = [];
-  review(project, (line) => lines.push(line));
-  return { project, prompt: lineIn(lines, "Pack: ") };
-}
 
 /** A project where an assessment of quality waits for its assessor, and the line that the command prints for it. */
 function withAssessment(profile: object = {}): { project: string; prompt: string } {
@@ -90,11 +37,6 @@ test("in a project a reviewer starts with the pack of the round that waits for i
     assert.deepEqual([refused.status, refused.answer], [2, ""], way);
     assert.match(refused.errors, /^honsha: honsha:reviewer starts from a pack and from nothing else/);
   }
-  if (process.platform === "win32")
-    assert.equal(
-      startsIn(project, "honsha:reviewer", `Pack: ${prompt.slice("Pack: ".length).replaceAll("/", "\\")}`).status,
-      0,
-    );
   assert.equal(starts("honsha:reviewer", `${prompt.slice(0, -"pack.md".length)}words/../pack.md`).status, 2);
   // The round asks for the reviewer alone, and no assessment was begun: nothing waits for the others.
   const none = startsIn(project, "honsha:security-reviewer", prompt);
@@ -150,12 +92,6 @@ test("a reviewer starts with the path of its pack, and with nothing more", () =>
   assert.equal(starts("honsha:reviewer", "Please review my change.").status, 2);
   assert.equal(starts("honsha:reviewer", `Pack: ${pack.replace("pack.md", "missing/pack.md")}`).status, 2);
   assert.equal(starts("honsha:reviewer", undefined).status, 2);
-});
-
-test("a pack that is named on another host is not looked for, and the agent does not start", (t) => {
-  const shared = byShare(packFile("pack.md"));
-  if (shared === null) return t.skip("this machine shares no drive");
-  assert.equal(starts("honsha:reviewer", `Pack: ${shared}`).status, 2);
 });
 
 test("outside a project an assessor starts with a pack too", () => {

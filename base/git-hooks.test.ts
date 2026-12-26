@@ -4,7 +4,6 @@ import {
   existsSync,
   lstatSync,
   mkdirSync,
-  readdirSync,
   readFileSync,
   rmSync,
   statSync,
@@ -12,8 +11,9 @@ import {
   writeFileSync,
 } from "node:fs";
 import { delimiter, join } from "node:path";
+import { TEMPLATE, elsewhere, foundElsewhere, guardedClone, joinedRepository, ownHook } from "./git-hooks-testing.ts";
 import { withGitleaks } from "../modules/security/testing.ts";
-import { ensureHook, type FoundHook, hooksFolder, hookTemplate } from "./git-hooks.ts";
+import { ensureHook, hooksFolder, hookTemplate } from "./git-hooks.ts";
 import { mustGit, tryGit } from "./git.ts";
 import { spawn, spawnSync } from "./programs.ts";
 import {
@@ -21,8 +21,6 @@ import {
   commitFile,
   isolateGit,
   madeUpToken,
-  noRefusal,
-  refusingNewFiles,
   temporaryFolder,
   temporaryRepository,
 } from "./testing.ts";
@@ -31,35 +29,9 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A repository that has joined: the hooks act only where there is a profile. */
-function joinedRepository(): string {
-  const repository = temporaryRepository();
-  writeFileSync(join(repository, "honsha.json"), "{}\n");
-  return repository;
-}
-
-/** A repository with the guard, one commit on `main`, and a remote that holds it. */
-function guardedClone(): string {
-  const remote = temporaryOrigin();
-  const clone = joinedRepository();
-  mustGit(clone, "remote", "add", "origin", remote);
-  assert.equal(ensureHook(clone, "pre-push"), "placed");
-  commitFile(clone, "first.txt", "one\n");
-  return clone;
-}
-
 test("the first push of the default branch, which creates it, passes", () => {
   const clone = guardedClone();
   assert.ok(tryGit(clone, "push", "origin", "main").ok);
-});
-
-test("a later push to the default branch is refused", () => {
-  const clone = guardedClone();
-  mustGit(clone, "push", "origin", "main");
-  commitFile(clone, "second.txt", "two\n");
-  const push = tryGit(clone, "push", "origin", "main");
-  assert.equal(push.ok, false);
-  assert.match(push.output, /a push to main is refused/);
 });
 
 test("the default branch is the profile's", () => {
@@ -205,99 +177,6 @@ test(
     assert.ok(!existsSync(join(hooks, "pre-push.own")));
   },
 );
-
-/** The drafts that the plugin writes beside a hook before it renames one: none is left where it gave up. */
-const drafts = (hooks: string): string[] => readdirSync(hooks).filter((name) => name.endsWith(".honsha"));
-
-/** An old copy of the plugin's hook: its line, and not its text of today. */
-function oldCopy(repository: string, name: "pre-push" | "commit-msg"): string {
-  const file = join(repository, ".git", "hooks", name);
-  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
-  writeFileSync(file, `${readFileSync(hookTemplate(name), "utf8")}# an older text\n`, { mode: 0o755 });
-  return file;
-}
-
-test(
-  "where the hooks folder refuses a new file, nothing in it changes and nothing stops, whatever the person chose",
-  { skip: noRefusal },
-  () => {
-    const repository = temporaryRepository();
-    const file = ownHook(repository, "pre-push");
-    const own = readFileSync(file, "utf8");
-    const old = readFileSync(oldCopy(repository, "commit-msg"), "utf8");
-    const hooks = join(repository, ".git", "hooks");
-    // On Windows a file may still be taken away there: `replace` takes the person's away only once the plugin's is written.
-    refusingNewFiles(hooks, () => {
-      assert.equal(ensureHook(repository, "pre-push", "replace"), "foreign-unmoved");
-      assert.equal(ensureHook(repository, "pre-push", "integrate"), "foreign-unmoved");
-      assert.equal(ensureHook(repository, "commit-msg"), "old-held");
-      assert.equal(ensureHook(repository, "pre-commit"), "unplaced");
-    });
-    assert.equal(readFileSync(file, "utf8"), own);
-    assert.equal(readFileSync(join(hooks, "commit-msg"), "utf8"), old);
-    assert.ok(!existsSync(`${file}.own`));
-    assert.ok(!existsSync(join(hooks, "pre-commit")));
-    assert.deepEqual(drafts(hooks), []);
-  },
-);
-
-/** Has another program hold `file` open, shared for reading alone, while `act` runs: it can be read and not moved. */
-async function holding(file: string, act: () => void): Promise<void> {
-  const holder = spawn(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-Command",
-      "$f = [System.IO.File]::Open($env:HELD, 'Open', 'Read', 'Read'); 'held'; [Console]::In.ReadLine() | Out-Null; $f.Close()",
-    ],
-    { env: { ...process.env, HELD: file }, stdio: ["pipe", "pipe", "inherit"] },
-  );
-  try {
-    const [first] = (await once(holder.stdout, "data")) as [Buffer];
-    assert.match(first.toString(), /held/);
-    act();
-  } finally {
-    holder.stdin.end("\n");
-    await once(holder, "exit");
-  }
-}
-
-test(
-  "a hook that another program holds open is not moved, and nothing stops",
-  { skip: process.platform !== "win32" && "only Windows keeps a file from being moved while it is open" },
-  async () => {
-    const repository = temporaryRepository();
-    const file = ownHook(repository, "pre-push");
-    const own = readFileSync(file, "utf8");
-    await holding(file, () => {
-      assert.equal(ensureHook(repository, "pre-push", "replace"), "foreign-unmoved");
-      assert.equal(ensureHook(repository, "pre-push", "integrate"), "foreign-unmoved");
-    });
-    assert.equal(readFileSync(file, "utf8"), own);
-    assert.ok(!existsSync(`${file}.own`));
-    // An old copy of the plugin's, held so, is not renewed, with no choice and with each.
-    const old = oldCopy(repository, "commit-msg");
-    const text = readFileSync(old, "utf8");
-    await holding(old, () => {
-      for (const choice of [undefined, "replace", "integrate"] as const) {
-        assert.equal(ensureHook(repository, "commit-msg", choice), "old-held");
-      }
-    });
-    assert.equal(readFileSync(old, "utf8"), text);
-    assert.deepEqual(drafts(join(repository, ".git", "hooks")), []);
-    assert.equal(ensureHook(repository, "commit-msg"), "updated");
-  },
-);
-
-/** A hook of the repository's own, which adds to `ran.txt` what git gave it and ends as it is told. */
-function ownHook(repository: string, name: string, ending = "exit 0"): string {
-  const file = join(repository, ".git", "hooks", name);
-  mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
-  writeFileSync(file, `#!/bin/sh\n# the repository's own\n{ echo "given: $*"; cat; } >> ran.txt\n${ending}\n`, {
-    mode: 0o755,
-  });
-  return file;
-}
 
 const ran = (repository: string): string =>
   existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
@@ -525,37 +404,6 @@ test(
   },
 );
 
-/** A repository where git looks for the hooks in the folder that `value` names. */
-function elsewhere(value = ".githooks"): string {
-  const repository = temporaryRepository();
-  mustGit(repository, "config", "core.hooksPath", value);
-  return repository;
-}
-
-/** Every file under a folder, with its text and mode: what the plugin must leave as it was. */
-function filesOf(folder: string): string[] {
-  if (!existsSync(folder)) return [];
-  return readdirSync(folder, { recursive: true, withFileTypes: true }).map((entry) => {
-    const path = join(entry.parentPath, entry.name);
-    const what = lstatSync(path);
-    return `${path} ${what.mode} ${what.isFile() ? readFileSync(path, "latin1") : ""}`;
-  });
-}
-
-/** The state of the commit check, found and then with the person's choice given, which changes nothing there. */
-function foundElsewhere(repository: string): FoundHook {
-  const folder = join(repository, ".githooks");
-  const before = filesOf(folder);
-  const found = ensureHook(repository, "commit-msg");
-  assert.equal(ensureHook(repository, "commit-msg", "replace"), found);
-  assert.equal(ensureHook(repository, "commit-msg", "integrate"), found);
-  assert.deepEqual(filesOf(folder), before);
-  assert.ok(!existsSync(join(repository, ".git", "hooks", "commit-msg")));
-  return found;
-}
-
-const TEMPLATE = readFileSync(hookTemplate("commit-msg"), "utf8");
-
 test("where git looks for the hooks elsewhere, the plugin writes nothing there and says what it finds", () => {
   const repository = elsewhere();
   mkdirSync(join(repository, ".githooks"));
@@ -570,14 +418,6 @@ test("where git looks for the hooks elsewhere, the plugin writes nothing there a
   rmSync(file);
   mkdirSync(file);
   assert.equal(foundElsewhere(repository), "elsewhere-own");
-});
-
-test("where git looks for the hooks elsewhere, a copy with the line ends of Windows is the plugin's there alone", () => {
-  const repository = elsewhere();
-  mkdirSync(join(repository, ".githooks"));
-  writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE.replaceAll("\n", "\r\n"), { mode: 0o755 });
-  // The sh of Git for Windows runs it as it is, and sh elsewhere cannot.
-  assert.equal(foundElsewhere(repository), process.platform === "win32" ? "elsewhere-current" : "elsewhere-old");
 });
 
 test("where git tracks the folder of the hooks, a copy without git's mode to run is old on every system", () => {

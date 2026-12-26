@@ -2,7 +2,8 @@
 
 ## Key facts
 
-- **Naming**: files and folders in lower case with hyphens; a test sits beside its file as `<name>.test.ts`, and what the
+- **Naming**: files and folders in lower case with hyphens; a test sits beside its file as `<name>.test.ts`, or as
+  `<name>.windows.test.ts` where it is to run on Windows, and what the
   tests of a module share is in `<name>-testing.ts` or `testing.ts`; imports name the `.ts` file itself.
 - **Boundaries**: `base/` imports nothing of `modules/`, and a module nothing of another; `dev/` is imported by nothing. A
   test holds them (`dev/shape.test.ts`), and these too:
@@ -44,9 +45,18 @@ the module, and is left out where the change is of none.
   the suite waits for the start of git, and takes many times as long. The container reads git's folder and writes nothing
   of the machine. Its image (`dev/linux.Dockerfile`) is named by its digest and holds the scanners of the pipeline, which a
   test compares, and is built once for each text of that file. Where Docker does not run, the suite runs on the machine: the
-  last line that the script prints says where it ran, and why. The container has no browser: the tests of the page
-  (`dev/page.test.ts`) and those of what only Windows does run on the machine alone, so the suite runs there too before a
-  change is published.
+  last line that the script prints says where it ran, and why. A container takes three tenths of Docker's memory at most,
+  so that two sessions run theirs side by side and none waits for the other, and the processors after the other
+  containers of the machine.
+- On Windows only the files named `*.windows.test.ts` run, by a command of `verify`: what behaves otherwise there. That is
+  how a program is started, hidden and ended, a path and its drive, the shell, the launcher, a file held open, a link and
+  a right. The name is the whole mark: a test of such a thing goes in a file of that name, and most run in the container
+  too. `dev/shape.test.ts` refuses a script that asks for `win32` with no such file beside it, and a test of another file
+  that asks for it, but to be skipped there. The container fails where it skips a test of another file, which would run
+  nowhere (`dev/skipped.ts`). The tests of the page have the name too (`dev/page.windows.test.ts`), since the container has
+  no browser.
+- So nobody tries on Windows what is in no such file: what fails there alone is seen in use, and the test of its correction
+  goes in one.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
   digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
   vulnerabilities.

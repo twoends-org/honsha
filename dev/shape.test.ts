@@ -49,6 +49,33 @@ test("every script opens with a comment that says what it is for", () => {
     assert.match(readFileSync(join(PLUGIN_ROOT, file), "utf8"), /^(#!.+\r?\n)?(\/\/|#|@rem) \S/, file);
 });
 
+test("each script that asks whether it is on Windows has beside it a file of tests that run there", () => {
+  const code = ["base", "modules", "dev", "site"]
+    .flatMap(filesOf)
+    .filter((file) => /(?<!\.test)\.(ts|js|mjs)$/.test(file));
+  const asking = code.filter((file) => /["']win32["']/.test(readFileSync(join(PLUGIN_ROOT, file), "utf8")));
+  for (const one of ["base/commands.ts", "base/testing.ts"]) assert.ok(asking.includes(one), one);
+  for (const file of asking) {
+    const beside = file.replace(/\.\w+$/, ".windows.test.ts");
+    assert.ok(
+      existsSync(join(PLUGIN_ROOT, beside)),
+      `${file} asks for win32, and the tests of Windows run nowhere else than in ${beside}, which is not there`,
+    );
+  }
+});
+
+test("what a test does on Windows alone is in a file that runs there", () => {
+  // A test that is skipped there may say so in any file: it runs in Linux.
+  const files = ["base", "modules", "dev"].flatMap(filesOf).filter((file) => /(?<!\.windows)\.test\.ts$/.test(file));
+  assert.ok(files.length > 50);
+  for (const file of files)
+    assert.doesNotMatch(
+      readFileSync(join(PLUGIN_ROOT, file), "utf8"),
+      /process\.platform (?:!== "win32"|=== "win32"(?! && "))/,
+      `${file} asks for win32: what holds on Windows goes in a file of tests named *.windows.test.ts`,
+    );
+});
+
 test("a module declares, and loads its code only when it is called", () => {
   // A hook runs at every action of a session, and reads every module's declaration.
   for (const { name } of allModules()) {

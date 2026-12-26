@@ -1,24 +1,13 @@
 import assert from "node:assert/strict";
-import {
-  existsSync,
-  mkdirSync,
-  readFileSync,
-  realpathSync,
-  renameSync,
-  rmSync,
-  symlinkSync,
-  writeFileSync,
-} from "node:fs";
+import { existsSync, mkdirSync, readFileSync, renameSync, rmSync, writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { test } from "node:test";
+import { listed, real, registered, withWorktree } from "./worktrees-testing.ts";
 import { mustGit } from "./git.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
-import { removeWorktree, treeAt, type Worktree, worktrees } from "./worktrees.ts";
+import { removeWorktree, treeAt, worktrees } from "./worktrees.ts";
 
 isolateGit();
-
-/** A folder by its one name: git writes a short name, as Windows gives a temporary folder, in full. */
-const real = (folder: string): string => realpathSync.native(folder);
 
 test("the worktrees are listed as git holds them: the main one first, each with its branch, its commit and its lock", () => {
   const repository = temporaryRepository();
@@ -47,45 +36,6 @@ test("the worktrees are listed as git holds them: the main one first, each with 
     [named, loose].map(real),
   );
   assert.equal(worktrees(temporaryFolder()), null);
-});
-
-/** A repository whose `node_modules` git ignores, with a worktree on a branch of its own. */
-function withWorktree(branch = "session"): { repository: string; tree: string } {
-  const repository = temporaryRepository();
-  commitFile(repository, ".gitignore", "node_modules/\n");
-  const tree = join(temporaryFolder(), "tree");
-  mustGit(repository, "worktree", "add", "--quiet", "-b", branch, tree);
-  return { repository, tree };
-}
-
-/** The worktree that git lists at a folder. */
-function listed(repository: string, folder: string): Worktree {
-  const found = worktrees(repository)?.find((tree) => !tree.main && real(tree.folder) === real(folder));
-  assert.ok(found, `git lists no worktree at ${folder}`);
-  return found;
-}
-
-const registered = (repository: string): number => worktrees(repository)?.length ?? 0;
-
-test("a worktree that git would remove goes, its folder and its record, and a link in it to a folder outside is not followed", () => {
-  const { repository, tree } = withWorktree();
-  const outside = temporaryFolder();
-  writeFileSync(join(outside, "precious.txt"), "kept\n");
-  mkdirSync(join(tree, "node_modules", "package"), { recursive: true });
-  writeFileSync(join(tree, "node_modules", "package", "index.js"), "one\n");
-  // A junction on Windows, which it makes without rights, and a link to a folder elsewhere.
-  symlinkSync(outside, join(tree, "node_modules", "link"), "junction");
-  const entry = listed(repository, tree);
-
-  assert.equal(removeWorktree(repository, entry), null);
-  assert.ok(!existsSync(tree), "the worktree's folder is still there");
-  assert.equal(registered(repository), 1);
-  assert.equal(readFileSync(join(outside, "precious.txt"), "utf8"), "kept\n");
-  assert.equal(
-    mustGit(repository, "branch", "--list", "session"),
-    "session",
-    "the branch is not the removal's to take",
-  );
 });
 
 test("a worktree whose folder is gone is only forgotten", () => {
@@ -118,16 +68,6 @@ test("a worktree that holds a submodule stays, as git leaves it", () => {
   mkdirSync(resolve(tree, mustGit(tree, "rev-parse", "--git-path", "modules")), { recursive: true });
   assert.match(removeWorktree(repository, listed(repository, tree)) ?? "", /holds a submodule/);
   assert.ok(existsSync(join(tree, ".gitignore")));
-});
-
-test("a worktree that holds the folder that runs, or another worktree, stays", () => {
-  const { repository, tree } = withWorktree();
-  const inner = join(tree, "node_modules", "inner");
-  mustGit(repository, "worktree", "add", "--quiet", "-b", "inner", inner);
-  assert.match(removeWorktree(repository, listed(repository, tree)) ?? "", /holds another worktree/);
-  assert.match(removeWorktree(inner, listed(repository, tree)) ?? "", /holds the folder that runs the command/);
-  assert.ok(existsSync(join(inner, ".gitignore")));
-  assert.equal(registered(repository), 3);
 });
 
 test("a folder that is no longer the worktree that git lists there, on its branch, stays", () => {

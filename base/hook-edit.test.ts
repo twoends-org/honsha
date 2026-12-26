@@ -1,28 +1,14 @@
 import assert from "node:assert/strict";
+import { edit, project } from "./hook-edit-testing.ts";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { byShare, commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 
 isolateGit();
-
-/** Starts the hook as the platform does before an edit: the tool's input on stdin, the verdict as the exit code. */
-function edit(folder: string, toolInput: object): { status: number | null; errors: string } {
-  const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-edit.ts")], {
-    input: JSON.stringify({ cwd: folder, tool_name: "Edit", tool_input: toolInput }),
-    encoding: "utf8",
-  });
-  return { status: result.status, errors: result.stderr };
-}
-
-function project(): string {
-  const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  return repository;
-}
 
 /** Writes the file of the work 0001-add-login with this plan, on the work's branch. */
 function writeWork(repository: string, plan: string): void {
@@ -39,13 +25,6 @@ test("outside a project that has joined an edit goes on", () => {
   const folder = temporaryRepository();
   assert.deepEqual(edit(folder, { file_path: join(folder, "a.txt") }), { status: 0, errors: "" });
   assert.equal(edit(temporaryFolder(), { file_path: "a.txt" }).status, 0);
-});
-
-test("on the default branch an edit is refused with code 2 and the reason", () => {
-  const repository = project();
-  const refused = edit(repository, { file_path: join(repository, "src", "new.ts") });
-  assert.equal(refused.status, 2);
-  assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/);
 });
 
 test("a path from the session's folder is judged as the file that it names", () => {
@@ -74,13 +53,6 @@ test("the guard stands on a profile that the commands refuse, in a folder inside
 test("a file outside the project is not the project's, wherever the session is", () => {
   const repository = project();
   assert.equal(edit(repository, { file_path: join(temporaryFolder(), "scratch.txt") }).status, 0);
-});
-
-test("a file that is named on another host is not looked for, and is not the project's", (t) => {
-  const repository = project();
-  const shared = byShare(join(repository, "honsha.json"));
-  if (shared === null) return t.skip("this machine shares no drive");
-  assert.deepEqual(edit(repository, { file_path: shared }), { status: 0, errors: "" });
 });
 
 test("a file is judged by the repository or worktree that holds it, not by a profile beyond its top", () => {

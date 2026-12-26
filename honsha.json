@@ -4,8 +4,7 @@
   "provider": "github",
   "public": true,
   "modulesOff": ["flow", "guards"],
-  "verify": ["pnpm check", "node dev/linux.ts"],
-  "verifyAtEnd": ["node --test --test-reporter=dot"],
+  "verify": ["pnpm check", "node dev/linux.ts", "node --test --test-reporter=dot \"**/*.windows.test.ts\""],
   "coverageReport": "coverage/lcov.info",
   "coverageMinimum": 90,
   "sensitivePaths": [

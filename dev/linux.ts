@@ -2,7 +2,7 @@
 // takes many times as long there. The container reads git's folder of this repository, and tests the commit that is
 // there; the coverage report comes back on its stdout, so nothing of the machine can be written from inside. Where Docker
 // does not run, or cannot make the image, the tests run here: they are never skipped. The last line of what this prints
-// says where they ran. It belongs to the work on the plugin: no project that uses the plugin runs it.
+// says where they ran. What only the machine can say, its own tests do (`*.windows.test.ts`), which run there too. It belongs to the work on the plugin: no project that uses the plugin runs it.
 
 import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
@@ -23,6 +23,9 @@ export const TESTS = [
   "--test-reporter-destination=stdout",
 ];
 
+/** In the container a test that is skipped, and that does not run on the machine either, fails the run. */
+const IN_CONTAINER = TESTS.map((each) => (each === "--test-reporter=dot" ? "--test-reporter=./dev/skipped.ts" : each));
+
 /** How long the tests may take in the container: as long as the pipeline gives them, many times what they need. */
 const LONGEST_SECONDS = 900;
 
@@ -34,7 +37,7 @@ const INSIDE = [
   'git fetch --quiet --no-tags /repository "$1"',
   "git checkout --quiet --detach FETCH_HEAD",
   // A container goes on where the program that started it is ended: none outlives a suite that hangs.
-  `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${TESTS.join(" ")}`,
+  `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")}`,
 ].join("\n");
 
 /** How a program ended, null where it did not start, and what it printed on stdout where that went to no file. */
@@ -80,9 +83,11 @@ function inContainer(root: string, machine: Machine): { why: string } | { status
       "--init",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
-      // Other containers of the machine go on beside it.
+      // Two of them run side by side, as those of two sessions: the memory of both leaves room for the other containers
+      // of the machine, and the processors, of which each takes what is free up to its part, are those containers' first.
       `--cpus=${Math.max(1, Math.floor(Number(cpus) * 0.75))}`,
-      `--memory=${Math.floor(Number(memory) * 0.6)}`,
+      "--cpu-shares=512",
+      `--memory=${Math.floor(Number(memory) * 0.3)}`,
       `--mount=type=bind,source=${folder},target=/repository,readonly`,
       image,
       "sh",

@@ -24,9 +24,7 @@ test("the file names folders by their whole paths, and nothing else", () => {
     () => parseShared(JSON.stringify({ folders: [], lessons: "x" })),
     /shared-lessons\.json holds "lessons", and it holds `folders` alone/,
   );
-  // On Windows a path that names no drive is read from the drive of where a command runs.
-  const driveless = process.platform === "win32" ? [["/one"], ["\\one"]] : [];
-  for (const folders of [undefined, folder, [""], [5], [null], ["one"], ["./one"], [folder, "one"], ...driveless])
+  for (const folders of [undefined, folder, [""], [5], [null], ["one"], ["./one"], [folder, "one"]])
     assert.throws(
       () => parseShared(JSON.stringify({ folders })),
       /`folders` must be a list of the whole paths of folders/,
