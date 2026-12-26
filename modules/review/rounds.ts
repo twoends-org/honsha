@@ -12,7 +12,7 @@ import { cardsFor } from "../../base/cards.ts";
 import { changedFiles, pathsOf } from "../../base/change.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
 import { heldMeanwhile, passGates, runGates } from "../../base/gates.ts";
-import { commitsArgs, diffArgs, mustDiffNames, mustGit } from "../../base/git.ts";
+import { commitsArgs, diffArgs, git, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
 import type { Asked } from "../../base/module.ts";
@@ -29,7 +29,7 @@ import {
   UNSAID,
 } from "../../base/readers.ts";
 import { slashes, opening } from "../../base/text.ts";
-import { keepRound } from "../../base/times.ts";
+import { keepTime } from "../../base/times.ts";
 import {
   filesShown,
   isComplete,
@@ -43,7 +43,7 @@ import {
   roundPassed,
   thereBefore,
 } from "./report.ts";
-import { criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
+import { CORRECT, criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
 import {
   answeredIn,
   answerFile,
@@ -72,7 +72,13 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
     log(
       "Its first line goes out with the change, as the message of the commit: whoever reads the repository reads it.",
     );
+  log(BEFORE_ROUNDS);
 }
+
+/** What most of the first rounds fail for, said while it costs no round to correct. */
+const BEFORE_ROUNDS =
+  "Before the first round, look for what most of them fail for: a behaviour that changed, a refusal and a failure too, " +
+  "with no test that fails without the change; and a comment, a document or a message that the change made untrue.";
 
 /** Whether `honsha publish` sends the project's changes out: no module that is on leaves that to the person. */
 const publishes = ({ profile }: Project): boolean =>
@@ -160,7 +166,7 @@ export function reviewChecks(folder: string, log: Log): void {
     log(
       problem === null
         ? `The checks of round ${round.round} passed. ${stillToCome(missing)}`
-        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} Then correct everything in one go.`,
+        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} Then ${CORRECT}, and run \`honsha review\` again.`,
     );
   }
   if (problem !== null) throw new Error(`round ${round.round} does not pass: ${problem}`);
@@ -183,8 +189,12 @@ export function reviewKeep(project: Project, reviewer: string, answer: string): 
   return keepFirst(file, answer, round.head, "report", (each) => parseReport(each).commit);
 }
 
-/** Records each answer that is kept for a round, as its agent gave it, and takes its file away once it is recorded. */
-function recordKept(project: Project, name: string, round: Round, log: Log): void {
+/**
+ * Records each answer that is kept for a round, as its agent gave it, and takes its file away once it is recorded. It
+ * gives whether there was one.
+ */
+function recordKept(project: Project, name: string, round: Round, log: Log): boolean {
+  let recorded = false;
   for (const reviewer of missingReports(round)) {
     const file = answerFile(project.root, name, round.round, reviewer);
     if (!existsSync(file)) continue;
@@ -193,8 +203,10 @@ function recordKept(project: Project, name: string, round: Round, log: Log): voi
     // The report is as old as the answer, however late it is recorded.
     utimesSync(reportFile(project.root, name, round.round, reviewer), atime, mtime);
     rmSync(file);
-    if (missingReports(round).length === 0) sayTime(project, name, round, log);
+    recorded = true;
+    if (missingReports(round).length === 0) keepRound(project, name, round, log);
   }
+  return recorded;
 }
 
 /** `honsha review record`: records the answers that were kept as the reviewers ended, and says what comes next. */
@@ -269,7 +281,7 @@ function standsFor(
   if (last.asked !== markOf(sections)) return false;
   if (complete)
     throw new Error(
-      `round ${last.round} failed, and neither the change nor what is asked of it is different: correct what fails it and commit, then run this again${
+      `round ${last.round} failed, and neither the change nor what is asked of it is different: ${CORRECT}, then run this again${
         last.checks?.problem === null
           ? ""
           : ". Where its checks failed for a cause that is not in the change, `honsha review checks` runs them again"
@@ -298,7 +310,9 @@ function writeRound(
   };
   patch("diff.patch", change.base);
   // Where the change goes out by its branch, so does what a commit says, and what one adds and a later one takes away.
-  const byCommit = !isKept(project);
+  // From the default branch it goes out by `honsha publish`, as one commit that holds the whole change alone.
+  const isJoined = publishes(project) && git(root, "branch", "--show-current") === profile.defaultBranch;
+  const byCommit = !isKept(project) && !isJoined;
   if (byCommit) {
     // Git takes no `--output` beside the form that a merge is shown in.
     const patches = mustGit(root, ...commitsArgs(root, `${change.base}..${head}`));
@@ -366,7 +380,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const last = rounds.at(-1);
   // What the reviewers answered is recorded before anything is decided from the rounds: whether one stands, the number
   // of the next, the count of rounds that fail. An answer left kept would count in none of them.
-  if (last !== undefined) recordKept(project, change.name, last, log);
+  if (last !== undefined && recordKept(project, change.name, last, log)) sayRethink(project, change.name, log);
   const wanted = wantedFor(project, asked, changedFiles(root, change, head));
   for (const { agent, what } of reviewersOn(project)) {
     // Once a reviewer has read a round, it reads those that follow: it sees what became of what it found.
@@ -407,17 +421,20 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   instructions(root, change.name, { ...record, reports: {}, checks }, reasons, log);
 }
 
-/** How many of the last rounds failed in a row, each complete. */
-function failedInARow(rounds: Round[]): number {
-  const complete = rounds.filter(isComplete);
-  return complete.length - (complete.findLastIndex(roundPassed) + 1);
-}
-
 /** Said once rounds go on failing: there is no limit to them, and a patch over a patch is no way out of them. */
 const RETHINK =
-  "Before you correct anything, compare the findings of these rounds: where they come back in the same place, or do not " +
+  "Before you correct anything more, compare the findings of these rounds: where they come back in the same place, or do not " +
   "grow fewer, the approach is what is wrong. Make it simpler, or take another, in place of one more patch; where that " +
-  "changes what the person approved, put it to them first.";
+  "changes what the person approved, put it to them first. At the end tell them what made the change take so many rounds.";
+
+/** Says it where the last round is complete, and the rounds that failed in a row up to it are as many as call for it. */
+function sayRethink({ root }: Project, name: string, log: Log): void {
+  const rounds = readRounds(root, name);
+  const complete = rounds.filter(isComplete);
+  if (complete.length === 0 || complete.at(-1) !== rounds.at(-1)) return;
+  const failed = complete.length - (complete.findLastIndex(roundPassed) + 1);
+  if (failed >= RETHINK_AFTER) log(`${failed} rounds in a row have failed. ${RETHINK}`);
+}
 
 /** Says of a round that passed which criteria it did not verify. */
 function sayUnverified(project: Project, asked: Asked, round: Round, log: Log): void {
@@ -475,17 +492,15 @@ function recordAnswer(
   }
 }
 
-/**
- * Keeps how long the reviewers of a round took and what they found, by severity, as the last of their answers is
- * recorded. It says where the change takes many rounds.
- */
-function sayTime({ root }: Project, change: string, round: Round, log: Log): void {
+/** Keeps how long the reviewers of a round took and what they found, by severity, as the last answer is recorded. */
+function keepRound({ root }: Project, change: string, round: Round, log: Log): void {
   const found = Object.values(round.reports).map((report) => countFindings(report).findings);
   const all = (severity: Severity): number => found.reduce((sum, each) => sum + each[severity], 0);
   const findings = { critical: all("critical"), high: all("high"), medium: all("medium"), low: all("low") };
-  keepRound(
+  const took = answeredIn(root, change, round);
+  keepTime(
     root,
-    { change, round: round.round, ...answeredIn(root, change, round), passed: reviewersPassed(round), findings },
+    { what: "review", change, round: round.round, ...took, passed: reviewersPassed(round), findings },
     log,
   );
 }
@@ -517,11 +532,8 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
     for (const line of round.checks.said) log(`  ${line}`);
     log(`  ${round.checks.problem}`);
   }
-  log(
-    `Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`,
-  );
-  const failed = failedInARow(readRounds(project.root, asked.change.name));
-  if (failed >= RETHINK_AFTER) log(`${failed} rounds in a row have failed. ${RETHINK}`);
+  log(`Round ${round.round} failed. ${opening(CORRECT)}, then run \`honsha review\` again.`);
+  sayRethink(project, asked.change.name, log);
   log("A finding that you hold to be wrong you do not set aside: show it in the change, with a test that proves the");
   log("behaviour or a comment where a reader would stumble as the reviewer did, and the next round judges that.");
 }

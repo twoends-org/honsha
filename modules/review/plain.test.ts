@@ -2,8 +2,8 @@
 // not hold, and what the person asked is what the session wrote down.
 
 import assert from "node:assert/strict";
-import { readFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
+import { dirname, join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
@@ -27,13 +27,18 @@ test("a change that no work holds is read against what the person asked, from wh
   const { repository } = plainProject();
   commitFile(repository, "src.txt", "one\n");
   assert.throws(() => runReview(repository), /nothing says it of this one: write it down with `honsha review ask`/);
-  assert.match(ask(repository, "Greet the reader.\r\n\r\n1. It greets.\n"), /^written /);
+  const written = ask(repository, "Greet the reader.\r\n\r\n1. It greets.\n");
+  assert.match(written, /^written /);
+  assert.match(written, /^Before the first round, .*no test that fails without the change; .*made untrue\.$/m);
   const pack = packOf(runReview(repository));
   assert.match(pack, /## Request\n\n.*Greet the reader\.\n\n1\. It greets\./s);
   assert.match(pack, /src\.txt/);
   // The profile was on origin before the change.
   assert.doesNotMatch(pack, /honsha\.json/);
-  assert.match(record(repository, "reviewer", "pass"), /Round 1 passed[\s\S]*by `honsha publish`/);
+  assert.match(
+    record(repository, "reviewer", "pass"),
+    /Round 1 passed[\s\S]*by `honsha publish`, .* A branch sends each commit out as it is, so it is reviewed on the branch\./,
+  );
   assert.match(runReview(repository), /The review passed already on this change, in round 1/);
 });
 
@@ -59,6 +64,24 @@ test("only where the project publishes is a title asked for, and the reviewer to
       assert.equal(pack.includes("Each commit of the change goes out as it is"), !isJoined);
       commitFile(repository, "src.txt", text);
     }
+  }
+});
+
+test("the patch of each commit is given where the commits go out, and not where one that joins them does", () => {
+  for (const [branch, modulesOff, isGiven] of [
+    ["main", ["flow", "guards"], false],
+    ["dev", ["flow", "guards"], true],
+    // The person merges, and nothing joins the commits.
+    ["main", ["flow"], true],
+  ] as const) {
+    const { repository } = plainProject({ modulesOff });
+    if (branch !== "main") mustGit(repository, "switch", "--quiet", "--create", branch);
+    ask(repository, "Greet.\n\n1. It greets.");
+    commitFile(repository, "src.txt", `${branch}\n`);
+    const shown = runReview(repository);
+    assert.equal(packOf(shown).includes("commits.patch"), isGiven, branch);
+    const file = /^ {2}honsha:reviewer {3}Pack: (.+)$/m.exec(shown)?.[1] ?? "";
+    assert.equal(existsSync(join(dirname(file), "commits.patch")), isGiven, branch);
   }
 });
 
@@ -151,6 +174,7 @@ test("what the local default branch holds and origin's does not is a part of the
 
 test("what the one commit of a change says is read too, since it goes out where its branch is pushed", () => {
   const { repository } = plainProject();
+  mustGit(repository, "switch", "--quiet", "--create", "dev");
   ask(repository, "Greet.\n\n1. It greets.");
   commitFile(repository, "src.txt", "one\n");
   mustGit(repository, "commit", "--quiet", "--amend", "--message", "feat: greet", "--message", "Asked by a client.");
@@ -160,6 +184,7 @@ test("what the one commit of a change says is read too, since it goes out where 
 
 test("a commit that adds what the next one takes away is read again before it goes out", () => {
   const { repository } = plainProject();
+  mustGit(repository, "switch", "--quiet", "--create", "dev");
   ask(repository, "Greet.\n\n1. It greets.");
   commitFile(repository, "src.txt", "one\n");
   runReview(repository);

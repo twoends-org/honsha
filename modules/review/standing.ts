@@ -117,6 +117,10 @@ export const readAsItIs = (project: Project, change: Change, { head }: Round, at
     ? sameChange(project.root, change, head, at)
     : head === mustGit(project.root, "rev-parse", "--verify", at);
 
+/** What a round that failed asks for, whichever command says that it did. */
+export const CORRECT =
+  "correct in one go everything that fails it, each behaviour with a test that fails without its correction, commit";
+
 /** What stands between the change and its end, by its last round, or null. */
 function problemOf(project: Project, asked: Asked, last: Round | undefined, wanted: string[]): string | null {
   const again = "run `honsha review` again";
@@ -135,7 +139,7 @@ function problemOf(project: Project, asked: Asked, last: Round | undefined, want
   if (missing.length > 0)
     return `round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`;
   if (last.checks === null) return `the checks of round ${last.round} did not end: run \`honsha review checks\``;
-  if (!roundPassed(last)) return `round ${last.round} of the review failed: correct what fails it, and ${again}`;
+  if (!roundPassed(last)) return `round ${last.round} of the review failed: ${CORRECT}, then ${again}`;
   return null;
 }
 

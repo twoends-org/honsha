@@ -12,8 +12,6 @@ import { BRANCH_PREFIX, isClosed, nameOfBranch, parseWork, planProblems, WORK_FO
 export interface EditAttempt {
   /** The file to edit, from the project's root, with forward slashes. */
   path: string;
-  /** False in a repository that has no commit yet, where there is nothing to open a work from. */
-  hasCommit: boolean;
   /** The current branch, empty where HEAD is on none. */
   branch: string;
   defaultBranch: string;
@@ -22,8 +20,7 @@ export interface EditAttempt {
 }
 
 /** Why the edit is refused, in words for the session, or null where it may go on. */
-export function editRefusal({ path, hasCommit, branch, defaultBranch, read }: EditAttempt): string | null {
-  if (!hasCommit) return null;
+export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt): string | null {
   const name = nameOfBranch(branch);
   if (name === null) {
     return (
@@ -51,12 +48,13 @@ export function editRefusal({ path, hasCommit, branch, defaultBranch, read }: Ed
 
 /** Why the edit of a file of the project is refused as things stand there, or null where it may go on. */
 export function editRefused(root: string, path: string): string | null {
-  return editRefusal({
+  const refused = editRefusal({
     path,
-    hasCommit: git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null,
     branch: git(root, "branch", "--show-current") ?? "",
     defaultBranch: guardedKeys(root).defaultBranch,
     // Through no symbolic link, which a repository may hold and which may lead out of it.
     read: (file) => (kindIn(root, file) === "file" ? readFileSync(join(root, file), "utf8") : null),
   });
+  // A repository that has no commit yet has nothing to open a work from. Git is asked for it only where it decides.
+  return refused !== null && git(root, "rev-parse", "--verify", "--quiet", "HEAD") === null ? null : refused;
 }

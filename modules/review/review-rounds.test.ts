@@ -169,7 +169,7 @@ test("on the same change, a review after the agents answered names none to start
   const lines: string[] = [];
   assert.throws(
     () => review(failing, (line) => lines.push(line)),
-    /round 1 failed, and neither the change nor what is asked of it is different: correct what fails it/,
+    /round 1 failed, and neither the change nor what is asked of it is different: correct in one go .*, each behaviour with a test that fails without its correction, commit, then run this again/,
   );
   assert.deepEqual(lines, ["recorded reviewer: fail (1 medium)"]);
 });
@@ -217,7 +217,14 @@ test("rounds have no limit: from the third that fails in a row the author is tol
   for (const [number, fix] of ["fix-1.txt", "fix-2.txt", "fix-3.txt", "fix-4.txt"].entries()) {
     assert.match(runReview(repository), new RegExp(`Round ${number + 1}, on commit`));
     const told = fails();
-    assert.match(told, new RegExp(`Round ${number + 1} failed\\. Correct in one go`));
+    assert.match(
+      told,
+      new RegExp(
+        `Round ${number + 1} failed\\. Correct in one go .*, each behaviour with a test that fails without its correction, commit`,
+      ),
+    );
+    // One thing is told of it, and nothing of how many rounds a change takes as a rule.
+    assert.doesNotMatch(told, /^slow /m);
     if (number < 2) assert.doesNotMatch(told, /rounds in a row have failed/);
     else
       assert.match(
@@ -267,11 +274,24 @@ test("a round is timed to the last answer of its reviewers, however late and by 
   assert.equal(round.at, new Date((packed + 90) * 1000).toISOString());
 });
 
-test("the fourth round is said to be one of many where the next review records it too", () => {
+test("the approach is looked at again where the next review records the round that failed, and is said once", () => {
   const repository = workWithChange();
-  for (const file of ["a.txt", "b.txt", "c.txt"]) failRound(repository, file);
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
   runReview(repository);
   keep(repository, "reviewer", "fail");
-  commitFile(repository, "d.txt", "d\n");
-  assert.match(runReview(repository), /^slow {5}this change took 4 rounds, more than 3\./m);
+  commitFile(repository, "c.txt", "c\n");
+  assert.match(
+    runReview(repository),
+    /^3 rounds in a row have failed\. .*tell them what made the change take so many/m,
+  );
+  // No answer is recorded now, and nothing is said again.
+  assert.doesNotMatch(runReview(repository), /rounds in a row have failed/);
+  // Nor where an answer is recorded of a round that is not complete yet: its checks are still to come.
+  const round = roundFile(repository, 4, "checks.json");
+  assert.ok(existsSync(round));
+  rmSync(round);
+  keep(repository, "reviewer", "pass");
+  const shown = runReview(repository);
+  assert.match(shown, /^recorded reviewer: pass/m);
+  assert.doesNotMatch(shown, /rounds in a row have failed/);
 });

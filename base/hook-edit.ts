@@ -4,8 +4,7 @@
 // everything through, and so does an error of its own, which ends it with code 1 and is shown without stopping the
 // edit.
 import { dirname, relative, resolve } from "node:path";
-import { git } from "./git.ts";
-import { endHook, readInput, unreadRefusal } from "./hook.ts";
+import { endHook, isInGit, readInput, unreadRefusal } from "./hook.ts";
 import { findProjectRoot, onAnotherHost, PROFILE_FILE } from "./paths.ts";
 import { guardedProject, isUnreadable } from "./project.ts";
 import { modulesOn } from "./registry.ts";
@@ -36,7 +35,7 @@ function refusal(): string | null {
   // a `.git` that a line made inside git's own folder would otherwise end the climb there, and open that folder.
   const inGit = /^(.*?[\\/])\.git(?:[\\/]|$)/i.exec(file);
   const root = findProjectRoot(inGit?.[1] ?? dirname(file));
-  if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
+  if (root === null || !isInGit(root)) return null;
   const path = slashes(relative(root, file));
   // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks. Where
   // the names of files have no case it is the same folder under any.

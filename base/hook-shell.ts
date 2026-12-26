@@ -4,9 +4,8 @@
 // shares its branches and git's own folder, an input that it cannot read is refused too, since it cannot read the
 // line. Elsewhere it lets everything through, and so does an error of its own, which ends it with code 1 and is shown
 // without stopping the command.
-import { git } from "./git.ts";
 import { hosts } from "./host.ts";
-import { endHook, guardedRoot, readInput, unreadRefusal } from "./hook.ts";
+import { endHook, guardedRoot, isInGit, readInput, unreadRefusal } from "./hook.ts";
 import { guardedProject } from "./project.ts";
 import { modulesOn } from "./registry.ts";
 
@@ -28,7 +27,7 @@ function refusal(): string | null {
   if (!new RegExp(`\\b(?:${programs.join("|")})\\b`, "i").test(line)) return null;
   const folder = typeof input.cwd === "string" && input.cwd !== "" ? input.cwd : process.cwd();
   const root = guardedRoot(folder);
-  if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
+  if (root === null || !isInGit(root)) return null;
   for (const { guards } of modulesOn(guardedProject(root))) {
     const refused = guards?.shell?.(root, line, folder, powershell) ?? null;
     if (refused !== null) return refused;

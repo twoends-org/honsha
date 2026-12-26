@@ -2,7 +2,14 @@ import assert from "node:assert/strict";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryOrigin, temporaryRepository } from "./testing.ts";
+import {
+  commitFile,
+  isolateGit,
+  startsOfGit,
+  temporaryFolder,
+  temporaryOrigin,
+  temporaryRepository,
+} from "./testing.ts";
 import { mkdirSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -38,6 +45,16 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.equal(shell(repository, "node base/start.mjs cli host apply").status, 2);
   assert.deepEqual(shell(repository, "pnpm test"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
+});
+
+test("git is not asked whether the folder is a repository where a `.git` lies beside the profile", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", "{}\n");
+  const starts = startsOfGit(() => assert.equal(shell(repository, "git status").status, 0));
+  assert.deepEqual(
+    starts.filter((each) => each.includes("--git-dir")),
+    [],
+  );
 });
 
 test("in a worktree of a branch without a profile the guard stands on the repository's, with the worktree's branch", () => {

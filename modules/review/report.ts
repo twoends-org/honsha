@@ -128,7 +128,7 @@ export interface PackInput {
   earlier: { folder: string; head: string; reviewers: string[]; sameBase: boolean } | null;
   /** Whether `honsha publish` sends the change out, as one commit with the first line of the request as its message. */
   publishes: boolean;
-  /** Whether there is a patch of each commit, with its message: where there is no work of the person's to merge. */
+  /** Whether there is a patch of each commit, with its message: where no work holds them, and none joins them as they go out. */
   commits: boolean;
   /** Why a reviewer that does not read every change reads this one, one line each: "Read for security because of …". */
   reasons: string[];

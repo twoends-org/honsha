@@ -3,7 +3,7 @@ import { edit, project } from "./hook-edit-testing.ts";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
+import { commitFile, isolateGit, startsOfGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
@@ -42,6 +42,26 @@ test("in a work the plan's approval opens the project, and before it the work's 
   assert.equal(edit(repository, { file_path: "docs/work/0001-add-login.md" }).status, 0);
   writeWork(repository, 'One step.\n\nApproved: "ok" (2026-12-06)');
   assert.deepEqual(edit(repository, { file_path: "src/new.ts" }), { status: 0, errors: "" });
+});
+
+test("a repository with no commit yet is open, on whatever branch, since no work can start there", () => {
+  const repository = temporaryRepository();
+  writeFileSync(join(repository, "honsha.json"), "{}\n");
+  for (const branch of ["main", "work/0001-add-login"]) {
+    mustGit(repository, "symbolic-ref", "HEAD", `refs/heads/${branch}`);
+    assert.deepEqual(edit(repository, { file_path: "src/new.ts" }), { status: 0, errors: "" }, branch);
+  }
+  commitFile(repository, "honsha.json", "{}\n");
+  assert.match(edit(repository, { file_path: "src/new.ts" }).errors, /0001-add-login\.md is missing/);
+});
+
+// Each edit of a session waits for the hook, and the hook for each start of git.
+test("with every module on, an edit inside a work starts git once, for the branch", () => {
+  const repository = project();
+  writeWork(repository, 'One step.\n\nApproved: "ok" (2026-12-06)');
+  const starts = startsOfGit(() => assert.equal(edit(repository, { file_path: "src/new.ts" }).status, 0));
+  assert.equal(starts.length, 1, starts.join("\n"));
+  assert.match(starts[0] ?? "", /branch --show-current$/);
 });
 
 test("the guard stands on a profile that the commands refuse, in a folder inside its repository", () => {

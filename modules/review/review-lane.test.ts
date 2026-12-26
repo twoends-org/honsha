@@ -17,7 +17,10 @@ test("a review that failed closes no work", () => {
   runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
   const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
-  assert.match(shown, /round 1 of the review failed: correct what fails it/);
+  assert.match(
+    shown,
+    /round 1 of the review failed: correct in one go .*, each behaviour with a test that fails without its correction, commit, then run/,
+  );
   assert.equal(
     parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8")).header.get("Status"),
     "open",

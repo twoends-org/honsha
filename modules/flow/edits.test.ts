@@ -23,7 +23,6 @@ function workFile(lane: string, { approved = false, status = "open" } = {}): str
 function attempt(over: Partial<EditAttempt> & { work?: string | null }): string | null {
   return editRefusal({
     path: "src/login.ts",
-    hasCommit: true,
     branch: "work/0007-add-login",
     defaultBranch: "main",
     read: (path) => (path === FILE ? (over.work ?? null) : null),
@@ -67,8 +66,4 @@ test("a closed work is edited again only once it is reopened", () => {
 
 test("a work's branch without its file is said to lack it", () => {
   assert.match(attempt({ work: null }) ?? "", /docs\/work\/0007-add-login\.md is missing/);
-});
-
-test("a repository with no commit yet is open, since no work can start there", () => {
-  assert.equal(attempt({ hasCommit: false, branch: "main" }), null);
 });

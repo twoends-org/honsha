@@ -23,7 +23,7 @@
   repository that the manifest names for its last commit, once a day and for six seconds at most, and `honsha doctor`
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
 - **What takes long is said**: the checks that took more than three minutes, or twice what the last runs of the same commands
-  took on the same system, and a change of more than three rounds: `base/times.ts` keeps the times and says it, in the output
+  took on the same system. `base/times.ts` keeps the times and says it, in the output
   of the command. It stops nothing: the session looks for the cause, and the person decides.
 - **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
@@ -122,8 +122,8 @@ the person how things stood, and no gate and no guard reads it.
   read the repository, or nothing says who can. The close writes the review and the verification down, commits and pushes
   the branch. The person merges, and `honsha work clear` takes away what the work left.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does not
-  hold, and it is named after the branch and the commit that it was begun on. Its pack holds the patch of each commit too,
-  since a branch that is pushed sends each out as it is. `honsha review ask` keeps what the person asked, and the review
+  hold, and it is named after the branch and the commit that it was begun on. Where it goes out by its branch, its pack holds
+  the patch of each commit too, since a branch that is pushed sends each out as it is. `honsha review ask` keeps what the person asked, and the review
   reads the change against it. With `guards` off too, `honsha publish` pushes the change to the default branch, only where
   the checks pass and the last round passed on that very commit, and then runs the commands of `publish`, where the folder
   still holds what went out and nothing else: elsewhere it says that they did not run, and ends with an error. It goes out as

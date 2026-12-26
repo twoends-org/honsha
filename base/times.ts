@@ -175,16 +175,6 @@ export function keepChecks(root: string, run: Omit<New<ChecksTime>, "what">, log
   log(`slow     \`${run.key}\` took ${inWords(run.took)}, ${than.join(" and ")}. ${TELL}.`);
 }
 
-/** How many rounds a change may take before it is said to take many. */
-const MOST_ROUNDS = 3;
-
-/** Keeps a round whose reviewers all answered, and says where the change takes many. */
-export function keepRound(root: string, round: Omit<New<ReviewTime>, "what">, log: Log): void {
-  keepTime(root, { what: "review", ...round }, log);
-  if (round.round > MOST_ROUNDS)
-    log(`slow     this change took ${round.round} rounds, more than ${MOST_ROUNDS}. ${TELL}.`);
-}
-
 /** `honsha times`: prints what is kept, one JSON object a line, in the order in which they were kept. */
 export function times(folder: string, log: Log): void {
   const file = fileOf(projectAt(folder).root);

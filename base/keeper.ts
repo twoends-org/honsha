@@ -139,6 +139,6 @@ const plain: Keeper = {
   begins:
     "A change is made on a branch of its own, begun before its first commit, or on the default branch where the project publishes from there and origin holds it",
   passed:
-    "Have the change go out as the project says: by `honsha publish`, or where that refuses by its branch, which the person merges.",
+    "Have the change go out as the project says: by `honsha publish`, or where that refuses by a branch, which the person merges. A branch sends each commit out as it is, so it is reviewed on the branch.",
   elsewhere: "a change of its own",
 };

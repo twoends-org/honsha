@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "./git.ts";
 import { isolateGit, joinedProject, temporaryFolder } from "./testing.ts";
-import { keepChecks, keepRound, keepTime, times } from "./times.ts";
+import { keepChecks, keepTime, times } from "./times.ts";
 
 isolateGit();
 
@@ -32,7 +32,7 @@ function project() {
     round: (round: number) =>
       said((log) => {
         const findings = { critical: 0, high: 1, medium: 0, low: 2 };
-        keepRound(repository, { change: "0001-greet", round, took: 9, passed: false, findings }, log);
+        keepTime(repository, { what: "review", change: "0001-greet", round, took: 9, passed: false, findings }, log);
       }),
     publishes: () =>
       said((log) => keepTime(repository, { what: "publish", change: "0001-greet", rounds: 2, took: 7 }, log)),
@@ -108,12 +108,6 @@ test("what takes ten seconds at most is slow for nobody, whatever is usual", () 
   for (const took of [1000, 1000, 1000]) ran(took);
   assert.deepEqual(ran(10_000), []);
   assert.equal(ran(10_001).length, 1);
-});
-
-test("a change is said to take many rounds from the fourth on", () => {
-  const { round } = project();
-  assert.deepEqual([1, 2, 3].flatMap(round), []);
-  assert.match(round(4).join("\n"), /^slow {5}this change took 4 rounds, more than 3\. Look for the cause/);
 });
 
 test("a line that cannot be read is passed over and counted, and the rest is kept", () => {

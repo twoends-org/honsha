@@ -49,7 +49,7 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   assert.match(ran.shown, /^failed {3}node -e .+\n {2}seven$/m);
   assert.match(
     ran.shown,
-    /The checks failed, and so does round 1, whatever its reviewers answer\. Once the reviewer ended/,
+    /The checks failed, and so does round 1, whatever its reviewers answer\. Once the reviewer ended, .+ Then correct in one go everything that fails it, each behaviour with a test that fails without its correction, commit, and run `honsha review` again\.$/,
   );
   assert.match(ran.stopped, /^round 1 does not pass: the project's checks fail on this commit/);
   keep(repository, "reviewer", "pass");

@@ -10,6 +10,7 @@ import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
 import { stateFolder } from "./project.ts";
+import { allModules } from "./registry.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "./testing.ts";
 import { test } from "node:test";
 
@@ -18,6 +19,25 @@ isolateGit();
 const TODAY = "2026-12-06";
 /** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
 const NOW = new Date(2026, 11, 6, 9, 0);
+
+test("at the end of an agent the platform starts the hook for the plugin's own alone", () => {
+  const { hooks } = JSON.parse(readFileSync(join(PLUGIN_ROOT, "hooks", "hooks.json"), "utf8")) as {
+    hooks: { SubagentStop: { matcher: string }[] };
+  };
+  const [{ matcher } = { matcher: "" }, ...more] = hooks.SubagentStop;
+  assert.deepEqual(more, []);
+  // The platform takes a matcher that holds other signs than those of a name for a regular expression, with no anchor.
+  const starts = (agent: string): boolean => new RegExp(matcher).test(agent);
+  const agents = allModules().flatMap((module) => module.agents ?? []);
+  assert.deepEqual(
+    agents.filter((agent) => !starts(`honsha:${agent}`)),
+    [],
+  );
+  assert.deepEqual(
+    ["general-purpose", "Explore", "reviewer", "other:reviewer", "other-honsha:reviewer"].filter(starts),
+    [],
+  );
+});
 
 /** Starts the hook as the platform does when an agent ends: what the agent said last is in the input. */
 function ends(folder: string, agent: string, answer: string, again = false): { status: number | null; errors: string } {

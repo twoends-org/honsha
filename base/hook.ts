@@ -4,7 +4,7 @@
 // profile of its repository, it refuses it.
 
 import { existsSync, readFileSync } from "node:fs";
-import { basename, dirname, resolve } from "node:path";
+import { basename, dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
 import { findProjectRoot, holdsProfile } from "./paths.ts";
@@ -43,6 +43,13 @@ export function guardedRoot(folder: string): string | null {
 }
 
 /**
+ * Whether git holds this folder. A `.git` in it answers with no start of git, which a session would wait for at each
+ * of its actions; git is asked where the folder is one inside its repository.
+ */
+export const isInGit = (root: string): boolean =>
+  existsSync(join(root, ".git")) || git(root, "rev-parse", "--git-dir") !== null;
+
+/**
  * A guard's refusal of an input that it cannot read, where the folder that the hook runs in is guarded, as
  * `guardedRoot` says, and null elsewhere: outside a project the plugin judges nothing. `cannot` says what the guard
  * cannot do without the input, as "read this command". Without the input the guard knows no folder of the session's
@@ -50,7 +57,7 @@ export function guardedRoot(folder: string): string | null {
  */
 export function unreadRefusal(cannot: string): string | null {
   const root = guardedRoot(process.cwd());
-  if (root === null || git(root, "rev-parse", "--git-dir") === null) return null;
+  if (root === null || !isInGit(root)) return null;
   return `the platform gave this hook an input that is no JSON object, so it cannot ${cannot}, and refuses it. Tell the person: the plugin cannot read what this version of Claude Code gives its hooks.`;
 }
 
