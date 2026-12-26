@@ -23,6 +23,10 @@ test("a shell's line that merges on the host, or into the default branch, is ref
 
 test("a merge and an approval that reach the host through gh by another way are refused", () => {
   const merges = [
+    // --help takes no word after it, wherever it stands, and a later one takes it back.
+    "gh pr --help merge 12 --help=false",
+    "gh --help pr merge 12 --help=false",
+    "gh pr --repo acme/app merge 12",
     "gh api repos/{owner}/{repo}/pulls/12/merge -X PUT",
     "gh api --method PUT /repos/acme/app/pulls/12/merge -f merge_method=squash",
     "gh api repos/acme/app/merges -f base=main -f head=work/0007-add-login",

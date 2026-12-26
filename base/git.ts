@@ -56,7 +56,7 @@ function run(
     return { ok: false, answer: "", stdout: "", output };
   }
   if (result.error !== undefined && "code" in result.error && result.error.code === "ENOBUFS") {
-    // An option of git's own may come before it, and two of them take the word that follows.
+    // An option of git's own may come before it: of those that take the word that follows, the plugin gives -c and -C.
     const command = args.find((each, at) => !each.startsWith("-") && !/^-[cC]$/.test(args[at - 1] ?? ""));
     throw new Error(`git ${command} answered with more than the ${MOST_MIB} MiB that are read of it, in ${folder}`);
   }

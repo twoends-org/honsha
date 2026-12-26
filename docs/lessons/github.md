@@ -10,4 +10,4 @@
 
 - Symptom: a guard that looked for the action of a gh command by its place, and then past a list of options, let a merge through with each option that the list did not name, and before the group too.
 - Cause: gh leaves the finding of its command to its parser, which takes any option that stands before it with the next word, unless that holds =, is a short one with more than its letter, or is one that the command there knows to take no value, as --help and --version alone are today (gh 2.106).
-- Do: read the group and the action by that one rule, as groupAndAction in modules/github/github.ts does, with no list of options; try a form with a command that only reads, as gh pr --json number view 1.
+- Do: read the group and the action by that one rule, as groupAndAction in modules/github/github.ts does, with --help alone named: --help=false after it has the command run. Try a form with a command that only reads, as gh run --help list --help=false.

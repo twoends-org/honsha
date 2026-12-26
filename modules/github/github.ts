@@ -165,14 +165,14 @@ function setsByApi(words: string[]): boolean {
 
 /**
  * The group and the action of a command of `gh`, as `pr` and `merge`. gh takes any option before them with the word
- * after it, but for one that holds `=` or a value of its own, and for `--help` and `--version`, which show
- * a text alone.
+ * after it, but for one that holds `=` or a value of its own, and for `--help`, which a later `--help=false`
+ * takes back. `--version` is the other that takes none, but gh runs no command that has it.
  */
 function groupAndAction(words: string[]): string[] {
   const found: string[] = [];
   for (let at = 1; at < words.length && found.length < 2; at++) {
     const word = words[at] ?? "";
-    if (/^(--[^=]+|-[^-=])$/.test(word)) at++;
+    if (word !== "--help" && /^(--[^=]+|-[^-=])$/.test(word)) at++;
     else if (word !== "" && !word.startsWith("-")) found.push(word);
   }
   return found;

@@ -15,10 +15,10 @@
     "evals": "node dev/evals.ts"
   },
   "devDependencies": {
-    "@types/node": "26.6.11",
-    "knip": "6.52.0",
-    "oxlint": "1.96.0",
-    "prettier": "3.10.2",
-    "typescript": "7.0.2"
+    "@types/node": "26.6.12",
+    "knip": "6.56.2",
+    "oxlint": "1.98.0",
+    "prettier": "3.10.3",
+    "typescript": "7.1.2"
   }
 }
