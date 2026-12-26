@@ -87,7 +87,7 @@ const setup: Module = {
       name: "host",
       takes: "",
       summary:
-        "Say where the repository's settings on its host differ from what the plugin wants: how a pull request is merged, what becomes of its branch, the protection of the default branch, the warnings of vulnerable dependencies. It changes nothing, and gives the line with which the person puts them right.",
+        "Say where the repository's settings on its host differ from what the plugin wants: how a pull request is merged, what becomes of its branch, the protection of the default branch and whom it lets pass, the warnings of vulnerable dependencies. It changes nothing, and gives the line with which the person puts them right, or has noted for the sessions what the host shows to an administrator alone.",
       run: (_, folder, log) => settings().showSettings(folder, log),
     },
     {
@@ -95,7 +95,7 @@ const setup: Module = {
       takes: "",
       persons: true,
       summary:
-        "The person alone runs it, and a session never does: put right on the host each setting that differs. What the host does not offer to the repository, as by its plan, is said and stops nothing.",
+        "The person alone runs it, and a session never does: put right on the host each setting that differs, and note for the sessions what the host shows to an administrator alone. It takes nobody out of those that a rule lets pass. What the host does not offer to the repository, as by its plan, is said and stops nothing.",
       run: (_, folder, log) => settings().applySettings(folder, log),
     },
     {

@@ -49,6 +49,11 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 4. A setting is read as `yes` by a stricter rule too, and its `write` loosens nothing that is there. What the host does not
    have, or does not offer to a repository by its plan, gives `{ refused: "<why>" }`: the plan is known by the host's
    answer, and never by a list. The words of each setting are the plugin's, the same for every host (`modules/setup/host-settings.ts`).
+   A rule of the default branch says too whom the host lets pass it (`passing`), in words made here and not in the
+   host's. What the host keeps from the account that asks has `shownTo` beside its `unknown`: `"administrators"` where it shows
+   it to whoever administers the repository, and the sessions then tell what the person's run saw, or ask for one;
+   `"others"` where only another account may see it, and they tell what a run saw, but ask for none; `"nobody"` where the
+   host does not answer it at all, and no run is told or asked for. A host that failed has none.
 5. Name no secret and ask for none: the program has its own sign-in, which the person makes.
 6. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
 7. Add the module to the table of modules in `README.md`, and run `node --test` and `pnpm check`.

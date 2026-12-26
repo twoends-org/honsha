@@ -8,39 +8,39 @@ Every command, every setting and the agents. The [README](../README.md) says wha
 of them; it runs `init`, `lesson share` and `lesson unshare` only when you say so, and `host apply` is yours alone to run.
 Each one prints what comes next, and `honsha help` prints them all. `honsha doctor` says first which commit of the plugin runs.
 
-| Command                                | Module         | What it does                                                                                                                 |
-| -------------------------------------- | -------------- | ---------------------------------------------------------------------------------------------------------------------------- |
-| `honsha work new <slug> --lane <lane>` | `flow`         | Opens a work: its file and its branch. Also `--title`, `--reference`.                                                        |
-| `honsha work plan`                     | `flow`         | Says what the plan lacks before you read it, and which open works it would meet.                                             |
-| `honsha work lane <lane>`              | `flow`         | Has the work take a larger lane.                                                                                             |
-| `honsha work update`                   | `flow`         | Merges the default branch into the work.                                                                                     |
-| `honsha work check`                    | `flow`         | Says what the work lacks, and where its gates pass, how it is closed.                                                        |
-| `honsha work close`                    | `flow`         | Records review and verification, commits, pushes. On your yes, where anyone can read the repository or nothing says who can. |
-| `honsha work reopen`                   | `flow`         | Opens a closed work again, for what you ask before you merge.                                                                |
-| `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs.                                                           |
-| `honsha review`                        | `review`       | Runs the gates, builds the pack, names the reviewers to start.                                                               |
-| `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                    |
-| `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                     |
-| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.     |
-| `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                   |
-| `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                 |
-| `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated.                                                                          |
-| `honsha lesson add <store> <topic>`    | `lessons`      | Writes a lesson from stdin, in `project`, `machine` or `shared`.                                                             |
-| `honsha lesson find [word…]`           | `lessons`      | Prints the ten lessons that hold the most of the words; alone, the topics.                                                   |
-| `honsha lesson share [folder]`         | `lessons`      | Has every project on this machine read a folder of lessons of yours; alone, names them.                                      |
-| `honsha lesson unshare <folder>`       | `lessons`      | Has no project read it any longer.                                                                                           |
-| `honsha assess [security] [quality]`   | `upkeep`       | Begins an assessment and builds the assessors' packs.                                                                        |
-| `honsha assess record`                 | `upkeep`       | Writes the reports from the assessors' answers.                                                                              |
-| `honsha upkeep [all]`                  | `upkeep`       | Gathers what a review of the upkeep reads. Changes nothing.                                                                  |
-| `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done.                                                                                               |
-| `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                            |
-| `honsha upgrade`                       | `setup`        | Brings the plugin's files in the project to the form that this version writes.                                               |
-| `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                   |
-| `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                         |
-| `honsha host apply`                    | `setup`        | Puts them right. You run it, by the line that `honsha host` prints: `guards` refuses it to a session.                        |
-| `honsha doctor`                        | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks.           |
-| `honsha levels`                        | `setup`        | Says which model and effort each activity is at.                                                                             |
-| `honsha topics [card]`                 | `setup`        | Prints when to consider what, or one card: `code` or `security`.                                                             |
+| Command                                | Module         | What it does                                                                                                                                                       |
+| -------------------------------------- | -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `honsha work new <slug> --lane <lane>` | `flow`         | Opens a work: its file and its branch. Also `--title`, `--reference`.                                                                                              |
+| `honsha work plan`                     | `flow`         | Says what the plan lacks before you read it, and which open works it would meet.                                                                                   |
+| `honsha work lane <lane>`              | `flow`         | Has the work take a larger lane.                                                                                                                                   |
+| `honsha work update`                   | `flow`         | Merges the default branch into the work.                                                                                                                           |
+| `honsha work check`                    | `flow`         | Says what the work lacks, and where its gates pass, how it is closed.                                                                                              |
+| `honsha work close`                    | `flow`         | Records review and verification, commits, pushes. On your yes, where anyone can read the repository or nothing says who can.                                       |
+| `honsha work reopen`                   | `flow`         | Opens a closed work again, for what you ask before you merge.                                                                                                      |
+| `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs.                                                                                                 |
+| `honsha review`                        | `review`       | Runs the gates, builds the pack, names the reviewers to start.                                                                                                     |
+| `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                                                          |
+| `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                                                           |
+| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.                                           |
+| `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                                                         |
+| `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                                                       |
+| `honsha outdated`                      | `dependencies` | Runs the project's own list of what can be updated.                                                                                                                |
+| `honsha lesson add <store> <topic>`    | `lessons`      | Writes a lesson from stdin, in `project`, `machine` or `shared`.                                                                                                   |
+| `honsha lesson find [word…]`           | `lessons`      | Prints the ten lessons that hold the most of the words; alone, the topics.                                                                                         |
+| `honsha lesson share [folder]`         | `lessons`      | Has every project on this machine read a folder of lessons of yours; alone, names them.                                                                            |
+| `honsha lesson unshare <folder>`       | `lessons`      | Has no project read it any longer.                                                                                                                                 |
+| `honsha assess [security] [quality]`   | `upkeep`       | Begins an assessment and builds the assessors' packs.                                                                                                              |
+| `honsha assess record`                 | `upkeep`       | Writes the reports from the assessors' answers.                                                                                                                    |
+| `honsha upkeep [all]`                  | `upkeep`       | Gathers what a review of the upkeep reads. Changes nothing.                                                                                                        |
+| `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done.                                                                                                                                     |
+| `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                                                                  |
+| `honsha upgrade`                       | `setup`        | Brings the plugin's files in the project to the form that this version writes.                                                                                     |
+| `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                                                         |
+| `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                                                               |
+| `honsha host apply`                    | `setup`        | Puts them right, and notes for the sessions what the host shows to you alone. You run it, by the line that `honsha host` prints: `guards` refuses it to a session. |
+| `honsha doctor`                        | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks.                                                 |
+| `honsha levels`                        | `setup`        | Says which model and effort each activity is at.                                                                                                                   |
+| `honsha topics [card]`                 | `setup`        | Prints when to consider what, or one card: `code` or `security`.                                                                                                   |
 
 ## The settings
 
@@ -98,11 +98,19 @@ A module that a project names in `modulesOff` goes off once the default branch h
 
 Both are about the repository of `origin`, and where its address does not say which that is they ask nothing and say why. On
 GitHub the rules of the default branch go in a ruleset named `honsha`, which you can change or take away in the repository's
-settings. A run that adds a rule to it keeps its other rules and branches, turns it on where you had turned it off, and lets
-nobody pass it. The command changes no other ruleset and no classic protection, and a stricter rule is no difference. Where
+settings. A run that adds a rule to it keeps its other rules and branches, turns it on where you had turned it off, and
+leaves in it whom you let pass. The command changes no other ruleset and no classic protection, and a stricter rule is no difference. Where
 GitHub's plan does not offer one to the repository, the line gives what GitHub answers, and the rest is put right all the
-same. Two things are not seen: whom a ruleset lets pass its rules, `honsha` too, and, for a user of `gh` who does not
-administer the repository, some of the settings, which are then said not to be known.
+same.
+
+Of the rules of the default branch the lines say whom GitHub lets pass them. Where it is someone, and not by a pull request
+alone, the line opens with `wrong`: you take them out in the repository's settings, and the command never does. That list, and
+whether the warnings are on, GitHub shows to whoever administers the repository alone. Where the sessions work as another
+account, what your `honsha host apply` sees is noted in git's own folder of this clone, and they say it with its day, until
+you run it again. Without that run they say that it is not known, and `honsha host` gives you the line. The list of a
+ruleset of the organisation GitHub shows only to whoever may change that ruleset, and it does not tell the command whether a
+classic protection names some who may force a push. Where your account is not shown it either, it stays not known, and you
+look for it in the settings.
 
 A server of GitHub Enterprise with a name of its own is asked only where your `GH_HOST` is that name: set it on the machine.
 One under `ghe.com` needs nothing.

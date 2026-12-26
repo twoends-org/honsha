@@ -84,9 +84,15 @@ for (const host of hosts()) {
       process.env.PATH = "";
       try {
         const began = Date.now();
-        const settings = Object.values(asked.settings("main"));
-        for (const answer of [asked.readers(), ...settings.flatMap(({ read, write }) => [read(), write()])]) {
-          assert.ok(typeof answer === "object" && answer !== null, JSON.stringify(answer));
+        const wanted = asked.settings("main");
+        const settings = Object.values(wanted);
+        const passing = [wanted.history.passing(), wanted.pullRequest.passing()];
+        for (const answer of [
+          asked.readers(),
+          ...passing,
+          ...settings.flatMap(({ read, write }) => [read(), write()]),
+        ]) {
+          assert.ok(typeof answer === "object" && answer !== null && !Array.isArray(answer), JSON.stringify(answer));
           // One that the host does not have is refused, whether it can be asked or not.
           assert.match("refused" in answer ? answer.refused : answer.unknown, LINE);
         }

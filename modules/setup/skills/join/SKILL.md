@@ -41,7 +41,8 @@ documents, and you fill them in with the person.
    write that none is recorded: you invent none.
 6. Where `provider` names a host that the plugin has a module for, as `github`, run `honsha host`. Show the person what
    differs, what each one changes for them, and the line that it prints: they run it in a terminal of theirs, now or
-   later, and you never do. Go on without waiting for it. Where they say that they ran it, run `honsha host` again and
+   later, and you never do. Where the host shows something to whoever administers the repository alone, the line is to be run
+   with that account, and the person then goes back to the one that you work as. Go on without waiting for it. Where they say that they ran it, run `honsha host` again and
    say what is left.
 7. Run `honsha doctor`, which also places the git hooks where one is missing. Tell the person in one message each line that
    is neither `ok` nor `off`, with what it asks of them: a tool that is missing, with the doctor's words on how to install

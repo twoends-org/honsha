@@ -101,7 +101,12 @@ reads.
 | `checked-commit.json`                          | the commit that passed the last check, what its gates proved, when it was ready   |
 | `closed-work.mark`                             | the close that a command made, from which one that was cut short goes on          |
 | `sent-back`                                    | the agents whose answer the hook sent back, each once                             |
+| `host-seen.json`, shared                       | what the person's last runs of `honsha host apply` saw of the host's settings     |
 | `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }` |
+
+**Seen settings** (`modules/setup/host-seen.ts`): `{ "of": "<mark>", "seen": { "<setting>": { "day", "passing" } } }`, the settings
+that were as the plugin wants them, each with its day and, of a rule, whom it let pass, where the host showed that. The mark is of the address of `origin`
+and of the default branch: for others the record says nothing.
 
 **Review round** (`modules/review/report.ts`): its record holds the number, the commit read (`head`), the base that the
 change was read from (`base`), the reviewers called, and the mark of what was asked (`asked`). Where the host was asked who

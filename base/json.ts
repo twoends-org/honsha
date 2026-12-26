@@ -62,3 +62,14 @@ export function readRecord<T>(file: string, again: string, isRecord: (value: unk
   if (!isRecord(parsed)) throw new Error(`${shown} holds JSON, but not as the plugin writes it. ${again}`);
   return parsed;
 }
+
+/**
+ * What is wrong with a record that `readRecord` could not read, where that stops nothing. What the file system refuses
+ * has a code, and names neither the file nor the way out: there the record could not be written anew either, as over a
+ * folder in its place. `rewritten` says what writes it anew.
+ */
+export function recordProblem(file: string, error: unknown, rewritten: string): string {
+  const said = error instanceof Error ? error.message : String(error);
+  const refused = error instanceof Error && "code" in error;
+  return refused ? `${slashes(file)} cannot be read: ${said}. Take it away: ${rewritten}` : said;
+}

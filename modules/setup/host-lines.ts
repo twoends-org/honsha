@@ -7,7 +7,8 @@ import type { Host } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import type { Project } from "../../base/project.ts";
 import { NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
-import { BETWEEN, settingLine, wantedOf } from "./host-settings.ts";
+import { lastSeen } from "./host-seen.ts";
+import { BETWEEN, hides, problemLines, settingLine, stateOf, wantedOf } from "./host-settings.ts";
 import { activityLines } from "./levels.ts";
 
 /** Whether the profile says of the repository's readers what the host says. */
@@ -34,15 +35,19 @@ export function elsewhereLines(branch: string, saidPublic: boolean | null): stri
   ];
 }
 
-function hostLines(host: Host, project: Project): string[] {
+/** The lines of a host that the plugin knows: each setting, with the way out where one differs or is hidden, and the readers. */
+export function hostLines(host: Host, project: Project): string[] {
   const { root, profile } = project;
   const asked = host.asked(root);
+  const { seen, problem } = lastSeen(project);
   return [
     ...wantedOf(host, project, asked).map((wanted) => {
-      const is = wanted.setting.read();
-      const how = is === "no" ? ". `honsha host` gives the person the line that sets it" : "";
-      return `${settingLine(host.label, wanted, is)}${how}`;
+      const state = stateOf(wanted, seen);
+      const does = state.is === "no" ? "sets it" : hides(state) ? "notes it for the sessions" : null;
+      const how = does === null ? "" : `. \`honsha host\` gives the person the line that ${does}`;
+      return `${settingLine(host.label, wanted, state)}${how}`;
     }),
+    ...problemLines(problem),
     // A repository that anyone can read commits no finding of its security, and only its profile says that it is one.
     readersLine(host.label, asked.readers(), profile.public),
   ];

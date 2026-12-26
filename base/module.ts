@@ -174,17 +174,34 @@ export type Said<Value extends string> = Value | { unknown: string };
  * Why a host did not do what it was asked: it does not offer it to this repository, by its plan or because it has no such
  * thing, and there is nothing to try again; or another reason.
  */
-export type NotDone = { refused: string } | { unknown: string };
+export type NotDone = { refused: string } | Unknown;
+
+/**
+ * What is not known. Where the host keeps it from the account that asked, `shownTo` says to whom it shows it: to whoever
+ * administers the repository, to others alone, or to nobody by the way that the plugin asks. A host that failed has none:
+ * another try may tell.
+ */
+export type Unknown = { unknown: string; shownTo?: "administrators" | "others" | "nobody" };
 
 /** A setting of one repository on its host, which is as the plugin wants it or is not. */
 export interface Setting {
   /** Whether it is so, by this rule or by a stricter one. */
   read(): "yes" | "no" | NotDone;
   /**
-   * Has the host make it so, and loosens nothing that is there. Null where the host took it: whether it is so then, a
+   * Has the host make it so, loosens nothing that is there, and takes out nobody whom a rule lets pass. Null where the host took it: whether it is so then, a
    * new `read` says.
    */
   write(): NotDone | null;
+}
+
+/** A setting that is a rule of the default branch, which a host may let some pass. */
+export interface Rule extends Setting {
+  /**
+   * Whom the host lets pass it, and none where it holds everyone: each on one line, in the module's own words and never
+   * in the host's, where a name is whatever someone chose. One who passes it by a pull request alone is not among them:
+   * the merge is the person's, and what the rule stops is a push.
+   */
+  passing(): string[] | Unknown;
 }
 
 /** The settings that the plugin knows how to want of a host. One that a host does not have is refused there. */
@@ -194,9 +211,9 @@ export interface Settings {
   /** A branch is deleted once its pull request is merged. */
   deletion: Setting;
   /** The default branch is neither deleted nor rewritten. */
-  history: Setting;
+  history: Rule;
   /** Nothing goes into the default branch but by a pull request. */
-  pullRequest: Setting;
+  pullRequest: Rule;
   /** The host warns of a vulnerability that is found in a dependency after the project took it. */
   warnings: Setting;
 }

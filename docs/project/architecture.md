@@ -96,6 +96,9 @@ the person sees to. A host's module reads and writes each setting (`Settings` in
 which ones the plugin wants and in which words, and a module that has every change go in by a pull request declares it
 (`pullRequests`). `honsha host apply` writes them, from the person's terminal: a command says that it is theirs alone
 (`persons`), and the shell guard refuses it. With `guards` off nothing does. It can only tighten what the host holds to.
+Where a host shows a thing to an administrator alone its module says so (`shownTo` in `Unknown`), and that run notes
+what it saw for the sessions of the clone (`modules/setup/host-seen.ts`). A session can write that note, as all that is in git's folder: it tells
+the person how things stood, and no gate and no guard reads it.
 
 ## Flows
 

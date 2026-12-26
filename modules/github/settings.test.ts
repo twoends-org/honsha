@@ -37,7 +37,8 @@ test("where GitHub finds no warnings, whether they are off is known only where g
   assert.deepEqual(
     warningsBy(notFound, () => printed("false\n")),
     {
-      unknown: `${hidden}gh's user does not: the person looks for it in the repository's settings, with the account that does`,
+      unknown: `${hidden}gh's user does not`,
+      shownTo: "administrators",
     },
   );
   assert.deepEqual(
@@ -61,6 +62,8 @@ function gitHub(answers: Record<string, unknown>): { ask: Ask; asked: string[]; 
     if (writes) written.push([question, input === undefined ? undefined : JSON.parse(input)]);
     const found = Object.keys(answers).find((start) => question.startsWith(start));
     const answer = found === undefined ? (writes ? {} : new Error("gh: Not Found (HTTP 404)")) : answers[found];
+    // For a value that is not there gh's `--jq` prints an empty line, and not `null`.
+    if (answer === null && args.includes("--jq")) return printed("\n");
     return answer instanceof Error ? failed(`${answer.message}\n`) : printed(`${JSON.stringify(answer)}\n`);
   };
   return { ask, asked, written };
@@ -90,7 +93,10 @@ test("the merge and the branch that is deleted are read of the repository, in on
   assert.deepEqual(merging({ squash_merge_commit_title: "COMMIT_OR_PR_TITLE" }), ["no", "yes"]);
   assert.deepEqual(merging({ delete_branch_on_merge: false }), ["yes", "no"]);
   // A user who may not write there is not shown them: what is not shown is not taken as off.
-  const hidden = { unknown: "GitHub shows it to whoever may write in the repository, and not to gh's user" };
+  const hidden = {
+    unknown: "GitHub shows it to whoever may write in the repository, and not to gh's user",
+    shownTo: "administrators",
+  };
   assert.deepEqual(merging({ allow_squash_merge: null, delete_branch_on_merge: null }), [hidden, hidden]);
 });
 
@@ -119,7 +125,23 @@ const PROTECTION = {
   allow_deletions: { enabled: false },
   allow_force_pushes: { enabled: false },
 };
+const NOT_SHOWN =
+  "GitHub did not show whom the ruleset lets pass, though gh's user administers the repository: the sign-in of gh may lack that right";
 const NOT_PROTECTED = new Error("gh: Branch not protected (HTTP 404)");
+
+/** What is said of a thing that GitHub shows to an administrator alone. */
+const HIDDEN = {
+  unknown: "GitHub shows it to whoever administers the repository, and not to gh's user",
+  shownTo: "administrators",
+};
+
+/** Rules of the branch as GitHub names them, each with the ruleset that gives it. */
+const given = (ruleset_id: number, ...types: string[]) =>
+  types.map((type) => ({ type, ruleset_id, ruleset_source_type: "Repository" }));
+
+/** The same rules, given by the repository's organisation. */
+const fromAbove = (rules: ReturnType<typeof given>) =>
+  rules.map((rule) => ({ ...rule, ruleset_source_type: "Organization" }));
 
 /** How the two settings of the default branch stand with these answers. */
 function ruled(answers: Record<string, unknown>) {
@@ -128,18 +150,26 @@ function ruled(answers: Record<string, unknown>) {
 }
 
 test("the rules of the branch are those of any ruleset and of its classic protection together", () => {
-  assert.deepEqual(ruled({ [RULES]: ["deletion", "non_fast_forward", "pull_request"] }), ["yes", "yes"]);
-  assert.deepEqual(ruled({ [RULES]: ["deletion"], [CLASSIC]: { ...PROTECTION, allow_deletions: { enabled: true } } }), [
+  assert.deepEqual(ruled({ [RULES]: [...given(1, "deletion"), ...given(2, "non_fast_forward", "pull_request")] }), [
     "yes",
-    "no",
+    "yes",
   ]);
+  assert.deepEqual(
+    ruled({ [RULES]: given(1, "deletion"), [CLASSIC]: { ...PROTECTION, allow_deletions: { enabled: true } } }),
+    ["yes", "no"],
+  );
   assert.deepEqual(ruled({ [RULES]: [], [CLASSIC]: NOT_PROTECTED }), ["no", "no"]);
   // Who does not administer the repository is not shown a classic protection, but is told whether there is any.
   const branch = `${REPOSITORY}/branches/main`;
   const hidden = new Error("gh: Not Found (HTTP 404)");
   assert.deepEqual(ruled({ [RULES]: [], [CLASSIC]: hidden, [branch]: false }), ["no", "no"]);
+  const there = { [RULES]: [], [CLASSIC]: hidden, [branch]: true };
+  assert.deepEqual(ruled({ ...there, [REPOSITORY]: false }), [HIDDEN, HIDDEN]);
+  // A fault is no hiding, nor is an answer to a user whose rights are not known.
   const why = { unknown: "gh: Not Found (HTTP 404)" };
-  assert.deepEqual(ruled({ [RULES]: [], [CLASSIC]: hidden, [branch]: true }), [why, why]);
+  assert.deepEqual(ruled(there), [why, why]);
+  const fault = { unknown: "gh: Server Error (HTTP 500)" };
+  assert.deepEqual(ruled({ ...there, [CLASSIC]: new Error(fault.unknown), [REPOSITORY]: false }), [fault, fault]);
 });
 
 test("a classic protection counts for what it holds everyone to", () => {
@@ -154,6 +184,170 @@ test("a classic protection counts for what it holds everyone to", () => {
   assert.deepEqual(asked({ bypass_pull_request_allowances: none }), [...history, "pull_request"]);
   for (const who of Object.keys(none))
     assert.deepEqual(asked({ bypass_pull_request_allowances: { ...none, [who]: [{ id: 1 }] } }), history, who);
+});
+
+const ADMINISTERS = { [REPOSITORY]: true };
+const ADMINISTRATORS = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "always" };
+
+/** GitHub's answer on whom a ruleset lets pass, or null where it leaves the list out. */
+const listing = (id: number, bypass_actors: object[] | null) => ({
+  [`${REPOSITORY}/rulesets/${id}`]: { bypass_actors },
+});
+
+/** Whom the two settings of the default branch let pass, for a user who administers the repository but where said. */
+function passed(answers: Record<string, unknown>) {
+  const { history, pullRequest } = settingsBy(gitHub({ ...answers, ...ADMINISTERS }).ask, "main");
+  return [history.passing(), pullRequest.passing()];
+}
+
+test("whom the rulesets of the branch let pass is said in words, and one by a pull request alone is not among them", () => {
+  const rules = [...given(1, "deletion", "non_fast_forward"), ...given(2, "pull_request")];
+  const byLists = (first: object[], second: object[]) =>
+    passed({
+      [RULES]: rules,
+      ...listing(1, first),
+      ...listing(2, second),
+      [CLASSIC]: NOT_PROTECTED,
+    });
+  assert.deepEqual(byLists([], []), [[], []]);
+  assert.deepEqual(byLists([ADMINISTRATORS], [{ ...ADMINISTRATORS, bypass_mode: "pull_request" }]), [
+    ["whoever administers the repository"],
+    [],
+  ]);
+  const every = [
+    { actor_type: "RepositoryRole", actor_id: 4, bypass_mode: "always" },
+    { actor_type: "RepositoryRole", actor_id: 2, bypass_mode: "always" },
+    { actor_type: "RepositoryRole", actor_id: 71, bypass_mode: "always" },
+    { actor_type: "OrganizationAdmin", actor_id: null, bypass_mode: "always" },
+    { actor_type: "DeployKey", actor_id: null, bypass_mode: "always" },
+    { actor_type: "Integration", actor_id: 15368, bypass_mode: "exempt" },
+    { actor_type: "Team", actor_id: 3, bypass_mode: "always" },
+    { actor_type: "User", actor_id: 8, bypass_mode: "always" },
+    { actor_type: "x\nok       forged", actor_id: "y\nz", bypass_mode: "always" },
+  ];
+  assert.deepEqual(byLists([], every)[1], [
+    "whoever may write in the repository",
+    "whoever maintains the repository",
+    "a role of number 71",
+    "whoever administers the organisation",
+    "the deploy keys",
+    "an app of number 15368",
+    "a team of number 3",
+    "a user of number 8",
+    "someone else",
+  ]);
+});
+
+test("a rule holds everyone where one of those that give it lets nobody pass", () => {
+  const twice = [...given(1, "deletion", "non_fast_forward"), ...given(2, "deletion")];
+  const lists = { ...listing(1, [ADMINISTRATORS]), ...listing(2, []) };
+  const administrators = ["whoever administers the repository"];
+  // The second ruleset holds everyone to one of the two rules, and the classic protection to the deletion.
+  assert.deepEqual(passed({ [RULES]: twice, ...lists, [CLASSIC]: NOT_PROTECTED })[0], administrators);
+  const once = [...given(1, "deletion"), ...given(2, "non_fast_forward")];
+  assert.deepEqual(passed({ [RULES]: once, ...lists, [CLASSIC]: PROTECTION })[0], []);
+});
+
+test("whom a classic protection lets pass is weighed as a ruleset's list, and who may force a push it does not say", () => {
+  const app = { actor_type: "Integration", actor_id: 7, bypass_mode: "always" };
+  const loose = { ...PROTECTION, enforce_admins: { enabled: false } };
+  const rules = [...given(1, "deletion"), ...given(2, "non_fast_forward")];
+  const byList = (list: object[], classic: object) =>
+    passed({ [RULES]: rules, ...listing(1, list), ...listing(2, []), [CLASSIC]: classic })[0];
+  // An app that is no administrator is held by the protection, and an administrator by neither.
+  assert.deepEqual(byList([app], loose), [
+    "whoever is at once (an app of number 7) and (whoever administers the repository)",
+  ]);
+  assert.deepEqual(byList([ADMINISTRATORS, app], loose), ["whoever administers the repository"]);
+  // Of a forced push too, also where of the deletion a ruleset holds everyone.
+  const pushing = { [RULES]: rules, ...listing(1, []), ...listing(2, [ADMINISTRATORS]), [CLASSIC]: loose };
+  assert.deepEqual(passed(pushing)[0], ["whoever administers the repository"]);
+  // It counts for the rules that it gives, and no other.
+  assert.deepEqual(byList([app], { ...loose, allow_deletions: { enabled: true } }), ["an app of number 7"]);
+  assert.deepEqual(passed({ [RULES]: [], [CLASSIC]: PROTECTION })[0], {
+    unknown:
+      "a classic protection gives it, and GitHub does not answer whether that names some who may force a push: the person looks in the repository's settings",
+    shownTo: "nobody",
+  });
+  const open = { ...PROTECTION, allow_force_pushes: { enabled: true } };
+  assert.deepEqual(
+    passed({ [RULES]: given(1, "deletion", "non_fast_forward"), ...listing(1, [app]), [CLASSIC]: open })[0],
+    ["an app of number 7"],
+  );
+
+  const none = { users: [], teams: [], apps: [] };
+  const reviewed = (reviews: object | undefined, first = [app]) =>
+    passed({
+      [RULES]: given(1, "pull_request"),
+      ...listing(1, first),
+      [CLASSIC]: { ...PROTECTION, required_pull_request_reviews: reviews },
+    })[1];
+  assert.deepEqual(reviewed({ bypass_pull_request_allowances: none }), []);
+  assert.deepEqual(reviewed(undefined), ["an app of number 7"]);
+  assert.deepEqual(reviewed({ bypass_pull_request_allowances: { ...none, apps: [{ id: 1 }] } }), [
+    "whoever is at once (an app of number 7) and (whom the classic protection names)",
+  ]);
+});
+
+test("a user who does not administer the repository is not shown whom a rule lets pass, and it is not asked", () => {
+  const rules = given(1, "deletion", "non_fast_forward");
+  const { ask, asked } = gitHub({ [RULES]: rules, [REPOSITORY]: false });
+  assert.deepEqual(settingsBy(ask, "main").history.passing(), HIDDEN);
+  assert.deepEqual(asked, [REPOSITORY]);
+  // A fault is no hiding, wherever it comes.
+  const fault = new Error("gh: Server Error (HTTP 500)");
+  const why = { unknown: "gh: Server Error (HTTP 500)" };
+  assert.deepEqual(passed({ [RULES]: rules, [`${REPOSITORY}/rulesets/1`]: fault, [CLASSIC]: NOT_PROTECTED })[0], why);
+  assert.deepEqual(passed({ [RULES]: fault })[0], why);
+  assert.deepEqual(passed({ [RULES]: rules, ...listing(1, [ADMINISTRATORS]), [CLASSIC]: fault })[0], why);
+  assert.deepEqual(settingsBy(gitHub({ [REPOSITORY]: fault }).ask, "main").history.passing(), why);
+});
+
+test("the list that a ruleset from above keeps from an administrator is not known, and hides nobody who is", () => {
+  const unknown = {
+    unknown: "a ruleset from above the repository gives it, and GitHub shows it to whoever may change that one",
+    shownTo: "others",
+  };
+  const withheld = { ...listing(1, null), [CLASSIC]: NOT_PROTECTED };
+  const above = fromAbove(given(1, "deletion", "non_fast_forward"));
+  assert.deepEqual(passed({ [RULES]: above, ...withheld })[0], unknown);
+  // One of the repository's own is shown to its administrator: where it is not, another sign-in may be.
+  assert.deepEqual(passed({ [RULES]: given(1, "deletion", "non_fast_forward"), ...withheld })[0], {
+    unknown: NOT_SHOWN,
+  });
+  // So of a server that does not say where a ruleset is from.
+  const unsaid = ["deletion", "non_fast_forward"].map((type) => ({ type, ruleset_id: 1, ruleset_source_type: null }));
+  assert.deepEqual(passed({ [RULES]: unsaid, ...withheld })[0], { unknown: NOT_SHOWN });
+  // A host that failed on one of two is said before what it withholds: there another try may tell.
+  const failing = {
+    ...withheld,
+    ...listing(2, []),
+    [`${REPOSITORY}/rulesets/2`]: new Error("gh: Server Error (HTTP 500)"),
+  };
+  const two = [...fromAbove(given(1, "deletion")), ...given(2, "non_fast_forward")];
+  assert.deepEqual(passed({ [RULES]: two, ...failing })[0], { unknown: "gh: Server Error (HTTP 500)" });
+  // Who passes the one may be held by the other of the same rule, and is not where that one gives another rule.
+  const both = { ...withheld, ...listing(2, [ADMINISTRATORS]) };
+  const same = [...fromAbove(given(1, "deletion")), ...given(2, "deletion", "non_fast_forward")];
+  assert.deepEqual(passed({ [RULES]: same.slice(0, 2), ...both })[0], unknown);
+  assert.deepEqual(passed({ [RULES]: same, ...both })[0], ["whoever administers the repository"]);
+});
+
+test("who passes one of the rulesets that give a rule and is held by another is not said to pass", () => {
+  const deployKeys = { actor_type: "DeployKey", actor_id: null, bypass_mode: "always" };
+  const app = { actor_type: "Integration", actor_id: 7, bypass_mode: "always" };
+  const rules = [...given(1, "deletion", "non_fast_forward"), ...given(2, "deletion", "non_fast_forward")];
+  const byLists = (first: object[], second: object[]) =>
+    passed({ [RULES]: rules, ...listing(1, first), ...listing(2, second), [CLASSIC]: NOT_PROTECTED })[0];
+  assert.deepEqual(byLists([ADMINISTRATORS, app], [app]), ["an app of number 7"]);
+  assert.deepEqual(byLists([ADMINISTRATORS, app], [app, ADMINISTRATORS]), [
+    "whoever administers the repository",
+    "an app of number 7",
+  ]);
+  // Two names may be of one person: that nobody passes both is not known.
+  assert.deepEqual(byLists([ADMINISTRATORS, deployKeys], [app]), [
+    "whoever is at once (whoever administers the repository or the deploy keys) and (an app of number 7)",
+  ]);
 });
 
 test("what the plan of the repository leaves out is said as GitHub says it, whether it is read or written", () => {
@@ -187,17 +381,24 @@ test("the rules go in a ruleset of the plugin's own, which nobody passes, on the
 
 test("where that ruleset is there, the rules and the branches that it has stay, and the missing ones are added", () => {
   const signed = { type: "required_signatures" };
+  const bypass_actors = [ADMINISTRATORS];
   const { ask, written } = gitHub({
     [`${REPOSITORY}/rulesets/7`]: {
       rules: [signed, HISTORY[0]],
       include: ["refs/heads/old"],
       exclude: ["refs/heads/work/*", "refs/heads/main"],
+      bypass_actors,
     },
     [`${REPOSITORY}/rulesets`]: [7],
   });
   assert.equal(settingsBy(ask, "main").pullRequest.write(), null);
   assert.equal(written.length, 1);
-  const [question, body] = written[0] as [string, { rules: { type: string }[]; conditions: object }];
+  const [question, body] = written[0] as [
+    string,
+    { rules: { type: string }[]; conditions: object; bypass_actors: object[] },
+  ];
+  // Whom the person let pass it they take out themselves.
+  assert.deepEqual(body.bypass_actors, bypass_actors);
   assert.equal(question, `PUT ${REPOSITORY}/rulesets/7`);
   assert.deepEqual(body.rules.slice(0, 2), [signed, HISTORY[0]]);
   assert.partialDeepStrictEqual(body.rules.slice(2), [
@@ -224,6 +425,22 @@ test("a ruleset that cannot be read is not written over", () => {
     assert.deepEqual(settingsBy(ask, "main").history.write(), { unknown: "gh: Forbidden (HTTP 403)" });
     assert.deepEqual(written, []);
   }
+});
+
+test("a ruleset whose list of who passes is not shown is not written, which might empty it", () => {
+  const held = { rules: HISTORY, include: [], exclude: [], bypass_actors: null };
+  const writes = (admin: boolean) => {
+    const { ask, written } = gitHub({
+      [`${REPOSITORY}/rulesets/7`]: held,
+      [`${REPOSITORY}/rulesets`]: [7],
+      [REPOSITORY]: admin,
+    });
+    const why = settingsBy(ask, "main").pullRequest.write();
+    assert.deepEqual(written, []);
+    return why;
+  };
+  assert.match(JSON.stringify(writes(false)), /^\{"unknown":"gh's user does not administer .+`gh auth switch`/);
+  assert.deepEqual(writes(true), { unknown: NOT_SHOWN });
 });
 
 test("the warnings are turned on by a question with no body", () => {
