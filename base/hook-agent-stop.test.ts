@@ -3,7 +3,8 @@ import { existsSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { workNew } from "../modules/flow/open.ts";
 import { fillWork } from "../modules/flow/testing.ts";
-import { review, reviewRecord } from "../modules/review/rounds.ts";
+import { reviewRecord } from "../modules/review/rounds.ts";
+import { reviewAndCheck } from "../modules/review/testing.ts";
 import { assess, assessRecord } from "../modules/upkeep/assess.ts";
 import { mustGit } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
@@ -77,7 +78,7 @@ function inReview(file = "src.txt"): { repository: string; head: string; round: 
   workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, "0001-add-login");
   commitFile(repository, file, "one\n");
-  review(repository, () => {});
+  reviewAndCheck(repository, () => {});
   const round = join(stateFolder(repository), "review", "0001-add-login", "round-1");
   return { repository, head: mustGit(repository, "rev-parse", "HEAD"), round };
 }

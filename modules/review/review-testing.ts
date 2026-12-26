@@ -8,8 +8,8 @@ import { projectAt } from "../../base/project.ts";
 import { commitFile, copyOf, joinedProject } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import { fillWork } from "../flow/testing.ts";
-import { review, reviewKeep, reviewRecord } from "./rounds.ts";
-import { recordReport } from "./testing.ts";
+import { reviewKeep, reviewRecord } from "./rounds.ts";
+import { recordReport, reviewAndCheck } from "./testing.ts";
 
 export const NAME = "0001-add-login";
 
@@ -53,9 +53,7 @@ export function editWork(repository: string, change: (text: string) => string): 
 
 export const head = (repository: string): string => mustGit(repository, "rev-parse", "HEAD");
 
-export function runReview(repository: string): string {
-  return capture((log) => review(repository, log));
-}
+export const runReview = (repository: string): string => capture((log) => reviewAndCheck(repository, log));
 
 /** Records a report of the current commit with this verdict, and gives what the command says. */
 export function record(repository: string, reviewer: string, verdict: "pass" | "fail", findings = "none"): string {

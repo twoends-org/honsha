@@ -18,7 +18,8 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha work close`                    | `flow`         | Records review and verification, commits, pushes. On your yes, where anyone can read the repository or nothing says who can.                                       |
 | `honsha work reopen`                   | `flow`         | Opens a closed work again, for what you ask before you merge.                                                                                                      |
 | `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs.                                                                                                 |
-| `honsha review`                        | `review`       | Runs the gates, builds the pack, names the reviewers to start.                                                                                                     |
+| `honsha review`                        | `review`       | Looks for secrets and known vulnerabilities, builds the pack, names the reviewers to start.                                                                        |
+| `honsha review checks`                 | `review`       | Runs the project's checks on the commit that the reviewers are reading: where they fail, the round fails.                                                          |
 | `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                                                          |
 | `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                                                           |
 | `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.                                           |
@@ -56,6 +57,7 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 | `modulesOff`              | `[]`     | The modules that the project goes without.                                                                        |
 | `activities`              | –        | The model and the effort of `plan`, `code` and `review`, that of `review` by its short name: see `honsha levels`. |
 | `verify`                  | `[]`     | The commands that check the project, in order.                                                                    |
+| `verifyAtEnd`             | `[]`     | The commands that check a change once, as it ends, and that no round of the review waits for, in order.           |
 | `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                |
 | `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                               |
 | `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                     |

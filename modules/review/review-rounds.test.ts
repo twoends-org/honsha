@@ -20,6 +20,7 @@ import {
   NAME,
 } from "./review-testing.ts";
 import { review } from "./rounds.ts";
+import { reviewAndCheck } from "./testing.ts";
 import { readRounds } from "./state.ts";
 import { test } from "node:test";
 
@@ -137,7 +138,10 @@ test("an answer that is kept and not recorded is recorded by the next review, be
   keep(repository, "reviewer", "fail");
   commitFile(repository, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(1)"'] })}\n`);
   const lines: string[] = [];
-  assert.throws(() => review(repository, (line) => lines.push(line)), /the project's checks fail on this commit/);
+  assert.throws(
+    () => reviewAndCheck(repository, (line) => lines.push(line)),
+    /the project's checks fail on this commit/,
+  );
   assert.equal(lines[0], "recorded reviewer: fail (1 medium)");
   assert.ok(!existsSync(roundFile(repository, 2, "reviewer.answer")));
   assert.ok(existsSync(roundFile(repository, 2, "reviewer.md")));

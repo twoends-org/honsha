@@ -29,14 +29,16 @@ stands at the commit, and never a line of the diff: whoever follows it opens the
 6. A lesson that the change adds under `docs/lessons/`, or in a folder of lessons that other projects read: whether it is
    true, and whether a later reader could follow it into a mistake. Lessons belong to every change's scope, whatever
    the scope names.
-7. What the pack says of the lines that the change adds, where the project has them measured: a line that no test
-   runs and whose behaviour matters; a file that the coverage report does not name and that is code, not a test.
+7. Where the pack says that the coverage is measured, what that measure lets through: a file of code that the change adds
+   and that no test loads, which it does not count; a line whose behaviour matters and that no test that you read reaches.
 
 Do not report style that a tool checks, nor a preference that no rule states. Name a secret or a person's data by its
 place, never by its value.
 
-You can run nothing. The checks of the project that the pack names passed on the commit that you read: take that as given,
-and judge whether they test what the criteria ask. Where it names none, none ran.
+You can run nothing. What the pack says was run on the commit passed: take that as given. The checks that it says run while
+you read end without you: the round passes only where they pass too, so whether they do is no finding, no criterion that
+you leave open and nothing to guess at. Where a criterion asks that they pass, answer it by what you read. Judge whether
+they test what the criteria ask. Where the pack names none, none run.
 
 ## How serious
 

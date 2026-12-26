@@ -17,7 +17,7 @@ const quality: Module = {
   competences: [
     "The first principles, which every session and every reviewer receives, and the index of when to consider what",
     "The card on code: simplicity, tests, errors, names",
-    "The project's own checks, by the commands of `verify`, which a change passes before its review and before its end",
+    "The project's own checks, by the commands of `verify`, which a change passes while its reviewers read and before its end, once for the same files, and those of `verifyAtEnd`, which it passes before its end alone",
     "How many of the lines that a change adds its tests run",
     "The assessment of the quality of the whole project's code",
   ],
@@ -38,8 +38,19 @@ const quality: Module = {
   ],
   doctor: { project: (project) => lines().qualityLines(project) },
   gates: [
-    { name: "checks", order: 30, run: (project, _, __, log) => checks().checksGate(project, log) },
-    { name: "coverage", order: 40, run: (project, change) => checks().coverageGate(project, change) },
+    {
+      name: "checks",
+      order: 30,
+      meanwhile: (project) => checks().checksHeld(project),
+      run: (project, _, __, log) => checks().checksGate(project, log),
+    },
+    {
+      name: "coverage",
+      order: 40,
+      meanwhile: (project) => checks().coverageHeld(project),
+      run: (project, change) => checks().coverageGate(project, change),
+    },
+    { name: "checks at the end", order: 50, atEnd: true, run: (project, _, __, log) => checks().endGate(project, log) },
   ],
   assessors: [
     {
@@ -68,8 +79,10 @@ const quality: Module = {
       run(_, folder, log) {
         const project = projectAt(folder);
         const { runVerify } = load("./run.ts") as typeof import("./run.ts");
-        if (!runVerify(project.root, settingsOf(project).verify, log).passed)
-          throw new Error("the project's checks fail");
+        if (runVerify(project.root, settingsOf(project).verify, log).passed) return;
+        // What passed before on the same files is not to be taken after a run that failed on them.
+        (load("./passed.ts") as typeof import("./passed.ts")).forgetPassed(project.root, "verify");
+        throw new Error("the project's checks fail");
       },
     },
   ],

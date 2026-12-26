@@ -113,11 +113,21 @@ export interface Passed {
   proves: string[];
 }
 
-/** What a change passes before it is reviewed, and before it ends. */
+/**
+ * What a change passes before it ends. It passes it before anyone reads the change too, unless the gate says otherwise by
+ * one of the two below.
+ */
 export interface Gate {
   name: string;
   /** They run in this order: one that costs little and stops a change whatever else holds comes first. */
   order: number;
+  /**
+   * Of a gate that takes long, and so runs while the reviewers read: what it holds the change to, one line each, for
+   * them to be told. It throws where the profile or the project keeps the gate from running, before a reviewer is started.
+   */
+  meanwhile?(project: Project): string[];
+  /** Of a gate that a change passes once, as it ends, and no round waits for. */
+  atEnd?: true;
   /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
   run(project: Project, change: Change, changed: string[], log: Log): Passed | null;
 }

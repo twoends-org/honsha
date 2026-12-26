@@ -11,6 +11,7 @@ import { machineFolders, type Project, sharedStateFolder } from "../../base/proj
 import { heldBecause } from "../../base/readers.ts";
 import {
   type CriteriaStanding,
+  isComplete,
   keptReview,
   missingReports,
   reviewRecord,
@@ -52,7 +53,7 @@ function keepReports(root: string, name: string, last: Round | undefined): void 
 export function wasRead(project: Project): boolean {
   const change = keeperOf(project).open(project);
   const last = change === null ? undefined : readRounds(project.root, change.name).at(-1);
-  if (change === null || last === undefined || missingReports(last).length > 0 || !roundPassed(last)) return false;
+  if (change === null || last === undefined || !isComplete(last) || !roundPassed(last)) return false;
   return sameChange(project.root, change, last.head, "HEAD");
 }
 
@@ -133,6 +134,7 @@ function problemOf(project: Project, asked: Asked, last: Round | undefined, want
   const missing = missingReports(last);
   if (missing.length > 0)
     return `round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`;
+  if (last.checks === null) return `the checks of round ${last.round} did not end: run \`honsha review checks\``;
   if (!roundPassed(last)) return `round ${last.round} of the review failed: correct what fails it, and ${again}`;
   return null;
 }

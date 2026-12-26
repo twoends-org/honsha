@@ -65,7 +65,7 @@ export function outdated(folder: string, log: Log, limit = LIMIT_MS): void {
   const scans = join(stateFolder(root), "scans");
   mkdirSync(scans, { recursive: true });
   log(DATA);
-  // A file for each: what a command that was stopped had started may still write in its own.
+  // A file for each: what one leaves running apart from itself may still write in its own.
   const logs = commands.map((command, at) => ({ command, file: join(scans, `outdated-${at + 1}.log`) }));
   for (const { command, file } of logs) {
     writeFileSync(file, "");

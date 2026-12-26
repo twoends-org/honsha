@@ -14,8 +14,7 @@ import {
 } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
-import { review } from "../review/rounds.ts";
-import { recordReport } from "../review/testing.ts";
+import { recordReport, reviewAndCheck } from "../review/testing.ts";
 import {
   capture,
   forgetMachineLessons,
@@ -58,7 +57,7 @@ test("a lesson of the repository that is added after a round passed is said to b
   assert.ok(before.endsWith("\nCommit it with the change."), before);
   mustGit(repository, "add", "--all");
   mustGit(repository, "commit", "--message", "docs: a lesson");
-  review(repository, () => {});
+  reviewAndCheck(repository, () => {});
   const waiting = capture((log) => lessonAdd(repository, "project", "shell", HEREDOC, TODAY, log));
   assert.ok(waiting.endsWith("\nCommit it with the change."), waiting);
   mustGit(repository, "checkout", "--", ".");

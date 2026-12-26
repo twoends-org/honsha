@@ -9,7 +9,7 @@ import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
 import { parseWork } from "../flow/work-file.ts";
 import { review } from "../review/rounds.ts";
-import { recordReport } from "../review/testing.ts";
+import { recordReport, reviewAndCheck } from "../review/testing.ts";
 import { type Scan, secretsGate, vulnerabilitiesGate } from "./change.ts";
 import type { Change, Passed } from "../../base/module.ts";
 import type { ScanResult } from "./scan.ts";
@@ -188,7 +188,7 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
     "honsha.json",
     `${JSON.stringify({ verify: [PASSES], acceptedVulnerabilities: [accepted] })}\n`,
   );
-  const shown = scanningWith(scanHoles, () => capture((log) => review(repository, log)));
+  const shown = scanningWith(scanHoles, () => capture((log) => reviewAndCheck(repository, log)));
   assert.match(
     shown,
     /^passed {3}osv-scanner: the change brings in what the person took in the profile, and nothing else: ip GHSA-2p57-rm9w-gvfp$/m,

@@ -18,7 +18,11 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(shown, new RegExp(`Round 1, on commit ${head(repository).slice(0, 7)}`));
   assert.match(shown, /honsha:reviewer {3}Pack: .*\/\.git\/honsha\/review\/0001-add-login\/round-1\/pack\.md/);
   assert.doesNotMatch(shown, /security/);
-  assert.match(shown, /you carry none\. When they have ended, run `honsha review record`\.$/);
+  assert.match(
+    shown,
+    /^Start the checks in the background first, and do not wait for them: `honsha review checks`\.$/m,
+  );
+  assert.match(shown, /you carry none\. When they and the checks have ended, run `honsha review record`\.$/m);
 
   const diff = readFileSync(roundFile(repository, 1, "diff.patch"), "utf8");
   assert.match(diff, /\+\+\+ b\/src\.txt/);
@@ -98,13 +102,13 @@ test("the pack holds a change that attributes or a submodule's settings keep out
   }
 });
 
-test("a review runs the project's checks, and the pack says that they passed on the commit", () => {
+test("the pack says which of the project's checks run while the reviewers read, and that no word of their end comes", () => {
   const repository = workWithChange();
   const shown = runReview(repository);
   assert.match(shown, /^passed {3}node -e/m);
   assert.match(
     readFileSync(roundFile(repository, 1, "pack.md"), "utf8"),
-    /^- What was run on this commit for you, when the pack was built:[\s\S]*\n {2}- `node -e "process\.exit\(0\)"`: passed$/m,
+    /^- What runs on this commit while you read\. You are not told how it ends, .+:\n {2}- `node -e "process\.exit\(0\)"`$/m,
   );
   assert.match(
     readFileSync(join(repository, ".git", "honsha", "verify.log"), "utf8"),
@@ -112,10 +116,10 @@ test("a review runs the project's checks, and the pack says that they passed on 
   );
 });
 
-test("a change that fails the project's checks is not sent to the reviewers", () => {
+test("a change of a project that names no check is not sent to the reviewers", () => {
   const repository = workWithChange();
-  commitFile(repository, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(1)"'] })}\n`);
-  assert.throws(() => runReview(repository), /the project's checks fail on this commit/);
+  commitFile(repository, "honsha.json", "{}\n");
+  assert.throws(() => runReview(repository), /^Error: no command that checks the project is set/);
   assert.deepEqual(readRounds(repository, NAME), []);
 });
 

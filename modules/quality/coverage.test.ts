@@ -7,8 +7,9 @@ import { workCheck } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
 import { verifyTook } from "./coverage.ts";
-import { review } from "../review/rounds.ts";
 import { readRounds } from "../review/state.ts";
+import { review } from "../review/rounds.ts";
+import { reviewAndCheck } from "../review/testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -167,8 +168,8 @@ test("a report that holds no record of LCOV, as one in another format or an empt
     const quick = measured(report, { "src/a.js": code(10) });
     assert.throws(() => workCheck(quick, () => {}), { message: `the work cannot be closed yet: ${said}` });
     const standard = measured(report, { "src/a.js": code(10) }, {}, "standard");
-    assert.throws(() => review(standard, () => {}), { message: `the change cannot be reviewed yet: ${said}` });
-    assert.deepEqual(readRounds(standard, NAME), []);
+    assert.throws(() => reviewAndCheck(standard, () => {}), { message: `round 1 does not pass: ${said}` });
+    assert.equal(readRounds(standard, NAME)[0]?.checks?.problem, said);
   }
 });
 
@@ -185,37 +186,41 @@ test("only the report that the checks just wrote counts: one of an earlier run i
 test("a report that git does not ignore is refused before anything is removed", () => {
   const repository = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" });
   assert.throws(() => workCheck(repository, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
+  // Before anyone reads the change, too.
+  const read = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" }, {}, "standard");
+  assert.throws(() => review(read, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
+  assert.deepEqual(readRounds(read, NAME), []);
 });
 
-test("a review does not start under the minimum, and its pack says what was measured", () => {
+test("a round does not pass under the minimum, and what no test runs is said to whoever runs the checks", () => {
   const short = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": code(10) }, {}, "standard");
   assert.throws(
-    () => review(short, () => {}),
-    /the tests run 40% of the 10 lines .*Run by no test: src\/a\.js 5-10\. Add the tests first$/,
+    () => reviewAndCheck(short, () => {}),
+    /round 1 does not pass: the tests run 40% of the 10 lines .*Run by no test: src\/a\.js 5-10\. Add the tests first$/,
   );
 
   const added = { "src/a.js": code(10), "src/b.js": code(6), "README.md": "Read me.\n" };
   const repository = measured(lcov(["src/a.js"], 10, 10), added, {}, "standard");
-  const shown = capture((log) => review(repository, log));
-  assert.match(shown, /^passed {3}coverage: the tests run 90% of the 10 lines/m);
-  const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
+  const shown = capture((log) => reviewAndCheck(repository, log));
   // A file of a kind that the report knows and does not name is said; one of another kind is no code to it.
   assert.match(
+    shown,
+    /^passed {3}coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: src\/b\.js\nrun by no test: src\/a\.js 10$/m,
+  );
+  // The reviewers are told what is measured while they read.
+  const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
+  assert.match(
     pack,
-    /^ {2}- coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%\n {2}- run by no test: src\/a\.js 10\n {2}- not in the coverage report, which names other files of their kind: src\/b\.js\. /m,
+    /^ {2}- coverage: the tests run 90% of the lines that the change adds, in the files that a test loads: one that none loads is counted nowhere$/m,
   );
 });
 
-test("the pack names quoted a file whose name holds a control character, run by no test or not in the report", () => {
+test("a file whose name holds a control character is named quoted, run by no test or not in the report", () => {
   const added = { "src/odd\u007f.js": code(10), "src/new\u007f.js": code(6) };
   const repository = measured(lcov(["src/odd\u007f.js"], 10, 10), added, {}, "standard");
-  review(repository, () => {});
-  const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
-  assert.match(pack, /^ {2}- run by no test: "src\/odd\\u007f\.js" 10$/m);
-  assert.match(
-    pack,
-    /^ {2}- not in the coverage report, which names other files of their kind: "src\/new\\u007f\.js"\. /m,
-  );
+  const shown = capture((log) => reviewAndCheck(repository, log));
+  assert.match(shown, /^run by no test: "src\/odd\\u007f\.js" 10$/m);
+  assert.match(shown, /; not in the coverage report, which names other files of their kind: "src\/new\\u007f\.js"$/m);
 });
 
 test("a profile that names no coverage report has nothing measured", () => {
@@ -224,12 +229,12 @@ test("a profile that names no coverage report has nothing measured", () => {
   fillWork(plain, NAME);
   commitFile(plain, "src/a.js", code(10));
   assert.doesNotMatch(
-    capture((log) => review(plain, log)),
+    capture((log) => reviewAndCheck(plain, log)),
     /coverage/,
   );
   assert.doesNotMatch(
     readFileSync(join(plain, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8"),
-    /as they were measured/,
+    /coverage/,
   );
 });
 

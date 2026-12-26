@@ -134,6 +134,8 @@ export interface PackInput {
   reasons: string[];
   /** What the gates found on the commit when the pack was built, one line each. */
   gates: string[];
+  /** What the gates that run while the reviewers read hold the commit to, one line each. */
+  meanwhile: string[];
   /** The files that hold the author's account, which no reviewer reads. */
   account: string[];
   /** The files that the change touches, as `filesShown` gives them. */
@@ -183,7 +185,13 @@ export function renderPack(input: PackInput): string {
         ]),
     ...(input.gates.length > 0
       ? ["- What was run on this commit for you, when the pack was built:", ...input.gates.map((line) => `  - ${line}`)]
-      : ["- Nothing was run on this commit for you: no module that checks a change is on in this project"]),
+      : ["- Nothing was run on this commit for you before the pack was built"]),
+    ...(input.meanwhile.length > 0
+      ? [
+          "- What runs on this commit while you read. You are not told how it ends, and need not guess: the round passes only where it passes too:",
+          ...input.meanwhile.map((line) => `  - ${line}`),
+        ]
+      : ["- No check of the project's runs on this commit"]),
     "- The project's own rules and shape: `docs/project/`, and above all `docs/project/conventions.md`",
     ...input.account.map(
       (file) =>
@@ -216,6 +224,20 @@ export function renderPack(input: PackInput): string {
   ].join("\n");
 }
 
+/** How the gates that run while the reviewers read ended on a round's commit. */
+export interface Checks {
+  /** What stops the change, or null where it passed them. */
+  problem: string | null;
+  /** What they said as they ran, one line each. */
+  said: string[];
+}
+
+export const isChecks = (value: unknown): value is Checks =>
+  isObject(value) &&
+  (value.problem === null || typeof value.problem === "string") &&
+  Array.isArray(value.said) &&
+  value.said.every((line) => typeof line === "string");
+
 export interface Round {
   round: number;
   head: string;
@@ -230,15 +252,19 @@ export interface Round {
   readers?: ReadersKept;
   /** The reports recorded so far, by reviewer. */
   reports: Record<string, string>;
+  /** Null until they ended. */
+  checks: Checks | null;
 }
+
+/** What a round's `meta.json` holds: the reports and the end of the checks are files beside it. */
+export type RoundRecord = Omit<Round, "reports" | "checks">;
 
 const isCommit = (each: unknown): boolean => typeof each === "string" && /^[0-9a-f]{40,}$/.test(each);
 
 /**
- * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number; the reports are
- * files beside it. The commands take its head and its base to git, and its reviewers to the names of files.
+ * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number. The commands take its head and its base to git, and its reviewers to the names of files.
  */
-export function isRoundRecord(value: unknown, round: number): value is Omit<Round, "reports"> {
+export function isRoundRecord(value: unknown, round: number): value is RoundRecord {
   if (!isObject(value)) return false;
   const { head, base, reviewers, asked, readers } = value;
   return (
@@ -256,8 +282,12 @@ export function isRoundRecord(value: unknown, round: number): value is Omit<Roun
 export const missingReports = (round: Round): string[] =>
   round.reviewers.filter((reviewer) => round.reports[reviewer] === undefined);
 
-/** Whether every reviewer of a round answered, and each passed the change. */
+/** Whether nothing of a round is still to come: every reviewer answered, and the checks ended. */
+export const isComplete = (round: Round): boolean => missingReports(round).length === 0 && round.checks !== null;
+
+/** Whether every reviewer of a round answered and passed the change, and its commit passed the checks. */
 export function roundPassed(round: Round): boolean {
+  if (round.checks === null || round.checks.problem !== null) return false;
   return round.reviewers.every((reviewer) => {
     const report = round.reports[reviewer];
     return report !== undefined && parseReport(report).verdict === "pass";
@@ -276,6 +306,7 @@ function roundLine(round: Round, unverified: number): string {
         : "";
     return `${reviewer} ${report.verdict}${findingsLine(report.findings)}${criteria}`;
   });
+  if (round.checks !== null && round.checks.problem !== null) verdicts.push("the checks failed");
   return `- Round ${round.round}, on ${round.head.slice(0, 7)}: ${verdicts.join("; ")}`;
 }
 

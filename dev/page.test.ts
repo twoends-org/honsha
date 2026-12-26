@@ -75,6 +75,9 @@ try {
     press('[data-turn="review"]');
     said.reviewOff = names("#modules .acts");
     said.chosen = at("#chosen").textContent;
+    press('[data-turn="flow"]');
+    said.bothOff = at("#chosen").textContent;
+    press('[data-turn="flow"]');
     said.key = at("#key").textContent;
     press('#sets [data-off="*"]');
     said.ending = seen("[data-ending]").map((each) => each.dataset.ending);
@@ -217,9 +220,11 @@ test(
       // A module opened on the map is the one that the address names, or the same link would then lead nowhere.
       tile: "honsha-review #honsha-review",
       linkAgain: "honsha-flow #honsha-flow",
-      reviewStop: ["review", "security"],
-      reviewOff: [],
-      chosen: "Review: none of the modules that are on acts here.",
+      reviewStop: ["review", "security", "quality"],
+      reviewOff: ["quality"],
+      // The checks run as a work ends too, and with neither nothing runs them.
+      chosen: "Review and tests: quality acts here.",
+      bothOff: "Review and tests: none of the modules that are on acts here.",
       key: '"modulesOff": ["review"]',
       ending: ["none"],
       keyAgain: '"modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',

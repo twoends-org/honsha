@@ -10,7 +10,8 @@ import { closeOnYes, fillWork } from "../flow/testing.ts";
 import { workClear } from "../flow/update.ts";
 import { isClosed, parseWork } from "../flow/work-file.ts";
 import { capture, failRound, head, NOW, record, runReview, workWithChange, roundFile, NAME } from "./review-testing.ts";
-import { review } from "./rounds.ts";
+import { review, reviewChecks } from "./rounds.ts";
+import { reviewAndCheck } from "./testing.ts";
 import { readRounds } from "./state.ts";
 import { test } from "node:test";
 
@@ -36,7 +37,7 @@ function reviewedOnGitHub(
     asked += 1;
     return readers;
   };
-  const shown = capture((log) => review(repository, log, host));
+  const shown = capture((log) => reviewAndCheck(repository, log, host));
   record(repository, "reviewer", "pass");
   return { repository, shown, asked };
 }
@@ -53,6 +54,17 @@ test("a work of a lane with a review is not closed before its change is reviewed
   assert.match(check(), /round 1 of the review failed/);
   commitFile(repository, "fix.txt", "fix\n");
   assert.match(check(), /the change is not the one that round 1 read/);
+});
+
+test("a work is not closed where the checks of its round did not end or failed, though its reviewer passed it", () => {
+  const verify = ['node -e "process.exit(1)"'];
+  const repository = workWithChange("src.txt", "standard", { verify });
+  capture((log) => review(repository, log));
+  record(repository, "reviewer", "pass");
+  const check = (): string => capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(check(), /missing {2}the checks of round 1 did not end: run `honsha review checks`/);
+  assert.throws(() => reviewChecks(repository, () => {}), /round 1 does not pass/);
+  assert.match(check(), /missing {2}round 1 of the review failed/);
 });
 
 test("a passed review closes the work, also after a commit of the work's file alone, and is written in it", () => {

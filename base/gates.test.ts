@@ -5,10 +5,11 @@ import { workCheck, workClose } from "../modules/flow/close.ts";
 import { workNew } from "../modules/flow/open.ts";
 import { fillWork } from "../modules/flow/testing.ts";
 import { parseWork } from "../modules/flow/work-file.ts";
+import quality from "../modules/quality/module.ts";
 import { runVerify } from "../modules/quality/run.ts";
-import { review } from "../modules/review/rounds.ts";
+import { review, reviewChecks } from "../modules/review/rounds.ts";
 import { readRounds } from "../modules/review/state.ts";
-import { recordReport } from "../modules/review/testing.ts";
+import { recordReport, reviewAndCheck } from "../modules/review/testing.ts";
 import type { Scan } from "../modules/security/change.ts";
 import { scanningWith, withGitleaks } from "../modules/security/testing.ts";
 import type { Change } from "./module.ts";
@@ -105,7 +106,7 @@ test("the gates read from the change's base the files that it touches: no caller
   const repository = gated();
   const project = projectAt(repository);
   const change = changeOf(repository);
-  const read = outcome((log) => scanningWith(clean, () => passGates(project, change, "it stops", log)));
+  const read = outcome((log) => scanningWith(clean, () => passGates(project, change, "end", "it stops", log)));
   assert.equal(read.stopped, null, read.shown);
   assert.deepEqual(passed(read.shown), ORDER);
 
@@ -113,7 +114,7 @@ test("the gates read from the change's base the files that it touches: no caller
   const untouched = gated("quick");
   const quick = projectAt(untouched);
   const other = changeOf(untouched);
-  const run = outcome((log) => scanningWith(never, () => passGates(quick, other, "it stops", log)));
+  const run = outcome((log) => scanningWith(never, () => passGates(quick, other, "end", "it stops", log)));
   assert.equal(run.stopped, null, run.shown);
   assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
 });
@@ -124,7 +125,7 @@ test("a file under the works' folder is read by the gates as any other, and the 
   const project = projectAt(repository);
   const change = changeOf(repository);
   assert.deepEqual(changedFiles(repository, change), ["docs/work/sub/package.json", "src/a.js"]);
-  const run = outcome((log) => scanningWith(clean, () => passGates(project, change, "it stops", log)));
+  const run = outcome((log) => scanningWith(clean, () => passGates(project, change, "end", "it stops", log)));
   assert.equal(run.stopped, null, run.shown);
   assert.deepEqual(passed(run.shown), ORDER);
 });
@@ -158,7 +159,7 @@ test(
     mustGit(repository, "merge", "--quiet", "--no-edit", merged);
     const run = outcome((log) =>
       scanningWith(clean, () =>
-        passGates(projectAt(repository), { ...changeOf(repository), base: merged }, "it stops", log),
+        passGates(projectAt(repository), { ...changeOf(repository), base: merged }, "end", "it stops", log),
       ),
     );
     assert.equal(run.stopped, null, run.shown);
@@ -170,7 +171,10 @@ test("a review and a check pass the gates in one order: secrets, dependencies, t
   const repository = gated();
   const reviewed = outcome((log) => scanningWith(clean, () => review(repository, log)));
   assert.equal(reviewed.stopped, null, reviewed.shown);
-  assert.deepEqual(passed(reviewed.shown), ORDER);
+  assert.deepEqual(passed(reviewed.shown), ["secrets", "dependencies"]);
+  const meanwhile = outcome((log) => scanningWith(never, () => reviewChecks(repository, log)));
+  assert.equal(meanwhile.stopped, null, meanwhile.shown);
+  assert.deepEqual(passed(meanwhile.shown), ["checks", "coverage"]);
   passRound(repository);
   const checked = outcome((log) => scanningWith(clean, () => workCheck(repository, log)));
   assert.equal(checked.stopped, null, checked.shown);
@@ -188,7 +192,7 @@ test("the first gate that fails stops a review and a check in the same words, an
   assert.deepEqual(readRounds(repository, NAME), []);
 
   // What the database knows of a dependency changes with no commit: the check before the close scans them again.
-  scanningWith(clean, () => review(repository, () => {}));
+  scanningWith(clean, () => reviewAndCheck(repository, () => {}));
   passRound(repository);
   const checked = outcome((log) => scanningWith(failed, () => workCheck(repository, log)));
   assert.equal(checked.stopped, `the work cannot be closed yet: ${said[1]}`);
@@ -207,7 +211,7 @@ function markedFailure(): { marker: string; command: string } {
 test("a close on the commit that the check passed runs no gate, and writes what the check verified", () => {
   const { marker, command: failsOnceMarked } = markedFailure();
   const repository = gated("standard", ["node report.mjs", failsOnceMarked]);
-  scanningWith(clean, () => review(repository, () => {}));
+  scanningWith(clean, () => reviewAndCheck(repository, () => {}));
   passRound(repository);
   const checked = outcome((log) => scanningWith(clean, () => workCheck(repository, log)));
   assert.equal(checked.stopped, null, checked.shown);
@@ -242,12 +246,14 @@ test("a close on the commit that the check passed runs no gate, and writes what 
 test("a check that fails on the commit where an earlier one passed leaves the close nothing to take", () => {
   const { marker, command } = markedFailure();
   const repository = gated("standard", ["node report.mjs", command]);
-  scanningWith(clean, () => review(repository, () => {}));
+  scanningWith(clean, () => reviewAndCheck(repository, () => {}));
   passRound(repository);
   const passing = outcome((log) => scanningWith(clean, () => workCheck(repository, log)));
   assert.equal(passing.stopped, null, passing.shown);
 
   writeFileSync(marker, "");
+  // The check would take what passed before on these files: a run by hand that fails leaves nothing of it.
+  assert.throws(() => quality.commands?.[0]?.run([], repository, () => {}), /^Error: the project's checks fail$/);
   const failing = outcome((log) => scanningWith(clean, () => workCheck(repository, log)));
   assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);
   const closed = outcome((log) => scanningWith(never, () => workClose(repository, NOW, log)));
@@ -263,8 +269,8 @@ test("a check that fails on the commit where an earlier one passed leaves the cl
 
 test("the project's checks that fail stop a review and a check in the same words, before the coverage", () => {
   const said = "the project's checks fail on this commit. Correct the change until they pass";
-  const reviewed = outcome((log) => scanningWith(clean, () => review(gated("standard", [FAILS]), log)));
-  assert.equal(reviewed.stopped, `the change cannot be reviewed yet: ${said}`);
+  const reviewed = outcome((log) => scanningWith(clean, () => reviewAndCheck(gated("standard", [FAILS]), log)));
+  assert.equal(reviewed.stopped, `round 1 does not pass: ${said}`);
   assert.deepEqual(passed(reviewed.shown), ["secrets", "dependencies"]);
   const checked = outcome((log) => scanningWith(clean, () => workCheck(gated("quick", [FAILS]), log)));
   assert.equal(checked.stopped, `the work cannot be closed yet: ${said}`);

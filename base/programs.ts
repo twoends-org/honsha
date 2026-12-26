@@ -1,7 +1,13 @@
 // How the plugin starts a program by its name: the host's, never one that a project's folder holds under that name.
 // Whatever starts a program takes `spawnSync` from this file, which sets the process up for it first.
 
-export { execFile, spawn, spawnSync, type SpawnSyncReturns } from "node:child_process";
+export {
+  execFile,
+  spawn,
+  spawnSync,
+  type SpawnSyncOptionsWithStringEncoding,
+  type SpawnSyncReturns,
+} from "node:child_process";
 
 const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
 
@@ -37,6 +43,16 @@ export function gitStarterEnvironment(more: NodeJS.ProcessEnv = {}): NodeJS.Proc
     [`GIT_CONFIG_VALUE_${held}`]: value,
     ...more,
   };
+}
+
+/** Whether a process is there. One that the system does not let this one signal is there too. */
+export function isThere(pid: number): boolean {
+  try {
+    process.kill(pid, 0);
+    return true;
+  } catch (error) {
+    return error instanceof Error && "code" in error && error.code === "EPERM";
+  }
 }
 
 /** The environment for a command that is the project's own, as one of `verify`: the host's, as it is without the plugin. */

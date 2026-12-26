@@ -10,7 +10,7 @@ import { commitFile, isolateGit, temporaryFolder } from "../../base/testing.ts";
 import { plainProject } from "./plain-testing.ts";
 import { publish } from "./publish.ts";
 import { capture, head, record, runReview } from "./review-testing.ts";
-import { reviewAsk } from "./rounds.ts";
+import { review, reviewAsk } from "./rounds.ts";
 
 isolateGit();
 
@@ -197,10 +197,10 @@ test("commits of origin that say other than those here are not followed, though 
   assert.equal(onOrigin(origin), other);
 });
 
-test("what another published while the checks ran is not undone", () => {
+test("what another published while the last checks ran is not undone", () => {
   const during = join(temporaryFolder(), "during").replaceAll("\\", "/");
   writeFileSync(during, "");
-  const { repository, origin } = plainProject({ verify: [`sh "${during}"`] });
+  const { repository, origin } = plainProject({ verifyAtEnd: [`sh "${during}"`] });
   ask(repository);
   commitFile(repository, "src.txt", "one\n");
   commitFile(repository, "src.txt", "two\n");
@@ -290,11 +290,66 @@ test("a check that fails as the change goes out keeps it in", () => {
   // What a check answers can change with no commit, as a database of vulnerabilities does.
   const answer = join(temporaryFolder(), "answer").replaceAll("\\", "/");
   writeFileSync(answer, "0");
-  const verify = [`node -e "process.exit(Number(require('fs').readFileSync('${answer}','utf8')))"`];
-  const { repository, origin } = reviewed({ verify });
+  const verifyAtEnd = [`node -e "process.exit(Number(require('fs').readFileSync('${answer}','utf8')))"`];
+  const { repository, origin } = reviewed({ verifyAtEnd });
   const before = onOrigin(origin);
   writeFileSync(answer, "1");
-  assert.throws(() => runPublish(repository), /the change cannot be published yet/);
+  assert.throws(
+    () => runPublish(repository),
+    /the change cannot be published yet: the checks that the project keeps for the end of a change \(`verifyAtEnd`\) fail/,
+  );
+  assert.equal(onOrigin(origin), before);
+  // They run again once they failed, and the change goes out where they pass.
+  writeFileSync(answer, "0");
+  assert.match(runPublish(repository), /^- `node -e .+`: passed\n- `verifyAtEnd` took /m);
+  assert.notEqual(onOrigin(origin), before);
+});
+
+/** A check that writes a line in a file outside the repository each time that it runs: the command, and how many times. */
+function counted(): { command: string; ran: () => number } {
+  const file = join(temporaryFolder(), "ran").replaceAll("\\", "/");
+  writeFileSync(file, "");
+  const command = `node -e "require('fs').appendFileSync('${file}','x')"`;
+  return { command, ran: () => readFileSync(file, "utf8").length };
+}
+
+test("the checks that the review passed do not run again as the change goes out, and those of the end run there alone", () => {
+  const [each, last] = [counted(), counted()];
+  const { repository, origin } = reviewed({ verify: [each.command], verifyAtEnd: [last.command] });
+  assert.deepEqual([each.ran(), last.ran()], [1, 0]);
+  const accept = refusing(origin);
+  assert.throws(() => runPublish(repository), /the push failed/);
+  assert.deepEqual([each.ran(), last.ran()], [1, 1]);
+  accept();
+  const shown = runPublish(repository);
+  assert.deepEqual([each.ran(), last.ran()], [1, 1]);
+  assert.match(shown, /^passed {3}node -e .+ \(before, on these same files: it is not run again\)$/m);
+  // What was verified is told as it was where it ran.
+  assert.match(shown, /what was verified of it:[\s\S]*\n- `node -e .+`: passed\n- `verify` took /);
+});
+
+test("nothing goes out where the checks of the round did not end, though its reviewers passed the change", () => {
+  const { repository, origin } = plainProject();
+  const before = onOrigin(origin);
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  capture((log) => review(repository, log));
+  record(repository, "reviewer", "pass");
+  assert.throws(
+    () => runPublish(repository),
+    /cannot be published yet:\nthe checks of round 1 did not end: run `honsha review checks`/,
+  );
+  assert.equal(onOrigin(origin), before);
+});
+
+test("nothing goes out where the checks of the round failed, though its reviewers passed the change", () => {
+  const { repository, origin } = plainProject({ verify: ['node -e "process.exit(1)"'] });
+  const before = onOrigin(origin);
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  assert.throws(() => runReview(repository), /round 1 does not pass/);
+  assert.match(record(repository, "reviewer", "pass"), /Round 1 failed/);
+  assert.throws(() => runPublish(repository), /cannot be published yet:\nround 1 of the review failed/);
   assert.equal(onOrigin(origin), before);
 });
 
@@ -362,7 +417,7 @@ test("a project whose person merges publishes nothing by itself", () => {
 
 test("where the folder changes while the checks run, nothing goes out", () => {
   const { repository, origin } = reviewed({
-    verify: [`node -e "if(require('fs').existsSync('.git/go'))require('fs').writeFileSync('src.txt','other')"`],
+    verifyAtEnd: [`node -e "if(require('fs').existsSync('.git/go'))require('fs').writeFileSync('src.txt','other')"`],
   });
   const before = onOrigin(origin);
   writeFileSync(join(repository, ".git", "go"), "");

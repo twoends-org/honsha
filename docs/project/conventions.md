@@ -40,6 +40,13 @@ the module, and is left out where the change is of none.
   corrects those that it makes untrue.
 - A text that a session has to follow is a last resort. What can be a command, a check or a test is one: it costs a
   session nothing to read, and cannot be misread.
+- `node dev/linux.ts` runs the whole suite in a Linux container from another system, on the commit that is there: on Windows
+  the suite waits for the start of git, and takes many times as long. The container reads git's folder and writes nothing
+  of the machine. Its image (`dev/linux.Dockerfile`) is named by its digest and holds the scanners of the pipeline, which a
+  test compares, and is built once for each text of that file. Where Docker does not run, the suite runs on the machine: the
+  last line that the script prints says where it ran, and why. The container has no browser: the tests of the page
+  (`dev/page.test.ts`) and those of what only Windows does run on the machine alone, so the suite runs there too before a
+  change is published.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
   digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
   vulnerabilities.

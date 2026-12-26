@@ -25,6 +25,7 @@ each key is for and its default.
 | `modulesOff`              | the base       | names of modules, but `setup` and those of a host                                                                                                  |
 | `publish`                 | `review`       | commands, each on one line                                                                                                                         |
 | `verify`                  | `quality`      | commands, each on one line                                                                                                                         |
+| `verifyAtEnd`             | `quality`      | commands, each on one line                                                                                                                         |
 | `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
 | `coverageMinimum`         | `quality`      | more than 0, and 100 at most                                                                                                                       |
 | `qualityAssessmentDays`   | `quality`      | whole days, or 0 where no assessment is asked                                                                                                      |
@@ -87,22 +88,23 @@ that were joined. Every worktree of the clone shares them, and the next publicat
 In a folder `honsha/` inside git's own: the worktree's, but for what is marked as shared, which every worktree of the clone
 reads.
 
-| Path                                           | What it holds                                                                     |
-| ---------------------------------------------- | --------------------------------------------------------------------------------- |
-| `request/<change>.md`                          | what the person asked, where no work holds it                                     |
-| `review/<change>/round-<n>/`                   | a round: its record `meta.json`, the pack, the patches, each answer and report    |
-| `review/<change>/<reviewer>-report.md`, shared | the last round's report of each reviewer, kept at the end of the change           |
-| `assessment/<change>/`                         | the record `meta.json` of an assessment, each kind's pack and answer              |
-| `assessment/<change>/<kind>-report.md`, shared | the whole report of an assessment                                                 |
-| `own-<slug>`                                   | the name of a change that a command makes, until it is committed                  |
-| `scans/`, `packages/`                          | what the scanners and the commands of `outdated` printed                          |
-| `verify.log`, `publish.log`                    | the output of the last run of `verify`, and of the commands of `publish`          |
-| `pull-request/<work>.md`                       | the text of the work's pull request                                               |
-| `checked-commit.json`                          | the commit that passed the last check, what its gates proved, when it was ready   |
-| `closed-work.mark`                             | the close that a command made, from which one that was cut short goes on          |
-| `sent-back`                                    | the agents whose answer the hook sent back, each once                             |
-| `host-seen.json`, shared                       | what the person's last runs of `honsha host apply` saw of the host's settings     |
-| `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }` |
+| Path                                            | What it holds                                                                                                           |
+| ----------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
+| `request/<change>.md`                           | what the person asked, where no work holds it                                                                           |
+| `review/<change>/round-<n>/`                    | a round: its record `meta.json`, the pack, the patches, each answer and report, and how its checks ended, `checks.json` |
+| `review/<change>/<reviewer>-report.md`, shared  | the last round's report of each reviewer, kept at the end of the change                                                 |
+| `assessment/<change>/`                          | the record `meta.json` of an assessment, each kind's pack and answer                                                    |
+| `assessment/<change>/<kind>-report.md`, shared  | the whole report of an assessment                                                                                       |
+| `own-<slug>`                                    | the name of a change that a command makes, until it is committed                                                        |
+| `scans/`, `packages/`                           | what the scanners and the commands of `outdated` printed                                                                |
+| `verify.log`, `publish.log`                     | the output of the last run of `verify` or `verifyAtEnd`, and of the commands of `publish`                               |
+| `passed-verify.json`, `passed-verifyAtEnd.json` | the last run of each that passed, on which files, with the coverage report that it wrote                                |
+| `pull-request/<work>.md`                        | the text of the work's pull request                                                                                     |
+| `checked-commit.json`                           | the commit that passed the last check, what its gates proved, when it was ready                                         |
+| `closed-work.mark`                              | the close that a command made, from which one that was cut short goes on                                                |
+| `sent-back`                                     | the agents whose answer the hook sent back, each once                                                                   |
+| `host-seen.json`, shared                        | what the person's last runs of `honsha host apply` saw of the host's settings                                           |
+| `upkeep-review.json`, shared                    | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }`                                       |
 
 **Seen settings** (`modules/setup/host-seen.ts`): `{ "of": "<mark>", "seen": { "<setting>": { "day", "passing" } } }`, the settings
 that were as the plugin wants them, each with its day and, of a rule, whom it let pass, where the host showed that. The mark is of the address of `origin`
@@ -117,11 +119,19 @@ reads the repository, it holds the answer too (`readers`).
   that is ahead; without it, origin's wherever it is here, since what only this clone holds nobody read yet.
 - A round stands for a commit where it read the same change from the same base, with every reviewer that the change calls
   for now.
+- How the checks of a round ended (`checks.json`) is `{ "problem": "<what stops the change>" or null, "said": [<lines>] }`. A
+  round is complete once every reviewer answered and its checks ended, and passes where both passed; the checks may run
+  again on it.
 - An answer is kept as its agent ends, the first for a round, and is never erased. A round with no answer gives its number
   to the next.
 - A criterion that a report answers with neither `met` nor `not met` is not verified: it fails nothing, and the person is
   told.
 - A record that cannot be read stops every command that needs it, with its path and the way out.
+
+**Checks that passed** (`modules/quality/passed.ts`): git's tree of the commit, the commands, the system that they ran on, how
+long they took, and the coverage report with its place. The next step of the same clone takes it in place of a run, where all of
+these are the same and nothing is uncommitted. It goes as another run begins or one fails, and one that cannot be read
+counts as none.
 
 ### In the person's home
 

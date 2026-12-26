@@ -117,11 +117,13 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
   if (there("review")) {
     if (!there("flow")) await honsha("review ask", "Let people log in.\n\n1. A person logs in.\n");
     const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
-    const agents = await answered(
-      session,
-      await honsha("review"),
-      () => `pass ${head}\n\n## Criteria\n\n1. met: auth.js:1\n\n## Findings\n\nnone\n`,
-    );
+    const shown = await honsha("review");
+    // The checks run while the agents read, where a module gives them.
+    assert.equal(shown.includes("`honsha review checks`"), there("quality"));
+    const [agents] = await Promise.all([
+      answered(session, shown, () => `pass ${head}\n\n## Criteria\n\n1. met: auth.js:1\n\n## Findings\n\nnone\n`),
+      there("quality") ? honsha("review checks") : null,
+    ]);
     assert.deepEqual(agents, ["honsha:reviewer", ...(there("security") ? ["honsha:security-reviewer"] : [])]);
     assert.match(await honsha("review record"), /Round 1 passed/);
   }

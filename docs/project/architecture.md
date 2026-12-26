@@ -24,6 +24,9 @@
   whenever it runs. They only say it: the update is the person's to run. A clone asks nothing.
 - **Limits of time**: a git that asks origin is stopped after two minutes, a push after fifteen, and a scan after ten: each
   counts then as one that failed. The `pre-commit` hook has none: whoever commits stops it.
+- **A command that is interrupted**: a command of the profile ends, with what it started, where the `honsha` that waits for it
+  is ended, and on Windows where what launched `honsha` is: a process of its own sees to it (`base/supervise.ts`), since
+  `honsha` waits with nothing else running.
 - **Trust**: whoever runs a session in a repository that holds a `honsha.json`. Elsewhere the plugin does nothing, but
   refuse an agent of its own that is started with more than the line of its pack. Its guards stop a session's mistakes
   and are no boundary: that is the host's protection of the default branch. The checks run the code of a change before
@@ -36,7 +39,7 @@
 - `modules/<name>/`: a module. `module.ts` is the one file that the others see: it declares what the module gives, and
   loads the rest when it is called. Its code, its tests, its skills, its agents and its cards lie beside it.
 - `dev/`: what the work on the plugin runs, and no project: the trials with a model, the test of the packages' age, the
-  scans of the plugin's own repository, and the tests that hold the shape of the whole.
+  scans of the plugin's own repository, its tests in a Linux container, and the tests that hold the shape of the whole.
 - `site/`: the page of the plugin on GitHub Pages. `dev/site.ts` builds it, and `.github/workflows/page.yml` publishes it.
 - `bin/`, `hooks/`, `.claude-plugin/`: the launchers, the events that start a hook, the manifest and the marketplace that
   this repository also is.
@@ -119,10 +122,14 @@ the person how things stood, and no gate and no guard reads it.
   here follows once the push succeeded, and a run that did not learn of its push finds it out the next time. With `guards`
   on, the session pushes a branch and the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own: secrets, known vulnerabilities, the project's checks,
-  coverage. A review runs them before anyone reads the change, and its end runs them again. The first that fails stops the
-  step.
-- **A review**: `honsha review` builds a pack and prints the one line that each reviewer starts from. The hook of the
-  agent's end keeps the answer, `honsha review record` reads it, and a round that fails is followed by another once the
+  coverage, and the checks that the project keeps for the end (`verifyAtEnd`). The first two come before anyone reads the
+  change; the checks and the coverage run while the reviewers read; the end passes the change through all of them. The first that
+  fails stops the step. What the project's commands passed counts for the same files, commands and system, so the end does
+  not run again what the review ran; the scans run each time, since what a database knows changes with no commit.
+- **A review**: `honsha review` builds a pack and prints the one line that each reviewer starts from. `honsha review checks`
+  runs the project's checks on the same commit meanwhile, in the background. The hook of the
+  agent's end keeps the answer, `honsha review record` reads it, and the round passes where every reviewer and the checks
+  did. A round that fails is followed by another once the
   change is corrected. There is no limit of rounds: after three that fail in a row, the command has the session look at
   the approach again.
 - **An assessment**: `honsha assess` runs the scans, builds a pack for each assessor and opens the change that will hold

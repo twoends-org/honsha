@@ -22,7 +22,7 @@ const plugin = resolve(import.meta.dirname, "..");
 function gitBashFolder(): string | null {
   const asked = git(plugin, "--exec-path");
   if (asked === null) return null;
-  // Git says `<its folder>/mingw64/libexec/git-core`, and its bash is in `<its folder>/usr/bin`.
+  // Git says `<its folder>/ucrt64/libexec/git-core`, or `mingw64` in an older one, and its bash is in `<its folder>/usr/bin`.
   const folder = join(resolve(asked, "..", "..", ".."), "usr", "bin");
   return existsSync(join(folder, "bash.exe")) ? folder : null;
 }

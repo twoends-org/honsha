@@ -199,9 +199,9 @@ test("the map lights a module only where it still acts, with others off", () => 
     ]),
   );
   const at = (id: string, ...off: string[]): string[] => acting(steps.get(id) ?? assert.fail(id), new Set(off));
-  assert.deepEqual(at("review"), ["review", "security"]);
+  assert.deepEqual(at("review"), ["review", "quality", "security"]);
   // The second reader is started by the review, the assessors and the list of the updates by the upkeep, and the pull request is said by the workflow.
-  assert.deepEqual(at("review", "review"), []);
+  assert.deepEqual(at("review", "review"), ["quality"]);
   assert.deepEqual(at("whole", "upkeep"), ["setup"]);
   assert.deepEqual(at("end"), ["flow", "review", "lessons", "github"]);
   assert.deepEqual(at("end", "flow"), ["review"]);
@@ -209,7 +209,8 @@ test("the map lights a module only where it still acts, with others off", () => 
   assert.deepEqual(at("ask"), ["flow", "quality", "lessons"]);
   assert.deepEqual(at("ask", "flow"), ["quality"]);
   // The gates run in a review and at the end of a work: with neither, a module's own do not.
-  assert.deepEqual(at("checks", "flow"), ["security", "quality"]);
+  assert.deepEqual(at("review", "flow", "review"), []);
+  assert.deepEqual(at("checks", "flow"), ["security"]);
   assert.deepEqual(at("checks", "flow", "review"), []);
   const gone = (...off: string[]) => [...steps].filter(([, step]) => goes(step, new Set(off))).map(([id]) => id);
   assert.deepEqual(gone(), []);

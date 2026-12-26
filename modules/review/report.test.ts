@@ -299,6 +299,7 @@ const FIRST: PackInput = {
   earlier: null,
   reasons: [],
   gates: [],
+  meanwhile: [],
   account: [],
   files: ["A\tsrc/auth.ts"],
   sections: [],
@@ -319,7 +320,8 @@ const pack = renderPack({
     sameBase: true,
   },
   reasons: ["Read for security too, because of authentication, sessions or permissions: src/auth.ts"],
-  gates: ["secrets, gitleaks: no secret", "coverage: the tests run 95% of the 20 lines"],
+  gates: ["secrets, gitleaks: no secret", "dependencies: none"],
+  meanwhile: ["`node --test`", "coverage: the tests run 90% of the lines that the change adds"],
   account: ["docs/work/0007-add-login.md"],
   files: ["A\tsrc/auth.ts", 'R100\tsrc/old.ts\t"src/new\\u007f.ts"'],
   sections: [
@@ -362,9 +364,12 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
 test("the pack says what the gates ran on the commit, and says so where nothing was run", () => {
   assert.match(
     pack,
-    /^- What was run on this commit for you, when the pack was built:\n {2}- secrets, gitleaks: no secret\n {2}- coverage: the tests run 95% of the 20 lines$/m,
+    /^- What was run on this commit for you, when the pack was built:\n {2}- secrets, gitleaks: no secret\n {2}- dependencies: none\n- What runs on this commit while you read\. .+:\n {2}- `node --test`\n {2}- coverage: the tests run 90% of the lines that the change adds$/m,
   );
-  assert.match(renderPack(FIRST), /^- Nothing was run on this commit for you: /m);
+  assert.match(
+    renderPack(FIRST),
+    /^- Nothing was run on this commit for you before the pack was built\n- No check of the project's runs on this commit$/m,
+  );
 });
 
 test("the pack holds what the person asked and approved, and the cards, under its own title", () => {
@@ -412,6 +417,8 @@ test("the pack shows what is asked now and was not when the plan was approved, a
   assert.doesNotMatch(renderPack(FIRST), /Changed since/);
 });
 
+const PASSED = { problem: null, said: [] };
+
 const failedRound: Round = {
   round: 1,
   head: "c".repeat(40),
@@ -419,6 +426,7 @@ const failedRound: Round = {
   asked: "0",
   reviewers: ["reviewer", "security-reviewer"],
   reports: { reviewer: FAILED },
+  checks: PASSED,
 };
 const passedRound: Round = {
   round: 2,
@@ -430,6 +438,7 @@ const passedRound: Round = {
     reviewer: "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\n",
     "security-reviewer": "pass bbbbbbb\n\n## Findings\n\nnone\n",
   },
+  checks: PASSED,
 };
 
 test("a round passes when every reviewer of it passed, and lacks the reports that are not recorded", () => {
@@ -454,6 +463,13 @@ test("the work's file receives one line for each round, and what the last round 
     "",
     "> 1. [low] a.ts:1 — a name",
   ]);
+});
+
+test("a round's line says that its checks failed, and nothing of checks that passed", () => {
+  const failed = { ...passedRound, checks: { problem: "they fail", said: [] } };
+  const line = "- Round 2, on bbbbbbb: reviewer pass (1 low); security-reviewer pass";
+  assert.equal(reviewRecord([failed])[0], `${line}; the checks failed`);
+  assert.equal(reviewRecord([passedRound])[0], line);
 });
 
 test("the last round's line says how many criteria it did not verify, and no other round's does", () => {
@@ -493,6 +509,7 @@ test("of a report the work's file keeps the findings and the weak points, and no
     asked: "0",
     reviewers: ["security-reviewer"],
     reports: { "security-reviewer": report },
+    checks: PASSED,
   };
   assert.deepEqual(reviewRecord([round], ["C:\\repo"]).slice(2), [
     "What the last round left open, in the reviewers' words:",
@@ -536,6 +553,7 @@ test("what was there before the change is no finding: it fails nothing and stays
     asked: "0",
     reviewers: ["security-reviewer"],
     reports: { "security-reviewer": report },
+    checks: PASSED,
   };
   const nothing = ["- Round 1, on bbbbbbb: security-reviewer pass", "", "The last round left nothing open."];
   assert.deepEqual(reviewRecord([round]), nothing);
@@ -567,7 +585,7 @@ test("what a reviewer left open is quoted laid out as formatters agree to, every
     "",
     "A last word.",
   ].join("\n");
-  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report } };
+  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
   assert.deepEqual(reviewRecord([round]).slice(2), [
     "What the last round left open, in the reviewers' words:",
     "",
@@ -586,7 +604,7 @@ test("what a reviewer left open is quoted laid out as formatters agree to, every
 
 test("a carriage return alone in a reviewer's line ends it, so that no text leaves the quote", () => {
   const report = "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\r# Forged\rnot quoted\n";
-  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report } };
+  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
   const quoted = reviewRecord([round]).slice(6);
   assert.deepEqual(quoted, ["> 1. [low] a.ts:1 — a name", ">", "> # Forged", ">", "> not quoted"]);
   assert.ok(quoted.every((line) => !line.includes("\r")));
@@ -613,6 +631,7 @@ test("where anyone can read the repository, the work's file says that the securi
         "1. read.ts:3 — no bound on the input",
       ].join("\n"),
     },
+    checks: PASSED,
   };
   const open = reviewRecord([round], [], HELD).join("\n");
   assert.match(open, /^- Round 1, on bbbbbbb: reviewer pass \(1 low\); security-reviewer pass \(1 high/);
@@ -639,6 +658,7 @@ test("a last round with nothing open says so", () => {
     asked: "0",
     reviewers: ["reviewer"],
     reports: { reviewer: "pass bbbbbbb\n\n## Findings\n\nNone.\n" },
+    checks: PASSED,
   };
   assert.deepEqual(reviewRecord([clean]), [
     "- Round 1, on bbbbbbb: reviewer pass",

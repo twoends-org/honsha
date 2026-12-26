@@ -1,6 +1,8 @@
 // `honsha review` and `honsha review record`: the steps of a review that need no judgement. The first builds the pack
 // that the reviewers read and says which to start; the second records the reviewers' answers and says what comes next,
-// and the first records them too, where they are left kept. A round's state is kept in git's folder, never committed.
+// and the first records them too, where they are left kept. The checks take as long as the reviewers do, so they run
+// while these read, by `honsha review checks`, and the round passes only where both pass. A round's state is kept in
+// git's folder, never committed.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +11,7 @@ import { keepFirst } from "../../base/answers.ts";
 import { cardsFor } from "../../base/cards.ts";
 import { changedFiles, pathsOf } from "../../base/change.ts";
 import { findingsLine, reportText } from "../../base/findings.ts";
-import { passGates } from "../../base/gates.ts";
+import { heldMeanwhile, passGates, runGates } from "../../base/gates.ts";
 import { commitsArgs, diffArgs, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
@@ -29,16 +31,29 @@ import {
 import { slashes, opening } from "../../base/text.ts";
 import {
   filesShown,
+  isComplete,
   missingReports,
   parseReport,
   renderPack,
   RETHINK_AFTER,
   type Round,
+  type RoundRecord,
   roundPassed,
   thereBefore,
 } from "./report.ts";
 import { criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
-import { answerFile, counted, packFile, readRounds, reportFile, roundFolder, titleOf } from "./state.ts";
+import {
+  answerFile,
+  checksRunning,
+  counted,
+  packFile,
+  readRounds,
+  reportFile,
+  roundFolder,
+  runAlone,
+  titleOf,
+  writeChecks,
+} from "./state.ts";
 import { confidential, reviewersOn, wantedFor } from "./who.ts";
 
 /** `honsha review ask`: what the person asked, where the project's changes have no file that says it. */
@@ -80,10 +95,76 @@ function instructions(root: string, name: string, round: Round, reasons: string[
   log(`Round ${round.round}, on commit ${round.head.slice(0, 7)}.`);
   for (const reason of reasons) log(`${reason}.`);
   log("");
-  for (const line of startLines(missingReports(round).map((agent) => ({ agent, pack })))) log(line);
+  if (round.checks === null) {
+    log(
+      checksRunning(root, name)
+        ? "Its checks are running: start none beside them."
+        : "Start the checks in the background first, and do not wait for them: `honsha review checks`.",
+    );
+    log("They run in this folder: commit nothing and change no file until they have ended.");
+    log("");
+  }
+  const missing = missingReports(round);
+  if (missing.length === 0)
+    return log("Every reviewer has answered: once the checks have ended they say what comes next.");
+  for (const line of startLines(missing.map((agent) => ({ agent, pack })))) log(line);
   log("");
-  log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha review record`.");
+  const ended = round.checks === null ? "When they and the checks have ended" : "When they have ended";
+  log(`An answer is kept as its agent ends: you carry none. ${ended}, run \`honsha review record\`.`);
 }
+
+/**
+ * `honsha review checks`: runs the gates that take long on the commit that the open round reads, and writes down how
+ * they ended. It may run again on the same round, where they failed for a cause that is not in the change.
+ */
+export function reviewChecks(folder: string, log: Log): void {
+  const project = projectAt(folder);
+  const { root } = project;
+  const asked = keeperOf(project).asked(project, log);
+  const { change } = asked;
+  const { name } = change;
+  const round = readRounds(root, name).at(-1);
+  if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
+  const read = `round ${round.round} read ${round.head.slice(0, 7)}`;
+  const at = mustGit(root, "rev-parse", "HEAD");
+  const uncommitted = (): boolean => mustGit(root, "status", "--porcelain") !== "";
+  if (uncommitted() || !readAsItIs(project, change, round, at))
+    throw new Error(`${read}, and this folder holds something else: commit it and run \`honsha review\` again`);
+
+  let problem: string | null = null;
+  runAlone(root, name, () => {
+    const said: string[] = [];
+    const ran = runGates(project, change, "meanwhile", (line) => {
+      said.push(line);
+      log(line);
+    });
+    for (const line of ran.packed) log(line);
+    // What they passed on, or failed on, is that commit only where nothing moved.
+    if (uncommitted() || mustGit(root, "rev-parse", "HEAD") !== at)
+      throw new Error(
+        `${read}, and the folder changed while the checks ran, so they say nothing of it: run them again`,
+      );
+    problem = ran.problem;
+    writeChecks(root, name, round.round, { problem, said });
+  });
+
+  // Read again: a reviewer's answer may have been recorded while the checks ran.
+  const ended = readRounds(root, name).at(-1) ?? round;
+  const missing = missingReports(ended);
+  if (missing.length === 0) whatNext(project, asked, ended, log);
+  else {
+    log("");
+    log(
+      problem === null
+        ? `The checks of round ${round.round} passed. ${stillToCome(missing)}`
+        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} Then correct everything in one go.`,
+    );
+  }
+  if (problem !== null) throw new Error(`round ${round.round} does not pass: ${problem}`);
+}
+
+const stillToCome = (missing: string[]): string =>
+  `Once the ${missing.join(" and the ")} ended, run \`honsha review record\`.`;
 
 /**
  * Keeps what a reviewer's agent answered, as the agent gives it, so that the author of the change never carries the
@@ -117,9 +198,12 @@ export function reviewRecord(folder: string, log: Log): void {
   const round = readRounds(project.root, name).at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
   const missing = missingReports(round);
-  if (missing.length === 0)
+  if (isComplete(round))
     throw new Error(`round ${round.round} is recorded already: a new report belongs to a new round`);
-  if (!missing.some((reviewer) => existsSync(answerFile(project.root, name, round.round, reviewer)))) {
+  if (
+    missing.length > 0 &&
+    !missing.some((reviewer) => existsSync(answerFile(project.root, name, round.round, reviewer)))
+  ) {
     throw new Error(
       `no answer is kept for round ${round.round}: start ${missing.map((reviewer) => `honsha:${reviewer}`).join(" and ")} with the prompt that \`honsha review\` prints and nothing more, and run this when the agent has ended`,
     );
@@ -151,8 +235,8 @@ function readersOfRound(
 
 /**
  * Whether the last round answers for this commit, so that no other is made: it passed on this very change, or some of
- * its reports are still to come. It says so, and what comes next. One that failed on it, with nothing asked otherwise
- * since, is an error: another round would read the same again.
+ * its reports or its checks are still to come. It says so, and what comes next. One that failed on it, with nothing asked
+ * otherwise since, is an error: another round would read the same again.
  */
 function standsFor(
   project: Project,
@@ -168,7 +252,7 @@ function standsFor(
     last.base === change.base &&
     reviewers.every((agent) => last.reviewers.includes(agent));
   if (!stands) return false;
-  const complete = missingReports(last).length === 0;
+  const complete = isComplete(last);
   if (complete && roundPassed(last) && sameAsked(project, asked, last)) {
     log(`The review passed already on this change, in round ${last.round}. ${keeperOf(project).passed}`);
     sayUnverified(project, asked, last, log);
@@ -178,7 +262,11 @@ function standsFor(
   if (last.asked !== markOf(sections)) return false;
   if (complete)
     throw new Error(
-      `round ${last.round} failed, and neither the change nor what is asked of it is different: correct what fails it and commit, then run this again`,
+      `round ${last.round} failed, and neither the change nor what is asked of it is different: correct what fails it and commit, then run this again${
+        last.checks?.problem === null
+          ? ""
+          : ". Where its checks failed for a cause that is not in the change, `honsha review checks` runs them again"
+      }`,
     );
   instructions(project.root, change.name, last, reasons, log);
   return true;
@@ -188,8 +276,8 @@ function standsFor(
 function writeRound(
   project: Project,
   { change, sections, since }: Asked,
-  record: Omit<Round, "reports">,
-  told: { earlier: Round | null; reasons: string[]; gates: string[]; files: string[] },
+  record: RoundRecord,
+  told: { earlier: Round | null; reasons: string[]; gates: string[]; meanwhile: string[]; files: string[] },
 ): void {
   const { root, profile } = project;
   const { earlier } = told;
@@ -229,6 +317,7 @@ function writeRound(
       commits: byCommit,
       reasons: told.reasons,
       gates: told.gates,
+      meanwhile: told.meanwhile,
       account: change.account,
       files: told.files,
       sections,
@@ -289,9 +378,11 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const answered = rounds.filter((round) => missingReports(round).length < round.reviewers.length);
   const number = (answered.at(-1)?.round ?? 0) + 1;
 
-  // Nobody reads a change that fails a gate. The reviewers cannot run anything, so the pack tells them what the gates
-  // ran for them, on the commit that they read.
-  const { packed } = passGates(project, change, "the change cannot be reviewed yet", log);
+  // Nobody reads a change that fails one of these gates. The reviewers cannot run anything, so the pack tells them what
+  // the gates ran for them, on the commit that they read, and what runs there while they read.
+  const stopped = "the change cannot be reviewed yet";
+  const meanwhile = heldMeanwhile(project);
+  const { packed } = passGates(project, change, "before", stopped, log);
 
   const found = readersOfRound(project, reviewers, readers, log);
   const record = {
@@ -302,13 +393,16 @@ export function review(folder: string, log: Log, readers = askReaders): void {
     asked: mark,
     ...(found === undefined ? {} : { readers: found }),
   };
-  writeRound(project, asked, record, { earlier, reasons, gates: packed, files });
-  instructions(root, change.name, { ...record, reports: {} }, reasons, log);
+  writeRound(project, asked, record, { earlier, reasons, gates: packed, meanwhile, files });
+  // Where no module checks a change, nothing is to be waited for.
+  const checks = meanwhile.length === 0 ? { problem: null, said: [] } : null;
+  if (checks !== null) writeChecks(root, change.name, number, checks);
+  instructions(root, change.name, { ...record, reports: {}, checks }, reasons, log);
 }
 
 /** How many of the last rounds failed in a row, each complete. */
 function failedInARow(rounds: Round[]): number {
-  const complete = rounds.filter((round) => missingReports(round).length === 0);
+  const complete = rounds.filter(isComplete);
   return complete.length - (complete.findLastIndex(roundPassed) + 1);
 }
 
@@ -374,12 +468,17 @@ function recordAnswer(
   }
 }
 
-/** Says what comes next in a round whose kept answers are recorded: who is still to come, or how the round ended. */
+/** Says what comes next in a round whose kept answers are recorded: what is still to come, or how the round ended. */
 function whatNext(project: Project, asked: Asked, round: Round, log: Log): void {
   const missing = missingReports(round);
   if (missing.length > 0) {
     return log(
       `Still to come in round ${round.round}: ${missing.join(", ")}. Start it as \`honsha review\` says, then run \`honsha review record\` again.`,
+    );
+  }
+  if (round.checks === null) {
+    return log(
+      `Still to come in round ${round.round}: its checks. Where \`honsha review checks\` is running, wait for its end; else run it. It says what comes next.`,
     );
   }
   log("");
@@ -390,6 +489,11 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
     );
     sayUnverified(project, asked, round, log);
     return;
+  }
+  if (round.checks.problem !== null) {
+    log("The checks failed on the commit that the round read:");
+    for (const line of round.checks.said) log(`  ${line}`);
+    log(`  ${round.checks.problem}`);
   }
   log(
     `Round ${round.round} failed. Correct in one go everything that fails it, commit, then run \`honsha review\` again.`,

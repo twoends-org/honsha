@@ -124,7 +124,7 @@ export function publish(folder: string, log: Log): void {
   );
   const problems = [...endings, ...verdicts].flatMap((each) => each.problems);
   if (problems.length > 0) throw new Error(`${stopped}:\n${problems.join("\n")}`);
-  const { proves } = passGates(project, asked.change, stopped, log);
+  const { proves } = passGates(project, asked.change, "end", stopped, log);
   for (const { keep } of verdicts) keep();
   // The checks ran in this folder, and took their time: what they passed on is this commit only where nothing moved.
   if (mustGit(root, "rev-parse", "HEAD") !== head || mustGit(root, "status", "--porcelain") !== "")

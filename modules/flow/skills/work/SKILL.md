@@ -64,8 +64,8 @@ before their yes; then put their words after `Approved:`. A plan that changes af
 - Small commits, each one logical change, in the form that `docs/project/conventions.md` gives.
 - A behaviour that changes has a test that would fail without the change. Write the test first and see it fail, for the
   reason that the change is to remove: a test that nobody saw fail may check nothing.
-- `honsha verify` runs the project's checks, whole. `honsha review` and `honsha work check` hold the commit to them
-  before anyone reads it, and stop there where they fail: a run by hand before either proves nothing more. As you go,
+- `honsha verify` runs the project's checks, whole. The review and `honsha work check` hold the commit to them, once for the
+  same files, and a round whose checks fail fails: a run by hand before either proves nothing more. As you go,
   run what proves the part that you changed, the test that you wrote first above all.
 - Stay inside the scope. Stop and ask when a criterion turns out ambiguous, when the work needs something outside the
   scope or a breaking change, when security or permissions are unclear, or when a case of the planned lane appears in a
@@ -84,8 +84,9 @@ before their yes; then put their words after `Approved:`. A plan that changes af
 
 ## 6. Have it reviewed (standard and planned)
 
-With everything committed, run `honsha review`. The rounds are yours to run, without the person, until one passes,
-however many they are.
+Fill **Outcome** in as far as you know it, as point 1 of "Finish" says, and commit everything: where no file changes after
+the round that passes, `honsha work check` does not run the project's checks again. Then run `honsha review`. The rounds are
+yours to run, without the person, until one passes, however many they are.
 
 Where a rule of the project says which findings are corrected, the round's verdict answers it: one that fails a round
 is corrected, or goes to the person. Go to the person only when a correction needs something outside the scope, when a

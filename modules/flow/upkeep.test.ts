@@ -45,6 +45,7 @@ function reviewed(reports: Round["reports"], anyoneReads = false): string {
     asked: "0",
     reviewers: ["reviewer", "security-reviewer"],
     reports,
+    checks: { problem: null, said: [] },
   };
   const held = {
     because: "anyone can read this repository (`public` in `honsha.json`)",

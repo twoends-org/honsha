@@ -42,23 +42,23 @@
   },
   {
     "id": "checks",
-    "name": "Checks",
+    "name": "First checks",
     "modules": {
       "security": {
         "what": "Looks for secrets and known vulnerabilities",
-        "through": ["review", "flow"]
-      },
-      "quality": {
-        "what": "Runs the project's checks, and counts the new lines that are tested",
         "through": ["review", "flow"]
       }
     }
   },
   {
     "id": "review",
-    "name": "Review",
+    "name": "Review and tests",
     "modules": {
       "review": "Has an agent with a fresh context read it, for as many rounds as it takes",
+      "quality": {
+        "what": "Runs the project's checks meanwhile, and counts the new lines that are tested",
+        "through": ["review", "flow"]
+      },
       "security": {
         "what": "Adds a second reader where the change is sensitive",
         "through": ["review"]

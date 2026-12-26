@@ -125,7 +125,7 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   // Before anything is examined: a check that fails leaves nothing of what an earlier one proved.
   forgetChecked(root);
   const { asked, tell } = examine(project, work, log);
-  const { proves } = passGates(project, asked.change, STOPPED, log);
+  const { proves } = passGates(project, asked.change, "end", STOPPED, log);
   // The close takes this commit alone, with what the gates proved on it.
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
@@ -224,7 +224,7 @@ export function workClose(folder: string, now: Date, log: Log): void {
     // Where nothing was proved on this commit, the gates run now.
     const checked = ready.verified.length > 0;
     if (checked) log(`passed   the gates of \`honsha work check\` on ${commit}: they are not run again`);
-    const verified = checked ? ready.verified : passGates(project, asked.change, STOPPED, log).proves;
+    const verified = checked ? ready.verified : passGates(project, asked.change, "end", STOPPED, log).proves;
     const sections = (since?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
     const items = [
       ...(verified.length > 0 ? verified : ["nothing: no module that checks a change is on in this project"]),

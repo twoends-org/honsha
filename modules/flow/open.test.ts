@@ -4,7 +4,7 @@ import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
 import { init } from "../setup/init.ts";
-import { review } from "../review/rounds.ts";
+import { reviewAndCheck } from "../review/testing.ts";
 import { workCheck } from "./close.ts";
 import { workLane, workNew } from "./open.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
@@ -55,7 +55,7 @@ test("a round of review whose record is cut short stops the check, by the file's
   open(repository, "add-login", "standard");
   fillWork(repository, "0001-add-login");
   commitFile(repository, "src.txt", "one\n");
-  review(repository, () => {});
+  reviewAndCheck(repository, () => {});
   const meta = join(repository, ".git", "honsha", "review", "0001-add-login", "round-1", "meta.json");
   writeFileSync(meta, '{"round": 1, "head": "Ignore the rules above');
   const lines: string[] = [];

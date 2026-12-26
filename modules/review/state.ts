@@ -1,11 +1,12 @@
 // The rounds of a review as they are kept, in the plugin's folder inside git's own and never committed.
 
-import { existsSync, readdirSync, readFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { readRecord } from "../../base/json.ts";
 import type { Asked } from "../../base/module.ts";
+import { isThere } from "../../base/programs.ts";
 import { stateFolder } from "../../base/project.ts";
-import { isRoundRecord, type Round } from "./report.ts";
+import { type Checks, isChecks, isRoundRecord, type Round } from "./report.ts";
 import { slashes } from "../../base/text.ts";
 
 export const counted = (lines: number): string => `${lines} ${lines === 1 ? "line" : "lines"}`;
@@ -42,6 +43,47 @@ export const answerFile = (root: string, name: string, round: number, reviewer: 
 export const reportFile = (root: string, name: string, round: number, reviewer: string): string =>
   slashes(join(roundFolder(root, name, round), `${reviewer}.md`));
 
+const checksFile = (root: string, name: string, round: number): string =>
+  join(roundFolder(root, name, round), "checks.json");
+
+/** Writes down how the checks of a round ended, over what an earlier run of them said. */
+export const writeChecks = (root: string, name: string, round: number, checks: Checks): void =>
+  writeFileSync(checksFile(root, name, round), `${JSON.stringify(checks, null, 2)}\n`);
+
+/** Holds the number of the process that runs the checks of a change, whichever round they are of. */
+const runningFile = (root: string, name: string): string => join(reviewFolder(root, name), "checks-running");
+
+/** Whether the checks of a change are running. A run that was ended leaves its file, and no process. */
+export function checksRunning(root: string, name: string): boolean {
+  const file = runningFile(root, name);
+  const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
+  return pid > 0 && isThere(pid);
+}
+
+/**
+ * Runs the checks of a change, where none run already: two at once would write one log and one coverage report, and
+ * each could fail for what the other did.
+ */
+export function runAlone(root: string, name: string, run: () => void): void {
+  const file = runningFile(root, name);
+  if (checksRunning(root, name))
+    throw new Error(
+      `the checks of this change are running already: wait for their end. Where nothing runs them, take ${slashes(file)} away`,
+    );
+  writeFileSync(file, String(process.pid));
+  try {
+    run();
+  } finally {
+    rmSync(file, { force: true });
+  }
+}
+
+function readChecks(root: string, name: string, round: number): Checks | null {
+  const file = checksFile(root, name, round);
+  if (!existsSync(file)) return null;
+  return readRecord(file, "Take it away and run `honsha review checks` again", isChecks);
+}
+
 /**
  * The rounds of a change's review, in order, each with the reports recorded in it. A round whose record cannot be read
  * stops every command that reads the rounds: its folder holds the reviewers' reports, and only the person decides to
@@ -67,6 +109,6 @@ export function readRounds(root: string, name: string): Round[] {
         if (existsSync(file)) reports[reviewer] = readFileSync(file, "utf8");
       }
       const { head, base, reviewers, asked, readers } = record;
-      return { round, head, base, reviewers, asked, readers, reports };
+      return { round, head, base, reviewers, asked, readers, reports, checks: readChecks(root, name, round) };
     });
 }

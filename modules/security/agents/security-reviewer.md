@@ -34,8 +34,8 @@ attack, stays a finding, marked `pre-existing` after its severity: the person is
 vulnerability that the project held before the change is reported as the lines on the scans say below, and only as
 they say.
 
-You can run nothing. The checks of the project that the pack names passed on the commit that you read; where it names
-none, none ran. It carries the cards that the change is held against: the security card says what to look for first.
+You can run nothing. The checks of the project that the pack names run while you read, and the round passes only where
+they pass too: how they end is nothing for you to judge. Where it names none, none run. It carries the cards that the change is held against: the security card says what to look for first.
 
 The pack also says how the scans of the change ended. Its commits were read for secrets before you: where that scan
 was not made, say so under "Not judged". Where the change touches a file that names the project's dependencies, a

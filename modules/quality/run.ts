@@ -9,7 +9,7 @@ import { stateFolder } from "../../base/project.ts";
 
 const SHOWN_LINES = 40;
 
-export interface VerifyRun {
+interface VerifyRun {
   passed: boolean;
   /** One entry for each command that ran. */
   results: { command: string; passed: boolean }[];
@@ -25,15 +25,15 @@ function lastLines(text: string): string[] {
     : lines;
 }
 
+/** What is said where the profile names no check. */
+export const NO_COMMAND =
+  "no command that checks the project is set, so no change can be reviewed or end: ask the person " +
+  "which commands check the project, a build or a lint where it has no tests, and add them to `verify` in " +
+  "honsha.json, as a change like any other";
+
 /** `shell` is another than the host's in the tests alone. */
 export function runVerify(root: string, commands: string[], log: Log, shell?: string | null): VerifyRun {
-  if (commands.length === 0) {
-    throw new Error(
-      "no command that checks the project is set, so no change can be reviewed or end: ask the person " +
-        "which commands check the project, a build or a lint where it has no tests, and add them to `verify` in " +
-        "honsha.json, as a change like any other",
-    );
-  }
+  if (commands.length === 0) throw new Error(NO_COMMAND);
   const folder = stateFolder(root);
   mkdirSync(folder, { recursive: true });
   const logFile = join(folder, "verify.log");
