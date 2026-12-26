@@ -29,9 +29,7 @@ const github: Module = {
     asked: (root, seconds) => code().asked(root, seconds),
     propose: (change) => code().propose(change),
     refuses: (words) => commands().refuses(words),
-    get runs() {
-      return commands().RUNS;
-    },
+    runs: () => commands().RUNS,
   },
 };
 

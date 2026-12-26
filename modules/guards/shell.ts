@@ -530,7 +530,7 @@ function hostRefusal(words: string[]): string | null {
       );
     if (does === "unlisted")
       return (
-        `This command of \`${program}\`, as the line gives it, is not on the list of what a session runs: ${host.runs}. ` +
+        `This command of \`${program}\`, as the line gives it, is not on the list of what a session runs: ${host.runs?.()}. ` +
         "Whatever else is the person's, and you take no other way to it. Where the change is ready to be merged or approved, " +
         "say so; for a setting that the plugin asks for, `honsha host` gives them its line; for the rest that the work " +
         "needs, tell them why, and give them the line."

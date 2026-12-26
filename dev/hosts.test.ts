@@ -81,11 +81,12 @@ for (const host of hosts()) {
           line,
         );
       // The refusal gives the session what it may run, in one line, so that it does not have to try.
-      assert.match(host.runs ?? "", LINE);
+      const runs = host.runs?.() ?? "";
+      assert.match(runs, LINE);
       for (const line of unlisted) {
         const why = refused(line) ?? "";
         assert.match(why, /is not on the list of what a session runs/, line);
-        assert.ok(why.includes(host.runs ?? "?"), line);
+        assert.ok(why.includes(runs), line);
         // It may be a merge, an approval or a setting by a direct call: the words say what to do with each.
         assert.match(why, /Where the change is ready to be merged or approved, say so;/, line);
         assert.match(why, /for a setting that the plugin asks for, `honsha host` gives them its line;/, line);

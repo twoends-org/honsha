@@ -54,12 +54,12 @@ const GROUPS = new Set(["api", "auth", ...[...LIST].map((command) => command.rep
 
 /**
  * Whether gh only prints itself or the help of a group. An alias, which may stand under a group too, and an extension are
- * given a `--help` as any other word, and may do anything: `gh help` prints the help of whatever command and runs none.
+ * given a `--help` or a `-h` as any other word, and may do anything: `gh help` prints the help of whatever command and runs none.
  */
 const printsHelp = ([, group, option, ...more]: string[]): boolean =>
   group === undefined ||
-  (option === undefined && /^--(help|version)$/.test(group)) ||
-  (option === "--help" && more.length === 0 && GROUPS.has(group));
+  (option === undefined && /^(-h|--(help|version))$/.test(group)) ||
+  ((option === "--help" || option === "-h") && more.length === 0 && GROUPS.has(group));
 
 /** Which options a command may have here: those that take a value, some by a letter too, and those that take none. */
 interface Options {
@@ -91,7 +91,7 @@ const OF_EDIT: Options = {
     ["R", "repo"],
   ]),
   names: new Set(["title", "body", "body-file", "repo"]),
-  plain: /^--help$/,
+  plain: /^(-h|--help)$/,
 };
 
 /**

@@ -291,7 +291,7 @@ export interface Host {
    */
   refuses?(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
   /** What that list holds, in one line for a session that was refused. */
-  readonly runs?: string;
+  runs?(): string;
 }
 
 /** Where the review of a change stands, for whoever is to end it. */

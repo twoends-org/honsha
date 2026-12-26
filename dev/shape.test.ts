@@ -78,11 +78,16 @@ test("what a test does on Windows alone is in a file that runs there", () => {
 
 test("a module declares, and loads its code only when it is called", () => {
   // A hook runs at every action of a session, and reads every module's declaration.
-  for (const { name } of allModules()) {
+  for (const module of allModules()) {
+    const { name } = module;
     const text = readFileSync(join(PLUGIN_ROOT, "modules", name, "module.ts"), "utf8");
     const eager = [...text.matchAll(/^import (?!type )[^;]* from "(\.[^"]+)";/gm)].map(([, from]) => from ?? "");
     const heavy = eager.filter((from) => !/^\.\.\/\.\.\/base\/|^\.\/(?:settings|tools)\.ts$/.test(from));
     assert.deepEqual(heavy, [], name);
+    // A copy of a declaration, as `hosts` makes, calls each getter in it: what loads code is a function.
+    for (const part of [module, module.host ?? {}])
+      for (const [key, { get }] of Object.entries(Object.getOwnPropertyDescriptors(part)))
+        assert.equal(get, undefined, `${name}: ${key}`);
   }
 });
 
