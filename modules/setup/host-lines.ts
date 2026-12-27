@@ -7,7 +7,7 @@ import type { Host } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { readProfile } from "../../base/profile.ts";
 import { mergedDefault, mergedProfile, type Project } from "../../base/project.ts";
-import { NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
+import { hasOrigin, hasRemoteAddress, NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
 import { lastSeen } from "./host-seen.ts";
 import { BETWEEN, hides, problemLines, settingLine, stateOf, wantedOf } from "./host-settings.ts";
 import { activityLines } from "./levels.ts";
@@ -23,14 +23,17 @@ export function readersLine(host: string, readers: Readers, saidPublic: boolean 
   return `unknown  whether anyone can read the repository on ${host}: it could not be read (${readers.unknown})`;
 }
 
+const unsaidLines = (saidPublic: boolean | null): string[] =>
+  saidPublic === null
+    ? [
+        "unknown  whether anyone can read the repository: the plugin does not know its host, and the profile here and a merged one do not both say it, so what is found of its security is committed as its count alone. The person says it in the profile, `public` true or false, and has that merged",
+      ]
+    : [];
+
 /** What the person sees to by hand. */
 export function unknownHostLines(branch: string, saidPublic: boolean | null): Line[] {
   return [
-    ...(saidPublic === null
-      ? [
-          "unknown  whether anyone can read the repository: the plugin does not know its host, and the profile here and a merged one do not both say it, so what is found of its security is committed as its count alone. The person says it in the profile, `public` true or false, and has that merged",
-        ]
-      : []),
+    ...unsaidLines(saidPublic),
     onPoint(
       "history",
       `the protection of \`${branch}\` on the repository's host`,
@@ -89,7 +92,7 @@ export function projectLines(project: Project): Line[] {
   const host = hostOf(profile);
   if (host !== null) return [...lines, ...hostLines(host, project)];
   if (provider !== "none") return [...lines, ...unknownHostLines(defaultBranch, profile.public)];
-  if (git(root, "remote", "get-url", "origin") === null) return lines;
+  if (!hasOrigin(root)) return hasRemoteAddress(root) ? [...lines, ...unsaidLines(profile.public)] : lines;
   return [
     ...lines,
     `wrong    the host: the repository has an \`origin\`, and the profile names none. The person says which it is: \`provider\` in ${PROFILE_FILE}`,

@@ -44,15 +44,30 @@ function hostToAsk({ root, profile }: Project): Host | null {
 export const askReaders = (project: Project): Readers | undefined => hostToAsk(project)?.asked(project.root).readers();
 
 /**
+ * Whether git answers for a remote called `origin`. It does for one that only its old files describe too, and for one of
+ * which the repository sets a key and no address.
+ */
+export const hasOrigin = (root: string): boolean => git(root, "remote", "get-url", "origin") !== null;
+
+/**
+ * Whether any configuration that git reads here gives a remote an address, by whatever name: `git remote` alone also
+ * names one that has none. Where git does not say, there is one: `git config` ends with an error where it finds nothing
+ * too, so `git remote` tells the two apart.
+ */
+export const hasRemoteAddress = (root: string): boolean =>
+  git(root, "remote") === null ||
+  git(root, "config", "--name-only", "--get-regexp", "^remote\\..*\\.(push)?url$") !== null;
+
+/**
  * Undefined where the profile says that anyone can read the repository, or where the plugin knows no host to ask and the
  * repository counts as private. It counts so where both profiles say that not everyone can read it, or where the profile
- * names no host and there is no `origin` either: a profile may be older than that one.
+ * names no host and there is neither an `origin` nor the address of another remote: a profile may be older than these.
  */
 export function readersFor(project: Project, ask = askReaders): Readers | "unsaid" | undefined {
   const { root, profile } = project;
   if (profile.public === true) return undefined;
   if (hostToAsk(project) !== null) return ask(project);
-  const elsewhere = profile.provider !== "none" || git(root, "remote", "get-url", "origin") !== null;
+  const elsewhere = profile.provider !== "none" || hasOrigin(root) || hasRemoteAddress(root);
   return elsewhere && profile.public === null ? "unsaid" : undefined;
 }
 

@@ -1,4 +1,6 @@
 import assert from "node:assert/strict";
+import { mkdirSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { unknownHostLines, projectLines, readersLine } from "./host-lines.ts";
 import { type Pipeline, pipelineLine } from "../quality/pipeline.ts";
 import { asker, HOST_SECONDS, isPipeline, spawner, unknownBy } from "../../base/host.ts";
@@ -6,7 +8,7 @@ import type { SpawnSyncReturns } from "../../base/programs.ts";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { type Readers, readersFor } from "../../base/readers.ts";
-import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, startsOfGit, temporaryFolder } from "../../base/testing.ts";
 import { test } from "node:test";
 import { lineOf } from "../../base/report.ts";
 
@@ -216,6 +218,7 @@ test("a command that holds a backquote is shown whole as code", () => {
 });
 
 const never = (): Readers => assert.fail("no host is asked");
+const countsIn = (root: string): boolean => readersFor(projectAt(root), never) === "unsaid";
 
 test("a profile that names no host settles nothing once the repository has an origin", () => {
   const project = projectAt(joinedProject());
@@ -232,6 +235,65 @@ test("a profile that names no host settles nothing once the repository has an or
     /^wrong {4}the host: the repository has an `origin`, and the profile names none\./m,
   );
   assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);
+});
+
+test("a remote by any name keeps a repository from counting as private, until the profile says who can read it", () => {
+  const project = projectAt(joinedProject());
+  const doctorSays = (saidPublic: boolean | null): string =>
+    projectLines({ ...project, profile: { ...project.profile, public: saidPublic } })
+      .map(lineOf)
+      .join("\n");
+  const unsaid = /^unknown {2}whether anyone can read the repository: .+ committed as its count alone\./m;
+  assert.doesNotMatch(doctorSays(null), unsaid);
+  mustGit(project.root, "remote", "add", "elsewhere", "https://example.invalid/team/project.git");
+  assert.equal(readersFor(project, never), "unsaid");
+  assert.match(doctorSays(null), unsaid);
+  assert.doesNotMatch(doctorSays(null), /^wrong {4}the host/m);
+  assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);
+  assert.doesNotMatch(doctorSays(false), unsaid);
+  // Where git gives no answer, as in a folder that is no repository, a remote is taken to be there.
+  assert.equal(readersFor({ ...project, root: temporaryFolder() }, never), "unsaid");
+});
+
+test("a remote counts where git has an address for it, wherever that is written, and not for another key of its", (context) => {
+  const root = joinedProject();
+  const address = "https://example.invalid/team/project.git";
+  const configure = (...args: string[]): string => mustGit(root, "config", ...args);
+  const counts = (): boolean => countsIn(root);
+  context.after(() => configure("--global", "--remove-section", "remote.origin"));
+  configure("--global", "remote.origin.prune", "true");
+  configure("remote.elsewhere.prune", "true");
+  assert.equal(mustGit(root, "remote"), "elsewhere\norigin");
+  assert.equal(counts(), false);
+
+  for (const key of ["url", "pushurl"]) {
+    configure(`remote.elsewhere.${key}`, address);
+    assert.equal(counts(), true, key);
+    configure("--unset", `remote.elsewhere.${key}`);
+    assert.equal(counts(), false, key);
+  }
+  configure("--global", "remote.shared.url", address);
+  assert.equal(counts(), true);
+  configure("--global", "--remove-section", "remote.shared");
+});
+
+test("an `origin` counts wherever git answers for it, and the doctor asks for it once", () => {
+  const described = joinedProject();
+  assert.equal(countsIn(described), false);
+  // Git's old files describe it, and neither a configuration nor `git remote` names it.
+  const old = join(described, ".git", "remotes");
+  mkdirSync(old, { recursive: true });
+  writeFileSync(join(old, "origin"), "URL: https://example.invalid/team/project.git\n");
+  assert.equal(mustGit(described, "remote"), "");
+  assert.equal(countsIn(described), true);
+
+  const unaddressed = joinedProject();
+  mustGit(unaddressed, "config", "remote.origin.prune", "true");
+  assert.equal(countsIn(unaddressed), true);
+
+  const project = projectAt(joinedProject());
+  const starts = startsOfGit(() => projectLines(project));
+  assert.equal(starts.filter((words) => /\bremote get-url\b/.test(words)).length, 1, starts.join("\n"));
 });
 
 test("a branch that names another host, or none, has the merged one asked who reads the repository", () => {
