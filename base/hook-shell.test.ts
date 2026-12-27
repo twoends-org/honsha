@@ -178,6 +178,36 @@ test("the guard stands on a profile that the commands refuse, in a folder inside
   assert.equal(shell(join(repository, "part"), "git push origin main").status, 2);
 });
 
+test("in a folder with a profile of its own inside the repository, a line is judged by the profile at the top", () => {
+  const repository = temporaryRepository();
+  const at = (line: string): number | null => shell(join(repository, "part"), line).status;
+  commitFile(repository, "honsha.json", '{"provider": "github"}\n');
+  for (const inside of ["{}\n", '{"provider": "other", "defaultBranch": "x", "modulesOff": ["guards"]}\n']) {
+    commitFile(repository, "part/honsha.json", inside);
+    for (const line of ["gh pr merge 3", "git push --force", "git merge topic", "git push origin main"])
+      assert.equal(at(line), 2, `${line}, with ${inside}`);
+    assert.equal(at("gh pr list"), 0);
+  }
+  // What the top's turns off, or does not name, is off there too.
+  commitFile(repository, "honsha.json", '{"provider": "other", "modulesOff": ["guards"]}\n');
+  commitFile(repository, "part/honsha.json", '{"provider": "github"}\n');
+  for (const line of ["gh pr merge 3", "git push --force"]) assert.equal(at(line), 0, line);
+});
+
+test("a program is known by the command that runs it, with quotes or a backslash in its name, and not by the text", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", '{"provider": "github"}\n');
+  for (const line of [
+    'g"h" pr merge 3',
+    'git status; g"h" pr merge 3',
+    "g'i't push --force",
+    "g\\h pr merge 3",
+    "gi\\t push --force",
+  ])
+    assert.equal(shell(repository, line).status, 2, line);
+  assert.deepEqual(shell(repository, 'echo "gh pr merge 3; git push --force"'), { status: 0, errors: "" });
+});
+
 test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", '{"defaultBranch": "main", "provider": "github", "notAKey": 1}\n');

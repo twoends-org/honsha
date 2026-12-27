@@ -32,7 +32,9 @@ test("a push to the default branch, a forced one and one past the guard are refu
     assert.match(shell(`git push ${forced}`) ?? "", /never rewrites what the remote holds/, forced);
   assert.match(shell("git push --no-verify origin work/0007-add-login") ?? "", /never skips the pre-push guard/);
   assert.match(shell("git -c core.hooksPath=/dev/null push origin x") ?? "", /never skips the pre-push guard/);
-  assert.match(shell("C:\\Git\\cmd\\git.exe push --force") ?? "", /never rewrites/);
+  // Bash runs a path of Windows between quotes alone: without them it takes the backslashes away.
+  for (const path of ['"C:\\Git\\cmd\\git.exe"', "'C:\\Git\\cmd\\git.exe'", "C:/Git/cmd/git.exe"])
+    assert.match(shell(`${path} push --force`) ?? "", /never rewrites/, path);
 });
 
 test("git's own options, and the values that they take, do not hide the subcommand", () => {

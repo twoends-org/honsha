@@ -7,7 +7,7 @@ import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
-import { findProjectRoot, holdsProfile } from "./paths.ts";
+import { holderOf, holdsProfile, judgedRoot } from "./paths.ts";
 
 /**
  * The one JSON object that the platform gave the hook on stdin, or null for anything else: no input, no JSON, a list,
@@ -25,21 +25,20 @@ export function readInput(): Record<string, unknown> | null {
 
 /**
  * The folder of the profile that a guard of the repository stands on from `folder`, or null where none: the project
- * that `findProjectRoot` finds, or, where the repository or worktree that holds `folder` has no profile, the main
+ * that `judgedRoot` finds, or, where the repository or worktree that holds `folder` has no profile at its top, the main
  * folder of the repository that it shares, where that one holds one. Branches, remotes, configuration and git's own
  * folder are the repository's and no worktree's alone, so a worktree of a branch without a profile is guarded as its
  * main folder is. The main folder is the one that holds the common folder of git, where that is named `.git`; it is
  * only asked for its profile, and compared with no path. Git is asked only in a folder that is there.
  */
 export function guardedRoot(folder: string): string | null {
-  const root = findProjectRoot(folder);
-  if (root !== null || !existsSync(folder)) return root;
+  const root = judgedRoot(folder);
+  if ((root !== null && holderOf(root) === null) || !existsSync(folder)) return root;
   const common = git(folder, "rev-parse", "--git-common-dir");
-  if (common === null) return null;
+  if (common === null) return root;
   const shared = resolve(folder, common);
-  if (basename(shared) !== ".git") return null;
   const main = dirname(shared);
-  return holdsProfile(main) ? main : null;
+  return basename(shared) === ".git" && holdsProfile(main) ? main : root;
 }
 
 /**

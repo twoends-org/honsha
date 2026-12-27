@@ -42,6 +42,19 @@ test("a repository without a profile, nested in a project's folder or not, and a
   assert.equal(guardedRoot(join(nested, "gone")), null);
 });
 
+test("a profile below the top of its repository is judged by where neither the top nor the main folder holds one", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "part/honsha.json", "{}\n");
+  mustGit(repository, "branch", "side");
+  const part = join(repository, "part");
+  assert.equal(guardedRoot(part), part);
+  commitFile(repository, "honsha.json", "{}\n");
+  assert.equal(guardedRoot(part), repository);
+  // In a worktree whose top holds none, the main folder's comes before it.
+  mustGit(repository, "worktree", "add", ".side", "side");
+  assert.equal(real(guardedRoot(join(repository, ".side", "part"))), real(repository));
+});
+
 test("a worktree of a bare repository is not guarded by a profile beside the repository", () => {
   const source = temporaryRepository();
   commitFile(source, "a.txt", "a\n");

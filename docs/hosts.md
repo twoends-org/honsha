@@ -16,7 +16,9 @@ the person's:
   the security is not committed, and a session waits for their yes before it pushes the branch of a work.
 
 Nor is a command of the host's own program refused to a session there: the plugin holds the program of a host whose module is
-on, and looks at no other.
+on, and looks at no other. Where it cannot tell which host the profile names, as where `provider` is written wrong, it holds the
+program of each that it knows until that is put right, and a change that names another host is held to the one before until
+it is merged.
 
 ## What it gives
 

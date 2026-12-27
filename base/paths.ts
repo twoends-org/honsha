@@ -87,6 +87,28 @@ export function findProjectRoot(start: string): string | null {
   }
 }
 
+/** The repository that holds this folder inside it, where a `.git` lies above it and none beside it, or null. */
+export function holderOf(folder: string): string | null {
+  let top = folder;
+  while (!existsSync(join(top, ".git"))) {
+    const parent = dirname(top);
+    if (parent === top) return null;
+    top = parent;
+  }
+  return top === folder ? null : top;
+}
+
+/**
+ * The folder of the profile that a guard judges by from `start`: the one at the top of the repository where that holds
+ * one, whichever lies below it, and else the one that `findProjectRoot` finds. The commands refuse a profile below the
+ * top, and whoever may push a branch may add one: it moves no guard.
+ */
+export function judgedRoot(start: string): string | null {
+  const root = findProjectRoot(start);
+  const top = root === null ? null : holderOf(root);
+  return top !== null && holdsProfile(top) ? top : root;
+}
+
 /** Where `findProjectRoot` looked from `folder` and found no profile, for a message that begins with it. */
 export function noProfileAt(folder: string): string {
   return `no ${PROFILE_FILE} at or above ${folder}, up to the top of the repository or worktree that holds it`;

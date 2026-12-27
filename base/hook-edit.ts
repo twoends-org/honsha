@@ -5,7 +5,7 @@
 // edit.
 import { dirname, relative, resolve } from "node:path";
 import { endHook, isInGit, readInput, unreadRefusal } from "./hook.ts";
-import { findProjectRoot, onAnotherHost, PROFILE_FILE } from "./paths.ts";
+import { judgedRoot, onAnotherHost, PROFILE_FILE } from "./paths.ts";
 import { guardedProject, isUnreadable } from "./project.ts";
 import { modulesOn } from "./registry.ts";
 import { slashes } from "./text.ts";
@@ -34,7 +34,7 @@ function refusal(): string | null {
   // A file under a folder `.git` is judged from the folder that holds the first one, as that folder's other files are:
   // a `.git` that a line made inside git's own folder would otherwise end the climb there, and open that folder.
   const inGit = /^(.*?[\\/])\.git(?:[\\/]|$)/i.exec(file);
-  const root = findProjectRoot(inGit?.[1] ?? dirname(file));
+  const root = judgedRoot(inGit?.[1] ?? dirname(file));
   if (root === null || !isInGit(root)) return null;
   const path = slashes(relative(root, file));
   // Git's own folder holds what the plugin's commands keep, the reviewers' verdicts among it, and git's hooks. Where

@@ -340,7 +340,7 @@ export interface ShellLine {
 
 /** Which commands of a program a session is refused. */
 export interface ShellGuard {
-  /** Its name. A line that does not name it is not judged. */
+  /** Its name. A line is judged where one of its commands runs it, and where they cannot be told, where the text names it. */
   program: string;
   /** Why the line is refused, or null. */
   refused(line: ShellLine): string | null;

@@ -39,7 +39,9 @@
    base that one module alone uses is that module's.
 5. The module of a host is on where the profile's `provider` names it, and `modulesOff` takes no name of one. What the others
    need of a host they ask for through `base/host.ts`, and none names one. What is particular to a host is its module's
-   alone, the commands of its program among it: where no profile names the host, the plugin does not look at that program.
+   alone, the commands of its program among it: where the profile names another host or none, the plugin does not look at
+   that program. Where it is not known which host that is, as where the profile cannot be read or writes the name wrong, or the
+   clone does not know origin's default branch, the program of each is held.
 6. A module that is off offers no command, checks nothing and says nothing, and its keys stay valid in the profile. The
    start of a session and `honsha doctor` name it: what does not run is never silent.
 7. A change that turns a module off is still held to it, until the default branch has the change. So a change that names another
@@ -77,7 +79,8 @@ Each stops a mistake, and something gets past each.
 - The shell guard and `pre-push` stand on the default branch that the folder's profile names and on the one that a remote
   names as its default.
 - A profile that another key makes invalid switches no guard off: each reads the keys that it needs alone. In a worktree
-  whose branch holds no profile, the shell guard stands on that of the repository's main folder.
+  whose branch holds no profile, the shell guard stands on that of the repository's main folder. In a folder inside a
+  repository, both guards of a session's tools stand on the profile at the repository's top, whatever one below it says.
 - A guard that is given an input that is no JSON object refuses the call, and has the session tell the person. A hook
   that fails by itself stops nothing, and its error is shown.
 - Where a repository has a git hook of its own in one of the three places, the plugin touches nothing and the person

@@ -188,9 +188,10 @@ function commandsOf(line: string): string[][] | string {
       const end = line.indexOf("\n", at);
       at = end === -1 ? line.length : end - 1;
     } else if (char === "\\") {
-      // It takes the next sign as it is, no quote and the start of no command; before a line end, the line goes on.
+      // It takes the next sign as it is, no quote and the start of no command; before a line end, the line goes on. Between
+      // double quotes it stays before a sign that means nothing there.
       const lineEnd = /^\r?\n/.exec(line.slice(at + 1, at + 3));
-      if (lineEnd === null) word += /["'`$\\]/.test(next) ? next : char + next;
+      if (lineEnd === null) word += top !== '"' || /["`$\\]/.test(next) ? next : char + next;
       at += lineEnd === null ? 1 : lineEnd[0].length;
     } else if (char === "`") {
       if (top === "`") substituted();

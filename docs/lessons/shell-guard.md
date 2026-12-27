@@ -16,7 +16,7 @@
 
 - Symptom: once a folder was judged by the repository or worktree that holds it, the shell guard stood aside in a worktree whose branch holds no profile, though from there a line reaches the same branches, remotes and git's own folder as from the project's main folder.
 - Cause: the edit guard judges files, which are a worktree's own; the shell guard judges lines of git, whose branches, remotes, configuration and hooks the worktrees of a repository share.
-- Do: find a project for a worktree's files with findProjectRoot, and for what the repository shares with guardedRoot in base/hook.ts, judging by the branch of the session's own folder.
+- Do: find a project for a worktree's files with judgedRoot in base/paths.ts, and for what the repository shares with guardedRoot in base/hook.ts, judging by the branch of the session's own folder.
 
 ## 2026-12-24
 

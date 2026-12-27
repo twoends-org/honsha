@@ -146,7 +146,6 @@ const DEFAULT_ACTIVITIES: Record<Activity, Setting> = {
   review: { effort: "xhigh" },
 };
 
-/** The keys of the base, given the modules that can be turned off. */
 /** What `provider` may name: a host that the plugin knows, another one, or none. */
 const providersOf = (modules: Module[]): string[] => [
   ...modules.filter(({ host }) => host !== undefined).map(({ name }) => name),
@@ -154,6 +153,7 @@ const providersOf = (modules: Module[]): string[] => [
   "none",
 ];
 
+/** The keys of the base, given the modules that can be turned off. */
 const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
   const names = modules
     .filter((module) => module.always !== true && module.host === undefined)

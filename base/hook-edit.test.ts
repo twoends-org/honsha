@@ -68,6 +68,10 @@ test("the guard stands on a profile that the commands refuse, in a folder inside
   const repository = temporaryRepository();
   commitFile(repository, "part/honsha.json", "{}\n");
   assert.equal(edit(join(repository, "part"), { file_path: "src/new.ts" }).status, 2);
+  // Where the top holds one too, that one says what is off.
+  commitFile(repository, "honsha.json", "{}\n");
+  commitFile(repository, "part/honsha.json", '{"modulesOff": ["flow"]}\n');
+  assert.equal(edit(join(repository, "part"), { file_path: "src/new.ts" }).status, 2);
 });
 
 test("a file outside the project is not the project's, wherever the session is", () => {
