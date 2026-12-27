@@ -4,7 +4,7 @@
 import { git } from "../../base/git.ts";
 import type { ShellLine } from "../../base/module.ts";
 import { isBranchName } from "../../base/profile.ts";
-import { guardedKeys } from "../../base/project.ts";
+import { guardedKeys, SAID_DEFAULT } from "../../base/project.ts";
 import { withoutSubstituted, namesLong, runs, type ShellCommand, SUBSTITUTED } from "../../base/shell-line.ts";
 
 interface ShellAttempt {
@@ -113,21 +113,37 @@ function skipsHooks(subcommand: string, options: string[], rest: string[], line:
 
 const CONFIG_LONG_VALUED = ["file", "blob", "type", "value", "url", "default", "comment"];
 
+const FORBIDDEN_KEYS = [
+  {
+    key: "core.hooksPath",
+    why:
+      "git would leave the plugin's hooks, and with them the pre-push guard, the commit check and the secret check. " +
+      "Leave it as it is; where the project needs hooks of its own, ask the person, and `honsha init --hooks integrate` " +
+      "keeps them beside the plugin's.",
+  },
+  {
+    key: SAID_DEFAULT,
+    why:
+      "it is the person's word on the branch that they merge into, and every change is held to it. Ask them which " +
+      "branch it is, and give them the line: they run it in a terminal of their own.",
+  },
+];
+
 /**
- * `core.hooksPath` moves git off the plugin's hooks. It is set where a value follows its name and no option reads or
- * unsets it; the value of an option is neither name nor value, and no option.
+ * A key is set where a value follows its name, which git takes in any capitals, and no option reads or unsets it; the
+ * value of an option is neither name nor value, and no option.
  */
-function setsHooksPath(rest: string[]): boolean {
+function forbiddenKeySet(rest: string[]): (typeof FORBIDDEN_KEYS)[number] | null {
   const named: string[] = [];
   for (let at = 0; at < rest.length; at++) {
     const given = rest[at] ?? "";
     const word = withoutSubstituted(given);
-    if (/^--(get|unset)/.test(word)) return false;
+    if (/^--(get|unset)/.test(word)) return null;
     if (/^-[ft]$/.test(given) || namesLong(given, CONFIG_LONG_VALUED)) at++;
     else if (!word.startsWith("-")) named.push(word);
   }
-  const name = named.findIndex((word) => /^core\.hookspath$/i.test(word));
-  return name !== -1 && name < named.length - 1;
+  const followed = new Set(named.slice(0, -1).map((word) => word.toLowerCase()));
+  return FORBIDDEN_KEYS.find(({ key }) => followed.has(key.toLowerCase())) ?? null;
 }
 
 function pushRefusal(rest: string[], branch: string, defaultBranch: string): string | null {
@@ -177,13 +193,8 @@ export function gitRefusal({ line, commands, branch, defaultBranch }: ShellAttem
     const written = new Set(rest.map(withoutSubstituted));
     const skipped = SKIPPED_HOOKS.get(subcommand);
     if (skipped !== undefined && skipsHooks(subcommand, options, rest, line)) return skipped;
-    if (subcommand === "config" && setsHooksPath(rest)) {
-      return (
-        "`core.hooksPath` is never set from here: git would leave the plugin's hooks, and with them the pre-push " +
-        "guard, the commit check and the secret check. Leave it as it is; where the project needs hooks of its own, " +
-        "ask the person, and `honsha init --hooks integrate` keeps them beside the plugin's."
-      );
-    }
+    const forbidden = subcommand === "config" ? forbiddenKeySet(rest) : null;
+    if (forbidden !== null) return `\`${forbidden.key}\` is never set from here: ${forbidden.why}`;
     if (!ON_BRANCH.has(subcommand)) continue;
     if (subcommand === "push") {
       const refusal = pushRefusal(rest, onDefault ? defaultBranch : branch, defaultBranch);

@@ -70,8 +70,8 @@ Each stops a mistake, and something gets past each.
   share.
 - **Shell lines** (`base/hook-shell.ts`). The base tells the commands of a line apart (`base/shell-line.ts`), and each module
   judges those of one program: `guards` those of git, a merge into the default branch, a push to it, a forced push, a hook
-  skipped; the module of the host those of the host's program, of which each that is not on its list of what a session runs
-  is refused, so a merge, an approval, a change of the settings or of the account, and by the base each that `xargs` starts,
+  skipped, the person's word on the branch that they merge into (`honsha.defaultBranch`) written for them; the module of the
+  host those of the host's program, of which each that is not on its list of what a session runs is refused, so a merge, an approval, a change of the settings or of the account, and by the base each that `xargs` starts,
   since the line does not show all its words. A line of PowerShell that names a program
   which is judged is sent to Bash. The line is read as text: one built on purpose gets past it.
 - **Commands of the plugin** (`base/cli.ts`; always): one that is the person's alone does not start in a session of Claude Code,

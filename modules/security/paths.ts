@@ -4,15 +4,21 @@ import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
 import { shownName } from "../../base/text.ts";
 
-/** No path of git holds it, so a hyphen of the path's own parts no word: `cost-per-mission` is no `permission`. */
+/**
+ * No path of git holds it, so a hyphen of the path's own parts no word but where the list has one: `cost-per-mission`
+ * is no `permission`.
+ */
 const PARTED = "\0";
 
 /**
  * Between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. A word may be parted
- * itself, as `worded` leaves the `signin` of `SignInForm`.
+ * itself, as `worded` leaves the `password` of `PassWord`. One with a hyphen in the list is written in two parts too, or
+ * in one: `sign-in` is found in `sign_in.rb` and in `signin.ts`.
  */
-const word = (words: string): RegExp =>
-  new RegExp(`(^|[/._${PARTED}-])(${words.replaceAll(/[a-z](?=[a-z])/g, `$&${PARTED}?`)})([/._${PARTED}-]|$)`, "i");
+function word(words: string): RegExp {
+  const parted = words.replaceAll(/[a-z](?=[a-z])/g, `$&${PARTED}?`).replaceAll("-", `[_${PARTED}-]?`);
+  return new RegExp(`(^|[/._${PARTED}-])(${parted})([/._${PARTED}-]|$)`, "i");
+}
 
 /**
  * Parts the words that capitals and digits join, so that `AuthService`, `JWTValidator` and `oauth2` hold the words that
@@ -37,13 +43,13 @@ const NAMED_ONLY = /^docs\/|\.(md|mdx|txt|css|scss|sass|less|svg|png|jpe?g|gif|w
 const SENSITIVE_WORDS: [RegExp, string][] = [
   [
     word(
-      "auth|authn|authz|authentication|authorization|authorisation|login|logout|signin|signup|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies",
+      "auth|authn|authz|authentication|authorization|authorisation|log-in|log-out|sign-in|sign-up|sign-out|session|sessions|password|passwords|passwd|credential|credentials|oauth|oidc|saml|sso|jwt|permission|permissions|acl|rbac|role|roles|policy|policies",
     ),
     "authentication, sessions or permissions",
   ],
   [
     word(
-      "secret|secrets|token|tokens|apikey|crypto|cryptography|encrypt|encryption|decrypt|cipher|certificate|certificates",
+      "secret|secrets|token|tokens|api-key|api-keys|crypto|cryptography|encrypt|encryption|decrypt|cipher|certificate|certificates",
     ),
     "secrets or cryptography",
   ],

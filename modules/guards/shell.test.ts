@@ -118,6 +118,27 @@ test("a line that sets core.hooksPath with git config is refused, and one that r
   for (const line of fine) assert.equal(shell(line), null, line);
 });
 
+test("a line that writes the person's word on the branch that they merge into is refused, and one that reads it goes on", () => {
+  const sets = [
+    "git config honsha.defaultBranch develop",
+    "git config --local HONSHA.defaultbranch develop",
+    "git config set honsha.defaultBranch develop",
+    "git config --add honsha.defaultBranch develop",
+    "git -C . config --replace-all honsha.defaultBranch develop",
+    'git fetch origin && git config honsha.defaultBranch "$(git branch --show-current)"',
+  ];
+  for (const line of sets)
+    assert.match(shell(line) ?? "", /^`honsha\.defaultBranch` is never set from here: it is the person's word/, line);
+  const fine = [
+    "git config honsha.defaultBranch",
+    "git config --local --get honsha.defaultBranch",
+    "git config get honsha.defaultBranch",
+    'git commit -m "docs: say who runs git config honsha.defaultBranch develop"',
+    "git config init.defaultBranch develop",
+  ];
+  for (const line of fine) assert.equal(shell(line), null, line);
+});
+
 test("a commit, a merge and a push that keep the plugin's git hooks go on", () => {
   const fine = [
     'git commit -m "feat: x"',

@@ -89,7 +89,7 @@ that were joined. Every worktree of the clone shares them, and the next publicat
 ### In git's own folder
 
 In the clone's own configuration, `honsha.defaultBranch`: the branch that the person said they merge into, where origin's
-default one holds no profile.
+default one holds no profile. They write it, or `honsha init --branch` does as the project joins.
 
 In a folder `honsha/` inside git's own: the worktree's, but for what is marked as shared, which every worktree of the clone
 reads.

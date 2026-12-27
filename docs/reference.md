@@ -94,7 +94,12 @@ is looked for on origin's own default branch, or with no origin on `main` or `ma
 Where you added the remote by hand, the clone may not know which one origin's is: the commands then stop, and say what to run.
 They stop too while origin's own holds no `honsha.json` and yours names another branch, as in a clone of a project that joined
 on `develop`: if that is where you merge, run `git config honsha.defaultBranch develop`, once in each clone. `honsha init --branch`
-does it in the one where the project joins.
+does it in the one where the project joins. It is your word: while the commands stop, a session is refused that line even where
+`modulesOff` names `guards`.
+Once you said a branch so, its `honsha.json` is the merged one: it says the default branch whatever a change says in its own, and a
+module is off only where both turn it off. Until that branch holds one, the change's own says both, as in a project that joins,
+and has to name that branch. As soon as origin's own default branch holds one, that one is the merged one, and what you said
+counts no more.
 `setup` is always on, and the module of a host follows `provider`.
 
 ## What it wants of the host

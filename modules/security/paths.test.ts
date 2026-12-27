@@ -138,7 +138,34 @@ test("capitals tell no two sensitive paths apart, as on the disks that take them
     "src/Author.java",
     "src/ApiKeyboard.ts",
     "src/cost-per-mission.ts",
+  ])
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
+});
+
+test("a word of two parts is found however a name writes it, and in no longer word", () => {
+  for (const path of [
+    "app/api_key.py",
+    "app/API_KEYS.py",
+    "src/api-key.ts",
+    "src/apikeys.ts",
+    "src/sign-in/page.tsx",
+    "app/controllers/sign_in_controller.rb",
+    "src/Sign-Up.tsx",
+    "src/sign-out.ts",
+    "src/signin.ts",
+    "src/log_in.py",
+    "src/log-out-button.tsx",
+    // It tells of no sign-in: the two words side by side are enough, at the cost of a reader.
     "src/log-in-production.ts",
+  ])
+    assert.equal(sensitiveReasons([path], []).length, 1, path);
+  for (const path of [
+    "src/api_keyboard.ts",
+    "src/rapid-keys.ts",
+    "src/design-in.ts",
+    "src/blog-in-depth.ts",
+    "src/log-input.ts",
+    "src/sign/in.ts",
   ])
     assert.deepEqual(sensitiveReasons([path], []), [], path);
 });

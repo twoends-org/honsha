@@ -13,10 +13,11 @@ const guards: Module = {
   competences: [
     "No merge into the default branch and no push to it by a session",
     "No history rewritten on the host, and no git hook skipped",
+    "The person's word on the branch that they merge into, never written for them",
     "The form of a commit's first line, by Conventional Commits",
   ],
   without:
-    "nothing here stops a session from merging into the default branch, pushing to it, rewriting what the host holds or skipping a hook: only what the host itself refuses",
+    "nothing here stops a session from merging into the default branch, pushing to it, rewriting what the host holds, skipping a hook or writing the person's word on which branch that is: only what the host itself refuses",
   rules: ({ profile }) => [
     `Never merge or push to \`${profile.defaultBranch}\`, force-push or skip a hook, even when asked.`,
   ],
