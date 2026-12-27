@@ -332,10 +332,37 @@ test("it says so where the profile names a default branch that the repository do
   );
   // A clone may hold the branch as origin's alone, and a repository with no commit yet has no branch to miss.
   mustGit(project, "update-ref", "refs/remotes/origin/trunk", "HEAD");
+  mustGit(project, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/trunk");
   assert.doesNotMatch(shown(project), /the default branch:/);
   const empty = temporaryRepository();
   writeFileSync(join(empty, "honsha.json"), "{}\n");
   assert.doesNotMatch(shown(empty), /the default branch:/);
+  // One that this branch alone names is said, with the one that counts.
+  const other = joinedProject();
+  mustGit(other, "switch", "--quiet", "--create", "dev");
+  commitFile(other, "honsha.json", '{"defaultBranch": "dev"}\n');
+  assert.match(
+    shown(other),
+    /^unknown {2}the default branch: honsha\.json names `dev` here, and the one that was merged names `main`, which stands until this one is merged\. .+`git remote set-head origin --auto` tells the clone$/m,
+  );
+  // A name that is written wrong is said before it is merged too.
+  commitFile(other, "honsha.json", '{"defaultBranch": "dve"}\n');
+  assert.match(shown(other), /^wrong {4}the default branch: `dve` is not a branch of this repository, /m);
+  // The branch that was merged into has another name by now.
+  commitFile(other, "honsha.json", '{"defaultBranch": "dev"}\n');
+  mustGit(other, "switch", "--quiet", "main");
+  commitFile(other, "honsha.json", '{"defaultBranch": "old"}\n');
+  mustGit(other, "switch", "--quiet", "dev");
+  assert.match(
+    shown(other),
+    /^unknown {2}the default branch: the honsha\.json that was merged names `old`, which is no branch here, so `dev` counts, as it says here: have that merged$/m,
+  );
+  // Nothing tells which branch the person merges into.
+  mustGit(other, "branch", "--quiet", "--delete", "--force", "main");
+  assert.match(
+    shown(other),
+    /^unknown {2}the default branch: the one that changes are merged into holds no honsha\.json in this clone, or is not known, so `dev` counts, /m,
+  );
 });
 
 test("in a project it says the model and the effort of each activity, and outside one it says none", () => {

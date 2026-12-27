@@ -3,7 +3,14 @@ import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { markChecked } from "./checked.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../../base/testing.ts";
+import {
+  commitFile,
+  givenOrigin,
+  isolateGit,
+  joinedProject,
+  temporaryFolder,
+  temporaryOrigin,
+} from "../../base/testing.ts";
 import { NOT_READY, workCheck, workClose, workReopen } from "./close.ts";
 import { recordClose } from "./closed.ts";
 import { workLane } from "./open.ts";
@@ -44,7 +51,7 @@ test("a work closes on the commit that a check passed on, and on no later one", 
 test("a status that says closed, and that the close did not write, closes nothing and pushes nothing", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "other" });
-  mustGit(repository, "remote", "add", "origin", remote);
+  givenOrigin(repository, remote);
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   const file = join(repository, "docs", "work", "0001-add-login.md");

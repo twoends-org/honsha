@@ -3,7 +3,7 @@
 
 import { countFindings, findingsLine, type Report, reportText } from "../../base/findings.ts";
 import { isObject } from "../../base/json.ts";
-import { laidOut } from "../../base/markdown.ts";
+import { fencesIn, laidOut } from "../../base/markdown.ts";
 import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
 import { asSection, oneLine, shownName, withoutFolders } from "../../base/text.ts";
 
@@ -314,14 +314,24 @@ function roundLine(round: Round, unverified: number): string {
 /** The parts of a report that outlive the review: what it found and did not see corrected. */
 const LEFT_OPEN = ["Findings", "Weak points"];
 
-/** The lines under one heading of a report, or none where the heading is missing or says "none". */
+/** The lines under a heading, up to the next one, or null where it is not there. A line that is `quoted` is no heading. */
+function under(lines: string[], heading: string, quoted: boolean[]): string[] | null {
+  const start = lines.findIndex(
+    (line, at) => quoted[at] !== true && line.trim().toLowerCase() === `## ${heading.toLowerCase()}`,
+  );
+  if (start < 0) return null;
+  const end = lines.findIndex((line, at) => at > start && quoted[at] !== true && line.startsWith("## "));
+  return lines.slice(start + 1, end < 0 ? undefined : end);
+}
+
+/**
+ * The lines under one heading of a report, or none where the heading is missing or says "none". One inside a fenced block is
+ * no heading, but where the report has it nowhere else: a block that its reviewer forgot to close hides none.
+ */
 function partOf(report: string, heading: string): string[] {
   const lines = report.replaceAll("\r\n", "\n").split("\n");
-  const start = lines.findIndex((line) => line.trim().toLowerCase() === `## ${heading.toLowerCase()}`);
-  if (start < 0) return [];
-  const rest = lines.slice(start + 1);
-  const end = rest.findIndex((line) => line.startsWith("## "));
-  const body = (end < 0 ? rest : rest.slice(0, end)).join("\n").trim();
+  const quoted = fencesIn(lines).map((fence) => fence !== null);
+  const body = (under(lines, heading, quoted) ?? under(lines, heading, []) ?? []).join("\n").trim();
   return body === "" || /^none\.?$/i.test(body) ? [] : body.split("\n");
 }
 

@@ -42,7 +42,13 @@
    on, so that a wrong `provider` lifts none.
 6. A module that is off offers no command, checks nothing and says nothing, and its keys stay valid in the profile. The
    start of a session and `honsha doctor` name it: what does not run is never silent.
-7. A change that turns a module off is still held to it, until the default branch has the change. A skill cannot be
+7. A change that turns a module off is still held to it, until the default branch has the change. So is one that names
+   another default branch: the one that counts is what the profile names on origin's own default branch, and in a
+   repository with nothing of origin's on the first there of `main` and `master`. The folder's profile says it only where that
+   one holds none, as in a project that is joining, or names a branch that is not here (`base/project.ts`): so in a project
+   with no origin whose branch has neither name nothing holds a branch that names itself, and `honsha doctor` says so. A clone
+   that does not know origin's default branch, as one whose remote was added by hand, guesses none, unless `main` or `master`
+   is the one branch that origin has there: no command runs until `git remote set-head origin --auto`, and every guard is on, git's hooks among them. A skill cannot be
    hidden for one project: each opens with the module that it belongs to, and stops where that one is off.
 
 `dev/shape.test.ts` holds the first two, and the fourth in the scripts alone; `dev/hosts.test.ts` and `dev/without.test.ts`
@@ -65,7 +71,8 @@ Each stops a mistake, and something gets past each.
   **`commit-msg`** (`guards`): a first line that is not in the form of Conventional Commits. **`pre-commit`** (`security`): a
   commit that adds what gitleaks takes for a secret, unless gitleaks is missing or fails. `--no-verify` gets past the three.
 
-- The shell guard and `pre-push` stand on the profile's default branch and on the one that a remote names as its default.
+- The shell guard and `pre-push` stand on the default branch that the folder's profile names and on the one that a remote
+  names as its default.
 - A profile that another key makes invalid switches no guard off: each reads the keys that it needs alone. In a worktree
   whose branch holds no profile, the shell guard stands on that of the repository's main folder.
 - A guard that is given an input that is no JSON object refuses the call, and has the session tell the person. A hook

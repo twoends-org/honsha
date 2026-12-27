@@ -166,6 +166,11 @@ export interface Assessor {
   /** The parts of its pack that are its own, as lines of Markdown. */
   pack(project: Project, tracked: string[]): string[];
   confidential: boolean;
+  /**
+   * The heading of the section of its answer that no commit holds, whoever reads the repository: it is kept with the whole
+   * report on the machine, and the person is told of it.
+   */
+  unsaid?: string;
 }
 
 export interface Measured {

@@ -28,8 +28,10 @@ what many changes made together.
    interface that others call or work that runs at the same time, consider what it names.
 4. Read the tests as code: what behaviour they state, what they leave out, and whether one would fail if the code
    were wrong. Read what the project's checks are, and what no check covers.
-5. Leave security to its own assessment. A hole that you happen to see you name in one line under "Not read", for
-   that assessment to judge.
+5. Leave security to its own assessment. What you happen to see that somebody could use against the project or its
+   users, or that weakens a safeguard, you name under "Security" alone, one line each, with no severity: that section
+   stays on this machine, and the rest of the report may be read by anyone. Neither a finding, nor the summary, nor
+   what became of an old finding speaks of it.
 
 A repository too large to read whole you read by its shape, and you say under "Not read" what you left. Never report
 as read what you did not open.
@@ -78,6 +80,10 @@ correct first.
 
 1. closed — a finding of the last report, and what closed it
 2. open — a finding of the last report that still stands
+
+## Security
+
+1. path/to/file.ts:42 — what you happened to see, and what somebody could do with it
 
 ## Not read
 

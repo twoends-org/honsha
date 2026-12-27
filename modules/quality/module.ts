@@ -12,6 +12,9 @@ const slow = () => load("./slow.ts") as typeof import("./slow.ts");
 const lines = () => load("./doctor.ts") as typeof import("./doctor.ts");
 const file = (name: string): string => join(import.meta.dirname, name);
 
+/** The heading under which the assessor names what it happened to see of the security, which is another's to assess. */
+const SECURITY = "Security";
+
 const quality: Module = {
   name: "quality",
   title: "the quality of the code and the project's checks",
@@ -59,7 +62,7 @@ const quality: Module = {
       what: "the quality of the code",
       title: "Quality assessment",
       report: "docs/quality/assessment.md",
-      headings: ["Summary", "Findings", "Not read"],
+      headings: ["Summary", "Findings", SECURITY, "Not read"],
       days: (project) => settingsOf(project).qualityAssessmentDays,
       measure: () => ({ said: [], pack: [], tell: null }),
       pack: (project) => {
@@ -68,6 +71,7 @@ const quality: Module = {
         return ["## The project's checks", "", `Nobody ran them for you: ${named}.`, ""];
       },
       confidential: false,
+      unsaid: SECURITY,
     },
   ],
   commands: [

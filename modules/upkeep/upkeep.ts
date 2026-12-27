@@ -9,6 +9,7 @@ import { dirname, join } from "node:path";
 import { keeperOf } from "../../base/keeper.ts";
 import { kindIn } from "../../base/files.ts";
 import { git, mustGit, mustGitNames } from "../../base/git.ts";
+import { fencesIn } from "../../base/markdown.ts";
 import type { Module, Text } from "../../base/module.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import type { Log, Project } from "../../base/project.ts";
@@ -112,8 +113,11 @@ const openAssessments = (project: Project): string[] =>
 function notes(root: string): string[] {
   if (kindIn(root, NOTES_FILE) !== "file") return [];
   const lines = readFileSync(join(root, NOTES_FILE), "utf8").split(/\r?\n/);
+  const fences = fencesIn(lines);
   // A note that a hand wrote with no mark is one too: a text with no list is one item, whole.
-  return itemsOf(lines.filter((line) => !line.startsWith("#"))).map((text) => `${NOTES_FILE}: ${cut(oneLine(text))}`);
+  return itemsOf(lines.filter((line, at) => fences[at] !== null || !line.startsWith("#"))).map(
+    (text) => `${NOTES_FILE}: ${cut(oneLine(text))}`,
+  );
 }
 
 /** The commit that the review reads the project from, or null where it reads the whole of it. */

@@ -138,6 +138,20 @@ test("a pass that answers a criterion with not met is a fail, whatever its first
   assert.equal(parseReport("pass 3f2a9c1\n\n## Earlier findings\n\n1. not met — old\n").verdict, "pass");
 });
 
+/** A report whose first criterion quotes a heading in a block, which ends with these lines. */
+const quoting = (close: string): string =>
+  `pass 3f2a9c1\n\n## Criteria\n\n1. met — it writes:\n\n   \`\`\`\n## Findings\n${close}\n2. not met — a.ts:1\n\n## Findings\n\nnone\n`;
+
+test("a heading that a report quotes in a fenced block ends no part of it, and a block that nothing closes hides none", () => {
+  assert.deepEqual(parseReport(quoting("   ```\n")).overruled, "criterion");
+  const opened = "pass 3f2a9c1\n\n## Summary\n\n~~~\nmeant to close\n\n## Criteria\n\n1. not met — a.ts:1\n";
+  assert.deepEqual(parseReport(opened).overruled, "criterion");
+  // The marks of a block that comes after pair with it, across the heading.
+  const across =
+    "pass 3f2a9c1\n\n## Criteria\n\n1. met — it writes:\n\n```\none\n\n## There before\n\n- a.ts:1\n\n```\ntwo\n```\n";
+  assert.ok(thereBefore(across) > 0);
+});
+
 /** What a report with these lines under "Criteria" leaves unverified of the criteria, by number, each with the reason. */
 function unverified(criteria: string, answers: string): [number, string][] {
   const report = `pass bbbbbbb\n\n## Criteria\n\n${answers}\n\n## Findings\n\nnone\n`;

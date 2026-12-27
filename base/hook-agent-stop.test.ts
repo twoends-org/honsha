@@ -167,12 +167,12 @@ test("an assessor's answer is kept and recorded the same way", () => {
   const sections = (names: string[]): string =>
     [`assessment ${head.slice(0, 7)}`, ...names.flatMap((name) => ["", `## ${name}`, "", "none"]), ""].join("\n");
 
-  const loose = ends(repository, "honsha:quality-assessor", sections(["Summary", "Findings"]));
+  const loose = ends(repository, "honsha:quality-assessor", sections(["Summary", "Findings", "Security"]));
   assert.equal(loose.status, 2);
   assert.match(loose.errors, /the quality assessment lacks "## Not read"/);
   assert.throws(() => assessRecord(repository, TODAY, () => {}), /no answer is kept for this assessment/);
 
-  ends(repository, "honsha:quality-assessor", sections(["Summary", "Findings", "Not read"]));
+  ends(repository, "honsha:quality-assessor", sections(["Summary", "Findings", "Security", "Not read"]));
   assert.match(
     capture((log) => assessRecord(repository, TODAY, log)),
     /^recorded quality: no finding\nThe assessment waits for security\. /,
@@ -200,7 +200,7 @@ test("a report that an agent hands back is kept as it is handed, and the agent's
   commitFile(assessed, "src.js", "export const ok = true;\n");
   const commit = mustGit(assessed, "rev-parse", "HEAD").slice(0, 7);
   assess(assessed, ["quality"], NOW, () => {});
-  const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n`;
+  const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Security\n\nnone\n\n## Not read\n\nnone\n`;
   const loose = handsBack(assessed, "honsha:quality-assessor", answer.replace("## Not read", "## Rest"));
   assert.equal(loose.status, 2);
   assert.match(loose.errors, /the quality assessment lacks "## Not read"/);
@@ -264,7 +264,7 @@ test("where the record of the round or of the assessment cannot be read, the hoo
   // Right in every field but its head, so that the check of the head alone refuses it.
   const written = JSON.parse(readFileSync(join(folder, "meta.json"), "utf8")) as object;
   writeFileSync(join(folder, "meta.json"), JSON.stringify({ ...written, head: "--output=x" }));
-  const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n`;
+  const answer = `assessment ${commit}\n\n## Summary\n\nnone\n\n## Findings\n\nnone\n\n## Security\n\nnone\n\n## Not read\n\nnone\n`;
   const refused = ends(assessed, "honsha:quality-assessor", answer);
   assert.equal(refused.status, 1);
   assert.ok(

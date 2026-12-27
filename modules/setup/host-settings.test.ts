@@ -332,9 +332,9 @@ test("what was seen is of one origin and one branch, and of no other, and names 
   assert.match(alertsIn(project), /^unknown /);
   mustGit(project, "remote", "set-url", "origin", address);
   assert.match(alertsIn(project), /^ok /);
-  const profile = join(project, "honsha.json");
-  const held = JSON.parse(readFileSync(profile, "utf8")) as object;
-  writeFileSync(profile, JSON.stringify({ ...held, defaultBranch: "trunk" }));
+  mustGit(project, "branch", "trunk");
+  const held = JSON.parse(readFileSync(join(project, "honsha.json"), "utf8")) as object;
+  commitFile(project, "honsha.json", JSON.stringify({ ...held, defaultBranch: "trunk" }));
   assert.match(alertsIn(project), /^unknown /);
 });
 

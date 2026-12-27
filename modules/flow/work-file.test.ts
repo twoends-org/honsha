@@ -228,6 +228,18 @@ test("a heading inside a code block opens no section", () => {
   const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
   assert.ok(!parseWork(fenced).sections.has("Not a section"));
   assert.deepEqual(workProblems(fenced), []);
+  // Nor in one that quotes the marks of another.
+  for (const [opens, quotes] of [
+    ["~~~", "```"],
+    ["````", "```"],
+  ] as const) {
+    const text = complete("standard").replace(
+      "People log in.",
+      `People log in.\n\n${opens}md\n${quotes}\n## Not a section\n${opens}`,
+    );
+    assert.ok(!parseWork(text).sections.has("Not a section"), opens);
+    assert.deepEqual(workProblems(text), []);
+  }
 });
 
 test("a heading of the author's inside the plan opens no section, and the approval under it is found", () => {

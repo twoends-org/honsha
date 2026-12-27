@@ -80,7 +80,8 @@ function ownOf(root: string, work: CurrentWork): OwnChange {
       const all = [...files, work.path];
       if (mustGit(root, "status", "--porcelain", "--", ...all) !== "") {
         mustGit(root, "add", "--", ...all);
-        mustGit(root, "commit", "--message", message);
+        // These files alone, whatever else is staged: a work of the quick lane has no review that would read it.
+        mustGit(root, "commit", "--message", message, "--", ...all);
       }
     },
     next: "run `honsha work check`, and do what its last lines say",

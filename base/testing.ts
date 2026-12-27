@@ -159,6 +159,13 @@ export const temporaryOrigin = (): string =>
     return folder;
   });
 
+/** Gives a repository a remote `origin` that holds its `main`, and that it knows the default branch of, as a clone does. */
+export function givenOrigin(repository: string, origin: string): void {
+  mustGit(repository, "remote", "add", "origin", origin);
+  mustGit(repository, "push", "--quiet", "origin", "main");
+  mustGit(repository, "remote", "set-head", "origin", "main");
+}
+
 /** Why a test of a folder that refuses a new file cannot run here, or false: root makes a file in any folder. */
 export const noRefusal = process.getuid?.() === 0 && "root makes a file in any folder";
 
@@ -222,6 +229,7 @@ export function publishedProject(
     for (const [name, content] of Object.entries(files)) commitFile(first, name, content);
     mustGit(first, "remote", "add", "origin", "ORIGIN-OF-THE-TEST");
     mustGit(first, "-c", `remote.origin.pushurl=${join(holder, "origin")}`, "push", "--quiet", "origin", "main");
+    mustGit(first, "remote", "set-head", "origin", "main");
     return holder;
   });
   const [repository, origin] = [join(pair, "repository"), join(pair, "origin")];

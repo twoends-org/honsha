@@ -3,7 +3,7 @@
 
 import { isDay } from "../../base/days.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
-import { laidOut } from "../../base/markdown.ts";
+import { fencesIn, laidOut } from "../../base/markdown.ts";
 import type { Assessor } from "../../base/module.ts";
 import { asSection, opening, shownName, withoutFolders } from "../../base/text.ts";
 
@@ -113,11 +113,29 @@ export interface Assessment {
   body: string;
 }
 
+/** A text cut at its `##` headings, each part with its own in small letters: what comes before the first has none. */
+function partsOf(text: string): { heading: string; lines: string[] }[] {
+  const lines = text.split("\n");
+  const fences = fencesIn(lines);
+  const parts = [{ heading: "", lines: [] as string[] }];
+  for (const [at, line] of lines.entries()) {
+    if (fences[at] === null && line.startsWith("## "))
+      parts.push({ heading: line.slice("## ".length).trim().toLowerCase(), lines: [] });
+    parts.at(-1)?.lines.push(line);
+  }
+  return parts;
+}
+
 /**
  * Reads an assessor's answer. Its first line names the commit; its sections are the form's. What it throws says what
- * is wrong with the answer and nothing of what to do: the one who reads it is the assessor, as its agent ends.
+ * is wrong with the answer and nothing of what to do: the one who reads it is the assessor, as its agent ends. A heading
+ * inside a fenced block is none, and a block that nothing closes holds those after it: so no answer passes whose section
+ * for this machine alone could not be told from the others.
  */
-export function parseAssessment(answer: string, { kind, headings }: Pick<Assessor, "kind" | "headings">): Assessment {
+export function parseAssessment(
+  answer: string,
+  { kind, headings, unsaid }: Pick<Assessor, "kind" | "headings" | "unsaid">,
+): Assessment {
   const text = reportText(answer);
   const [first = "", ...rest] = text.split("\n");
   const commit = /^`?assessment ([0-9a-f]{7,40})`?$/.exec(first.trim())?.[1];
@@ -126,13 +144,33 @@ export function parseAssessment(answer: string, { kind, headings }: Pick<Assesso
       `an assessment opens with \`assessment <commit>\`, and this one opens with "${first.slice(0, 80)}"`,
     );
   }
-  const body = rest.join("\n").trim();
-  const missing = headings.filter((heading) => !new RegExp(`^## ${heading}\\s*$`, "im").test(body));
+  // Laid out before anything is looked for: the report is made of these same lines, and so ends each where this does.
+  const body = laidOut(rest.join("\n")).trim();
+  const there = new Set(partsOf(body).map(({ heading }) => heading));
+  const missing = headings.filter((heading) => !there.has(heading.toLowerCase()));
   if (missing.length > 0) {
     throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}`);
   }
-  return { commit, findings: countFindings(body).findings, body };
+  // The count is committed: it says nothing of what no commit holds.
+  const counted = unsaid === undefined ? body : instead(body, unsaid, "none");
+  return { commit, findings: countFindings(counted).findings, body };
 }
+
+/**
+ * Whether a report says under a heading that there is nothing. One in which the heading cannot be found does not say it, so
+ * that its reader is sent to look.
+ */
+export function saysNone(report: string, heading: string): boolean {
+  const said = partsOf(report).filter((part) => part.heading === heading.toLowerCase());
+  return said.length > 0 && said.every(({ lines }) => /^(?:none\.?)?$/i.test(lines.slice(1).join("\n").trim()));
+}
+
+/** A report's text with other words under a heading, wherever it stands. */
+const instead = (text: string, heading: string, words: string): string =>
+  partsOf(text)
+    .flatMap((part) => (part.heading === heading.toLowerCase() ? [`## ${heading}`, "", words, ""] : part.lines))
+    .join("\n")
+    .trim();
 
 interface ReportInput {
   title: string;
@@ -152,6 +190,8 @@ interface ReportInput {
    * is then the summary, with the same first lines and without the findings.
    */
   held: string | null;
+  /** The heading of the section that this copy of the report leaves out, where the assessor has one that no commit holds. */
+  unsaid?: string | undefined;
 }
 
 /**
@@ -159,11 +199,14 @@ interface ReportInput {
  * out as formatters agree to. Where they are held back, those sections stay on the machine.
  */
 export function renderReport(input: ReportInput): string {
-  const { title, kind, date, commit, change, assessment, measured, folders, held } = input;
+  const { title, kind, date, commit, change, assessment, measured, folders, held, unsaid } = input;
   const found = findingsLine(assessment.findings);
+  // The same words whether it saw something or not: that there is something would say where to look.
+  const kept = `No commit says what was seen here: the whole report is on the machine that made the assessment, in the plugin's folder inside git's own, \`${keptReport(change, kind)}\`.`;
   const sections =
     held === null
-      ? withoutFolders(laidOut(assessment.body), folders)
+      ? // Taken out before a folder is, which may leave a line that reads as another one.
+        withoutFolders(unsaid === undefined ? assessment.body : instead(assessment.body, unsaid, kept), folders)
       : [
           "## Findings not committed",
           "",

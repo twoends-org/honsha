@@ -2,13 +2,14 @@
 // nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
 import { startContext } from "./context.ts";
 import { dayOf } from "./days.ts";
-import { dropHooksOff, ensureHook, hooksOf, hooksPlace } from "./git-hooks.ts";
+import { dropHooksOff, ensureHook, hooksOf, type HooksPlace, hooksPlace } from "./git-hooks.ts";
 import { git } from "./git.ts";
 import { readInput } from "./hook.ts";
+import type { Module } from "./module.ts";
 import { newerAtStart } from "./newer.ts";
 import { findProjectRoot } from "./paths.ts";
-import { type Project, projectAt } from "./project.ts";
-import { modulesOn } from "./registry.ts";
+import { type Project, projectAt, UnknownDefault } from "./project.ts";
+import { allModules, modulesOn } from "./registry.ts";
 
 import { isatty } from "node:tty";
 
@@ -16,6 +17,16 @@ import { isatty } from "node:tty";
 function given(): Record<string, unknown> {
   // Asked of the descriptor: `process.stdin` would open it, and a pipe so opened may refuse a read that has to wait.
   return isatty(0) ? {} : (readInput() ?? {});
+}
+
+/** Places the hooks of these modules in git's folder, and gives a line for each that is not in place there. */
+function placeHooks(root: string, modules: Module[], place: HooksPlace): string {
+  return hooksOf(modules)
+    .filter(({ name }) =>
+      ["elsewhere-none", "foreign", "foreign-unmoved", "unplaced"].includes(ensureHook(root, name, undefined, place)),
+    )
+    .map(({ title }) => `- Not in place here: ${title}. \`honsha doctor\` says why.\n`)
+    .join("");
 }
 
 function start(): string {
@@ -28,18 +39,17 @@ function start(): string {
   try {
     project = projectAt(root);
   } catch (error) {
-    return `# Honsha\n\nThis repository's profile cannot be read, so the plugin is not loaded. Tell the person: ${error instanceof Error ? error.message : String(error)}\n`;
+    // The guards hold meanwhile, git's hooks among them: once it is known, those of a module that is off are taken away.
+    const left = error instanceof UnknownDefault ? placeHooks(root, allModules(), hooksPlace(root)) : "";
+    return `# Honsha\n\nThe plugin is not loaded in this repository. Tell the person: ${error instanceof Error ? error.message : String(error)}\n${left}`;
   }
   const place = hooksPlace(root);
   dropHooksOff(project, place);
-  const missing = hooksOf(modulesOn(project.profile)).filter(({ name }) =>
-    ["elsewhere-none", "foreign", "foreign-unmoved", "unplaced"].includes(ensureHook(root, name, undefined, place)),
-  );
-  const said = missing.map(({ title }) => `- Not in place here: ${title}. \`honsha doctor\` says why.\n`);
+  const left = placeHooks(root, modulesOn(project.profile), place);
   const today = dayOf(new Date());
   // A session that shortens what it holds goes on, and was told at its start.
   const newer = source === "compact" ? "" : newerAtStart(today);
-  return startContext(project, today) + said.join("") + newer;
+  return startContext(project, today) + left + newer;
 }
 
 try {

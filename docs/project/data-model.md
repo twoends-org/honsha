@@ -74,8 +74,9 @@ takes it out.
 
 **Assessment report** (`modules/upkeep/assessment.ts`): `docs/security/assessment.md` and `docs/quality/assessment.md`. Its
 first lines say when it was made, of which commit, by which change, and the count of findings by severity. Where anyone can
-read the repository, or that is not known, the one on security holds the
-count alone, and nothing of the scans.
+read the repository, or that is not known, the one on security holds the count alone, and nothing of the scans. The one on
+quality never says what its assessor happened to see of the security: under that heading it names the report on the machine
+that holds it, in the same words where nothing was seen.
 
 ### In git's own refs
 

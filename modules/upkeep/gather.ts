@@ -2,6 +2,7 @@
 // sentences that it says after another text. It judges nothing: whoever reads the list does. Everything here works on
 // text alone.
 
+import { fencesIn } from "../../base/markdown.ts";
 import { bareText, BULLET, ITEM, oneLine } from "../../base/text.ts";
 
 /** A path from the project's root whose last name ends as a file's does: no pattern, no address, no drive. */
@@ -46,10 +47,11 @@ function linesAround(text: string): { prose: string[]; code: string[]; settings:
   const all = text.split(/\r?\n/).map((line) => line.trim());
   const body = all[0] === "---" ? all.indexOf("---", 1) + 1 : 0;
   const lines = { prose: [] as string[], code: [] as string[], settings: all.slice(0, body) };
-  let fence = false;
-  for (const line of all.slice(body)) {
-    if (line.startsWith("```") || line.startsWith("~~~")) fence = !fence;
-    else (fence ? lines.code : lines.prose).push(line);
+  const written = all.slice(body);
+  const fences = fencesIn(written);
+  for (const [at, line] of written.entries()) {
+    if (fences[at] === null) lines.prose.push(line);
+    else if (fences[at] === "inside") lines.code.push(line);
   }
   return lines;
 }

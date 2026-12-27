@@ -129,8 +129,30 @@ test("a profile that is wrong is said to the session, which starts all the same"
   writeFileSync(join(repository, "honsha.json"), '{"verify": "pnpm test"}\n');
   const started = startIn(repository);
   assert.equal(started.status, 0);
-  assert.match(started.context, /profile cannot be read/);
+  assert.match(started.context, /The plugin is not loaded in this repository\./);
   assert.match(started.context, /"verify" must be a list of commands/);
+});
+
+test("where the clone does not know origin's default branch, the session is told, and git's hooks are placed", () => {
+  const repository = joinedProject({ modulesOff: ["guards"] });
+  for (const name of ["main", "dev"]) mustGit(repository, "update-ref", `refs/remotes/origin/${name}`, "HEAD");
+  const started = startIn(repository);
+  assert.equal(started.status, 0);
+  assert.match(
+    started.context,
+    /The plugin is not loaded in this repository\. Tell the person: this clone does not know which branch of origin /,
+  );
+  const placed = (): string[] =>
+    ["commit-msg", "pre-commit", "pre-push"].filter((name) => existsSync(join(repository, ".git", "hooks", name)));
+  assert.deepEqual(placed(), ["commit-msg", "pre-commit", "pre-push"]);
+  assert.doesNotMatch(started.context, /Not in place here/);
+  mustGit(repository, "config", "core.hooksPath", join(temporaryFolder(), "none"));
+  assert.match(startIn(repository).context, /^- Not in place here: .+ `honsha doctor` says why\.$/m);
+  mustGit(repository, "config", "--unset", "core.hooksPath");
+  mustGit(repository, "remote", "add", "origin", repository);
+  mustGit(repository, "remote", "set-head", "origin", "main");
+  startIn(repository);
+  assert.deepEqual(placed(), ["pre-commit"]);
 });
 
 test("a profile in a folder inside its repository is said to the session, and places no hook", () => {
@@ -140,7 +162,7 @@ test("a profile in a folder inside its repository is said to the session, and pl
   assert.equal(started.status, 0);
   assert.match(
     started.context,
-    /profile cannot be read, .+ Tell the person: honsha\.json is in .+, a folder inside the repository/,
+    /The plugin is not loaded in this repository\. Tell the person: honsha\.json is in .+, a folder inside the repository/,
   );
   assert.ok(!existsSync(join(repository, ".git", "hooks", "pre-push")));
 });
@@ -151,7 +173,10 @@ test("a profile that is no JSON is said to the session without a word of its tex
   const started = startIn(repository);
   assert.equal(started.status, 0);
   assert.equal(started.errors, "");
-  assert.match(started.context, /profile cannot be read, .+ Tell the person: honsha\.json is not JSON\n$/);
+  assert.match(
+    started.context,
+    /The plugin is not loaded in this repository\. Tell the person: honsha\.json is not JSON\n$/,
+  );
   assert.doesNotMatch(started.context, /Ignore|rules|push/);
 });
 

@@ -10,7 +10,14 @@ import { mustGit } from "../base/git.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { execFile } from "../base/programs.ts";
 import { allModules } from "../base/registry.ts";
-import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../base/testing.ts";
+import {
+  commitFile,
+  givenOrigin,
+  isolateGit,
+  joinedProject,
+  temporaryFolder,
+  temporaryOrigin,
+} from "../base/testing.ts";
 import { fillWork } from "../modules/flow/testing.ts";
 
 isolateGit();
@@ -80,9 +87,7 @@ async function answered({ hook }: Session, shown: string, answer: () => string):
 /** Carries a change of a sensitive file from its beginning to its end, with what the modules that are there ask. */
 async function wholeChange(plugin: string, repository: string, there: (name: string) => boolean): Promise<void> {
   const origin = temporaryOrigin();
-  mustGit(repository, "remote", "add", "origin", origin);
-  mustGit(repository, "push", "--quiet", "origin", "main");
-  mustGit(repository, "fetch", "--quiet", "origin");
+  givenOrigin(repository, origin);
   const session = sessionOf(plugin, repository);
   const { honsha } = session;
 
@@ -154,7 +159,7 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
     session,
     await honsha("assess"),
     () =>
-      `assessment ${head}\n\n## Summary\n\nSound.\n\n## Findings\n\nnone\n\n## Weak points\n\nnone\n\n## False alarms\n\nnone\n\n## Not read\n\nnone\n`,
+      `assessment ${head}\n\n## Summary\n\nSound.\n\n## Findings\n\nnone\n\n## Security\n\nnone\n\n## Weak points\n\nnone\n\n## False alarms\n\nnone\n\n## Not read\n\nnone\n`,
   );
   assert.deepEqual(
     agents,

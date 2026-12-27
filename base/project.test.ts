@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, mustGit } from "./git.ts";
-import { projectAt, stateFolder } from "./project.ts";
+import { guardedDefault, guardedProject, projectAt, stateFolder } from "./project.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
@@ -78,4 +78,98 @@ test("where no profile is found, it says where it looked, up to the top of the r
   commitFile(repository, "honsha.json", "{}\n");
   mustGit(repository, "worktree", "add", ".side", "side");
   assert.throws(() => projectAt(join(repository, ".side")), NO_PROFILE);
+});
+
+/** Commits a profile on the branch that stands here. */
+const profiled = (repository: string, held: object): void =>
+  commitFile(repository, "honsha.json", `${JSON.stringify(held)}\n`);
+
+/** What counts of the profile in force: the default branch, and the modules that are off, for a command and for a guard. */
+function inForce(repository: string): [string, string[]] {
+  const { defaultBranch, modulesOff } = projectAt(repository).profile;
+  assert.deepEqual(guardedProject(repository).modulesOff, modulesOff);
+  assert.equal(guardedDefault(repository), defaultBranch);
+  return [defaultBranch, modulesOff];
+}
+
+test("a branch that names another default branch, its own or one that it made, is held to the one that was merged", () => {
+  const repository = temporaryRepository();
+  profiled(repository, { defaultBranch: "main" });
+  for (const knows of ["the branch main alone", "origin/main", "origin's default branch"]) {
+    if (knows !== "the branch main alone") mustGit(repository, "update-ref", "refs/remotes/origin/main", "main");
+    if (knows === "origin's default branch")
+      mustGit(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+    mustGit(repository, "switch", "--quiet", "--force-create", "dev", "main");
+    for (const defaultBranch of ["dev", "beside", "nowhere"]) {
+      profiled(repository, { defaultBranch, modulesOff: ["review"] });
+      mustGit(repository, "branch", "--force", "beside");
+      assert.deepEqual(inForce(repository), ["main", []], `${knows}, ${defaultBranch}`);
+    }
+  }
+  // Merged, it counts.
+  mustGit(repository, "update-ref", "refs/remotes/origin/main", "dev");
+  profiled(repository, { defaultBranch: "beside", modulesOff: ["review"] });
+  mustGit(repository, "update-ref", "refs/remotes/origin/main", "dev");
+  assert.deepEqual(inForce(repository), ["beside", ["review"]]);
+});
+
+test("where the clone does not know origin's default branch, none is guessed among more: no command runs, and no guard is off", () => {
+  const repository = temporaryRepository();
+  mustGit(repository, "branch", "--move", "master");
+  profiled(repository, { defaultBranch: "master", modulesOff: ["review"] });
+  mustGit(repository, "update-ref", "refs/remotes/origin/master", "HEAD");
+  assert.deepEqual(inForce(repository), ["master", ["review"]]);
+  // Whoever may push a branch pushes one with the name that is looked for first.
+  mustGit(repository, "switch", "--quiet", "--create", "aside");
+  profiled(repository, { defaultBranch: "main", modulesOff: ["review", "security"] });
+  mustGit(repository, "update-ref", "refs/remotes/origin/main", "HEAD");
+  mustGit(repository, "switch", "--quiet", "master");
+  const stopped = (): void => {
+    assert.throws(
+      () => projectAt(repository),
+      /^Error: this clone does not know which branch of origin is its default one, .+`git remote set-head origin --auto` asks origin, .+`git fetch origin "\+refs\/heads\/\*:refs\/remotes\/origin\/\*"` comes first$/,
+    );
+    assert.deepEqual(guardedProject(repository).modulesOff, []);
+    assert.equal(guardedDefault(repository), "master");
+  };
+  stopped();
+  // One alone with another name is not known to be the default one: a clone may hold a single branch.
+  mustGit(repository, "update-ref", "-d", "refs/remotes/origin/main");
+  mustGit(repository, "update-ref", "-d", "refs/remotes/origin/master");
+  mustGit(repository, "update-ref", "refs/remotes/origin/aside", "aside");
+  stopped();
+  // A branch of origin that somebody called `HEAD` is not what origin says of its default one.
+  mustGit(repository, "update-ref", "refs/remotes/origin/main", "aside");
+  mustGit(repository, "update-ref", "refs/remotes/origin/HEAD", "aside");
+  stopped();
+  mustGit(repository, "update-ref", "-d", "refs/remotes/origin/HEAD");
+  // It names one that is gone.
+  mustGit(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
+  stopped();
+  mustGit(repository, "update-ref", "refs/remotes/origin/master", "master");
+  mustGit(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/master");
+  assert.deepEqual(inForce(repository), ["master", ["review"]]);
+});
+
+test("the default branch is the one that the folder names where nothing merged names one that is here", () => {
+  // A project that joins: the branch that is there holds no profile yet.
+  const joining = temporaryRepository();
+  commitFile(joining, "a.txt", "a\n");
+  mustGit(joining, "switch", "--quiet", "--create", "dev");
+  profiled(joining, { defaultBranch: "dev", modulesOff: ["review"] });
+  assert.deepEqual(inForce(joining), ["dev", ["review"]]);
+
+  // The branch that the merged profile names was given another name: a change can correct it.
+  const renamed = temporaryRepository();
+  profiled(renamed, { defaultBranch: "old" });
+  profiled(renamed, { defaultBranch: "main" });
+  mustGit(renamed, "update-ref", "refs/remotes/origin/main", "HEAD~1");
+  assert.equal(inForce(renamed)[0], "main");
+
+  // A profile there that cannot be read stands for the default of each key.
+  const broken = temporaryRepository();
+  commitFile(broken, "honsha.json", "{\n");
+  mustGit(broken, "switch", "--quiet", "--create", "dev");
+  profiled(broken, { defaultBranch: "dev", modulesOff: ["review"] });
+  assert.deepEqual(inForce(broken), ["main", []]);
 });

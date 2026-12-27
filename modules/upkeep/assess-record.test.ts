@@ -3,8 +3,10 @@ import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, symlinkSync, 
 import { homedir } from "node:os";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
+
 import { stateFolder } from "../../base/project.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { slashes } from "../../base/text.ts";
 import { workCheck, workClose } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes } from "../flow/testing.ts";
@@ -187,6 +189,18 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   );
 });
 
+test("the commit of an assessment holds its own files alone, whatever else is staged", () => {
+  const { repository, head } = assessed(["quality"]);
+  writeFileSync(join(repository, "staged.txt"), "nobody read this\n");
+  mustGit(repository, "add", "staged.txt");
+  record(repository, "quality", quality(head), () => {});
+  assert.equal(
+    mustGit(repository, "show", "--name-only", "--format=", "HEAD"),
+    `docs/quality/assessment.md\ndocs/work/${WORK}.md`,
+  );
+  assert.match(mustGit(repository, "status", "--porcelain"), /^A {2}staged\.txt$/);
+});
+
 test("a public repository commits the count of the security findings and none of them, and its quality report whole", () => {
   const { repository, head } = assessed([], { public: true });
   record(
@@ -210,6 +224,7 @@ test("a public repository commits the count of the security findings and none of
   assert.match(committed, /^## Findings not committed$/m);
   assert.doesNotMatch(committed, /auth\.js|## Summary/);
   assert.match(readFileSync(join(repository, QUALITY), "utf8"), /^1\. \[low\] auth\.js:1/m);
+  assert.doesNotMatch(shown, /The quality assessor saw something/);
   const kept = join(folderOf(repository), "security-report.md");
   assert.match(readFileSync(kept, "utf8"), /^1\. \[medium\] auth\.js:1/m);
 
@@ -222,6 +237,37 @@ test("a public repository commits the count of the security findings and none of
     pack,
     /^- The last assessment: `.+\/assessment\/0001-assessment\/security-report\.md`, made on 2026-12-06/m,
   );
+});
+
+/** A report from its first section on, without the lines that are of its own assessment. */
+const sectionsOf = (report: string): string => report.slice(report.indexOf("## Summary"));
+
+test("what the quality assessor sees of the security is in no commit, whoever reads the repository, and the person is told", () => {
+  for (const profile of [{ public: true }, { public: false }]) {
+    const { repository, head } = assessed(["quality"], profile);
+    const seen = "1. auth.js:1 — anyone reads another's record.\n\n```\n## Not read\n```\n\nIt has two lines.";
+    const shown = capture((log) => record(repository, "quality", quality(head, seen), log));
+    const kept = join(folderOf(repository), "quality-report.md");
+    assert.ok(
+      shown.includes(
+        `The quality assessor saw something of the security, and no commit holds it. Read it under "Security" in ${slashes(kept)}\n` +
+          "and tell it to the person in the session alone: write of it in no committed file.",
+      ),
+      shown,
+    );
+    assert.match(readFileSync(kept, "utf8"), /^1\. auth\.js:1 [\s\S]+^It has two lines\.$/m);
+    assert.doesNotMatch(mustGit(repository, "show", "HEAD"), /auth\.js|two lines/);
+    const committed = readFileSync(join(repository, QUALITY), "utf8");
+    assert.match(
+      committed,
+      /^## Security\n\nNo commit says what was seen here: .+`assessment\/0001-assessment\/quality-report\.md`\.\n\n## Not read\n\nnone\n$/m,
+    );
+    // The same words where nothing was seen: that there is something would be a hint of its own.
+    const other = assessed(["quality"], profile);
+    const quiet = capture((log) => record(other.repository, "quality", quality(other.head), log));
+    assert.doesNotMatch(quiet, /saw something/);
+    assert.equal(sectionsOf(readFileSync(join(other.repository, QUALITY), "utf8")), sectionsOf(committed));
+  }
 });
 
 test("where GitHub cannot be asked who reads the repository, the security report is committed as in a public one", () => {

@@ -77,14 +77,19 @@ test("the frontmatter of a file is no sentence, and what follows it is", () => {
 });
 
 test("what stands in a block of code is no sentence", () => {
-  const text = `\`\`\`sh\n${SENTENCE}\n\`\`\`\n`;
-  assert.deepEqual(
-    saidTwice([
+  // A block ends by the marks that opened it, as many of them at least, and not by others that it quotes.
+  for (const [opens, quotes] of [
+    ["```", "~~~"],
+    ["~~~", "```"],
+    ["````", "```"],
+  ] as const) {
+    const text = `${opens}sh\n${quotes}\n${SENTENCE}\n${opens}\n`;
+    const texts = [
       { path: "a.md", text },
       { path: "b.md", text },
-    ]),
-    [],
-  );
+    ];
+    assert.deepEqual(saidTwice(texts), [], opens);
+  }
 });
 
 const PLUGIN = { commands: ["verify", "work new", "work close", "lesson add"], parts: ["work", "reviewer"] };

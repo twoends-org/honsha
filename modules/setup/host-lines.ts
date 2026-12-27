@@ -5,7 +5,8 @@ import { hasBranch, git } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
 import type { Host } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
-import type { Project } from "../../base/project.ts";
+import { readProfile } from "../../base/profile.ts";
+import { mergedDefault, mergedProfile, type Project } from "../../base/project.ts";
 import { NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
 import { lastSeen } from "./host-seen.ts";
 import { BETWEEN, hides, problemLines, settingLine, stateOf, wantedOf } from "./host-settings.ts";
@@ -70,11 +71,26 @@ export function projectLines(project: Project): Line[] {
   const { root, profile } = project;
   const { defaultBranch, provider } = profile;
   const lines = activityLines(profile).map(({ activity, line }) => `ok       ${activity} on ${line}`);
+  const named = readProfile(root).defaultBranch;
+  const merged = mergedDefault(root);
+  if (named !== defaultBranch) {
+    lines.unshift(
+      `unknown  the default branch: ${PROFILE_FILE} names \`${named}\` here, and the one that was merged names \`${defaultBranch}\`, which stands until this one is merged. Where the host has another default branch by now, \`git remote set-head origin --auto\` tells the clone`,
+    );
+  } else if (merged !== null && merged !== named) {
+    lines.unshift(
+      `unknown  the default branch: the ${PROFILE_FILE} that was merged names \`${merged}\`, which is no branch here, so \`${named}\` counts, as it says here: have that merged`,
+    );
+  } else if (merged === null && mergedProfile(root, named) !== null) {
+    lines.unshift(
+      `unknown  the default branch: the one that changes are merged into holds no ${PROFILE_FILE} in this clone, or is not known, so \`${named}\` counts, as it says here, and a branch that names itself is not held to another one`,
+    );
+  }
   // The guards protect the branch that the profile names: one that is not there, in a repository that has a commit,
   // is a name written wrong, or `main` where the profile names none and the repository calls it otherwise.
-  if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null && !hasBranch(root, defaultBranch)) {
+  if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null && !hasBranch(root, named)) {
     lines.unshift(
-      `wrong    the default branch: \`${defaultBranch}\` is not a branch of this repository, and it is the one that the guards protect. Correct \`defaultBranch\` in ${PROFILE_FILE}`,
+      `wrong    the default branch: \`${named}\` is not a branch of this repository, and it is the one that the guards protect. Correct \`defaultBranch\` in ${PROFILE_FILE}`,
     );
   }
   const host = hostOf(profile);

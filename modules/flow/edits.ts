@@ -6,7 +6,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
-import { guardedKeys } from "../../base/project.ts";
+import { guardedDefault } from "../../base/project.ts";
 import { BRANCH_PREFIX, isClosed, nameOfBranch, parseWork, planProblems, WORK_FOLDER } from "./work-file.ts";
 
 export interface EditAttempt {
@@ -14,7 +14,8 @@ export interface EditAttempt {
   path: string;
   /** The current branch, empty where HEAD is on none. */
   branch: string;
-  defaultBranch: string;
+  /** Asked for only where the edit is refused: git is started for it. */
+  defaultBranch(): string;
   /** Reads a file of the project, or gives null where it is missing. */
   read(path: string): string | null;
 }
@@ -25,7 +26,7 @@ export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt):
   if (name === null) {
     return (
       `No work is open: ${branch || "HEAD"} is not a work's branch (\`${BRANCH_PREFIX}<number>-<slug>\`). ` +
-      `Follow the skill \`honsha:work\` from its first step; \`honsha work new\` opens the work, from ${defaultBranch} or from a branch that holds nothing of its own.`
+      `Follow the skill \`honsha:work\` from its first step; \`honsha work new\` opens the work, from ${defaultBranch()} or from a branch that holds nothing of its own.`
     );
   }
   const file = `${WORK_FOLDER}/${name}.md`;
@@ -51,7 +52,7 @@ export function editRefused(root: string, path: string): string | null {
   const refused = editRefusal({
     path,
     branch: git(root, "branch", "--show-current") ?? "",
-    defaultBranch: guardedKeys(root).defaultBranch,
+    defaultBranch: () => guardedDefault(root),
     // Through no symbolic link, which a repository may hold and which may lead out of it.
     read: (file) => (kindIn(root, file) === "file" ? readFileSync(join(root, file), "utf8") : null),
   });

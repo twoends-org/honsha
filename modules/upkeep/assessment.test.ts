@@ -11,6 +11,7 @@ import {
   parseAssessment,
   renderAssessmentPack,
   renderReport,
+  saysNone,
 } from "./assessment.ts";
 import { assessmentLine } from "./due.ts";
 import { assessorsOn } from "./reports.ts";
@@ -59,6 +60,10 @@ const QUALITY = [
   "",
   "1. [medium] src/price.js:12 — the rounding rule is written again in src/cart.js:40 (Code 6). To correct it: one function.",
   "",
+  "## Security",
+  "",
+  "none",
+  "",
   "## Not read",
   "",
   "none",
@@ -67,7 +72,7 @@ const QUALITY = [
 
 const [SECURITY_KIND, QUALITY_KIND] = [
   { kind: "security", headings: ["Summary", "Findings", "Weak points", "Not read"] },
-  { kind: "quality", headings: ["Summary", "Findings", "Not read"] },
+  { kind: "quality", headings: ["Summary", "Findings", "Security", "Not read"] },
 ];
 
 const due = (security: string | null, quality: string | null, today: string): string[] => {
@@ -281,7 +286,7 @@ test("the report that a public repository commits counts the findings and holds 
 
 /** The Summary of the report of quality that an answer with this Summary gives, as the report lays it out. */
 function summaryOf(summary: string): string {
-  const sections = ["## Summary", summary, "## Findings", "none", "## Not read", "none"];
+  const sections = ["## Summary", summary, "## Findings", "none", "## Security", "none", "## Not read", "none"];
   const answer = ["assessment abcdef1", ...sections].join("\n\n");
   const report = renderReport({
     title: "Quality assessment",
@@ -294,7 +299,7 @@ function summaryOf(summary: string): string {
     folders: [],
     held: null,
   });
-  assert.match(report, /\n\n## Findings\n\nnone\n\n## Not read\n\nnone\n$/);
+  assert.match(report, /\n\n## Findings\n\nnone\n\n## Security\n\nnone\n\n## Not read\n\nnone\n$/);
   return report.slice(report.indexOf("## Summary\n\n") + "## Summary\n\n".length, report.indexOf("\n\n## Findings"));
 }
 
@@ -409,4 +414,41 @@ test("what a report counts is read in no more time on a long line, and a line th
   assert.ok(performance.now() - start < 2000);
   assert.equal(countedIn("- Findings: 2 high  \r\n"), "2 high");
   assert.equal(countedIn("- Findings:   \n"), "none");
+});
+
+test("what an assessor sees for this machine alone is in no part of the committed report, however it writes it", () => {
+  const kind = { ...QUALITY_KIND, unsaid: "Security" };
+  const seen = "1. [high] src/auth.js:4 — anyone reads another's record.";
+  const twice = QUALITY.replace("## Security\n\nnone", `## Security\n\n${seen}\n\n## security \n\n${seen}`);
+  const assessment = parseAssessment(twice, kind);
+  assert.deepEqual(assessment.findings, { critical: 0, high: 0, medium: 1, low: 0 });
+  const written = { title: "Quality assessment", kind: "quality", date: "2026-12-06", commit: "abcdef1", change: "w" };
+  const report = renderReport({ ...written, assessment, measured: [], folders: [], held: null, unsaid: "Security" });
+  assert.doesNotMatch(report, /auth\.js|high/);
+  assert.match(report, /\n\n## Not read\n\nnone\n$/);
+  // The report that stays on the machine holds it, and the person is sent there wherever it does not say "none".
+  const whole = (each: string, folders: string[] = []): string =>
+    renderReport({ ...written, assessment: parseAssessment(each, kind), measured: [], folders, held: null });
+  assert.ok(whole(twice).includes(seen));
+  assert.ok(!saysNone(whole(twice), "Security"));
+  assert.ok(saysNone(whole(QUALITY), "Security"));
+  // A folder that is taken off a line may leave the mark of a block: the section is out of the report by then.
+  const folder = twice.replace("Sound,", "/a/project/```\nSound,");
+  const stripped = renderReport({
+    ...written,
+    assessment: parseAssessment(folder, kind),
+    measured: [],
+    folders: ["/a/project"],
+    held: null,
+    unsaid: "Security",
+  });
+  assert.match(stripped, /^```$/m);
+  assert.doesNotMatch(stripped, /auth\.js|high/);
+  assert.ok(!saysNone(whole(folder, ["/a/project"]), "Security"));
+  // A block that nothing closes would take the section in with what comes before it, also after a carriage return alone.
+  for (const open of ["```", "~~~", "Sound.\r```"])
+    assert.throws(
+      () => parseAssessment(twice.replace("Sound,", `${open}\nSound,`), kind),
+      /^Error: the quality assessment lacks "## Findings", "## Security", "## Not read"$/,
+    );
 });

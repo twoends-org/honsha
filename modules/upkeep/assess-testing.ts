@@ -58,8 +58,8 @@ export function security(commit: string): string {
   ].join("\n");
 }
 
-/** An answer of the quality assessor, with no finding. */
-export function quality(commit: string): string {
+/** An answer of the quality assessor, with no finding, and what it happened to see of the security. */
+export function quality(commit: string, seen = "none"): string {
   return [
     `assessment ${commit}`,
     "",
@@ -70,6 +70,10 @@ export function quality(commit: string): string {
     "## Findings",
     "",
     "none",
+    "",
+    "## Security",
+    "",
+    seen,
     "",
     "## Not read",
     "",

@@ -2,6 +2,8 @@
 // works on text alone, so that it is tested without a repository. The headings are the template's, in English
 // whatever the project's language, since this file reads them.
 
+import { fencesIn } from "../../base/markdown.ts";
+
 export const LANES = ["quick", "standard", "planned"] as const;
 export type Lane = (typeof LANES)[number];
 
@@ -86,10 +88,9 @@ interface Heading {
  */
 function headingsOf(lines: string[]): (Heading | null)[] {
   let parent = "";
-  let fenced = false;
-  return lines.map((line) => {
-    if (line.startsWith("```")) fenced = !fenced;
-    const [, level, heading] = fenced ? [] : (/^(##|###) (.*)$/.exec(line) ?? []);
+  const fences = fencesIn(lines);
+  return lines.map((line, at) => {
+    const [, level, heading] = fences[at] === null ? (/^(##|###) (.*)$/.exec(line) ?? []) : [];
     if (heading === undefined || (level !== "##" && level !== "###")) return null;
     if (level === "###" && parent !== WITH_PARTS) return null;
     const name = heading.trim();

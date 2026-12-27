@@ -1,6 +1,10 @@
 import assert from "node:assert/strict";
-import { type EditAttempt, editRefusal } from "../flow/edits.ts";
+import { type EditAttempt, editRefusal, editRefused } from "../flow/edits.ts";
+import { mustGit } from "../../base/git.ts";
+import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
 import { test } from "node:test";
+
+isolateGit();
 
 const FILE = "docs/work/0007-add-login.md";
 
@@ -24,7 +28,7 @@ function attempt(over: Partial<EditAttempt> & { work?: string | null }): string 
   return editRefusal({
     path: "src/login.ts",
     branch: "work/0007-add-login",
-    defaultBranch: "main",
+    defaultBranch: () => "main",
     read: (path) => (path === FILE ? (over.work ?? null) : null),
     ...over,
   });
@@ -36,6 +40,13 @@ test("off a work's branch every edit is refused, with the way to open a work", (
     assert.match(refusal ?? "", /No work is open/, branch);
     assert.match(refusal ?? "", /honsha work new/);
   }
+});
+
+test("the way to open a work names the default branch that was merged, whatever this branch names", () => {
+  const project = joinedProject();
+  mustGit(project, "switch", "--quiet", "--create", "dev");
+  commitFile(project, "honsha.json", '{"defaultBranch": "dev"}\n');
+  assert.match(editRefused(project, "src/login.ts") ?? "", /`honsha work new` opens the work, from main or from /);
 });
 
 test("before the plan is approved only the work's own file may be edited", () => {

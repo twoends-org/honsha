@@ -150,6 +150,9 @@ test("a table is read by its cells, and a section that is not there is an error"
   assert.deepEqual(rowsOf(REFERENCE, "Commands"), [["`honsha-hub do <a|b>`", "`one`", "Does it."]]);
   assert.deepEqual(rowsOf("## Empty\n\nNo table.\n", "Empty"), []);
   assert.throws(() => rowsOf(REFERENCE, "Skills"), /no section "Skills"/);
+  const quoting = "## One\n\n```md\n## Two\n```\n\n| A |\n| --- |\n| b |\n";
+  assert.deepEqual(rowsOf(quoting, "One"), [["b"]]);
+  assert.throws(() => rowsOf(quoting, "Two"), /no section "Two"/);
 });
 
 test("the page is not made where a module or a command has no words", () => {

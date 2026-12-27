@@ -3,7 +3,7 @@
 import { asObject, isObject } from "../../base/json.ts";
 import type { Settings } from "../../base/module.ts";
 import { isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
-import { defaultOfOrigin, mergedProfile, type Project } from "../../base/project.ts";
+import { mergedProfile, type Project } from "../../base/project.ts";
 
 const POINTS_OFF: Key<Record<string, string>> = {
   default: {},
@@ -39,17 +39,15 @@ interface GivenUp {
 
 /**
  * A setting of the host is given up only once the default branch says so, as a module is off: the person's own `honsha
- * host apply` leaves it unset by this, and what a branch alone says anyone who pushed there may have written. The branch is the one
- * that the profile names and the one that origin does, since a branch may name itself. In a project that is joining,
- * neither holds a profile yet, and the folder's says it.
+ * host apply` leaves it unset by this, and what a branch alone says anyone who pushed there may have written. In a project
+ * that is joining, that branch holds no profile yet, and the folder's says it.
  */
 export function givenUp({ root, profile }: Project): GivenUp {
   const { pointsOff } = settingsIn(profile, KEYS);
   const ofTheHost = OF_THE_HOST.filter((name) => Object.hasOwn(pointsOff, name));
   if (ofTheHost.length === 0) return { off: pointsOff, unmerged: new Set() };
-  const branches = new Set([profile.defaultBranch, defaultOfOrigin(root) ?? profile.defaultBranch]);
-  const merged = [...branches].flatMap((branch) => mergedProfile(root, branch) ?? []);
-  const unmerged = new Set<string>(ofTheHost.filter((name) => !merged.every((text) => givesUp(text, name))));
+  const merged = mergedProfile(root, profile.defaultBranch);
+  const unmerged = new Set<string>(ofTheHost.filter((name) => merged !== null && !givesUp(merged, name)));
   return { off: Object.fromEntries(Object.entries(pointsOff).filter(([name]) => !unmerged.has(name))), unmerged };
 }
 

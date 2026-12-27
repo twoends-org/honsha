@@ -230,6 +230,9 @@ test("a note that a session left outside its change is left over, on one line, a
     "docs/notes.md: The help names a key twice.",
     "docs/notes.md: The doctor is slow.",
   ]);
+  // A line of a block is no heading, whatever it opens with.
+  commitFile(repository, "docs/notes.md", "# Notes\n\n- The doctor is slow:\n  ```sh\n# a comment\n  ```\n");
+  assert.match(of(printed(repository).project, "left").join("\n"), /# a comment/);
   // One that a hand wrote with no mark is not lost.
   commitFile(repository, "docs/notes.md", "# Notes\n\nThe help names a key twice.\n\nThe doctor is slow.\n");
   assert.deepEqual(of(printed(repository).project, "left"), [

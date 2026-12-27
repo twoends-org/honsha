@@ -87,6 +87,9 @@ With `flow` on, every change is a work on a branch `work/<number>-<slug>` that y
 Conventional Commits.
 
 A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is held to it.
+Another `defaultBranch` counts from then on too: until it is merged a change is read against the one before. The one before
+is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says where none is found.
+Where you added the remote by hand, the clone may not know which one origin's is: the commands then stop, and say what to run.
 `setup` is always on, and the module of a host follows `provider`.
 
 ## What it wants of the host

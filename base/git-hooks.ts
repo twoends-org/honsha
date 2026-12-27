@@ -83,7 +83,7 @@ export type OwnHookChoice = (typeof OWN_HOOK_CHOICES)[number];
 export const ownHookName = (name: string): string => `${name}.own`;
 
 /** Where git looks for a repository's hooks: what a command asks once, however many hooks it has in place. */
-interface HooksPlace {
+export interface HooksPlace {
   /** The folder, as git holds it: trimmed, ` .githooks` would be read as another folder. Null where there is no repository. */
   folder: string | null;
   /** What `core.hooksPath` holds, or null where it is not set. */

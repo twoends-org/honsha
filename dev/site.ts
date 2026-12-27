@@ -21,6 +21,7 @@ import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync
 import { createRequire } from "node:module";
 import { join, resolve } from "node:path";
 import { isObject } from "../base/json.ts";
+import { fencesIn } from "../base/markdown.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 
 const load = createRequire(import.meta.url);
@@ -110,9 +111,12 @@ export const html = (line: string): string =>
 
 /** The section of a document under a heading, with those below it. */
 function section(text: string, heading: string): string {
-  const found = text.split(/^(?=## )/m).find((each) => each.startsWith(`## ${heading}\n`));
-  if (found === undefined) throw new Error(`there is no section "${heading}"`);
-  return found;
+  const lines = text.split("\n");
+  const fences = fencesIn(lines);
+  const start = lines.findIndex((line, at) => fences[at] === null && line === `## ${heading}`);
+  if (start < 0) throw new Error(`there is no section "${heading}"`);
+  const end = lines.findIndex((line, at) => at > start && fences[at] === null && line.startsWith("## "));
+  return lines.slice(start, end < 0 ? undefined : end).join("\n");
 }
 
 /** The rows of the first table of a section, each by its cells. */

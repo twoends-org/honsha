@@ -6,6 +6,7 @@ import { stateFolder } from "../../base/project.ts";
 import type { Readers } from "../../base/readers.ts";
 import {
   commitFile,
+  givenOrigin,
   isolateGit,
   joinedProject,
   placeShared,
@@ -155,8 +156,7 @@ test("closing again does nothing more", () => {
 test("where the repository has a host, closing pushes the branch and says how the change is proposed", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
-  mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
+  givenOrigin(repository, remote);
   // A title with the signs that a shell reads: on the line it is between single quotes, where none of them is read.
   // An apostrophe ends such quotes, a typographic one in PowerShell alone, and stands between double ones.
   const title = `Don't say \`gh pr merge\` or $(x) to "login", it${String.fromCodePoint(0x2019)}s done`;
@@ -208,8 +208,7 @@ test("where the repository has a host, closing pushes the branch and says how th
 test("the lines that the close prints give gh the title and the path as they are, run in sh", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
-  mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
+  givenOrigin(repository, remote);
   // The text of the pull request is in the worktree's folder inside git's, which takes the name of the worktree's own.
   const tree = join(temporaryFolder(), "person's");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "next", tree, "main");
@@ -233,8 +232,7 @@ test("the lines that the close prints give gh the title and the path as they are
 test("a work starts from where the host has the default branch, which follows the person's merge there", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
-  mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
+  givenOrigin(repository, remote);
   // What the person merges on the host reaches it from elsewhere.
   const elsewhere = temporaryFolder();
   mustGit(elsewhere, "clone", remote, ".");
@@ -260,8 +258,7 @@ test("a work starts from where the host has the default branch, which follows th
 test("from a worktree the default branch follows the host in the folder that has it, or by its name where none has", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
-  mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
+  givenOrigin(repository, remote);
   const tree = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
   const elsewhere = temporaryFolder();
@@ -352,7 +349,7 @@ test("a push that the remote refuses at the close shows what was said without th
 test("a reopened work that closes again gives its pull request the text with the new verification", () => {
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "other" });
-  mustGit(repository, "remote", "add", "origin", remote);
+  givenOrigin(repository, remote);
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   const first = mustGit(repository, "rev-parse", "--short", "HEAD");

@@ -40,6 +40,7 @@ import {
   parseAssessment,
   renderAssessmentPack,
   renderReport,
+  saysNone,
 } from "./assessment.ts";
 import { assessorsOn, standingsOf } from "./reports.ts";
 
@@ -313,7 +314,7 @@ function writeReport(project: Project, meta: Meta, assessor: Assessor, today: st
   refuseLink(root, place, "a report of an assessment");
   const held = assessor.confidential ? heldBecause(profile.public, meta.readers) : null;
   mkdirSync(dirname(join(root, place)), { recursive: true });
-  writeFileSync(join(root, place), renderReport({ ...report, held }));
+  writeFileSync(join(root, place), renderReport({ ...report, held, unsaid: assessor.unsaid }));
   // Last, since its being there is what says that the answer is recorded.
   mkdirSync(dirname(kept), { recursive: true });
   writeFileSync(kept, renderReport({ ...report, held: null }));
@@ -369,6 +370,14 @@ export function assessRecord(folder: string, today: string, log: Log): void {
       `${opening(because)}, so what is committed of its ${kind} counts the findings and holds none. Read them in ${slashes(keptAt(root, meta.name, kind))}`,
     );
     log("and tell them to the person in the session alone: write of them in no committed file.");
+  }
+  for (const { kind, unsaid } of assessors) {
+    const kept = keptAt(root, meta.name, kind);
+    if (unsaid === undefined || saysNone(readFileSync(kept, "utf8"), unsaid)) continue;
+    log(
+      `The ${kind} assessor saw something of the security, and no commit holds it. Read it under "${unsaid}" in ${slashes(kept)}`,
+    );
+    log("and tell it to the person in the session alone: write of it in no committed file.");
   }
   log(`Next: ${change.next}.`);
   log("Tell the person what was found, from the gravest, what you would correct first, and what nothing read.");

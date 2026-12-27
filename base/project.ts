@@ -5,7 +5,7 @@ import { existsSync, readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { kindIn } from "./files.ts";
-import { git } from "./git.ts";
+import { git, hasBranch } from "./git.ts";
 import { findProjectRoot, noProfileAt, PROFILE_FILE } from "./paths.ts";
 import { guardedIn, offIn, type Profile, profileText, readProfile } from "./profile.ts";
 
@@ -44,7 +44,67 @@ export function projectAt(folder: string): Project {
   }
   refuseInside(root);
   const profile = readProfile(root);
-  return { root, profile: { ...profile, modulesOff: offFor(root, profile.defaultBranch, profile.modulesOff) } };
+  const defaultBranch = defaultFor(root, profile.defaultBranch);
+  return { root, profile: { ...profile, defaultBranch, modulesOff: offFor(root, defaultBranch, profile.modulesOff) } };
+}
+
+const OF_ORIGIN = "refs/remotes/origin/";
+const DEFAULT_OF_ORIGIN = `${OF_ORIGIN}HEAD`;
+const USUAL = ["main", "master"];
+
+/** A clone that does not know which branch of origin is its default one. */
+export class UnknownDefault extends Error {
+  constructor() {
+    super(
+      "this clone does not know which branch of origin is its default one, and a change is read against that branch. " +
+        "`git remote set-head origin --auto` asks origin, once for each clone; where git answers that it is no valid ref, " +
+        'the clone lacks that branch, and `git fetch origin "+refs/heads/*:refs/remotes/origin/*"` comes first',
+    );
+  }
+}
+
+/**
+ * The branch that the person merges into, as a ref: origin's own default one, which the clone knows by a symbolic ref. One
+ * of that name that is not symbolic is a branch that somebody called so. Where the clone does not know it, it is `main` or
+ * `master` where origin has no other branch here, and is not guessed among more: whoever may push a branch may give it such
+ * a name. With nothing of origin's here, it is the first there of the two, or null.
+ */
+function mergedInto(root: string): string | null {
+  const usual = USUAL.map((name) => `refs/heads/${name}`);
+  const refs = git(root, "for-each-ref", "--format=%(refname) %(symref)", OF_ORIGIN, ...usual) ?? "";
+  const there = new Map(
+    refs.split(/\r?\n/).map((line): [string, string] => {
+      const [ref = "", leadsTo = ""] = line.split(" ");
+      return [ref, leadsTo];
+    }),
+  );
+  const own = there.get(DEFAULT_OF_ORIGIN) ?? "";
+  if (own.startsWith(OF_ORIGIN)) return own;
+  const ofOrigin = [...there.keys()].filter((ref) => ref.startsWith(OF_ORIGIN));
+  const [only] = ofOrigin;
+  if (only === undefined) return usual.find((ref) => there.has(ref)) ?? null;
+  if (ofOrigin.length > 1 || !USUAL.includes(only.slice(OF_ORIGIN.length))) throw new UnknownDefault();
+  return only;
+}
+
+/** The default branch that the profile names which the person merged, or null where the branch they merge into holds none. */
+export function mergedDefault(root: string): string | null {
+  const into = mergedInto(root);
+  const text = into === null ? null : git(root, "show", `${into}:./${PROFILE_FILE}`);
+  // One that is no JSON stands for the default of each key, as it does wherever a guard reads it.
+  return text === null ? null : (guardedIn(text)?.defaultBranch ?? "main");
+}
+
+/**
+ * The default branch of a project, where the folder's profile names this one: the one that the merged profile names. What a
+ * change is read against, and which modules it may turn off, hangs on this branch: a branch that names another one, its own
+ * among them, is held to the one that was merged until it is merged itself. The folder's name counts where no profile was
+ * merged, as while a project joins, and where the branch that the merged one names is not here, so that a change can
+ * correct it.
+ */
+function defaultFor(root: string, named: string): string {
+  const merged = mergedDefault(root);
+  return merged === null || merged === named || !hasBranch(root, merged) ? named : merged;
 }
 
 /**
@@ -103,12 +163,31 @@ export function isUnreadable(root: string): boolean {
 }
 
 /**
- * The project that a guard stands on, whatever is wrong with its profile: the keys that the guards need, each read
- * alone. A profile that another key makes invalid must not switch a guard off.
+ * The modules that are off for a guard, whatever is wrong with the project's profile: the keys that this needs are each
+ * read alone. A profile that another key makes invalid must not switch a guard off.
  */
-export function guardedProject(root: string): Pick<Profile, "defaultBranch" | "modulesOff"> {
+export function guardedProject(root: string): Pick<Profile, "modulesOff"> {
   const { defaultBranch, modulesOff } = guardedKeys(root);
-  return { defaultBranch, modulesOff: offFor(root, defaultBranch, modulesOff) };
+  // Each edit and each line of a session waits for this: git is asked only where the answer may change something.
+  if (modulesOff.length === 0) return { modulesOff };
+  try {
+    return { modulesOff: offFor(root, defaultFor(root, defaultBranch), modulesOff) };
+  } catch (error) {
+    // No command runs until the clone knows it, and meanwhile nothing that a branch says turns a guard off.
+    if (error instanceof UnknownDefault) return { modulesOff: [] };
+    throw error;
+  }
+}
+
+/** The default branch for a guard's words, whatever is wrong with the project's profile: the folder's where none is known. */
+export function guardedDefault(root: string): string {
+  const { defaultBranch } = guardedKeys(root);
+  try {
+    return defaultFor(root, defaultBranch);
+  } catch (error) {
+    if (error instanceof UnknownDefault) return defaultBranch;
+    throw error;
+  }
 }
 
 /**
@@ -116,7 +195,7 @@ export function guardedProject(root: string): Pick<Profile, "defaultBranch" | "m
  * read from the whole name of the ref, which git makes no longer where a tag is called as the branch is.
  */
 export const defaultOfOrigin = (root: string): string | null =>
-  git(root, "symbolic-ref", "refs/remotes/origin/HEAD")?.replace(/^refs\/remotes\/origin\//, "") ?? null;
+  git(root, "symbolic-ref", DEFAULT_OF_ORIGIN)?.replace(/^refs\/remotes\/origin\//, "") ?? null;
 
 /** Where the plugin's state is in git's own folder: that of the worktree, and that of the repository. */
 interface StateFolders {
