@@ -40,7 +40,6 @@ test("a work that left nothing over has no item, and neither has a file without 
 const REPORT =
   "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\n2. [low] b.ts:2 — another\n\n## Weak points\n\nThe pack names no scan.\n";
 
-/** A closed work's file with the `Review` that the plugin writes of one round, where anyone reads the repository. */
 function reviewed(): string {
   const round: Round = {
     round: 1,

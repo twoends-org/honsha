@@ -1,10 +1,8 @@
 #!/bin/sh
 # honsha:commit-msg
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
-# Refuses a commit whose first line is not in the form of Conventional Commits. What git writes by itself passes: a
-# merge, a revert, and the fixup, squash and amend commits that a rebase folds. A hook that the repository had before
-# this one is kept beside it as `commit-msg.own`, and runs after it where this one lets the commit through. Where the
-# repository holds no profile, in the folder or in the last commit, the plugin has nothing to say.
+# Refuses a commit whose first line is not in the form of Conventional Commits, but for those that git writes itself. A
+# repository without a profile is left alone, and its own earlier hook, kept as `commit-msg.own`, runs after this one.
 
 pass() {
   [ -x "$0.own" ] || exit 0
@@ -12,8 +10,7 @@ pass() {
 }
 
 root=$(git rev-parse --show-toplevel 2>/dev/null)
-# A profile is a file, in the folder or in the last commit. A symbolic link is none: one that a repository holds may
-# lead out of it.
+# A symbolic link is no profile: it may lead out of the repository.
 in_folder() {
   [ ! -L "$root/honsha.json" ] && [ -f "$root/honsha.json" ]
 }

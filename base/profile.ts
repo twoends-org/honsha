@@ -1,6 +1,6 @@
-// A project's profile, `honsha.json`: the few facts that the plugin cannot know by itself. The keys that hold for the
-// whole plugin are here, and each module gives its own. Every key is optional, so that a new key of a later version
-// breaks no project; a key that the plugin does not know is refused, so that a typo is not silently ignored.
+// A project's profile, `honsha.json`: the keys of the whole plugin are here, and each module gives its own. Every key
+// is optional, so that a new one breaks no project, and one that the plugin does not know is refused, so that a typo is
+// not silently ignored.
 
 import { readFileSync } from "node:fs";
 import { join, posix, win32 } from "node:path";
@@ -11,13 +11,12 @@ import { allModules } from "./registry.ts";
 import { slashes } from "./text.ts";
 
 /**
- * The form that this version of the plugin writes a project's files in, the profile and what the modules keep in the
- * repository. A change of the form counts one more, and comes with the command that takes a project there, which nothing
- * needs before. A version reads the form before its own too, so that a project is taken there by a change of its own.
+ * The form of the files that the plugin keeps in a project, the profile among them. A change of the form counts one
+ * more and comes with the command that takes a project there, and the form before is still read, so that a project
+ * moves by a change of its own.
  */
 export const FORMAT = 1;
 
-/** A key of the profile, whose values are as its default. */
 export interface Key<Value = unknown> {
   default: Value;
   isValid(value: unknown): boolean;
@@ -26,25 +25,24 @@ export interface Key<Value = unknown> {
 }
 
 /**
- * What a project can give a model and an effort of its own: `plan`, the session of a work until its plan is approved;
- * `code`, the same session from there on, and the whole of a quick work, which has no plan; `review`, the plugin's
- * reviewers and assessors.
+ * What a project can give a model and an effort of its own: `plan` is the session of a work until its plan is approved,
+ * `code` the same session from there on and the whole of a quick work, `review` the plugin's reviewers and assessors.
  */
 export const ACTIVITIES = ["plan", "code", "review"] as const;
 export type Activity = (typeof ACTIVITIES)[number];
 
-/** What an activity is at, by the names that the platform gives a model and an effort: no model is the session's. */
+/** Both are the platform's own names; without a `model`, the session's is used. */
 export interface Setting {
   model?: string;
   effort: string;
 }
 
 /**
- * The profile as it was read: the keys of the base, and beside them those of every module, each checked and with its
- * default. A module reads its own by `settingsIn`, typed as it declares them.
+ * As it is read, a profile also holds the keys of every module, which this type does not show: a module reads its own
+ * by `settingsIn`.
  */
 export interface Profile {
-  /** The form of the plugin's files in the project. One that says none is of the first. */
+  /** As `FORMAT`: a profile that says none is of the first. */
   format: number;
   /** The language of the project's documents, as a tag: `en`, `it`. */
   language: string;
@@ -59,20 +57,17 @@ export interface Profile {
    * not committed.
    */
   public: boolean | null;
-  /** The model and the effort of each activity. What a profile leaves unsaid of one is the default's, part by part. */
+  /** What the file leaves unsaid of an activity is the default's, part by part. */
   activities: Record<Activity, Setting>;
-  /** The names of the modules that the person turned off. */
   modulesOff: string[];
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
 /**
- * The characters that end a line, move a terminal or turn the text after them around. A text that a command prints or
- * hands on as it is, as a check's command or the person's words, holds none: else a project's file could write whole
- * lines into what the plugin says.
+ * What ends a line, moves a terminal or turns the text after it around: with one of these a project's file could write
+ * whole lines into what the plugin says.
  */
 const NOT_IN_A_LINE = /[\p{Cc}\p{Cf}\u2028\u2029]/u;
-/** A text that a command prints as it is: not empty, and on one line. */
 export const isLine = (value: unknown): boolean => isText(value) && !NOT_IN_A_LINE.test(value as string);
 export const ONE_LINE = "on one line, with no control or format character";
 /** The key of a list of commands that run in `sh`, in order. */
@@ -81,14 +76,12 @@ export const COMMANDS: Key<string[]> = {
   isValid: (value) => Array.isArray(value) && value.every(isLine),
   expected: `a list of commands, each ${ONE_LINE}`,
 };
-/** The key of a number of days. */
 export const daysKey = (days: number): Key<number> => ({
   default: days,
   isValid: (value) => Number.isInteger(value) && (value as number) > 0,
   expected: "a whole number of days, 1 or more",
 });
 
-/** For how many days an assessment is current, or 0 where the project asks for none, as one that holds no code. */
 export const assessmentDaysKey = (days: number): Key<number> => ({
   default: days,
   isValid: (value) => Number.isInteger(value) && (value as number) >= 0,
@@ -96,8 +89,8 @@ export const assessmentDaysKey = (days: number): Key<number> => ({
 });
 
 /**
- * A path that stays in the repository. The profile is one file for every machine of the project, so a path that is
- * absolute on any system is refused on all.
+ * A path that is absolute on any system is refused on all, since the profile is one file for every machine of the
+ * project.
  */
 export const isInside = (value: unknown): boolean =>
   isText(value) &&
@@ -106,27 +99,24 @@ export const isInside = (value: unknown): boolean =>
   !(value as string).split(/[\\/]/).includes("..");
 
 /**
- * How long the two names may be that a profile gives to the start context, which a test holds under its limit with
- * both at their longest: a longer name here asks for a shorter context there.
+ * The start context holds both names, and a test holds it under its limit with both at their longest: a longer name
+ * here asks for a shorter context there.
  */
 export const BRANCH_LIMIT = 30;
 export const LANGUAGE_LIMIT = 10;
 /** A branch's name that the plugin may say to a session: plain and short, so that it is no sentence. */
 export const isBranchName = (value: unknown): value is string =>
   typeof value === "string" && value.length <= BRANCH_LIMIT && /^[A-Za-z0-9][A-Za-z0-9._/-]*$/.test(value);
-/** What `isBranchName` takes, in words, for whoever gave a name that it refuses. */
 export const BRANCH_NAME = `a branch name of letters, digits, \`.\`, \`_\`, \`/\` and \`-\`, ${BRANCH_LIMIT} at most, that begins with a letter or a digit`;
 
 const SETTING_LIMIT = 100;
 /**
- * A model's or an effort's name, which a command says to a session and the platform is given as it is: plain, so that
- * it is no sentence and no option of a command. Which names there are is the platform's to say: a list of them here
- * would refuse the ones that a later version of it brings.
+ * Plain, since a session is told it and the platform is given it as it is: it can be no sentence and no option of a
+ * command. A list of the names would refuse those that a later version of the platform brings.
  */
 const isSettingName = (value: unknown): boolean =>
   typeof value === "string" && value.length <= SETTING_LIMIT && /^[A-Za-z0-9][A-Za-z0-9._:/@[\]-]*$/.test(value);
 
-/** Some of the activities, each with a model, an effort, both or neither, and nothing else. */
 function isActivities(value: unknown): boolean {
   if (!isObject(value)) return false;
   return Object.entries(value).every(
@@ -146,14 +136,12 @@ const DEFAULT_ACTIVITIES: Record<Activity, Setting> = {
   review: { effort: "xhigh" },
 };
 
-/** What `provider` may name: a host that the plugin knows, another one, or none. */
 const providersOf = (modules: Module[]): string[] => [
   ...modules.filter(({ host }) => host !== undefined).map(({ name }) => name),
   "other",
   "none",
 ];
 
-/** The keys of the base, given the modules that can be turned off. */
 const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
   const names = modules
     .filter((module) => module.always !== true && module.host === undefined)
@@ -167,8 +155,7 @@ const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
         `a whole number from 1 to ${FORMAT}, the forms of its files that this plugin knows: a later one is of a later ` +
         "version of the plugin, which the person takes with `claude plugin update honsha@honsha` in a shell",
     },
-    // The language and the branch are told to a session in the plugin's own voice, when it starts: they are plain
-    // names and short, so that a profile cannot write a sentence there.
+    // Plain and short for the same reason as `isBranchName`: a session is told both in the plugin's own voice.
     language: {
       default: "en",
       isValid: (value) =>
@@ -200,12 +187,10 @@ const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
   };
 };
 
-/** Every key of the profile: the base's, and those of every module, whether it is on or off. */
 function keysOf(modules: Module[]): Record<string, Key> {
   return Object.assign({}, baseKeys(modules), ...modules.map((module) => module.keys ?? {})) as Record<string, Key>;
 }
 
-/** What a profile holds of a module's keys, typed by what the module declares of each. */
 export function settingsIn<Keys extends Record<string, Key>>(
   profile: Profile,
   keys: Keys,
@@ -220,11 +205,7 @@ export function defaultProfile(modules = allModules()): Profile {
   return Object.fromEntries(defaults) as unknown as Profile;
 }
 
-/**
- * What to do about a key that this plugin does not know, which a mistyped name gives and a later version of the plugin
- * too. Nothing goes on until the profile is read, so who corrects it is said; and the commit that runs, with the way to
- * a later one, where the folder of the plugin tells them.
- */
+/** `plugin` is null where the plugin's folder does not say which commit runs. */
 export function unknownKeyAdvice(plugin: Installed | null): string {
   const later =
     plugin === null
@@ -238,8 +219,8 @@ export function unknownKeyAdvice(plugin: Installed | null): string {
 }
 
 /**
- * Reads a profile's text. Throws one error that names every problem, so that the person corrects them in one go.
- * `plugin` is the copy of the plugin that runs, which the error names where a key is not known.
+ * Throws one error that names every problem, so that the person corrects them in one go. `plugin` is the copy that
+ * runs, which the error names where a key is not known.
  */
 export function parseProfile(text: string, plugin = installed(), modules = allModules()): Profile {
   const given = parseObject(text, PROFILE_FILE, "with the keys of the profile");
@@ -257,7 +238,6 @@ export function parseProfile(text: string, plugin = installed(), modules = allMo
     throw new Error(`${PROFILE_FILE}: ${problems.join("; ")}${unknown ? `. ${unknownKeyAdvice(plugin)}` : ""}`);
   }
   const defaults = defaultProfile(modules);
-  // What is checked above is a part of each activity at most: the defaults complete it.
   const said = (given.activities ?? {}) as Partial<Record<Activity, Partial<Setting>>>;
   const complete = (activity: Activity): Setting => ({ ...defaults.activities[activity], ...said[activity] });
   return {
@@ -268,8 +248,8 @@ export function parseProfile(text: string, plugin = installed(), modules = allMo
 }
 
 /**
- * The text of a folder's profile, read where `holdsProfile` says that the folder holds one, and so through no
- * symbolic link: a folder is found by its profile first, and this refuses the one that became a link since.
+ * Reads through no symbolic link, which may lead out of the repository: a folder is found by its profile first, and
+ * this refuses one that became a link since.
  */
 export function profileText(root: string): string {
   if (!holdsProfile(root)) {
@@ -297,11 +277,9 @@ export function offIn(text: string): string[] {
 }
 
 /**
- * The keys that the guards stand on, each read alone and whatever else the profile holds: a profile that another key
- * makes invalid must not switch them off. Where it names no branch, or one that is no branch's name, the branch is
- * `main`. Where it names no host, there is none; where what it names is wrong, as `GitHub` for `github`, the host is null:
- * it is not known. Null for a text that is no JSON. What is wrong with the profile is said by the commands that read it
- * whole.
+ * The keys that the guards stand on, each read alone: a profile that another key makes invalid must not switch them
+ * off. Null for a text that is no JSON; a null `provider` is a host that is not known, since what the profile names is
+ * wrong, as `GitHub` for `github`.
  */
 export function guardedIn(
   text: string,

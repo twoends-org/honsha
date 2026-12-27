@@ -1,12 +1,9 @@
 // Whether the pipelines of the repository run the project's checks, as `honsha doctor` says it.
 
 /**
- * Whether a pipeline of the repository, on whatever host, names one of the project's checks. It reads the pipelines
- * as text, so one that runs a check under another form is not seen: where pipelines are there and none names a check,
- * whether they run one is said not to be known, with what was looked for; a pipeline is missing only where the
- * repository holds none. `unread` names the pipelines that git tracks and the working folder does not hold, and
- * `linked` those that are a symbolic link there, or lie behind one, as a reader is shown them: each is said not to be
- * known, and where none that was read runs a check, no pipeline is said to be missing, since one not read may run it.
+ * The pipelines are read as text, so one that runs a check under another form is not seen: one is said to be missing
+ * only where the repository holds none. `unread` names those that the working folder does not hold, and `linked` those
+ * behind a symbolic link: any of them may run the checks.
  */
 export function pipelineLine(verify: string[], pipelines: string[], unread: string[], linked: string[] = []): string[] {
   if (verify.length === 0) return [];

@@ -1,7 +1,6 @@
-// The contract of a module: what it can give, each kind asked for by whoever uses it through `registry.ts`. A module
-// never imports another: what it needs of the others it asks for by kind, and it works where none gives it. A module
-// declares here and loads its code only when it is called, since a hook runs at every action of a session. This file
-// holds types alone.
+// The contract of a module, which never imports another: what it needs of the others it asks for by kind, through
+// `registry.ts`, and it works where none gives it. It loads its code only when it is called, since a hook runs at every
+// action of a session.
 
 import type { Base } from "./change.ts";
 import type { Severity } from "./findings.ts";
@@ -18,7 +17,7 @@ export interface Command {
   /** What follows the name, as `<slug> --lane quick|standard|planned`; empty for a command that takes nothing. */
   takes: string;
   summary: string;
-  /** True of one that is the person's alone to run: it is refused in a session, whichever module is on (`base/cli.ts`). */
+  /** Only the person may run it: a session is refused it, whichever module is on. */
   persons?: true;
   /** `folder` is where the command runs. A command whose `takes` is empty is never run with an argument. */
   run(args: string[], folder: string, log: Log): void;
@@ -31,17 +30,16 @@ export interface Card {
   /** Its file, as an absolute path. */
   file: string;
   /**
-   * `start`: every session receives it as it starts, and every reviewer: it is short. `index`: `honsha topics` prints
-   * it. `card`: a session asks for it by its name, and `readers` hold a change or a project against it.
+   * `start` goes to every session and every reviewer, so it is short; `index` is what `honsha topics` prints; a `card`
+   * is asked for by its name, and `readers` hold a change or a project against it.
    */
   use: "start" | "index" | "card";
   /** The agents that receive it in their pack, or `all`. */
   readers: string[] | "all";
 }
 
-/** The change that is judged: the commits from its base to its head. */
 export interface Change {
-  /** What it is called, which is the name of its folder in the plugin's state too. */
+  /** Also the name of its folder in the plugin's state. */
   name: string;
   /** The commit that it is read from. */
   base: string;
@@ -51,7 +49,6 @@ export interface Change {
   account: string[];
 }
 
-/** What the person asked of a change, which its review reads it against. */
 export interface Asked {
   change: Change;
   /** By heading, as `Acceptance criteria`. */
@@ -62,14 +59,14 @@ export interface Asked {
   since: { commit: string; changes: string[] } | null;
   /** Why every reviewer reads the change whatever it touches, or null. */
   readByAll: string | null;
-  /** Where the change is of the kind that no one reviews, why, and what to do where it calls for a review; or null. */
+  /** Why nobody reviews a change of this kind, and what to do where it needs a review; null where it is reviewed. */
   unreviewed: { why: string; otherwise: string } | null;
 }
 
-/** The change that is open where the project is, by what costs no reading of it. */
+/** What is known of the open change without reading it. */
 export interface OpenChange {
   name: string;
-  /** The files that hold the author's account of it, as `Change.account`. */
+  /** As `Change.account`. */
   account: string[];
   /** Whether it is ended already: nothing more goes in it. */
   ended: boolean;
@@ -94,7 +91,7 @@ export interface Keeper {
   /** Whether the change that is open is one that a command made under this name. */
   isOwn(project: Project, slug: string): boolean;
   own(project: Project, about: { slug: string; title: string; intent: string[] }, now: Date, log: Log): OwnChange;
-  /** Where the change that HEAD holds begins: every command that reads it reads it from there. */
+  /** Where the change that HEAD holds begins. */
   start(project: Project): Base;
   /** How a change is opened, as a sentence. */
   begins: string;
@@ -117,23 +114,23 @@ export interface Passed {
 }
 
 /**
- * What a change passes before it ends. It passes it before anyone reads the change too, or while its reviewers read
- * where the gate says so by `meanwhile`.
+ * What a change has to pass before it ends, and also before its reviewers read it, or while they do where there is a
+ * `meanwhile`.
  */
 export interface Gate {
   name: string;
   /** They run in this order: one that costs little and stops a change whatever else holds comes first. */
   order: number;
   /**
-   * Of a gate that takes long, and so runs while the reviewers read: what it holds the change to, one line each, for
-   * them to be told. It throws where the profile or the project keeps the gate from running, before a reviewer is started.
+   * Only a gate that takes long has it, and so runs while the reviewers read: what it holds the change to, one line
+   * each, for them to be told. It throws, before a reviewer is started, where the profile or the project keeps the gate
+   * from running.
    */
   meanwhile?(project: Project): string[];
   /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
   run(project: Project, change: Change, changed: string[], log: Log): Passed | null;
 }
 
-/** An agent of the plugin that reads a change with a fresh context. */
 export interface Reviewer {
   /** The agent's name, without the plugin's. */
   agent: string;
@@ -162,14 +159,14 @@ export interface Assessor {
   headings: string[];
   /** For how many days its report is current, by the profile: 0 where the project asks for none. */
   days(project: Project): number;
-  /** Runs what the assessor cannot, and gives what it said, one line each. `folder` is where it may keep files. */
+  /** Runs what the assessor cannot. `folder` is where it may keep files. */
   measure(project: Project, folder: string): Measured;
   /** The parts of its pack that are its own, as lines of Markdown. */
   pack(project: Project, tracked: string[]): string[];
   confidential: boolean;
   /**
-   * The heading of the section of its answer that no commit holds, whoever reads the repository: it is kept with the whole
-   * report on the machine, and the person is told of it.
+   * The heading of a section that goes in no commit, whoever reads the repository: it stays in the whole report on the
+   * machine, and the person is told of it.
    */
   unsaid?: string;
 }
@@ -187,15 +184,15 @@ export interface Measured {
 export type Said<Value extends string> = Value | { unknown: string };
 
 /**
- * Why a host did not do what it was asked: it does not offer it to this repository, by its plan or because it has no such
- * thing, and there is nothing to try again; or another reason.
+ * Why a host did not do what it was asked. `refused` is where it does not offer it to this repository, by its plan or
+ * at all, and there is nothing to try again.
  */
 export type NotDone = { refused: string } | Unknown;
 
 /**
- * What is not known. Where the host keeps it from the account that asked, `shownTo` says to whom it shows it: to whoever
- * administers the repository, to others alone, or to nobody by the way that the plugin asks. A host that failed has none:
- * another try may tell.
+ * `shownTo` is there where the host keeps the answer from the account that asked, and says who sees it: `nobody` where
+ * the host does not show it at all by the way that the plugin asks. Without it the host failed, and another try may
+ * tell.
  */
 export type Unknown = { unknown: string; shownTo?: "administrators" | "others" | "nobody" };
 
@@ -204,8 +201,8 @@ export interface Setting {
   /** Whether it is so, by this rule or by a stricter one. */
   read(): "yes" | "no" | NotDone;
   /**
-   * Has the host make it so, loosens nothing that is there, and takes out nobody whom a rule lets pass. Null where the host took it: whether it is so then, a
-   * new `read` says.
+   * Loosens nothing that is there, and takes out nobody whom a rule lets pass. Null means that the host took it:
+   * whether it is so then, only a new `read` says.
    */
   write(): NotDone | null;
 }
@@ -213,14 +210,13 @@ export interface Setting {
 /** A setting that is a rule of the default branch, which a host may let some pass. */
 export interface Rule extends Setting {
   /**
-   * Whom the host lets pass it, and none where it holds everyone: each on one line, in the module's own words and never
-   * in the host's, where a name is whatever someone chose. One who passes it by a pull request alone is not among them:
-   * the merge is the person's, and what the rule stops is a push.
+   * Whom the host lets pass it, one line each, in the module's own words, since a name on the host is whatever someone
+   * chose. One who passes it by a pull request alone is not among them: what the rule stops is a push.
    */
   passing(): string[] | Unknown;
 }
 
-/** The settings that the plugin knows how to want of a host. One that a host does not have is refused there. */
+/** What the plugin may want of a host. A setting that the host does not have answers `refused`. */
 export interface Settings {
   /** A pull request is merged by a squash alone, and the commit takes its title. */
   squash: Setting;
@@ -237,7 +233,7 @@ export interface Settings {
 /** A known vulnerability in a dependency that the host warns of. What it holds others wrote: it is data. */
 export interface Warning {
   package: string;
-  /** The ecosystem of the package, as OSV names it (`npm`, `PyPI`, `crates.io`), or an empty text where that is not known. */
+  /** As OSV names it (`npm`, `PyPI`, `crates.io`), or empty where it is not known. */
   ecosystem: string;
   /** The names that the databases give to it, at least one. */
   names: string[];
@@ -248,14 +244,13 @@ export interface Warning {
 
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
-  /** Who can read the repository: anyone, or not everyone. */
   readers(): Said<"anyone" | "some">;
   /** `branch` is the default branch, by the profile. */
   settings(branch: string): Settings;
   /**
-   * What the host warns of today in the dependencies, on the default branch, but for what the person dismissed there.
-   * None only where the host said so: where it gave not all of them, why it is not known. It `stands` where the host's own
-   * answer says that it stays so until somebody changes something: its warnings are off, or the sign-in lacks a right.
+   * What the host warns of on the default branch, but for what the person dismissed there: an empty list only where the
+   * host said so, and why it is not known where it gave not all of them. `stands` marks an answer that stays so until
+   * somebody changes something: the warnings are off, or the sign-in lacks a right.
    */
   vulnerabilities(): Warning[] | (NotDone & { stands?: true });
 }
@@ -271,13 +266,12 @@ export interface Proposal {
 }
 
 /**
- * What is particular to the place where a repository is kept and its changes are merged. The module that gives one is
- * on where the profile's `provider` names it, and `modulesOff` does not turn it off. `docs/hosts.md` says how one is made.
+ * Where a repository is kept and its changes are merged; `docs/hosts.md` says how one is made. Its module is on where
+ * the profile's `provider` names it, and `modulesOff` does not turn it off.
  */
 export interface Host {
   /** As a person calls it: "GitHub". */
   label: string;
-  /** The host's own command-line program, where the module uses one. */
   program?: HostProgram;
   /** What the host calls its warnings of vulnerable dependencies. */
   warnings: string;
@@ -294,20 +288,18 @@ export interface HostProgram {
   /** As a line names it: "gh". */
   name: string;
   /**
-   * Why a session may not run a command of the program, word by word, and null for one that it may: those are on a list of
-   * the module's, which holds what reads and what opens and works on a change, and every other is refused, one that the
-   * module does not know too. Of what the program's own commands do it says what is told in words of its own: that one
-   * merges, approves a change, changes the repository's settings, or touches the sign-in of the program, by another
-   * account, other rights or a token that is printed. What a command inside the line gives is not in the words: a word
-   * that it gives alone is empty, and an option that it goes on ends in `=`, since its value may be in it, and is not the
-   * next word. A command that `xargs` starts is refused without the module, since the line does not show all its words.
+   * Why a session may not run a command of the program, by its words: null only for one that is on the module's list,
+   * so `unlisted` is also one that the module does not know. `account` is a command that touches the program's sign-in:
+   * another account, other rights, a token that is printed.
+   * What a command inside the line gives is not in `words`: a word that it gives alone is empty, and an option that it
+   * goes on ends in `=`, since its value may be in it and is not the next word. A command that `xargs` starts is
+   * refused without asking here, since the line does not show all its words.
    */
   refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
   /** What that list holds, in one line for a session that was refused. */
   runs(): string;
 }
 
-/** Where the review of a change stands, for whoever is to end it. */
 export interface Verdict {
   /** What stands between the change and its end, one line each: none where it may end. */
   problems: string[];
@@ -338,19 +330,21 @@ export interface ShellLine {
   commands: ShellCommand[];
 }
 
-/** Which commands of a program a session is refused. */
 export interface ShellGuard {
-  /** Its name. A line is judged where one of its commands runs it, and where they cannot be told, where the text names it. */
+  /**
+   * A line is judged where one of its commands runs this program, or, where its commands cannot be told apart, where
+   * its text names it.
+   */
   program: string;
   /** Why the line is refused, or null. */
   refused(line: ShellLine): string | null;
 }
 
-/** The tools of a session that a module refuses, each with its reason, or null. */
+/** What a module refuses a session, by tool: each gives the reason, or null. */
 interface Guards {
   /** `path` is the file from the project's root, with forward slashes. */
   edit?(root: string, path: string): string | null;
-  /** Of the program of a host the host's own module says it, by `Host.program`. */
+  /** Not for the program of a host, whose module says it by `Host.program`. */
   shell?: ShellGuard;
 }
 
@@ -364,7 +358,6 @@ export interface Merge {
   said: string;
 }
 
-/** A package that a file of dependencies holds. */
 export interface Package {
   /** The file that names it, from the project's root, with forward slashes. */
   file: string;
@@ -392,7 +385,7 @@ export interface Module {
   name: string;
   /** What it does, in a few words, for whoever chooses. */
   title: string;
-  /** What it is competent for, one item each: the map of the modules is made of these. */
+  /** One item each: the map of the modules is made of these. */
   competences: string[];
   /** What a project goes without while it is off, after "without it". */
   without: string;
@@ -423,7 +416,6 @@ export interface Module {
   assessors?: Assessor[];
   /** Every package that a tree's lockfiles and manifests hold, or why it is not known. `keep` is for its files. */
   packages?(tree: string, keep: string): Package[] | { why: string };
-  /** The host that the module is of. */
   host?: Host;
   keeper?: Keeper;
   /** The folders where the project keeps the account of its changes: what is written there alters nothing of the project. */

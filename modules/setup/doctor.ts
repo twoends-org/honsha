@@ -1,8 +1,6 @@
-// `honsha doctor`: says what the plugin finds on this machine and in this project, and for what is missing, what it
-// costs and how to install it. Each module that is on gives its own lines. It installs no tool, which comes onto the
-// machine by the person's hand, and it places the plugin's git hooks where they are missing or old, as the start of a
-// session does. `honsha doctor --read-only` says the same and writes nothing in the project: a hook that the other would
-// place it says is missing or old. With `--json` it says it as one object, for another program.
+// `honsha doctor`: says what the plugin finds on this machine and in this project, and places the git hooks that are
+// missing or old; it installs no tool. With `--read-only` it writes nothing in the project, and with `--json` it says
+// one object, for another program.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -27,7 +25,6 @@ import { slashes } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 import { NOTHING_ASKED, withoutGivenUp } from "./standard.ts";
 
-/** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, say: Report["say"]): boolean {
   const version = toolVersion(each);
   const said = (line: string): void => say({ line, about: "tool", name: each.name, version });
@@ -40,7 +37,6 @@ function tool(each: Tool, say: Report["say"]): boolean {
   return version !== null;
 }
 
-/** `where` is where git looks for the hooks, as `core.hooksPath` names it where it does. */
 function hookLine(name: string, title: string, state: FoundHook | SeenHook, where: string): string {
   const { folder, none, own } = elsewhereWords(name, where);
   const placedBy = "`honsha doctor` places the plugin's, and so does the start of a session";
@@ -63,12 +59,9 @@ function hookLine(name: string, title: string, state: FoundHook | SeenHook, wher
 }
 
 /**
- * Which commit of the plugin runs, and from which folder. Where the folder holds a repository of its own, a clone as
- * in development, its git says, and whether it holds changes not committed; elsewhere the folder's name, which Claude
- * Code gives the copy that it installs, with no `.git`. A repository that holds the folder is not the plugin's: git
- * reads the folder's own `.git` alone, which it would pass over for one above where it is no repository. What git
- * cannot say is said as unknown, never taken for an answer: a git that cannot be started leaves the commit unknown,
- * and the line of git that follows says that it is missing; a status that fails leaves the changes unknown.
+ * Claude Code names the folder of the copy that it installs by its commit; a clone, as in development, is asked of its
+ * own `.git`. That one is named to git, which would pass over one that is no repository and answer for a repository
+ * above it, which is not the plugin's.
  */
 function pluginLine(plugin: string): string {
   const where = slashes(plugin);
@@ -78,7 +71,7 @@ function pluginLine(plugin: string): string {
       ? `ok       the plugin runs at commit ${copy.commit}, from ${where}`
       : `unknown  which commit of the plugin runs, from ${where}: its folder is named by no commit and holds no repository of its own`;
   }
-  /** What git answers, null where it ends with an error, or undefined where it cannot be started, which git() throws. */
+  /** Null where git ends with an error, undefined where it cannot be started. */
   const asked = (...args: string[]): string | null | undefined => {
     try {
       return git(plugin, "--git-dir=.git", "--work-tree=.", ...args);
@@ -91,16 +84,15 @@ function pluginLine(plugin: string): string {
   if (commit === null)
     return `unknown  which commit of the plugin runs, from ${where}: git reads no commit in the folder's own .git`;
   const runs = `ok       the plugin runs at commit ${commit}, from its clone ${where}`;
-  // The clone's own configuration may name `core.fsmonitor`, a program that every status runs: here git runs it not.
-  // A clean filter that the configuration names, for files that the attributes give it, still runs where the status
-  // reads a file whose stat data has changed: the doctor is as safe as the clone's `.git` is, and no safer.
+  // The clone's configuration may name in `core.fsmonitor` a program that every status runs. A clean filter that it
+  // names can still run: the doctor is as safe as the clone's `.git` is, and no safer.
   const status = asked("-c", "core.fsmonitor=false", "--no-optional-locks", "status", "--porcelain");
   if (typeof status !== "string")
     return `${runs}, and whether it holds changes not committed is unknown: git status failed`;
   return status === "" ? runs : `${runs}, with changes not committed`;
 }
 
-/** Whether a newer version is published than the copy that runs: nothing where a clone runs, which is updated by hand. */
+/** None for a clone, which is updated by hand. */
 function newerLines(today: string, plugin: string, home: string, ask?: (address: string) => string | null): string[] {
   const found = askPublished(today, plugin, home, ask);
   if (found === null || found.newer === null) return [];
@@ -137,8 +129,7 @@ function look(
   say({ line: `ok       Node.js ${node}`, about: "tool", name: "Node.js", version: node });
   const hasGit = tool(GIT, say);
   if (root !== null && !hasGit) throw new Error("git is missing");
-  // A profile that cannot be read hides nothing of the machine: every module says its own, and the project's lines
-  // then say what is wrong with it.
+  // Where the profile cannot be read, every module still says its lines on the machine, before the error ends the run.
   const project = root === null ? null : read(() => projectAt(folder));
   const on = project === null || "why" in project ? allModules() : modulesOn(project.profile);
   for (const each of on.flatMap(({ tools }) => tools ?? [])) tool(each, say);

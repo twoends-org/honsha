@@ -8,7 +8,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** The folder of the state that git gives for a root, asked anew. */
 const ofGit = (root: string): string => resolve(root, mustGit(root, "rev-parse", "--git-path", "honsha"));
 
 test("the folder of the state is asked of git once for a root, and again once the root's .git is another", () => {
@@ -32,8 +31,8 @@ test("the folder of the state is asked of git once for a root, and again once th
   assert.equal(stateFolder(first, ask), before);
   assert.equal(asked, 2);
 
-  // Git gives a worktree that is added under the last name of one removed that one's folder, and the first, added
-  // again at its own path, another: the first must not read the second's state.
+  // Git gives `second` the folder that it had given `first`, since both end in the same name, and gives another to
+  // `first`, added again: it must not read the state of `second`.
   mustGit(repository, "worktree", "remove", "--force", first);
   const second = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "--detach", second);
@@ -80,11 +79,10 @@ test("where no profile is found, it says where it looked, up to the top of the r
   assert.throws(() => projectAt(join(repository, ".side")), NO_PROFILE);
 });
 
-/** Commits a profile on the branch that stands here. */
 const profiled = (repository: string, held: object): void =>
   commitFile(repository, "honsha.json", `${JSON.stringify(held)}\n`);
 
-/** What counts of the profile in force: the default branch, and the modules that are off, for a command and for a guard. */
+/** The default branch and the modules that are off. It also asserts that a guard reads them as a command does. */
 function inForce(repository: string): [string, string[]] {
   const { defaultBranch, modulesOff } = projectAt(repository).profile;
   assert.deepEqual(guardedProject(repository).modulesOff, modulesOff);
@@ -179,7 +177,6 @@ test("where the clone does not know origin's default branch, none is guessed amo
   mustGit(repository, "update-ref", "refs/remotes/origin/HEAD", "aside");
   stopped();
   mustGit(repository, "update-ref", "-d", "refs/remotes/origin/HEAD");
-  // It names one that is gone.
   mustGit(repository, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/gone");
   stopped();
   mustGit(repository, "update-ref", "refs/remotes/origin/master", "master");
@@ -188,7 +185,6 @@ test("where the clone does not know origin's default branch, none is guessed amo
 });
 
 test("the default branch is the one that the folder names where nothing merged names one that is here", () => {
-  // A project that joins: the branch that is there holds no profile yet.
   const joining = temporaryRepository();
   commitFile(joining, "a.txt", "a\n");
   mustGit(joining, "switch", "--quiet", "--create", "dev");

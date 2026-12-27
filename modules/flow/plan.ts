@@ -1,6 +1,6 @@
 // `honsha work plan`: what the plan of the open work lacks before the person reads it, and which other open works say
-// that they write the same paths. It judges no plan, changes nothing and refuses nothing: the person decides whether
-// two works that meet go on together or one after the other.
+// that they write the same paths. Where two works meet it only warns: the person decides whether they go on together or
+// one after the other.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -21,7 +21,7 @@ import {
   writesOf,
 } from "./work-file.ts";
 
-/** The files of the works that are not merged, by name: as a folder of this machine has each, or as its branch does. */
+/** The text of each work's file, by the work's name. */
 function openWorks(root: string, defaultBranch: string): Map<string, string> {
   const local = `refs/heads/${defaultBranch}`;
   // Every branch of a work, those that git calls merged too: one whose plan is not committed yet holds no commit.

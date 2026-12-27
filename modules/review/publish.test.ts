@@ -22,7 +22,6 @@ const ask = (repository: string, text = REQUEST): string =>
 const runPublish = (repository: string): string => capture((log) => publish(repository, log));
 const onOrigin = (origin: string): string => mustGit(origin, "--git-dir=.", "rev-parse", "main");
 
-/** A project whose one change passed its review. */
 function reviewed(profile: object = {}): { repository: string; origin: string } {
   const made = plainProject(profile);
   ask(made.repository);
@@ -70,18 +69,15 @@ test("how long the checks, the rounds and the publication of a change took is ke
       ["publish", 2, null, null, null],
     ],
   );
-  // No text of a finding is kept.
   assert.doesNotMatch(kept.join("\n"), /wrong|odd|src\.txt/);
 });
 
-/** The commits that origin's branch holds, the last first, by their messages. */
 const messages = (origin: string): string[] =>
   mustGit(origin, "--git-dir=.", "log", "--format=%B%x00", "main")
     .split("\0")
     .map((each) => each.trim())
     .filter((each) => each !== "");
 
-/** A project whose change took three commits. */
 function inThree(): { repository: string; origin: string; before: string } {
   const made = plainProject();
   const before = onOrigin(made.origin);
@@ -103,14 +99,12 @@ test("a change of more commits goes out as one, with what was judged, under the 
   assert.equal(mustGit(origin, "--git-dir=.", "rev-parse", "main^"), before);
   assert.equal(messages(origin)[0], "Greet.");
   assert.equal(mustGit(repository, "rev-parse", "HEAD^{tree}"), mustGit(repository, "rev-parse", `${judged}^{tree}`));
-  // The branch here follows, with nothing left to commit, and git still finds the commits that were joined.
   assert.equal(head(repository), onOrigin(origin));
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.equal(mustGit(repository, "rev-parse", "main@{1}"), judged);
   assert.match(runPublish(repository), /^main is published already, on /);
 });
 
-/** Has origin refuse every push, until the function that it gives is called. */
 function refusing(origin: string): () => void {
   const refusal = join(origin, "hooks", "pre-receive");
   mkdirSync(join(origin, "hooks"), { recursive: true });
@@ -127,7 +121,7 @@ test("where the push fails nothing is lost, and the next run sends the change ou
   assert.equal(head(repository), judged);
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   accept();
-  // Origin may be taking the first push still: the same commit is sent again, and no other.
+  // Origin may still be taking the first push, so the same commit has to be sent again, whatever the time is now.
   const sent = mustGit(repository, "rev-parse", "refs/honsha/sent");
   process.env.GIT_AUTHOR_DATE = "2001-02-03T04:05:06Z";
   process.env.GIT_COMMITTER_DATE = "2001-02-03T04:05:06Z";
@@ -181,17 +175,15 @@ test("a commit that the branch took while the change was pushed is kept, and bec
   const [, onto = "", judged = ""] = /^behind .*`git rebase --onto (\w+) (\w+)`/m.exec(runPublish(repository)) ?? [];
   assert.equal(onto, onOrigin(origin));
   assert.equal(messages(origin)[0], "Greet.");
-  // It says so for as long as it is not done, and takes nothing off the branch by itself.
   assert.throws(() => runPublish(repository), /cannot be published yet: the change is out as/);
   assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "later");
   mustGit(repository, "rebase", "--quiet", "--keep-empty", "--onto", onto, judged);
   assert.equal(mustGit(repository, "log", "-1", "--format=%s"), "later");
   assert.equal(mustGit(repository, "rev-parse", "HEAD^"), onOrigin(origin));
-  // What was asked of the change that is out is not read again for this one.
   assert.throws(() => runPublish(repository), /nothing says it of this one/);
 });
 
-/** Publishes while the push does something to the folder, and gives the project back. */
+/** `does` is a command of the shell that runs while the change is pushed. */
 function publishedDuring(does: string): string {
   const { repository, origin } = reviewed({ publish: ["node --version"] });
   mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
@@ -208,11 +200,10 @@ function publishedDuring(does: string): string {
 }
 
 test("the project's commands do not run in a folder that holds something else than what went out", () => {
-  // A commit that nobody published leaves nothing uncommitted.
+  // A commit that nobody published leaves `git status` clean.
   const later = publishedDuring("git commit --quiet --allow-empty --message later");
   assert.equal(mustGit(later, "status", "--porcelain"), "");
   const repository = publishedDuring("echo other > src.txt");
-  // The next run goes on from there, once the folder holds that commit alone.
   mustGit(repository, "restore", ".");
   assert.match(runPublish(repository), /^ran {6}node --version$/m);
 });
@@ -262,7 +253,6 @@ test("a request that was kept with no title is asked for again before anyone rea
   assert.equal(onOrigin(origin), before);
 });
 
-/** A program that signs in the place of gpg. */
 function signer(): string {
   const file = join(temporaryFolder(), "gpg").replaceAll("\\", "/");
   const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nAAAA\\n-----END PGP SIGNATURE-----\\n";
@@ -273,7 +263,7 @@ function signer(): string {
 
 test("where the person signs their commits the joined one is signed, or does not go out", () => {
   const { repository, origin, before } = inThree();
-  // They began to sign after a push that failed: what goes out then is not the commit of before.
+  // Signing begins after a push that failed: the unsigned commit of that push must not go out.
   const accept = refusing(origin);
   assert.throws(() => runPublish(repository), /the push failed/);
   accept();
@@ -322,7 +312,7 @@ test("nothing goes out that no one read, that failed, or that changed since it w
 });
 
 test("a check that fails as the change goes out keeps it in", () => {
-  // What a check answers can change with no commit, and it is asked again where no run that passed is kept.
+  // A check may answer otherwise on the same commit: this one reads its answer from outside the repository.
   const answer = join(temporaryFolder(), "answer").replaceAll("\\", "/");
   writeFileSync(answer, "0");
   const verify = [`node -e "process.exit(Number(require('fs').readFileSync('${answer}','utf8')))"`];
@@ -335,13 +325,11 @@ test("a check that fails as the change goes out keeps it in", () => {
     /the change cannot be published yet: the project's checks fail on this commit/,
   );
   assert.equal(onOrigin(origin), before);
-  // They run again once they failed, and the change goes out where they pass.
   writeFileSync(answer, "0");
   assert.match(runPublish(repository), /^- `node -e .+`: passed\n- `verify` took /m);
   assert.notEqual(onOrigin(origin), before);
 });
 
-/** A check that writes a line in a file outside the repository each time that it runs: the command, and how many times. */
 function counted(): { command: string; ran: () => number } {
   const file = join(temporaryFolder(), "ran").replaceAll("\\", "/");
   writeFileSync(file, "");
@@ -359,7 +347,6 @@ test("the checks that the review passed do not run again as the change goes out"
   const shown = runPublish(repository);
   assert.equal(ran(), 1);
   assert.match(shown, /^passed {3}node -e .+ \(before, on these same files: it is not run again\)$/m);
-  // What was verified is told as it was where it ran.
   assert.match(shown, /what was verified of it:[\s\S]*\n- `node -e .+`: passed\n- `verify` took /);
 });
 
@@ -399,7 +386,6 @@ test("a change is published from the default branch alone, whole, and on top of 
   mustGit(repository, "rm", "--quiet", "--cached", "left.txt");
   mustGit(repository, "clean", "--quiet", "--force");
 
-  // Another clone published meanwhile.
   const other = join(temporaryFolder(), "other");
   mustGit(temporaryFolder(), "clone", "--quiet", origin, other);
   commitFile(other, "other.txt", "one\n");
@@ -428,7 +414,6 @@ test("a command that fails after the push is told, and the next run goes on from
   const { repository, origin } = reviewed({
     publish: [`node -e "console.log('no room');process.exit(Number(require('fs').readFileSync('${answer}','utf8')))"`],
   });
-  // What was verified is said before the command that fails, since no later run says it again.
   const lines: string[] = [];
   assert.throws(
     () => publish(repository, (line) => lines.push(line)),
@@ -478,7 +463,7 @@ test("a branch that moved while nothing but kept answers was read is seen before
   record(repository, "reviewer", "pass");
   // Another commit of the same files, which `git status` does not tell from the one that was judged.
   const other = mustGit(repository, "commit-tree", "HEAD^{tree}", "-p", "HEAD", "-m", "another");
-  // The checks are taken from the round's: no program starts that would have git asked again.
+  // The branch is moved by hand while the round's checks are reused: a program that starts would have git asked again.
   const move = (line: string): void => {
     if (/is not run again/.test(line)) writeFileSync(join(repository, ".git", "refs", "heads", "main"), `${other}\n`);
   };

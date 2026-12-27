@@ -1,6 +1,5 @@
-// The git hooks of a project, which its modules give: how one is placed, found and taken away. Git does not clone
-// hooks, so `honsha init` places them and every session's start places them again where they are missing or old, and
-// takes away the ones of a module that is off.
+// Places, finds and takes away the git hooks that the modules give a project. Git does not clone hooks, so every start
+// of a session places the missing and the old ones again.
 import { randomBytes } from "node:crypto";
 import {
   closeSync,
@@ -23,7 +22,6 @@ import type { Project } from "./project.ts";
 import { allModules, modulesOffIn } from "./registry.ts";
 import { slashes } from "./text.ts";
 
-/** A hook that a module gives. */
 export interface GitHook {
   /** Git's name of its file, and what follows `honsha:` in the line by which the plugin knows it as its own. */
   name: string;
@@ -42,47 +40,42 @@ export function hookTemplate(name: string): string {
 }
 
 export type HookState =
-  /** Written where there was none. */
   | "placed"
-  /** Rewritten, since the plugin's text changed. */
   | "updated"
   /** None is there, and the folder refuses a new file: no hook runs. */
   | "unplaced"
-  /** A copy of the plugin's hook is there that is not its text of today and cannot be renewed: it stays as it is. */
+  /** An old copy of the plugin's hook that cannot be renewed: it stays as it is. */
   | "old-held"
   | "current"
-  /** Another hook is there, the repository's own, which the plugin does not touch until the person chose. */
+  /** The repository's own hook, which the plugin does not touch until the person chose. */
   | "foreign"
   /**
-   * What stands there cannot be read or moved (a right denied, a lock that another program holds), or is no file (a
-   * folder, a FIFO, a device): whatever the person chose, the plugin neither replaces it nor keeps it beside its own.
+   * What cannot be read or moved (a right denied, a lock that another program holds), or is no file (a folder, a FIFO,
+   * a device): it stays as it is, whatever the person chose.
    */
   | "foreign-unmoved"
   /** Written in the place of the repository's own, which is gone: the person chose so. */
   | "replaced"
   /** Written where the repository's own was, which is kept beside it and runs after it: the person chose so. */
   | "integrated"
-  // Git looks for the hooks elsewhere (`core.hooksPath`): a folder that git may track and another tool may write, where
-  // the plugin writes nothing, and says what it finds by `hooksFolder`.
+  // Git looks for the hooks elsewhere (`core.hooksPath`), in a folder that git may track and another tool may write:
+  // the plugin writes nothing there.
   /** The plugin's text is there, in a file that can be run. */
   | "elsewhere-current"
-  /** No hook of that name is there, so git runs none. */
   | "elsewhere-none"
   /** Something else is there, or something that cannot be read, which may run the plugin's or not. */
   | "elsewhere-own"
   | "not-a-repository";
 
-/** How a hook is found by whoever brings no choice of the person's. */
 export type FoundHook = Exclude<HookState, "replaced" | "integrated">;
 
-/** What the person chose for a hook of the repository's own that is where the plugin's goes. */
 export const OWN_HOOK_CHOICES = ["replace", "integrate"] as const;
 export type OwnHookChoice = (typeof OWN_HOOK_CHOICES)[number];
 
-/** The name under which a hook of the repository's own is kept beside the plugin's, whose text runs it by that name. */
+/** The text of each of the plugin's hooks runs the repository's own by this name. */
 export const ownHookName = (name: string): string => `${name}.own`;
 
-/** Where git looks for a repository's hooks: what a command asks once, however many hooks it has in place. */
+/** Where git looks for a repository's hooks, which a command asks once for all of them. */
 export interface HooksPlace {
   /** The folder, as git holds it: trimmed, ` .githooks` would be read as another folder. Null where there is no repository. */
   folder: string | null;
@@ -96,10 +89,8 @@ export const hooksPlace = (root: string): HooksPlace => ({
 });
 
 /**
- * The folder where git looks for the hooks, as git names it from the root, with forward slashes: a path from the
- * root where `core.hooksPath` holds one, a whole path of the machine where it holds one, as a key set for the machine
- * does, empty where the key is, and null in a folder that is no repository. A line shows it through `shownName`, since
- * the value may hold any character.
+ * The folder as git names it from the root, or a whole path where `core.hooksPath` holds one; empty where that key is
+ * empty, null where there is no repository. The value may hold any character: a line shows it through `shownName`.
  */
 export function hooksFolder(root: string, { folder, value } = hooksPlace(root)): string | null {
   return value === "" ? "" : folder === null ? null : slashes(folder);
@@ -108,7 +99,6 @@ export function hooksFolder(root: string, { folder, value } = hooksPlace(root)):
 /** What stands where the plugin's hook goes, before anything is written: `none` and `old` are for the plugin to correct. */
 export type SeenHook = Exclude<FoundHook, "placed" | "updated" | "unplaced" | "old-held"> | "none" | "old";
 
-/** Looks at the place of the plugin's hook, and writes nothing. */
 export function seenHook(root: string, name: string, { folder: hooks, value }: HooksPlace): SeenHook {
   if (hooks === null) return "not-a-repository";
   // Git names `./` for an empty value, and runs no hook from the top of the worktree (git 2.53): it is no folder.
@@ -116,8 +106,8 @@ export function seenHook(root: string, name: string, { folder: hooks, value }: H
   if (value !== null) return foundElsewhere(root, join(resolve(root, hooks), name), name);
   const there = readHook(join(resolve(root, hooks), name));
   if (there === "none") return "none";
-  // What cannot be read, or is no file, is not the plugin's, and is not moved: a folder kept beside the plugin's hook
-  // as its own would be run, and one taken away would take what it holds.
+  // Never moved: a folder kept beside the plugin's hook would be run as the repository's own, and one taken away would
+  // take what it holds.
   if (there === "other" || there === "unread") return "foreign-unmoved";
   // A link is the repository's own, and is moved as a file is: what it points to stays as it is.
   if (there === "link") return "foreign";
@@ -126,9 +116,8 @@ export function seenHook(root: string, name: string, { folder: hooks, value }: H
 }
 
 /**
- * Has the plugin's hook in place, and says how it found the place. A hook that is not the plugin's is the
- * repository's own: it stays as it is unless `own` says what the person chose for it. Where git looks for the hooks
- * elsewhere, nothing is written whatever `own` says.
+ * Puts the plugin's hook in place. The repository's own stays as it is unless `own` says what the person chose for it,
+ * and where git looks for the hooks elsewhere nothing is written, whatever `own` says.
  */
 export function ensureHook(root: string, name: string, own?: undefined, place?: HooksPlace): FoundHook;
 export function ensureHook(root: string, name: string, own?: OwnHookChoice, place?: HooksPlace): HookState;
@@ -144,14 +133,13 @@ export function ensureHook(root: string, name: string, own?: OwnHookChoice, plac
   if (seen === "old") return put(file, wanted) ? "updated" : "old-held";
   if (own === undefined) return "foreign";
   const kept = join(folder, ownHookName(name));
-  // One was kept before, and a third hook came after it: which of the two runs is the person's to say.
   if (own === "integrate" && lstatSync(kept, { throwIfNoEntry: false }) !== undefined) {
     throw new Error(
       `${ownHookName(name)} is there already, beside a ${name} hook that is not the plugin's: tell the person, who keeps one of the two`,
     );
   }
-  // The person's hook is moved only once the plugin's text is written beside it: where the folder refuses a step, it
-  // is as it was, and the line that says "nothing was changed" is true.
+  // The person's hook is moved only once the plugin's is written beside it, so that a folder that refuses a step leaves
+  // it as it was.
   const draft = written(file, wanted);
   if (draft === null) return "foreign-unmoved";
   if (own === "integrate" && !moved(file, kept)) return dropped(draft, "foreign-unmoved");
@@ -165,9 +153,8 @@ export function ensureHook(root: string, name: string, own?: OwnHookChoice, plac
 }
 
 /**
- * Takes the plugin's hook away, where the module that gives it is off: the repository's own, where one was kept beside
- * it, is back in its place. Any other hook stays, and so does a copy that the person placed where git looks elsewhere.
- * It says whether it took one away.
+ * Takes the plugin's hook away, and says whether it did: the repository's own, where one was kept beside it, goes back
+ * in its place. A copy where git looks elsewhere stays, since the person placed it.
  */
 function dropHook(root: string, name: string, { folder: hooks, value } = hooksPlace(root)): boolean {
   if (hooks === null || value !== null) return false;
@@ -179,27 +166,24 @@ function dropHook(root: string, name: string, { folder: hooks, value } = hooksPl
   return !refused(() => rmSync(file));
 }
 
-/** The git hooks that these modules give. */
 export const hooksOf = (modules: readonly Module[]): GitHook[] => modules.flatMap(({ gitHooks }) => gitHooks ?? []);
 
-/** Takes away the hooks of every module that is off in the project, which would go on holding it to what it left out. */
 export function dropHooksOff({ root, profile }: Project, place = hooksPlace(root)): void {
   for (const { name } of hooksOf(modulesOffIn(profile))) dropHook(root, name, place);
 }
 
 /**
- * What stands in the folder of `core.hooksPath` under a hook's name, read and never written. A copy that git takes
- * out on Windows has the line ends of `core.autocrlf`, which the sh of Git for Windows runs as they are: there it is
- * read with LF. A copy that git tracks runs in every clone only where its mode in the index is that of a file that can
- * be run: one added on Windows, which keeps no mode, enters the index without it.
+ * On Windows git may take a copy out with CRLF (`core.autocrlf`), which the sh of Git for Windows runs as it is, so
+ * there it is compared with LF. A copy that git tracks runs in every clone only where the index holds it as executable,
+ * and one added on Windows enters the index without that mode.
  */
 function foundElsewhere(root: string, file: string, name: string): SeenHook {
   let there: ReturnType<typeof readHook>;
   try {
     there = readHook(file);
   } catch (error) {
-    // A throw would stop the doctor and a session's start. Through a file, as `/dev/null`, or a loop of links no hook is
-    // reached, by git either; in a folder that cannot be searched, what is there is not known.
+    // A throw would stop the doctor and a session's start. Git reaches no hook through a file, as `/dev/null`, or a
+    // loop of links; in a folder that cannot be searched, what is there is not known.
     const { code } = error as NodeJS.ErrnoException;
     return code === "ENOTDIR" || code === "ELOOP" ? "elsewhere-none" : "elsewhere-own";
   }
@@ -212,10 +196,9 @@ function foundElsewhere(root: string, file: string, name: string): SeenHook {
   return indexed === "" || indexed.startsWith("100755 ") ? "elsewhere-current" : "elsewhere-own";
 }
 
-/** The most of a hook's file that is read: far more than any text of the plugin's, and little enough to hold at once. */
+/** In bytes: far more than any hook of the plugin's, and little enough to hold at once. */
 const MOST_READ = 64 * 1024;
 
-/** A hook's file as it was read: its text, whether that is the whole of it, and whether git can run it. */
 interface ReadHook {
   text: string;
   whole: boolean;
@@ -223,13 +206,9 @@ interface ReadHook {
 }
 
 /**
- * Reads the file of a hook, which whoever writes the repository may have made anything: `none` where there is none,
- * `link` where it is a link, and `other` where it is no plain file, neither of which is read, `unread` where it cannot be opened or read (a right
- * denied, a lock, a socket), and else its first `MOST_READ` bytes, to the last whole line. A link is the repository's
- * own whatever it points to, a file that is not there included: the plugin's hook is a file of its own,
- * and what a link points to is shared with who knows what. The file is opened once, not following a link and not
- * waiting on a FIFO where the system can say so, and what that descriptor is decides: a FIFO, a device or a folder
- * would hold or stop the read, and a file too large for a string would stop it.
+ * Reads the start of a hook's file, which whoever writes the repository may have made anything: a link is not followed,
+ * since what it points to may be shared, and a FIFO, a device or a folder is `other`, since it would hold or stop the
+ * read. `unread` is what cannot be opened or read, and a file longer than `MOST_READ` is given to its last whole line.
  */
 function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook {
   const there = lstatSync(file, { throwIfNoEntry: false });
@@ -237,10 +216,11 @@ function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook
   if (there.isSymbolicLink()) return "link";
   let descriptor: number;
   try {
-    // Windows has neither of the two flags, and opens a folder too: what the descriptor is decides, there as elsewhere.
+    // What the descriptor is decides, and not what `lstat` saw: the file may be another by now, and Windows has neither
+    // of the two flags and opens a folder too.
     descriptor = openSync(file, constants.O_RDONLY | (constants.O_NOFOLLOW ?? 0) | (constants.O_NONBLOCK ?? 0));
   } catch (error) {
-    // A link that took the file's place after it was looked at is a link; anything else that cannot be opened is unread.
+    // `ELOOP`: a link took the file's place after it was looked at.
     return (error as NodeJS.ErrnoException).code === "ELOOP" ? "link" : "unread";
   }
   try {
@@ -262,7 +242,7 @@ function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook
     const read = bytes.subarray(0, count).toString("utf8");
     const whole = opened.size <= MOST_READ;
     return {
-      // The last line of a part is cut, and is no line: the plugin's own line in it would be read where it is not.
+      // The last line of a part is cut, and could pass for the plugin's own line.
       text: whole ? read : read.slice(0, read.lastIndexOf("\n") + 1),
       whole,
       // Windows keeps no such mode, and git there runs a hook whatever it is: elsewhere git skips one that it cannot run.
@@ -273,7 +253,6 @@ function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook
   }
 }
 
-/** The errors by which a folder or a file refuses a change: a right denied, a lock, a system that is read only. */
 const REFUSALS = new Set(["EACCES", "EBUSY", "EPERM", "EROFS"]);
 
 /** Runs a change of the disk, and says whether the disk refused it; any other error is thrown. */
@@ -288,12 +267,11 @@ function refused(change: () => unknown): boolean {
 }
 
 /**
- * Writes the plugin's hook beside `file`, under a name of its own that git runs as no hook, as a new file that git
- * can run: its name, or null where the folder refuses it, and then nothing is left of it.
+ * Writes the plugin's hook beside `file`, under a name that git runs as no hook, and gives that name: null where the
+ * folder refuses it, and then nothing is left of it.
  */
 function written(file: string, text: string): string | null {
   const draft = `${file}.${randomBytes(6).toString("hex")}.honsha`;
-  // A name that is there already is not written over: `wx` refuses it.
   if (!refused(() => writeFileSync(draft, text, { mode: 0o755, flag: "wx" }))) return draft;
   rmSync(draft, { force: true });
   return null;
@@ -302,16 +280,14 @@ function written(file: string, text: string): string | null {
 /** Renames a file, over what stands at `to`: false where the disk refuses it. */
 const moved = (from: string, to: string): boolean => !refused(() => renameSync(from, to));
 
-/** Takes away a draft that did not take its place, and gives the state that says so. */
 function dropped<T>(draft: string, state: T): T {
   rmSync(draft, { force: true });
   return state;
 }
 
 /**
- * Writes the plugin's hook in the place of `file`, as a new file that git runs: written beside it, and renamed over
- * it, so that a link that stood there is replaced and not written through, and a file that git did not run is not
- * kept with its mode. False where the folder or the file refuses it, and then nothing has changed.
+ * Renames a new file over `file`, so that a link there is replaced and not written through, and the mode of a file that
+ * git did not run is not kept. False where the folder or the file refuses it, and then nothing has changed.
  */
 function put(file: string, text: string): boolean {
   const draft = written(file, text);

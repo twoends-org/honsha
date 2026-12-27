@@ -21,12 +21,10 @@ test("inside a folder a path is a file or a folder where no name on its way is a
   writeFileSync(join(folder, "docs", "lessons", "git.md"), "");
   assert.equal(kindIn(folder, "docs/lessons/git.md"), "file");
   assert.equal(kindIn(folder, join("docs", "lessons", "git.md")), "file");
-  // A whole path that lies in the folder is read as its way from the folder.
   assert.equal(kindIn(folder, join(folder, "docs", "lessons")), "folder");
   assert.equal(kindIn(folder, "docs"), "folder");
   assert.equal(kindIn(folder, "docs/lessons/none.md"), null);
   assert.equal(kindIn(folder, "docs/lessons/git.md/below"), null);
-  // The folder itself, and what lies outside it, are no part of it.
   assert.equal(kindIn(folder, ""), null);
   assert.equal(kindIn(join(folder, "docs", "lessons"), ".."), null);
   assert.equal(kindIn(join(folder, "docs", "lessons"), "../../docs/lessons/git.md"), "file");

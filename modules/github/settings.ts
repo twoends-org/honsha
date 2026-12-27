@@ -1,23 +1,22 @@
-// The settings of a repository on GitHub that the plugin wants: how each is read, and how it is put right. What GitHub
-// answers is read here into a value of the contract, and nothing of it goes further as it came.
+// The settings of a repository on GitHub that the plugin wants: how each is read, and how it is put right.
 
 import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
 import { isObject } from "../../base/json.ts";
 import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base/module.ts";
 
-/** The repository that gh is told of (`namedBy` in `github.ts`), which it writes in the address itself. */
+/** gh itself writes in this address the repository that it is told of (`namedBy` in `github.ts`). */
 export const REPOSITORY = "repos/{owner}/{repo}";
 
-/** The name of the one ruleset that the plugin writes: it touches no other, and no classic protection. */
+/** The one ruleset that the plugin writes: it touches no other, and no classic protection. */
 const RULESET = "honsha";
 
-/** An answer of `gh api … --jq <a field that is true or false>`, by what each of the two says. */
+/** Reads the answer to a `--jq` of a field that is true or false. */
 export function either<Yes extends string, No extends string>(answer: Answer, yes: Yes, no: No): Said<Yes | No> {
   const said = answer.status === 0 ? answer.stdout.trim() : "";
   return said === "true" ? yes : said === "false" ? no : unknownBy(answer);
 }
 
-/** Why GitHub did not answer, or did not do: what the repository's plan leaves out, it says in these words. */
+/** `refused` where the repository's plan leaves it out, which GitHub says in these words. */
 function notDone(answer: Answer): NotDone {
   const why = unknownBy(answer);
   return /\bupgrade to github\b.*\bHTTP 403\b/i.test(why.unknown) ? { refused: why.unknown } : why;
@@ -25,7 +24,7 @@ function notDone(answer: Answer): NotDone {
 
 const known = (why: NotDone): Unknown => ("refused" in why ? { unknown: why.refused } : why);
 
-/** The JSON of an answer, or undefined where gh ended with an error or printed none. */
+/** Undefined where gh ended with an error or printed no JSON. */
 function parsed(answer: Answer): unknown {
   if (answer.status !== 0) return undefined;
   try {
@@ -38,7 +37,7 @@ function parsed(answer: Answer): unknown {
 const isTexts = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((each) => typeof each === "string");
 
-/** Asks each question once, until something is written or it is told to forget: two settings read the same answer. */
+/** Several settings read the same answer, so each question is asked once, until something is written. */
 function remembering(ask: Ask): { read: (...args: string[]) => Answer; write: Ask; forget: () => void } {
   const kept = new Map<string, Answer>();
   return {
@@ -60,17 +59,14 @@ type Remembering = ReturnType<typeof remembering>;
 
 const ADMINISTERS = ".permissions.admin";
 
-/** Whether gh's user administers the repository: nobody else changes its settings. */
 const administers = ({ read }: Remembering): Said<"yes" | "no"> =>
   either(read(REPOSITORY, "--jq", ADMINISTERS), "yes", "no");
 
-/** What gh's user is not shown, where `administers` says that they do not administer the repository. */
 const HIDDEN: Unknown = {
   unknown: "GitHub shows it to whoever administers the repository, and not to gh's user",
   shownTo: "administrators",
 };
 
-/** An administrator whose sign-in in gh was given fewer rights than their own is not shown it, as they are elsewhere. */
 const NOT_SHOWN =
   "GitHub did not show whom the ruleset lets pass, though gh's user administers the repository: the sign-in of gh may lack that right";
 
@@ -89,12 +85,11 @@ function send(host: Remembering, method: string, path: string, body?: object): N
   };
 }
 
-/** How long GitHub is given to say what it took, in milliseconds: for a moment after a change it answers as before. */
+/** In milliseconds: for a moment after a change GitHub answers as before it. */
 const WAITS = [500, 1000, 2000, 2000];
 
 const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-/** A setting that is read again for a while after GitHub took its change, as long as it is still said not to be so. */
 function settling<S extends Setting>(host: Remembering, setting: S, pause: (ms: number) => void): S {
   const { read, write } = setting;
   let taken = false;
@@ -128,7 +123,6 @@ const SQUASH = {
 const DELETION = { delete_branch_on_merge: true };
 const FIELDS = `{${Object.keys({ ...SQUASH, ...DELETION }).join(",")}}`;
 
-/** A setting that is fields of the repository itself. */
 function ofRepository(host: Remembering, wanted: Record<string, boolean | string>): Setting {
   return {
     read() {
@@ -166,8 +160,8 @@ const PULL_REQUEST = [
 const isOn = (held: unknown): boolean => isObject(held) && held.enabled === true;
 
 /**
- * What a classic protection, as GitHub gives it, holds everyone to, in the names of the rules. One that lets
- * administrators pass holds to nothing, and one that names who may push with no pull request holds to no pull request.
+ * The rules that hold everyone: none where administrators pass, and not `pull_request` where the protection names who
+ * may push without one.
  */
 export function heldToBy(protection: Record<string, unknown>): string[] {
   if (!isOn(protection.enforce_admins)) return [];
@@ -181,7 +175,6 @@ export function heldToBy(protection: Record<string, unknown>): string[] {
 
 const isNone = (value: unknown): boolean => Array.isArray(value) && value.length === 0;
 
-/** Whether a classic protection's rule on pull requests names nobody who may push without one. */
 function letsNobodySkip(reviews: Record<string, unknown>): boolean {
   const passes = reviews.bypass_pull_request_allowances ?? {};
   return isObject(passes) && ["users", "teams", "apps"].every((each) => isNone(passes[each] ?? []));
@@ -190,9 +183,8 @@ function letsNobodySkip(reviews: Record<string, unknown>): boolean {
 const ADMINISTRATORS = "whoever administers the repository";
 
 /**
- * Whom a classic protection lets pass one of the rules, or null where it does not give that rule. By GitHub's
- * documentation none of its rules holds an administrator unless it says so. GitHub does not answer whether it names others
- * who may force a push: that nobody may is then not known, and where administrators may, they are enough to say.
+ * Null where the protection does not give that rule. By GitHub's documentation it holds no administrator unless it says
+ * so, and GitHub does not answer whether it names others who may force a push.
  */
 function passingClassic(protection: Record<string, unknown>, type: string): string[] | Unknown | null {
   const { allow_deletions, allow_force_pushes, required_pull_request_reviews: reviews } = protection;
@@ -212,7 +204,7 @@ function passingClassic(protection: Record<string, unknown>, type: string): stri
   return letsNobodySkip(reviews) ? administrators : [...administrators, "whom the classic protection names"];
 }
 
-/** The branch's classic protection, which GitHub does not name among its rulesets, or none. */
+/** GitHub does not name a classic protection among the rulesets. `protection` is null where the branch has none. */
 function classicOf(host: Remembering, branch: string): { protection: Record<string, unknown> | null } | NotDone {
   const { read } = host;
   const at = `${REPOSITORY}/branches/${encodeURIComponent(branch)}`;
@@ -226,7 +218,6 @@ function classicOf(host: Remembering, branch: string): { protection: Record<stri
   return "unknown" in why && /\bHTTP 404\b/.test(why.unknown) && administers(host) === "no" ? HIDDEN : why;
 }
 
-/** A rule of a branch, and the ruleset that gives it. */
 interface Given {
   type: string;
   ruleset_id: number;
@@ -237,7 +228,7 @@ interface Given {
 const isGiven = (value: unknown): value is Given =>
   isObject(value) && typeof value.type === "string" && Number.isInteger(value.ruleset_id);
 
-/** The rules that every ruleset in force gives the branch, those of the repository's organisation among them. */
+/** From every ruleset in force, those of the repository's organisation among them. */
 function rulesOf({ read }: Remembering, branch: string): Given[] | NotDone {
   const at = `${REPOSITORY}/rules/branches/${encodeURIComponent(branch)}?per_page=100`;
   const answer = read(at, "--jq", "[.[] | {type, ruleset_id, ruleset_source_type}]");
@@ -245,14 +236,14 @@ function rulesOf({ read }: Remembering, branch: string): Given[] | NotDone {
   return Array.isArray(rules) && rules.every(isGiven) ? rules : notDone(answer);
 }
 
-/** The roles that GitHub has by itself, by their numbers. */
+/** GitHub's own roles, by their numbers. */
 const ROLES = new Map<unknown, string>([
   [2, "whoever maintains the repository"],
   [4, "whoever may write in the repository"],
   [5, ADMINISTRATORS],
 ]);
 
-/** Whom an entry of a ruleset's list lets pass, in words of the plugin's: nothing of the answer but a number. */
+/** In words of the plugin's, with nothing of the answer but a number. */
 function passer({ actor_type: type, actor_id: id }: Record<string, unknown>): string {
   const number = Number.isInteger(id) ? ` of number ${String(id)}` : "";
   if (type === "RepositoryRole") return ROLES.get(id) ?? `a role${number}`;
@@ -265,9 +256,9 @@ function passer({ actor_type: type, actor_id: id }: Record<string, unknown>): st
 }
 
 /**
- * Whom a ruleset lets pass its rules, asked by a user who administers the repository. GitHub leaves the list out for
- * whoever may not change that ruleset, as one of the organisation. It is asked for in an object, since gh prints nothing
- * at all for a value that is not there.
+ * GitHub leaves the list out for whoever may not change the ruleset, as an administrator of the repository may not
+ * where the organisation gives it. It is asked for in an object, since gh prints nothing at all for a value that is not
+ * there.
  */
 function passingRuleset(
   { read }: Remembering,
@@ -289,10 +280,8 @@ function passingRuleset(
 }
 
 /**
- * Whom several rulesets, or a ruleset and the classic protection, let pass together where they give the same rule: who
- * passes one is still held by the others. Those who are in each list pass, and so may who is in all of them by different
- * names, as one who administers the repository and is in a team: these are said as such, since the lists do not tell who
- * is who.
+ * Who passes one of the rulesets that give a rule is still held by the others. Different names may be of one person, as
+ * an administrator who is in a team, so they are said together: the lists do not tell who is who.
  */
 function passingAll([first = [], ...others]: string[][]): string[] {
   const all = first.filter((who) => others.every((list) => list.includes(who)));
@@ -301,10 +290,6 @@ function passingAll([first = [], ...others]: string[][]): string[] {
   return [...all, `whoever is at once ${rest.map((list) => `(${list.join(" or ")})`).join(" and ")}`];
 }
 
-/**
- * A setting that is rules of the branch, whichever ruleset or protection of the repository or of its organisation gives
- * them.
- */
 function ofBranch(host: Remembering, branch: string, wanted: { type: string }[]): Rule {
   const holds = (rules: string[]): boolean => wanted.every(({ type }) => rules.includes(type));
   return {
@@ -350,9 +335,9 @@ function ofBranch(host: Remembering, branch: string, wanted: { type: string }[])
 }
 
 /**
- * Adds the rules to the plugin's ruleset, and makes it where there is none. The rules that it has stay, and the branches
- * that it is on or passes over, which may be the person's own, but for this one: it is on, also where someone had turned
- * it off. Whom it lets pass stay too, and are said by `passing`: the person alone takes them out.
+ * What the ruleset holds may be the person's own, and stays: its rules, its branches, and whom it lets pass, whom the
+ * person alone takes out. It is made to hold this branch, also where someone had left the branch out or turned the
+ * ruleset off.
  */
 function writeRules(host: Remembering, ref: string, wanted: { type: string }[]): NotDone | null {
   const at = `${REPOSITORY}/rulesets`;
@@ -396,16 +381,14 @@ function writeRules(host: Remembering, ref: string, wanted: { type: string }[]):
   );
 }
 
-/** Whether GitHub refused the list of the alerts since they are off: it says so to who does not administer the repository too. */
+/** GitHub says so to a user who does not administer the repository too. */
 export const saysOff = (list: Answer): boolean =>
   list.status !== 0 && /\balerts are disabled for this repository\b.*\bHTTP 403\b/i.test(unknownBy(list).unknown);
 
 /**
- * Whether GitHub warns of vulnerable dependencies, by the answer of `gh api repos/{owner}/{repo}/vulnerability-alerts`:
- * no content where the alerts are on, and "not found" where they are off, as to a user who does not administer the
- * repository, since only an administrator reads that setting. `rights` then says which of the two it is, by the answer
- * of `gh api repos/{owner}/{repo} --jq .permissions.admin`. To who does not administer it the list of the alerts tells:
- * GitHub gives it only where they are on, and where they are off says so. Any other refusal of it says nothing of that.
+ * GitHub answers "not found" both where the alerts are off and to a user who does not administer the repository, and
+ * `rights` tells the two apart. To that user `list` tells: GitHub gives it only where the alerts are on, and says so
+ * where they are off.
  */
 export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Answer): "yes" | "no" | NotDone {
   if (alerts.status === 0) return "yes";
@@ -421,7 +404,6 @@ export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Ans
   return { unknown: `${hides} whether gh's user does is not known: ${rightsSay.unknown}` };
 }
 
-/** `pause` waits as long as it is told, and not at all in a test. */
 export function settingsBy(ask: Ask, branch: string, pause = sleep): Settings {
   const host = remembering(ask);
   const alerts = `${REPOSITORY}/vulnerability-alerts`;

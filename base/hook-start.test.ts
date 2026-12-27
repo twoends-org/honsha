@@ -20,7 +20,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** Starts the hook as the platform does: its input on stdin, its context on stdout. */
 function startIn(folder: string): { status: number | null; context: string; errors: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-start.ts")], {
     input: JSON.stringify({ cwd: folder, source: "startup" }),
@@ -96,7 +95,6 @@ test("it says that the review of the upkeep is due, until one is recorded that i
   assert.doesNotMatch(startIn(repository).context, /upkeep/i);
   recordUpkeepReview(repository, { date: "1826-12-06", commit: "a".repeat(40) });
   assert.match(due.exec(startIn(repository).context)?.[1] ?? "", /^\d+ days old$/);
-  // A record that cannot be read keeps no session from its start.
   writeFileSync(join(sharedStateFolder(repository), "upkeep-review.json"), "{");
   const wrong = startIn(repository);
   assert.equal(wrong.status, 0);
@@ -206,7 +204,6 @@ test("it says that there are lessons where the machine or a shared folder holds 
   const without = startIn(repository);
   assert.match(without.context, /^# Honsha\n/);
   assert.doesNotMatch(without.context, /lessons/);
-  // The machine's, which are in the plugin's folder of the person's home and need no shared folder.
   const machine = join(homeFolder(), "lessons");
   mkdirSync(machine, { recursive: true });
   writeFileSync(join(machine, "shell.md"), lesson);
@@ -219,7 +216,6 @@ test("a hook of the repository's own in the place of the plugin's is said, once 
   writeFileSync(join(repository, ".git", "hooks", "pre-push"), "#!/bin/sh\nexit 0\n");
   assert.match(startIn(repository).context, /^- Not in place here: the pre-push guard\. `honsha doctor` says why\.$/m);
   assert.doesNotMatch(startIn(joinedProject()).context, /Not in place here/);
-  // Nor is it in place where git looks for the hooks elsewhere and none of the plugin's is there.
   const elsewhere = joinedProject();
   mustGit(elsewhere, "config", "core.hooksPath", ".husky");
   assert.match(startIn(elsewhere).context, /^- Not in place here: the pre-push guard\./m);

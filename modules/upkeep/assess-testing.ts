@@ -12,7 +12,7 @@ export const QUALITY = join("docs", "quality", "assessment.md");
 
 export const WORK = "0001-assessment";
 
-/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+/** The morning of `TODAY`, on this machine's clock. */
 export const NOW = new Date(2026, 11, 6, 9, 0);
 
 export const TODAY = "2026-12-06";
@@ -23,14 +23,13 @@ export function capture(run: (log: (line: string) => void) => void): string {
   return lines.join("\n");
 }
 
-/** Keeps an assessor's answer as the end of its agent does, and records it: it throws what the agent would be told. */
+/** Throws what the agent would be told where its answer is not kept. */
 export function record(repository: string, kind: string, answer: string, log: (line: string) => void): void {
   const told = assessKeep(projectAt(repository), `${kind}-assessor`, answer);
   if (told !== null) throw new Error(told);
   assessRecord(repository, TODAY, log);
 }
 
-/** An answer of the security assessor, with one finding. */
 export function security(commit: string): string {
   return [
     `assessment ${commit}`,
@@ -58,7 +57,6 @@ export function security(commit: string): string {
   ].join("\n");
 }
 
-/** An answer of the quality assessor, with no finding, and what it happened to see of the security. */
 export function quality(commit: string, seen = "none"): string {
   return [
     `assessment ${commit}`,
@@ -82,7 +80,7 @@ export function quality(commit: string, seen = "none"): string {
   ].join("\n");
 }
 
-/** A project with a file that its path marks as sensitive, and an assessment of these kinds begun. */
+/** The project holds a file that its path marks as sensitive. */
 export function assessed(kinds: string[] = [], more: object = {}): { repository: string; head: string; shown: string } {
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], ...more });
   commitFile(repository, "auth.js", "export const ok = true;\n");
@@ -93,7 +91,6 @@ export function assessed(kinds: string[] = [], more: object = {}): { repository:
 
 export const folderOf = (repository: string, work = WORK): string => join(stateFolder(repository), "assessment", work);
 
-/** An assessment begun in a project of this profile, where the host says this of who reads it: what it printed, and how often the host was asked. */
 export function begun(
   profile: object,
   kinds: string[],

@@ -17,9 +17,9 @@ export interface Project {
 }
 
 /**
- * Refuses a profile in a folder inside its repository. Git names files from the top of the repository, and reads its
- * hooks there: what is listed in the profile would match none of them, and a safeguard that finds nothing lets
- * everything through. A folder that no repository holds is not refused here.
+ * Throws where the profile is in a folder inside its repository: git names files and runs its hooks from the top, so
+ * what the profile lists would match none of them, and a safeguard that finds nothing lets everything through. A folder
+ * that no repository holds is not refused.
  */
 export function refuseInside(root: string): void {
   const top = holderOf(root);
@@ -47,7 +47,6 @@ const OF_ORIGIN = "refs/remotes/origin/";
 const DEFAULT_OF_ORIGIN = `${OF_ORIGIN}HEAD`;
 const USUAL = ["main", "master"];
 
-/** A clone that does not know which branch of origin is its default one. */
 export class UnknownDefault extends Error {
   constructor() {
     super(
@@ -59,10 +58,10 @@ export class UnknownDefault extends Error {
 }
 
 /**
- * The branch that the person merges into, as a ref: origin's own default one, which the clone knows by a symbolic ref. One
- * of that name that is not symbolic is a branch that somebody called so. Where the clone does not know it, it is `main` or
- * `master` where origin has no other branch here, and is not guessed among more: whoever may push a branch may give it such
- * a name. With nothing of origin's here, it is the first there of the two, or null.
+ * The ref of the branch that the person merges into, or null where there is none. Whoever may push a branch may call it
+ * `main` or `HEAD`, so only a symbolic `HEAD` of origin counts, and without one `main` or `master` where origin has no
+ * other branch here: anything else of origin's throws. With nothing of origin's here, the first of the two on this
+ * machine counts.
  */
 function mergedInto(root: string): string | null {
   const usual = USUAL.map((name) => `refs/heads/${name}`);
@@ -82,7 +81,7 @@ function mergedInto(root: string): string | null {
   return only;
 }
 
-/** The default branch that the profile names which the person merged, or null where the branch they merge into holds none. */
+/** The default branch by the profile that the person merged, or null where the branch they merge into holds none. */
 export function mergedDefault(root: string): string | null {
   const into = mergedInto(root);
   const text = into === null ? null : git(root, "show", `${into}:./${PROFILE_FILE}`);
@@ -91,11 +90,9 @@ export function mergedDefault(root: string): string | null {
 }
 
 /**
- * The default branch of a project, where the folder's profile names this one: the one that the merged profile names. What a
- * change is read against, and which modules it may turn off, hangs on this branch: a branch that names another one, its own
- * among them, is held to the one that was merged until it is merged itself. The folder's name counts where no profile was
- * merged, as while a project joins, and where the branch that the merged one names is not here, so that a change can
- * correct it.
+ * The default branch by the merged profile, and not by the folder's (`named`): a branch could else name itself, and so
+ * choose what it is read against and which modules it turns off. The folder's counts where no profile was merged, and
+ * where the branch that the merged one names is not here, so that a change can correct it.
  */
 function defaultFor(root: string, named: string): string {
   const merged = mergedDefault(root);
@@ -103,9 +100,8 @@ function defaultFor(root: string, named: string): string {
 }
 
 /**
- * Of the modules that a folder's profile turns off, those that are off: the ones that the default branch turns off too,
- * as origin has it where there is one. So a change that turns a module off is still held to that module until it is
- * merged. Where that branch holds no profile, as when a project joins, the folder's says it.
+ * A module is off only where the default branch turns it off too, so that a change that turns one off is held to it
+ * until it is merged. Where that branch holds no profile, as when a project joins, the folder's says it.
  */
 function offFor(root: string, defaultBranch: string, named: string[]): string[] {
   if (named.length === 0) return [];
@@ -116,8 +112,8 @@ function offFor(root: string, defaultBranch: string, named: string[]): string[] 
 }
 
 /**
- * The text of the profile that the default branch holds, as origin has that branch where there is one: what the person
- * merged, where a folder's may be a branch's alone. Null where that branch holds none, or is not there.
+ * The text of the profile on the default branch, on origin's where there is one: what the person merged, and not what a
+ * branch alone holds. Null where that branch holds none, or is not there.
  */
 export function mergedProfile(root: string, defaultBranch: string): string | null {
   for (const ref of [`refs/remotes/origin/${defaultBranch}`, `refs/heads/${defaultBranch}`]) {
@@ -128,10 +124,9 @@ export function mergedProfile(root: string, defaultBranch: string): string | nul
 }
 
 /**
- * The keys that the guards stand on, as the folder's profile gives them. One that cannot be read, as while an edit or a
- * merge is half done, is read as the last commit has it: it would otherwise turn every module on, and the edit that
- * mends it would be refused. Where that one cannot be read either, the branch is `main`, every module is on, and which
- * host the project is on is not known.
+ * The folder's keys, or the last commit's where the file cannot be read, as while an edit or a merge is half done:
+ * every module would else be on, and the edit that mends the file refused. Where neither can be read every module is
+ * on, and a null `provider` is a host that is not known.
  */
 export function guardedKeys(root: string): Pick<Profile, "defaultBranch" | "modulesOff"> & { provider: string | null } {
   let text: string | null = null;
@@ -149,8 +144,8 @@ export function guardedKeys(root: string): Pick<Profile, "defaultBranch" | "modu
 }
 
 /**
- * Whether nothing here can read the profile, neither the file nor the last commit's: every module is then taken as on,
- * and no command runs, so the edit that mends the file is the one way out.
+ * Where neither the file nor the last commit's can be read, every module is taken as on and no command runs: the edit
+ * that mends the file is the one way out.
  */
 export function isUnreadable(root: string): boolean {
   const texts = [
@@ -160,10 +155,7 @@ export function isUnreadable(root: string): boolean {
   return texts.every((text) => text === null || guardedIn(text) === null);
 }
 
-/**
- * The modules that are off for a guard, whatever is wrong with the project's profile: the keys that this needs are each
- * read alone. A profile that another key makes invalid must not switch a guard off.
- */
+/** The modules that are off for a guard, which a profile that another key makes invalid must not switch off. */
 export function guardedProject(root: string): Pick<Profile, "modulesOff"> {
   const { defaultBranch, modulesOff } = guardedKeys(root);
   // Each edit and each line of a session waits for this: git is asked only where the answer may change something.
@@ -178,9 +170,9 @@ export function guardedProject(root: string): Pick<Profile, "modulesOff"> {
 }
 
 /**
- * Whether the module of a host is on for a guard, whatever is wrong with the project's profile: where the folder's names
- * it, or the one that the person merged does. So a branch that names another host is still held to this one until it is
- * merged. Where one of the two does not let it be known which host it names, the module is on.
+ * Whether the module of a host is on for a guard: where the folder's profile names it or the merged one does, so that a
+ * branch that names another host is held to this one until it is merged. Where either does not let its host be known,
+ * the module is on.
  */
 export function guardedHost(root: string, name: string): boolean {
   const { defaultBranch, provider } = guardedKeys(root);
@@ -196,7 +188,7 @@ export function guardedHost(root: string, name: string): boolean {
   }
 }
 
-/** The default branch for a guard's words, whatever is wrong with the project's profile: the folder's where none is known. */
+/** The default branch for a guard's words: the folder's where the clone does not know origin's. */
 export function guardedDefault(root: string): string {
   const { defaultBranch } = guardedKeys(root);
   try {
@@ -208,8 +200,8 @@ export function guardedDefault(root: string): string {
 }
 
 /**
- * The branch that origin names as its default, where git knows it: a clone does, and a remote added later may not. It is
- * read from the whole name of the ref, which git makes no longer where a tag is called as the branch is.
+ * Null where git does not know it, as for a remote that was added later. The ref is asked for by its whole name, since
+ * git lengthens the short one where a tag is called as the branch is.
  */
 export const defaultOfOrigin = (root: string): string | null =>
   git(root, "symbolic-ref", DEFAULT_OF_ORIGIN)?.replace(/^refs\/remotes\/origin\//, "") ?? null;
@@ -220,13 +212,13 @@ interface StateFolders {
   shared: string;
 }
 
-// What git answered for each root in this process, which is one command, one hook or one file of tests, with what the
-// root's `.git` was when git was asked: a start of git is what a command waits for, and one command asks often.
+// Kept for the life of the process, since a command waits for each start of git and asks often. `gitEntry` is what the
+// root's `.git` was when git was asked.
 const keptFolders = new Map<string, { gitEntry: string; folders: StateFolders }>();
 
 /**
- * What a root's `.git` is: its path, and "folder", or the text of a worktree's file `.git`, which names git's folder
- * of that worktree; found from the root upward, as `findProjectRoot` finds it. Null where there is none.
+ * The path of the root's `.git`, with "folder" or, in a worktree, the text of the file, which names git's folder of
+ * that worktree. Null where there is none.
  */
 function gitEntryOf(root: string): string | null {
   let folder = root;
@@ -246,8 +238,8 @@ function gitEntryOf(root: string): string | null {
 }
 
 /**
- * Git is asked once for a root in a process, and again where the root's `.git` is no longer what it was then, as when
- * its worktree was removed, moved or added again, and git may have given its folder to another worktree.
+ * Git is asked again where the root's `.git` is not what it was: a worktree may have been removed or moved, and git may
+ * have given its folder to another.
  */
 function stateFolders(root: string, ask: typeof git): StateFolders {
   const key = resolve(root);
@@ -265,20 +257,20 @@ function stateFolders(root: string, ask: typeof git): StateFolders {
 }
 
 /**
- * The folder where the plugin keeps a project's state that is never committed: inside git's own folder. `ask` is the
- * git that is asked, another in a test alone.
+ * Where the plugin keeps the state that is never committed, inside git's own folder. `ask` is another git in a test
+ * alone.
  */
 export const stateFolder = (root: string, ask: typeof git = git): string => stateFolders(root, ask).own;
 
 /**
- * The same folder for what outlives a worktree, or is read from another one: in the repository's own folder of git,
- * which every worktree shares. Outside a worktree the two are one.
+ * The same for what outlives a worktree or is read from another one: every worktree shares it, and outside a worktree
+ * the two are one.
  */
 export const sharedStateFolder = (root: string): string => stateFolders(root, git).shared;
 
 /**
- * The folders of this machine that an agent may write before a path of what is then committed: the project's, the main
- * one, which holds the packs of its worktrees, and the person's home. An inner one comes before the one that holds it.
+ * The folders of this machine that an agent may write before a path in what is then committed, an inner one before the
+ * one that holds it. The second is the project's main folder, which holds the packs of its worktrees.
  */
 export function machineFolders(root: string): string[] {
   return [root, dirname(dirname(sharedStateFolder(root))), homedir()];

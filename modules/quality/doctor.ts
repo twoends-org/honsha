@@ -13,8 +13,8 @@ import { type QualitySettings, settingsOf } from "./settings.ts";
 import { type Line, onPoint, point } from "../../base/report.ts";
 
 /**
- * Whether the lines that a change adds are held to a coverage in this project, and by which key of the profile they
- * are where they are not: a project that joined before the measure was there has no other way to learn of it.
+ * Names the profile's key where no coverage is asked for: a project that joined before the measure was there has no
+ * other way to learn of it.
  */
 function coverageLine({ coverageReport, coverageMinimum }: QualitySettings): Line {
   const title = "the coverage of the lines that a change adds";
@@ -32,9 +32,9 @@ function coverageLine({ coverageReport, coverageMinimum }: QualitySettings): Lin
 }
 
 /**
- * A pipeline that git tracks may be missing from the working folder: removed and the removal not committed, or left
- * out by a sparse checkout. It is named, not read: whether it runs the checks is not known. So is one that is a
- * symbolic link, or lies behind one: a link that a repository holds may lead out of it, and none is followed.
+ * A pipeline that git tracks may be missing from the folder, removed and not committed or left out by a sparse
+ * checkout; one behind a symbolic link is not read, since the link may lead out of the repository. Both are named, as
+ * whether they run the checks is not known.
  */
 function pipelineLines(root: string, verify: string[]): string[] {
   const tracked = mustGitNames(root, "ls-files")

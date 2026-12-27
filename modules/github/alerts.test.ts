@@ -4,7 +4,7 @@ import { alertsBy } from "./alerts.ts";
 
 const ID = "GHSA-aaaa-bbbb-cccc";
 
-/** An alert in the names that GitHub's documentation gives, of which the question has these printed, on a line of its own. */
+/** In the names that GitHub documents, cut to the fields that the question asks for. */
 const alert = ({
   package: named = { ecosystem: "npm", name: "lodash" } as unknown,
   severity = "high" as unknown,
@@ -63,7 +63,7 @@ test("none is said only where GitHub said so: an answer that failed, or in anoth
     ),
     { unknown: "gh: Not Found (HTTP 404): the sign-in of gh lacks the scope `security_events`", stands: true },
   );
-  // A right that is missing is refused with no word on the scope too, and stays so. A limit of the requests passes.
+  // A right that is missing stays so, also where gh names no scope. A limit of the requests passes.
   for (const [said, isLasting] of [
     ["gh: You are not authorized to perform this operation. (HTTP 403)", true],
     ["gh: Resource not accessible by personal access token (HTTP 403)", true],

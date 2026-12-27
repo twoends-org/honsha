@@ -19,14 +19,9 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A topic's file of lessons, of these symptoms in this order. */
 const topicOf = (...symptoms: string[]): string =>
   symptoms.reduce<string | null>((text, symptom) => addLesson(text, "git", told(symptom)), null) ?? "";
 
-/**
- * A project with a host whose default branch holds a topic of lessons, in this folder, of these symptoms, and a work
- * opened on it that added one more lesson to that topic, all committed.
- */
 function workWithLesson(
   lane: string,
   folder = "docs/lessons",
@@ -42,7 +37,6 @@ function workWithLesson(
   return { repository, host, file };
 }
 
-/** What `honsha work update` printed, and the message of the error that it ended with, or none. */
 function updating(repository: string): { shown: string; error: string } {
   const lines: string[] = [];
   try {
@@ -81,7 +75,6 @@ test("bringing the default branch in makes a merge commit over the work's own, m
   assert.match(shown, /the work's base moved.*`honsha work check` runs again/s);
   assert.ok(!tryGit(host, "rev-parse", "--verify", "--quiet", "refs/heads/work/0001-add-login").ok);
 
-  // Once it holds what the host has, there is nothing to bring in.
   const merged = mustGit(repository, "rev-parse", "HEAD");
   assert.match(updating(repository).shown, /^nothing to bring in: work\/0001-add-login holds origin\/main already$/m);
   assert.equal(mustGit(repository, "rev-parse", "HEAD"), merged);
@@ -144,7 +137,6 @@ test("at any other conflict the merge stops in progress, with the lessons mended
   assert.ok(tryGit(repository, "rev-parse", "--verify", "--quiet", "MERGE_HEAD").ok);
   assert.deepEqual(symptomsIn(repository, file), ["one", "brought in", "the work's"]);
 
-  // While the merge is in progress, the command changes nothing.
   assert.match(
     updating(repository).error,
     /^a merge is in progress: resolve each of its files, `git add` it, then `git commit --no-edit --cleanup=strip`/,
@@ -224,7 +216,6 @@ test("where a hook of the repository refuses the merge's commit, the merge stays
   assert.match(plain, /refused by the hook/);
   mustGit(repository, "merge", "--abort");
 
-  // Where the lessons were mended first, they are said to be.
   mustGit(repository, "reset", "--quiet", "--hard", "HEAD");
   landOnHost(host, { [file]: topicOf("one", "brought in") });
   const mended = updating(repository);
@@ -250,7 +241,6 @@ test("a topic's file that a side made a link is not mended, and nothing is writt
   mustGit(repository, "config", "core.symlinks", "false");
   const file = "docs/lessons/git.md";
   commitFile(repository, file, topicOf("one"));
-  /** Makes the file a link, whose target is a topic's text, in the folder's index, and commits it. */
   const link = (folder: string, symptoms: string[]): void => {
     const target = join(temporaryFolder(), "target");
     writeFileSync(target, topicOf(...symptoms));

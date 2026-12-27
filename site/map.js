@@ -1,7 +1,5 @@
 // @ts-check
-// What the map says once some modules are off: which modules act at a step, whether the step waits for the person, how a
-// change ends, and the line for the profile. It touches no page, so that a test holds it (`dev/site.test.ts`); `page.js`
-// shows what it gives.
+// What the map says once some modules are off. It touches no page, so that a test holds it (`dev/site.test.ts`).
 
 /**
  * @typedef {object} Step
@@ -11,7 +9,6 @@
  */
 
 /**
- * The modules that act at a step.
  * @param {Step} step
  * @param {Set<string>} off
  */
@@ -21,23 +18,19 @@ export const acting = ({ acts }, off) =>
     .map(([name]) => name);
 
 /**
- * Whether a step that waits for the person is there no longer. The plan goes with its module; the merge goes only where
- * neither the workflow nor the guards leave it to them.
+ * Whether a step that waits for the person is there no longer. The merge goes only where neither the workflow nor the
+ * guards leave it to them.
  * @param {Step} step
  * @param {Set<string>} off
  */
 export const goes = ({ yours }, off) =>
   yours !== undefined && off.has(yours) && (yours !== "guards" || off.has("flow"));
 
-/**
- * The module by which a change ends, or `none`.
- * @param {Set<string>} off
- */
+/** @param {Set<string>} off */
 export const endsBy = (off) => ["flow", "guards", "review"].find((name) => !off.has(name)) ?? "none";
 
 /**
- * What the profile says to have the modules off, in the order of the map: the module of the host goes by naming another
- * host, and any other by its own name.
+ * The module of the host goes by naming another host, and any other by its own name.
  * @param {{ name: string, by: string | undefined }[]} modules
  * @param {Set<string>} off
  */

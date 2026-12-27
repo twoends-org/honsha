@@ -16,8 +16,7 @@ isolateGit();
 const PASSES = 'node -e "process.exit(0)"';
 
 /**
- * A change whose first round is built, and none of its checks run: the check of the project passes until `fails` is
- * called, and again after `passes`.
+ * The first round is built and none of its checks has run: they pass until `fails` is called, and again after `passes`.
  */
 function built(profile: object = {}): { repository: string; fails: () => void; passes: () => void } {
   const marker = join(temporaryFolder(), "fails").replaceAll("\\", "/");
@@ -29,7 +28,6 @@ function built(profile: object = {}): { repository: string; fails: () => void; p
   return { repository, fails: () => writeFileSync(marker, ""), passes: () => rmSync(marker) };
 }
 
-/** What `honsha review checks` prints, and the error that it ends with, or an empty text. */
 function checks(repository: string): { shown: string; stopped: string } {
   const lines: string[] = [];
   try {
@@ -58,7 +56,6 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   assert.match(shown, /^The checks failed on the commit that the round read:\n {2}failed {3}node -e .+\n {4}seven$/m);
   assert.match(shown, /^Round 1 failed\. Correct in one go/m);
   assert.doesNotMatch(shown, /passed\. /);
-  // The next round reads the change once it is corrected, and not before.
   assert.throws(() => review(repository, () => {}), /round 1 failed, .+`honsha review checks` runs them again$/);
 });
 
@@ -94,7 +91,7 @@ test("checks that failed for a cause outside the change run again on the same ro
   const again = checks(repository);
   assert.equal(again.stopped, "");
   assert.match(again.shown, /^Round 1 passed\./m);
-  // The round is one and is counted once, and what is kept of it is the reviewers'.
+  // Counted once, and as passed: what is kept is how the reviewers ended, and not the checks.
   assert.deepEqual(
     timedRounds(repository).map(({ round, passed }) => [round, passed]),
     [[1, true]],
@@ -144,7 +141,7 @@ test("the checks run on the commit that the round read, and on nothing else", ()
   assert.match(checks(repository).stopped, other);
   mustGit(repository, "commit", "--quiet", "--all", "--message", "fix: two");
   assert.match(checks(repository).stopped, other);
-  // It has its own round, and one that was never read leaves it its number.
+  // A round that nobody read leaves its number to the next.
   assert.match(
     capture((log) => review(repository, log)),
     new RegExp(`^Round 1, on commit ${head(repository).slice(0, 7)}`, "m"),

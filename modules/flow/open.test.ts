@@ -14,7 +14,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A path as a line of sh takes it on every system. */
 const slashed = (path: string): string => path.replaceAll("\\", "/");
 
 test("a work is opened as a file and a branch of one name", () => {
@@ -103,10 +102,8 @@ test("past 9999 the number takes five digits, and the work is a work as any othe
   assert.equal(mustGit(repository, "branch", "--show-current"), "work/10000-next");
   const file = join(repository, "docs", "work", "10000-next.md");
   assert.equal(parseWork(readFileSync(file, "utf8")).title, "10000 Next");
-  // Its commands know it: the check reads its file, and says what it lacks.
   const said = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
   assert.match(said, /"Intent" is not filled in/);
-  // The number after it is the next, and not the same again.
   mustGit(repository, "add", "--all");
   mustGit(repository, "commit", "--message", "open the work");
   mustGit(repository, "switch", "main");
@@ -127,7 +124,6 @@ test("a work starts from a branch that holds nothing of its own, as a new worktr
   const repository = joinedProject();
   const tree = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
-  // The default branch went on after the worktree was made: the work starts from where it is now.
   commitFile(repository, "later.txt", "one\n");
   open(tree, "add-login");
   assert.equal(mustGit(tree, "branch", "--show-current"), "work/0001-add-login");
@@ -136,13 +132,11 @@ test("a work starts from a branch that holds nothing of its own, as a new worktr
   assert.ok(existsSync(join(tree, "docs", "work", "0001-add-login.md")));
   assert.equal(mustGit(repository, "branch", "--show-current"), "main");
 
-  // On no branch at all, at a commit of the default one.
   const loose = join(temporaryFolder(), "loose");
   mustGit(repository, "worktree", "add", "--quiet", "--detach", loose);
   open(loose, "second");
   assert.equal(mustGit(loose, "branch", "--show-current"), "work/0002-second");
 
-  // A branch with a commit of its own is no start: the work would hold what the default branch does not.
   const busy = join(temporaryFolder(), "busy");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "busy", busy);
   commitFile(busy, "own.txt", "one\n");
@@ -182,7 +176,7 @@ test("a wrong slug or lane opens nothing", () => {
 
 test("where the works' folder is a link of the repository, a work is not opened and nothing is written where it leads", () => {
   const repository = joinedProject();
-  // The works' folder, linked out of the project: a junction, or elsewhere a link to a folder.
+  // A junction on Windows, and a plain link to the folder elsewhere.
   const outside = temporaryFolder();
   mkdirSync(join(repository, "docs"), { recursive: true });
   symlinkSync(outside, join(repository, "docs", "work"), "junction");
@@ -200,8 +194,8 @@ test("where the switch to the default branch brings a link at the works' folder,
   const repository = joinedProject();
   const outside = temporaryFolder();
   mustGit(repository, "switch", "--create", "side");
-  // A hook of the repository stands in for a default branch whose tree holds the link, which git makes on no Windows
-  // without a right of its own: the link is there as the switch ends, and was not when the folder was first asked.
+  // The hook stands in for a default branch whose tree holds the link: on Windows git makes none without a right of its
+  // own.
   const link = `require('node:fs').symlinkSync(process.argv[1], 'docs/work', 'junction')`;
   mkdirSync(join(repository, "docs"), { recursive: true });
   writeFileSync(
@@ -228,7 +222,6 @@ test("a work names in its file what it answers, where the person said it", () =>
     ),
   );
   assert.equal(parseWork(readFileSync(file, "utf8")).header.get("Reference"), "issue 12");
-  // A command that rewrites the file keeps the line where it is.
   workLane(repository, "planned", () => {});
   assert.match(
     readFileSync(file, "utf8"),
@@ -239,7 +232,6 @@ test("a work names in its file what it answers, where the person said it", () =>
   open(other, "fix-typo");
   assert.doesNotMatch(readFileSync(join(other, "docs", "work", "0001-fix-typo.md"), "utf8"), /Reference/);
 
-  // It is one line of the file, and none that waits to be filled.
   const wrong = joinedProject();
   for (const reference of ["", " ", "one\ntwo", "<the issue>", "x".repeat(101)]) {
     assert.throws(

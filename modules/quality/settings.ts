@@ -16,13 +16,10 @@ const COVERAGE_MINIMUM: Key<number> = {
 };
 
 export const KEYS = {
-  /** The commands that check the project, in order. */
   verify: COMMANDS,
-  /** The coverage report, in LCOV, that a command of `verify` writes, as a path from the root; empty where none is. */
+  /** In LCOV, written by a command of `verify`. */
   coverageReport: COVERAGE_REPORT,
-  /** How many of a hundred lines that a change adds the tests have to run. */
   coverageMinimum: COVERAGE_MINIMUM,
-  /** How many days an assessment of the quality of the whole project's code stays current. */
   qualityAssessmentDays: assessmentDaysKey(90),
 };
 

@@ -7,9 +7,9 @@ type Is = "yes" | "no" | NotDone;
 type Name = "squash" | "deletion" | "history" | "pullRequest" | "warnings";
 
 /**
- * A host whose settings are as given, and yes elsewhere. A write makes one so, unless `writes` says what it answers, that
- * it does nothing, or that the setting cannot be read after it. `passing` is whom the protection of the history lets pass,
- * by what was written until then.
+ * `given` holds the settings that are not as the plugin wants them. A write puts its setting right, but for what
+ * `writes` names: what the host answers instead, "nothing" where the write changes nothing, "lost" where the setting
+ * cannot be read after it.
  */
 export function hostWith(
   given: Partial<Record<Name, Is>>,
@@ -18,7 +18,6 @@ export function hostWith(
 ) {
   const written: string[] = [];
   const limits: (number | undefined)[] = [];
-  /** Each read and each write, in their order. */
   const calls: string[] = [];
   const setting = (name: Name): Setting => {
     let is = given[name] ?? "yes";
@@ -63,7 +62,6 @@ export function hostWith(
   return { written, limits, calls, hostFor: () => host };
 }
 
-/** What a command says, each line of a setting after a word of the doctor's, and the error that it ends with. */
 export function said(
   run: typeof showSettings,
   project: string,

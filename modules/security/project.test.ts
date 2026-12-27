@@ -11,14 +11,12 @@ import { type Line, lineOf } from "../../base/report.ts";
 
 isolateGit();
 
-/** A vulnerability of a package as the scanner reports it: corrected in no version, unless its entry says one. */
 const holed = (name: string, id: string, vulnerabilities: object[] = []): object => ({
   package: { name, version: "1.0.0", ecosystem: "npm" },
   groups: [{ ids: [id], aliases: [id], max_severity: "7.2" }],
   vulnerabilities,
 });
 
-/** A host that warns of these, or does not say. */
 const hostWith = (warned: ReturnType<ReturnType<Host["asked"]>["vulnerabilities"]>) => (): Host => ({
   label: "Example",
   warnings: "Alerts",
@@ -33,10 +31,8 @@ const hostWith = (warned: ReturnType<ReturnType<Host["asked"]>["vulnerabilities"
 
 type Found = [state: ScanResult["state"], packages?: object[], profile?: object, hostFor?: () => Host];
 
-/** What the review of the upkeep says where the scan ends so, and the project's host as given, or on none. */
 const said = (...found: Found): string[] => told(...found).map(lineOf);
 
-/** The same, with what another program is to know of each line. */
 function told(...[state, packages = [], profile = {}, hostFor]: Found): Line[] {
   const scan = (_: string, folder: string): ScanResult => {
     mkdirSync(folder, { recursive: true });
@@ -91,18 +87,16 @@ test("what the scan of the folder and the host both saw is one line, by any of i
   const host = hostWith([warning("some-thing", "CVE-1", "GHSA-1", "MAL-1"), warning("ip", "GHSA-3", "CVE-3")]);
   const there = "Example (Alerts) warns of it on the default branch";
   assert.deepEqual(said("findings", packages, {}, host), [
-    // The versions that either names, and the graver severity.
     `hole     Some-Thing 1.0.0, MAL-1 (critical): corrected in 2.0.0. osv-scanner finds it in this folder, and ${there}`,
     "hole     tar 1.0.0, GHSA-2 (high): no version corrects it. osv-scanner finds it in this folder, and Example (Alerts) has no open warning of it",
     `hole     ip unknown, GHSA-3 (critical): corrected in 2.0.0. ${there}, and osv-scanner does not find it in this folder`,
   ]);
-  // The same name in another package is another vulnerability, and so is it in a package of that name elsewhere.
+  // The same name in another package, or in a package of that name in another ecosystem, is another vulnerability.
   for (const other of [warning("ip", "GHSA-2"), { ...warning("tar", "GHSA-2"), ecosystem: "NuGet" }])
     assert.equal(said("findings", packages.slice(1), {}, hostWith([other])).length, 2);
   // Where the host's ecosystem is not known, the names tell.
   const unsure = { ...warning("tar", "GHSA-2"), ecosystem: "" };
   assert.equal(said("findings", packages.slice(1), {}, hostWith([unsure])).length, 1);
-  // Where the scan read nothing, what the host warns of is said all the same.
   assert.deepEqual(said("missing", [], {}, hostWith([warning("ip", "GHSA-3")])), [
     "hole     dependencies: why",
     `hole     ip unknown, GHSA-3 (critical): corrected in 2.0.0. ${there}`,
@@ -119,7 +113,7 @@ test("a vulnerability that the person took is gone only where neither the scan n
   );
   assert.match(said("clean", [], taken, hostWith([]))[0] ?? "", /^hole {5}GHSA-1 in ip: the scan does not find it any/);
   assert.deepEqual(said("missing", [], taken, hostWith([])), ["hole     dependencies: why"]);
-  // One that both see is told to have a correction where the host alone knows it.
+  // The host alone knows the correction here.
   assert.match(
     said("findings", [holed("ip", "GHSA-1")], taken, hostWith([warning("ip", "GHSA-1")]))[0] ?? "",
     /^hole {5}ip 1\.0\.0, GHSA-1 \(critical\): corrected in 2\.0\.0\. .+ The person: /,
@@ -149,7 +143,6 @@ test("what the host warns of is said not to be known, and never none, where it d
   ]);
 });
 
-/** What each line gives but itself. */
 const facts = (...found: Found): object[] =>
   told(...found).map((line) => {
     assert.ok(typeof line !== "string");

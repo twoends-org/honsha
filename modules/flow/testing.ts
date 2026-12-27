@@ -11,7 +11,7 @@ import { currentWork } from "./current.ts";
 import { askedOf } from "./keeper.ts";
 import { isClosed } from "./work-file.ts";
 
-/** `honsha work close`, on the commit that the repository is on as if a check had passed there, by what its gates prove. */
+/** `honsha work close`, as if `honsha work check` had passed on this commit. */
 export const closeOnYes: typeof workClose = (repository, now, log) => {
   const project = projectAt(repository);
   const work = currentWork(project.root);
@@ -22,7 +22,7 @@ export const closeOnYes: typeof workClose = (repository, now, log) => {
   workClose(repository, now, log);
 };
 
-/** Writes in a work's file, as the template gave it, all that a session and a person write, and commits everything. */
+/** Fills in every placeholder of the template, and commits whatever the folder holds. */
 export function fillWork(repository: string, name: string): void {
   const file = join(repository, "docs", "work", `${name}.md`);
   const text = readFileSync(file, "utf8")

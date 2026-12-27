@@ -1,6 +1,5 @@
-// `honsha work check`, `honsha work close` and `honsha work reopen`: how a work ends. The check says what it lacks and
-// passes it through its gates; the close records what was verified and pushes the branch, at once or, where the push shows
-// the change to anyone, on the person's yes.
+// `honsha work check`, `honsha work close` and `honsha work reopen`: how a work ends. The check passes it through its
+// gates; the close records what they proved and pushes the branch.
 
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -30,21 +29,18 @@ import { slashes } from "../../base/text.ts";
 
 interface Examined {
   asked: Asked;
-  /** What each module says of its review. */
   verdicts: Verdict[];
-  /** What the modules have the session tell the person, one group of lines each. */
+  /** Groups of lines that the session has to tell the person. */
   tell: string[][];
 }
 
 /**
- * Says whether the work can be closed, of what takes no time: its file complete, nothing uncommitted, and what the
- * modules ask of a change before it ends, its review passed on this very change among it. The gates come after it, and
- * nothing takes the place of one of them.
+ * Throws where something is missing for the work to be closed, once each thing is logged. It asks only what takes no
+ * time: the gates come after it.
  */
 function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const { root, profile } = project;
   const modules = modulesOn(profile);
-  // Taken once, and handed to everything here that reads the change.
   const asked = askedOf(project, log);
   const change = openOf(work);
   const verdicts = modules.flatMap(({ verdict }) => (verdict === undefined ? [] : [verdict(project, asked)]));
@@ -65,13 +61,11 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   return { asked, verdicts, tell: tell.filter((lines) => lines.length > 0) };
 }
 
-/** What stops where a gate fails. */
 const STOPPED = "the work cannot be closed yet";
 
 /**
- * A work's file that says `closed` is taken at its word only where the close itself left it so, and where nothing but
- * that file was committed since the commit that the close verified. The status is a line that the author can write,
- * and a commit made after the close is one that nobody checked.
+ * Throws unless the close itself left the file closed and nothing but that file was committed since: the author can
+ * write the status by hand, and nobody checked a later commit.
  */
 function heldClosed(root: string, work: CurrentWork): void {
   const verified = closedByCommand(root, work.name, work.text);
@@ -82,15 +76,14 @@ function heldClosed(root: string, work: CurrentWork): void {
         "on the person's word; where the work was closed in another folder or on another machine, tell the person",
     );
   }
-  // What would be pushed holds the verified commit: a branch set back to before it is not what was checked.
   if (!tryGit(root, "merge-base", "--is-ancestor", verified, "HEAD").ok) {
     throw new Error(
       `the commit that the close of ${work.name} verified, ${verified.slice(0, 7)}, is not in this branch's history any more, so the close is ` +
         "not taken up again. Open the work again with `honsha work reopen`, and finish as the skill says, on the person's word",
     );
   }
-  // The commits and not what they leave: one that another took back is still in the history that the push sends, and
-  // so is one that a merge brings in, which git's shorter history would leave out.
+  // A commit that a later one took back is still in the history that the push sends. Without `--full-history` git would
+  // leave out those that a merge brings in.
   const file = slashes(work.path);
   const after = mustGit(root, "log", "--full-history", "--format=%H", `${verified}..HEAD`, "--", `:(exclude)${file}`);
   if (after !== "") {
@@ -102,9 +95,9 @@ function heldClosed(root: string, work: CurrentWork): void {
 }
 
 /**
- * Why the close waits for the person's yes, or null where it does not. What they decide on is the change, and their merge
- * is that yes; but a push to a repository that anyone can read shows the change before they saw it. The host is asked, as
- * for a finding of the security: the profile may not say that the repository was made public.
+ * Null where the close does not wait for the person's yes. It waits where anyone can read the repository, or who can is
+ * not known, since the push would show the change before they saw it; the host is asked, as the profile may not say
+ * that the repository was made public.
  */
 function waitsBecause(project: Project, ask: typeof askReaders): string | null {
   if (project.profile.provider === "none") return null;
@@ -125,7 +118,6 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   forgetChecked(root);
   const { asked, tell } = examine(project, work, log);
   const { proves } = passGates(project, asked.change, "end", STOPPED, log);
-  // The close takes this commit alone, with what the gates proved on it.
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
   for (const line of tell.flatMap((lines) => [...lines, ""])) log(line);
@@ -148,20 +140,16 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
 }
 
 /**
- * An option's value for a shell, as `sh` and PowerShell both read it, since a person may run the line too: between
- * single quotes, where neither reads a sign of it or runs any of it. A sign that ends them, as a typographic one does too in PowerShell, stands between double
- * quotes: the single ones close before it and open again after it. PowerShell takes quoted parts that touch as one
- * argument only where the argument begins outside quotes, so the value is joined to its option with `=`. A `"` in the
- * value is read as it is, but Windows PowerShell 5.1 may lose it as it starts the program.
+ * Between single quotes, which `sh` and PowerShell both read, since a person may run the line too; a sign that ends
+ * them, as a typographic one does in PowerShell, goes between double quotes. PowerShell takes quoted parts that touch
+ * as one argument only where it begins outside quotes, so the value has to follow its option's `=`. Windows PowerShell
+ * 5.1 may lose a `"` of the value.
  */
 function shellQuoted(value: string): string {
   return `'${value.replaceAll(/['\u2018\u2019\u201A\u201B]/g, `'"$&"'`)}'`;
 }
 
-/**
- * Writes the text of the work's pull request in the plugin's folder in git's own, from the work's file as it is
- * committed, and gives its whole path with forward slashes, as a shell on every system reads it.
- */
+/** Gives the file's whole path with forward slashes, which a shell reads on every system. */
 function writePullRequest(root: string, work: CurrentWork, text: string): string {
   const file = join(stateFolder(root), "pull-request", `${work.name}.md`);
   mkdirSync(dirname(file), { recursive: true });
@@ -169,7 +157,7 @@ function writePullRequest(root: string, work: CurrentWork, text: string): string
   return slashes(file);
 }
 
-/** What comes after the close: how the change is proposed, with the pull request's text where there is a host. */
+/** `body` is the path of the pull request's text, or null where there is no host. */
 function nextSteps(project: Project, work: CurrentWork, body: string | null): string[] {
   const { profile } = project;
   const merge = [
@@ -195,21 +183,15 @@ function nextSteps(project: Project, work: CurrentWork, body: string | null): st
   return [...host.propose(change), ...merge];
 }
 
-/** Where no check passed on the commit that would be closed. */
 export const NOT_READY =
   "no `honsha work check` passed on this commit, so it is not ready to be closed. Run `honsha work check`, and do what " +
   "its last lines say";
 
-/**
- * It closes the commit that `honsha work check` passed on. It examines the work again, and takes what the check's gates
- * verified on that commit. `now` is when it closes: the work's file gives its moment, and how long the development took up to when that commit became ready.
- */
 export function workClose(folder: string, now: Date, log: Log): void {
   const project = projectAt(folder);
   const { root, profile } = project;
   const work = currentWork(root);
 
-  // The work's file as the close leaves it, and as it commits it.
   let text = work.text;
   if (!isClosed(work.text)) {
     const head = mustGit(root, "rev-parse", "HEAD");
@@ -234,7 +216,7 @@ export function workClose(folder: string, now: Date, log: Log): void {
       "",
       `Verified on commit ${commit} by \`honsha work check\`, and closed on ${today} by \`honsha work close\`.`,
     ];
-    // Kept before the file is written: a close that cannot keep them stops before the file and the record, and runs again.
+    // First: a close that cannot keep them stops before it writes the file or the record, and can run again.
     for (const { keep } of verdicts) keep();
     const record = verdicts.flatMap((each) => each.record);
     const reviewed = replaceSection(
@@ -250,8 +232,8 @@ export function workClose(folder: string, now: Date, log: Log): void {
   } else {
     heldClosed(root, work);
   }
-  // A close that was cut short after it wrote the file finds the file closed and not committed: it goes on from there.
-  // The commit holds the work's file alone, whatever else was staged meanwhile.
+  // A close that was cut short may have left the file closed and not committed. The commit holds that file alone,
+  // whatever else was staged meanwhile.
   if (mustGit(root, "status", "--porcelain", "--", work.path) !== "") {
     mustGit(root, "add", "--", work.path);
     mustGit(root, "commit", "--message", `docs(work): close ${work.name}`, "--", work.path);
@@ -260,8 +242,7 @@ export function workClose(folder: string, now: Date, log: Log): void {
     log(`${work.path} is closed already.`);
   }
 
-  // Written at each run, before the push: a close that runs again after a failed push, or after a reopen, gives the
-  // text of what it committed.
+  // Before the push and at each run, so that a close that runs again gives the text of what it committed.
   const body = profile.provider === "none" ? null : writePullRequest(root, work, text);
   if (profile.provider !== "none") {
     const push = askingOrigin(root, ["push", "--set-upstream", "origin", work.branch]);
@@ -276,10 +257,6 @@ export function workClose(folder: string, now: Date, log: Log): void {
   for (const line of nextSteps(project, work, body)) log(line);
 }
 
-/**
- * Opens a closed work again, for what the person asks of it before they merge, at `now`, which its file gives. The next
- * close verifies it anew, and counts the development from here.
- */
 export function workReopen(folder: string, now: Date, log: Log): void {
   const { root } = projectAt(folder);
   const work = currentWork(root);

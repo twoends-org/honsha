@@ -21,7 +21,6 @@ import {
   replaceSection,
 } from "./work-file.ts";
 
-/** The name of the work of the branch that is taken out, or null where it is no work's. */
 const nameHere = (root: string): string | null => nameOfBranch(git(root, "branch", "--show-current") ?? "");
 
 export const openOf = ({ name, path, text }: CurrentWork): OpenChange => ({
@@ -66,7 +65,6 @@ export function askedOf({ root, profile }: Project, log: Log): Asked {
   };
 }
 
-/** Writes a work's outcome and commits it with the files that the command made. */
 function ownOf(root: string, work: CurrentWork): OwnChange {
   return {
     ...openOf(work),
@@ -110,9 +108,7 @@ export function ownWork(
   now: Date,
   log: Log,
 ): OwnChange {
-  // What opening the work says is the session's to read: that the default branch may be behind its host, the lessons.
-  // Its next step, to write the Intent, is not this work's, whose Intent is written here. A blank line goes on only
-  // before a line that is passed on.
+  // What opening the work says is passed on, but for its next step: the Intent is written here.
   let blank = false;
   workNew(root, { slug, lane: "quick", title, now }, (line) => {
     if (line.startsWith("Next:")) return;

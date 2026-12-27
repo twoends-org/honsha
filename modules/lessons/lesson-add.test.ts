@@ -33,7 +33,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A project whose folder `lessons` the tests' home shares, which holds no lesson of the machine's. */
 function joinedHolder(): string {
   const holder = joinedProject();
   forgetMachineLessons();
@@ -52,7 +51,6 @@ test("a lesson of the repository that is added after a round passed is said to b
     "The review passed on this change already, and no reviewer reads what is learnt after it: unless the person asked for this lesson, take it out of its file, and tell them its three lines with what the change leaves over.",
     "Where they asked, commit it with the change, and have the review read it in another round.",
   ].join("\n");
-  // Before the review, and while a round waits for its report, a lesson is a part of the change that is read.
   const before = capture((log) => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, log));
   assert.ok(before.endsWith("\nCommit it with the change."), before);
   mustGit(repository, "add", "--all");
@@ -68,10 +66,9 @@ test("a lesson of the repository that is added after a round passed is said to b
   const passed = capture((log) => lessonAdd(repository, "project", "shell", HEREDOC, TODAY, log));
   assert.ok(passed.endsWith(`\n${after}`), passed);
   assert.doesNotMatch(passed, /^Commit it with the change\.$/m);
-  // The machine's lesson is of no repository, and of no review.
   const machine = capture((log) => lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, log));
   assert.doesNotMatch(machine, /Left over|Commit it/);
-  // Once the change is another, the round that passed read none of it, and the lesson goes with what is reviewed next.
+  // The round that passed read nothing of what the change took after it.
   rmSync(join(repository, "docs", "lessons", "shell.md"));
   commitFile(repository, "src.txt", "two\n");
   const changed = capture((log) => lessonAdd(repository, "project", "shell", HEREDOC, TODAY, log));
@@ -114,10 +111,8 @@ test("the machine's lesson is written in the plugin's folder of the person's hom
   );
   assert.ok(!existsSync(join(repository, "docs", "lessons")));
   assert.deepEqual(lessonTopics(repository), { project: [], machine: ["shell"], shared: [] });
-  // Every project of the machine reads it.
   assert.deepEqual(lessonTopics(joinedProject()).machine, ["shell"]);
 
-  // A session that works on a project writes nothing in a shared folder, whatever holds it.
   const holder = temporaryRepository();
   shareLessons(join(holder, "lessons"));
   lessonAdd(repository, "machine", "shell", LOCKFILE, TODAY, () => {});
@@ -143,14 +138,13 @@ test("a shared lesson is written in the repository that holds the folder alone, 
     /a shared lesson is written in the repository that holds the shared folder, with a change of it\. Write this one as the project's/,
   );
   assert.deepEqual(readdirSync(join(holder, "lessons")), []);
-  // A machine that shares no folder hears the same, and nothing of how one is shared: that is the person's to do.
+  // Matched whole, so that nothing is said of how a folder is shared: that is the person's to do.
   shareNothing();
   assert.throws(
     () => lessonAdd(repository, "shared", "build", LOCKFILE, TODAY, () => {}),
     /^Error: a shared lesson is written in the repository that holds the shared folder, with a change of it\. Write this one as the project's \(`honsha lesson add project <topic>`\), and tell the person that it may hold for other projects$/,
   );
 
-  // In that repository it is a lesson as a project's is: a file of the repository, committed with the work that wrote it.
   const own = joinedHolder();
   assert.throws(() => lessonAdd(own, "shared", "build", LOCKFILE, TODAY, () => {}), /no change is open here/);
   workNew(own, { slug: "gather-lessons", lane: "quick", now: NOW }, () => {});
@@ -160,11 +154,9 @@ test("a shared lesson is written in the repository that holds the folder alone, 
     readFileSync(join(own, "lessons", "build.md"), "utf8"),
     /^# Lessons: build\n\n## 2026-12-06, 0001-gather-lessons\n\n- Symptom: The build passes/,
   );
-  // The lessons of the project that the repository is are another store.
   lessonAdd(own, "project", "layout", HEREDOC, TODAY, () => {});
   assert.deepEqual(lessonTopics(own), { project: ["layout"], machine: [], shared: ["build"] });
 
-  // The machine may share the folder by another path that leads to it.
   const link = join(temporaryFolder(), "shared");
   symlinkSync(own, link, "junction");
   shareLessons(join(link, "lessons"));
@@ -189,18 +181,17 @@ test("a shared lesson is written from every worktree of the repository that hold
     readFileSync(join(tree, "lessons", "build.md"), "utf8"),
     new RegExp(`^# Lessons: build\\n\\n## 2026-12-06, ${name}\\n\\n- Symptom: The build passes`),
   );
-  // A new topic is set beside those of the folder where it is written, and the main folder's are not there.
+  // The main folder's `store`, which is not committed, is not among those named.
   const next = capture((log) => lessonAdd(tree, "shared", "shell", HEREDOC, TODAY, log));
   assert.match(next, /\n"shell" is a new topic\. If the lesson belongs to one of these, move it there: build\.\n/);
   assert.deepEqual(readdirSync(join(holder, "lessons")), ["store.md"]);
 
-  // The machine may share the folder of a worktree, and the work be open in the main folder.
+  // The other way round: the machine names the worktree's folder, and the work is open in the main one.
   shareLessons(join(tree, "lessons"));
   lessonAdd(holder, "shared", "ci", LOCKFILE, TODAY, () => {});
   assert.deepEqual(readdirSync(join(holder, "lessons")).toSorted(), ["ci.md", "store.md"]);
   assert.ok(!existsSync(join(tree, "lessons", "ci.md")));
 
-  // A closed work writes nothing, in a worktree as in the main folder.
   fillWork(tree, name);
   closeOnYes(tree, NOW, () => {});
   assert.throws(
@@ -221,7 +212,6 @@ test("a clone of the repository that holds a shared folder writes none", () => {
   );
   assert.ok(!existsSync(join(clone, "lessons")));
   assert.deepEqual(readdirSync(join(holder, "lessons")), []);
-  // Nor does any where the folder that the machine names is gone.
   rmSync(holder, { recursive: true });
   assert.throws(
     () => lessonAdd(clone, "shared", "build", LOCKFILE, TODAY, () => {}),
@@ -283,7 +273,6 @@ test("a project's lesson whose symptom a shared folder holds already is written,
   );
   assert.ok(existsSync(join(repository, "docs", "lessons", "install.md")));
 
-  // Another symptom, the machine's store, and a machine without the folder hear nothing of it.
   assert.doesNotMatch(
     capture((log) => lessonAdd(repository, "project", "build", LOCKFILE, TODAY, log)),
     /The shared lessons/,
@@ -305,7 +294,6 @@ test("the lessons that a work wrote are named to it, where the machine shares a 
   assert.deepEqual(lessonsOfChange(repository, "0001-add-login"), []);
   lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
   lessonAdd(repository, "project", "shell", HEREDOC, TODAY, () => {});
-  // A lesson of another work, and the machine's, are none of this work's.
   writeFileSync(
     join(repository, "docs", "lessons", "ci.md"),
     "# Lessons: ci\n\n## 2026-12-01, 0000-set-up\n\n- Symptom: The job hangs.\n- Cause: It waits.\n- Do: Pass --yes.\n",
@@ -321,17 +309,14 @@ test("the lessons that a work wrote are named to it, where the machine shares a 
     "The change wrote this lesson:",
     "- ci: The job hangs.",
   ]);
-  // A work whose name ends as this one's is another work.
+  // The end of a work's name names no work.
   assert.deepEqual(lessonsOfChange(repository, "add-login"), []);
-  // What a shared folder holds already is said, so that nobody proposes it again.
   writeFileSync(join(holder, "lessons", "ci.md"), "# Lessons: ci\n\n## 2026-11-30\n\n- Symptom: the job hangs\n");
-  // A lesson that is shared is shown, and nobody is asked whether it would hold elsewhere: it does already.
   assert.deepEqual(lessonsOfChange(repository, "0000-set-up"), [
     "The change wrote this lesson:",
     "- ci: The job hangs. (the shared lessons hold this symptom already, in `ci`)",
     "Show it to the person.",
   ]);
-  // Among several the question is of those that the shared lessons do not hold, and of none where it holds them all.
   const held = "# Lessons: build\n\n## 2026-11-30\n\n- Symptom: the build passes here and fails in CI\n";
   writeFileSync(join(holder, "lessons", "build.md"), held);
   assert.deepEqual(lessonsOfChange(repository, "0001-add-login"), [
@@ -352,7 +337,6 @@ test("the lessons that a work wrote are named to it, where the machine shares a 
   writeFileSync(join(holder, "lessons", "build.md"), both);
   assert.equal(lessonsOfChange(repository, "0001-add-login").at(-1), "Show them to the person.");
 
-  // A folder that is gone is none to take a lesson to.
   rmSync(holder, { recursive: true });
   assert.deepEqual(lessonsOfChange(repository, "0001-add-login"), []);
   shareNothing();

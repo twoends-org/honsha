@@ -6,11 +6,11 @@ import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { git, mustGit, tryGit } from "./git.ts";
 
 export interface Worktree {
-  /** The worktree's folder, as git writes it: with forward slashes on every system. */
+  /** As git writes it: with forward slashes on every system. */
   folder: string;
-  /** The ref of the branch that it has taken out, as `refs/heads/main`, or null where it is on no branch. */
+  /** The ref, as `refs/heads/main`, or null where it is on no branch. */
   branch: string | null;
-  /** The commit that it stands on, in full, or null where git lists none. */
+  /** In full, or null where git lists none. */
   head: string | null;
   locked: boolean;
   /** The repository's own folder, the first that git lists, which git never removes. */
@@ -18,8 +18,8 @@ export interface Worktree {
 }
 
 /**
- * The worktrees of the repository that holds a folder, the main one first, or null where git cannot list them. Read
- * ended by NUL: a folder's name, or the reason of a lock, is then never cut at a line's end.
+ * The main one first, or null where git cannot list them. Read ended by NUL, since a folder's name or the reason of a
+ * lock may hold the end of a line.
  */
 export function worktrees(root: string): Worktree[] | null {
   const listed = git(root, "worktree", "list", "--porcelain", "-z");
@@ -40,7 +40,7 @@ export function worktrees(root: string): Worktree[] | null {
   return found;
 }
 
-/** A folder by its one name, or null where it is not there: a case, a short name or a link in its path give the same. */
+/** Null where the folder is not there. Paths that differ in case, by a short name or by a link give the same one. */
 function real(folder: string): string | null {
   try {
     return realpathSync.native(folder);
@@ -49,37 +49,28 @@ function real(folder: string): string | null {
   }
 }
 
-/** A folder as it is compared: whole, and in small letters where the system tells no case apart. */
 const fold = (path: string): string => (process.platform === "win32" ? resolve(path).toLowerCase() : resolve(path));
 
-/** Whether a folder is another, or inside it, by their paths as they are written: no link is followed here. */
+/** True of the same folder too. The paths are compared as they are written: no link is followed here. */
 export function isWithin(inner: string, outer: string): boolean {
   const path = relative(fold(outer), fold(inner));
   return path === "" || (path !== ".." && !path.startsWith(`..${sep}`) && !isAbsolute(path));
 }
 
-/**
- * Deletes a worktree's folder and what it holds, following no link: where one is, the link goes, and what it leads to
- * stays. Git is asked to forget the worktree only after it, its folder being gone.
- */
+/** Follows no link: where one is, the link goes, and what it leads to stays. */
 function deleteFolder(folder: string): void {
   rmSync(folder, { recursive: true, force: true, maxRetries: 3 });
 }
 
-/** Where a worktree stands, as "on main", or as "at 1a2b3c4 on no branch" where its HEAD is no branch's. */
 function standing(ref: string | null, commit: string | null): string {
   if (ref !== null && ref !== "HEAD") return `on ${ref.replace(/^refs\/heads\//, "")}`;
   return `at ${commit?.slice(0, 7) ?? "no commit"} on no branch`;
 }
 
 /**
- * Removes a worktree where git itself would remove it without `--force`, and gives null; or leaves it, and gives the
- * reason. It checks first that the folder is still the worktree that git lists there, on the same branch, or on none
- * at the same commit, and that it holds neither the folder that runs the command, `root`, nor another worktree. The
- * folder is removed by Node.js, which follows no link, and git then forgets the worktree: Git for Windows's own
- * removal follows a junction out of the worktree, as pnpm makes them in `node_modules`, and deletes the files that it
- * finds there. `remove` deletes the folder: the tests give one that fails, as a folder that a running program holds on
- * Windows does.
+ * Removes a worktree where git would without `--force`, and gives null; or leaves it, and gives the reason. Node.js
+ * deletes the folder: Git for Windows's own removal follows a junction out of the worktree, as pnpm makes them in
+ * `node_modules`, and deletes the files that it finds there.
  */
 export function removeWorktree(root: string, tree: Worktree, remove = deleteFolder): string | null {
   if (tree.main) return "it is the repository's main folder";
@@ -92,8 +83,7 @@ export function removeWorktree(root: string, tree: Worktree, remove = deleteFold
   const folder = real(tree.folder);
   if (folder === null) return "its folder cannot be read";
 
-  // Asked in the folder, git names it as the top of a worktree of this repository, or of another, or none; then its
-  // commit, and its branch, or `HEAD` where it is on none.
+  // `ref` is `HEAD` where the folder is on no branch.
   const [top, common, commit, ref] =
     git(folder, "rev-parse", "--show-toplevel", "--git-common-dir", "HEAD", "--symbolic-full-name", "HEAD")?.split(
       "\n",
@@ -148,19 +138,15 @@ export function removeWorktree(root: string, tree: Worktree, remove = deleteFold
   return forget();
 }
 
-/**
- * Reads the project as it was at `base`, in a copy of that commit that is removed afterwards: `read` is given the
- * copy's folder. No hook of the project runs for the copy.
- */
+/** Runs `read` on a copy of the commit `base`, which is removed afterwards. No hook of the project runs for it. */
 export function treeAt<T>(root: string, base: string, read: (tree: string) => T): T {
   const tree = mkdtempSync(join(tmpdir(), "honsha-before-"));
   try {
     mustGit(root, "-c", `core.hooksPath=${join(tree, ".no-hooks")}`, "worktree", "add", "--detach", tree, base);
     return read(tree);
   } finally {
-    // The copy's folder goes first, as a work's worktree does, and git then forgets the worktree: Git for Windows's
-    // own removal of a folder that is there follows a junction out of it. Only where git does not know the copy by this
-    // path does the prune forget it, its folder being gone: it forgets every other one whose folder is away too.
+    // The folder goes first, for the reason that `removeWorktree` gives. The prune is only for a copy that git does not
+    // know by this path: it forgets every other worktree whose folder is away too.
     deleteFolder(tree);
     if (!tryGit(root, "worktree", "remove", tree).ok) tryGit(root, "worktree", "prune");
   }

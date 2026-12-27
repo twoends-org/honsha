@@ -14,7 +14,6 @@ isolateGit();
 
 const REPORT = "coverage/lcov.info";
 
-/** A project whose one check writes the coverage report, and a line in a file outside the repository at each run. */
 function project(): { repository: string; ran: () => number; checks: () => string | null } {
   const outside = join(temporaryFolder(), "ran").replaceAll("\\", "/");
   writeFileSync(outside, "");

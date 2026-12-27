@@ -1,15 +1,14 @@
-// Which commands of `gh` a session may run: those that read, and those that open a pull request, write its title and its
-// text again, mark it ready and check its branch out. Whatever else gh does, today or in a later version, is the
-// person's. An alias or an extension may be any command, and is not on the list either.
+// Which commands of `gh` a session may run: those that read, and those that open a pull request, write its text again,
+// mark it ready or check it out. Whatever else gh does, now or in a later version, is the person's, as is an alias or
+// an extension, which may be any command.
 
-/** What a session may run, for whoever is refused another command. */
+/** What a refusal tells the session that it may run. */
 export const RUNS =
   "`gh pr` with list, view, status, checks, diff, create, ready, checkout, and edit of the title and the text alone; " +
   "what lists and views issues, repositories, runs, workflows, releases, labels, rulesets, caches, variables and the " +
   "names of secrets; `gh search`, `gh status`, `gh auth status` and `gh help <command>`; and `gh api` where the line " +
   "shows that it only reads: the address written in it, no method but GET, nothing sent, or a query of GraphQL as text";
 
-/** The commands of a session, each by its group and its action. */
 const LIST = new Set(
   Object.entries({
     pr: "list view status checks diff create edit ready checkout",
@@ -27,17 +26,18 @@ const LIST = new Set(
   }).flatMap(([group, actions]) => actions.split(" ").map((action) => `${group} ${action}`)),
 );
 
-/** Those that have no action, and what gh prints of itself. */
 const ALONE = new Set(["status", "help", "version"]);
 
-/** A word of which the line does not say what it holds: a command inside the line gives it, or a variable. */
+/**
+ * The line does not show what the word holds: a command inside the line leaves it empty, and a variable leaves its
+ * name.
+ */
 const isUnsaid = (word: string): boolean => /^($|[$@])/.test(word);
 
 /**
- * The group and the action of a command of `gh`, as `pr` and `merge`. gh takes any option before them with the word
- * after it, but for one that holds `=` or a value of its own, and for `--help`, which a later `--help=false`
- * takes back. `--version` is the other that takes none, but gh runs no command that has it. A word that a command inside
- * the line gives is empty, and may be either.
+ * gh takes the word after any option before them as its value, but for an option that holds one, after `=` or after its
+ * letter, and for `--help`, which a later `--help=false` takes back. `--version` takes none either, but gh runs no
+ * command that has it.
  */
 function groupAndAction(words: string[]): string[] {
   const found: string[] = [];
@@ -49,19 +49,18 @@ function groupAndAction(words: string[]): string[] {
   return found;
 }
 
-/** The groups of the list. */
 const GROUPS = new Set(["api", "auth", ...[...LIST].map((command) => command.replace(/ .*/, ""))]);
 
 /**
- * Whether gh only prints itself or the help of a group. An alias, which may stand under a group too, and an extension are
- * given a `--help` or a `-h` as any other word, and may do anything: `gh help` prints the help of whatever command and runs none.
+ * Whether gh runs no command. An alias, which may stand under a group too, and an extension take `--help` or `-h` as
+ * any other word and may do anything, so it counts only right after a group of the list.
  */
 const printsHelp = ([, group, option, ...more]: string[]): boolean =>
   group === undefined ||
   (option === undefined && /^(-h|--(help|version))$/.test(group)) ||
   ((option === "--help" || option === "-h") && more.length === 0 && GROUPS.has(group));
 
-/** Which options a command may have here: those that take a value, some by a letter too, and those that take none. */
+/** Those of `names` take a value, some by a letter too, and those of `plain` take none. */
 interface Options {
   letters: Map<string, string>;
   names: Set<string>;
@@ -82,7 +81,7 @@ const OF_API: Options = {
   plain: /^(-i|--(include|paginate|slurp|silent))$/,
 };
 
-/** Of `gh pr edit`, what writes the title and the text again: another base, a reviewer or a label is the person's. */
+/** Another base, a reviewer or a label is the person's to give. */
 const OF_EDIT: Options = {
   letters: new Map([
     ["t", "title"],
@@ -94,10 +93,7 @@ const OF_EDIT: Options = {
   plain: /^(-h|--help)$/,
 };
 
-/**
- * What the words of a command give, those that are no option and each option with its value, or null where one is not
- * among those that it may have: it may take the next word, or do anything.
- */
+/** Null where an option is not one of these: it may take the next word as its value, or do anything. */
 function givenIn(
   words: string[],
   { letters, names, plain }: Options,
@@ -123,13 +119,13 @@ function givenIn(
   return { bare, options };
 }
 
-/** Whether a query of GraphQL only reads, by its text without the texts and the comments inside it, which call nothing. */
+/** The texts and the comments inside a query call nothing, so they are taken out before it is read. */
 function isReading(query: string): boolean {
   const calls = query.replace(/"""(\\"""|[^])*?"""|"(\\.|[^"\\])*"|#.*/g, "");
   return /^\s*(\{|query\b)/.test(calls) && !/\b(mutation|subscription)\b/.test(calls);
 }
 
-/** Whether the words of `gh api` show that it only reads. With no method, gh asks by a POST where it sends something. */
+/** With no method, gh asks by a POST where it sends something. */
 function readsByApi(words: string[]): boolean {
   const given = givenIn(words, OF_API);
   // The first is `api` itself, and gh takes one address.
@@ -148,7 +144,6 @@ function readsByApi(words: string[]): boolean {
   return methods.length === 0 ? !isSending : methods.every((method) => /^(GET|HEAD)$/i.test(method));
 }
 
-/** Whether a session may run this command, whose group and action are given. */
 function mayRun(words: string[], group: string | undefined, action: string | undefined): boolean {
   if (printsHelp(words)) return true;
   if (group === undefined) return false;
@@ -165,10 +160,9 @@ function mayRun(words: string[], group: string | undefined, action: string | und
 }
 
 /**
- * Why a session may not run a command of `gh`, by what it does where the command's own name says it, and null for one
- * that it may: what a call to the interface would do is not read, and has the words of every other command. Of the
- * accounts: gh may hold the person's own beside the one of the sessions, and a token that is printed is an account too,
- * for whoever gives it back to gh.
+ * Null where a session may run it. A refused call of `gh api` is `unlisted`, since what it would do is not read, and
+ * all of `gh auth` is `account`: gh may hold the person's own beside the one of the sessions, and a token that is
+ * printed gives an account to whoever has it.
  */
 export function refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null {
   const [group, action] = groupAndAction(words);

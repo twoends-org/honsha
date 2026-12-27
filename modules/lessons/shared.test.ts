@@ -48,7 +48,6 @@ test("a folder is shared by where its path leads, once, and is taken out by any 
   const [one, two] = [join(from, "one"), join(from, "two")];
   mkdirSync(one);
   mkdirSync(two);
-  // A path that is not whole is read from where the command runs.
   assert.match(
     capture((log) => share(from, "one", log, home)),
     /^ok {7}.+\/one$/,
@@ -77,7 +76,6 @@ test("a folder that is gone is read by nobody and said, and is taken out", () =>
   rmSync(folder, { recursive: true });
   assert.deepEqual(sharedFolders(home), []);
   assert.match(sharedProblems(home).join("\n"), /^missing {2}shared lessons: .+ names .+\/one, and no folder is there/);
-  // Nor is a link followed that something put in its place since.
   symlinkSync(temporaryFolder(), folder, "junction");
   assert.deepEqual(sharedFolders(home), []);
   assert.match(sharedProblems(home).join("\n"), /or a link leads elsewhere/);
@@ -110,7 +108,6 @@ test("what is no folder is refused, and what every project reads already", () =>
   mkdirSync(join(home, "lessons"), { recursive: true });
   for (const own of [home, join(home, "lessons")])
     assert.throws(() => share(from, own, quiet, home), /is in the plugin's own folder on this machine/);
-  // A folder of a project beside its own lessons is taken.
   mkdirSync(join(project, "shared"));
   share(project, "shared", quiet, home);
   assert.deepEqual(sharedFolders(home), [real(join(project, "shared"))]);

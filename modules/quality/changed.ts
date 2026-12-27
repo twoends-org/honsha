@@ -1,27 +1,21 @@
-// What a change is measured by on the lines that it adds, on text alone: which lines those are, and how many of them
-// the tests run, by a coverage report in LCOV. Nothing here knows a language: the project's own tools write the
-// report, and the profile names it.
+// Which lines a change adds, and how many of them the tests run by a coverage report in LCOV, on text alone. Nothing
+// here knows a language: the project's own tools write the report.
 
 import { isAbsolute, relative, resolve } from "node:path";
 import { slashes } from "../../base/text.ts";
 
-/** For each file, by its path from the repository's root with forward slashes, the numbers of some of its lines. */
+/** Line numbers by file, whose path is from the repository's root with forward slashes. */
 export type Lines = Map<string, Set<number>>;
 
 /**
- * The header that names the file a patch adds lines to: `+++ b/<name>`, or, where the name holds a double quote, a
- * backslash or a control character, `+++ "b/<name>"` with C escapes and octal ones, which git writes even with `-z`.
- * Either is followed by a tab where it holds a space.
+ * Git quotes a name that holds a double quote, a backslash or a control character, as `+++ "b/<name>"` with C escapes
+ * and octal ones, even with `-z`. A name that holds a space is followed by a tab.
  */
 const ADDED_TO = /^\+\+\+ (?:"b\/((?:[^"\\]|\\(?:[abtnvfr"\\]|[0-3][0-7]{2}))*)"|b\/(.+?))\t?\r?$/;
 
-/** What each C escape of a quoted name stands for, by the letter after its backslash. */
 const ESCAPED: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
 
-/**
- * A name as git holds it, from the one that it quoted, without the quotes: each escape stands for a byte, an octal one
- * too, and the bytes are UTF-8, so that `\303\251` is `é`.
- */
+/** Each escape stands for a byte and not for a character: `\303\251` is `é`, in UTF-8. */
 function unquoted(quoted: string): string {
   const parts = quoted.split(/(\\[0-3][0-7]{2}|\\.)/).map((part, index) => {
     if (index % 2 === 0) return Buffer.from(part, "utf8");
@@ -30,10 +24,7 @@ function unquoted(quoted: string): string {
   return Buffer.concat(parts).toString("utf8");
 }
 
-/**
- * The lines that a change adds, read from what `git diff --unified=0` printed, each file by its name as git holds it:
- * one that git quoted is read unquoted.
- */
+/** The diff has to be made with `--unified=0`: a line of context would count as added. */
 export function addedLines(diff: string): Lines {
   const added: Lines = new Map();
   let file: string | null = null;
@@ -65,10 +56,8 @@ export function addedLines(diff: string): Lines {
 export type Coverage = Map<string, Map<number, number>>;
 
 /**
- * Reads a report in LCOV: `SF:` names a file, by its full path or from the folder where the tests ran, which is taken
- * to be the repository's root, and each `DA:<line>,<times>` a line of it that can run. The name is taken as it is
- * written up to the line's end, whose carriage return the split takes off a report written on Windows: a name may begin
- * or end with a space, and trimmed it would be filed under another file's name.
+ * A relative name is read from the repository's root, where the tests are taken to run. No name is trimmed: it may
+ * begin or end with a space, and would be filed under another file's.
  */
 export function parseLcov(text: string, root: string): Coverage {
   const coverage: Coverage = new Map();
@@ -92,9 +81,7 @@ export function parseLcov(text: string, root: string): Coverage {
 export interface ChangeCoverage {
   /** The added lines that the report counts. */
   counted: number;
-  /** Those among them that the tests ran. */
   run: number;
-  /** The added lines that no test ran, by file. */
   missed: [string, number[]][];
   /** The files with added lines that the report does not name, though it names files of the same kind. */
   unknown: string[];
@@ -120,12 +107,12 @@ export function coverageOfChange(added: Lines, coverage: Coverage): ChangeCovera
   return result;
 }
 
-/** Whether the tests run at least `minimum` in a hundred of the lines counted. A change with none to count passes. */
+/** A change with no line to count passes. */
 export function coverageReaches({ counted, run }: ChangeCoverage, minimum: number): boolean {
   return run * 100 >= minimum * counted;
 }
 
-/** The share of the lines counted that the tests ran, as a whole number that never says more than is so. */
+/** Rounded down, so that it never says more than is so. */
 export function percentRun({ counted, run }: ChangeCoverage): number {
   return counted === 0 ? 100 : Math.floor((run * 100) / counted);
 }

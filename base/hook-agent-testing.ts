@@ -10,13 +10,11 @@ import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
 import { commitFile, joinedProject, temporaryFolder } from "./testing.ts";
 
-/** Starts the hook as the platform does before an agent starts: the tool's input on stdin, the verdict as the exit code. */
 export function starts(agent: unknown, prompt: unknown): { status: number | null; errors: string } {
   const { status, errors } = startsIn(temporaryFolder(), agent, prompt);
   return { status, errors };
 }
 
-/** The same in a session that is in this folder, with what the hook answers the platform. */
 export function startsIn(
   folder: string,
   agent: unknown,
@@ -32,7 +30,6 @@ export function startsIn(
   return { status: result.status, errors: result.stderr, answer: result.stdout };
 }
 
-/** A pack as a command leaves it, with forward slashes in its path. */
 export function packFile(name: string): string {
   const folder = temporaryFolder();
   mkdirSync(join(folder, "round-1"));
@@ -43,14 +40,12 @@ export function packFile(name: string): string {
 export const NOW = new Date(2026, 11, 6, 9, 0);
 export const PASSES = 'node -e "process.exit(0)"';
 
-/** The line for an agent that a command prints among its lines, as the session gives it to the agent. */
 export function lineIn(lines: string[], opens: string): string {
   const line = lines.map((each) => each.slice(each.indexOf(opens))).find((each) => each.startsWith(opens));
   assert.ok(line !== undefined, lines.join("\n"));
   return line;
 }
 
-/** A project where a round of the review waits for its reviewer, and the line that the round's command prints for it. */
 export function withRound(profile: object = {}): { project: string; prompt: string } {
   const project = joinedProject({ verify: [PASSES], ...profile });
   workNew(project, { slug: "add-login", lane: "standard", now: NOW }, () => {});

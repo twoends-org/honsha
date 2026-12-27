@@ -20,7 +20,6 @@ test("a secret passes the check of a repository that holds no profile", withGitl
   assert.ok(tryGit(repository, "commit", "--message", "feat: add the settings").ok);
 });
 
-/** A repository with the secret check, one commit, and a file that holds a made-up token and is not staged yet. */
 function scannedRepository(): { repository: string; token: string } {
   const repository = joinedRepository();
   assert.equal(ensureHook(repository, "pre-commit"), "placed");
@@ -91,7 +90,6 @@ test("gitleaks that does not run to its end lets the commit through, and says so
 test("where gitleaks is not installed the secret check lets the commit through", () => {
   const { repository } = scannedRepository();
   mustGit(repository, "add", "settings.js");
-  // The folders of the PATH but for those that hold gitleaks, under the name that the PATH has on this host.
   const key = Object.keys(process.env).find((each) => each.toUpperCase() === "PATH") ?? "PATH";
   const without = (process.env[key] ?? "")
     .split(delimiter)
@@ -126,8 +124,8 @@ test(
     const { repository } = scannedRepository();
     writeFileSync(join(repository, "second.txt"), "two\n");
     mustGit(repository, "add", "second.txt");
-    // Git puts its own programs before the PATH's for a hook: this one stands before them there, and knows no option
-    // of a later version.
+    // For a hook git puts its own programs before the PATH's, so `sh` starts the hook here, with this git before them.
+    // It knows no option of a later version.
     const programs = temporaryFolder();
     const real = mustGit(repository, "--exec-path").replaceAll("\\", "/");
     const old = `#!/bin/sh\ncase "$1" in --attr-source*) echo "unknown option: $1" >&2; exit 129 ;; esac\nexec "${real}/git" "$@"\n`;

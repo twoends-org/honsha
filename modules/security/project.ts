@@ -1,5 +1,5 @@
-// What the assessment of the whole project's security gives its assessor, beside what every assessment does: what the
-// scanners said, how the vulnerabilities that the person took stand, and the files that a path marks as sensitive.
+// What the assessor of the whole project's security is given beside what every assessment gives, and what the review of
+// the upkeep says of the project's vulnerabilities.
 
 import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
@@ -22,10 +22,9 @@ import {
   togetherWith,
 } from "./vulnerabilities.ts";
 
-/** How many files of one reason the pack names. */
 const FILES_SHOWN = 40;
 
-/** What the scan of all the dependencies found, or null where it did not read them. */
+/** Null where no scan read the dependencies. */
 function holesOf(scans: ScanResult[]): Hole[] | null {
   const scan = scans.find((each) => each.what === "dependencies");
   if (scan === undefined || scan.state === "missing" || scan.state === "failed") return null;
@@ -33,8 +32,8 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
 }
 
 /**
- * The host's name, what it warns of, null where that is not known, and then why, in a line: it `stands` where the
- * host's answer says that it stays so until somebody changes something, or the plugin does not know the host. Null where there is no host.
+ * Null where the project has no host. `warnings` is null where they are not known, and `unknown` then says why, in a
+ * line that `stands` where it stays so until somebody changes something.
  */
 function warnedOf(
   { root, profile }: Project,
@@ -60,7 +59,7 @@ const lineSaid = (text: string, facts: Omit<Fact, "line"> & { about: string }): 
   ...facts,
 });
 
-/** What another program is to know of a vulnerability: what it is told from another by, and how grave it is. */
+/** Other programs read these keys: `docs/programs.md` names them. */
 const factsOf = ({ package: name, names, gravity }: Hole) => ({
   about: "hole",
   package: oneLine(name),
@@ -69,24 +68,22 @@ const factsOf = ({ package: name, names, gravity }: Hole) => ({
 });
 
 /**
- * What the dependencies ask for today, for the review of the upkeep: a vulnerability is found, and corrected, in a
- * project that nobody changes too. It is looked for by the scan of the folder and by the host, which reads the default
- * branch, and what both saw is one line. It names each that the person did not take, and of those that they took each
- * that a version corrects now or that is gone. It writes nothing in the project, nor keeps what the scanner printed.
+ * A vulnerability is found, and corrected, in a project that nobody changes too, so the dependencies are read again. Of
+ * those that the person took it says only one that a version corrects now, or that is gone.
  */
 export function upkeepOfDependencies(project: Project, scan = scanDependencies, hostFor = hostOf): Line[] {
   const folder = mkdtempSync(join(tmpdir(), "honsha-upkeep-"));
   try {
     const found = scan(project.root, folder);
     const read = holesOf([found]);
-    // A scan that found something and names no vulnerability says nothing that can be told apart.
+    // A scan that found something and names no vulnerability counts as one that read nothing.
     const scanned = found.state === "findings" && read?.length === 0 ? null : read;
     const warned = warnedOf(project, hostFor);
     const holes = warned === null ? (scanned ?? []) : togetherWith(scanned, warned.warnings, warned.by);
     const { acceptedVulnerabilities } = settingsOf(project);
     const taken = acceptedVulnerabilities.filter((entry) => {
       const still = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
-      // That one is gone, a scan that read nothing does not say.
+      // A scan that read nothing does not say that one is gone.
       return still.length === 0 ? scanned !== null : still.some(({ corrected }) => corrected.length > 0);
     });
     const said = [
@@ -111,7 +108,6 @@ export function upkeepOfDependencies(project: Project, scan = scanDependencies, 
   }
 }
 
-/** Runs the scanners over the whole project. */
 export function scansOf(project: Project, folder: string): Measured {
   const scans = runScans(project.root, folder);
   const taken = acceptedSaid(settingsOf(project).acceptedVulnerabilities, holesOf(scans));

@@ -1,5 +1,5 @@
-// The review where the project keeps no work: a change is the commits that the default branch, as origin has it, does
-// not hold, and what the person asked is what the session wrote down.
+// The review where the project keeps no work: a change is the commits that origin's default branch does not hold, read
+// against what the session wrote down of the person's request.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync } from "node:fs";
@@ -16,7 +16,6 @@ isolateGit();
 
 const ask = (repository: string, text: string): string => capture((log) => reviewAsk(projectAt(repository), log, text));
 
-/** The pack that the review names for its reviewer. */
 function packOf(shown: string): string {
   const file = /^ {2}honsha:reviewer {3}Pack: (.+)$/m.exec(shown)?.[1];
   assert.ok(file !== undefined, shown);
@@ -130,7 +129,6 @@ test("each branch is a change of its own, and on the default one so is each that
   mustGit(repository, "switch", "main");
   commitFile(repository, "src.txt", "two\n");
   assert.match(packOf(runReview(repository)), /The first\./);
-  // Once it is out, what was asked of it is asked of no other.
   mustGit(repository, "push", "--quiet", "origin", "main");
   commitFile(repository, "src.txt", "three\n");
   assert.throws(() => runReview(repository), /write it down with `honsha review ask`/);
@@ -213,7 +211,6 @@ test("the default branch brought in leaves the change the same one: what was ask
   commitFile(repository, "src.txt", "one\n");
   runReview(repository);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
-  // Another change went out meanwhile.
   mustGit(repository, "switch", "main");
   commitFile(repository, "other.txt", "one\n");
   mustGit(repository, "push", "--quiet", origin, "main");

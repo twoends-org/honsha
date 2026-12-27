@@ -1,6 +1,6 @@
-// The file of a piece of work, `docs/work/<number>-<slug>.md`: its name, its text and what it lacks. Everything here
-// works on text alone, so that it is tested without a repository. The headings are the template's, in English
-// whatever the project's language, since this file reads them.
+// The file of a work, `docs/work/<number>-<slug>.md`: its name, its text and what it lacks, all on text alone, so that
+// it is tested without a repository. Its headings are in English whatever the project's language, since this file reads
+// them.
 
 import { fencesIn } from "../../base/markdown.ts";
 
@@ -27,23 +27,19 @@ export function checkSlug(slug: string): void {
   }
 }
 
-/** The number of a work as its name holds it: `0007`. */
 const workNumber = (number: number): string => String(number).padStart(4, "0");
 
 export function workName(number: number, slug: string): string {
   return `${workNumber(number)}-${slug}`;
 }
 
-/** What a work's name says after its number. */
 export const slugOf = (name: string): string => name.replace(/^\d+-/, "");
 
-/** The name of the work that a branch belongs to, or null for a branch that is no work's. */
 export function nameOfBranch(branch: string): string | null {
   const name = branch.startsWith(BRANCH_PREFIX) ? branch.slice(BRANCH_PREFIX.length) : "";
   return NAME.test(name) ? name : null;
 }
 
-/** The highest number among names of works, files or branches; what is no work's name counts for nothing. */
 export function highestNumber(names: Iterable<string>): number {
   let highest = 0;
   for (const name of names) {
@@ -73,7 +69,6 @@ interface Work {
 /** The one section that has sections under it. Elsewhere a `###` line is the author's own text, as in a plan with parts. */
 const WITH_PARTS = "Outcome";
 
-/** A line that a work's file takes for a heading: `## Scope`, or `### Deviations` under the outcome. */
 interface Heading {
   level: "##" | "###";
   name: string;
@@ -82,9 +77,8 @@ interface Heading {
 }
 
 /**
- * What each line of a work's file is as a heading, or null where it is none: a `##` line outside a fenced block, and
- * a `###` line there under the outcome alone. Whatever reads the file or writes in it asks this, so that both find a
- * section at the same line.
+ * One entry for each line, null where it is no heading: a `###` is one under the outcome alone. Whatever reads the file
+ * or writes in it asks this, so that both find a section at the same line.
  */
 function headingsOf(lines: string[]): (Heading | null)[] {
   let parent = "";
@@ -99,16 +93,15 @@ function headingsOf(lines: string[]): (Heading | null)[] {
   });
 }
 
-/** Where a section of a work's file stands, as lines: its heading's, and the one past its last. */
+/** `start` is the heading's line, and `end` the one past the section's last. */
 interface Place {
   start: number;
   end: number;
 }
 
 /**
- * Where the section under a heading stands, given as its line, `## Plan` or `### Review`, or null where the file has
- * none. A `##` section runs to the next `##` heading, with its parts, and a part to the next heading of either
- * level.
+ * `heading` is the whole line, as `## Plan` or `### Review`. A `##` section runs to the next `##` heading, with its
+ * parts, and a part to the next heading of either level.
  */
 function placeOf(lines: string[], heading: string): Place | null {
   const headings = headingsOf(lines);
@@ -154,12 +147,11 @@ function isFilled(lines: string[] | undefined): boolean {
   return written.length > 0 && !written.some((line) => PLACEHOLDER.test(line));
 }
 
-/** The line of a plan that names what the work writes: paths from the root, a folder's with a slash at its end. */
 const WRITES = /^Writes:\s*(.*)$/;
 
 /**
- * The lines of a plan that name what the work writes: the one that begins it, and those that it goes on in, which
- * follow a line that a comma ends or, where the first names nothing, are the items of a list.
+ * The paths go on past the `Writes:` line after a comma that ends a line or, where that line names none, as the items
+ * of a list.
  */
 function writesLines(plan: string[]): string[] {
   const start = plan.findIndex((line) => WRITES.test(line));
@@ -172,13 +164,12 @@ function writesLines(plan: string[]): string[] {
   return plan.slice(start, end);
 }
 
-/** The lines of a plan without those that name what the work writes. */
 function withoutWrites(plan: string[]): string[] {
   const start = plan.findIndex((line) => WRITES.test(line));
   return start === -1 ? plan : [...plan.slice(0, start), ...plan.slice(start + writesLines(plan).length)];
 }
 
-/** The paths that the plan of a work says that it writes, without the slash that ends a folder's. */
+/** Paths from the root, without the slash that ends a folder's. */
 export function writesOf(text: string): string[] {
   return writesLines(parseWork(text).sections.get("Plan") ?? [])
     .map((line) => (WRITES.exec(line)?.[1] ?? line).replace(/^\s*[-*+]\s+/, ""))
@@ -190,17 +181,14 @@ export function writesOf(text: string): string[] {
 
 const within = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
 
-/** Those of our paths that another work writes too, or writes something in, or that lie in a folder which it writes. */
 export const meeting = (ours: string[], theirs: string[]): string[] =>
   ours.filter((path) => theirs.some((other) => within(path, other) || within(other, path)));
 
 const NOT_APPROVED =
   '"Plan" is not approved: once the person has said yes, write what they decided, with its day, after "Approved:"';
 
-/** Whether a problem of a work's file is that its plan waits for the person, who reads one that lacks nothing else. */
 export const isMissingApproval = (problem: string): boolean => problem === NOT_APPROVED;
 
-/** What the plan of a work lacks before code may be written: nothing in the quick lane, which has no plan. */
 export function planProblems(work: Work): string[] {
   if (work.header.get("Lane") === "quick") return [];
   const problems: string[] = [];
@@ -214,26 +202,20 @@ export function planProblems(work: Work): string[] {
   return problems;
 }
 
-/** The sections that hold what the person asked and approved: a review reads the change against them. */
 export const ASKED_SECTIONS = ["Intent", "Scope", "Acceptance criteria", "Plan"];
 
-/** Whether a text of a work's file holds a plan that the person approved. The quick lane has none. */
 export function isApproved(text: string): boolean {
   const work = parseWork(text);
   return work.header.get("Lane") !== "quick" && planProblems(work).length === 0;
 }
 
-/** The lines of a section that hold something, without the space around them, and without the paths that a plan foresaw. */
 function writtenLines(work: Work, section: string): string[] {
   return withoutWrites(work.sections.get(section) ?? [])
     .map((line) => line.trim())
     .filter((line) => line !== "");
 }
 
-/**
- * How what a work asks differs between two texts of its file: for each section that changed its name, then the lines
- * that went, after `-`, and those that came, after `+`. Nothing where both ask the same.
- */
+/** For each section that changed, its name with a colon, then, indented, the lines that went and those that came. */
 export function askedChanges(before: string, now: string): string[] {
   const [old, current] = [parseWork(before), parseWork(now)];
   return ASKED_SECTIONS.flatMap((section) => {
@@ -245,14 +227,13 @@ export function askedChanges(before: string, now: string): string[] {
   });
 }
 
-/** The sections, beside the plan, that are filled in before the work is done, and those that are after it. */
+/** Without the plan, which `planProblems` reads. */
 const ASKED_FILLED = ["Intent", "Scope", "Acceptance criteria"];
 const OUTCOME_FILLED = ["Outcome/What changed", "Outcome/Deviations", "Outcome/Left over"];
 
-/** What the quick lane's file does not hold: a change of a few lines is said by its intent and by what changed. */
+/** A change of a few lines is said by its intent and by what changed. */
 export const NOT_IN_QUICK = ["Scope", "Acceptance criteria", "Plan"];
 
-/** Which of these sections a work's file has not filled in, without those that the quick lane's file does not hold. */
 function notFilled(work: Work, sections: string[]): string[] {
   const quick = work.header.get("Lane") === "quick";
   return sections
@@ -260,10 +241,7 @@ function notFilled(work: Work, sections: string[]): string[] {
     .map((section) => `"${section.replace("/", ": ")}" is not filled in`);
 }
 
-/**
- * What a work's file lacks of what the person asked and approved, which a review reads the change against. The
- * outcome is none of it: it is written after the review.
- */
+/** Nothing of the outcome, which is written after the review. */
 export function askedProblems(text: string): string[] {
   const work = parseWork(text);
   const problems = notFilled(work, ASKED_FILLED);
@@ -274,7 +252,6 @@ export function askedProblems(text: string): string[] {
   return [...problems, ...planProblems(work)];
 }
 
-/** What a work's file lacks before the work can be closed, each as a line for whoever has to complete it. */
 export function workProblems(text: string): string[] {
   const work = parseWork(text);
   const lane = work.header.get("Lane") ?? "";
@@ -282,14 +259,12 @@ export function workProblems(text: string): string[] {
   return [...wrong, ...askedProblems(text), ...notFilled(work, OUTCOME_FILLED)];
 }
 
-/** Takes a `## ` section out, with all that is under it. */
 export function removeSection(text: string, heading: string): string {
   const lines = text.split(/\r?\n/);
   const place = placeOf(lines, heading);
   return place === null ? text : [...lines.slice(0, place.start), ...lines.slice(place.end)].join("\n");
 }
 
-/** A `## ` section with all that is under it, as lines, or null where the text has none of that heading. */
 function wholeSection(text: string, heading: string): string[] | null {
   const lines = text.split(/\r?\n/);
   const place = placeOf(lines, heading);
@@ -297,10 +272,8 @@ function wholeSection(text: string, heading: string): string[] | null {
 }
 
 /**
- * The text of a work's pull request: a line that names the work's file by its path from the root, then its outcome as
- * the file holds it, the part that the person approves at the end. The rest of the file is in the change already, and
- * a copy would grow stale where the work is reopened. The outcome is read outside fenced blocks, as `parseWork` reads
- * headings.
+ * The outcome alone is copied: the rest of the file is in the change already, and a copy would grow stale where the
+ * work is reopened.
  */
 export function pullRequestText(text: string, path: string): string {
   const lines = text.split(/\r?\n/);
@@ -310,16 +283,13 @@ export function pullRequestText(text: string, path: string): string {
   return `${[intro, "", ...outcome].join("\n").trimEnd()}\n`;
 }
 
-/** The line that a raised lane leaves under Deviations, of whatever lane: nobody has yet written why. */
 const WHY_RAISED = /^<why the work took the \w+ lane>$/;
 
 /**
- * The lines of a work's file with, under Deviations, a line that waits for why the work took this lane: in the place
- * of "none", or after what is written there. It is a line that the template could have given, so the close refuses
- * the work until someone writes the reason in its place. A file with no such section is left as it is.
+ * The line that it leaves reads as a placeholder of the template, so the close refuses the work until someone writes
+ * the reason in its place.
  */
 function askWhyRaised(lines: string[], lane: Lane): string[] {
-  // Under the outcome alone: elsewhere a `###` line is the author's own text.
   const place = placeOf(lines, "### Deviations");
   if (place === null) return lines;
   const { start, end } = place;
@@ -332,11 +302,7 @@ function askWhyRaised(lines: string[], lane: Lane): string[] {
   return [...lines.slice(0, start + 1), "", ...kept, `<why the work took the ${lane} lane>`, "", ...lines.slice(end)];
 }
 
-/**
- * The file of a work that takes a larger lane: the lane's name on its line, for a work that was quick the sections
- * that its file lacks, as the template gives them, before the outcome, and under Deviations a line that waits for the
- * reason. A lane is never made smaller.
- */
+/** A work that was quick gains the sections that its file lacks. Throws where the lane is not a larger one. */
 export function raiseLane(text: string, lane: Lane, template: string): string {
   const now = parseWork(text).header.get("Lane") ?? "";
   if (!isLane(now)) throw new Error(`"Lane" must be ${LANES.join(", ")}, alone on its line: it is "${now}"`);
@@ -356,10 +322,7 @@ export function raiseLane(text: string, lane: Lane, template: string): string {
   return askWhyRaised(lines, lane).join("\n");
 }
 
-/**
- * Replaces what is under a heading, found as `parseWork` reads it, up to the next one, and adds the section at the
- * end where it is missing: a line of the same text in a plan, or in a fenced block, is the author's own and stays.
- */
+/** Adds the section at the end where the file has none. */
 export function replaceSection(text: string, heading: string, body: string[]): string {
   const lines = text.split(/\r?\n/);
   const place = placeOf(lines, heading);
@@ -372,14 +335,12 @@ export function isClosed(text: string): boolean {
   return parseWork(text).header.get("Status") === "closed";
 }
 
-// When a work was opened, closed and reopened, as `2026-12-15T10:32+01:00`: the day and the minute on the machine's
-// clock, with its offset, so that two moments compare alike wherever each was written. A work opened before the plugin
-// wrote moments holds a day there, which is no moment.
+// As `2026-12-15T10:32+01:00`, with the offset, so that two moments compare alike wherever each was written. A work
+// opened before the plugin wrote moments holds a day alone, which is no moment.
 const MOMENT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})([+-])(\d{2}):(\d{2})$/;
 const MINUTE = 60_000;
 const two = (part: number): string => String(part).padStart(2, "0");
 
-/** The moment of a date on this machine's clock, as `2026-12-15T10:32+01:00`. */
 export function momentOf(now: Date): string {
   const offset = -now.getTimezoneOffset();
   const zone = `${offset < 0 ? "-" : "+"}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
@@ -387,7 +348,7 @@ export function momentOf(now: Date): string {
   return `${day}T${two(now.getHours())}:${two(now.getMinutes())}${zone}`;
 }
 
-/** The time of a moment in milliseconds, or null for a text that is no moment of the calendar and the clock. */
+/** In milliseconds, or null for a text that is no moment of the calendar and the clock. */
 export function momentTime(text: string): number | null {
   const match = MOMENT.exec(text);
   if (match === null) return null;
@@ -405,22 +366,21 @@ export function momentTime(text: string): number | null {
   return exists && part(8) < 60 && Math.abs(offset) <= 14 * 60 ? local - offset * MINUTE : null;
 }
 
-/** A length of time as the work's file gives it, `27h 06m`: hours, which are not cut into days, and minutes. */
+/** As `27h 06m`: hours are not cut into days. */
 function durationOf(milliseconds: number): string {
   const minutes = Math.round(milliseconds / MINUTE);
   return `${Math.floor(minutes / 60)}h ${two(minutes % 60)}m`;
 }
 
-/** The milliseconds of a length of time as the work's file gives it, or null for what is none. */
 function durationTime(text: string | undefined): number | null {
   const match = /^(\d+)h ([0-5]\d)m$/.exec(text ?? "");
   return match === null ? null : (Number(match[1]) * 60 + Number(match[2])) * MINUTE;
 }
 
 /**
- * How long the development took up to `ready`, the time that the commit which the person answered on became ready for
- * them: the stretch from the work's opening, or from its reopening added to what the close before counted. None where
- * the stretch has no known start or end, or ends before it starts, as after the clock was set back.
+ * Counts up to `ready` and not to the close, so that the time that the person takes to answer is left out; a reopened
+ * work adds to what the close before counted. Null where the start or the end is not known, or the clock was set back
+ * between them.
  */
 function developmentOf(header: Map<string, string>, ready: number | null): string | null {
   const reopened = header.get("Reopened");
@@ -430,23 +390,19 @@ function developmentOf(header: Map<string, string>, ready: number | null): strin
   return durationOf(earlier + ready - start);
 }
 
-/** Edits the lines `- Key: value` under the title, and nothing from the first section on. */
+/** Leaves all from the first section on: a line `- Key: value` there is the author's own. */
 function inHeader(text: string, edit: (header: string) => string): string {
   const whole = text.replaceAll("\r\n", "\n");
   const at = whole.search(/^## /m);
   return at === -1 ? edit(whole) : edit(whole.slice(0, at)) + whole.slice(at);
 }
 
-/** Puts an entry of the header after `Opened`, or after `Status` where there is none. */
 function afterOpened(header: string, entries: string): string {
   const last = /^- Opened: .*$/m.test(header) ? /^- Opened: .*$/m : /^- Status: .*$/m;
   return header.replace(last, (entry) => `${entry}\n${entries}`);
 }
 
-/**
- * The file of a closed work that is worked on again: open, with the moment of its reopening. How long the development
- * took stays for the next close to add to, and what was verified stays until then.
- */
+/** The development and the verification stay until the next close, which adds to the first and replaces the second. */
 export function reopenWork(text: string, moment: string): string {
   return inHeader(text, (header) =>
     afterOpened(
@@ -456,10 +412,7 @@ export function reopenWork(text: string, moment: string): string {
   );
 }
 
-/**
- * The file of a work that is closed: its status, the moment of the close, how long the development took up to `ready`,
- * the time that the commit which the person answered on became ready for them, and how it was verified.
- */
+/** `ready` is when the commit became ready for the person, in milliseconds, or null where that is not known. */
 export function closeWork(text: string, verification: string[], moment: string, ready: number | null): string {
   const development = developmentOf(parseWork(text).header, ready);
   const entries = [`- Closed: ${moment}`, ...(development === null ? [] : [`- Development: ${development}`])];

@@ -17,11 +17,10 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** Where the close keeps a reviewer's last report, in git's folder that every worktree shares. */
 const keptFile = (repository: string, reviewer: string): string =>
   join(repository, ".git", "honsha", "review", NAME, `${reviewer}-report.md`);
 
-/** A work that the security reviewer reads too, on GitHub, in a project whose profile does not say `public`: its round is built with this answer of the host on who reads the repository. */
+/** `readers` is the host's answer on who reads the repository, and `asked` how many times it was asked. */
 function reviewedOnGitHub(
   readers: Readers,
   profile: object = {},
@@ -108,7 +107,6 @@ test("in a repository that anyone can read, a close commits no word of what the 
   const first = record(repository, "reviewer", "pass", "1. [low] auth.js:1 — a name");
   assert.doesNotMatch(first, /Anyone can read this repository/);
 
-  // The author writes parts of the work's file itself, and is told what not to write there.
   const told = record(repository, "security-reviewer", "pass", "1. [low] auth.js:1 — the token is compared loosely");
   assert.match(told, /Anyone can read this repository/);
   assert.match(
@@ -122,7 +120,6 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.match(committed, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] auth\.js:1 — a name/);
   assert.match(committed, /\*\*security-reviewer\*\*: .*anyone can read this repository/);
   assert.doesNotMatch(committed, /compared loosely/);
-  // The report itself stays where the review kept it, on this machine, and the close keeps the same words beside it.
   assert.match(readFileSync(roundFile(repository, 1, "security-reviewer.md"), "utf8"), /compared loosely/);
   assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
   assert.match(committed, /Its report is kept on the machine that ended the change/);
@@ -143,7 +140,7 @@ test("in a public project, the security reviewer's last report outlives the work
   const branch = mustGit(tree, "branch", "--show-current");
 
   const kept = keptFile(repository, "security-reviewer");
-  // Kept at the close, while the worktree is there: the rounds of the worktree are in git's folder of the worktree.
+  // The rounds themselves are in the worktree's own folder of git, and go with it.
   assert.match(readFileSync(kept, "utf8"), /compared loosely/);
   mustGit(repository, "merge", "--quiet", "--no-ff", "--message", `Merge ${branch}`, branch);
   capture((log) => workClear(repository, log));
@@ -177,7 +174,6 @@ test("a close that cannot keep the reports stops before it writes the work's fil
     !existsSync(join(repository, ".git", "honsha", "closed-work.mark")),
     "the close recorded what it did not write",
   );
-  // Once the way is clear, the same close runs again and keeps the report.
   rmSync(keptFile(repository, "security-reviewer"), { recursive: true });
   closeOnYes(repository, NOW, () => {});
   assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
@@ -210,7 +206,6 @@ test("where GitHub cannot be asked who reads the repository, a close commits no 
     shown,
     /^warning {2}whether anyone can read the repository on its host is not known: it could not be read \(HTTP 500\)\. What is not known is taken as if anyone could: what the security-reviewer leaves open is committed as its count alone, and kept whole on this machine$/m,
   );
-  // The answer is kept with the round, and the commands that follow read it there.
   assert.equal(readRounds(repository, NAME).at(-1)?.readers, "unknown");
   const told = record(repository, "security-reviewer", "pass", LOOSELY);
   assert.match(
@@ -256,7 +251,6 @@ test("where GitHub says that not everyone reads the repository, the close writes
   assert.doesNotMatch(told, /is written in no committed file|where its report is kept/);
   closeOnYes(repository, NOW, () => {});
   assert.match(mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`), /compared loosely/);
-  // The host is asked for a round that the security reviewer reads, on GitHub, where the profile does not say `public`.
   assert.equal(reviewedOnGitHub("anyone", { public: true }).asked, 0);
   assert.equal(reviewedOnGitHub("anyone", { provider: "other" }).asked, 0);
 });

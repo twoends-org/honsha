@@ -1,21 +1,9 @@
-// Builds the page that GitHub Pages serves, from the folder `site/` and from what the two plugins say of themselves:
-// the modules by their declarations, and what each one does, its commands, its skills and its agents by the tables of the
-// README and of `docs/reference.md`, which a test of each plugin holds to what there is. So nothing of it is written
-// twice, but the path of a change (`site/path.json`). `node dev/site.ts <the hub plugin's folder> <the folder to write>`
-// writes the page.
-//
-// To know a plugin's declarations is to run its code. The pipeline runs none of the hub's where the page is made, since
-// that code could then write anything in it: `node dev/site.ts --declared <the hub plugin's folder>` prints them in a job
-// by itself, and the page takes them as data, from the variable HUB_DECLARED, held to a form.
-//
-// It stops where a module, a command, a skill or an agent has no words: a page with a hole is never published. Every
-// text goes through `html`, so that none of it is markup. The page loads nothing from another address, and its policy
-// (`Content-Security-Policy`) refuses it. Without its script it shows everything, one thing below the other.
-//
-// How the page looks no test says: whoever changes that looks at it, on a small screen and in both themes, in what
-// `node dev/site.ts <the hub plugin's folder> coverage/site` writes, served by any local server. The pipeline publishes it
-// at every push to the default branch, and `page-daily.yml` once a day, because it shows another repository too: by itself,
-// since GitHub disables a workflow with a schedule after sixty days with no activity, and the pushes go on publishing.
+// Builds the page on GitHub Pages from the folder `site/` and from the README and `docs/reference.md` of the two
+// plugins, and stops where these have no words for a module, a command, a skill or an agent. No test says how the page
+// looks: whoever changes that looks at it, on a small screen and in both themes, from a local server, since a browser
+// runs no module of a page opened from the disk.
+// `node dev/site.ts <the hub plugin's folder> <the folder to write>` writes the page.
+// `node dev/site.ts --declared <the hub plugin's folder>` prints what a pipeline gives it in HUB_DECLARED.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";
@@ -26,7 +14,7 @@ import { PLUGIN_ROOT } from "../base/paths.ts";
 
 const load = createRequire(import.meta.url);
 
-/** What the page reads of a module's declaration, in either of the plugins: names and words, and no code. */
+/** Names and words, and no code: one job prints them, and another reads them as data. */
 interface Declared {
   name: string;
   title: string;
@@ -40,13 +28,9 @@ interface Declared {
   turnedBy: TurnedBy;
 }
 
-/**
- * The key of the settings by which a module is on or off: the host's own by `provider`, as the address of the repository
- * has it, and any other by `modulesOff`. None for one that is always on.
- */
+/** The key of the profile that turns a module off: `provider` for a host's own, and null for one that is always on. */
 type TurnedBy = "modulesOff" | "provider" | null;
 
-/** A module as the registry of a plugin gives it, by what the page reads of it. */
 interface Loaded {
   name: string;
   title: string;
@@ -61,7 +45,6 @@ interface Loaded {
   host?: unknown;
 }
 
-/** A command, a skill or an agent, or anything else that a module has, with what it does. */
 interface Thing {
   kind: string;
   name: string;
@@ -85,7 +68,6 @@ interface Plugin {
   modules: Shown[];
 }
 
-/** A step of a change, and what each module does at it. */
 interface Step {
   id: string;
   name: string;
@@ -95,8 +77,8 @@ interface Step {
 }
 
 /**
- * What a module does at a step. One that acts there only through others, as the second reader through the review, names
- * them: one of them has to be on too.
+ * With `through`, the module acts at the step only where one of those is on too, as the second reader through the
+ * review.
  */
 type Act = string | { what: string; through: string[] };
 
@@ -106,14 +88,13 @@ const throughOf = (act: Act): string[] => (typeof act === "string" ? [] : act.th
 const escaped = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;");
 
-/** A line of Markdown as HTML: code and bold stay, and of a link its words alone. */
+/** Every text of a document goes through this, so that none of it is markup. Of a link its words alone stay. */
 export const html = (line: string): string =>
   escaped(line)
     .replaceAll(/\[([^\]]+)\]\([^)]+\)/g, "$1")
     .replaceAll(/`([^`]+)`/g, "<code>$1</code>")
     .replaceAll(/\*\*([^*]+)\*\*/g, "<b>$1</b>");
 
-/** The section of a document under a heading, with those below it. */
 function section(text: string, heading: string): string {
   const lines = text.split("\n");
   const fences = fencesIn(lines);
@@ -123,7 +104,6 @@ function section(text: string, heading: string): string {
   return lines.slice(start, end < 0 ? undefined : end).join("\n");
 }
 
-/** The rows of the first table of a section, each by its cells. */
 export function rowsOf(text: string, heading: string): string[][] {
   const lines = section(text, heading).split("\n");
   const first = lines.findIndex((line) => line.startsWith("|"));
@@ -139,11 +119,10 @@ export function rowsOf(text: string, heading: string): string[][] {
 
 const unquoted = (cell: string): string => cell.replaceAll("`", "");
 
-/** The words of a thing, from the row of the table that names it: those of its columns `at`, a sentence each. */
 function said(rows: string[][], name: string, ...at: number[]): { name: string; what: string } {
   const row = rows.find(([first = ""]) => {
     const written = unquoted(first);
-    // A command is written with what it takes, which opens with a sign: `review record` is no `review` that takes a word.
+    // What a command takes opens with a sign, so the row of `review record` is not the one of `review`.
     return written === name || (written.startsWith(`${name} `) && /^[<["(-]/.test(written.slice(name.length + 1)));
   });
   const words = at.map((column) => (row?.[column] ?? "").replace(/\.$/, ""));
@@ -154,7 +133,7 @@ function said(rows: string[][], name: string, ...at: number[]): { name: string; 
 
 const names = (each: { name: string }[] = []): string[] => each.map(({ name }) => name);
 
-/** The declarations of the plugin in a folder, by its own code, which runs here. */
+/** Runs the code of the plugin in that folder. */
 export function declaredIn(folder: string): Declared[] {
   const { allModules } = load(join(folder, "base", "registry.ts")) as { allModules(): Loaded[] };
   return allModules().map((module) => ({
@@ -173,7 +152,7 @@ export function declaredIn(folder: string): Declared[] {
 
 const LISTS = ["competences", "commands", "agents", "keys", "gitHooks", "tools", "keeps"] as const;
 
-/** Whether a value has the form of a declaration. The name is that of a folder too, and leads to no other. */
+/** The name goes in a path, and its form lets it lead to no other folder. */
 const isDeclared = (value: unknown): value is Declared =>
   isObject(value) &&
   typeof value["name"] === "string" &&
@@ -185,7 +164,10 @@ const isDeclared = (value: unknown): value is Declared =>
     return Array.isArray(held) && held.every((each) => typeof each === "string");
   });
 
-/** The declarations that another job printed, read as data. */
+/**
+ * Reads as data what `--declared` printed in another job: the hub's code, run where the page is made, could write
+ * anything in it.
+ */
 export function readDeclared(text: string): Declared[] {
   const wrong = "the declarations of the hub's plugin, in HUB_DECLARED, are not in the form that `--declared` prints";
   let declared: unknown;
@@ -198,7 +180,6 @@ export function readDeclared(text: string): Declared[] {
   return declared;
 }
 
-/** What a plugin says of itself, by the documents of the folder that it is in and by its declarations. */
 export function readPlugin(folder: string, name: string, declarations: Declared[]): Plugin {
   const read = (file: string): string => readFileSync(join(folder, file), "utf8").replaceAll("\r\n", "\n");
   const readme = read("README.md");
@@ -250,7 +231,6 @@ export function readPlugin(folder: string, name: string, declarations: Declared[
   };
 }
 
-/** The steps of a change, held to the modules that there are: each is at one step at least, and no other is named. */
 export function stepsOf(text: string, modules: string[]): Step[] {
   const steps = JSON.parse(text) as Step[];
   const named = new Set(
@@ -266,10 +246,7 @@ export function stepsOf(text: string, modules: string[]): Step[] {
 const idOf = (plugin: Plugin, module: string): string => `${plugin.name}-${module}`;
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/**
- * The tiles of a plugin's modules. Each is a link to what is said of the module below, which works without a script. On
- * the map of a change a module that can go has a switch; where there is none to turn, the tile says in words which can.
- */
+/** Each is a link to what is said of the module, which works without the page's script. */
 function tiles(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
     .map(({ name, title, turnedBy }) => {
@@ -290,7 +267,6 @@ function tiles(plugin: Plugin, steps: Step[]): string {
     .join("\n");
 }
 
-/** What a module has of one kind: with its words where it has some, and by its name alone elsewhere. */
 function thingsOf(things: Thing[]): string {
   return [...new Set(things.map(({ kind }) => kind))]
     .map((kind) => {
@@ -306,7 +282,7 @@ function thingsOf(things: Thing[]): string {
     .join("");
 }
 
-/** What is said of each module of a plugin, all of it there: the script shows one at a time. */
+/** All of them are shown where the page has no script, which shows one at a time. */
 function details(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
     .map(({ name, does, without, competences, things, turnedBy }) => {
@@ -326,7 +302,6 @@ function details(plugin: Plugin, steps: Step[]): string {
 
 const LISTED = ["Commands", "Skills", "Agents"];
 
-/** Every command, skill and agent of the plugins, one row each. */
 function list(plugins: Plugin[]): string {
   return LISTED.flatMap((kind) =>
     plugins.flatMap((plugin) =>
@@ -351,7 +326,6 @@ function path(steps: Step[]): string {
     .join("\n");
 }
 
-/** What the README has the person type to install the plugin: the lines of its first block of code. */
 function typed(readme: string): string[] {
   const [, block = ""] = /^```\n([\s\S]*?)^```$/m.exec(section(readme, "Start")) ?? [];
   const lines = block.split("\n").filter((line) => line !== "");
@@ -359,14 +333,12 @@ function typed(readme: string): string[] {
   return lines;
 }
 
-/** What is needed first, as the README's section says it in its first sentence. */
 function needs(readme: string): string {
   const [first] = /^You need [\s\S]*?\.(?=\s)/m.exec(section(readme, "Start")) ?? [];
   if (first === undefined) throw new Error("the README does not say what is needed");
   return first.replaceAll("\n", " ");
 }
 
-/** The page, from its template: each `<!--{name}-->` gives way to its part, and none is left. */
 export function pageOf(template: string, own: Plugin, hub: Plugin, steps: Step[]): string {
   const parts: Record<string, string> = {
     path: path(steps),
@@ -392,7 +364,6 @@ export function pageOf(template: string, own: Plugin, hub: Plugin, steps: Step[]
   });
 }
 
-/** Writes the page and what it loads in a folder. */
 export function buildSite(hubFolder: string, out: string, hubDeclared = declaredIn(hubFolder)): void {
   const site = join(PLUGIN_ROOT, "site");
   const own = readPlugin(PLUGIN_ROOT, "honsha", declaredIn(PLUGIN_ROOT));

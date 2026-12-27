@@ -24,14 +24,9 @@ import { test } from "node:test";
 
 isolateGit();
 
-/**
- * The form of each line but the headings: a word of eight letters at most, two spaces or more, and the text, as the
- * doctor's.
- */
 const LINE = /^([a-z]{1,8}) {2,}\S/;
 const WORDS = ["wrong", "double", "old", "open", "left", "finding", "held", "hole", "lesson"];
 
-/** What the command prints, in its two parts, each without its heading. */
 function printed(repository: string, all = false): { project: string[]; machine: string[]; whole: string } {
   const lines: string[] = [];
   upkeep(projectAt(repository), all, (line) => lines.push(line));
@@ -44,7 +39,6 @@ function printed(repository: string, all = false): { project: string[]; machine:
   return { project, machine, whole: lines.join("\n") };
 }
 
-/** The lines that open with this word, without it. */
 const of = (lines: string[], word: string): string[] =>
   lines.filter((line) => LINE.exec(line)?.[1] === word).map((line) => line.slice(word.length).trim());
 
@@ -53,7 +47,6 @@ const lesson = (heading: string, symptom: string): string =>
 
 const topic = (name: string, ...lessons: string[]): string => `# Lessons: ${name}\n${lessons.join("")}`;
 
-/** A line of the object, by what the tests read of it. */
 type Fact = Record<"word" | "text" | "about" | "name", string>;
 
 interface Closed {
@@ -67,7 +60,6 @@ const workFile = (name: string, { left = "nothing", review = "None.", status = "
 
 const HELD = "**security-reviewer**: what it left open is not written here, since anyone can read this repository.";
 
-/** Writes a topic of the machine's lessons in the tests' home, in place of those that were there. */
 function machineLessons(name: string, text: string): void {
   const folder = join(homeFolder(), "lessons");
   assert.ok(folder.startsWith(tmpdir()), `${folder} is not of the tests' home`);
@@ -76,7 +68,6 @@ function machineLessons(name: string, text: string): void {
   writeFileSync(join(folder, `${name}.md`), text);
 }
 
-/** A machine with no lesson of its own, that shares no folder. */
 function bareMachine(): void {
   machineLessons("none", "");
   rmSync(join(homeFolder(), "lessons"), { recursive: true, force: true });
@@ -104,18 +95,19 @@ test("a module that is off is said to be, has no other line, and what it wrote b
   commitFile(repository, "honsha.json", '{"modulesOff": ["flow", "lessons"]}\n');
   const { project } = printed(repository);
   for (const word of ["left", "finding", "held", "lesson"]) assert.deepEqual(of(project, word), [], word);
-  // Else nothing found and nothing looked at would read the same. The opening is the doctor's, for who reads both.
+  // Without these lines, nothing found and nothing looked at would read the same.
   const off = of(project, "off");
   assert.equal(off.length, 2);
   assert.match(off[0] ?? "", /^the module `flow` \(.+\): nothing of what it says in this review was looked at$/);
   assert.match(off[1] ?? "", /^the module `lessons` \(/);
-  // One that gives the review the findings of its last assessment alone, too; and no module that gives it nothing.
+  // `quality` gives the review only the findings of its last assessment, and is named all the same; a module that gives
+  // it nothing is not.
   commitFile(repository, "honsha.json", '{"modulesOff": ["dependencies", "guards", "quality", "security"]}\n');
   assert.deepEqual(
     of(printed(repository).project, "off").map((line) => line.split(" (")[0]),
     ["the module `quality`", "the module `security`"],
   );
-  // One that gives it what the reviewers left open alone: without it, none would read as none left open.
+  // `review` gives it only what the reviewers left open.
   commitFile(repository, "honsha.json", '{"modulesOff": ["review"]}\n');
   const { project: unreviewed } = printed(repository);
   assert.deepEqual(
@@ -189,7 +181,6 @@ test("a sentence that the project's instructions and documents say twice, or aft
   ]);
 });
 
-/** The report of an assessment that counts these findings. */
 const report = (findings: string): string =>
   `# An assessment\n\n- Assessed: 2026-12-06\n- Commit: ${"a".repeat(40)}\n- Change: 0002-assessment\n- Findings: ${findings}\n`;
 
@@ -203,7 +194,6 @@ test("the last assessment that counts a finding is open, with its day, its count
   ]);
 });
 
-/** A project whose works and lessons left something, some of it by works that are not closed. */
 function projectWithWorks(): string {
   bareMachine();
   const repository = joinedProject();
@@ -233,7 +223,6 @@ test("a note that a session left outside its change is left over, on one line, a
   // A line of a block is no heading, whatever it opens with.
   commitFile(repository, "docs/notes.md", "# Notes\n\n- The doctor is slow:\n  ```sh\n# a comment\n  ```\n");
   assert.match(of(printed(repository).project, "left").join("\n"), /# a comment/);
-  // One that a hand wrote with no mark is not lost.
   commitFile(repository, "docs/notes.md", "# Notes\n\nThe help names a key twice.\n\nThe doctor is slow.\n");
   assert.deepEqual(of(printed(repository).project, "left"), [
     "docs/notes.md: The help names a key twice. The doctor is slow.",
@@ -265,7 +254,6 @@ test("where anyone can read the repository, or a reviewer's words were held back
   assert.equal(said(projectWithWorks()), 1);
   bareMachine();
   assert.equal(said(joinedProject({ public: false })), 0);
-  // It is said where nothing was held back too: an assessor's findings, and a hole that the session sees, are told so.
   assert.equal(said(joinedProject({ public: true })), 1);
   assert.equal(said(joinedProject()), 1);
   const assessed = joinedProject({ public: false });
@@ -303,7 +291,6 @@ test("the command changes no file of the project or of the home, nor of git's ow
   assert.deepEqual(files(), before);
 });
 
-/** `honsha upkeep` as a process of its own, as a session and another program start it. */
 const run = (folder: string, ...args: string[]) =>
   spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "cli.ts"), "upkeep", ...args], {
     cwd: folder,
@@ -311,7 +298,6 @@ const run = (folder: string, ...args: string[]) =>
   });
 
 test("the command takes `all` or nothing, and ends with an error outside a project that has joined", () => {
-  // Its status says whether the lines were said.
   const repository = projectWithWorks();
   const whole = run(repository);
   assert.equal(whole.status, 0);
@@ -445,7 +431,6 @@ test("what a symbolic link of the repository leads to is not read: its works, it
     topic("build", lesson("2026-12-06, 0001-first", "linked/gone.ts fails.")),
   );
   commitFile(repository, "linked/here.ts", "");
-  // The folders of another place, as another project of the machine leaves them, each put where the project's was.
   const outside = temporaryFolder();
   const linkTo = (folder: string, file: string, text: string): void => {
     const other = join(outside, folder);

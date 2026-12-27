@@ -5,7 +5,6 @@ import { type ChecksTime, keepTime, keptTimes, type New, PLATFORM } from "../../
 
 const MINUTE = 60_000;
 
-/** Checks that take longer than this are said to be slow, whatever they took before. */
 const LONG = 3 * MINUTE;
 /** With fewer runs behind it nothing is usual yet; and what takes less than this is slow for nobody. */
 const USUAL_FROM = 3;
@@ -19,7 +18,7 @@ const inWords = (took: number): string => {
 const TELL =
   "Look for the cause, and at the end of this work tell the person what it is and what you would do. It stops nothing, and nothing is changed for it without their yes";
 
-/** The time that the last runs of the same commands on this system took, by the one in the middle, or null. */
+/** The median of the last runs, or null where there are too few to say. */
 function usual(root: string, { key, commands }: Pick<ChecksTime, "key" | "commands">): number | null {
   let kept: ReturnType<typeof keptTimes>;
   try {
@@ -43,7 +42,6 @@ function usual(root: string, { key, commands }: Pick<ChecksTime, "key" | "comman
   return last.toSorted((one, other) => one - other)[Math.floor((last.length - 1) / 2)] ?? null;
 }
 
-/** Keeps a run of the checks, and says where it was slow: over three minutes, or twice what is usual. */
 export function keepChecks(root: string, run: Omit<New<ChecksTime>, "what">, log: Log): void {
   const before = run.reused ? null : usual(root, run);
   keepTime(root, { what: "checks", ...run }, log);

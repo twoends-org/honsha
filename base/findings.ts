@@ -4,10 +4,7 @@ const SEVERITIES = ["critical", "high", "medium", "low"] as const;
 
 export type Severity = (typeof SEVERITIES)[number];
 
-/**
- * A reviewer's answer as it is kept: with Unix line ends, and without the code fence that a reviewer sometimes puts
- * around the whole of it, since the form that it is given is shown in one.
- */
+/** A reviewer sometimes puts a code fence around the whole answer, since the form that it is given is shown in one. */
 export function reportText(answer: string): string {
   const lines = answer.replaceAll("\r\n", "\n").trim().split("\n");
   const fenced = lines.length > 2 && /^```\w*$/.test(lines[0]?.trim() ?? "") && lines.at(-1)?.trim() === "```";
@@ -22,8 +19,8 @@ export interface Report {
   /** Whether it names a critical or high hole that was there before the change. */
   graveBefore: boolean;
   /**
-   * What the report names that fails a change while its first line says `pass`, a finding or a criterion that is not
-   * met: that counts, and the verdict is `fail`. Null where nothing does.
+   * What fails the change although the first line says `pass`, a finding or a criterion that is not met: `verdict` is
+   * then `fail`. Null where nothing does.
    */
   overruled: "finding" | "criterion" | null;
 }
@@ -33,10 +30,7 @@ export interface Counted extends Pick<Report, "findings" | "graveBefore"> {
   failing: boolean;
 }
 
-/**
- * Counts the findings of a report by severity: a finding is a numbered line that opens with its severity in brackets,
- * in bold or not.
- */
+/** A finding is a numbered line that opens with its severity, in bold or not: `1. **[high, pre-existing]**`. */
 export function countFindings(text: string): Counted {
   const counted: Counted = {
     findings: { critical: 0, high: 0, medium: 0, low: 0 },

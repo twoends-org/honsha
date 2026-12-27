@@ -87,7 +87,6 @@ test("a word in the name of prose or of a style sheet, and a framework's hooks, 
   ]) {
     assert.deepEqual(sensitiveReasons([path], []), [], path);
   }
-  // What a path shows otherwise is shown in a document's folder too.
   assert.equal(sensitiveReasons(["docs/deploy/Dockerfile"], []).length, 1);
 });
 

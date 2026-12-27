@@ -7,13 +7,11 @@ import { type Scan, vulnerabilitiesGate } from "./change.ts";
 import security from "./module.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
-/** For the tests that run gitleaks itself: they are skipped on a machine that does not have it. */
 export const withGitleaks = skippedWithout(GITLEAKS);
 
-/** For the tests that run OSV-Scanner itself: they are skipped on a machine that does not have it. */
 export const withOsv = skippedWithout(OSV);
 
-/** Runs `act` with this scan in the gate that reads a change's dependencies, in every command that it calls. */
+/** Changes the gate itself while `act` runs, so that every command that `act` calls takes this scan. */
 export function scanningWith<Result>(scan: Scan, act: () => Result): Result {
   const gate = security.gates?.find(({ name }) => name === "vulnerabilities");
   assert.ok(gate !== undefined);

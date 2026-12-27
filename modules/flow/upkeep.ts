@@ -11,7 +11,6 @@ import { modulesOn } from "../../base/registry.ts";
 import { itemsOf, linesOf } from "../../base/text.ts";
 import { highestNumber, isClosed, parseWork, WORK_FOLDER } from "./work-file.ts";
 
-/** The items under "Left over" in a work's file. */
 export function leftOver(text: string): string[] {
   const lines = parseWork(text).sections.get("Outcome/Left over") ?? [];
   return /^(?:none|nothing)\.?$/i.test(lines.join("\n").trim()) ? [] : itemsOf(lines);
@@ -23,9 +22,8 @@ interface ClosedWork {
 }
 
 /**
- * The closed works whose file is not as it was at a commit, in order, or every one where there is no such commit. A
- * work that was open then, or whose branch was not merged, is among them once it is closed. A file that a symbolic link
- * leads to is none: a link that a repository holds may lead out of it.
+ * The closed works whose file changed since a commit, or all of them for null: one that was open then, or not merged,
+ * is among them. A symbolic link is passed over, since one that a repository holds may lead out of it.
  */
 function closedSince(root: string, since: string | null): ClosedWork[] {
   const folder = join(root, WORK_FOLDER);
@@ -41,7 +39,6 @@ function closedSince(root: string, since: string | null): ClosedWork[] {
     });
 }
 
-/** What the module that reviews a change reads in what a work's file keeps of its review. */
 function leftOpen(project: Project, text: string): LeftOpen[] {
   const record = parseWork(text).sections.get("Outcome/Review") ?? [];
   return modulesOn(project.profile).flatMap((module) => module.leftOpen?.(project, record) ?? []);

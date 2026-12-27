@@ -40,7 +40,6 @@ test("where there is no sh the checks stop, and say where it comes from", () => 
 });
 
 test("on Windows the sh is the one that comes with git, found from where git keeps its own programs", () => {
-  // The paths are of Windows, on whatever system the test runs.
   const core = String.raw`C:\Git\mingw64\libexec\git-core`;
   const wrapper = String.raw`C:\Git\bin\sh.exe`;
   const plain = String.raw`C:\Git\usr\bin\sh.exe`;

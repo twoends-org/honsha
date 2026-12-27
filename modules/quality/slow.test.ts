@@ -9,7 +9,6 @@ isolateGit();
 
 const MINUTE = 60_000;
 
-/** A project, with what a run of its checks says there. */
 function project() {
   const repository = joinedProject();
   const run = { key: "verify" as const, commands: ["pnpm test"], passed: true, reused: false };

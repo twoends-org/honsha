@@ -1,8 +1,5 @@
-// `honsha review` and `honsha review record`: the steps of a review that need no judgement. The first builds the pack
-// that the reviewers read and says which to start; the second records the reviewers' answers and says what comes next,
-// and the first records them too, where they are left kept. The checks take as long as the reviewers do, so they run
-// while these read, by `honsha review checks`, and the round passes only where both pass. A round's state is kept in
-// git's folder, never committed.
+// The commands of `honsha review`: they build the pack that the reviewers read, run the checks while these read, record
+// the answers and say what comes next.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, statSync, utimesSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -59,7 +56,6 @@ import {
 } from "./state.ts";
 import { confidential, reviewersOn, wantedFor } from "./who.ts";
 
-/** `honsha review ask`: what the person asked, where the project's changes have no file that says it. */
 export function reviewAsk(project: Project, log: Log, text = piped("what the person asked")): void {
   if (isKept(project))
     throw new Error(
@@ -75,16 +71,13 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
   log(BEFORE_ROUNDS);
 }
 
-/** What most of the first rounds fail for, said while it costs no round to correct. */
 const BEFORE_ROUNDS =
   "Before the first round, look for what most of them fail for: a behaviour that changed, a refusal and a failure too, " +
   "with no test that fails without the change; and a comment, a document or a message that the change made untrue.";
 
-/** Whether `honsha publish` sends the project's changes out: no module that is on leaves that to the person. */
 const publishes = ({ profile }: Project): boolean =>
   modulesOn(profile).every(({ unpublished }) => unpublished === undefined);
 
-/** The open change and its last round, where that round waits for this reviewer's report. */
 function waitingRound(project: Project, reviewer: string): { name: string; round: Round } | null {
   const name = keeperOf(project).open(project)?.name;
   const round = name === undefined ? undefined : readRounds(project.root, name).at(-1);
@@ -92,7 +85,6 @@ function waitingRound(project: Project, reviewer: string): { name: string; round
   return { name, round };
 }
 
-/** The pack that waits for a reviewer in a project, the one that its agent starts with there, or null. */
 export function reviewPack(project: Project, reviewer: string): string | null {
   const waiting = waitingRound(project, reviewer);
   return waiting === null ? null : packFile(project.root, waiting.name, waiting.round.round);
@@ -122,10 +114,7 @@ function instructions(root: string, name: string, round: Round, reasons: string[
   log(`An answer is kept as its agent ends: you carry none. ${ended}, run \`honsha review record\`.`);
 }
 
-/**
- * `honsha review checks`: runs the gates that take long on the commit that the open round reads, and writes down how
- * they ended. It may run again on the same round, where they failed for a cause that is not in the change.
- */
+/** It may run again on the same round, where the checks failed for a cause that is not in the change. */
 export function reviewChecks(folder: string, log: Log): void {
   const project = projectAt(folder);
   const { root } = project;
@@ -148,7 +137,6 @@ export function reviewChecks(folder: string, log: Log): void {
       log(line);
     });
     for (const line of ran.packed) log(line);
-    // What they passed on, or failed on, is that commit only where nothing moved.
     if (uncommitted() || mustGit(root, "rev-parse", "HEAD") !== at)
       throw new Error(
         `${read}, and the folder changed while the checks ran, so they say nothing of it: run them again`,
@@ -176,10 +164,9 @@ const stillToCome = (missing: string[]): string =>
   `Once the ${missing.join(" and the ")} ended, run \`honsha review record\`.`;
 
 /**
- * Keeps what a reviewer's agent answered, as the agent gives it, so that the author of the change never carries the
- * verdict on it. It gives what to tell the agent where the answer is not a report of the round, and null where the
- * answer is kept, where no round waits for this reviewer, or where an answer of this reviewer is kept already for the
- * round.
+ * The answer is kept as the agent ends, so that the author of the change never carries the verdict on it. Gives what to
+ * tell the agent where it is no report of the round, and null where it is kept, or where no round waits for this
+ * reviewer or one is kept already.
  */
 export function reviewKeep(project: Project, reviewer: string, answer: string): string | null {
   const waiting = waitingRound(project, reviewer);
@@ -189,10 +176,7 @@ export function reviewKeep(project: Project, reviewer: string, answer: string): 
   return keepFirst(file, answer, round.head, "report", (each) => parseReport(each).commit);
 }
 
-/**
- * Records each answer that is kept for a round, as its agent gave it, and takes its file away once it is recorded. It
- * gives whether there was one.
- */
+/** Gives whether an answer was kept. */
 function recordKept(project: Project, name: string, round: Round, log: Log): boolean {
   let recorded = false;
   for (const reviewer of missingReports(round)) {
@@ -209,7 +193,6 @@ function recordKept(project: Project, name: string, round: Round, log: Log): boo
   return recorded;
 }
 
-/** `honsha review record`: records the answers that were kept as the reviewers ended, and says what comes next. */
 export function reviewRecord(folder: string, log: Log): void {
   const project = projectAt(folder);
   const asked = askedOf(project, log);
@@ -232,9 +215,8 @@ export function reviewRecord(folder: string, log: Log): void {
 }
 
 /**
- * Asks the host who reads the repository for a round that a confidential reviewer reads, where the profile does not say
- * that anyone can: what that reviewer leaves open may be written in a file that is committed. It says what the answer
- * changes, and gives it as the round's record keeps it; nothing where the host is not asked.
+ * Asks the host only for a round that a confidential reviewer reads, since what it leaves open may be written in a
+ * committed file. Undefined where the host is not asked.
  */
 function readersOfRound(
   project: Project,
@@ -253,9 +235,8 @@ function readersOfRound(
 }
 
 /**
- * Whether the last round answers for this commit, so that no other is made: it passed on this very change, or some of
- * its reports or its checks are still to come. It says so, and what comes next. One that failed on it, with nothing asked
- * otherwise since, is an error: another round would read the same again.
+ * True where the last round passed on this very change, or still waits for reports or checks: it says which, and what
+ * comes next. Throws where the round failed and nothing is asked otherwise since, as another would read the same again.
  */
 function standsFor(
   project: Project,
@@ -264,8 +245,6 @@ function standsFor(
   log: Log,
 ): boolean {
   const { change, sections } = asked;
-  // A round stands for this commit where it read the same change from the same base, with every reviewer that the
-  // change calls for now.
   const stands =
     readAsItIs(project, change, last, head) &&
     last.base === change.base &&
@@ -291,7 +270,6 @@ function standsFor(
   return true;
 }
 
-/** Writes a round's folder: the patches that its reviewers read, the pack that they start from, and its record. */
 function writeRound(
   project: Project,
   { change, sections, since }: Asked,
@@ -309,8 +287,8 @@ function writeRound(
     return mustGit(root, ...diffArgs(root, output, from, head, "--", ...pathsOf(change)));
   };
   patch("diff.patch", change.base);
-  // Where the change goes out by its branch, so does what a commit says, and what one adds and a later one takes away.
-  // From the default branch it goes out by `honsha publish`, as one commit that holds the whole change alone.
+  // A branch sends out each commit's message too, and what one adds and a later one takes away. `honsha publish` sends
+  // the whole change alone, as one commit.
   const isJoined = publishes(project) && git(root, "branch", "--show-current") === profile.defaultBranch;
   const byCommit = !isKept(project) && !isJoined;
   if (byCommit) {
@@ -318,8 +296,8 @@ function writeRound(
     const patches = mustGit(root, ...commitsArgs(root, `${change.base}..${head}`));
     writeFileSync(join(target, "commits.patch"), `${patches}\n`);
   }
-  // From another base, what lies between the last round's commit and this one holds what the default branch brought
-  // in, which is no part of the change: the reviewers are told to read the whole of it again.
+  // From another base, a patch since the last round would hold what the default branch brought in, which is no part of
+  // the change.
   const sameBase = earlier !== null && earlier.base === change.base;
   if (sameBase) patch("since.patch", earlier.head);
   writeFileSync(
@@ -349,10 +327,7 @@ function writeRound(
   writeFileSync(join(target, "meta.json"), `${JSON.stringify(record, null, 2)}\n`);
 }
 
-/**
- * It takes no option: there is one way to have a change reviewed, and none to make a review lighter. `readers` asks
- * the host who can read the repository, another in a test alone.
- */
+/** It has no option, so that none makes a review lighter. */
 export function review(folder: string, log: Log, readers = askReaders): void {
   const project = projectAt(folder);
   const { root } = project;
@@ -368,7 +343,6 @@ export function review(folder: string, log: Log, readers = askReaders): void {
     throw new Error(`the reviewers read a commit, and there are changes that are not committed:\n${uncommitted}`);
 
   const head = mustGit(root, "rev-parse", "HEAD");
-  // The names as git holds them, each shown then as the plugin quotes a name: git's own quoting is not the plugin's.
   const files = filesShown(mustDiffNames(root, "--name-status", change.base, head, "--", ...pathsOf(change)));
   if (files.length === 0) {
     const but = change.account.length === 0 ? "" : ` but ${change.account.join(", ")}, the author's account of it`;
@@ -378,8 +352,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
 
   const rounds = readRounds(root, change.name);
   const last = rounds.at(-1);
-  // What the reviewers answered is recorded before anything is decided from the rounds: whether one stands, the number
-  // of the next, the count of rounds that fail. An answer left kept would count in none of them.
+  // Recorded first, since an answer left kept would not count in what is decided from the rounds.
   if (last !== undefined && recordKept(project, change.name, last, log)) sayRethink(project, change.name, log);
   const wanted = wantedFor(project, asked, changedFiles(root, change, head));
   for (const { agent, what } of reviewersOn(project)) {
@@ -393,14 +366,14 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const reviewers = wanted.map(({ agent }) => agent);
   if (last !== undefined && standsFor(project, { asked, head, reviewers, reasons }, last, log)) return;
 
-  // A round that holds a report is kept, and the new one takes the next number; one that holds none was not run, and
-  // the new one takes its place and its number. What changed is read from the last round that is complete.
+  // A round that holds no report was never read: the new one takes its place and its number. What changed is read from
+  // the last round that every reviewer answered.
   const earlier = rounds.findLast((round) => missingReports(round).length === 0) ?? null;
   const answered = rounds.filter((round) => missingReports(round).length < round.reviewers.length);
   const number = (answered.at(-1)?.round ?? 0) + 1;
 
-  // Nobody reads a change that fails one of these gates. The reviewers cannot run anything, so the pack tells them what
-  // the gates ran for them, on the commit that they read, and what runs there while they read.
+  // The reviewers can run nothing, so the pack tells them what the gates ran on the commit, and what runs while they
+  // read.
   const stopped = "the change cannot be reviewed yet";
   const meanwhile = heldMeanwhile(project);
   const { packed } = passGates(project, change, "before", stopped, log);
@@ -421,13 +394,11 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   instructions(root, change.name, { ...record, reports: {}, checks }, reasons, log);
 }
 
-/** Said once rounds go on failing: there is no limit to them, and a patch over a patch is no way out of them. */
 const RETHINK =
   "Before you correct anything more, compare the findings of these rounds: where they come back in the same place, or do not " +
   "grow fewer, the approach is what is wrong. Make it simpler, or take another, in place of one more patch; where that " +
   "changes what the person approved, put it to them first. At the end tell them what made the change take so many rounds.";
 
-/** Says it where the last round is complete, and the rounds that failed in a row up to it are as many as call for it. */
 function sayRethink({ root }: Project, name: string, log: Log): void {
   const rounds = readRounds(root, name);
   const complete = rounds.filter(isComplete);
@@ -436,7 +407,6 @@ function sayRethink({ root }: Project, name: string, log: Log): void {
   if (failed >= RETHINK_AFTER) log(`${failed} rounds in a row have failed. ${RETHINK}`);
 }
 
-/** Says of a round that passed which criteria it did not verify. */
 function sayUnverified(project: Project, asked: Asked, round: Round, log: Log): void {
   const told = unverifiedLines(criteriaIn(project, asked.criteria, round));
   if (told.length === 0) return;
@@ -444,7 +414,6 @@ function sayUnverified(project: Project, asked: Asked, round: Round, log: Log): 
   for (const line of told) log(line);
 }
 
-/** Records a reviewer's answer in its round, and says what it holds. */
 function recordAnswer(
   { root, profile }: Project,
   name: string,
@@ -489,7 +458,6 @@ function recordAnswer(
   }
 }
 
-/** Keeps how long the reviewers of a round took and what they found, by severity, as the last answer is recorded. */
 function keepRound({ root }: Project, change: string, round: Round, log: Log): void {
   const found = Object.values(round.reports).map((report) => countFindings(report).findings);
   const all = (severity: Severity): number => found.reduce((sum, each) => sum + each[severity], 0);
@@ -502,7 +470,6 @@ function keepRound({ root }: Project, change: string, round: Round, log: Log): v
   );
 }
 
-/** Says what comes next in a round whose kept answers are recorded: what is still to come, or how the round ended. */
 function whatNext(project: Project, asked: Asked, round: Round, log: Log): void {
   const missing = missingReports(round);
   if (missing.length > 0) {

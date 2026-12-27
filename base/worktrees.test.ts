@@ -86,7 +86,6 @@ test("a folder that is no longer the worktree that git lists there, on its branc
   assert.match(removeWorktree(repository, main) ?? "", /repository's main folder/);
 });
 
-/** The commit that a folder stands on, as git shortens it. */
 const at = (folder: string): string => mustGit(folder, "rev-parse", "--short", "HEAD");
 
 test("a worktree on no branch goes where it is still at the commit that git listed, and stays where it moved", () => {
@@ -95,7 +94,6 @@ test("a worktree on no branch goes where it is still at the commit that git list
   const entry = listed(repository, tree);
   const was = at(tree);
 
-  // Another commit, then a branch: the folder is no longer where git listed it.
   commitFile(tree, "c.txt", "three\n");
   assert.equal(removeWorktree(repository, entry), `it is at ${at(tree)} on no branch now, not at ${was} on no branch`);
   mustGit(tree, "switch", "--quiet", "--create", "other");
@@ -108,7 +106,6 @@ test("a worktree on no branch goes where it is still at the commit that git list
   assert.equal(registered(repository), 1);
 });
 
-/** A deletion that fails, as Windows fails one of a folder that a running program holds. */
 const held = (): void => {
   throw new Error("EBUSY: resource busy or locked");
 };

@@ -11,9 +11,8 @@ import { asSection, oneLine, shownName, withoutFolders } from "../../base/text.t
 export const RETHINK_AFTER = 3;
 
 /**
- * The lines of the files that a change touches, from the fields of `git diff -z --name-status`, each name as git holds
- * it: a status and one name, or two for a file that moved or was copied, each shown as the plugin quotes a name. Git
- * gives two names to `R` and `C` alone.
+ * Takes the fields of `git diff -z --name-status`, each name as git holds it. Git gives two names to `R` and `C` alone,
+ * for a file that moved or was copied.
  */
 export function filesShown(fields: string[]): string[] {
   const lines: string[] = [];
@@ -27,9 +26,8 @@ export function filesShown(fields: string[]): string[] {
 }
 
 /**
- * Reads a reviewer's answer. Its first line is the verdict; a finding is a numbered line that opens with its severity.
- * What it throws says what is wrong with the answer and nothing of what to do: the one who reads it is the reviewer,
- * as its agent ends.
+ * Throws what is wrong with the answer and nothing of what to do: the one who reads it is the reviewer, as its agent
+ * ends.
  */
 export function parseReport(answer: string): Report {
   const text = reportText(answer);
@@ -47,13 +45,11 @@ export function parseReport(answer: string): Report {
   return { verdict: overruled === null ? verdict : "fail", commit, findings, graveBefore, overruled };
 }
 
-/** A numbered item of a list: its number, and its text with the lines that go on with it. */
 interface Numbered {
   number: number;
   text: string;
 }
 
-/** The numbered items that open at the start of a line, each with every line up to the next one. */
 function numbered(lines: string[]): Numbered[] {
   const items: Numbered[] = [];
   for (const line of lines) {
@@ -65,12 +61,10 @@ function numbered(lines: string[]): Numbered[] {
   return items;
 }
 
-/** How an answer opens that calls its criterion not met. */
 const NOT_MET = /^[*_`]*not met\b/i;
-/** How one opens that calls it met, with nothing but a mark between the word and the evidence: "met in part" is none. */
+/** Only a mark may stand between the word and the evidence: "met in part" does not count as met. */
 const MET = /^[*_`]*met[*_`]*(?:\s*[—–:]|\s+-\s|\.?$)/i;
 
-/** A criterion that a review did not verify, and why, each on one line. */
 interface Unverified {
   number: number;
   criterion: string;
@@ -79,14 +73,13 @@ interface Unverified {
   answered: boolean;
 }
 
-/** The criteria of a change against a reviewer's report: how many they are, and those that it did not verify. */
+/** `count` is of all the criteria, verified or not. */
 export interface CriteriaStanding {
   count: number;
   unverified: Unverified[];
 }
 
 /**
- * What a reviewer's report leaves unverified of the criteria, given as the lines that hold them.
  * A criterion is verified only where every answer to its number is `met` or `not met`: any other answer, none at all,
  * or a number that two criteria share, leaves it unverified. `folders` are those that `withoutFolders` takes off the
  * reason's paths.
@@ -110,7 +103,6 @@ export function verifiedCriteria(report: string, criteria: string[], folders: st
 }
 
 export interface PackInput {
-  /** What the change is called. */
   name: string;
   round: number;
   head: string;
@@ -122,21 +114,20 @@ export interface PackInput {
   /** The round's folder, as an absolute path with forward slashes. */
   folder: string;
   /**
-   * The folder of the round before, the same way, or null in the first round. `sameBase` says whether that round read
-   * the change from this round's base: only then is there a patch of what changed since.
+   * Null in the first round. `sameBase` says whether that round read the change from this round's base: only then is
+   * there a patch of what changed since.
    */
   earlier: { folder: string; head: string; reviewers: string[]; sameBase: boolean } | null;
   /** Whether `honsha publish` sends the change out, as one commit with the first line of the request as its message. */
   publishes: boolean;
-  /** Whether there is a patch of each commit, with its message: where no work holds them, and none joins them as they go out. */
+  /** Whether there is a patch of each commit, with its message. */
   commits: boolean;
-  /** Why a reviewer that does not read every change reads this one, one line each: "Read for security because of …". */
+  /** Why a reviewer that does not read every change reads this one, one line each. */
   reasons: string[];
-  /** What the gates found on the commit when the pack was built, one line each. */
   gates: string[];
   /** What the gates that run while the reviewers read hold the commit to, one line each. */
   meanwhile: string[];
-  /** The files that hold the author's account, which no reviewer reads. */
+  /** The files that hold the author's account, named because a reviewer would otherwise find and judge them. */
   account: string[];
   /** The files that the change touches, as `filesShown` gives them. */
   files: string[];
@@ -144,13 +135,12 @@ export interface PackInput {
   sections: [string, string][];
   /** What is asked now and was not when the person approved it, or null where it is the same. */
   since: { commit: string; changes: string[] } | null;
-  /** The texts of the cards that the change is held against. */
   cards: string[];
 }
 
 /**
- * The one file that a reviewer starts from. It holds no account by the author of what the change does, and so not the
- * messages of the commits either, but where they go out with the change.
+ * Holds no account by the author of what the change does, and so no message of a commit, but where those go out with
+ * the change.
  */
 export function renderPack(input: PackInput): string {
   const { earlier, since } = input;
@@ -224,11 +214,9 @@ export function renderPack(input: PackInput): string {
   ].join("\n");
 }
 
-/** How the gates that run while the reviewers read ended on a round's commit. */
 export interface Checks {
   /** What stops the change, or null where it passed them. */
   problem: string | null;
-  /** What they said as they ran, one line each. */
   said: string[];
 }
 
@@ -241,14 +229,12 @@ export const isChecks = (value: unknown): value is Checks =>
 export interface Round {
   round: number;
   head: string;
-  /**
-   * The commit that the round read the change from: it stands only for the same change read from the same base.
-   */
+  /** A round stands only for the same change read from the same base. */
   base: string;
   reviewers: string[];
-  /** The mark of what was asked when the pack was built: a round reads the change against that. */
+  /** What `markOf` gave of what was asked when the pack was built. */
   asked: string;
-  /** What the host said of who reads the repository when the round was built, where it was asked: `heldBecause`. */
+  /** What the host said of who reads the repository when the round was built, where it was asked. */
   readers?: ReadersKept;
   /** The reports recorded so far, by reviewer. */
   reports: Record<string, string>;
@@ -262,7 +248,8 @@ export type RoundRecord = Omit<Round, "reports" | "checks">;
 const isCommit = (each: unknown): boolean => typeof each === "string" && /^[0-9a-f]{40,}$/.test(each);
 
 /**
- * Whether a round's `meta.json` holds what the plugin writes there, for the round of this number. The commands take its head and its base to git, and its reviewers to the names of files.
+ * Every field is checked because the commands take the head and the base to git, and the reviewers to the names of
+ * files.
  */
 export function isRoundRecord(value: unknown, round: number): value is RoundRecord {
   if (!isObject(value)) return false;
@@ -282,20 +269,16 @@ export function isRoundRecord(value: unknown, round: number): value is RoundReco
 export const missingReports = (round: Round): string[] =>
   round.reviewers.filter((reviewer) => round.reports[reviewer] === undefined);
 
-/** Whether nothing of a round is still to come: every reviewer answered, and the checks ended. */
 export const isComplete = (round: Round): boolean => missingReports(round).length === 0 && round.checks !== null;
 
-/** Whether every reviewer of a round answered and passed the change. */
 export const reviewersPassed = (round: Round): boolean =>
   round.reviewers.every((reviewer) => {
     const report = round.reports[reviewer];
     return report !== undefined && parseReport(report).verdict === "pass";
   });
 
-/** Whether every reviewer of a round passed the change, and its commit passed the checks. */
 export const roundPassed = (round: Round): boolean => round.checks?.problem === null && reviewersPassed(round);
 
-/** `unverified` is how many criteria the round's reviewer did not verify, where that is to be said. */
 function roundLine(round: Round, unverified: number): string {
   const verdicts = round.reviewers.map((reviewer) => {
     const text = round.reports[reviewer];
@@ -311,10 +294,9 @@ function roundLine(round: Round, unverified: number): string {
   return `- Round ${round.round}, on ${round.head.slice(0, 7)}: ${verdicts.join("; ")}`;
 }
 
-/** The parts of a report that outlive the review: what it found and did not see corrected. */
 const LEFT_OPEN = ["Findings", "Weak points"];
 
-/** The lines under a heading, up to the next one, or null where it is not there. A line that is `quoted` is no heading. */
+/** Null where the heading is not there. A line that is `quoted`, inside a fenced block, is no heading. */
 function under(lines: string[], heading: string, quoted: boolean[]): string[] | null {
   const start = lines.findIndex(
     (line, at) => quoted[at] !== true && line.trim().toLowerCase() === `## ${heading.toLowerCase()}`,
@@ -325,8 +307,8 @@ function under(lines: string[], heading: string, quoted: boolean[]): string[] | 
 }
 
 /**
- * The lines under one heading of a report, or none where the heading is missing or says "none". One inside a fenced block is
- * no heading, but where the report has it nowhere else: a block that its reviewer forgot to close hides none.
+ * None where the heading is missing or says "none". A heading inside a fenced block counts only where the report has it
+ * nowhere else, so that a block that the reviewer forgot to close hides none.
  */
 function partOf(report: string, heading: string): string[] {
   const lines = report.replaceAll("\r\n", "\n").split("\n");
@@ -336,9 +318,8 @@ function partOf(report: string, heading: string): string[] {
 }
 
 /**
- * How many things a security reviewer's report names under "There before": what was there before the change, which is
- * no finding of it. Each is one line of a list; where the reviewer wrote them in another form, the lines that
- * hold something are counted.
+ * Counts what was there before the change, one for each item of a list. Where the reviewer wrote it in another form,
+ * the lines that hold something are counted.
  */
 export function thereBefore(report: string): number {
   const lines = partOf(report, "There before").filter((line) => line.trim() !== "");
@@ -346,11 +327,7 @@ export function thereBefore(report: string): number {
   return items.length > 0 ? items.length : lines.length;
 }
 
-/**
- * Where the end of a change keeps a reviewer's last report, from the plugin's folder in git's own folder, the one that every
- * worktree shares: the rounds themselves are in the worktree's, and go with it. `keptReport` does the same for an
- * assessment.
- */
+/** From the plugin's folder in the folder of git that every worktree shares. */
 export function keptReview(name: string, reviewer: string): string {
   return `review/${name}/${reviewer}-report.md`;
 }
@@ -367,11 +344,9 @@ export const NOTHING_LEFT = "The last round left nothing open.";
 export const LEFT_HEAD = "What the last round left open, in the reviewers' words:";
 
 /**
- * The lines that record a review: every round in one line, and what the last round left open in the reviewers' words.
- * `folders` are those that a reviewer may have written before a path (`withoutFolders`): the record is committed, and
- * a path of one machine has no place in it. Where anyone can read the repository, or may, what a reviewer of its
- * security left open is a way in for whoever reads it: the record says that there is something, why it is not written
- * and the place of the kept report. `unverified` is how many criteria the last round did not verify.
+ * Where anyone may read the repository, what a security reviewer left open is a way in: the record says that there is
+ * something, why it is not written and where the report is kept. `folders` are taken off the paths, since the record is
+ * committed and a path of one machine has no place in it.
  */
 export function reviewRecord(
   rounds: Round[],
@@ -394,7 +369,7 @@ export function reviewRecord(
     return LEFT_OPEN.flatMap((heading) => {
       const part = partOf(report, heading);
       if (part.length === 0) return [];
-      // Laid out before it is quoted, as an assessor's report is: the project's format check reads the file.
+      // Laid out before it is quoted, since the project's format check reads the file.
       const quoted = laidOut(part.join("\n"))
         .split("\n")
         .map((line) => `> ${withoutFolders(line, folders)}`.trimEnd());

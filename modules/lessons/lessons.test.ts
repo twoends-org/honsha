@@ -107,7 +107,6 @@ test("a file that a person rewrote by hand is still read", () => {
 test("a topic's file that a hand wrote is told what is wrong with it, by what its readers would miss", () => {
   const written = addLesson(addLesson(null, "build", lesson(1)), "build", lesson(2));
   assert.deepEqual(topicProblems(written), []);
-  // What a person says under the title, before the first lesson, is theirs to say.
   assert.deepEqual(topicProblems(written.replace("\n\n## ", "\n\nSome words of the person.\n\n## ")), []);
   assert.deepEqual(topicProblems(written.replaceAll("\n", "\r\n")), []);
 
@@ -132,7 +131,6 @@ test("a topic's file that a hand wrote is told what is wrong with it, by what it
     "- Do: Commit it.",
     "",
   ].join("\n");
-  // A lesson is named by its place too: two of one day, or of one work, have one heading.
   assert.deepEqual(topicProblems(wrong), [
     'lesson 1, "First", lacks `Do`',
     'lesson 1, "First", holds 2 lines that are no field of it, and its readers are not shown them: "It fails on the second run too."',
@@ -165,7 +163,6 @@ test("a lesson is found by the words that it holds, in its topic or its text, wh
   ]);
 });
 
-/** A topic's file of these lessons, one after the other, as `honsha lesson add` writes it. */
 const topicOf = (...numbers: number[]): string =>
   numbers.reduce<string | null>((text, number) => addLesson(text, "build", lesson(number)), null) ?? "";
 
@@ -174,12 +171,11 @@ const symptoms = (text: string): string[] => parseTopic(text).map((each) => each
 test("two sides that each added lessons to one topic are mended: the lessons brought in, then the work's own", () => {
   const mended = mendTopic(topicOf(1), topicOf(1, 2, 3), topicOf(1, 4));
   assert.deepEqual(mended, { text: topicOf(1, 4, 2, 3), unresolved: null });
-  // Whatever line ends a side has, and a topic that both sides made anew where they open alike.
   assert.deepEqual(mendTopic(null, topicOf(2).replaceAll("\n", "\r\n"), topicOf(4)), {
     text: topicOf(4, 2),
     unresolved: null,
   });
-  // A lesson that both sides added is held once.
+  // Both sides added lesson 2.
   assert.deepEqual(symptoms(mendTopic(topicOf(1), topicOf(1, 2, 3), topicOf(1, 2, 4))?.text ?? ""), [
     "Symptom 1",
     "Symptom 2",
@@ -188,7 +184,6 @@ test("two sides that each added lessons to one topic are mended: the lessons bro
   ]);
 });
 
-/** A topic's file with a note of its author's under the title. */
 const noted = (text: string, note: string): string =>
   text.replace("# Lessons: build\n", `# Lessons: build\n\n${note}\n`);
 
@@ -198,7 +193,6 @@ test("what stands before the first lesson is mended where one side alone changed
   const theirs = mendTopic(topicOf(1), topicOf(1, 2), noted(topicOf(1, 3), "Theirs."));
   assert.deepEqual(theirs, { text: noted(topicOf(1, 3, 2), "Theirs."), unresolved: null });
   assert.equal(mendTopic(topicOf(1), noted(topicOf(1, 2), "Mine."), noted(topicOf(1, 3), "Theirs.")), null);
-  // A topic made anew on both sides, with another title on each.
   assert.equal(mendTopic(null, topicOf(2), topicOf(3).replace("build", "builds")), null);
 });
 

@@ -10,7 +10,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A work opened in a worktree of its own, as a session's, with its file committed. */
 function workInTree(repository: string, slug: string): { tree: string; branch: string } {
   const tree = join(temporaryFolder(), slug);
   mustGit(repository, "worktree", "add", "--quiet", "--detach", tree, "main");
@@ -20,7 +19,6 @@ function workInTree(repository: string, slug: string): { tree: string; branch: s
   return { tree, branch: mustGit(tree, "branch", "--show-current") };
 }
 
-/** The person's merge of a work's branch on the host, by a merge commit, from a clone of their own. */
 function mergeOnHost(host: string, branch: string): void {
   const person = temporaryFolder();
   mustGit(person, "clone", "--quiet", host, ".");
@@ -38,7 +36,6 @@ const archive = (tree: string): void => {
   mustGit(tree, "switch", "--quiet", "--detach");
 };
 
-/** The person's merge of a work's branch on the host as one commit of the host's own, from a clone of theirs. */
 function squashOnHost(host: string, branch: string): void {
   const person = temporaryFolder();
   mustGit(person, "clone", "--quiet", host, ".");
@@ -53,11 +50,9 @@ const squashHere = (repository: string, branch: string): void => {
   mustGit(repository, "commit", "--quiet", "--message", `feat: ${branch}, as one commit`);
 };
 
-/** The line of a branch that stays since the default branch lacks commits of it, and nothing shows that it holds their changes. */
 const leftBranch = (name: string, commits: string): RegExp =>
   new RegExp(`^left {5}work/${name}: its work is merged, and it holds ${commits} that main lacks$`, "m");
 
-/** The line of a worktree on no branch that is taken for a work's, and stays for a reason of its own. */
 const leftOfWork = (name: string, folder: string, reason: string): RegExp =>
   new RegExp(`^left {5}the worktree .*/${folder}, of work/${name}, on no branch at its tip: ${reason}$`, "m");
 
@@ -82,7 +77,6 @@ test("once the person merged a work on the host, clearing takes away its worktre
   assert.equal(mustGit(repository, "branch", "--list", "--all", "*work/*"), "");
   assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
 
-  // Nothing is left: it says so, and changes nothing.
   assert.equal(
     capture((log) => workClear(repository, log)),
     "nothing to clear: no merged work left a branch or a worktree here",
@@ -156,11 +150,9 @@ test("a work that the host merged as one commit stays, with its worktree, where 
     mustGit(each.tree, "push", "--quiet", "origin", each.branch);
     squashOnHost(host, each.branch);
   }
-  // A commit on the branch after the host's.
   commitFile(later.tree, "after.txt", "a commit after the merge\n");
-  // A commit on the default branch that changes a line of the work again: the branch's tip is no more what it holds.
   landOnHost(host, { "again.txt": "one\nanother two\n" });
-  // A commit on the branch that takes out a file that the work added, which a merge of the two would pass over.
+  // A merge of the two tips would pass over a file that the work added and then took out.
   mustGit(removed.tree, "rm", "--quiet", "removed.txt");
   mustGit(removed.tree, "commit", "--quiet", "--message", "chore: take the file out");
   // A merge commit on the branch that changes a file which no other commit of it touched.
@@ -176,11 +168,10 @@ test("a work that the host merged as one commit stays, with its worktree, where 
   assert.match(shown, leftBranch("0003-removed", "3 commits"));
   assert.match(shown, leftBranch("0004-merging", "2 commits"));
   assert.equal(shown.match(/^left/gm)?.length, 4, shown);
-  // The one that nothing changed since is cleared in the same run, and no other.
   assert.match(shown, /^cleared {2}the worktree .*\/done, of work\/0005-done$/m);
   assert.match(shown, /^cleared {2}work\/0005-done, whose changes main holds in commits of its own$/m);
   assert.match(shown, /^cleared {2}origin\/work\/0005-done, whose changes main holds in commits of its own$/m);
-  // Origin's ref of a branch that went on here stands where the host merged it, and goes as that of a merged one does.
+  // Origin's ref still stands where the host merged it, so it goes though the branch here stays.
   for (const each of [later, removed, merging]) {
     assert.ok(
       shown.includes(`\ncleared  origin/${each.branch}, whose changes main holds in commits of its own`),
@@ -194,7 +185,6 @@ test("a work that the host merged as one commit stays, with its worktree, where 
   );
   for (const each of [later, again, removed, merging])
     assert.ok(existsSync(join(each.tree, ".gitignore")), `${each.tree} is gone`);
-  // Origin's ref of a work whose file the default branch changed again stays too, with no line of its own.
   assert.equal(
     mustGit(repository, "branch", "--list", "--remotes", "--format=%(refname:short)", "origin/work/*"),
     `origin/${again.branch}`,
@@ -220,7 +210,7 @@ test("a work of a thousand files that was merged as one commit is cleared: git i
   assert.doesNotMatch(shown, /^left/m);
   assert.ok(!existsSync(tree));
 
-  // One of the thousand that differs keeps the work, wherever its group is.
+  // The one file that differs is in the last group.
   const other = workInTree(repository, "many-more");
   for (const name of names) writeFileSync(join(other.tree, name), `${name}, again\n`);
   mustGit(other.tree, "commit", "--quiet", "--all", "--message", "feat: change a thousand files");
@@ -329,8 +319,8 @@ test("a worktree on no branch is taken for a merged work's only where it alone s
   mustGit(repository, "worktree", "add", "--quiet", "--detach", look, twins.branch);
   const past = join(temporaryFolder(), "past");
   mustGit(repository, "worktree", "add", "--quiet", "--detach", past, first);
-  // A work merged by a fast-forward: main stands at its tip, where a session stands to open a work. It is opened by
-  // hand, since `honsha work new` would clear the others before the clearing under test.
+  // Merged by a fast-forward, so that main stands at its tip. It is opened by hand, since `honsha work new` would clear
+  // the others before the clearing under test.
   const fast = join(temporaryFolder(), "fast");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "work/0005-fast", fast, "main");
   commitFile(fast, "docs/work/0005-fast.md", "# 0005 Fast\n");
@@ -396,7 +386,6 @@ test("a new work drops the empty branch that it starts from, then clears what me
   assert.ok(!existsSync(done.tree));
   assert.ok(!existsSync(archived.tree));
 
-  // A branch that follows another is not the new worktree's alone: it stays.
   const tracked = join(temporaryFolder(), "tracked");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "tracked", tracked);
   mustGit(repository, "branch", "--quiet", "--set-upstream-to", "main", "tracked");

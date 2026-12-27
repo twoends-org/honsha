@@ -29,7 +29,6 @@ const FOUND: ScanResult = {
   log: "/tmp/osv-scanner.json",
 };
 
-/** A report of OSV-Scanner that names one hole of one package of npm, which no version corrects. */
 const REPORT = JSON.stringify({
   results: [
     {
@@ -44,7 +43,6 @@ const REPORT = JSON.stringify({
   ],
 });
 
-/** The reader of a scan's report, which gives this text for the one file that the scans name. */
 const reads =
   (text: string) =>
   (file: string): string => {
@@ -89,8 +87,7 @@ test("findings whose report cannot be read are a problem, and none of the report
 });
 
 test("as the pipeline runs it, the script says each scan and ends with an error's status where one cannot scan", () => {
-  // A PATH that holds no program: neither scanner starts, so nothing reaches the network, and both are missing. What
-  // the script would leave goes in a temporary folder of the test's own.
+  // With a PATH that holds no program neither scanner starts, so nothing reaches the network.
   const nowhere = temporaryFolder();
   const kept = temporaryFolder();
   const env: NodeJS.ProcessEnv = { ...process.env, TEMP: kept, TMP: kept, TMPDIR: kept };

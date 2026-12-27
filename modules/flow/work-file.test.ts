@@ -37,7 +37,6 @@ function fresh(lane: string): string {
   });
 }
 
-/** A work's file with everything written that a person and a session write. */
 function complete(lane: string): string {
   return [
     "# 0007 Add login",
@@ -94,7 +93,6 @@ test("a name is a number of four digits or more and a slug, and a branch gives i
   assert.equal(nameOfBranch("main"), null);
   assert.equal(nameOfBranch("work/add-login"), null);
   assert.equal(nameOfBranch("work/007-add-login"), null);
-  // Past 9999 the number takes the digits it needs, and is a work's all the same.
   assert.equal(workName(10_000, "add-login"), "10000-add-login");
   assert.equal(nameOfBranch("work/10000-add-login"), "10000-add-login");
   assert.equal(highestNumber(["9999-old", "10000-add-login", "0003-first", "notes"]), 10_000);
@@ -144,7 +142,7 @@ test("a file as the template gives it lacks everything that is to be written", (
     assert.match(problems, new RegExp(`"${section}" is not filled in`));
   }
   assert.match(problems, /"Plan" is not approved/);
-  // What deviated and what is left over start as "none" and "nothing": they are written where there is something to say.
+  // The template itself fills in what deviated and what is left over, with "none" and "nothing".
   assert.doesNotMatch(problems, /Verification|Deviations|Left over/);
 });
 
@@ -228,7 +226,6 @@ test("a heading inside a code block opens no section", () => {
   const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
   assert.ok(!parseWork(fenced).sections.has("Not a section"));
   assert.deepEqual(workProblems(fenced), []);
-  // Nor in one that quotes the marks of another.
   for (const [opens, quotes] of [
     ["~~~", "```"],
     ["````", "```"],
@@ -317,7 +314,6 @@ test("a day, or a moment in another form or that the calendar or the clock has n
   }
 });
 
-/** A work's file opened at a moment, as `honsha work new` writes it. */
 const openedAt = (moment: string): string =>
   complete("standard").replace("- Opened: 2026-12-06", `- Opened: ${moment}`);
 
@@ -329,7 +325,7 @@ test("closing writes how long the development took: from the opening to the mome
     Date.UTC(2026, 11, 7, 11, 5, 40),
   );
   const work = parseWork(closed);
-  // From 08:00 to 11:05:40 of the next day, as the world's clock reads both: nights count, and the minute is rounded.
+  // From 08:00 to 11:05:40 of the next day in UTC: nights count, and the minute is rounded.
   assert.equal(work.header.get("Development"), "27h 06m");
   assert.equal(work.header.get("Closed"), "2026-12-07T15:44+01:00");
   assert.deepEqual([...work.header.keys()], ["Lane", "Status", "Branch", "Opened", "Closed", "Development"]);
@@ -358,7 +354,7 @@ test("a reopened work counts the stretch from its reopening alone, and keeps the
   assert.ok(!open.has("Closed"));
   assert.ok(!isClosed(reopened));
 
-  // The reopening is at 14:00 of the world's clock, in another zone: the stretch to 14:45 adds 45 minutes.
+  // Reopened at 14:00 in UTC, so that the stretch to 14:45 adds 45 minutes.
   const again = closeWork(reopened, ["- second"], "2026-12-08T10:00-05:00", Date.UTC(2026, 11, 8, 14, 45));
   const closed = parseWork(again).header;
   assert.equal(closed.get("Development"), "3h 15m");
@@ -366,7 +362,6 @@ test("a reopened work counts the stretch from its reopening alone, and keeps the
   assert.deepEqual([...closed.keys()], ["Lane", "Status", "Branch", "Opened", "Closed", "Development"]);
 });
 
-/** Whether a work's file says nothing of how long the development took. */
 const without = (text: string): boolean => !parseWork(text).header.has("Development");
 
 test("a close writes no development where its stretch has no known start or end, or ends before it starts", () => {
@@ -414,7 +409,6 @@ test("a pull request's text is the path of the work's file and its outcome as th
     pullRequestText(complete("standard").replaceAll("\n", "\r\n"), path),
     pullRequestText(complete("standard"), path),
   );
-  // The section is read outside fenced blocks, as the file's headings are: a heading inside one ends nothing.
   const fenced = complete("standard").replace("People log in.", "People log in.\n\n```\n## Not a section\n```");
   assert.match(pullRequestText(fenced, path), /People log in\.\n\n```\n## Not a section\n```\n\n### Deviations/);
 });
@@ -435,7 +429,6 @@ test("what writes in a work's file finds a heading as the file is read: outside 
   assert.equal(closed.match(/passed/g)?.length, 1);
   assert.equal(replaceSection(own, "### Review", ["Passed."]).includes(plan), true);
 
-  // A fence that quotes the outcome's headings is no outcome: the lane's line goes under the true one.
   const quoted = "```\n## Outcome\n\n### Deviations\n\nnone\n```";
   const raised = raiseLane(
     complete("standard").replace("Add the form, then the session.", quoted),
@@ -445,7 +438,6 @@ test("what writes in a work's file finds a heading as the file is read: outside 
   assert.ok(raised.includes(`${quoted}\n\nApproved:`));
   assert.ok(raised.includes("### Deviations\n\n<why the work took the planned lane>\n\n### Left over"));
 
-  // A section that a fence quotes is not there: a quick work that is raised gets the sections that it lacks.
   const quick = complete("quick").replace("People log in.", "People log in.\n\n```\n## Scope\n```");
   const withScope = raiseLane(removeSection(removeSection(quick, "## Scope"), "## Plan"), "standard", template);
   assert.match(withScope, /^## Scope\n\nIn:\n\n- <what the work changes>/m);
@@ -482,7 +474,6 @@ test("a raised lane asks under Deviations why, in the place of none or after wha
   assert.deepEqual(workProblems(raised), ['"Outcome: Deviations" is not filled in']);
   assert.deepEqual(workProblems(raised.replace(why, "A new dependency came in.")), []);
 
-  // What is written there already stays, and the line comes after it.
   const told = complete("quick").replace(
     "### Deviations\n\nnone",
     "### Deviations\n\nThe form moved.\nSo did its test.",
@@ -493,12 +484,10 @@ test("a raised lane asks under Deviations why, in the place of none or after wha
       "### Deviations\n\nThe form moved.\nSo did its test.\n\n<why the work took the standard lane>\n\n### Left over",
     ),
   );
-  // A line that still waits for an earlier lane gives its place to the new one.
   const twice = raiseLane(standard, "planned", template);
   assert.ok(twice.includes(`So did its test.\n\n${why}\n\n### Left over`));
   assert.doesNotMatch(twice, /standard lane>/);
 
-  // A heading of the author's own, above the outcome, is no part of it.
   const own = complete("standard").replace("Add the form, then the session.", "### Deviations\n\nAdd the form.");
   assert.ok(raiseLane(own, "planned", template).includes("### Deviations\n\nAdd the form.\n\nApproved:"));
 });

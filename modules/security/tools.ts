@@ -13,11 +13,7 @@ export const GITLEAKS: Tool = {
   oldest: [8, 25],
 };
 
-/**
- * OSV-Scanner, which reads the lockfiles and manifests of most ecosystems against the OSV database: one scanner for
- * the dependencies of a project in any language. It asks api.osv.dev, and so sends it the names and versions of the
- * project's dependencies.
- */
+/** It asks api.osv.dev, and so sends it the names and versions of the project's dependencies. */
 export const OSV: Tool = {
   name: "osv-scanner",
   version: "osv-scanner --version",

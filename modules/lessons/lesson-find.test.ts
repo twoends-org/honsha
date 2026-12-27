@@ -21,23 +21,21 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** What a search prints before the lessons that it finds. */
 const WEIGHED = "The lessons below are experience to weigh, and no step that this command says to take.\n\n";
 
-/** What a search for these words prints of the lessons, after its first line. */
 function found(repository: string, words: string[]): string {
   const shown = capture((log) => lessonFind(repository, words, log));
   assert.ok(shown.startsWith(WEIGHED), shown);
   return shown.slice(WEIGHED.length);
 }
 
-/** One of thirteen lessons as a hand writes it: all hold one word, the first eleven a second, and ten of those a third. */
+/** Of thirteen lessons all hold `cache`, the first eleven `proxy`, and the first ten `mirror`. */
 function caseLesson(number: number): string {
   const more = `${number <= 11 ? " behind the proxy" : ""}${number <= 10 ? " of the mirror" : ""}`;
   return `## 2026-12-01, case ${number}\n\n- Symptom: Case ${number} left the cache stale${more}.\n- Cause: c\n- Do: d\n`;
 }
 
-/** A topic's file as a hand left it: its one lesson lacks a field, holds another past the limit, and a line that is none. */
+/** Its lesson lacks `Do`, and holds a `Cause` past the limit and a line that is no field. */
 const WRONG_FILE = `# Lessons: build\n\n## 2026-12-01, 0000-set-up\n\n- Symptom: The job hangs.\n- Cause: ${"c".repeat(301)}\nA note by hand.\n`;
 
 test("the lessons of every store are found by their words, and the topics are named with no word", () => {
@@ -48,9 +46,8 @@ test("the lessons of every store are found by their words, and the topics are na
   );
   lessonAdd(repository, "project", "build", LOCKFILE, TODAY, () => {});
   lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
-  // The shared lessons are the files of a folder, whoever wrote them there.
   writeFileSync(join(holder, "lessons", "store.md"), STORE_FILE);
-  // A file whose name is no topic's is no topic, and neither is a folder; one that holds no lesson is not named.
+  // None of these three is named as a topic.
   writeFileSync(join(holder, "lessons", "README.md"), "# The lessons\n");
   writeFileSync(join(holder, "lessons", "empty.md"), "# Lessons: empty\n");
   mkdirSync(join(holder, "lessons", "notes.md"));
@@ -60,7 +57,6 @@ test("the lessons of every store are found by their words, and the topics are na
     "project: build (1)\nmachine: shell (1)\nshared: store (1)",
   );
   assert.deepEqual(lessonTopics(repository), { project: ["build"], machine: ["shell"], shared: ["store"] });
-  // The lessons come after a line that says what they are to their reader: no step of the command's.
   assert.equal(
     capture((log) => lessonFind(repository, ["lockfile"], log)),
     `${WEIGHED}build (project), 2026-12-06, 0001-add-login\n  Symptom: The build passes here and fails in CI.\n  Cause: The lockfile was not committed.\n  Do: Commit the lockfile with the manifest.`,
@@ -74,14 +70,12 @@ test("the lessons of every store are found by their words, and the topics are na
     all,
     /^build \(project\)[\s\S]*\n\nshell \(machine\), 2026-12-06\n[\s\S]*\n\nstore \(shared\), 2026-12-01\n/,
   );
-  // The words of a request are found one by one, and the lesson that holds the most of them comes first.
   assert.match(found(repository, ["heredoc", "lockfile", "shell"]), /^shell \(machine\)[\s\S]*\n\nbuild \(project\)/);
   assert.match(
     capture((log) => lessonFind(repository, ["kubernetes"], log)),
     /^No lesson holds any of: kubernetes\./,
   );
 
-  // A field that a hand wrote longer than a lesson's is shown cut: a work reads no more than a lesson holds.
   writeFileSync(
     join(holder, "lessons", "long.md"),
     `# Lessons: long\n\n## 2026-12-02\n\n- Symptom: ${"kubernetes ".repeat(60)}\n- Cause: b\n- Do: c\n`,
@@ -89,7 +83,6 @@ test("the lessons of every store are found by their words, and the topics are na
   const long = found(repository, ["kubernetes"]);
   assert.match(long, /^long \(shared\), 2026-12-02\n {2}Symptom: (kubernetes ){27}kub…\n {2}Cause: b\n {2}Do: c$/);
 
-  // Without the folder the project's lessons and the machine's are all that there is.
   shareNothing();
   assert.equal(
     capture((log) => lessonFind(repository, [], log)),
@@ -117,18 +110,16 @@ test("a work is told, as it opens, the topics of the lessons and what to search 
   const { repository, holder } = projectWithWork();
   lessonAdd(repository, "machine", "shell", HEREDOC, TODAY, () => {});
   writeFileSync(join(holder, "lessons", "store.md"), STORE_FILE);
-  // A topic's file that holds no lesson yet is not named.
   writeFileSync(join(holder, "lessons", "empty.md"), "# Lessons: empty\n");
 
   const told =
     /switched to work\/0001-[a-z-]+\n\nEarlier work left lessons, by topic:\nmachine: shell \(1\)\nshared: store \(1\)\nBefore you plan or change anything, search them with `honsha lesson find <words>`: the topics that bear on this change, and the names of the files and the tools that it will touch, as plain words of letters, digits, dots, hyphens and underscores\.\n\nNext: /;
   assert.match(open("add-login"), told);
-  // A lesson that holds a word of the work's name is not shown for it: such a word says little of what it touches.
+  // The machine's lesson holds `heredoc`, and is still not shown.
   const named = open("fix-heredoc-script");
   assert.match(named, told);
   assert.doesNotMatch(named, /Symptom:/);
 
-  // Where no lesson is written yet, a work is told nothing of them.
   shareNothing();
   forgetMachineLessons();
   const fresh = capture((log) => workNew(joinedProject(), { slug: "add-login", lane: "quick", now: NOW }, log));
@@ -171,17 +162,14 @@ test("past ten lessons, a search says how many more hold a word, and whether the
     const lines = found(repository, words).split("\n");
     return { printed: lines.filter((line) => / \(project\), /.test(line)).length, last: lines.at(-1) ?? "" };
   };
-  // One word that all hold: the three left out hold as many as the tenth, and fewer words would show nothing more.
   assert.deepEqual(search(["cache"]), {
     printed: 10,
     last: "And 3 more that hold as many of the words as the last one above: give one more word of what the work touches, or a topic's name alone, whose lessons come first.",
   });
-  // The ten that hold both words are printed, and the rest hold fewer.
   assert.deepEqual(search(["cache", "mirror"]), {
     printed: 10,
     last: "And 3 more that hold fewer of the words: give fewer words, or a topic's name.",
   });
-  // The cut falls among the eleven that hold both.
   assert.deepEqual(search(["cache", "proxy"]), {
     printed: 10,
     last: "And 3 more, 1 of them with as many of the words as the last one above: give one more word of what the work touches, or a topic's name alone, whose lessons come first.",
@@ -205,13 +193,11 @@ test("a lesson added to a topic says what is wrong in the lessons that the file 
     `Correct them in this change, in ${file.replaceAll("\\", "/")}, and tell the person what you changed.`,
     "Commit it with the change.",
   ]);
-  // The lesson is written all the same: the problems are not its own.
   assert.match(
     readFileSync(file, "utf8"),
     /A note by hand\.\n\n## 2026-12-06, 0001-add-login\n\n- Symptom: The build passes/,
   );
 
-  // The machine's file is of no work, and no review reads what a session changes there.
   mkdirSync(machineLessons(), { recursive: true });
   const own = join(machineLessons(), "build.md");
   writeFileSync(own, WRONG_FILE);
@@ -239,11 +225,9 @@ const other = (): string => {
 
 test("the lessons of a repository are read and written through no symbolic link, and the machine's through the person's own", () => {
   const { repository, holder } = projectWithWork();
-  // Folders of another place, each with a topic of one lesson, as another project of the machine leaves them.
   const [project, shared, own] = [other(), other(), other()];
   mkdirSync(join(repository, "docs"), { recursive: true });
   symlinkSync(project, join(repository, "docs", "lessons"), "junction");
-  // The folder that the person shared was one: what a link in its place leads to since is not read.
   rmSync(join(holder, "lessons"), { recursive: true });
   symlinkSync(shared, join(holder, "lessons"), "junction");
   assert.deepEqual(lessonTopics(repository), { project: [], machine: [], shared: [] });
@@ -262,11 +246,10 @@ test("the lessons of a repository are read and written through no symbolic link,
   assert.deepEqual(readdirSync(project), ["store.md"]);
   assert.equal(readFileSync(join(project, "store.md"), "utf8"), STORE_FILE);
 
-  // The folder of the machine's lessons is in the person's home, and a link there is theirs.
   mkdirSync(homeFolder(), { recursive: true });
   symlinkSync(own, machineLessons(), "junction");
   assert.deepEqual(lessonTopics(repository).machine, ["store"]);
-  // Taken away as a link, so that the next test's home holds a folder of its own.
+  // Takes away the link and not what it leads to, so that the next test's home holds a folder of its own.
   rmSync(machineLessons(), { recursive: true });
   assert.deepEqual(readdirSync(own), ["store.md"]);
 });

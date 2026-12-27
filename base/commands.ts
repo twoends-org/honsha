@@ -6,9 +6,9 @@ import { hostEnvironment, spawnSync } from "./programs.ts";
 import type { Supervised } from "./supervise.ts";
 
 /**
- * The `sh` that comes with git on Windows, which has none of its own, or null where there is none. Git says where it
- * keeps its own programs, `<its folder>/ucrt64/libexec/git-core`, or `mingw64` in an older one: the `sh` of `bin` sets up what the one of
- * `usr/bin` runs, so it comes first.
+ * Windows has no `sh` of its own: this is the one that comes with git, whose programs lie in `ucrt64/libexec/git-core`
+ * of its folder, or `mingw64` in an older one. The `sh` of `bin` comes first, since it sets up what the one of
+ * `usr/bin` runs.
  */
 export function shellBeside(gitPrograms: string, exists: (path: string) => boolean = existsSync): string | null {
   // The paths are of Windows, read as such on whatever system this runs.
@@ -18,24 +18,22 @@ export function shellBeside(gitPrograms: string, exists: (path: string) => boole
 }
 
 /**
- * The command reaches `sh` in this variable, and `sh` reads it from there. As an argument it would not arrive as it
- * is written: on Windows two backslashes in a row come out as one, and a command of one word has its `*` filled in
- * before `sh` sees it.
+ * The command is given in a variable, since an argument would not arrive as it is written: on Windows two backslashes
+ * in a row come out as one, and a command of one word has its `*` filled in before `sh` sees it.
  */
 const COMMAND = "HONSHA_VERIFY_COMMAND";
 
 /**
- * The log reaches `sh` in this variable, and `sh` itself adds to the file. A file that this process opened for it
- * would not do: on Windows what `sh` and its own tools write to such a file is lost, and only what other programs
- * write is kept.
+ * `sh` itself adds to the log: where this process opened the file for it, on Windows what `sh` and its own tools write
+ * would be lost, and only what other programs write kept.
  */
 const LOG = "HONSHA_VERIFY_LOG";
 
 const SCRIPT = `exec >>"$${LOG}" 2>&1; eval "$${COMMAND}"`;
 
 /**
- * The shell of the commands: `sh` on every host, so that a command of the profile, written once, holds alike on each
- * machine that runs it, and is the shell that a session tries it in. Null where Windows has none.
+ * `sh` on every host, so that a command of the profile, written once, holds alike on each machine. Null where Windows
+ * has none.
  */
 export function shellOn(root: string): string | null {
   if (process.platform !== "win32") return "sh";
@@ -43,17 +41,14 @@ export function shellOn(root: string): string | null {
   return programs === null ? null : shellBeside(programs);
 }
 
-/** What to do where `shellOn` finds none. */
 export const NO_SHELL = "none was found beside git. Tell the person, who installs it";
 
-/** How a command of the profile ended: with a status, or with none, and then whether `sh` started, and what stopped it. */
 export type Ended = { status: number } | { status: null; started: boolean; why: string };
 
 /**
- * Runs one command of the profile in `sh`, from the root, and adds what it prints to a file. It is the project's own,
- * so it runs with the host's environment, as `sh` reads it. `shell` is another than the host's in the tests alone.
- * With a `limit`, in milliseconds, `sh` is stopped once it is past, with what it started; and so are they where this
- * process, or on Windows the one that launched it, is ended meanwhile: `supervise.ts` sees to both.
+ * The command is the project's own, so it runs with the host's environment. Past `limit`, in milliseconds, `sh` is
+ * stopped with what it started, and so it is where this process, or on Windows the one that launched it, is ended
+ * meanwhile.
  */
 export function runInShell(
   root: string,
@@ -72,7 +67,7 @@ export function runInShell(
     windowsHide: true,
   });
   if (error !== undefined) return { status: null, started: false, why: `the shell did not start: ${error.message}` };
-  // One that was ended itself says nothing.
+  // A supervisor that was ended itself says nothing.
   if (stdout.trim() === "") return { status: null, started: true, why: "what runs it was ended" };
   const ended = JSON.parse(stdout) as Supervised;
   if (ended.late)

@@ -11,13 +11,12 @@ test("the line names Node.js and the plugin by their whole paths, as the shell o
   const form = /^(& )?"([^"\\]+)" "([^"\\]+\/base\/start\.mjs)" cli host apply$/;
   const [, , node = "", script = ""] = form.exec(applyLine()) ?? [];
   assert.match(spawnSync(node, [script, "cli", "help"], { encoding: "utf8" }).stdout, /honsha host apply/);
-  // A bare name would be looked for in the project's folder by cmd, which refuses a line that begins with `&`.
   assert.match(
     applyLine("win32", "C:\\Program Files\\nodejs\\node.exe"),
     /^& "C:\/Program Files\/nodejs\/node\.exe" "/,
   );
   assert.match(applyLine("linux", "/usr/bin/node"), /^"\/usr\/bin\/node" "/);
-  // A session that runs it all the same is refused by the command itself. The project is on no host, so nothing is written.
+  // The project is on no host, so nothing is written even where the command does not refuse.
   const refused = spawnSync(node, [script, "cli", "host", "apply"], {
     cwd: joinedProject(),
     encoding: "utf8",

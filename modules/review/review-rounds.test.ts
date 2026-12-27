@@ -27,7 +27,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** The words of the error about round 1's record, after what is wrong with the file, its path with forward slashes. */
 function brokenRound(repository: string): { shown: string; again: string } {
   const shown = roundFile(repository, 1, "meta.json").replaceAll("\\", "/");
   const folder = shown.slice(0, -"/meta.json".length);
@@ -141,7 +140,6 @@ test("an answer that is kept and not recorded is recorded by the next review, be
     [1, 2],
   );
 
-  // Recorded first, it stays recorded when a gate then stops the review.
   runReview(repository);
   keep(repository, "reviewer", "fail");
   commitFile(repository, "honsha.json", `${JSON.stringify({ verify: ['node -e "process.exit(1)"'] })}\n`);
@@ -223,7 +221,6 @@ test("rounds have no limit: from the third that fails in a row the author is tol
         `Round ${number + 1} failed\\. Correct in one go .*, each behaviour with a test that fails without its correction, commit`,
       ),
     );
-    // One thing is told of it, and nothing of how many rounds a change takes as a rule.
     assert.doesNotMatch(told, /^slow /m);
     if (number < 2) assert.doesNotMatch(told, /rounds in a row have failed/);
     else
@@ -233,7 +230,6 @@ test("rounds have no limit: from the third that fails in a row the author is tol
       );
     commitFile(repository, fix, "fix\n");
   }
-  // A round that passes ends the row.
   runReview(repository);
   record(repository, "reviewer", "pass");
   commitFile(repository, "more.txt", "more\n");
@@ -284,9 +280,8 @@ test("the approach is looked at again where the next review records the round th
     runReview(repository),
     /^3 rounds in a row have failed\. .*tell them what made the change take so many/m,
   );
-  // No answer is recorded now, and nothing is said again.
   assert.doesNotMatch(runReview(repository), /rounds in a row have failed/);
-  // Nor where an answer is recorded of a round that is not complete yet: its checks are still to come.
+  // The round is made incomplete: its checks are still to come.
   const round = roundFile(repository, 4, "checks.json");
   assert.ok(existsSync(round));
   rmSync(round);

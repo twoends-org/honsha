@@ -1,8 +1,5 @@
-// What the person's `honsha host apply` saw of the host's settings, with its day. A host shows some of them to whoever
-// administers the repository alone, and the sessions work as an account that does not: what they are not shown they say by
-// this record. It is in the plugin's folder inside git's own, in the part that every worktree of the clone shares, and is
-// of one origin and one default branch: elsewhere it says nothing. A session can write there: the record tells the person
-// how things stood, and no gate and no guard may read it.
+// What the person's `honsha host apply` saw of the host's settings, and on which day, for the sessions, whose account
+// the host shows less to. A session can write this record, so no gate and no guard may read it.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
@@ -17,17 +14,17 @@ import { slashes } from "../../base/text.ts";
 
 const RECORD = "host-seen.json";
 
-/** A setting that was as the plugin wants it, on a day that the host showed it. */
+/** A setting that was as the plugin wants it on that day. */
 interface SeenSetting {
   day: string;
-  /** Of a rule, whom the host let pass it. None is here where it did not show it to the person's account either. */
+  /** Whom the host let pass a rule; absent where it did not show it to the person's account either. */
   passing?: string[];
 }
 
 export type Seen = Partial<Record<keyof Settings, SeenSetting>>;
 
 interface SeenRecord {
-  /** The origin and the branch that it is of, as a mark: an address may hold a password. */
+  /** A hash of the origin and the default branch, since an address may hold a password. */
   of: string;
   seen: Seen;
 }
@@ -50,7 +47,6 @@ const markOf = ({ root, profile }: Project): string =>
     .digest("hex")
     .slice(0, 16);
 
-/** What was seen of this repository. `problem` says what is wrong with the record, and the way out. */
 export function lastSeen(project: Project): { seen: Seen; problem?: string } {
   const file = join(sharedStateFolder(project.root), RECORD);
   if (!existsSync(file)) return { seen: {} };
@@ -62,7 +58,7 @@ export function lastSeen(project: Project): { seen: Seen; problem?: string } {
   }
 }
 
-/** Writes the record anew. Where it cannot, it gives what is wrong and the way out: what was set on the host stays set. */
+/** Gives what is wrong where it cannot write, and does not throw: what was set on the host stays set. */
 export function recordSeen(project: Project, seen: Seen): string | undefined {
   const folder = sharedStateFolder(project.root);
   const file = join(folder, RECORD);

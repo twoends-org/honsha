@@ -1,23 +1,20 @@
-// `honsha levels`: which model and which effort each activity of this project is at, by its profile and, for what the
-// profile leaves unsaid, by the plugin's defaults. The plugin itself puts its reviewers and assessors on `review`
-// alone: the others are said for whoever starts a session.
+// `honsha levels`: which model and effort each activity of this project is at, by its profile or by the plugin's
+// defaults. The plugin itself puts its reviewers and assessors on `review` alone: the others are said for whoever
+// starts a session.
 
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { ACTIVITIES, type Activity, type Profile, type Setting } from "../../base/profile.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { slashes } from "../../base/text.ts";
 
-/** What an activity is at, in a few words. The plugin names no model: one that is unsaid is the starting session's. */
 function settingLine({ model, effort }: Setting): string {
   return `model: ${model === undefined ? "that of the session that starts it" : `\`${model}\``}, effort: \`${effort}\``;
 }
 
-/** Each activity of the project with what it is at, in words. */
 export function activityLines({ activities }: Profile): { activity: Activity; line: string }[] {
   return ACTIVITIES.map((activity) => ({ activity, line: settingLine(activities[activity]) }));
 }
 
-/** With `json`, one object for another program: the model of an activity is null where the profile names none. */
 export function levels(folder: string, log: Log, json = false): void {
   const { root, profile } = projectAt(folder);
   if (json) {

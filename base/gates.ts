@@ -1,7 +1,5 @@
-// The gates that a change passes before its review, while its reviewers read and before its end, whichever modules give
-// them. One function runs them for every step, so that all pass a change through the same gates, in the same order, and
-// stop it in the same words. The end passes a change through all of them again: what a database of vulnerabilities knows
-// changes with no commit. A gate whose answer the same files cannot change may keep it, and says so itself.
+// The gates that a change passes before its review, while its reviewers read and before its end, run by one function in
+// one order. The end runs them all again, since what a database of vulnerabilities knows changes with no commit.
 
 import { changedFiles } from "./change.ts";
 import type { Change, Gate } from "./module.ts";
@@ -9,7 +7,6 @@ import type { Log, Project } from "./project.ts";
 import { forgetRead } from "./programs.ts";
 import { modulesOn } from "./registry.ts";
 
-/** Before anyone reads the change, while the reviewers read it, or as it ends. */
 type Step = "before" | "meanwhile" | "end";
 
 const isOf = (step: Step, gate: Gate): boolean => {
@@ -23,7 +20,6 @@ const gatesOf = ({ profile }: Project, step: Step): Gate[] =>
     .filter((gate) => isOf(step, gate))
     .toSorted((one, other) => one.order - other.order);
 
-/** What the gates that a change passed say of it. */
 export interface Gates {
   /** For the reviewers, one line each. */
   packed: string[];
@@ -31,14 +27,12 @@ export interface Gates {
   proves: string[];
 }
 
-/** What the gates that run while the reviewers read hold the change to, one line each: none where no such gate is on. */
 export const heldMeanwhile = (project: Project): string[] =>
   gatesOf(project, "meanwhile").flatMap((gate) => gate.meanwhile?.(project) ?? []);
 
 /**
- * Runs the gates of a step. It stops at the first that fails, and gives what it found as `problem`; each that passes says
- * so in a line. Whoever ran them looks again at what they were run on, and git is then asked again, though each gate took
- * what it had kept and started nothing.
+ * Stops at the first gate that fails, whose finding is the `problem`. What was read of git is forgotten after, even
+ * where no gate started a program, since the caller looks again at what the gates ran on.
  */
 export function runGates(project: Project, change: Change, step: Step, log: Log): Gates & { problem: string | null } {
   try {
@@ -62,7 +56,7 @@ function runEach(project: Project, change: Change, step: Step, log: Log): Gates 
   return { ...passed, problem: null };
 }
 
-/** The same where a gate that fails stops the command, after `stopped`, which says what cannot go on. */
+/** Throws at a gate that fails, after `stopped`, which says what cannot go on. */
 export function passGates(
   project: Project,
   change: Change,

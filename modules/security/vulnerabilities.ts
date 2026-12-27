@@ -1,6 +1,5 @@
-// The dependencies with a known vulnerability that a report of OSV-Scanner names, one for each hole of each package;
-// which of them a change brings in: those that the project did not hold before, in that package at any version; and the
-// same beside what the repository's host warns of, for the review of the upkeep. A hole that the change brings in is the person's alone to take, and the profile keeps what they took.
+// The known vulnerabilities of the dependencies: those that a report of OSV-Scanner names, those that a change brings
+// in, those that the person took, and those that the repository's host warns of.
 
 import { asList, asObject, asText, type Json, parseObject } from "../../base/json.ts";
 import type { Warning } from "../../base/module.ts";
@@ -8,16 +7,15 @@ import type { AcceptedVulnerability } from "./settings.ts";
 import { graver, gravityOf, type Gravity } from "./scan.ts";
 
 export interface Hole {
-  /** The package, as its ecosystem names it. */
   package: string;
   ecosystem: string;
   version: string;
-  /** The names that the databases give to the hole: that of a malicious package first, then the report's own. */
+  /** What the databases call the hole: the first is the name that is said. */
   names: string[];
   gravity: Gravity;
-  /** Who found it, and where, for whoever reads the line of several that look. */
+  /** Who found it, and where. */
   seen?: string;
-  /** The versions of the package that the database says correct the hole, and none where it names none. */
+  /** The versions that correct it, and none where the database names none. */
   corrected: string[];
 }
 
@@ -27,8 +25,8 @@ const texts = (value: unknown): string[] => asList(value).map(asText).filter(Boo
 const family = (ecosystem: string): string => ecosystem.split(":")[0] ?? "";
 
 /**
- * Whether two names, which one advisory gives, are of one package: a lockfile, the database, the host and the person may
- * each write it with other capitals, and one of PyPI with another sign between its words too.
+ * A lockfile, the database, the host and the person may each write a name with other capitals, and one of PyPI with
+ * another sign between its words too.
  */
 function isOnePackage(one: string, other: string, ecosystem: string): boolean {
   const plain = (name: string): string =>
@@ -36,7 +34,7 @@ function isOnePackage(one: string, other: string, ecosystem: string): boolean {
   return plain(one) === plain(other);
 }
 
-/** The versions that an entry of the database says correct it in this package. A range of commits names no version. */
+/** A range of `GIT` holds commits, and names no version. */
 function correctedIn(vulnerability: Json, name: string, ecosystem: string): string[] {
   return asList(vulnerability.affected)
     .map(asObject)
@@ -50,20 +48,17 @@ function correctedIn(vulnerability: Json, name: string, ecosystem: string): stri
     .filter(Boolean);
 }
 
-/** Whether a name is one that the database gives to a malicious package. */
 const isMalicious = (id: string): boolean => id.startsWith("MAL-");
 
-/** Names, each once. A package that is malicious is known by that name alone, whatever the severity: the first is said. */
+/** A malicious package is known by that name alone, whatever the severity, so it comes first. */
 function inOrder(names: string[]): string[] {
   const given = [...new Set(names)];
   return [...given.filter(isMalicious), ...given.filter((id) => !isMalicious(id))];
 }
 
 /**
- * Reads the report that `osv-scanner --format json` printed, which `file` names. A hole is one of a package's
- * `groups`, which hold under one entry the names that the databases give to the same hole; a report without groups
- * gives one for each entry. What is said by one name, of a package at one version, is one hole, as where two files name it. A report that is no JSON object
- * is said by its file and where it breaks, and none of its text.
+ * A hole is one of a package's `groups`, or one entry where the report has no groups, and the same one in two files is
+ * one hole. Throws on a report that is no JSON object, with its file and where it breaks, and none of its text.
  */
 export function readHoles(report: string, file: string): Hole[] {
   const holes = new Map<string, Hole>();
@@ -99,7 +94,7 @@ export function readHoles(report: string, file: string): Hole[] {
   return [...holes.values()];
 }
 
-/** The holes that the project did not hold before: another version of a package with the same hole brings nothing in. */
+/** Another version of a package with the same hole brings nothing in. */
 export function broughtIn(before: Hole[], after: Hole[]): Hole[] {
   return after.filter(
     (hole) =>
@@ -112,7 +107,6 @@ export function broughtIn(before: Hole[], after: Hole[]): Hole[] {
   );
 }
 
-/** The entry of the profile by which the person took this hole, under any of its names, or none. */
 export function takenBy(hole: Hole, accepted: AcceptedVulnerability[]): AcceptedVulnerability | undefined {
   return accepted.find(
     (entry) =>
@@ -121,14 +115,11 @@ export function takenBy(hole: Hole, accepted: AcceptedVulnerability[]): Accepted
   );
 }
 
-/**
- * How each vulnerability that the person took stands against a scan of all the project's dependencies, one line for
- * each: still there, with the versions that correct it now, or gone. `holes` is null where no scan read them.
- */
+/** `holes` is null where no scan read the dependencies. */
 export const acceptedSaid = (accepted: AcceptedVulnerability[], holes: Hole[] | null): string[] =>
   acceptedStand(accepted, holes).map(({ text }) => text);
 
-/** One that the person took, as it stands: with the hole that is still there, or null. */
+/** `hole` is null where no scan finds it, or none read the dependencies. */
 interface Accepted {
   text: string;
   entry: AcceptedVulnerability;
@@ -147,22 +138,20 @@ export function acceptedStand(accepted: AcceptedVulnerability[], holes: Hole[] |
   });
 }
 
-/** A hole in one line: `lodash 4.17.20, GHSA-35jh-r3h4-6jhm (high): corrected in 4.17.21`. */
 export function holeSaid({ package: name, version, names, gravity, corrected, seen }: Hole): string {
   const way = corrected.length > 0 ? `corrected in ${corrected.join(", ")}` : "no version corrects it";
   return `${name} ${version}, ${names[0]} (${gravity}): ${way}${seen === undefined ? "" : `. ${seen}`}`;
 }
 
-/** Whether the scan and the host speak of one thing: one package of one ecosystem, by one of the names of the hole. */
+/** An empty `ecosystem` is one that is not known, and tells no two apart. */
 const isSame = (hole: Hole, warning: Warning): boolean =>
   (warning.ecosystem === "" || family(warning.ecosystem) === family(hole.ecosystem)) &&
   isOnePackage(hole.package, warning.package, hole.ecosystem) &&
   hole.names.some((name) => warning.names.includes(name));
 
 /**
- * The holes that the scan of the folder found and those that the host warns of on the default branch, each once, with who
- * saw it: what both saw has the versions that either names, and the graver severity. The host does not say which version
- * the project holds. `scanned` is null where the scan read nothing, and `warnings` where the host did not say them.
+ * `scanned` is null where the scan read nothing, and `warnings` where the host did not say them. The host does not say
+ * which version the project holds.
  */
 export function togetherWith(scanned: Hole[] | null, warnings: Warning[] | null, host: string): Hole[] {
   const found = (scanned ?? []).map((hole) => {

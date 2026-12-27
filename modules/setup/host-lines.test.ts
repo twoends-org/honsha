@@ -50,7 +50,6 @@ test("a pipeline that names one of the project's checks is said to run it, and n
   assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [pipeline], []), [
     "ok       a pipeline of the repository runs `pnpm check`",
   ]);
-  // Pipelines are there and none names a check as the profile writes it: one may run it under another form.
   assert.deepEqual(pipelineLine(["pnpm test", "pnpm run lint"], [pipeline], []), [
     "unknown  whether a pipeline of the repository runs the project's checks: none names `pnpm test` or `pnpm run lint` as the profile writes them, and one may run them under another form",
   ]);
@@ -116,7 +115,6 @@ test("a pipeline is known on whatever host runs it, and what is not one is not r
   }
 });
 
-/** An answer of `spawnSync` that ended at its limit, as Node.js gives it. */
 const late = (): SpawnSyncReturns<string> =>
   ({
     status: null,
@@ -136,12 +134,11 @@ test("a host that gives no answer within the limit is asked nothing more, and sa
   assert.deepEqual(ask(["repos/{owner}/{repo}/vulnerability-alerts"]), silent);
   assert.equal(calls, 1);
   assert.deepEqual(unknownBy(silent), { unknown: "it gave no answer within 15 seconds" });
-  // An answer in time passes as it is, and another error gives its message, its texts left undefined by Node.js.
+  // Node.js leaves the texts of a program that could not be started undefined.
   const answered = { status: 0, stdout: "true\n", stderr: "" } as SpawnSyncReturns<string>;
   assert.deepEqual(asker(() => answered)(["x"]), { status: 0, stdout: "true\n", stderr: "" });
   const unstarted = { error: new Error("spawnSync gh ENOENT") } as unknown as SpawnSyncReturns<string>;
   assert.deepEqual(asker(() => unstarted)(["x"]), { status: null, stdout: "", stderr: "spawnSync gh ENOENT" });
-  // Where no time is left, nothing is asked.
   let none = 0;
   assert.deepEqual(asker(() => (none++, answered), 0)(["x"]), {
     status: null,
@@ -151,7 +148,6 @@ test("a host that gives no answer within the limit is asked nothing more, and sa
   assert.equal(none, 0);
 });
 
-/** A program of Node.js that answers after `ms` milliseconds, started as the doctor starts gh, within one second. */
 const after = (ms: number) =>
   asker(spawner([process.execPath, "-e", `setTimeout(() => console.log("true"), ${ms})`], process.cwd()), 1);
 

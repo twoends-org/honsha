@@ -68,7 +68,6 @@ test(
     });
     assert.equal(readFileSync(file, "utf8"), own);
     assert.ok(!existsSync(`${file}.own`));
-    // An old copy of the plugin's, held so, is not renewed, with no choice and with each.
     const old = oldCopy(repository, "commit-msg");
     const text = readFileSync(old, "utf8");
     await holding(old, () => {

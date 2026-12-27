@@ -33,8 +33,7 @@ test("what the shell itself writes is in the log and is shown, as what the progr
   assert.equal(wrote.passed, false);
   assert.match(wrote.lines.join("\n"), /^ {2}the-shell-wrote\n {2}and-to-its-errors\n {2}a-program-wrote$/m);
   assert.match(readFileSync(wrote.logFile, "utf8"), /^honsha verify, on no commit\nthe-shell-wrote\r?\n/);
-  // A program that is not there, and a command that the shell cannot read, say so in its words.
-  // The line that names the failed command holds its text too: what the shell said is among the indented ones.
+  // The line that names the failed command holds its text too: only the indented ones are what the shell said.
   assert.match(
     run(repository, ["no-such-program-of-honsha --flag"]).lines.join("\n"),
     /^ {2}.*no-such-program-of-honsha.*not found/m,

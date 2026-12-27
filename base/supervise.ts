@@ -1,27 +1,24 @@
-// Runs one command of the profile for `runInShell`, which waits for it with nothing else running, and so cannot end it
-// where it is ended itself: a suite of tests would go on alone, and one that hangs would hold the machine's files for days.
-// This process stands between the two. Whoever interrupts `honsha` on Windows ends all that descends from it, so this one
-// does not: it is started by another, which leaves at once. It ends the command, with all that the command started, once
-// `honsha` is gone, or its time is past; and it says on its stdout how the command ended, as JSON.
+// Runs one command of the profile for `runInShell`, which only waits: this process ends the command, with all that it
+// started, once its time is past or `honsha` is gone, since a suite that hangs would hold the machine's files for days.
+// Whoever interrupts `honsha` on Windows ends all that descends from it, so this process is started by another, which
+// leaves at once.
 
 import { hostEnvironment, isThere, spawn, spawnSync } from "./programs.ts";
 
-/** What the process says: a status, or none, and why. */
+/** Written on stdout as JSON. */
 export interface Supervised {
   status: number | null;
-  /** Whether the time was past. */
   late: boolean;
   /** What kept the shell from starting, or null. */
   error: string | null;
 }
 
-/** How often it looks whether the others are there still. */
 const EVERY_MS = 1000;
 
-/** Ends a program and what it started. Elsewhere than on Windows these are its group, which it was started as. */
+/** Elsewhere than on Windows the program was started as a group of its own, which `-pid` names. */
 function endTree(pid: number): void {
   if (process.platform === "win32") {
-    // This process has no console to share, and a program that is started from it as it is opens a window.
+    // This process has no console to share: without `windowsHide` the program would open a window.
     spawnSync("taskkill", ["/PID", String(pid), "/T", "/F"], { stdio: "ignore", windowsHide: true });
     return;
   }
@@ -33,8 +30,8 @@ function endTree(pid: number): void {
 }
 
 /**
- * `honsha` is the process that waits for the command, and `launcher` the one that waits for it, or 0 where its end says
- * nothing: on Windows a launcher stays for as long as what it started, so where it is gone the command was interrupted.
+ * `launcher` is the process that waits for `honsha`, or 0 where its end says nothing. On Windows a launcher stays for
+ * as long as what it started, so where it is gone the command was interrupted.
  */
 function supervise(shell: string, script: string, limit: number, honsha: number, launcher: number): void {
   const isWindows = process.platform === "win32";
@@ -54,13 +51,13 @@ function supervise(shell: string, script: string, limit: number, honsha: number,
     if (child.pid !== undefined) endTree(child.pid);
     process.exit(1);
   };
-  // `honsha` alone reads this stdout, so a space that cannot be written there says that it is gone. Its number would not:
-  // one that ended keeps it until whoever started it asks how, and another program may take it then.
+  // `honsha` alone reads this stdout, so a space that cannot be written says that it is gone. Its number would not: an
+  // ended process keeps it until whoever started it asks how it ended, and another program may take it then.
   process.stdout.on("error", stop);
   const looks = setInterval(() => {
     process.stdout.write(" ");
     if (launcher === 0 || isThere(launcher)) return;
-    // First the one that would take the end of the command for an answer of it, and write that down.
+    // `honsha` goes first: it would take the end of the command for its answer, and write that down.
     if (isThere(honsha)) process.kill(honsha, "SIGKILL");
     stop();
   }, EVERY_MS);

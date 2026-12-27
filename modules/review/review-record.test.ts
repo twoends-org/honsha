@@ -17,11 +17,9 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A report of the commit that passes and answers the first criterion with these words. */
 const passWith = (repository: string, answer: string): string =>
   `pass ${head(repository).slice(0, 10)}\n\n## Criteria\n\n1. ${answer}\n\n## Findings\n\nnone\n`;
 
-/** A work of three criteria whose last round passed and verified the first alone, and what its record said. */
 function partlyVerified(): { repository: string; recorded: string } {
   const repository = workWithChange();
   editWork(repository, (text) =>
@@ -40,7 +38,6 @@ const UNVERIFIED = `The last round did not verify 2 of the 3 acceptance criteria
      the report gives no answer
 Tell the person each one, with the reason and the proof that you have of it, or that it is missing: they decide.`;
 
-/** A work in a worktree of its own, with its first round built, and the path of the round's pack. */
 function inWorktree(): { tree: string; pack: string } {
   const main = workWithChange();
   mustGit(main, "switch", "--quiet", "--detach");
@@ -86,7 +83,6 @@ test("an answer that a hand left where the kept ones are is recorded only where 
     recordKept,
     /^Error: the report is of commit 0000000, and round 1 is of [0-9a-f]{7}: it is not this round's$/,
   );
-  // Neither was recorded, and the round still waits for its reviewer.
   assert.ok(!existsSync(roundFile(repository, 1, "reviewer.md")));
   assert.deepEqual(readRounds(repository, NAME)[0]?.reports, {});
 });
@@ -147,7 +143,6 @@ test("what the security reviewer names as there before is counted at its record 
     checked,
   );
 
-  // A report that names nothing there adds no line, to the record or to the check.
   const plain = workWithChange("auth.js");
   runReview(plain);
   record(plain, "reviewer", "pass");
@@ -162,11 +157,10 @@ test("each criterion that the last round did not verify is said as the round pas
   const { repository, recorded } = partlyVerified();
   assert.ok(recorded.endsWith(`\n\n${UNVERIFIED}`), recorded);
   const checked = capture((log) => workCheck(repository, log));
-  // Before what changed since the approval, which the close's lines have the session show as it is.
+  // What changed since the approval comes last: the close sends the session to "the lines above".
   assert.ok(checked.includes(`\n\n${UNVERIFIED}\n\nWhat the work asks has changed since`), checked);
   assert.match(checked, /^The work can be closed: /m);
 
-  // Where every criterion is met, neither says a word of it.
   const whole = workWithChange();
   runReview(whole);
   assert.doesNotMatch(record(whole, "reviewer", "pass"), /did not verify/);
@@ -275,7 +269,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
   assert.doesNotMatch(readFileSync(roundFile(repository, 1, "pack.md"), "utf8"), /Changed since the plan/);
   record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — the criterion is not met");
   const approved = mustGit(repository, "log", "--format=%h", "-1", "--", `docs/work/${NAME}.md`);
-  // The author words the criterion to fit what was built: nothing refuses it, and nobody is left without seeing it.
+  // The author words the criterion to fit what was built.
   editWork(repository, (text) => text.replace("1. It is done.", "1. It is begun."));
   runReview(repository);
   assert.match(

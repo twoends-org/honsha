@@ -23,8 +23,8 @@ interface Tip {
 const ORIGIN = "refs/remotes/origin/";
 
 /**
- * The tips that git lists, a line for each: the commit, one space or tab, and the ref, which gives the branch's name
- * less what `under` says. The name is taken as git holds it: a sign that it allows there can pass for a space.
+ * Each line is a commit, one space or tab, and a ref. The name is taken as git holds it: a sign that git allows there
+ * can pass for a space.
  */
 function tipsOf(listed: string, under: string): Tip[] {
   return listed.split("\n").flatMap((line) => {
@@ -35,13 +35,12 @@ function tipsOf(listed: string, under: string): Tip[] {
 }
 
 /**
- * The branches that origin lists. Their names go back to git as words of a command: one that no branch can have, as
- * with a colon, would say where to write here, and is passed over.
+ * The names go back to git as words of a command, where one with a colon would say where to write here: one that no
+ * branch can have is passed over.
  */
 export const originTips = (listed: string): Tip[] =>
   tipsOf(listed, "refs/heads/").filter(({ name }) => !/[:*?[\\^~\s]/.test(name));
 
-/** The branches that this clone holds under a folder of refs. */
 function tipsUnder(root: string, folder: string): Tip[] {
   const listed = gitValue(root, "for-each-ref", "--format=%(objectname) %(refname)", folder);
   if (listed === null) throw new Error(`git could not list the branches under ${folder}`);
@@ -49,9 +48,8 @@ function tipsUnder(root: string, folder: string): Tip[] {
 }
 
 /**
- * Origin's branches as they are there now, with their commits brought here, or null where origin does not answer. No ref
- * of origin's moves for it, but the default branch's: one that the host deleted is not named, and one that
- * `honsha work clear` cleared here does not come back.
+ * Origin's branches as they are now, with their commits brought here, or null where origin does not answer. No ref of
+ * origin's moves but the default branch's, so that one that `honsha work clear` cleared here does not come back.
  */
 export function askOrigin(root: string, defaultBranch: string): Tip[] | null {
   if (!askingOrigin(root, ["fetch", "--quiet", "origin", defaultBranch]).ok) return null;
@@ -80,10 +78,9 @@ export function keptOfOrigin(root: string): Tip[] {
 const MERGED = /^[0-9a-f]{40,}\0/;
 
 /**
- * What the merge of `commit` into the default branch, as it is now, would change there, or null where the two share no
- * commit: nobody merges such a branch. A shallow clone may only lack the commit that they share, and then it is said. Git makes the merge with no ref, index or file of the folder touched: it only
- * writes what comes of it among its objects. It follows a file that the default branch moved, and passes over the
- * repository's attributes, since one can name a program that merges a file.
+ * What the merge of `commit` into the default branch, `held`, would change there, or null where the two share no
+ * commit. Git touches no ref, index or file of the folder for it, and passes over the repository's attributes, since
+ * one can name a program that merges a file.
  */
 function mergeOf(root: string, attributes: string, held: string, commit: string): Omit<OtherBranch, "places"> | null {
   const options = ["--write-tree", "-z", "--name-only", "--no-messages"];
@@ -103,11 +100,9 @@ function mergeOf(root: string, attributes: string, held: string, commit: string)
 }
 
 /**
- * The branches, here and among `ofOrigin`, whose merge would change on the default branch a file that `wanted` takes,
- * and those of which git cannot say it. `held` is the default branch's ref, and `passedOver` names the branches that
- * are none of these. A branch that was merged changes nothing any more, by a squash too: where both sides made the same
- * change git takes it once. Where the same lines changed again since a squash they are in conflict, and the branch is
- * named until it is deleted: that is a limit which the person took, and `conflicts` lets the reader see it.
+ * A branch that was merged changes nothing any more, by a squash too: git takes once the change that both sides made.
+ * Where the same lines changed again since a squash they are in conflict, and the branch is named until it is deleted:
+ * the person took that limit, and `conflicts` lets the reader see it.
  */
 export function branchesThatChange(
   root: string,

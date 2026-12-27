@@ -8,7 +8,6 @@ import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./
 
 isolateGit();
 
-/** A project whose first commit holds no profile, on the branch `side`, and whose second, on main, holds one. */
 function projectWithOlderBranch(): string {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "# A project\n");
@@ -23,12 +22,10 @@ test("the copy of the plugin that Claude Code installed is told by its folder: t
     commit: "0a1b2c3d4e5f",
     name: "a-plugin@a-marketplace",
   });
-  // A clone, as in development, is named by no commit: its git says which one runs, and the doctor asks it.
   assert.equal(installed(join("home", "projects", "a-plugin")), null);
   assert.equal(installed(join(cache, "a-marketplace", "a-plugin", "1.2.0")), null);
 });
 
-/** Whether a path is on another host, for a session on Windows in this folder. */
 const fromWindows = (path: string, folder = "C:\\work"): boolean => onAnotherHost(path, folder, "win32");
 
 test("a path on another host is told on Windows, but for a share that holds the session's folder and a drive in the long form", () => {
@@ -45,7 +42,6 @@ test("a path on another host is told on Windows, but for a share that holds the 
   assert.equal(fromWindows("a.txt", "\\\\host\\share\\work"), false);
   assert.equal(fromWindows("//HOST/share/other", "\\\\host\\share\\work"), false);
   assert.equal(fromWindows("//host/other/a", "\\\\host\\share\\work"), true);
-  // A share in its long form is the same one, and another host's in that form is not.
   const long = "\\\\?\\UNC\\host\\share\\work";
   assert.equal(fromWindows(`${long}\\a`, "\\\\host\\share\\work"), false);
   assert.equal(fromWindows("\\\\host\\share\\a", long), false);
@@ -108,7 +104,6 @@ test("a profile that is a link is no profile: its folder has not joined, and the
   symlinkSync(outside, join(folder, "honsha.json"), "junction");
   assert.equal(holdsProfile(folder), false);
   assert.equal(findProjectRoot(folder), null);
-  // A folder of that name is none either, and a folder that is not there holds none.
   mkdirSync(join(outside, "honsha.json"));
   assert.equal(holdsProfile(outside), false);
   assert.equal(holdsProfile(join(outside, "gone")), false);

@@ -1,15 +1,12 @@
 #!/bin/sh
 # honsha:pre-push
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
-# Refuses a push to the default branch, once it exists on the remote, and a push that is not a fast-forward. The
-# default branch is the profile's, and the one that the remote names as its own where git knows it. A hook that the
-# repository had before this one is kept beside it as `pre-push.own`, and runs after it where this one lets the push
-# through, with what git gave. Where the repository holds no profile, in the folder or in the last commit, the plugin
-# has nothing to say: a branch from before the project joined, or a project that left.
+# Refuses a push to the default branch, once the remote has it, and one that is no fast-forward. That branch is the
+# profile's, and the one that the remote names too. A repository without a profile is left alone, and its own earlier
+# hook, kept as `pre-push.own`, runs after this one.
 
 root=$(git rev-parse --show-toplevel) || exit 1
-# A profile is a file, in the folder or in the last commit. A symbolic link is none: one that a repository holds may
-# lead out of it.
+# A symbolic link is no profile: it may lead out of the repository.
 in_folder() {
   [ ! -L "$root/honsha.json" ] && [ -f "$root/honsha.json" ]
 }
@@ -24,7 +21,6 @@ if ! in_folder && ! in_commit; then
   cat >/dev/null
   exit 0
 fi
-# The profile of the folder, and the last commit's where the folder has lost it.
 branch=$({ { in_folder && cat "$root/honsha.json" 2>/dev/null; } || git show HEAD:honsha.json 2>/dev/null; } |
   sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
 [ -n "$branch" ] || branch=main
@@ -38,7 +34,7 @@ is_zero() {
   esac
 }
 
-# What git says of the push is read once and kept, for the repository's own hook to read it too.
+# Kept whole, since the repository's own hook has to read it too.
 pushed=$(cat)
 while read -r local_ref local_sha remote_ref remote_sha; do
   if is_zero "$remote_sha"; then

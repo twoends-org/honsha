@@ -15,7 +15,6 @@ const SAME = RUNS.padEnd(40, "0");
 const LATER = "a".repeat(40);
 const DAY = "2026-12-24";
 
-/** A folder as the one of the copy that Claude Code installs, with where its repository is. */
 function copyAt(commit: string, repository?: string): string {
   const folder = join(temporaryFolder(), "honsha", "honsha", commit);
   mkdirSync(join(folder, ".claude-plugin"), { recursive: true });
@@ -23,7 +22,6 @@ function copyAt(commit: string, repository?: string): string {
   return folder;
 }
 
-/** Someone who answers with one commit, and counts how many times it was asked. */
 function answering(commit: string | null): { ask: () => string | null; times: () => number } {
   let times = 0;
   return { ask: () => ((times += 1), commit), times: () => times };

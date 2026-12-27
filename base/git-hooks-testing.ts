@@ -14,7 +14,6 @@ export function joinedRepository(): string {
   return repository;
 }
 
-/** A repository with the guard, one commit on `main`, and a remote that holds it. */
 export function guardedClone(): string {
   const remote = temporaryOrigin();
   const clone = joinedRepository();
@@ -24,10 +23,9 @@ export function guardedClone(): string {
   return clone;
 }
 
-/** The drafts that the plugin writes beside a hook before it renames one: none is left where it gave up. */
+/** What the plugin writes beside a hook before it renames it. */
 export const drafts = (hooks: string): string[] => readdirSync(hooks).filter((name) => name.endsWith(".honsha"));
 
-/** An old copy of the plugin's hook: its line, and not its text of today. */
 export function oldCopy(repository: string, name: "pre-push" | "commit-msg"): string {
   const file = join(repository, ".git", "hooks", name);
   mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
@@ -35,7 +33,6 @@ export function oldCopy(repository: string, name: "pre-push" | "commit-msg"): st
   return file;
 }
 
-/** A hook of the repository's own, which adds to `ran.txt` what git gave it and ends as it is told. */
 export function ownHook(repository: string, name: string, ending = "exit 0"): string {
   const file = join(repository, ".git", "hooks", name);
   mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
@@ -49,14 +46,12 @@ export function ownHook(repository: string, name: string, ending = "exit 0"): st
 export const ran = (repository: string): string =>
   existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
 
-/** A repository where git looks for the hooks in the folder that `value` names. */
 export function elsewhere(value = ".githooks"): string {
   const repository = temporaryRepository();
   mustGit(repository, "config", "core.hooksPath", value);
   return repository;
 }
 
-/** Every file under a folder, with its text and mode: what the plugin must leave as it was. */
 function filesOf(folder: string): string[] {
   if (!existsSync(folder)) return [];
   return readdirSync(folder, { recursive: true, withFileTypes: true }).map((entry) => {
@@ -66,7 +61,7 @@ function filesOf(folder: string): string[] {
   });
 }
 
-/** The state of the commit check, found and then with the person's choice given, which changes nothing there. */
+/** The state of the `commit-msg` hook. It also asserts that no choice of the person's changes anything there. */
 export function foundElsewhere(repository: string): FoundHook {
   const folder = join(repository, ".githooks");
   const before = filesOf(folder);

@@ -24,9 +24,7 @@ isolateGit();
 
 const PASSES = 'node -e "process.exit(0)"';
 const WORK = "0001-add-login";
-/** The modules that a project can go without. */
 const NAMES = allModules().flatMap(({ name, always, host }) => (always === true || host !== undefined ? [] : [name]));
-/** Those of a host, which a profile names by its `provider`. */
 const HOSTS = allModules().flatMap(({ name, host }) => (host === undefined ? [] : [name]));
 
 interface Ended {
@@ -34,7 +32,6 @@ interface Ended {
   shown: string;
 }
 
-/** A session's side of the plugin in one repository: what it runs, and what its hooks let through. */
 function sessionOf(plugin: string, repository: string) {
   const start = (args: string[], input: string): Promise<Ended> =>
     new Promise((ended) => {
@@ -50,7 +47,6 @@ function sessionOf(plugin: string, repository: string) {
     start([name], JSON.stringify({ cwd: repository, ...input }));
   return {
     hook,
-    /** Runs a command that has to pass, and gives what it printed. */
     async honsha(command: string, input = ""): Promise<string> {
       const { status, shown } = await start(["cli", ...command.split(" ")], input);
       assert.equal(status, 0, `honsha ${command}\n${shown}`);
@@ -70,7 +66,6 @@ function sessionOf(plugin: string, repository: string) {
 
 type Session = ReturnType<typeof sessionOf>;
 
-/** Starts each agent that a command named, as the platform does, and has it answer that all is well. */
 async function answered({ hook }: Session, shown: string, answer: () => string): Promise<string[]> {
   const agents = [...shown.matchAll(/^ {2}(honsha:[a-z-]+) {3}(Pack: .+)$/gm)];
   // They run together, as a session starts them.
@@ -84,7 +79,6 @@ async function answered({ hook }: Session, shown: string, answer: () => string):
   return Promise.all(each);
 }
 
-/** Carries a change of a sensitive file from its beginning to its end, with what the modules that are there ask. */
 async function wholeChange(plugin: string, repository: string, there: (name: string) => boolean): Promise<void> {
   const origin = temporaryOrigin();
   givenOrigin(repository, origin);
@@ -98,7 +92,6 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
   await honsha("modules");
   await honsha("doctor");
 
-  // Outside a work the edits are the flow's to refuse, and what of git is the person's alone is the guards'.
   assert.equal(await session.edits("auth.js"), there("flow") ? 2 : 0);
   assert.equal(await session.runs("git push origin main"), there("guards") ? 2 : 0);
   assert.equal(await session.runs("git status"), 0);
@@ -122,7 +115,6 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
     if (!there("flow")) await honsha("review ask", "Let people log in.\n\n1. A person logs in.\n");
     const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
     const shown = await honsha("review");
-    // The checks run while the agents read, where a module gives them.
     assert.equal(shown.includes("`honsha review checks`"), there("quality"));
     const [agents] = await Promise.all([
       answered(session, shown, () => `pass ${head}\n\n## Criteria\n\n1. met: auth.js:1\n\n## Findings\n\nnone\n`),
@@ -139,7 +131,6 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
     mustGit(repository, "merge", "--quiet", "--no-ff", "--no-verify", `work/${WORK}`);
     await honsha("work clear");
   } else if (there("review") && there("guards")) {
-    // The session pushes the branch of the change, and the person merges it.
     assert.match(await session.refused("publish"), /by the module `guards`, the default branch is the person's/);
   } else if (there("review")) {
     assert.match(await honsha("publish"), /^pushed {3}main, on /m);
@@ -147,7 +138,7 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
   }
 
   if (!there("upkeep")) return;
-  // The branch that a change is read from is where origin has it.
+  // A change is read from the default branch as `origin` has it.
   mustGit(repository, "push", "--quiet", "--no-verify", "origin", "main");
   mustGit(repository, "fetch", "--quiet", "origin");
   const gathered = await honsha("upkeep");
@@ -171,7 +162,6 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
 
 const projectWithout = (modulesOff: string[]): string => joinedProject({ verify: [PASSES], modulesOff });
 
-/** The plugin in a folder of its own, without the folders of these modules. */
 function pluginWithout(names: string[]): string {
   const plugin = temporaryFolder();
   for (const part of ["base", "modules", "bin", "package.json"])
@@ -186,7 +176,6 @@ describe("the plugin without a module", { concurrency: 8 }, () => {
     test(`a change goes from its beginning to its end where \`${name}\` is off`, async () => {
       const repository = projectWithout([name]);
       await wholeChange(PLUGIN_ROOT, repository, (each) => each !== name);
-      // Its commands and its agents are refused there, by what is off.
       const session = sessionOf(PLUGIN_ROOT, repository);
       const module = allModules().find((each) => each.name === name);
       const commands = (module?.commands ?? []).map(async ({ name: command }) => {
@@ -210,7 +199,6 @@ describe("the plugin without a module", { concurrency: 8 }, () => {
     ]);
   });
 
-  // Where a folder is gone, its module gives nothing, as where it is off: what is left has to load, and to run alone.
   for (const name of NAMES) {
     test(`the plugin loads and runs without the folder of \`${name}\``, async () => {
       // Its keys are unknown where its folder is gone, and the profile names none.
@@ -247,7 +235,6 @@ describe("the plugin without a module", { concurrency: 8 }, () => {
     await session.hook("hook-start", {});
     const hook = (name: string): string => join(repository, ".git", "hooks", name);
     for (const name of ["pre-push", "commit-msg", "pre-commit"]) assert.ok(existsSync(hook(name)), name);
-    // A change that turns a module off is held to it until the default branch has it.
     writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ modulesOff: ["guards"] })}\n`);
     await session.hook("hook-start", {});
     assert.ok(existsSync(hook("pre-push")));

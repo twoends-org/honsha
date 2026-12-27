@@ -1,15 +1,11 @@
-// The checks that a project's works put off, in `docs/checks.md`: each an item of a list with its day, who answers for
-// it and what to look at. The work that puts one off writes it, and the one that settles it takes it out, so the file
-// holds what is still to be looked at, and is not there where nothing is. `honsha doctor` names each on its day. This
-// file works on text alone.
+// The checks that a project put off, in `docs/checks.md`, each with its day, who answers for it and what to look at.
+// The work that settles one takes it out, so the file is not there where nothing waits.
 
 import { isDay } from "../../base/days.ts";
 import { oneLine } from "../../base/text.ts";
 
-/** Where a project keeps the checks that it put off, from its root. */
 export const CHECKS_FILE = "docs/checks.md";
 
-/** The one form of a check, as its author writes it. */
 export const CHECK_FORM = "- <YYYY-MM-DD>, <who answers for it>: <what to look at>";
 
 interface Check {
@@ -19,18 +15,18 @@ interface Check {
   what: string;
 }
 
-/** The mark that opens an item, with the spaces before it: those of an item inside another are more. */
+/** The spaces before the mark tell an item that is inside another. */
 const MARK = /^(\s*)(?:[-*+]|\d{1,9}[.)])\s+(?=\S)/;
-/** A day where one of a check stands: after a mark that opens no item, as a hyphen with no space or a table's bar. */
+/** A day after a mark that opens no item, as a hyphen with no space or a table's bar. */
 const STRAY = /^\s*[-*+|]\s*\d{4}-\d{2}-\d{2}/;
 const OPENS_WITH_DAY = /^\d{4}-\d{2}-\d{2}/;
 const CHECK = /^(\d{4}-\d{2}-\d{2}), ([^\s:][^:]*): (\S.*)$/;
 
 /**
- * The items of the lists of a text, each on one line. A line that follows one with no empty line between is its own,
- * but for an item inside it that opens with a day, which is a check too, and for a line that is not set in and has the
- * whole form of a check. That one, and any that opens with a day and is no item, is given as a stray one, whole: a
- * check that nobody would be told of otherwise.
+ * A line right after an item is a part of it, but for a stray one, and so is an item set in deeper that does not open
+ * with a day. Stray is what could pass for a check and is no item, since nobody would be told of it otherwise: a day
+ * after a mark that opens no item, a line that opens with a day where no item is open, and one that is not set in and
+ * has the whole form of a check.
  */
 function itemsOf(text: string): { text: string; stray: boolean }[] {
   const items: { lines: string[]; stray: boolean }[] = [];
@@ -52,7 +48,7 @@ function itemsOf(text: string): { text: string; stray: boolean }[] {
   return items.map(({ lines, stray }) => ({ text: oneLine(lines.join("\n")), stray }));
 }
 
-/** The checks of the file's text, the nearest day first, and the items that are none, as they are written. */
+/** `checks` has the nearest day first; `wrong` holds the items that are none, as they are written. */
 export function readChecks(text: string): { checks: Check[]; wrong: string[] } {
   const checks: Check[] = [];
   const wrong: string[] = [];

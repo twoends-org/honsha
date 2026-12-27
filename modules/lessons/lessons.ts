@@ -1,25 +1,15 @@
-// A lesson is what a piece of work paid to learn, written so that the next one does not pay again: what was seen, why
-// it happened, what to do. Lessons are kept by topic, one file for each, in three stores: the project's, committed
-// with the work that learnt it; the machine's, for what is true of the tools here and of no project; and the shared
-// ones, for what holds for more projects than one. The machine's are in the plugin's folder of the person's home; the
-// shared ones are in the folders that the person named (`shared.ts`), where they named any. This file holds the parts
-// that work on text alone.
+// The lessons as text: the form of one, the file of a topic, and how a topic that two sides changed is mended.
 
 import { bareText, cut, oneLine } from "../../base/text.ts";
 
-/** Where a project keeps its lessons, from its root. */
 export const LESSONS_FOLDER = "docs/lessons";
 
-/** Where the machine's lessons are, in the plugin's folder of the person's home. */
+/** In the plugin's folder of the person's home. */
 export const MACHINE_LESSONS = "lessons";
 
-/**
- * The most lessons that a topic holds. A full topic is rewritten before it grows, on the person's yes: two lessons
- * become one, or one goes.
- */
 export const TOPIC_CAP = 10;
 
-/** The most characters of one field. A lesson that needs more is two lessons, or a document of the project. */
+/** In characters: a lesson that needs more is two lessons, or a document of the project. */
 export const FIELD_LIMIT = 300;
 
 export const STORES = ["project", "machine", "shared"] as const;
@@ -43,7 +33,7 @@ export interface Lesson {
 const TOPIC = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 const TOPIC_LIMIT = 30;
 
-/** Whether a name is a topic's: a file of a store under another name, the notes of a shared folder for instance, is no topic. */
+/** A file of a store under another name is no topic: a shared folder may hold its owner's notes. */
 export function isTopic(name: string): boolean {
   return TOPIC.test(name) && name.length <= TOPIC_LIMIT;
 }
@@ -56,7 +46,6 @@ export function checkTopic(topic: string): void {
   }
 }
 
-/** Reads the three fields of a lesson as its author gives them: one line each, `Symptom:`, `Cause:` and `Do:`. */
 export function parseFields(text: string): Omit<Lesson, "heading"> {
   const found = new Map<Field, string>();
   const problems: string[] = [];
@@ -90,11 +79,10 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
   return { symptom: found.get("Symptom") ?? "", cause: found.get("Cause") ?? "", do: found.get("Do") ?? "" };
 }
 
-/** The two lines of a topic's file that its readers are shown: a lesson's heading, and a field of it. */
 const HEADING_LINE = /^## (.+)$/;
 const FIELD_LINE = /^- (Symptom|Cause|Do): (.*)$/;
 
-/** The lessons of a topic's file. A lesson is a `## ` heading and what follows it; a field that is not there is empty. */
+/** A field that a lesson lacks is empty. */
 export function parseTopic(text: string): Lesson[] {
   const lessons: Lesson[] = [];
   for (const line of text.split(/\r?\n/)) {
@@ -117,20 +105,20 @@ function renderLesson(lesson: Lesson): string[] {
   return [`## ${lesson.heading}`, "", `- Symptom: ${lesson.symptom}`, `- Cause: ${lesson.cause}`, `- Do: ${lesson.do}`];
 }
 
-/** Whether two symptoms are one, whatever their case, their spaces and their marks. One that says nothing is none. */
+/** Case, spaces and punctuation do not count, and two empty symptoms are not the same. */
 export const sameSymptom = (one: string, other: string): boolean =>
   bareText(one) !== "" && bareText(one) === bareText(other);
 
 /**
- * What is wrong with a topic's file, by what its readers would miss: the commands write a file that has none of
- * this, and a hand may write one that does. What stands under the title, before the first lesson, is its author's.
+ * The commands write no file with these problems, but a hand may. What stands under the title, before the first lesson,
+ * is its author's and is no problem.
  */
 export function topicProblems(text: string): string[] {
   const lessons = parseTopic(text);
   if (lessons.length === 0) {
     return ["it holds no lesson: a lesson is a `## ` heading and three lines, `- Symptom: `, `- Cause: ` and `- Do: `"];
   }
-  // The lines of each lesson that are no field of it, in the order of the lessons.
+  // The lines that are no field, by the index of their lesson.
   const stray: string[][] = [];
   for (const line of text.split(/\r?\n/)) {
     if (HEADING_LINE.test(line)) stray.push([]);
@@ -138,9 +126,9 @@ export function topicProblems(text: string): string[] {
   }
   const problems =
     lessons.length > TOPIC_CAP ? [`it holds ${lessons.length} lessons, and ${TOPIC_CAP} is the most`] : [];
-  // A lesson is named by its place too: two of one day, or of one work, have one heading.
+  // With its place, since two lessons of one day or of one work have the same heading.
   const named = (index: number): string => `lesson ${index + 1}, "${lessons[index]?.heading ?? ""}",`;
-  // The first lesson that holds each symptom: a file has as many as a hand wrote, and each is read once.
+  // The first lesson of each symptom, by symptom: a hand may write a file of any length, so each lesson is read once.
   const first = new Map<string, number>();
   lessons.forEach((lesson, index) => {
     const name = named(index);
@@ -168,7 +156,7 @@ export function topicProblems(text: string): string[] {
   return problems;
 }
 
-/** The text of a topic's file with one more lesson at its end. `text` is null where the topic has no file yet. */
+/** `text` is null where the topic has no file yet. */
 export function addLesson(text: string | null, topic: string, lesson: Lesson): string {
   const before = text === null ? [] : parseTopic(text);
   if (before.length >= TOPIC_CAP) {
@@ -187,7 +175,6 @@ export function addLesson(text: string | null, topic: string, lesson: Lesson): s
   return `${[head, "", ...renderLesson(lesson)].join("\n")}\n`;
 }
 
-/** A topic's file in parts: what stands before its first lesson, and each lesson as its text, from its heading. */
 function partsOf(text: string): { head: string; lessons: string[] } {
   const head: string[] = [];
   const lessons: string[][] = [];
@@ -198,24 +185,19 @@ function partsOf(text: string): { head: string; lessons: string[] } {
   return { head: head.join("\n").trimEnd(), lessons: lessons.map((lines) => lines.join("\n").trimEnd()) };
 }
 
-/** The symptoms of lessons, each given as its text. */
 const symptomsOf = (lessons: string[]): string[] =>
   lessons.flatMap((lesson) => parseTopic(lesson).map((each) => each.symptom));
 
 interface MendedTopic {
-  /** The topic's file with the lessons of both sides. */
   text: string;
   /** Why the file stays a conflict for the session to resolve, or null where it is mended. */
   unresolved: string | null;
 }
 
 /**
- * A topic's file mended after a merge, from its three versions: the one that both sides had (null where both made
- * the file), the work's (`ours`) and the one brought in (`theirs`). It mends only where both sides added lessons to
- * the ones that they had, and left them as they were: what stands before the first lesson may have changed on one
- * side alone. The lessons brought in come first, then the work's own that they do not hold. Gives null where it
- * cannot be mended, as where a side changed or took out a lesson: that is the session's to judge. A topic that the
- * mending would take over the limit, or where two lessons would hold one symptom, has its text and stays a conflict.
+ * Mends a topic's file after a merge where both sides only added lessons: those brought in come first, then the work's
+ * own. Gives null, for the session to judge, where a side changed or took out a lesson, or both changed what stands
+ * before the first; `base` is null where both sides made the file.
  */
 export function mendTopic(base: string | null, ours: string, theirs: string): MendedTopic | null {
   const common = base === null ? null : partsOf(base);
@@ -246,13 +228,11 @@ export function mendTopic(base: string | null, ours: string, theirs: string): Me
   return { text, unresolved: reasons.length === 0 ? null : reasons.join("; ") };
 }
 
-/** How many of these words a lesson holds, in its topic or in its text, whatever their case. */
 export function wordsHeld(topic: string, lesson: Lesson, words: string[]): number {
   const text = [topic, lesson.symptom, lesson.cause, lesson.do].join("\n").toLowerCase();
   return words.filter((word) => text.includes(word.toLowerCase())).length;
 }
 
-/** A lesson as `honsha lesson find` prints it. */
 export function shownLesson(topic: string, store: Store, lesson: Lesson): string[] {
   return [
     `${topic} (${store}), ${cut(oneLine(lesson.heading))}`,

@@ -1,6 +1,5 @@
-// What a command says of this machine and of a project, line by line: whoever runs it reads it as text, and another
-// program asks for it with `--json`, as one object, whose form is in docs/programs.md. A line opens with a word, eight
-// letters at most, that says how the thing stands.
+// What a command says of this machine and of a project: lines of text, or with `--json` one object, whose form is in
+// docs/programs.md. A line opens with a word of eight letters at most that says how the thing stands.
 
 import { kindIn } from "./files.ts";
 import { noProfileAt } from "./paths.ts";
@@ -16,16 +15,15 @@ export interface Fact {
 
 export type Line = string | Fact;
 
-/** A line on a point of the standard, by its name: docs/standard.md says what each is. The project may have given it up. */
+/** `name` is the point's name in docs/standard.md. */
 export const onPoint = (name: string, title: string, line: string): Fact => ({ line, about: "standard", name, title });
 
-/** The same, of a point that is met where it `lacks` nothing, and that nothing asks for where it does. */
 export const point = (name: string, title: string, lacks: string | null): Fact =>
   onPoint(name, title, lacks === null ? `ok       ${title}` : `missing  ${title}: ${lacks}`);
 
 /**
- * The same, of a point that is looked for in these files of a project. The plugin follows no symbolic link: where one of
- * them is a link, and the others lack nothing, whether the point is met is not known.
+ * The plugin follows no symbolic link: where one of these files is a link, and the others lack nothing, whether the
+ * point is met is not known.
  */
 export function pointIn(root: string, files: string[], name: string, title: string, lacks: string | null): Fact {
   const linked = files.filter((file) => kindIn(root, file) === "link").map(shownName);
@@ -35,16 +33,14 @@ export function pointIn(root: string, files: string[], name: string, title: stri
 
 export const lineOf = (said: Line): string => (typeof said === "string" ? said : said.line);
 
-/** What a command that looks at the machine and at a project says, in the order in which it does. */
 export interface Report {
   /** Opens the part of this machine: what is said next is of it. */
   machine(): void;
-  /** Opens the part of the project at this root. */
   project(root: string): void;
   /** Says that no project is at this folder or above it. */
   nowhere(folder: string): void;
   say(line: Line): void;
-  /** What only whoever reads the text needs, as how to take what it quotes. */
+  /** For whoever reads the text alone: the object leaves it out. */
   note(line: string): void;
 }
 
@@ -64,7 +60,7 @@ function asText(log: Log): Report {
   };
 }
 
-/** Where the text of a line begins: its word is written in the signs before, and spaces fill them. */
+/** Where the text of a line begins, after its word and the spaces that fill it. */
 const TEXT_AT = 9;
 
 function inObject(): { report: Report; held: object } {
@@ -96,7 +92,7 @@ function inObject(): { report: Report; held: object } {
   return { report, held };
 }
 
-/** Has a command say what it finds: as text, line by line, or as one object, which is whole: an error leaves none. */
+/** The object is logged once `say` has ended: an error leaves none. */
 export function reported(log: Log, json: boolean, say: (report: Report) => void): void {
   if (!json) return say(asText(log));
   const { report, held } = inObject();

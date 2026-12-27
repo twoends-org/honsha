@@ -49,7 +49,6 @@ test("a repository with no file of Node.js joins, and its first work closes on a
   const work = parseWork(readFileSync(join(repository, "docs", "work", "0001-join-honsha.md"), "utf8"));
   assert.equal(work.header.get("Status"), "closed");
   assert.match(work.sections.get("Outcome/Verification")?.join("\n") ?? "", /^- `sh check\.sh`: passed$/m);
-  // The project has just joined: its first assessment comes next, and the close says so.
   assert.match(
     shown,
     /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next/,
@@ -75,7 +74,7 @@ test("a check names the lessons that the work wrote, for the person to say which
     capture((log) => workCheck(repository, log)),
     /\n\nThe change wrote this lesson:\n- build: The build fails in CI\.\nShow it to the person, and say whether it would hold for other projects too\. Write nothing in a shared folder from here: .+\n\nThe work can be closed: /,
   );
-  // On a machine that shares no folder there is nowhere else for a lesson to hold, and the check says nothing of them.
+  // With no shared folder there is nowhere else for a lesson to hold.
   shareNothing();
   assert.doesNotMatch(
     capture((log) => workCheck(repository, log)),
@@ -95,7 +94,6 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(work.header.get("Closed"), momentOf(NOW));
   const verification = work.sections.get("Outcome/Verification")?.join("\n") ?? "";
   assert.match(verification, /- `node -e "process\.exit\(0\)"`: passed/);
-  // How long the checks took is one line, after the commands'.
   assert.match(verification, /: passed\n- `verify` took \d+m \d+s, on the machine that ran it\n/);
   assert.equal(verification.split("`verify` took").length, 2, verification);
   assert.match(verification, new RegExp(`Verified on commit ${verified} by .*, and closed on ${TODAY} `));
@@ -103,10 +101,9 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do/);
-  // With no host there is no pull request: no text of one, and no command.
+  // With no host there is no pull request.
   assert.ok(!existsSync(join(repository, ".git", "honsha", "pull-request")));
   assert.doesNotMatch(shown, /gh pr|merge request/);
-  // A project that was never assessed, as one that has just joined, is assessed next, without anyone asking.
   assert.match(
     shown,
     /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: when\nthey say that the change is merged, and unless they say no, switch to main, or to its commit where another folder has it\n\(`git switch --detach main`\), and follow the skill `honsha:assessment`\.$/,
@@ -158,8 +155,8 @@ test("where the repository has a host, closing pushes the branch and says how th
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   givenOrigin(repository, remote);
-  // A title with the signs that a shell reads: on the line it is between single quotes, where none of them is read.
-  // An apostrophe ends such quotes, a typographic one in PowerShell alone, and stands between double ones.
+  // It holds what a shell would read, and both apostrophes that end single quotes: the typographic one does so in
+  // PowerShell alone.
   const title = `Don't say \`gh pr merge\` or $(x) to "login", it${String.fromCodePoint(0x2019)}s done`;
   workNew(repository, { slug: "add-login", lane: "quick", title, now: NOW }, () => {});
   fillWork(repository, "0001-add-login");
@@ -170,7 +167,6 @@ test("where the repository has a host, closing pushes the branch and says how th
     mustGit(repository, "rev-parse", "HEAD"),
   );
   assert.match(shown, /pushed {3}work\/0001-add-login/);
-  // The pull request's text is a file in the plugin's folder inside git's own, named by its whole path.
   const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
   const quotedTitle = `'0001 Don'"'"'t say \`gh pr merge\` or $(x) to "login", it'"${String.fromCodePoint(0x2019)}"'s done'`;
   const options = `--title=${quotedTitle} --body-file='${body.replaceAll("\\", "/")}'`;
@@ -183,7 +179,6 @@ test("where the repository has a host, closing pushes the branch and says how th
     ),
     shown,
   );
-  // The host's list lets the session run them.
   const program = hostOf({ provider: "github" })?.program;
   assert.ok(program !== undefined);
   for (const line of [create, edit]) {
@@ -191,14 +186,12 @@ test("where the repository has a host, closing pushes the branch and says how th
     assert.ok(typeof commands !== "string", line);
     assert.equal(hostRefusal(program, commands), null, line);
   }
-  // It holds the path of the work's file and the outcome as the close committed it, and nothing else of the file.
   const committed = mustGit(repository, "show", "HEAD:docs/work/0001-add-login.md");
   assert.equal(
     readFileSync(body, "utf8"),
     `The work's file, with what was asked and the plan: \`docs/work/0001-add-login.md\`.\n\n${committed.slice(committed.indexOf("## Outcome"))}\n`,
   );
 
-  // In a worktree the text is in the worktree's own folder inside git's.
   const tree = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "next", tree, "main");
   workNew(tree, { slug: "next", lane: "quick", now: NOW }, () => {});
@@ -215,7 +208,7 @@ test("the lines that the close prints give gh the title and the path as they are
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   givenOrigin(repository, remote);
-  // The text of the pull request is in the worktree's folder inside git's, which takes the name of the worktree's own.
+  // Git names its own folder for a worktree after the worktree's, so the apostrophe reaches the path of the text.
   const tree = join(temporaryFolder(), "person's");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "next", tree, "main");
   const title = `Don't say \`gh pr merge\` or $(x) to "login", it${String.fromCodePoint(0x2019)}s done'`;
@@ -239,7 +232,6 @@ test("a work starts from where the host has the default branch, which follows th
   const remote = temporaryOrigin();
   const repository = joinedProject({ verify: [PASSES], provider: "github" });
   givenOrigin(repository, remote);
-  // What the person merges on the host reaches it from elsewhere.
   const elsewhere = temporaryFolder();
   mustGit(elsewhere, "clone", remote, ".");
   commitFile(elsewhere, "merged.txt", "one\n");
@@ -248,12 +240,10 @@ test("a work starts from where the host has the default branch, which follows th
   assert.ok(open(repository, "add-login").includes("updated  main to origin/main"));
   assert.ok(existsSync(join(repository, "merged.txt")));
 
-  // Where the two have parted, the person brings them together.
   mustGit(repository, "switch", "main");
   commitFile(repository, "local.txt", "one\n");
   commitFile(elsewhere, "more.txt", "one\n");
   mustGit(elsewhere, "push", "origin", "main");
-  // The folder that has the branch is named: from a worktree it is another one.
   assert.throws(
     () => open(repository, "next"),
     /main is 1 commit behind origin\/main and cannot simply follow it, in .+: tell the person/,
@@ -276,7 +266,7 @@ test("from a worktree the default branch follows the host in the folder that has
   assert.ok(existsSync(join(repository, "merged.txt")), "the folder that has the default branch did not follow");
   assert.ok(existsSync(join(tree, "merged.txt")), "the work started behind the host");
 
-  // What the folder that has the branch cannot follow is the person's to sort out there: the refusal names the folder.
+  // The person's uncommitted file keeps their folder from following.
   commitFile(elsewhere, "merged.txt", "two\n");
   mustGit(elsewhere, "push", "origin", "main");
   writeFileSync(join(repository, "merged.txt"), "the person's\n");
@@ -309,7 +299,6 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   assert.throws(() => closeOnYes(repository, NOW, () => {}), /the work is closed, and its push failed/);
-  // The pull request's text is written before the push, and again at each close.
   const body = join(repository, ".git", "honsha", "pull-request", "0001-add-login.md");
   assert.match(readFileSync(body, "utf8"), /\n\n## Outcome\n[^]*Verified on commit/);
   writeFileSync(body, "stale\n");
@@ -319,7 +308,6 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
   assert.match(shown, /is closed already/);
   assert.match(shown, /pushed {3}work\/0001-add-login/);
   assert.match(readFileSync(body, "utf8"), /\n\n## Outcome\n[^]*Verified on commit/);
-  // A host that the plugin has no command for is told the same text.
   assert.ok(
     shown.includes(
       `Tell the person to open the pull request on the repository's host, with the text of ${body.replaceAll("\\", "/")}; where one is open already, as after a reopen, to give it that text instead.`,
@@ -330,8 +318,7 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
 
 test("a push that the remote refuses at the close shows what was said without the credentials of an address", () => {
   const remote = temporaryOrigin();
-  // The remote's own hook refuses every push, with an address in its line. Git takes the credentials out of the
-  // address that it tried itself, and hands on what a remote says as it is: this is the line that the close mends.
+  // Git takes the credentials out of the address that it tried itself, but passes on what a remote says as it is.
   writeFileSync(
     join(remote, "hooks", "pre-receive"),
     '#!/bin/sh\necho "refused: read https://user:made-up-word@example.invalid/rules first" >&2\nexit 1\n',
@@ -373,7 +360,6 @@ test("a reopened work that closes again gives its pull request the text with the
   assert.doesNotMatch(text, new RegExp(`Verified on commit ${first}`));
 });
 
-/** What the check says of a work that can be closed, in a project of this profile whose host answers so. */
 function checkedIn(profile: object, readers: Readers = "some"): string {
   const repository = joinedProject({ verify: [PASSES], ...profile });
   open(repository, "add-login");
@@ -388,8 +374,8 @@ test("a check that passed has the work closed at once, and has it wait for a yes
   assert.match(checkedIn({ provider: "other", public: false }), atOnce);
   assert.match(checkedIn({ provider: "github", public: false }), atOnce);
   assert.match(checkedIn({ provider: "github" }), atOnce);
-  // The host answers for a repository that was made public since the profile was written, and where it cannot be asked
-  // the push waits too.
+  // The host is believed over the profile, which may be older than the day the repository was made public; where it
+  // cannot be asked, the push waits.
   for (const said of [
     checkedIn({ provider: "other", public: true }),
     checkedIn({ provider: "other" }),

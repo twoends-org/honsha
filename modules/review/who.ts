@@ -16,12 +16,12 @@ export const confidential = (): string[] =>
 
 interface Wanted {
   agent: string;
-  /** Why it reads this change, where it does not read every one. */
+  /** Empty where the reviewer reads every change. */
   reasons: string[];
   what: string;
 }
 
-/** The reviewers that a change calls for, by what its author cannot word away: its files, and how it is worked on. */
+/** Judged by what the change's author cannot word away: its files, and how it is worked on. */
 export function wantedFor(project: Project, asked: Asked, changed: string[]): Wanted[] {
   return reviewersOn(project).flatMap(({ agent, always, reasons, what }) => {
     if (always) return [{ agent, reasons: [], what }];

@@ -44,11 +44,9 @@ const ANSWER = [
   "",
 ].join("\n");
 
-/** What the scanners said, as the report has it. */
 const SCANS = ["secrets, gitleaks: no secret in the history", "dependencies, osv-scanner: 1 finding (1 high)"];
 
 const PROJECT = { root: temporaryFolder(), profile: defaultProfile() };
-/** An answer in the form of the quality assessor, which has no weak points. */
 const QUALITY = [
   "assessment abcdef1",
   "",
@@ -88,7 +86,6 @@ const due = (security: string | null, quality: string | null, today: string): st
   return assessmentLine(PROJECT, standings, today);
 };
 
-/** Why a repository whose profile says `public` commits no finding of its security. */
 const PUBLIC = heldBecause(true, undefined);
 
 test("a day is written as year, month and day", () => {
@@ -175,7 +172,6 @@ test("an answer that opens otherwise, or lacks a section of its kind, is refused
     () => parseAssessment(ANSWER.replace("## Not read", "## Other"), SECURITY_KIND),
     /the security assessment lacks "## Not read"/,
   );
-  // An assessment of quality has no weak points to list, and one of security does.
   assert.deepEqual(parseAssessment(QUALITY, QUALITY_KIND).findings, { critical: 0, high: 0, medium: 1, low: 0 });
   assert.throws(() => parseAssessment(QUALITY, SECURITY_KIND), /the security assessment lacks "## Weak points"/);
 });
@@ -284,7 +280,6 @@ test("the report that a public repository commits counts the findings and holds 
   });
 });
 
-/** The Summary of the report of quality that an answer with this Summary gives, as the report lays it out. */
 function summaryOf(summary: string): string {
   const sections = ["## Summary", summary, "## Findings", "none", "## Security", "none", "## Not read", "none"];
   const answer = ["assessment abcdef1", ...sections].join("\n\n");
@@ -303,7 +298,6 @@ function summaryOf(summary: string): string {
   return report.slice(report.indexOf("## Summary\n\n") + "## Summary\n\n".length, report.indexOf("\n\n## Findings"));
 }
 
-/** The lines of a text that hold anything, without the spaces around them: its words, line by line. */
 const wordsOf = (text: string): string[] =>
   text
     .split("\n")

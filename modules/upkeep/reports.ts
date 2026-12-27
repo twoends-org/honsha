@@ -9,13 +9,13 @@ import type { Project } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { lastAssessment, type LastAssessment } from "./assessment.ts";
 
-/** The assessors of the modules that are on, security's first: what it finds weighs the most. */
+/** Security's first: what it finds weighs the most. */
 export const assessorsOn = ({ profile }: Pick<Project, "profile">): Assessor[] =>
   modulesOn(profile)
     .flatMap(({ assessors }) => assessors ?? [])
     .toSorted((one, other) => Number(other.confidential) - Number(one.confidential));
 
-/** The file as the default branch holds it, or null: there is no such branch, no such file, or no repository. */
+/** Null where there is no such branch, no such file or no repository. */
 function merged(root: string, defaultBranch: string, file: string): string | null {
   try {
     // The whole name of the branch, which a tag of its name cannot stand for.
@@ -26,26 +26,23 @@ function merged(root: string, defaultBranch: string, file: string): string | nul
 }
 
 /**
- * The file as the folder holds it, or null where it holds none. A report that a symbolic link leads to is none: the
- * start of a session reads the reports unasked, and a link that a repository holds may lead out of it.
+ * A report behind a symbolic link is none: the start of a session reads the reports unasked, and a link that a
+ * repository holds may lead out of it.
  */
 const inFolder = (root: string, file: string): string | null =>
   kindIn(root, file) === "file" ? readFileSync(join(root, file), "utf8") : null;
 
-/** The day that a text gives as the one of its assessment, or "" where it is no report. Any day comes after "". */
+/** "" where the text is no report: any day comes after it. */
 const dayIn = (text: string | null): string => (text === null ? null : lastAssessment(text))?.date ?? "";
 
 export interface Standing {
   assessor: Assessor;
-  /** The text of the project's last report of this kind, and what it says of itself, or null where it has none. */
   last: (LastAssessment & { text: string }) | null;
 }
 
 /**
- * How each kind of assessment stands in a project: of the report in the folder and the one on the default branch, the
- * one of the later day. Neither place is enough alone. A branch cut before an assessment was merged does not hold its
- * report; and where the merge is made on the host, the default branch of this machine does not hold it either until it
- * is brought up, while the branch of the assessment does.
+ * Of the folder's report and the default branch's, the one of the later day. A branch cut before an assessment was
+ * merged lacks its report, and a merge on the host reaches this machine's default branch only once that is brought up.
  */
 export function standingsOf(project: Project): Standing[] {
   const { root, profile } = project;

@@ -4,19 +4,17 @@ import { isObject } from "../../base/json.ts";
 import { assessmentDaysKey, isInside, isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
 import type { Project } from "../../base/project.ts";
 
-/** A known vulnerability that the person took, since no version corrects it or the project cannot take that version. */
 export interface AcceptedVulnerability {
-  /** A name of the vulnerability, as the scanner's report gives it: `GHSA-…`, `CVE-…`. */
+  /** As the scanner's report gives it: `GHSA-…`, `CVE-…`. */
   id: string;
-  /** The package that has it, at any version. */
+  /** The entry holds for it at any version. */
   package: string;
   /** Why the person took it. */
   accepted: string;
 }
 
 /**
- * A path that a changed file can be under, as git names files: from the root, with `/`, and as it is written. The
- * entries are compared and not matched, so a pattern would name nothing, and the security reviewer would silently
+ * The entries are compared and not matched: a pattern would name nothing, and the security reviewer would silently
  * never be called for what the person meant.
  */
 const isListedPath = (value: unknown): boolean =>
@@ -24,7 +22,7 @@ const isListedPath = (value: unknown): boolean =>
 
 const ACCEPTED_KEYS = ["accepted", "id", "package"];
 
-/** An entry with its three keys and no other: a key that is misspelt is not silently ignored here either. */
+/** Any other key is refused, so that a misspelt one is not silently ignored. */
 function isAccepted(value: unknown): boolean {
   return (
     isObject(value) &&
@@ -47,9 +45,7 @@ const SENSITIVE_PATHS: Key<string[]> = {
 };
 
 export const KEYS = {
-  /** The project's own sensitive paths, beside those that the plugin knows by itself. */
   sensitivePaths: SENSITIVE_PATHS,
-  /** How many days an assessment of the whole project's security stays current. */
   securityAssessmentDays: assessmentDaysKey(30),
   acceptedVulnerabilities: ACCEPTED_KEY,
 };

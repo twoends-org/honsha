@@ -21,8 +21,8 @@ export const NOW = new Date(2026, 11, 6, 9, 0);
 export type Lockfile = Record<string, string>;
 
 /**
- * A scanner for the tests: it reads each `package-lock.json` of the folder that it is given, and a file whose name the
- * plugin does not know, as a `Lockfile`. One that is no JSON it passes over, as OSV-Scanner does where it reads none.
+ * Reads each `package-lock.json`, and `odd.lock`, whose name the plugin does not know. One that is no JSON it passes
+ * over, as OSV-Scanner does where it reads none.
  */
 export const readsLockfiles: Scan = (root, folder) => {
   const results = ["package-lock.json", "app/package-lock.json", "odd.lock"]
@@ -49,7 +49,6 @@ export function write(repository: string, file: string, text: string): void {
   writeFileSync(join(repository, file), text);
 }
 
-/** A project whose `main` holds this lockfile, where it is given one, with an open work on its branch. */
 export function withWork(held?: Lockfile, profile?: object): string {
   const repository = joinedProject(profile);
   if (held !== undefined) commitFile(repository, "package-lock.json", lockfile(held));
@@ -57,14 +56,12 @@ export function withWork(held?: Lockfile, profile?: object): string {
   return repository;
 }
 
-/** Commits a file on a branch that starts from `main`, and goes back to the work's. */
 export function onBranch(repository: string, branch: string, file: string, text: string): void {
   mustGit(repository, "switch", "--create", branch, "main");
   commitFile(repository, file, text);
   mustGit(repository, "switch", `work/${WORK}`);
 }
 
-/** The lines that the command prints, its two parts without their headings. */
 export function run(repository: string, scan: Scan): { before: string[]; branches: string[]; packages: string[] } {
   const lines: string[] = [];
   dependencies(
@@ -86,7 +83,6 @@ export function run(repository: string, scan: Scan): { before: string[]; branche
 
 export const NO_BRANCH = "none     no other branch changes one";
 
-/** The line that names the files of dependencies that the work changes. */
 export const filesLine = (files: string): string =>
   `files    ${files}, and no other that the scanner reads or that has the usual name of a file of dependencies`;
 

@@ -21,7 +21,6 @@ export function currentWork(root: string): CurrentWork {
   if (name === null)
     throw new Error(`${branch || "this"} is no work's branch: a work is opened with \`honsha work new\``);
   const path = `${WORK_FOLDER}/${name}.md`;
-  // Through no symbolic link, which a repository may hold and which may lead out of it.
   const kind = kindIn(root, path);
   if (kind === "link") {
     throw new Error(
@@ -33,17 +32,15 @@ export function currentWork(root: string): CurrentWork {
 }
 
 interface SinceApproval {
-  /** The first commit of the work's branch whose file holds an approved plan, in short. */
+  /** The first commit whose file holds an approved plan, abbreviated. */
   commit: string;
-  /** What the work asks now and did not then, as `askedChanges` gives it. */
   changes: string[];
 }
 
 /**
- * What a work asks now that it did not ask when its plan was approved, or null where it asks the same, and in a work
- * with no approved plan. The approval is read where git holds it: in the first commit whose file has it, so that the
- * author of a change cannot word the criteria to fit what was built without the person and the reviewers seeing it.
- * `base` is the work's, as `workBase` gives it.
+ * Null where the work asks what it asked when its plan was approved, or has no approved plan. The approval is read from
+ * git's history, so that the author cannot reword the criteria to fit what was built without the person and the
+ * reviewers seeing it.
  */
 export function sinceApproval(root: string, base: string, work: CurrentWork): SinceApproval | null {
   const commits = git(root, "log", "--reverse", "--format=%H", `${base}..HEAD`, "--", work.path) ?? "";

@@ -3,11 +3,8 @@
 import { existsSync, writeFileSync } from "node:fs";
 
 /**
- * Keeps an agent's answer in a file, where none is kept there and the answer is what the agent owes on the commit
- * that its pack names: `commitOf` reads the commit that the answer names, and throws where the answer is in no form.
- * It gives what to tell the agent where the answer is not kept, and null where it is, or where one is kept already:
- * the first is the one recorded, and a later one replaces nothing, so that an agent started again changes nothing of
- * what the first one said. A reviewer's answer and an assessor's are kept by this one rule.
+ * Gives what to tell the agent where its answer is not kept, and null where it is, or where one was kept already: the
+ * first stands, so that an agent started again cannot replace it. `commitOf` throws on an answer out of form.
  */
 export function keepFirst(
   file: string,

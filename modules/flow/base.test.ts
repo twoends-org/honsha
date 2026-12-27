@@ -9,12 +9,11 @@ import { currentWork } from "./current.ts";
 
 isolateGit();
 
-/** Where the last fetch left origin's `main`: set by hand, so that no remote is needed. */
+/** Set by hand, so that no remote is needed. */
 const ORIGIN = "refs/remotes/origin/main";
 
 const commitOf = (repository: string, ref: string): string => mustGit(repository, "rev-parse", ref);
 
-/** A repository whose `main` holds one commit, and a work's branch from it with one commit of its own. */
 function withWork(): { repository: string; start: string } {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "a\n");
@@ -24,7 +23,6 @@ function withWork(): { repository: string; start: string } {
   return { repository, start };
 }
 
-/** Makes a commit that adds a file on top of `from`, out of the work's way, and points `ref` at it. Gives the commit. */
 function commitAside(repository: string, ref: string, from: string, file: string): string {
   mustGit(repository, "switch", "--quiet", "--detach", from);
   commitFile(repository, file, `${file}\n`);
@@ -107,7 +105,7 @@ test("the work of a branch is read from its file, which is missing where it is n
     path: "docs/work/0001-a.md",
     text: "# 0001 A\n",
   });
-  // The works' folder, moved out of the project and linked back: a junction, or elsewhere a link to a folder.
+  // A junction on Windows, and a plain link to the folder elsewhere.
   const outside = join(temporaryFolder(), "work");
   renameSync(join(repository, "docs", "work"), outside);
   symlinkSync(outside, join(repository, "docs", "work"), "junction");

@@ -10,7 +10,6 @@ import { standardLines } from "./standard.ts";
 
 isolateGit();
 
-/** The lines on the dependencies of a project that holds these files. */
 function said(files: Record<string, string>, profile: object = {}): string[] {
   const project = joinedProject(profile);
   for (const [file, text] of Object.entries(files)) commitFile(project, file, text);
@@ -62,7 +61,6 @@ test("a wait counts in whatever folder it is, and each package manager with a lo
   );
 });
 
-/** The line on the exact versions, and the one on the wait for a new one, where there is one. */
 const exact = (files: Record<string, string>): string => said(files).find((line) => line.includes("exact")) ?? "";
 const wait = (files: Record<string, string>): string | undefined =>
   said(files).find((line) => line.includes("a wait before"));

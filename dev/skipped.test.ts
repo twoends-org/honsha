@@ -7,7 +7,6 @@ import { PLUGIN_ROOT } from "../base/paths.ts";
 import { spawnSync } from "../base/programs.ts";
 import { temporaryFolder } from "../base/testing.ts";
 
-/** Runs one file of tests, of this name, with the reporter alone: how the run ended, and what it says. */
 function reported(name: string, tests: string): { status: number | null; said: string } {
   const folder = temporaryFolder();
   mkdirSync(join(folder, "dev"));

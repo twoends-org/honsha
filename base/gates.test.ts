@@ -23,12 +23,12 @@ import { test } from "node:test";
 isolateGit();
 
 const TODAY = "2026-12-06";
-/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+/** The morning of `TODAY`, on this machine's clock. */
 const NOW = new Date(2026, 11, 6, 9, 0);
 const NAME = "0001-add-login";
 const REPORT = "coverage/lcov.info";
 
-/** A check that writes the coverage report as the tests of a project would: here, from a file of the repository. */
+/** Stands for a project's tests, which write the coverage report. */
 const WRITER =
   'import { copyFileSync, mkdirSync } from "node:fs";\nmkdirSync("coverage", { recursive: true });\ncopyFileSync("lcov.txt", "coverage/lcov.info");\n';
 const FAILS = 'node -e "process.exit(1)"';
@@ -45,11 +45,7 @@ const never: Scan = () => {
   throw new Error("the dependencies were scanned");
 };
 
-/**
- * An open work, its file complete, in a project whose checks write the coverage report: on its branch a file of code
- * that the tests run in full and, outside the quick lane, which cannot close a change of the dependencies, a manifest
- * that the scan given by the test reads.
- */
+/** In the quick lane it brings no manifest, since that lane cannot close a change of the dependencies. */
 function gated(lane = "standard", verify = ["node report.mjs"]): string {
   const repository = joinedProject({ verify, coverageReport: REPORT });
   commitFile(repository, ".gitignore", "coverage/\n");
@@ -62,7 +58,6 @@ function gated(lane = "standard", verify = ["node report.mjs"]): string {
   return repository;
 }
 
-/** The change of the work that is open in a repository. */
 const changeOf = (repository: string): Change => ({
   name: NAME,
   base: mustGit(repository, "merge-base", projectAt(repository).profile.defaultBranch, "HEAD"),
@@ -70,7 +65,6 @@ const changeOf = (repository: string): Change => ({
   account: [`docs/work/${NAME}.md`],
 });
 
-/** What a command printed, and the message of the error that stopped it, or null where none did. */
 function outcome(run: (log: (line: string) => void) => void): { shown: string; stopped: string | null } {
   const lines: string[] = [];
   try {
@@ -81,7 +75,6 @@ function outcome(run: (log: (line: string) => void) => void): { shown: string; s
   }
 }
 
-/** The gates that a command said that the change passed, in the order that it said them. */
 function passed(shown: string): string[] {
   const gates: [RegExp, string][] = [
     [/^(passed {3}|skipped {2})gitleaks/, "secrets"],
@@ -92,7 +85,6 @@ function passed(shown: string): string[] {
   return shown.split("\n").flatMap((line) => gates.filter(([pattern]) => pattern.test(line)).map(([, gate]) => gate));
 }
 
-/** Records a passing report of every reviewer of the last round. */
 function passRound(repository: string): void {
   const round = readRounds(repository, NAME).at(-1);
   const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
@@ -110,7 +102,7 @@ test("the gates read from the change's base the files that it touches: no caller
   assert.equal(read.stopped, null, read.shown);
   assert.deepEqual(passed(read.shown), ORDER);
 
-  // A change that touches no file that names dependencies is not scanned for them, as before.
+  // A change that touches no file that names dependencies is not scanned for them.
   const untouched = gated("quick");
   const quick = projectAt(untouched);
   const other = changeOf(untouched);
@@ -200,8 +192,8 @@ test("the first gate that fails stops a review and a check in the same words, an
 });
 
 /**
- * A check of the project's that fails once a file outside the repository is there, so that it fails on the same
- * commit where it passed: the file, and the command of `verify`.
+ * The command fails once the file `marker` is there: outside the repository, so that it can fail on the commit where it
+ * passed.
  */
 function markedFailure(): { marker: string; command: string } {
   const marker = join(temporaryFolder(), "fails").replaceAll("\\", "/");
@@ -228,7 +220,6 @@ test("a close on the commit that the check passed runs no gate, and writes what 
   const verification = work.sections.get("Outcome/Verification")?.join("\n") ?? "";
   assert.ok(verification.includes(`- \`${failsOnceMarked}\`: passed`), verification);
   assert.match(verification, /^- `node report\.mjs`: passed$/m);
-  // How long the checks took is one line, after the commands'.
   assert.match(verification, /: passed\n- `verify` took \d+m \d+s, on the machine that ran it\n- coverage: /);
   assert.equal(verification.split("`verify` took").length, 2, verification);
   assert.match(verification, /^- gitleaks: /m);
@@ -252,7 +243,7 @@ test("a check that fails on the commit where an earlier one passed leaves the cl
   assert.equal(passing.stopped, null, passing.shown);
 
   writeFileSync(marker, "");
-  // The check would take what passed before on these files: a run by hand that fails leaves nothing of it.
+  // The check would take the result that passed on these files: a run by hand that fails leaves nothing of it.
   assert.throws(() => quality.commands?.[0]?.run([], repository, () => {}), /^Error: the project's checks fail$/);
   const failing = outcome((log) => scanningWith(clean, () => workCheck(repository, log)));
   assert.match(failing.stopped ?? "", /^the work cannot be closed yet: the project's checks fail on this commit/);

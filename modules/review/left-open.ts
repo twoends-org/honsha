@@ -7,21 +7,18 @@ import { type Project, sharedStateFolder } from "../../base/project.ts";
 import { itemsOf, slashes } from "../../base/text.ts";
 import { LEFT_HEAD, NOTHING_LEFT } from "./report.ts";
 
-/**
- * The lines that the record of a review puts before what a reviewer left open, or in its place. No part of
- * these patterns can take what the next one begins with, so that a long line is read once.
- */
+/** No part of these patterns can take what the next one begins with, so that a long line is read once. */
 const OPEN_HEAD = /^\*\*([^*]+)\*\*, ([^:*]+):$/;
 
 const HELD = /^\*\*[^*]+\*\*: what it left open is not written here/;
 
-/** Its other lines, and the one of a change that no one reviews: they say how the rounds went, and nothing that is open. */
+/** The lines that hold nothing open: how the rounds went, or that no one reviews the change. */
 const isSaid = (line: string): boolean =>
   /^(?:- Round \d+, on |None[.:])/.test(line) || line === NOTHING_LEFT || line === LEFT_HEAD;
 
 /**
- * What the last round of a change left open, by the lines that `reviewRecord` gave, as a file kept them. What a hand
- * wrote among them in another form is a finding of no reviewer by name.
+ * `record` is the lines of `reviewRecord` as a file kept them. What a hand wrote among them in another form becomes a
+ * finding of no reviewer by name.
  */
 export function leftOpen({ root }: Project, record: string[]): LeftOpen {
   const unnamed: string[] = [];
@@ -40,7 +37,7 @@ export function leftOpen({ root }: Project, record: string[]): LeftOpen {
   };
 }
 
-/** The reports that the record names as kept on the machine that ended the change, where they are here. */
+/** Only those that are here: they are kept on the machine that ended the change. */
 function keptReports(root: string, record: string[]): string[] {
   const shared = sharedStateFolder(root);
   return [...record.join("\n").matchAll(/`(review\/[\w.-]+\/[a-z-]+-report\.md)`/g)]

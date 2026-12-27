@@ -14,13 +14,11 @@ import { lineOf } from "../../base/report.ts";
 
 isolateGit();
 
-/** The lines, where these are the versions of the tools that run: by default none answers. */
 function printed(repository: string, versions: Record<string, string> = {}): { project: string[]; machine: string[] } {
   const { project, machine } = upkeepOfLessons(projectAt(repository), null, (tool) => versions[tool] ?? null);
   return { project: project.map(lineOf), machine: machine.map(lineOf) };
 }
 
-/** The lines that open with this word, without it. */
 const of = (lines: string[], word: string): string[] =>
   lines.filter((line) => line.startsWith(`${word} `)).map((line) => line.slice(word.length).trim());
 
@@ -29,7 +27,7 @@ const lesson = (heading: string, symptom: string): string =>
 
 const topic = (name: string, ...lessons: string[]): string => `# Lessons: ${name}\n${lessons.join("")}`;
 
-/** Writes a topic of the machine's lessons in the tests' home, in place of those that were there. */
+/** Takes away the lessons that the tests' home held before. */
 function machineLessons(name: string, text: string): void {
   const folder = join(homeFolder(), "lessons");
   assert.ok(folder.startsWith(tmpdir()), `${folder} is not of the tests' home`);
@@ -43,7 +41,6 @@ function sharedLessons(name: string, text: string): void {
   writeFileSync(join(folder, `${name}.md`), text);
 }
 
-/** A machine with no lesson of its own, that shares no folder. */
 function bareMachine(): void {
   machineLessons("none", "");
   rmSync(join(homeFolder(), "lessons"), { recursive: true, force: true });
@@ -76,7 +73,6 @@ test("many lessons are compared in no more time than it takes to read them", () 
   assert.ok(performance.now() - start < 2000);
 });
 
-/** The versions that a text names of the tool with this name. */
 const named = (tool: string, text: string): string[] => {
   const found = TOOLS.find(({ name }) => name === tool);
   assert.ok(found !== undefined, tool);
@@ -166,14 +162,12 @@ test("a lesson that names a tool at another version is old, a line for each tool
   ]);
 });
 
-/** The program of each tool whose version the plugin asks, and what has it say its version. */
 const PROGRAMS: Record<string, string> = {
   git: "git --version",
   "Node.js": "node --version",
   gitleaks: "gitleaks version",
   "osv-scanner": "osv-scanner --version",
   "Claude Code": "claude --version",
-  // Each host that the plugin knows may bring a program of its own.
   ...Object.fromEntries(
     allModules().flatMap(({ host, tools = [] }) => (host ? tools.map(({ name, version }) => [name, version]) : [])),
   ),

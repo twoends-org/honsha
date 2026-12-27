@@ -1,12 +1,7 @@
-// Starts a script of the plugin's: `node start.mjs cli doctor`, `node start.mjs hook-edit`. The hooks and the two
-// launchers start through it. The scripts are TypeScript, which an older Node.js cannot read at all: it would end each
-// of them in an error of its own, at every action of a session and in every repository. This file is the one that such
-// a Node.js can read, so it is plain JavaScript, in the syntax of years ago, and it imports nothing of the plugin's
-// until it knows that the plugin can run.
-//
-// On a Node.js that is too old the command says which one it needs. A hook says nothing outside a project that has
-// joined. In one, the session is told at its start, and every edit is refused: no hook can say whether an edit is
-// inside a piece of work. The other hooks let the session go on, for what they would refuse they cannot read.
+// Starts a script of the plugin's: `node start.mjs cli doctor`, `node start.mjs hook-edit`. An older Node.js cannot
+// read the scripts, which are TypeScript: this file is plain JavaScript in the syntax of years ago, and imports nothing
+// of the plugin's until it knows that the plugin can run.
+// Where it cannot, the hooks with no message below let the session go on: they cannot read what they would refuse.
 
 import { existsSync, lstatSync, readFileSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
@@ -16,7 +11,7 @@ const MINIMUM = 26;
 const script = process.argv[2];
 const running = process.versions.node;
 
-/** Whether a folder holds a profile, as the plugin takes one: a file of that name, and no symbolic link to one. */
+/** The same as in `paths.ts`, which this file cannot import: a symbolic link is no profile. */
 function holdsProfile(folder) {
   try {
     return lstatSync(join(folder, "honsha.json")).isFile();
@@ -26,8 +21,8 @@ function holdsProfile(folder) {
 }
 
 /**
- * Whether the folder of the session, which the platform gives a hook on its input, is in a project that has joined: a
- * profile above the top of the repository that holds the folder is another's, as `findProjectRoot` takes it.
+ * As `findProjectRoot` does, from the folder that the platform gives a hook on its input: a profile above the top of
+ * the repository is another's.
  */
 function inProject() {
   let folder;

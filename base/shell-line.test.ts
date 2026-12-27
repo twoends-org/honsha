@@ -3,10 +3,8 @@ import { commit } from "./shell-line-testing.ts";
 import { commandsIn, literal, runs } from "./shell-line.ts";
 import { test } from "node:test";
 
-/** What is said of a line whose commands cannot be told apart. */
 const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
 
-/** Whether one of the line's commands is `git push --force`, whatever else stands in it: the one that these tests look for. */
 function forces(line: string): boolean {
   const commands = commandsIn(line);
   assert.ok(typeof commands !== "string", line);
@@ -16,7 +14,6 @@ function forces(line: string): boolean {
   });
 }
 
-/** Of each of the line's commands, whether `xargs` starts it. */
 function fedIn(line: string): boolean[] {
   const commands = commandsIn(line);
   assert.ok(typeof commands !== "string", line);
@@ -50,7 +47,6 @@ test("in bash, a line that holds case or esac as a word inside `$( )` is refused
     "x=$(case a in esac)",
     "x=$(case $1 in a) echo 1;; case) echo 2;; esac)",
     "x=$(echo $(case a in a) echo 1;; esac))",
-    // What the guard read of a case inside a command until now.
     "echo $(case a in a) git push --force;; esac)",
     "echo $(case a in a) git push --no-verify origin main;; esac)",
     "echo $(case a in a) claude -p ok;; esac)",

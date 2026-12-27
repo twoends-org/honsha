@@ -10,7 +10,6 @@ import { pathToFileURL } from "node:url";
 const VARIABLE = "NoDefaultCurrentDirectoryInExePath";
 const moduleOf = (name: string): string => JSON.stringify(pathToFileURL(join(PLUGIN_ROOT, "base", name)).href);
 
-/** Runs a script in a process of its own that runs in a folder, on a host that says this of the variable. */
 function inFolder(folder: string, host: string | undefined, script: string): string {
   const env = Object.fromEntries(
     Object.entries(process.env).filter(([name]) => name.toLowerCase() !== VARIABLE.toLowerCase()),
@@ -52,7 +51,6 @@ test("the plugin starts programs with the variable set, and a command of the pro
   // The launcher of Windows says "honsha" where the host said nothing: the host's word is still none.
   assert.equal(inFolder(folder, "honsha", script), '["1",null]');
 
-  // So does a command of the profile, however many processes stand between.
   const command = `
     const { runInShell } = await import(${moduleOf("commands.ts")});
     const { readFileSync } = await import("node:fs");

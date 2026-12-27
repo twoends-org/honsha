@@ -1,7 +1,6 @@
-// What a run of the project's checks passed, kept for the steps that come after it: the review, the check before the end
-// and the publication of one change hold it to the same commands, which on the same files, on the same system, would say
-// the same again. A run that failed, one on files that are not committed, and a record that cannot be read leave
-// nothing to take: the commands run then.
+// What a run of the project's checks passed, kept so that the review, the check before the end and the publication of
+// one change do not run the same commands again on the same files and the same system. A run that failed, or on files
+// that are not committed, leaves nothing to take.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -9,12 +8,10 @@ import { git } from "../../base/git.ts";
 import { isObject, readRecord } from "../../base/json.ts";
 import { stateFolder } from "../../base/project.ts";
 
-/** What has to be the same for a run to say of a commit what another would. */
 interface Ran {
   /** The files, by git's tree of the commit. */
   tree: string;
   commands: string[];
-  /** The system that they ran on. */
   platform: string;
   /** The place of the coverage report that they wrote, or empty where none is asked of them. */
   reportAt: string;
@@ -35,7 +32,7 @@ const isPassed = (value: unknown): value is Passed =>
 
 const fileOf = (root: string): string => join(stateFolder(root), "passed-verify.json");
 
-/** What a run here and now would be, or null where the folder does not hold a commit and nothing else. */
+/** Null where the folder holds no commit, or anything that is not committed. */
 export function ranHere(root: string, commands: string[], reportAt: string): Ran | null {
   const tree = git(root, "rev-parse", "--verify", "--quiet", "HEAD^{tree}");
   if (tree === null || git(root, "status", "--porcelain") !== "") return null;
@@ -48,7 +45,7 @@ const isSame = (one: Ran, other: Ran): boolean =>
   one.reportAt === other.reportAt &&
   JSON.stringify(one.commands) === JSON.stringify(other.commands);
 
-/** What passed already of this very run, its coverage report back in its place, or null where the commands have to run. */
+/** Writes the coverage report of that run back in its place. Null where the commands have to run. */
 export function takePassed(root: string, run: Ran | null): Passed | null {
   const file = fileOf(root);
   if (run === null || !existsSync(file)) return null;
@@ -68,8 +65,8 @@ export function takePassed(root: string, run: Ran | null): Passed | null {
 }
 
 /**
- * Keeps a run that passed, begun as `run`. Nothing is kept where the folder holds something else by now, or where the
- * commands wrote no report and one is asked of them.
+ * Keeps nothing where the folder changed since `run` was read, or where the commands did not write the report that is
+ * asked of them.
  */
 export function keepPassed(root: string, run: Ran | null, took: number): void {
   if (run === null) return;
@@ -82,7 +79,6 @@ export function keepPassed(root: string, run: Ran | null, took: number): void {
   writeFileSync(fileOf(root), `${JSON.stringify(passed)}\n`);
 }
 
-/** A run begins, or failed: what an earlier one passed is not to be taken after it. */
 export function forgetPassed(root: string): void {
   rmSync(fileOf(root), { force: true });
 }

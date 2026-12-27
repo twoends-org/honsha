@@ -36,7 +36,6 @@ export const REFERENCE = `# Reference
 | \`honsha-hub do <a\\|b>\` | \`one\`  | Does it. |
 `;
 
-/** The folder of a plugin with one module, whose documents are these. */
 export function otherPlugin(readme = README, reference = REFERENCE): string {
   const folder = temporaryFolder();
   mkdirSync(join(folder, "base"));

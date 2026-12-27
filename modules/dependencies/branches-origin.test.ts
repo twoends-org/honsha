@@ -22,7 +22,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** A project whose origin is another repository on this machine, with an open work, and that origin. */
 function withOrigin(): { repository: string; origin: string } {
   const origin = joinedProject({ provider: "other", verify: ["true"] });
   const repository = temporaryFolder();

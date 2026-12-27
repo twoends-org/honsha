@@ -28,8 +28,8 @@ test("a review that failed closes no work", () => {
 });
 
 test("a lane set smaller by hand before the review begins is refused by neither the review nor the check", () => {
-  // The plan that the person approved names the lane. The check does not show a lane set smaller since: the lane is a
-  // line of the work's header, and no section that it compares with the approved plan.
+  // The approved plan names the lane, but the check compares only sections with that plan, and the lane is a line of
+  // the work's header.
   const quick = workWithChange("src.txt", "standard");
   editWork(quick, (text) => text.replace("- Lane: standard", "- Lane: quick"));
   assert.equal(runReview(quick), "The quick lane has no review.");

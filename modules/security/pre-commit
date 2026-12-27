@@ -1,11 +1,9 @@
 #!/bin/sh
 # honsha:pre-commit
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
-# Refuses a commit that would bring a secret in: gitleaks reads what is staged, and prints no secret's value. Where
-# gitleaks is not installed, or does not run to its end, the commit goes on: a tool that is missing or broken keeps no
-# commit from being made. A hook that the repository had before this one is kept beside it as `pre-commit.own`, and
-# runs after it where this one lets the commit through. Where the repository holds no profile, in the folder or in the
-# last commit, the plugin has nothing to say.
+# Refuses a commit that would bring a secret in, as gitleaks reads what is staged. Where gitleaks is missing or fails,
+# the commit goes on. A repository without a profile is left alone, and its own earlier hook, kept as `pre-commit.own`,
+# runs after this one.
 
 pass() {
   trap - PIPE
@@ -14,8 +12,7 @@ pass() {
 }
 
 root=$(git rev-parse --show-toplevel 2>/dev/null)
-# A profile is a file, in the folder or in the last commit. A symbolic link is none: one that a repository holds may
-# lead out of it.
+# A symbolic link is no profile: it may lead out of the repository.
 in_folder() {
   [ ! -L "$root/honsha.json" ] && [ -f "$root/honsha.json" ]
 }
@@ -29,14 +26,12 @@ in_folder || in_commit || pass "$@"
 
 command -v gitleaks >/dev/null 2>&1 || pass "$@"
 
-# Gitleaks is asked for a code of its own for a leak, since by itself it gives 1 for a leak and for an error alike.
-# What it says is taken whole and printed after it ended: written straight to a reader that has gone, as the one of
-# `git commit | head` has, gitleaks would stop before its end and the secret would pass. For the same reason a line
-# that nobody reads ends this hook with its own code, and not before it. A comment on the secret's line that tells
-# gitleaks to look away is not heard: a value that is no secret is let through in a file of gitleaks's own.
-# Gitleaks reads the patch of a git that it starts itself, and a file that the repository's attributes call binary would
-# have no line there: that git, and no hook that runs after this one, is told to read the attributes from an empty tree.
-# One older than 2.41 takes no notice of the variable and says nothing, so it is asked for the option, which it refuses.
+# Gitleaks ends with 1 for a leak and for an error alike, so a leak gets a code of its own. Its output is kept and
+# printed after it ended, and SIGPIPE is ignored: with a reader that has gone, as in `git commit | head`, gitleaks or
+# this hook would stop early and the secret would pass. A comment on the secret's own line would silence gitleaks too,
+# but for `--ignore-gitleaks-allow`. Gitleaks reads a patch from git, where a file that the repository's attributes call
+# binary has no lines: the attributes are read from an empty tree instead. A git older than 2.41 ignores the variable in
+# silence, but refuses the option.
 trap '' PIPE
 nothing=$(git hash-object -t tree --stdin </dev/null)
 git --attr-source="$nothing" version >/dev/null 2>&1 ||

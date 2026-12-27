@@ -20,20 +20,17 @@ export interface PlacedLesson {
   symptom: string;
 }
 
-/** A topic with its store, in words. */
 const placeOf = (store: Store, topic: string): string =>
   `${store === "shared" ? "the shared lessons'" : `the ${store}'s`} \`${topic}\``;
 
-/** The lessons that hold one symptom, together, for each symptom that more than one holds. */
 export function doubles(lessons: PlacedLesson[]): PlacedLesson[][] {
   const groups = Map.groupBy(lessons, ({ symptom }) => bareText(symptom));
-  // A symptom that says nothing is none, and so no two lessons share it.
+  // Lessons that lack a symptom do not share one.
   groups.delete("");
   return [...groups.values()].filter((group) => group.length > 1);
 }
 
 interface NamedTool {
-  /** Its name as the plugin writes it. */
   name: string;
   /** Its name as a text may write it, as a part of a pattern. */
   written: string;
@@ -41,7 +38,6 @@ interface NamedTool {
   whole?: true;
 }
 
-/** The programs that the plugin runs, whichever module gives them. */
 const PROGRAMS = [GIT, ...allModules().flatMap(({ tools }) => tools ?? [])];
 
 /** The tools that the plugin itself asks for their version: a lesson on another is the session's to judge. */
@@ -51,7 +47,6 @@ export const TOOLS: NamedTool[] = [
   { name: "Claude Code", written: String.raw`claude\scode` },
 ];
 
-/** The versions of a tool that a text names, right after its name, each once. */
 export function versionsNamed(text: string, { written, whole }: NamedTool): string[] {
   const numbers = whole === true ? String.raw`\d+(?:\.\d+)*` : String.raw`\d+(?:\.\d+)+`;
   const pattern = new RegExp(
@@ -61,13 +56,12 @@ export function versionsNamed(text: string, { written, whole }: NamedTool): stri
   return [...new Set([...text.matchAll(pattern)].map(([, version = ""]) => version))];
 }
 
-/** Whether the version that a text names is the one that runs, as far as the two both say it: `26` is `26.13.0`. */
+/** Compared as far as both say it: `26` is `26.13.0`. */
 function isVersion(named: string, running: string): boolean {
   const [one, other] = [named.split("."), running.split(".")];
   return one.slice(0, other.length).every((part, at) => part === other[at]);
 }
 
-/** The version of a tool that runs here, by its name in `TOOLS`, or null where it does not answer. */
 function versionHere(tool: string): string | null {
   if (tool === "Node.js") return process.versions.node;
   if (tool === "Claude Code") return toolVersion({ version: "claude --version" });
@@ -75,13 +69,11 @@ function versionHere(tool: string): string | null {
   return asked === undefined ? null : toolVersion(asked);
 }
 
-/** A lesson, whole, with where it is. */
 type LessonText = PlacedLesson & { text: string };
 
 /**
- * A line for each tool of which lessons name versions, and none that runs here: what a lesson says of it may have
- * changed since. A tool that no lesson names with a version is not asked for its own, and one that does not answer
- * leaves nothing to compare: whether it is there is the doctor's to say.
+ * A tool is asked for its version only where a lesson names one. One that does not answer is passed over: whether it is
+ * there is the doctor's to say.
  */
 function otherVersions(lessons: LessonText[], versionOf: (tool: string) => string | null): string[] {
   return TOOLS.flatMap((tool) => {
@@ -100,17 +92,14 @@ function otherVersions(lessons: LessonText[], versionOf: (tool: string) => strin
   });
 }
 
-/** What is wrong with the files of a store, each problem after the name of its file. */
 const wrongIn = (root: string, store: Store, named: (topic: string, problem: string) => string): string[] =>
   topicsOf(root, store).flatMap(({ topic, text }) => topicProblems(text).map((problem) => named(topic, problem)));
 
-/** A symptom that more than one lesson holds, with where each is. */
 function doubleText(group: PlacedLesson[]): string {
   const places = group.map(({ store, topic, heading }) => `${placeOf(store, topic)}, ${heading}`);
   return `"${cut(group[0]?.symptom ?? "")}": ${places.join("; ")}`;
 }
 
-/** The lessons of a store, each whole. */
 const lessonsIn = (root: string, store: Store): LessonText[] =>
   topicsOf(root, store).flatMap(({ topic, text }) => placed(store, topic, text));
 
@@ -123,7 +112,7 @@ const placed = (store: Store, topic: string, text: string): LessonText[] =>
     text: [symptom, cause, advice].join("\n"),
   }));
 
-/** The project's lessons that its files did not hold, as they are, at a commit. */
+/** A lesson that was changed since that commit counts as learnt since. */
 function learntSince(root: string, lessons: LessonText[], since: string | null): LessonText[] {
   if (since === null) return lessons;
   const then = new Map<string, Set<string>>();
@@ -148,7 +137,6 @@ function lessonLine({ topic, heading, symptom }: LessonText): Line {
 
 const isOwn = ({ store }: PlacedLesson): boolean => store === "project";
 
-/** The versions are others in the tests. */
 export function upkeepOfLessons(project: Project, since: string | null, versionOf = versionHere): UpkeepLines {
   const { root } = project;
   const lessons = STORES.flatMap((store) => lessonsIn(root, store));

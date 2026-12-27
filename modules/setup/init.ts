@@ -1,6 +1,5 @@
-// `honsha init`: makes a repository join. It writes only what is missing, so it is safe to run again, and it is also
-// how a project receives a document that a later version of the plugin adds. The first time, when it writes the
-// profile, it refuses a repository that the join's work could not start from.
+// `honsha init`: makes a repository join. It writes only what is missing, so it is safe to run again, which is also how
+// a project receives a document that a later version of the plugin adds.
 
 import { existsSync, lstatSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { dirname, join, relative } from "node:path";
@@ -33,7 +32,6 @@ import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
 export const PROJECT_DOCS = "docs/project";
-/** The names of the project's documents, each with a template. */
 export const DOCUMENTS = readdirSync(PROJECT_TEMPLATES).toSorted();
 
 type Log = (line: string) => void;
@@ -59,14 +57,12 @@ function detectedProfile(root: string, defaultBranch: string, modulesOff: string
 }
 
 /**
- * The branch that the person merges into, for a repository that joins, or the error that says what is in the way of
- * the join: what `honsha init` writes is the change of the repository's first work, which starts from a commit of that
- * branch and holds nothing else. `said` is the branch that the person named, where the one that is detected is not
- * theirs. The branch's name is held to the profile's own rule, whoever gave it: git takes names that the profile
- * refuses, and a profile written with one would be refused by every command after the join.
+ * What `honsha init` writes is the change of the repository's first work, so it starts from a commit of the branch that
+ * the person merges into, with nothing uncommitted. Git takes names that the profile refuses, and with one of those
+ * every later command would refuse the profile.
  */
 function branchToJoinOn(root: string, said: string | undefined): string {
-  // Shown first: past the rule, the type knows the name for none.
+  // Before the check: past it TypeScript narrows `said` to `never`.
   const given = said === undefined ? "" : shownName(said.slice(0, 100));
   if (said !== undefined && !isBranchName(said)) throw new Error(`--branch takes ${BRANCH_NAME}: it is ${given}`);
   const stop = "Nothing was written: stop, and tell the person what is in the way";
@@ -100,7 +96,6 @@ function branchToJoinOn(root: string, said: string | undefined): string {
   return branch;
 }
 
-/** Writes a file that is missing, and leaves alone one that is there: what a project has written is its own. Says whether it wrote. */
 function place(root: string, path: string, content: () => string, log: Log): boolean {
   const file = join(root, path);
   const shown = slashes(path);
@@ -114,14 +109,13 @@ function place(root: string, path: string, content: () => string, log: Log): boo
   return true;
 }
 
-/** `where` is where git looks for the hooks, as `core.hooksPath` names it where it does. */
 function hookLine(name: string, title: string, state: HookState, where: string): string {
   const { folder, none, own } = elsewhereWords(name, where);
   const lines: Record<HookState, string> = {
     placed: `created  ${title}`,
     updated: `updated  ${title}`,
     current: `kept     ${title}`,
-    // No file is named whose lines to copy: a hook that holds the plugin's own line is taken for the plugin's.
+    // This names no file to copy lines from: a hook that holds the plugin's own line is taken for the plugin's.
     foreign:
       `waiting  ${title}: another ${name} hook is there, the repository's own, and nothing was changed. Ask the person ` +
       "which they want, and run it again with their choice: `honsha init --hooks replace` puts the plugin's in its " +
@@ -132,7 +126,7 @@ function hookLine(name: string, title: string, state: HookState, where: string):
     "old-held": `skipped  ${title}: ${OLD_HELD}. Tell the person`,
     replaced: `replaced ${title}: the ${name} hook that was there is gone`,
     integrated: `created  ${title}: the ${name} hook that was there is kept beside it as ${ownHookName(name)}, and runs after it`,
-    // Where git looks for the hooks elsewhere, `--hooks` acts not: what the person chooses is made by hand.
+    // `--hooks` does nothing where git looks for the hooks elsewhere: the person makes their choice by hand.
     "elsewhere-current": `kept     ${title}, in ${folder}`,
     "elsewhere-none": `skipped  ${title}: ${none}`,
     "elsewhere-own": `waiting  ${title}: ${own}`,
@@ -141,13 +135,10 @@ function hookLine(name: string, title: string, state: HookState, where: string):
   return lines[state];
 }
 
-/** What the note that opens each template says of itself: a document that still holds it was not written. */
+/** In the note that opens each template: a document that still holds it was not written. */
 const TEMPLATE_NOTE = "delete this note once the file holds real content";
 
-/**
- * The quote that opens a document, right under its title, on one line: the note of a template, however a formatter
- * has wrapped it. Nothing where the document opens with something else.
- */
+/** The quote right under the title, or "" where there is none; on one line, since a formatter may have wrapped it. */
 function openingNote(text: string): string {
   const written = text.split(/\r?\n/).filter((line) => line.trim() !== "");
   const body = written[0]?.startsWith("#") === true ? written.slice(1) : written;
@@ -156,15 +147,13 @@ function openingNote(text: string): string {
   return note.map((line) => line.replace(/^>\s*/, "").trim()).join(" ");
 }
 
-/** Whether a document is there and is still its template: it reads the note that opens it, and nothing else. */
 export const isTemplate = (root: string, path: string): boolean =>
-  // Through no symbolic link, which a repository may hold and which may lead out of it: such a document is not read.
+  // A symbolic link of the repository may lead out of it, so a document behind one is not read.
   kindIn(root, path) === "file" && openingNote(readFileSync(join(root, path), "utf8")).includes(TEMPLATE_NOTE);
 
 /**
- * `hooks` is what the person chose for a git hook of the repository's own that is where one of the plugin's goes. `branch` is the branch that they merge
- * into, where they named it, and `without` the modules that they leave out: both are taken at the first join alone, when
- * the profile is written.
+ * `hooks` is what the person chose for a hook of the repository's own that stands where the plugin's goes. `branch`,
+ * and `without`, the modules to leave out, are taken at the first join alone.
  */
 export function init(
   folder: string,
@@ -194,7 +183,7 @@ export function init(
   parseProfile(JSON.stringify({ modulesOff: without }));
   // Asked before the first file is written, and never again: a repository that has joined runs this in a change.
   const joinOn = holdsProfile(root) ? null : branchToJoinOn(root, branch);
-  // Asked of every document before the first file is written: `place` then finds a file, or nothing, and no link.
+  // All of them before the first file is written: `place` would write through a link that leads nowhere.
   for (const name of DOCUMENTS) {
     refuseLink(
       root,
@@ -222,7 +211,6 @@ export function init(
   for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? []))
     log(hookLine(name, title, ensureHook(root, name, hooks, hooksHere), hooksAt));
   if (!joined && added === 0) return;
-  // From here on the project's files change as the project says, and what was just written is the first change.
   log("");
   const { begins } = keeperOf({ root, profile: readProfile(root) });
   log(

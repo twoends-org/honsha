@@ -4,7 +4,6 @@ import { daysKey, settingsIn } from "../../base/profile.ts";
 import type { Project } from "../../base/project.ts";
 
 export const KEYS = {
-  /** After how many days the review is due again. */
   upkeepReviewDays: daysKey(30),
 };
 

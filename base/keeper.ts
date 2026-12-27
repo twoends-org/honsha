@@ -1,6 +1,6 @@
-// How a change begins and ends in a project: the module that keeps them says it, and where none is on a change is the
-// commits of a branch that the default one, as origin has it, does not hold. What the person asked of it is then what
-// the session wrote down with `writeRequest`.
+// How a change begins and ends in a project: as the module that keeps the changes says, or in the plain way where none
+// is on. There a change is the commits of its branch that origin's default branch does not hold, and what was asked is
+// what `writeRequest` wrote.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -13,13 +13,9 @@ import { modulesOn } from "./registry.ts";
 export const keeperOf = ({ profile }: Project): Keeper =>
   modulesOn(profile).find((module) => module.keeper !== undefined)?.keeper ?? plain;
 
-/** Whether a module keeps the project's changes, or the plain way stands for it. */
 export const isKept = ({ profile }: Project): boolean => modulesOn(profile).some(({ keeper }) => keeper !== undefined);
 
-/**
- * The start of a change that no module keeps. Whatever the local default branch holds that origin's does not is a part
- * of the change: nobody read it yet.
- */
+/** What the local default branch holds and origin's does not is a part of the change: nobody read it yet. */
 function startOf({ root, profile: { defaultBranch } }: Project): Base {
   const published = `refs/remotes/origin/${defaultBranch}`;
   const isThere = git(root, "rev-parse", "--verify", "--quiet", published) !== null;
@@ -28,10 +24,9 @@ function startOf({ root, profile: { defaultBranch } }: Project): Base {
 }
 
 /**
- * The commit that the change was begun on: the one before the first of its own. It stays where it is when the default
- * branch is brought in, which moves the base alone, and is another once what the branch held went out. The host may put
- * it on the default branch as commits of its own: a merge of that branch that leaves nothing but what it holds says so,
- * and what comes after the merge is the next change.
+ * The commit before the first of the change's own, which stays the same when the default branch is brought in. The host
+ * may publish the change as commits of its own: a merge of the default branch that leaves nothing but what that branch
+ * holds shows it, and the next change begins after that merge.
  */
 function begunOn(root: string, base: string | null): string | null {
   if (base === null) return null;
@@ -48,8 +43,8 @@ function begunOn(root: string, base: string | null): string | null {
 }
 
 /**
- * The name of the branch's change. The commit that it was begun on is a part of it: a branch that goes on after its
- * change went out holds another one, and what was written of the one before is not read again.
+ * The commit is a part of the name, so that a branch that goes on after its change went out does not read what was
+ * asked of that change.
  */
 function nameHere(project: Project): string {
   const branch = git(project.root, "branch", "--show-current") ?? "";
@@ -57,7 +52,6 @@ function nameHere(project: Project): string {
   return `${branch.replaceAll(/[^A-Za-z0-9._-]/g, "-") || "no-branch"}-${commit?.slice(0, 12) ?? "whole"}`;
 }
 
-/** The base of the change, or the error that says why it has none. */
 function baseHere(project: Project): { commit: string; branch: string } {
   const { defaultBranch } = project.profile;
   const { commit, branch } = startOf(project);
@@ -71,7 +65,6 @@ function baseHere(project: Project): { commit: string; branch: string } {
 
 const requestFile = (project: Project): string => join(stateFolder(project.root), "request", `${nameHere(project)}.md`);
 
-/** Writes down what the person asked of the change that is under way, over what was written of it before. */
 export function writeRequest(project: Project, text: string): void {
   baseHere(project);
   const file = requestFile(project);
@@ -79,10 +72,9 @@ export function writeRequest(project: Project, text: string): void {
   writeFileSync(file, `${text.replaceAll("\r\n", "\n").trim()}\n`);
 }
 
-/** Where the name of a change that a command of the plugin is making stands, until it is committed. */
+/** Holds the name of a change that a command of the plugin is making, until it is committed. */
 const ownFile = (root: string, slug: string): string => join(stateFolder(root), `own-${slug}`);
 
-/** The commit that such a change is of is a part of its name. */
 const ownName = (root: string, slug: string): string => `${slug}-${mustGit(root, "rev-parse", "--short=12", "HEAD")}`;
 
 function ownOf(root: string, slug: string, name: string): OwnChange {

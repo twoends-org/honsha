@@ -32,7 +32,6 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(pack, /### Plan\n\nOne step\.\n\nWrites: src\.txt\n\nApproved: "ok"/);
   assert.match(pack, /A\tsrc\.txt/);
   assert.doesNotMatch(pack, /What changed|It is done\.\n\n### Deviations/);
-  // The card of security is for the reviewer of security, who does not read this change.
   assert.match(pack, /^## Card: Code$/m);
   assert.doesNotMatch(pack, /^## Card: Security$/m);
   assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
@@ -56,7 +55,6 @@ test("the pack's files show each name as the plugin quotes it, and a file that m
 
 test("the pack's patch is a patch, whatever the person's git is set to show a diff with", () => {
   const repository = workWithChange();
-  // A tool of the person's own shows a diff in a form of its own, and colours are signs in a file.
   mustGit(repository, "config", "diff.external", "node --version");
   mustGit(repository, "config", "color.ui", "always");
   runReview(repository);
@@ -87,7 +85,6 @@ test("the pack holds a change that attributes or a submodule's settings keep out
   assert.match(files(1), /^A\tpart$/m);
   assert.match(readFileSync(roundFile(repository, 1, "diff.patch"), "utf8"), /^\+one$/m);
 
-  // Each of the three alone is a change that no reviewer has read.
   const changes = [
     (): void => commitFile(repository, "src.txt", "another text\n"),
     (): void => commitFile(repository, "code.js", "two\n"),
@@ -175,7 +172,6 @@ test("another work's file, and any other file under the works' folder, is the ch
   assert.match(diff, /^\+\+\+ b\/docs\/work\/migrations\/1\.sql$/m);
   assert.doesNotMatch(diff, /0002-add-login/);
 
-  // What changed since the last round is read the same way.
   const at = head(repository).slice(0, 10);
   for (const reviewer of ["reviewer", "security-reviewer"] as const)
     recordReport(
@@ -212,7 +208,7 @@ test("the change is read against what was asked and approved: a work that lacks 
   );
   assert.ok(!existsSync(roundFile(repository, 1, "pack.md")));
 
-  // A plan that is written and not approved is no better, and the outcome, which comes after the review, is not asked.
+  // The outcome is not filled in either: it comes after the review, which does not ask for it.
   const unapproved = workWithChange();
   editWork(unapproved, (text) =>
     text.replace(/^Approved: .*$/m, "Approved:").replace(/^It is done\.$/m, "<what is true now>"),

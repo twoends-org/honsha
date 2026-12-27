@@ -11,7 +11,6 @@ const SHOWN_LINES = 40;
 
 interface VerifyRun {
   passed: boolean;
-  /** One entry for each command that ran. */
   results: { command: string; passed: boolean }[];
   logFile: string;
 }
@@ -25,7 +24,6 @@ function lastLines(text: string): string[] {
     : lines;
 }
 
-/** What is said where the profile names no check. */
 export const NO_COMMAND =
   "no command that checks the project is set, so no change can be reviewed or end: ask the person " +
   "which commands check the project, a build or a lint where it has no tests, and add them to `verify` in " +
@@ -53,7 +51,7 @@ export function runVerify(root: string, commands: string[], log: Log, shell?: st
     const before = statSync(logFile).size;
     const started = Date.now();
     const ended = runInShell(root, command, logFile, { shell: program });
-    // A shell that did not start wrote nothing: the log says why, and the lines that it shows below show that.
+    // A shell that did not start wrote nothing: the reason goes in the log, whose lines are shown below.
     if (ended.status === null && !ended.started) appendFileSync(logFile, `${ended.why}\n`);
     const passed = ended.status === 0;
     run.results.push({ command, passed });

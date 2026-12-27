@@ -1,7 +1,4 @@
-// What the hooks share: how one reads what the platform gives it, and how one that can refuse ends. The platform
-// writes the input, and no person: a hook reads it through `readInput`, and each field it reads it checks itself. A
-// guard that cannot read its input cannot judge the call, so in a project that has joined, and in a worktree without a
-// profile of its repository, it refuses it.
+// What the hooks share: how one reads its input, which project it guards, and how one that can refuse ends.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
@@ -10,9 +7,8 @@ import { isObject } from "./json.ts";
 import { holderOf, holdsProfile, judgedRoot } from "./paths.ts";
 
 /**
- * The one JSON object that the platform gave the hook on stdin, or null for anything else: no input, no JSON, a list,
- * `null`, or a read that fails. The parser's error is never given: it quotes a piece of the text, and what a hook says
- * reaches the session in the plugin's voice.
+ * Null for anything but one JSON object, a read that fails included. The parser's error is never given: it quotes a
+ * piece of the text, and what a hook says reaches the session in the plugin's voice.
  */
 export function readInput(): Record<string, unknown> | null {
   try {
@@ -24,12 +20,9 @@ export function readInput(): Record<string, unknown> | null {
 }
 
 /**
- * The folder of the profile that a guard of the repository stands on from `folder`, or null where none: the project
- * that `judgedRoot` finds, or, where the repository or worktree that holds `folder` has no profile at its top, the main
- * folder of the repository that it shares, where that one holds one. Branches, remotes, configuration and git's own
- * folder are the repository's and no worktree's alone, so a worktree of a branch without a profile is guarded as its
- * main folder is. The main folder is the one that holds the common folder of git, where that is named `.git`; it is
- * only asked for its profile, and compared with no path. Git is asked only in a folder that is there.
+ * The folder of the profile that guards `folder`, or null: the project's or, for a repository or worktree with no
+ * profile at its top, that of the repository's main folder, since its worktrees share branches, remotes, configuration
+ * and git's own folder. Git may write the main folder in another form than Node.js: compare it with no path.
  */
 export function guardedRoot(folder: string): string | null {
   const root = judgedRoot(folder);
@@ -41,18 +34,13 @@ export function guardedRoot(folder: string): string | null {
   return basename(shared) === ".git" && holdsProfile(main) ? main : root;
 }
 
-/**
- * Whether git holds this folder. A `.git` in it answers with no start of git, which a session would wait for at each
- * of its actions; git is asked where the folder is one inside its repository.
- */
+/** A `.git` in the folder answers without a start of git, which a session would wait for at each of its actions. */
 export const isInGit = (root: string): boolean =>
   existsSync(join(root, ".git")) || git(root, "rev-parse", "--git-dir") !== null;
 
 /**
- * A guard's refusal of an input that it cannot read, where the folder that the hook runs in is guarded, as
- * `guardedRoot` says, and null elsewhere: outside a project the plugin judges nothing. `cannot` says what the guard
- * cannot do without the input, as "read this command". Without the input the guard knows no folder of the session's
- * but its own.
+ * Null where the hook's own folder is not guarded: without the input the guard knows no other of the session's.
+ * `cannot` is what it cannot do, as "read this command".
  */
 export function unreadRefusal(cannot: string): string | null {
   const root = guardedRoot(process.cwd());
@@ -61,9 +49,8 @@ export function unreadRefusal(cannot: string): string | null {
 }
 
 /**
- * Ends the hook by what `refusal` gives: a reason ends it with code 2 and the reason on stderr, which the platform
- * gives to the session, and null lets through. An error of the hook itself stops nothing: it ends the hook with code
- * 1 and is shown, after `failed`, which says what failed and what goes on.
+ * A reason ends the hook with code 2 and goes to stderr, which the platform gives to the session; null lets the call
+ * through. An error of the hook itself stops nothing: it ends with code 1, and is shown after `failed`.
  */
 export function endHook(failed: string, refusal: () => string | null): void {
   try {

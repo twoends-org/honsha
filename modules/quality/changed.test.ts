@@ -160,7 +160,7 @@ test("the coverage of a change counts its added lines that the report counts, an
   assert.equal(found.counted, 3);
   assert.equal(found.run, 1);
   assert.deepEqual(found.missed, [["src/a.ts", [2, 3]]]);
-  // A file of a kind that the report knows is missing from it; of another kind, it is no code to the report.
+  // README.md is not among them: the report names no file of its kind.
   assert.deepEqual(found.unknown, ["src/new.ts", "src/a.test.ts"]);
 });
 
@@ -171,7 +171,6 @@ test("the minimum is reached by the lines themselves, and the share that is show
   assert.ok(!coverageReaches(of(899, 1000), 90));
   assert.equal(percentRun(of(899, 1000)), 89);
   assert.equal(percentRun(of(10, 10)), 100);
-  // A change that adds no line that can run has nothing to cover.
   assert.ok(coverageReaches(of(0, 0), 90));
   assert.equal(percentRun(of(0, 0)), 100);
 });

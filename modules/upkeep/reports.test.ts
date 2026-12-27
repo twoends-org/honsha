@@ -12,7 +12,6 @@ isolateGit();
 
 const report = (date: string): string => `# Assessment\n\n- Assessed: ${date}\n- Commit: abcdef1\n`;
 
-/** The day of each last report, or null where the project holds none. */
 function days(root: string, defaultBranch = "main"): { security: string | null; quality: string | null } {
   const standings = standingsOf({ root, profile: { ...defaultProfile(), defaultBranch } });
   const day = (kind: string): string | null =>
@@ -35,7 +34,6 @@ test("a branch cut before an assessment was merged counts the report of the defa
   mustGit(repository, "switch", "work/0001-early");
 
   assert.deepEqual(days(repository, "trunk"), { security: "2026-12-01", quality: null });
-  // Another branch than the profile's is not asked.
   assert.deepEqual(days(repository, "main"), { security: null, quality: null });
 });
 
@@ -105,7 +103,6 @@ test("where there is no default branch, in a repository with no commit or a fold
   }
 });
 
-/** A project that holds no report, and a report of another place. */
 function projectAndReportOutside(): { repository: string; outside: string } {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "# A project\n");

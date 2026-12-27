@@ -22,7 +22,7 @@ test("the image holds what the pipeline holds: each scanner at its version and d
   assert.match(image, new RegExp(`^FROM node:${major}-\\S+@sha256:[0-9a-f]{64}$`, "m"));
 });
 
-/** Runs the script on a machine whose docker ends as `docker` says, by the first word of what it is asked. */
+/** `docker` says how each command of docker ends, by the command's first word. */
 function on(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>, folder = committed()) {
   const said: string[] = [];
   const ran: { program: string; args: string[]; input?: string; report?: string }[] = [];
@@ -60,13 +60,11 @@ test("the commit is tested in the container, which reads git's folder alone and 
   const git = mustGit(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
   assert.deepEqual(mounts, [`--mount=type=bind,source=${git},target=/repository,readonly`]);
   assert.equal(args.at(-1), mustGit(folder, "rev-parse", "HEAD"));
-  // Two fit in the memory, and the other containers of the machine, at the 1024 that docker gives, come first.
+  // Two such containers fit in the memory, and the machine's others come first, at the 1024 shares that docker gives.
   for (const part of ["--cpus=24", "--cpu-shares=512", "--memory=300"]) assert.ok(args.includes(part), args.join(" "));
   assert.equal(report, join(folder, "coverage", "lcov.info"));
   assert.match(said, /^The tests ran in Linux, in honsha-tests:[0-9a-f]{16}, on [0-9a-f]{40}\.$/);
-  // The container would go on alone where what started it is ended: a suite that hangs ends by itself.
   assert.match(args.at(-3) ?? "", /^exec timeout --kill-after=10 900 node --test /m);
-  // And a test that it skips and that no other place runs fails it.
   assert.match(args.at(-3) ?? "", / --test-reporter=\.\/dev\/skipped\.ts --test-reporter-destination=stderr /);
 });
 

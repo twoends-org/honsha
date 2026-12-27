@@ -17,7 +17,7 @@ import { test } from "node:test";
 isolateGit();
 
 const TODAY = "2026-12-06";
-/** When the works of the tests are opened and closed: the morning of `TODAY`, on this machine's clock. */
+/** The morning of `TODAY`, on this machine's clock. */
 const NOW = new Date(2026, 11, 6, 9, 0);
 
 test("at the end of an agent the platform starts the hook for the plugin's own alone", () => {
@@ -39,7 +39,6 @@ test("at the end of an agent the platform starts the hook for the plugin's own a
   );
 });
 
-/** Starts the hook as the platform does when an agent ends: what the agent said last is in the input. */
 function ends(folder: string, agent: string, answer: string, again = false): { status: number | null; errors: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-agent-stop.ts")], {
     input: JSON.stringify({
@@ -53,10 +52,7 @@ function ends(folder: string, agent: string, answer: string, again = false): { s
   return { status: result.status, errors: result.stderr };
 }
 
-/**
- * Starts the hook as the platform does where an agent delivers its report through the hand-back tool, before the
- * tool runs: the report is the tool's message, and nothing says whether the agent was sent back before.
- */
+/** At a hand-back the platform does not say whether the agent was sent back before. */
 function handsBack(
   folder: string,
   agent: string,
@@ -77,7 +73,7 @@ function handsBack(
   return { status: result.status, errors: result.stderr };
 }
 
-/** Starts the hook as the platform does when an agent that handed its report back ends: the input holds no answer. */
+/** The input holds no answer at the end of an agent that handed its report back. */
 function endsSilent(folder: string, agent: string): { status: number | null; errors: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-agent-stop.ts")], {
     input: JSON.stringify({ cwd: folder, agent_id: "a1", agent_type: agent, stop_hook_active: false }),
@@ -92,7 +88,6 @@ function capture(run: (log: (line: string) => void) => void): string {
   return lines.join("\n");
 }
 
-/** A work of the standard lane with one committed change, and the first round of its review begun. */
 function inReview(file = "src.txt"): { repository: string; head: string; round: string } {
   const repository = joinedProject();
   workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
@@ -128,7 +123,6 @@ test("an answer that is no report of the round goes back to the agent once, and 
   const other = ends(repository, "honsha:reviewer", passes("0".repeat(40)));
   assert.equal(other.status, 2);
   assert.match(other.errors, /Your report names commit 0000000000, and the pack names [0-9a-f]{7}\./);
-  // The second time the agent ends as it is: the command then says that no answer is kept.
   assert.equal(ends(repository, "honsha:reviewer", "Still loose.", true).status, 0);
   assert.ok(!existsSync(join(round, "reviewer.answer")));
   assert.throws(
@@ -205,7 +199,7 @@ test("a report that an agent hands back is kept as it is handed, and the agent's
   assert.equal(loose.status, 2);
   assert.match(loose.errors, /the quality assessment lacks "## Not read"/);
   assert.deepEqual(handsBack(assessed, "honsha:quality-assessor", answer), { status: 0, errors: "" });
-  // A later answer replaces nothing, as a reviewer's: the first assessment of the commit is the one recorded.
+  // The first answer on the commit is the one recorded.
   const later = answer.replace("## Summary\n\nnone", "## Summary\n\nA later answer.");
   assert.deepEqual(handsBack(assessed, "honsha:quality-assessor", later, "a2"), { status: 0, errors: "" });
   const kept = join(stateFolder(assessed), "assessment", "0001-assessment", "quality.answer");
@@ -222,13 +216,11 @@ test("a report handed back out of form is refused once for each agent, and nothi
   const loose = handsBack(repository, "honsha:reviewer", "Here is what I found: all good.");
   assert.equal(loose.status, 2);
   assert.match(loose.errors, /^honsha: .+ Answer again, in the form that your instructions give/);
-  // The same agent hands its report back as it is the second time, and the command then says that none is kept.
   assert.deepEqual(handsBack(repository, "honsha:reviewer", "Still loose."), { status: 0, errors: "" });
   assert.ok(!existsSync(join(round, "reviewer.answer")));
   assert.throws(() => reviewRecord(repository, () => {}), /no answer is kept for round 1/);
-  // Another agent, started for the same round, is sent back in its turn, and its report in form is kept.
-  // An agent that the platform does not name cannot be told from the next one: it is not sent back, and leaves no
-  // mark that would let a later agent through.
+  // An agent that the platform does not name cannot be told from the next one: it is not sent back, and leaves no mark
+  // that would let a later agent through.
   assert.deepEqual(handsBack(repository, "honsha:reviewer", "Loose, from nobody.", null), { status: 0, errors: "" });
   assert.equal(readFileSync(join(stateFolder(repository), "sent-back"), "utf8"), "a1\n");
   assert.equal(handsBack(repository, "honsha:reviewer", "Loose too.", "a2").status, 2);
@@ -277,10 +269,9 @@ test("where the record of the round or of the assessment cannot be read, the hoo
   assert.ok(!existsSync(join(folder, "quality.answer")));
 });
 
-/** What a platform might give that is no JSON object, the last an instruction cut short: none of it is repeated. */
+/** The last is an instruction cut short, of which nothing may be repeated. */
 const UNREADABLE = ["not json", "", "[]", "null", '{"agent_type": "honsha:reviewer", "last_assistant_message": "pass'];
 
-/** Starts the hook in this folder with this text as its input, as a platform whose input the plugin cannot read. */
 function given(folder: string, input: string): { status: number | null; output: string; errors: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "hook-agent-stop.ts")], {
     input,
@@ -319,7 +310,6 @@ test("another agent, and any agent outside a project that has joined, is left al
   assert.deepEqual(ends(repository, "other:reviewer", passes(head)), { status: 0, errors: "" });
   assert.deepEqual(handsBack(repository, "general-purpose", passes(head)), { status: 0, errors: "" });
   assert.deepEqual(handsBack(repository, "other:reviewer", "anything"), { status: 0, errors: "" });
-  // A hand-back that holds no text is none to keep, and none to refuse.
   assert.deepEqual(handsBack(repository, "honsha:reviewer", undefined), { status: 0, errors: "" });
   assert.deepEqual(handsBack(repository, "honsha:reviewer", null), { status: 0, errors: "" });
   assert.ok(!existsSync(join(round, "reviewer.answer")));

@@ -28,7 +28,6 @@ function find(args: string[]): { module: Module; command: Command; rest: string[
   return null;
 }
 
-/** A module that a project turned off gives no command there. The one that is always on runs whatever a profile says. */
 function refuseOff(module: Module, folder: string): void {
   if (module.always === true || findProjectRoot(folder) === null) return;
   if (modulesOffIn(projectAt(folder).profile).includes(module)) throw new Error(offHere(module));

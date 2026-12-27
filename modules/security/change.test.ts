@@ -18,7 +18,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** When the works of the tests are opened and closed, on this machine's clock. */
 const NOW = new Date(2026, 11, 6, 9, 0);
 
 function capture(run: (log: (line: string) => void) => void): string {
@@ -27,7 +26,6 @@ function capture(run: (log: (line: string) => void) => void): string {
   return lines.join("\n");
 }
 
-/** A project with an open work that is complete, in this lane. */
 function withWork(lane = "quick"): { repository: string; name: string } {
   const repository = joinedProject();
   workNew(repository, { slug: "add-settings", lane, now: NOW }, () => {});
@@ -43,7 +41,6 @@ function commitSecret(repository: string): string {
 
 const SCANNED = { what: "dependencies", scanner: "osv-scanner" };
 
-/** A scanner for the tests: a folder holds the vulnerabilities that its `holes.json` names, and none without that file. */
 const scanHoles: Scan = (root, folder) => {
   const file = join(root, "holes.json");
   if (!existsSync(file))
@@ -54,10 +51,8 @@ const scanHoles: Scan = (root, folder) => {
   return { ...SCANNED, state: "findings", detail: "some findings", log };
 };
 
-/** A package of npm with one vulnerability, which a version corrects or none does. */
 type Held = [name: string, version: string, id: string, corrected?: string];
 
-/** What OSV-Scanner prints for these packages. */
 function holes(held: Held[]): string {
   const packages = held.map(([name, version, id, corrected]) => ({
     package: { name, version, ecosystem: "npm" },
@@ -82,7 +77,6 @@ function holes(held: Held[]): string {
 const PASSES = 'node -e "process.exit(0)"';
 const NAME = "0001-add-settings";
 
-/** A work of the standard lane that changes the lockfile of a project: what it held before the work, and holds with it. */
 function withLockfile(before: Held[], after: Held[]): string {
   const repository = joinedProject({ verify: [PASSES] });
   commitFile(repository, "package-lock.json", "{}\n");
@@ -94,7 +88,6 @@ function withLockfile(before: Held[], after: Held[]): string {
   return repository;
 }
 
-/** The change that a branch holds. */
 const changeOf = (repository: string): Change => ({
   name: NAME,
   base: mustGit(repository, "merge-base", "main", "HEAD"),
@@ -171,7 +164,7 @@ test("what the project held before a work, at any version of the package, is not
     found?.line,
     "passed   osv-scanner: the change brings in no known vulnerability: the project held before it all that the scan found",
   );
-  // The copy of the commit before the work is gone, and git knows of no other tree than the repository's.
+  // The copy of the commit before the work is gone.
   assert.equal(mustGit(repository, "worktree", "list").split("\n").length, 1);
   assert.match(
     dependencies(withLockfile([["ip", "1.1.9", "GHSA-1"]], [IP]))?.problem ?? "",

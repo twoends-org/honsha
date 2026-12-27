@@ -86,7 +86,6 @@ export const EXAMPLES: HostExamples = {
     "gh auth status -at",
   ],
   unlisted: [
-    // What gives a key, moves a branch, speaks for the person or starts something there.
     "gh repo deploy-key add key.pub --allow-write",
     "gh repo deploy-key delete 7",
     "gh repo sync acme/app --branch main --force",
@@ -209,13 +208,11 @@ export const EXAMPLES: HostExamples = {
     "gh pr view 12 --json mergedAt,reviewDecision",
     "gh api repos/{owner}/{repo}/pulls/12",
     "gh api repos/{owner}/{repo}/pulls/12/comments",
-    // To open a pull request and to work on it.
     "gh pr edit 12 --title x --body-file body.md",
     "gh pr edit $NUMBER -t x -b '- one'",
     "gh pr edit work/0007-add-login --repo=github.com/acme/app --title='x' --body-file='body.md'",
     "gh pr ready 12",
     "gh pr checkout 12",
-    // To read.
     "gh pr checks 12 --watch",
     "gh pr diff 12",
     "gh pr status",

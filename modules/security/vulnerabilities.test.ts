@@ -2,20 +2,17 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { acceptedSaid, broughtIn, holeSaid, readHoles, takenBy, type Hole } from "./vulnerabilities.ts";
 
-/** An entry of the database for one package of npm: corrected in a version, or in none. */
 function entry(id: string, name: string, fixed?: string): object {
   const events = [{ introduced: "0" }, fixed === undefined ? { last_affected: "9.9.9" } : { fixed }];
   return { id, affected: [{ package: { name, ecosystem: "npm" }, ranges: [{ type: "SEMVER", events }] }] };
 }
 
-/** A package of npm as a report names it, with its groups and the entries of the database behind them. */
 function packaged(name: string, version: string, groups: object[], vulnerabilities: object[]): object {
   return { package: { name, version, ecosystem: "npm" }, groups, vulnerabilities };
 }
 
 const report = (...packages: object[]): string => JSON.stringify({ results: [{ packages }] });
 
-/** Where the report was printed, as the scans name it. */
 const FILE = "/project/.git/honsha/scans/0001-add-login/osv-scanner.json";
 
 const hole = (given: Partial<Hole>): Hole => ({
@@ -182,7 +179,6 @@ test("what the person took is said as it stands against a scan: still there, cor
   assert.deepEqual(acceptedSaid([], [hole({})]), []);
 });
 
-/** How the line of each hole of one group opens, up to its severity. */
 const named = (group: object): string[] =>
   readHoles(report(packaged("ip", "2.0.1", [group], [])), FILE).map((found) => holeSaid(found).split(" (")[0] ?? "");
 

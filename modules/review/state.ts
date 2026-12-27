@@ -11,12 +11,11 @@ import { slashes } from "../../base/text.ts";
 
 export const counted = (lines: number): string => `${lines} ${lines === 1 ? "line" : "lines"}`;
 
-/** The most characters of the title of a change. */
 const TITLE_LIMIT = 100;
 
 /**
- * The first line of what was asked of a change, which names it: `honsha publish` gives it to the commit that the change
- * goes out as. The reviewers read it with the rest, so no message goes out that nobody read.
+ * The first line of the request, which `honsha publish` gives to the commit that goes out: the reviewers read it with
+ * the rest, so no message goes out unread. Throws where that line is no title.
  */
 export function titleOf(sections: Asked["sections"]): string {
   const [title = "", next = ""] = (sections[0]?.[1] ?? "").trim().split(/\r?\n/);
@@ -40,7 +39,6 @@ const reviewFolder = (root: string, name: string): string => join(stateFolder(ro
 export const roundFolder = (root: string, name: string, round: number): string =>
   join(reviewFolder(root, name), `round-${round}`);
 
-/** A round's pack, as the command prints its path for the agents. */
 export const packFile = (root: string, name: string, round: number): string =>
   slashes(join(roundFolder(root, name, round), "pack.md"));
 
@@ -48,31 +46,25 @@ export const packFile = (root: string, name: string, round: number): string =>
 export const answerFile = (root: string, name: string, round: number, reviewer: string): string =>
   join(roundFolder(root, name, round), `${reviewer}.answer`);
 
-/** Where a reviewer's report is once it is recorded. */
 export const reportFile = (root: string, name: string, round: number, reviewer: string): string =>
   slashes(join(roundFolder(root, name, round), `${reviewer}.md`));
 
 const checksFile = (root: string, name: string, round: number): string =>
   join(roundFolder(root, name, round), "checks.json");
 
-/** Writes down how the checks of a round ended, over what an earlier run of them said. */
 export const writeChecks = (root: string, name: string, round: number, checks: Checks): void =>
   writeFileSync(checksFile(root, name, round), `${JSON.stringify(checks, null, 2)}\n`);
 
-/** Holds the number of the process that runs the checks of a change, whichever round they are of. */
 const runningFile = (root: string, name: string): string => join(reviewFolder(root, name), "checks-running");
 
-/** Whether the checks of a change are running. A run that was ended leaves its file, and no process. */
+/** A run that was ended leaves its file, so the process is looked for too. */
 export function checksRunning(root: string, name: string): boolean {
   const file = runningFile(root, name);
   const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
   return pid > 0 && isThere(pid);
 }
 
-/**
- * Runs the checks of a change, where none run already: two at once would write one log and one coverage report, and
- * each could fail for what the other did.
- */
+/** Two runs at once would write one log and one coverage report, and each could fail for what the other did. */
 export function runAlone(root: string, name: string, run: () => void): void {
   const file = runningFile(root, name);
   if (checksRunning(root, name))
@@ -87,7 +79,7 @@ export function runAlone(root: string, name: string, run: () => void): void {
   }
 }
 
-/** When the last reviewer of a round answered, and how long after its record, written with its pack, in milliseconds. */
+/** `at` is when the last reviewer answered, and `took` how long after the round was built, in milliseconds. */
 export function answeredIn(
   root: string,
   name: string,
@@ -106,9 +98,8 @@ function readChecks(root: string, name: string, round: number): Checks | null {
 }
 
 /**
- * The rounds of a change's review, in order, each with the reports recorded in it. A round whose record cannot be read
- * stops every command that reads the rounds: its folder holds the reviewers' reports, and only the person decides to
- * take it away, after which `honsha review` builds the round again.
+ * Throws on a round whose record cannot be read, which stops every command that reads the rounds: its folder holds the
+ * reviewers' reports, and only the person decides to take it away.
  */
 export function readRounds(root: string, name: string): Round[] {
   const folder = reviewFolder(root, name);

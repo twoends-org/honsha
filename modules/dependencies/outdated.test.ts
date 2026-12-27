@@ -9,11 +9,9 @@ import { outdated } from "./outdated.ts";
 
 isolateGit();
 
-/** What is said where nothing that git holds names a package. */
 const NONE =
   "ok       no file of dependencies is in the repository, of those that the plugin knows by name, or only settings of a package manager: none names a package to update";
 
-/** What the command prints in a project whose profile names these commands. */
 function printed(commands: string[], limit?: number): { lines: string[]; repository: string } {
   const repository = joinedProject({ outdated: commands });
   return { lines: linesIn(repository, limit), repository };
@@ -168,7 +166,6 @@ interface Command {
   why: string | null;
 }
 
-/** The one object that it says of this folder with `json`. */
 function said(folder: string): { state: string; commands: Command[] } {
   const lines: string[] = [];
   outdated(folder, (line) => lines.push(line), true);
@@ -193,7 +190,6 @@ test("with `json` it says one object: how each command ended, its first lines, a
   assert.equal(second.status, 127);
   assert.equal(second.why, "the shell could not start it (status 127)");
 
-  // The command passes the word on.
   const { stdout, status } = run(repository, "--json");
   assert.deepEqual([JSON.parse(stdout).state, status], ["ran", 0]);
 

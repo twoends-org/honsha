@@ -8,10 +8,10 @@ import { pathToFileURL } from "node:url";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { temporaryFolder } from "./testing.ts";
 
-/** What the small programs of these tests import to start another, as a script writes it. */
+/** The address of `programs.ts`, quoted, for the scripts that these tests write. */
 export const PROGRAMS = JSON.stringify(pathToFileURL(join(PLUGIN_ROOT, "base", "programs.ts")).href);
 
-/** A program that writes its number in a file and then hangs, by way of one that it starts: the command, and the file. */
+/** The program hangs in another that it starts, which writes its process id in `file`. */
 export function hanging(): { command: string; file: string } {
   const folder = temporaryFolder();
   const program = join(folder, "hang.mjs").replaceAll("\\", "/");
@@ -30,7 +30,7 @@ if (process.argv[2] === "in") {
   return { command: `node "${program}"`, file };
 }
 
-/** Waits until something is so, for as long as a slow machine may take. */
+/** The limit leaves time to a slow machine. */
 export async function until(isSo: () => boolean, what: string): Promise<void> {
   const began = Date.now();
   for await (const _ of every(100)) {

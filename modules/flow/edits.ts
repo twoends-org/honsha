@@ -1,6 +1,6 @@
-// Whether a session may edit a file of the project: only inside a work, and in the standard and planned lanes only once
-// its plan is approved. The work's own file is always open, since the plan is written there. It judges the session's
-// edit tools alone: what a shell command writes gets past it, so it stops a mistake and is no boundary.
+// Whether a session may edit a file of the project: only inside a work, and only once its plan is approved where its
+// lane has one, but for the work's own file, where the plan is written. It judges the session's edit tools alone, and
+// what a shell command writes gets past it: it stops a mistake, and is no boundary.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -16,11 +16,9 @@ export interface EditAttempt {
   branch: string;
   /** Asked for only where the edit is refused: git is started for it. */
   defaultBranch(): string;
-  /** Reads a file of the project, or gives null where it is missing. */
   read(path: string): string | null;
 }
 
-/** Why the edit is refused, in words for the session, or null where it may go on. */
 export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt): string | null {
   const name = nameOfBranch(branch);
   if (name === null) {
@@ -47,7 +45,6 @@ export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt):
   return null;
 }
 
-/** Why the edit of a file of the project is refused as things stand there, or null where it may go on. */
 export function editRefused(root: string, path: string): string | null {
   const refused = editRefusal({
     path,

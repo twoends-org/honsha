@@ -6,7 +6,6 @@ import { defaultProfile } from "./profile.ts";
 import { allModules } from "./registry.ts";
 import { test } from "node:test";
 
-/** The file of each agent that a module names, and of each that its folder holds. */
 const declared = allModules().flatMap(({ name, agents }) =>
   (agents ?? []).map((agent) => join(PLUGIN_ROOT, "modules", name, "agents", `${agent}.md`)),
 );
@@ -20,7 +19,7 @@ test("a module names each agent that its folder holds, and no other", () => {
 });
 
 test("the file of each agent asks for the effort that `review` has by default, and for no model", () => {
-  // An agent that the hook could not give its effort, as with a profile that cannot be read, starts at its file's.
+  // An agent that the hook gives no effort, as outside a project, starts at its file's.
   const { review } = defaultProfile().activities;
   for (const file of held) {
     const header = readFileSync(file, "utf8").split("\n---")[0] ?? "";

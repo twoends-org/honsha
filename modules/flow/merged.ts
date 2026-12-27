@@ -1,5 +1,5 @@
-// What the person merged: the default branch brought to where the host has it, and what the merged works left on this
-// machine, their branches and their worktrees, cleared.
+// What the person merged: the default branch brought to where the host has it, and the branches and worktrees that
+// merged works left here cleared.
 
 import { askingOrigin, diffArgs, git, gitValue, tryGit } from "../../base/git.ts";
 import type { Log, Project } from "../../base/project.ts";
@@ -9,15 +9,14 @@ import { inParts } from "../../base/text.ts";
 
 export const named = (file: string): string => file.replace(/\.md$/, "");
 
-/** Where the works' branches are, here and as origin has them: a pattern names the refs below a folder. */
+/** Patterns for `git for-each-ref`, which takes a folder's name for every ref below it. */
 export const WORK_REFS = [`refs/heads/${BRANCH_PREFIX}`, `refs/remotes/origin/${BRANCH_PREFIX}`].map((ref) =>
   ref.slice(0, -1),
 );
 
 /**
- * Brings the default branch here to where the host has it, before a work starts from it: a change that the person
- * merged on the host is otherwise missing from the work, and comes back as a conflict. The branch only follows the
- * person's own merge; where it cannot, the person sorts it out.
+ * A work that started behind the host would lack what the person merged there, and meet it later as a conflict. Throws
+ * where the branch cannot simply follow: the person sorts that out.
  */
 export function catchUp(root: string, { defaultBranch, provider }: Project["profile"], log: Log): void {
   if (provider === "none") return;
@@ -27,8 +26,8 @@ export function catchUp(root: string, { defaultBranch, provider }: Project["prof
   const local = `refs/heads/${defaultBranch}`;
   const behind = Number(git(root, "rev-list", "--count", `${local}..refs/remotes/${remote}`) ?? 0);
   if (behind === 0) return;
-  // The branch moves in the folder that has it taken out, which is this one or another worktree's: its files follow
-  // it there. Where no folder has it, its name alone moves. Either way it only goes forward.
+  // A branch that a folder has taken out moves in that folder, so that its files follow it. Either way it only goes
+  // forward.
   const folder = folderOf(root, local);
   const followed =
     folder === null
@@ -42,24 +41,19 @@ export function catchUp(root: string, { defaultBranch, provider }: Project["prof
   log(`updated  ${defaultBranch} to ${remote}`);
 }
 
-/** The folder, this one or another worktree's, that has a branch taken out, or null where none has. */
 function folderOf(root: string, ref: string): string | null {
   return worktrees(root)?.find((tree) => tree.branch === ref)?.folder ?? null;
 }
 
-/** What git said where it could not answer, as a reason within a line: its first line. */
 export const unsure = (output: string): { unsure: string } => ({
   unsure: output.split("\n")[0]?.trim() || "git said nothing",
 });
 
 /**
- * Whether the default branch holds, in commits of its own, all that a branch which it has not merged changes, as after
- * a squash or a rebase on the host: `held` where every file that a commit of the branch touched is on the default
- * branch as at the branch's tip, so that the branch's own commits are all that goes with it; `not` where one differs,
- * or where its commits name no file, as an empty one, and nothing shows a squash; or what git said, where it could not
- * answer. The commits are asked and not the two tips, since a merge of the two would pass over a commit that sets a
- * line back, or takes out a file that the work added. `-c` has git name what a merge commit changed from all its
- * parents too. Each path is given as it is written, and not as a pattern.
+ * `held` where every file that the branch's commits touched is on the default branch as at the branch's tip, as after a
+ * squash or a rebase on the host; `not` also where they name no file, which shows no squash. The commits are asked and
+ * not the two tips, since a merge of the two would pass over a commit that sets a line back or takes out a file that
+ * the work added. `-c` has git name what a merge commit changed too.
  */
 export function heldInOwnCommits(root: string, local: string, ref: string): "held" | "not" | { unsure: string } {
   const log = ["log", "-z", "-c", "--format=", "--name-only", "--no-renames", "--ignore-submodules=none"];
@@ -78,16 +72,11 @@ export function heldInOwnCommits(root: string, local: string, ref: string): "hel
 }
 
 /**
- * Clears what merged works left here: a merged work's worktree, its branch, and origin's ref of it. A work is merged
- * where the default branch holds the work's file and the whole of its branch, or holds the file and all that the
- * branch changes in commits of its own, as after a squash: git is asked whether every file that the branch's commits
- * touched is on the default branch as at the branch's tip. One whose file it holds and of which that is not sure is
- * named and left. A work's worktree is the one that has its branch taken out, or, where none has, the one on no branch
- * at the branch's tip, as archiving the work's session leaves it: the tip is the work's own commit, where any older one
- * could be a worktree that a person keeps to look at the past. Where two stand there, or the default branch does too,
- * which is the work's is not known. The branch goes only after its worktree, so that a worktree that stays is found
- * again by it. What cannot be cleared is a line `left`, with the reason, and stops nothing. Gives the count of the
- * lines written.
+ * Clears the worktree, the branch and origin's ref of each merged work, and gives the count of the lines written. What
+ * cannot be cleared is a line `left`, and stops nothing.
+ * A worktree on no branch is taken for a work's only at the branch's tip, where archiving the work's session leaves it:
+ * at an older commit it could be one that a person keeps to look at the past. The branch goes after its worktree, so
+ * that a worktree that stays is found again by it.
  */
 export function clearMerged(root: string, defaultBranch: string, log: Log): number {
   let lines = 0;
@@ -98,10 +87,9 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
   const local = `refs/heads/${defaultBranch}`;
   const tip = git(root, "rev-parse", "--verify", "--quiet", local);
   const files = git(root, "ls-tree", "-z", "--name-only", local, `${WORK_FOLDER}/`);
-  // No work was merged, so none left anything, and what git may not be able to list of the others matters to nobody.
+  // No work was merged, so what git may fail to list below does not matter.
   if (files === "") return lines;
   const trees = worktrees(root);
-  // The works' branches here and origin's refs of them, which the default branch holds whole, or does not.
   const ofWorks = (which: "--merged" | "--no-merged") =>
     git(root, "for-each-ref", `${which}=${local}`, "--format=%(refname)%00%(objectname)", ...WORK_REFS);
   const merged = ofWorks("--merged");
@@ -110,7 +98,6 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
     say(`left     what merged works left: git could not read ${defaultBranch}, the works' branches or the worktrees`);
     return lines;
   }
-  // The worktrees on no branch, but the main folder, by the commit that they stand on.
   const loose = new Map<string, Worktree[]>();
   for (const tree of trees) {
     if (tree.main || tree.branch !== null || tree.head === null) continue;
@@ -135,7 +122,6 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
       .filter((each) => each.done);
 
   const whole = refs(merged).map((each) => ({ ...each, held: `which ${defaultBranch} holds` }));
-  // Those that the default branch holds in commits of its own are cleared as the merged ones are, after them.
   const squashed: typeof whole = [];
   for (const each of refs(notMerged)) {
     const held = heldInOwnCommits(root, local, each.ref);
@@ -159,8 +145,8 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
     }
     const onIt = trees.find((each) => each.branch === ref);
     const atTip = onIt === undefined ? (loose.get(commit) ?? []) : [];
-    // Those at the tip are this work's to judge alone, whether they go or stay: another branch at the same commit is
-    // then cleared as where none stands, and this one, kept with what stays, finds it again.
+    // They are taken for this work alone, whether they go or stay: another branch at the same commit is then cleared as
+    // if no worktree stood there.
     if (onIt === undefined) loose.delete(commit);
     if (atTip.length > 1 || (atTip.length === 1 && commit === tip)) {
       const why =
@@ -182,8 +168,8 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
       }
       say(`cleared  ${label}`);
     }
-    // The plugin read in this run that the default branch holds the whole branch, or all that it changes; git refuses
-    // one taken out anywhere.
+    // `-D` loses nothing: this run read that the default branch holds all that the branch changes. Git still refuses a
+    // branch that a worktree has taken out.
     const deleted = tryGit(root, "branch", "--quiet", "-D", branch);
     say(deleted.ok ? `cleared  ${branch}, ${held}` : `left     ${branch}: ${deleted.output}`);
   }

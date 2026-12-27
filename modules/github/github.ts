@@ -6,29 +6,26 @@ import type { Asking, Proposal } from "../../base/module.ts";
 import { alertsBy } from "./alerts.ts";
 import { either, REPOSITORY, settingsBy } from "./settings.ts";
 
-/** Whether a remote's address is of GitHub: github.com, a GitHub Enterprise server whose name says so, or `ghe.com`. */
+/** A GitHub Enterprise server is known only by a name that says so, as `github.example.com`. */
 export function isGitHub(address: string): boolean {
   const host = /^(?:[a-z+]+:\/\/)?(?:[^@/]+@)?([^:/]+)/i.exec(address.trim())?.[1]?.toLowerCase() ?? "";
   return /(^|\.)github\./.test(host) || /(^|\.)ghe\.com$/.test(host);
 }
 
-/** A repository's address by HTTPS, by SSH, or in SSH's short form, where a host of one letter would be a drive. */
+/** In SSH's short form, `host:owner/name`, a host of one letter would be a drive. */
 const BY_HTTPS = /^https?:\/\/(?:[^@/\\?#]+@)?([a-z0-9][\w.-]*)(?::\d+)?\/([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
 const BY_SSH =
   /^(?:ssh:\/\/(?:[^@/\\?#]+@)?([a-z0-9][\w.-]*)(?::\d+)?\/|(?:[^@/\\?#:]+@)?([a-z0-9][\w.-]+):\/?)([\w.-]+\/[\w.-]+?)(?:\.git)?\/?$/i;
 
-/** What tells gh which repository is meant, as variables of its environment, or why nothing is to be asked of it. */
 type Named = { GH_HOST: string; GH_REPO: string } | { why: string };
 
 /**
- * How gh is told of the repository of `origin`, by its address: always both the host and the repository, or nothing is
- * asked. Left to itself gh asks its default host, whatever the remote's, and takes a remote named `upstream`, or the
- * `GH_REPO` of the environment, before `origin`: it would read, and write, another repository.
- *
- * The host is GitHub's own, github.com or one under `ghe.com`, or the one of the person's `GH_HOST`, and no other: the
- * address is the repository's to choose, and gh sends the enterprise token of the environment to whatever host it is
- * told of. By SSH the address may hold a name that the machine gives a host, as `github.com-work`: `hostnameOf` says
- * which host that is, or why it is not known. It is given the name as it is written: SSH tells capitals apart.
+ * gh is told both the host and the repository, or is not asked: left to itself it asks its default host, and takes a
+ * remote named `upstream`, or the environment's `GH_REPO`, before `origin`.
+ * The host is GitHub's own or the person's `GH_HOST`, and no other: the address is the repository's to choose, and gh
+ * sends the enterprise token of the environment to whatever host it is told of.
+ * `hostnameOf` says which host a name of the machine's SSH is, as `github.com-work`. It is given the name as it is
+ * written, since SSH tells capitals apart.
  */
 export function namedBy(
   address: string,
@@ -58,10 +55,9 @@ export function namedBy(
   };
 }
 
-/** How long SSH may take to read its configuration, which asks no host: it may start a program that the person names. */
+/** SSH asks no host for its configuration, but may start a program that the person names there. */
 const SSH_SECONDS = 5;
 
-/** What tells gh of the repository of `origin`, in the repository at `root`. */
 function named(root: string, start: typeof spawner): Named {
   const hostnameOf = (name: string): string | { why: string } => {
     const answer = asker(start(["ssh", "-G"], root), SSH_SECONDS)([name]);
@@ -71,10 +67,6 @@ function named(root: string, start: typeof spawner): Named {
   return namedBy(git(root, "remote", "get-url", "origin") ?? "", process.env.GH_HOST ?? "", hostnameOf);
 }
 
-/**
- * The questions to GitHub of `origin`'s repository, all under one limit: gh is started with no shell, so it stops it.
- * `start` is another than the one that starts programs in a test alone.
- */
 export function asked(root: string, seconds?: number, start = spawner): Asking {
   const origin = named(root, start);
   const ask: Ask =
@@ -88,10 +80,7 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
   };
 }
 
-/**
- * The lines that open the pull request on the repository of `origin`: gh, told of none, may open it on the one that
- * this was forked from. Where the address of `origin` does not say which it is, the session is told to look first.
- */
+/** gh, told of no repository, may open the pull request on the one that this was forked from. */
 export function propose({ root, base, branch, title, file }: Proposal, start = spawner): string[] {
   const origin = named(root, start);
   const repository = "why" in origin ? "" : ` --repo=${origin.GH_HOST}/${origin.GH_REPO}`;

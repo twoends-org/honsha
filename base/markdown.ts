@@ -1,24 +1,20 @@
-// What an agent wrote, laid out before the plugin commits it: an assessor's report, and what a reviewer left open in a
-// work's file. The project's format check reads both, and the plugin depends on no formatter of its own. Everything
-// here works on text alone.
+// Lays out what an agent wrote before the plugin commits it: the project's format check reads it, and the plugin
+// depends on no formatter.
 
-/** A mark that opens a list at the start of a line, as CommonMark reads it; its kind is the bullet, or `.` or `)`. */
+/** A list's mark as CommonMark reads it; its kind is the bullet, or the `.` or `)` after a number. */
 const LIST_MARK = /^(?:([-*+])|\d{1,9}([.)]))(?:[ \t]|$)/;
 const HEADING = /^#{1,6}(?:[ \t]|$)/;
-/** A line that opens a fenced block, and its mark: one of backticks is followed by none, or it opens code in a line. */
+/** Backticks with another one after them on the line are code in a line, and open no block. */
 const FENCE = /^[ \t]*(`{3,}(?=[^`]*$)|~{3,})/;
 
-/** Whether a line closes the fenced block that a mark opened: the mark's character alone, as many times or more. */
 function closesFence(line: string, mark: string): boolean {
   const bare = line.trim();
   return bare.length >= mark.length && [...bare].every((each) => each === mark[0]);
 }
 
 /**
- * What each line of a text is to its fenced blocks: it opens one, stands inside one, closes one, or none of them, as
- * null. Whatever cuts a text that may hold a block into its sections asks this, since a block may quote a heading, or what
- * opens another block. What has no block by its form is read without: a file of lessons, and the first lines of a work's
- * file, above its sections.
+ * What each line is to the fenced blocks, or null where it is in none. Whatever cuts a text into sections asks this,
+ * since a block may quote a heading.
  */
 export function fencesIn(lines: string[]): ("opens" | "inside" | "closes" | null)[] {
   let mark: string | null = null;
@@ -34,21 +30,16 @@ export function fencesIn(lines: string[]): ("opens" | "inside" | "closes" | null
 }
 
 /**
- * An agent's text laid out as Markdown formatters agree to, for the blocks that the agents' forms are made of:
- * paragraphs, lists, headings and fenced blocks. A blank line comes before a list that follows text or a list of
- * another mark, before text that follows a list, and around a heading and a fenced block at the start of a line; no
- * two come together, no line ends with a space, and every line ends with a line feed alone. Only blank lines and the
- * ends of lines change: every word stays on its line. What formatters disagree on, such as the mark of emphasis, stays
- * as the agent wrote it, and so do the blocks that the forms have not, such as a quote, which a format check may still
- * find wanting.
+ * Changes only blank lines and the ends of lines, as Markdown formatters agree on them for paragraphs, lists, headings
+ * and fenced blocks. What they disagree on, such as the mark of emphasis, and any other block, such as a quote, stays
+ * as written, and a format check may still find it wanting.
  */
 export function laidOut(text: string): string {
   const lines: string[] = [];
-  /** Whether a blank line comes before the next line that is not blank. */
   let gap = false;
-  /** The kind of the mark of the list that the lines above are in, or null where they are in none. */
+  /** The kind of the mark of the list above, or null where there is none. */
   let list: string | null = null;
-  /** Whether the fenced block that the lines above are in is at a line's start. */
+  /** Whether the fenced block was opened at the start of a line. */
   let outer = false;
   const put = (line: string): void => {
     if (gap && lines.length > 0) lines.push("");
@@ -91,8 +82,8 @@ export function laidOut(text: string): string {
       list = null;
       continue;
     }
-    // A line at the start begins a block of its own where it is not of the list above: an item after text or after a
-    // list of another mark, text after a list. Otherwise a formatter takes it into the block above.
+    // An item after text or after a list of another mark, and text after a list, begin a block of their own: with no
+    // blank line a formatter takes them into the block above.
     const opens = LIST_MARK.exec(line);
     const kind = opens === null ? null : (opens[1] ?? opens[2] ?? null);
     if (kind !== list) gap = true;

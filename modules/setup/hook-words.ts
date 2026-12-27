@@ -3,23 +3,19 @@
 import { hookTemplate, ownHookName } from "../../base/git-hooks.ts";
 import { shownName, slashes } from "../../base/text.ts";
 
-/** What the lines of `foreign-unmoved` say of the hook, the doctor's and `honsha init`'s alike. */
 export const unmoved = (name: string): string =>
   `what stands under the name ${name} in the repository's hooks folder cannot be read or moved, or is no file, so ` +
   "the plugin cannot place its hook there whatever the person chooses";
 
-/** What the lines of `unplaced` say, the doctor's and `honsha init`'s alike. */
 export const UNPLACED = "the repository's hooks folder refuses a new file, so the plugin cannot place its hook there";
 
-/** What the lines of `old-held` say, the doctor's and `honsha init`'s alike. */
 export const OLD_HELD =
   "the copy of it in the repository's hooks folder is not the plugin's text of today, and cannot be renewed: another " +
   "program holds it, or the folder refuses a new file. It stays as it is";
 
 /**
- * What `honsha init` and `honsha doctor` say alike of a repository where git looks for its hooks elsewhere than in
- * its own folder. `where` is that place, as `core.hooksPath` names it, empty where the value is: it is shown as a name
- * is shown, on one line whatever it holds.
+ * `where` is the folder where git looks for the hooks, empty where `core.hooksPath` is. It may hold any character, so
+ * it is shown as a name is.
  */
 export function elsewhereWords(name: string, where: string): { folder: string; none: string; own: string } {
   const folder = `\`${shownName(where)}\` (\`core.hooksPath\`)`;

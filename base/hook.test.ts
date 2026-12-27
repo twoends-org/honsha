@@ -22,7 +22,6 @@ test("a project is guarded by its own profile, and a worktree without one by its
   assert.equal(guardedRoot(join(repository, "src")), repository);
   mustGit(repository, "worktree", "add", ".side", "side");
   assert.equal(real(guardedRoot(join(repository, ".side"))), real(repository));
-  // A worktree elsewhere shares the repository as much as one inside its folder.
   const elsewhere = join(temporaryFolder(), "side");
   mustGit(repository, "worktree", "add", "--detach", elsewhere, "side");
   assert.equal(real(guardedRoot(elsewhere)), real(repository));
@@ -67,7 +66,6 @@ test("a worktree of a bare repository is not guarded by a profile beside the rep
   assert.equal(guardedRoot(worktree), null);
 });
 
-/** A repository with one commit and no profile, and a worktree of it elsewhere. */
 function withWorktree(): { repository: string; worktree: string } {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "# A project\n");

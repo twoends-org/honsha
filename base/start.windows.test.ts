@@ -40,14 +40,12 @@ test(
     writeFileSync(join(above, "base", "start.mjs"), 'console.log(JSON.stringify(["planted"]));\n');
     copyFileSync(join(process.env.SystemRoot ?? "", "System32", "whoami.exe"), join(folder, "node.exe"));
 
-    /** What the plugin's start.mjs said: the variable, its arguments, and the variables that cmd was not given. */
     interface Said {
       variable: string | null;
       args: string[];
       added: string[];
     }
 
-    /** Runs a line in cmd, in that folder, with the launcher on the PATH, on a host that says this of the variable. */
     const inFolder = (host: string | undefined, line: string): Started & { said: () => Said } => {
       const env = Object.fromEntries(
         Object.entries(process.env).filter(([name]) => ![VARIABLE.toLowerCase(), "path"].includes(name.toLowerCase())),
@@ -70,12 +68,9 @@ test(
       return { status: ran.status, out: ran.stdout, errors: ran.stderr, said };
     };
 
-    // Where the host said nothing, the launcher says it, with a value that the plugin knows for its own; it hands
-    // Node.js no other variable of its own.
     const told = inFolder(undefined, `"${launcher}" help "two words" 3`);
     assert.equal(told.status, 3, told.out + told.errors);
     assert.deepEqual(told.said(), { variable: "honsha", args: ["cli", "help", "two words", "3"], added: [VARIABLE] });
-    // Where the host said it, its word stays.
     const kept = inFolder("1", `"${launcher}" help 0`);
     assert.equal(kept.status, 0, kept.out + kept.errors);
     assert.deepEqual(kept.said(), { variable: "1", args: ["cli", "help", "0"], added: [] });

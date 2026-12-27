@@ -51,7 +51,7 @@ test("opening an assessment passes on what opening its work says, but the next s
   assert.equal(shown.match(/^created /gm)?.length, 1);
   assert.equal(shown.match(/^switched to /gm)?.length, 1);
   assert.doesNotMatch(shown, /^Next:/m);
-  // The blank line that came before the next step that is left out does not stand beside the one that follows.
+  // The next step is left out together with the blank line before it.
   assert.doesNotMatch(shown, /\n\n\n/);
 });
 
@@ -60,7 +60,7 @@ test("an assessment says that it brought the default branch up to where its host
   const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], provider: "github" });
   mustGit(repository, "remote", "add", "origin", remote);
   mustGit(repository, "push", "origin", "main");
-  // What the person merges on the host reaches it from elsewhere.
+  // As a merge on the host: the change reaches origin from another clone.
   const elsewhere = temporaryFolder();
   mustGit(elsewhere, "clone", remote, ".");
   commitFile(elsewhere, "merged.txt", "one\n");
@@ -88,7 +88,8 @@ test("the pack of security says how each vulnerability that the person took stan
   const accepted = { id: "GHSA-1", package: "ip", accepted: "we keep it" };
   const { repository } = assessed(["security"], { acceptedVulnerabilities: [accepted] });
   const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
-  // The repository names no dependency: a scanner that is there finds the vulnerability no more, and one that is missing knows nothing.
+  // The repository names no dependency, so a scanner that is installed does not find the vulnerability; without one
+  // nothing is known.
   assert.match(
     pack,
     /^## Vulnerable dependencies that the person took\n\n.+\n\n- GHSA-1 in ip: (the scan does not find it any more, and its entry can leave the profile|no scan read the dependencies, so nothing is known of it)\. The person: we keep it$/m,
@@ -101,7 +102,6 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(pack, new RegExp(`^- Commit: ${head}, where the project stood when the assessment began`, "m"));
   assert.match(pack, /^- The last assessment: none, this is the first$/m);
   assert.match(pack, /^- secrets/m);
-  // The scanner of dependencies says that it is missing, or that this repository has no file for it to read.
   assert.match(pack, /^- dependencies: (osv-scanner is not installed|the repository holds no file of dependencies)/m);
   assert.match(pack, /^- authentication, sessions or permissions: auth\.js$/m);
   assert.match(pack, /^## Card: Security$/m);
@@ -138,7 +138,6 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
     /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.ok(!existsSync(join(folderOf(repository), "security-pack.md")));
-  // An answer of the other kind is awaited by nobody: it is not kept.
   assert.equal(assessKeep(projectAt(repository), "security-assessor", security("0000000")), null);
   assert.throws(() => assessRecord(repository, TODAY, () => {}), /no answer is kept for this assessment/);
 
@@ -150,7 +149,6 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
   assert.equal(mustGit(wrong, "branch", "--show-current"), "main");
 });
 
-/** What beginning an assessment of these kinds says in a project of this profile. */
 function saidOf(profile: object, kinds: string[]): string {
   const repository = joinedProject({ verify: [], ...profile });
   return capture((log) => assess(repository, kinds, NOW, log));
@@ -173,7 +171,6 @@ test("one that was begun by its name is taken up with no name, also where the pr
   const again = capture((log) => assess(repository, [], NOW, log));
   assert.match(again, /quality-assessor/);
   assert.doesNotMatch(again, /security|is another/);
-  // Where the profile asks for the other too, it is said that this one does not read it.
   const both = joinedProject({ verify: [] });
   assess(both, ["quality"], NOW, () => {});
   assert.match(
@@ -251,7 +248,6 @@ test("an assessment whose record cannot be read stops, by the file's path and th
       );
     }
   }
-  // The file is written anew, and what was recorded beside it stays recorded.
   rmSync(file);
   const again = capture((log) => assess(repository, [], NOW, log));
   assert.ok(existsSync(file));
@@ -282,7 +278,6 @@ test("where no module keeps the changes, one that was left unfinished is not tak
   };
   const first = begun("quality");
   assert.match(first, /honsha:quality-assessor/);
-  // On the same commit it goes on, and says that it is of another kind than the one asked for.
   assert.match(begun("security"), /The assessment under way is of quality: it ends first, and that of security is/);
   commitFile(repository, "later.txt", "one\n");
   const second = begun("security");

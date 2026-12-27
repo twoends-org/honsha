@@ -26,7 +26,7 @@ test("a version is too old below the oldest that the plugin can use", () => {
   assert.ok(isTooOld("7.6.1", [8, 19]));
   assert.ok(!isTooOld("8.19.0", [8, 19]));
   assert.ok(!isTooOld("9.0", [8, 19]));
-  // Git's is the one that has the option by which the plugin passes over a repository's attributes.
+  // The first git that has the option by which the plugin passes over a repository's attributes.
   assert.deepEqual(GIT.oldest, [2, 41]);
 });
 
@@ -53,7 +53,6 @@ test("gitleaks that ends with any other code failed, a leak's default code among
   assert.equal(readGitleaks(null, null).state, "failed");
 });
 
-/** A report of OSV-Scanner with one file of dependencies, whose packages hold these groups of vulnerabilities. */
 function osvReport(...packages: object[][]): string {
   const source = { path: "/repo/pom.xml", type: "lockfile" };
   return JSON.stringify({
@@ -220,7 +219,6 @@ test("a tool's install line is the platform's, or the tool's page", () => {
   assert.equal(installHint(GITLEAKS, "freebsd"), "see https://github.com/gitleaks/gitleaks/releases");
 });
 
-/** A machine that has these programs and no other. */
 const having =
   (...programs: string[]) =>
   (program: string): boolean =>
@@ -231,7 +229,6 @@ test("on Linux the install line is of the package manager that the machine has, 
   assert.equal(installHint(GIT, "linux", having("apt-get")), "`apt-get install git`");
   assert.equal(installHint(OSV, "linux", having("apk")), "`apk add osv-scanner`");
   assert.equal(installHint(OSV, "linux", having("apt-get", "brew")), "`brew install osv-scanner`");
-  // Where the tool's page names no command for the machine's package manager, the page says how.
   assert.equal(installHint(GITLEAKS, "linux", having("apt-get")), "see https://github.com/gitleaks/gitleaks/releases");
 });
 
@@ -242,7 +239,6 @@ test("a secret scanner that is not installed is said, with what its absence leav
   assert.equal(result.state, "missing");
   assert.equal(result.log, null);
   assert.match(scanLine(result), /^secrets: gitleaks is not installed, so no scan reads the repository's history/);
-  // The session that reads the line is told whose it is to install one, and nothing where each scanner was there.
   assert.equal(missingScanner([result]), "Install no scanner yourself: `honsha doctor` says how the person does.");
   assert.equal(missingScanner([{ ...result, state: "clean" }]), null);
   assert.equal(missingScanner([]), null);
@@ -273,7 +269,7 @@ test("a scanner that does not end is stopped at its limit, and nothing is known"
 });
 
 test("the scan of the packages asks the scanner for all of them, and the scan for vulnerabilities does not", () => {
-  // The scanner's words are `scan source …`: with Node.js as the command, a file of that name stands for the scanner.
+  // With Node.js as the command, `scan`, the first of the scanner's words, names this file.
   const root = temporaryFolder();
   writeFileSync(
     join(root, "scan"),
@@ -288,7 +284,7 @@ test("the scan of the packages asks the scanner for all of them, and the scan fo
   assert.deepEqual(asked(scanDependencies), { results: [], all: false });
 });
 
-// The test below runs OSV-Scanner itself, on the machines that have it. It asks nothing of the network.
+// This run of OSV-Scanner asks nothing of the network.
 
 test("osv-scanner says that a repository with no file of dependencies has none to read", withOsv, () => {
   const repository = temporaryRepository();
@@ -297,8 +293,6 @@ test("osv-scanner says that a repository with no file of dependencies has none t
   assert.equal(result.state, "nothing");
   assert.match(scanLine(result), /^dependencies: the repository holds no file of dependencies that osv-scanner reads/);
 });
-
-// The tests below run gitleaks itself, on the machines that have it.
 
 test("gitleaks finds no secret in a repository that holds none", withGitleaks, () => {
   const repository = temporaryRepository();
@@ -387,7 +381,7 @@ test(
   },
 );
 
-/** Merges these branches into main with a file that no branch holds so, as whoever resolves a merge can write it. */
+/** As whoever resolves a merge can write it: the file holds what it has on no branch. */
 function mergeAdding(repository: string, branches: string[], file: string, text: string): void {
   tryGit(repository, "merge", "--quiet", "--no-commit", "--no-ff", ...branches);
   commitFile(repository, file, text);
@@ -466,7 +460,6 @@ test("a merge of more than two branches is said not to be read", withGitleaks, (
     assert.ok(detail.includes(`git shows nothing of what ${merge} adds, a merge of more than two branches`), detail);
   }
   assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "one..two" }).state, "clean");
-  // Beside a secret that was found it is said too.
   commitFile(repository, "more.js", `export const token = "${madeUpToken()}";\n`);
   const found = scanSecrets(repository, temporaryFolder());
   assert.equal(found.state, "findings");
@@ -509,7 +502,7 @@ test("a file of dependencies that git holds and ignores is said, since the scann
   const repository = temporaryRepository();
   commitFile(repository, "app/package-lock.json", "{}\n");
   commitFile(repository, "notes.txt", "a\n");
-  // Whatever the scanner would say: it is not asked.
+  // No such scanner is there: `failed` is said before one is asked.
   const scan = (): unknown => {
     const { state, detail } = scanDependencies(repository, temporaryFolder(), "honsha-no-such-scanner");
     return { state, ignored: /^git holds and ignores (.+), and osv-scanner passes over/.exec(detail)?.[1] };

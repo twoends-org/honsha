@@ -10,17 +10,14 @@ import { defaultProfile } from "../base/profile.ts";
 import { allModules } from "../base/registry.ts";
 import { slashes } from "../base/text.ts";
 
-/** The files of a folder of the plugin, at any depth, from the plugin's root. */
 const filesOf = (folder: string): string[] =>
   readdirSync(join(PLUGIN_ROOT, folder), { recursive: true, encoding: "utf8" }).map(
     (file) => `${folder}/${slashes(file)}`,
   );
 
-/** The TypeScript files of a folder of the plugin without the tests and what they share. */
 const sourcesOf = (folder: string): string[] =>
   filesOf(folder).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith("testing.ts"));
 
-/** The files of the plugin that a file names in an import or loads later, each from the plugin's root. */
 function namedBy(file: string): string[] {
   const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
   const names = [...text.matchAll(/(?:from |import\(|load\()"(\.[^"]+)"/g)].map(([, name = ""]) => name);
@@ -50,7 +47,6 @@ test("a file of the base that one module alone uses is none: it is that module's
 });
 
 test("no line that the code prints names a command of a module that may be off, but in that module", () => {
-  // The next step is said by whoever offers it. A module that is always on may be named, and a comment says nothing.
   const owners = allModules().flatMap(({ name, always, commands }) =>
     always === true ? [] : (commands ?? []).map((command) => ({ module: name, command: command.name })),
   );
@@ -72,7 +68,6 @@ test("every script opens with a comment that says what it is for", () => {
       (file) => /(?<!\.test)\.(ts|js|mjs|cmd|ps1)$|\/[^/.]+$/.test(file) && statSync(join(PLUGIN_ROOT, file)).isFile(),
     );
   for (const one of ["bin/honsha", "bin/honsha.cmd", "modules/guards/pre-push"]) assert.ok(scripts.includes(one), one);
-  // One for sh says first which program reads it.
   for (const file of scripts)
     assert.match(readFileSync(join(PLUGIN_ROOT, file), "utf8"), /^(#!.+\r?\n)?(\/\/|#|@rem) \S/, file);
 });
@@ -133,7 +128,6 @@ test("each name that a file of a module exports is used by another file", () => 
       );
 });
 
-/** What the folders of the modules hold of one kind, from the plugin's root. */
 function inModules(kind: "skills" | "agents"): { folder: string; entries: string[] }[] {
   return allModules()
     .map(({ name }) => `modules/${name}/${kind}`)
@@ -153,7 +147,7 @@ test("the plugin's manifest names every folder of skills and every agent that a 
   );
 });
 
-/** The names that open a row of a table, as `honsha:work`, in the section of the README, or of another file, of this heading. */
+/** The names in the first column of the table under a heading. */
 function named(heading: string, file = "README.md"): string[] {
   const readme = readFileSync(join(PLUGIN_ROOT, file), "utf8").replaceAll("\r\n", "\n");
   const section = readme.split(/^#{2,3} /m).find((each) => each.startsWith(`${heading}\n`)) ?? "";

@@ -1,6 +1,6 @@
-// What moves on the page. Everything is there without it, one thing below the other: this shows one module at a time,
-// lights the modules that act at a stop and the stops at which a module acts, turns modules off, and searches the list.
-// It runs in the browser as it is, loads only `map.js`, and keeps the modules that are off in the browser alone.
+// What moves on the page: it shows one module at a time, lights the modules that act at a stop and the stops at which a
+// module acts, turns modules off, and searches the list. Everything is there without it; it runs in the browser as it
+// is, and keeps the modules that are off there alone.
 
 import { acting, endsBy, goes, profileKeys } from "./map.js";
 
@@ -18,7 +18,6 @@ const tiles = all("#modules li");
 const turning = all("#modules [data-turn]").map(({ dataset: { turn, by } }) => ({ name: turn, by }));
 const canTurn = turning.map(({ name }) => name);
 const off = new Set();
-/** What is chosen on the map: a stop or a module. */
 let chosen = { stop: null, module: tiles[1].dataset.module };
 
 try {
@@ -87,7 +86,9 @@ function draw() {
   say();
 }
 
-/** Shows what is said of one module, by the id of its text, in the part of the page that it belongs to. */
+/**
+ * Shows the text with this id in the part of the page that it belongs to, and gives false where the id is no module's.
+ */
 function show(id) {
   const article = one(id);
   if (article === null || article.tagName !== "ARTICLE") return false;
@@ -100,7 +101,6 @@ function show(id) {
   return true;
 }
 
-/** Follows the address: a link to a module opens it. */
 function follow() {
   const id = decodeURIComponent(location.hash.slice(1));
   if (!show(id)) return;

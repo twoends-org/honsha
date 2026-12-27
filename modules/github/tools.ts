@@ -2,7 +2,6 @@
 
 import type { Tool } from "../../base/tools.ts";
 
-/** GitHub's own tool. */
 export const GH: Tool = {
   name: "gh",
   version: "gh --version",

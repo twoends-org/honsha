@@ -1,7 +1,5 @@
-// `honsha publish`: a change that was made on the default branch goes out. It is the one way that a session pushes that
-// branch, and only where the project keeps no work: what goes out passed its checks and its review on this very commit,
-// and goes out as one commit however many it took, under a title that the reviewers read. It takes no option, and there
-// is none that lets a change out unread.
+// `honsha publish`: sends out, as one commit, a change that was made on the default branch, where the project keeps no
+// work. It is the one way that a session pushes that branch, and has no option, so that none lets a change out unread.
 
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
@@ -21,12 +19,11 @@ import { readRounds, titleOf } from "./state.ts";
 const SENT = { out: "refs/honsha/sent", judged: "refs/honsha/judged" };
 
 /**
- * The commit that a change goes out as: on its base, with the files of the one that was judged, by its tree, under the
- * title that was read. After a push that failed it is the same one again, which origin may be taking still, but
- * where the person signs, since a signature may hold the time that it was made at: git refuses then the second of two.
+ * After a push that failed it gives the same commit again, since origin may still be taking the first. Where the person
+ * signs it may be another, as a signature may hold the time it was made at, and git then refuses the second of the two.
  */
 function joined(root: string, base: string, head: string, title: string): string {
-  // Unlike `git commit`, this one does not sign by itself where the person signs their commits.
+  // Unlike `git commit`, `git commit-tree` does not sign by itself where the person signs their commits.
   const signs = git(root, "config", "--type=bool", "commit.gpgsign") === "true" ? ["--gpg-sign"] : [];
   const out = commitTree(root, head, ...signs, "-p", base, "-m", title, `${head}^{tree}`);
   mustGit(root, "update-ref", SENT.out, out);
@@ -35,9 +32,9 @@ function joined(root: string, base: string, head: string, title: string): string
 }
 
 /**
- * Has the default branch here stand on the commit that a push sent, once origin holds it: right after the push, or in the
- * next run where that one did not learn of it. Only from the commit that was judged, so that none is lost: where the
- * branch does not follow, it says what brings it there. Git keeps where the branch was in its reflog.
+ * Moves the default branch here to the commit that a push sent, once origin holds it: in the next run too, where a push
+ * went out and seemed to fail. It moves only from the commit that was judged, so that none is lost, and otherwise gives
+ * what brings the branch there.
  */
 function followOut(root: string, branch: string): string | null {
   const at = (ref: string) => git(root, "rev-parse", "--verify", "--quiet", ref);
@@ -49,7 +46,6 @@ function followOut(root: string, branch: string): string | null {
   return `the change is out as ${out.slice(0, 7)}, and ${branch} here is not on it: \`git rebase --onto ${out} ${judged}\` brings it there, with what was committed since on top, as a change of its own`;
 }
 
-/** Why the folder is not one that a change can be published from, or null. */
 function notReady({ root, profile }: Project): string | null {
   const { defaultBranch } = profile;
   const branch = git(root, "branch", "--show-current") ?? "";
@@ -67,10 +63,7 @@ function notReady({ root, profile }: Project): string | null {
   return null;
 }
 
-/**
- * Runs the commands that bring what was published, the commit `out`, to where it is used. They run in this folder, and
- * so only where it holds that commit and nothing else.
- */
+/** The commands run in this folder, and so only where it holds the published commit, `out`, and nothing else. */
 function runAfter(project: Project, out: string, log: Log): void {
   const { root } = project;
   const { publish: commands } = settingsOf(project);
@@ -129,12 +122,11 @@ export function publish(folder: string, log: Log): void {
   if (problems.length > 0) throw new Error(`${stopped}:\n${problems.join("\n")}`);
   const { proves } = passGates(project, asked.change, "end", stopped, log);
   for (const { keep } of verdicts) keep();
-  // The checks ran in this folder, and took their time: what they passed on is this commit only where nothing moved.
   if (mustGit(root, "rev-parse", "HEAD") !== head || mustGit(root, "status", "--porcelain") !== "")
     throw new Error(`${stopped}: the folder changed while the checks ran, so they say nothing of ${head.slice(0, 7)}`);
 
-  // The commit that was judged, on the base that it was judged from, and not what either branch may have come to hold
-  // since: on top of a commit that came to origin meanwhile, the files that were judged would undo it.
+  // On the base that the change was judged from, and not on what origin may hold by now: the judged files on top of a
+  // newer commit would undo it.
   const count = mustGit(root, "rev-list", "--count", `${asked.change.base}..${head}`);
   const out = joined(root, asked.change.base, head, title);
   const push = askingOrigin(root, ["push", "origin", `${out}:refs/heads/${profile.defaultBranch}`]);
@@ -144,7 +136,7 @@ export function publish(folder: string, log: Log): void {
     );
   const from = count === "1" ? "" : `: ${count} commits joined into one`;
   log(`pushed   ${profile.defaultBranch}, on ${out.slice(0, 7)}${from}`);
-  // The change is out: what the commands of `publish` take after it is the project's, and one that fails ends this.
+  // Timed before the commands of `publish`: what they take is the project's, and one that fails ends this run.
   const change = asked.change.name;
   const rounds = readRounds(root, change).length;
   keepTime(root, { what: "publish", change, rounds, took: Date.now() - started }, log);
@@ -157,6 +149,6 @@ export function publish(folder: string, log: Log): void {
   }
   log("Tell the person what was published, and what was verified of it:");
   for (const proof of [...proves, ...verdicts.flatMap((each) => each.unproved)]) log(`- ${proof}`);
-  // Last, since a command that fails ends this one: the change is out, and what was verified of it is said already.
+  // Last, since a command that fails ends this run, and no later one says what was verified.
   runAfter(project, out, log);
 }

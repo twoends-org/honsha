@@ -56,10 +56,8 @@ test("on GitHub, a repository that anyone can read and whose profile does not sa
       ),
     /^Error: anyone can read the repository on its host, and the profile does not say so: .* Nothing was assessed: stop and tell the person$/,
   );
-  // Nothing was opened: the branch is still the default one.
   assert.equal(mustGit(open, "branch", "--show-current"), "main");
 
-  // Where not everyone can read it the assessment goes on, and an answer that cannot be had is said and stops nothing.
   assert.doesNotMatch(begun({ provider: "github" }, ["security"], "some").shown, /whether anyone can read/);
   const unknown = begun({ provider: "github" }, [], { unknown: "HTTP 500" });
   assert.match(
@@ -71,7 +69,6 @@ test("on GitHub, a repository that anyone can read and whose profile does not sa
   assert.equal(begun({ provider: "github" }, ["quality"], "anyone").asked, 0);
   assert.equal(begun({ provider: "github", public: true }, ["security"], "anyone").asked, 0);
   assert.equal(begun({ provider: "other", public: false }, ["security"], "anyone").asked, 0);
-  // Another host cannot be asked: where the profile does not say it either, what is found is held.
   const unsaid = begun({ provider: "other" }, ["security"], "anyone");
   assert.equal(unsaid.asked, 0);
   assert.match(unsaid.shown, /^warning {2}the profile does not say whether anyone can read this repository/m);
@@ -103,7 +100,6 @@ test("each answer becomes its report, and the last one writes the work's outcome
     "recorded security: 1 medium\nThe assessment waits for quality. Where the agent is not running, start it with the line that `honsha assess` prints; once it has ended, run `honsha assess record` again.",
   );
   assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
-  // With one answer still to come, running the first command again names the agent that is left.
   const again = capture((log) => assess(repository, [], NOW, log));
   assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
   assert.doesNotMatch(again, /security-assessor/);
@@ -113,7 +109,6 @@ test("each answer becomes its report, and the last one writes the work's outcome
     shown,
     /^recorded quality: no finding\ncommitted docs\/security\/assessment\.md, docs\/quality\/assessment\.md\n\nNext: run `honsha work check`, .+\nTell the person what was found, from the gravest/,
   );
-  // The commands leave nothing for the session to write: the work's outcome is filled in and all is committed.
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(mustGit(repository, "log", "-1", "--format=%s"), /^docs\(assessment\): assess [0-9a-f]{7}$/);
   const work = readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8");
@@ -153,7 +148,7 @@ test("an answer for another commit, or with no assessment begun, is refused and 
 
 test("a report whose folder is a link of the repository is not written, and nothing is where the link leads", () => {
   const { repository, head } = assessed();
-  // The folder of a report, linked out of the project: a junction, or elsewhere a link to a folder.
+  // A junction, which Windows lets anyone make; elsewhere a link to a folder.
   const outside = temporaryFolder();
   mkdirSync(join(repository, "docs"), { recursive: true });
   symlinkSync(outside, join(repository, "docs", "security"), "junction");
@@ -169,7 +164,6 @@ test("the assessment's work closes as any work of the quick lane, with the repor
   const { repository, head } = assessed();
   record(repository, "security", security(head), () => {});
   const said = capture((log) => record(repository, "quality", quality(head), log));
-  // It ends by the check, which says whether the push waits for the person, as of any work.
   assert.match(said, /^Next: run `honsha work check`, and do what its last lines say\.$/m);
   assert.throws(() => workClose(repository, NOW, () => {}), /no `honsha work check` passed on this commit/);
   const reports = mustGit(repository, "rev-parse", "--short", "HEAD");
@@ -239,7 +233,7 @@ test("a public repository commits the count of the security findings and none of
   );
 });
 
-/** A report from its first section on, without the lines that are of its own assessment. */
+/** Without the first lines, which are of one assessment alone, as its commit. */
 const sectionsOf = (report: string): string => report.slice(report.indexOf("## Summary"));
 
 test("what the quality assessor sees of the security is in no commit, whoever reads the repository, and the person is told", () => {
@@ -279,7 +273,6 @@ test("where GitHub cannot be asked who reads the repository, the security report
     begins,
     /^warning {2}whether anyone can read the repository on its host is not known: it could not be read \(HTTP 500\)\. What is not known is taken as if anyone could: the security report is committed with the count of its findings alone, and kept whole on this machine$/m,
   );
-  // The answer is kept with the assessment, and one that comes later changes nothing of it.
   const kept = (): unknown => JSON.parse(readFileSync(join(folderOf(repository), "meta.json"), "utf8")).readers;
   assert.equal(kept(), "unknown");
   assess(

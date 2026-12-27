@@ -1,5 +1,5 @@
-// What `honsha doctor` says of the project beside what the other modules say: its default branch, its activities, and
-// its host, in words that are the same for every host. What a host answers, its module asks.
+// What `honsha doctor` says of a project's default branch, of its activities and of its host, in the same words for
+// every host: what a host answers, its module asks.
 
 import { hasBranch, git } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
@@ -13,7 +13,6 @@ import { BETWEEN, hides, problemLines, settingLine, stateOf, wantedOf } from "./
 import { activityLines } from "./levels.ts";
 import { type Line, onPoint } from "../../base/report.ts";
 
-/** Whether the profile says of the repository's readers what the host says. */
 export function readersLine(host: string, readers: Readers, saidPublic: boolean | null): string {
   if (readers === "anyone") {
     return saidPublic
@@ -24,7 +23,7 @@ export function readersLine(host: string, readers: Readers, saidPublic: boolean 
   return `unknown  whether anyone can read the repository on ${host}: it could not be read (${readers.unknown})`;
 }
 
-/** Of a host that the plugin has no module for: the lines say what the person sees to by hand. */
+/** For a host that the plugin has no module for: what the person sees to by hand. */
 export function elsewhereLines(branch: string, saidPublic: boolean | null): Line[] {
   return [
     ...(saidPublic === null
@@ -45,7 +44,6 @@ export function elsewhereLines(branch: string, saidPublic: boolean | null): Line
   ];
 }
 
-/** The lines of a host that the plugin knows: each setting, with the way out where one differs or is hidden, and the readers. */
 export function hostLines(host: Host, project: Project): Line[] {
   const { root, profile } = project;
   const asked = host.asked(root);
@@ -58,15 +56,10 @@ export function hostLines(host: Host, project: Project): Line[] {
       return onPoint(wanted.key, wanted.name, `${settingLine(host.label, wanted, state)}${how}`);
     }),
     ...problemLines(problem),
-    // A repository that anyone can read commits no finding of its security, and only its profile says that it is one.
     readersLine(host.label, asked.readers(), profile.public),
   ];
 }
 
-/**
- * The lines of `honsha doctor` that are of no other module: the default branch, the activities, and the host, which is
- * the one place that a session cannot get around, and the one that watches while no session runs.
- */
 export function projectLines(project: Project): Line[] {
   const { root, profile } = project;
   const { defaultBranch, provider } = profile;
@@ -86,8 +79,8 @@ export function projectLines(project: Project): Line[] {
       `unknown  the default branch: the one that changes are merged into holds no ${PROFILE_FILE} in this clone, or is not known, so \`${named}\` counts, as it says here, and a branch that names itself is not held to another one`,
     );
   }
-  // The guards protect the branch that the profile names: one that is not there, in a repository that has a commit,
-  // is a name written wrong, or `main` where the profile names none and the repository calls it otherwise.
+  // A branch that is not there is a name written wrong, or the `main` of a profile that names none where the repository
+  // calls it otherwise. A repository with no commit has no branch to miss.
   if (git(root, "rev-parse", "--verify", "--quiet", "HEAD") !== null && !hasBranch(root, named)) {
     lines.unshift(
       `wrong    the default branch: \`${named}\` is not a branch of this repository, and it is the one that the guards protect. Correct \`defaultBranch\` in ${PROFILE_FILE}`,

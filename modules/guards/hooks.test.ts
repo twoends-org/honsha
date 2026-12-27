@@ -102,7 +102,6 @@ test("a profile that the last commit holds as a symbolic link is none to the hoo
   mustGit(repository, "update-index", "--add", "--cacheinfo", `120000,${blob},honsha.json`);
   mustGit(repository, "commit", "--message", "Add the link");
   assert.match(mustGit(repository, "ls-tree", "HEAD", "honsha.json"), /^120000 /);
-  // Neither the commit check nor the guard acts: the repository has not joined.
   const made = tryGit(repository, "commit", "--allow-empty", "--message", "Add the form");
   assert.ok(made.ok, made.output);
   mustGit(repository, "push", "origin", "main");
@@ -147,7 +146,6 @@ test("a profile that is a symbolic link in the folder is none to the hooks, and 
   assert.ok(tryGit(repository, "push", "origin", "main:trunk").ok);
 });
 
-/** A repository with the commit check and one commit. */
 function checkedRepository(): string {
   const repository = joinedRepository();
   assert.equal(ensureHook(repository, "commit-msg"), "placed");

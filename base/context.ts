@@ -1,6 +1,5 @@
-// What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where
-// the rest is, and a line enters it only when the thing that it names exists. The modules that are on give its rules
-// and its lines.
+// What a session receives when it starts in a project that has joined. It is kept small on purpose: it names where the
+// rest is, and a line enters it only where the thing that it names exists.
 
 import { cardsOf, readCard } from "./cards.ts";
 import { kindIn } from "./files.ts";
@@ -8,9 +7,8 @@ import type { Project } from "./project.ts";
 import { modulesOffIn, modulesOn } from "./registry.ts";
 
 /**
- * The most that the start context may weigh with every line that can enter it at its longest, and with the two names
- * that a profile gives it, its branch and its language, as long as the profile's own checks take them. A test holds
- * it.
+ * In characters, with every line that can enter it at its longest, and the branch and the language of the profile as
+ * long as the profile's checks take them. A test holds it.
  */
 export const CONTEXT_LIMIT = 2100;
 

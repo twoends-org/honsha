@@ -14,7 +14,6 @@ test("an object is what JSON calls one: a list, a text and nothing are not", () 
 test("a file's text is read as its one object, and what is wrong is said with the file's name", () => {
   assert.deepEqual(parseObject('{"a": {"b": 1}}\n', "a.json", "with a"), { a: { b: 1 } });
   assert.deepEqual(parseObject("{}", "a.json", "with a"), {});
-  // The parser's error is the cause of the one that is thrown.
   assert.throws(
     () => parseObject("a = 1\n", "a.json", "with a"),
     (error: unknown) =>
@@ -54,7 +53,6 @@ test("a key is named in quotes where it is a plain word of 40 signs at most, and
   }
 });
 
-/** A record of the tests' own: what the code reads of it is its round. */
 const hasRound = (value: unknown): value is { round: number } => isObject(value) && typeof value.round === "number";
 
 test("a record that the plugin wrote is read back where it holds what the code reads", () => {

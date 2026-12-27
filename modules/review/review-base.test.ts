@@ -12,10 +12,10 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** Where the last fetch left origin's `main`. The tests set it by hand, as a fetch would. */
+/** Set by hand in these tests, as a fetch would set it. */
 const ORIGIN = "refs/remotes/origin/main";
 
-/** Makes a commit that adds a file on top of `from`, out of the work's way, and points `ref` at it. Gives the commit. */
+/** Commits the file on top of `from`, away from the work's branch, and points `ref` at the commit that it gives. */
 function commitAside(repository: string, ref: string, from: string, file: string): string {
   const back = mustGit(repository, "branch", "--show-current");
   mustGit(repository, "switch", "--quiet", "--detach", from);
@@ -27,9 +27,8 @@ function commitAside(repository: string, ref: string, from: string, file: string
 }
 
 /**
- * The person merges on the host, the last fetch sees it, and the work brings it in: the local `main` stays where it
- * was. Beside an `origin` whose own `main` is the local one, so that a command that asked it would see no lag. Gives
- * the commit that the host's `main` moved to.
+ * The person merged on the host, the last fetch saw it and the work brought it in, while the local `main` stayed. The
+ * `main` of `origin` itself is the local one, so that a command that asked it would see no lag.
  */
 function broughtFromHost(repository: string, file: string): string {
   const remote = temporaryOrigin();
@@ -43,16 +42,14 @@ function broughtFromHost(repository: string, file: string): string {
 const LAGS =
   /^warning {2}main is 1 commit behind origin\/main, as the last fetch left it: the change is read from origin\/main$/m;
 
-/** The lines of the pack's `## Files`. */
 const filesOf = (pack: string): string[] => /^## Files\n\n([\s\S]*?)\n\n## /m.exec(pack)?.[1]?.split("\n") ?? [];
 
-/** What a round's `meta.json` holds. */
 const metaOf = (repository: string, round: number): Record<string, unknown> =>
   JSON.parse(readFileSync(roundFile(repository, round, "meta.json"), "utf8")) as Record<string, unknown>;
 
 /**
- * A work of the standard lane that brought in another branch, which the host's `main` does not hold yet: its change is
- * read from the local `main`, and holds that branch's. Gives the commit of that branch.
+ * The work brings in a branch that the host's `main` does not hold yet, so its change is read from the local `main` and
+ * holds that branch's.
  */
 function broughtBeforeTheHost(repository: string): string {
   const other = commitAside(repository, "refs/heads/other", "main", "other.txt");
@@ -130,7 +127,7 @@ test("the check and the close read the change from the same base, and say so bef
   const checked = capture((log) => assert.throws(() => workCheck(standard, log), /cannot be closed yet/));
   assert.match(checked, /^warning {2}main is 1 commit behind[^\n]*\nmissing {2}the change has not been reviewed/m);
 
-  // The quick lane has no review of a sensitive file, and what the host brought is not the work's.
+  // The quick lane refuses a change of `auth.js`, but this one came from the host and is not the work's.
   const quick = joinedProject();
   workNew(quick, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   fillWork(quick, NAME);
@@ -158,7 +155,7 @@ test("a round stands only where it read the same change from the same base", () 
   record(repository, "reviewer", "pass");
   assert.equal(metaOf(repository, 1).base, start);
 
-  // The person merges the other branch on the host, and the last fetch sees it: the change is now read from there.
+  // The person merges the other branch on the host, and a fetch sees it.
   mustGit(repository, "update-ref", ORIGIN, other);
   const checked = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
   assert.match(

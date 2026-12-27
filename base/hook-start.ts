@@ -1,5 +1,5 @@
-// The SessionStart hook: what it prints is the session's start context. Outside a project that has joined it prints
-// nothing. An error ends it with code 1, which the platform shows before it starts the session all the same.
+// The SessionStart hook: what it prints is the session's start context, and nothing outside a project that has joined.
+// An error ends it with code 1, which the platform shows before it starts the session all the same.
 import { startContext } from "./context.ts";
 import { dayOf } from "./days.ts";
 import { dropHooksOff, ensureHook, hooksOf, type HooksPlace, hooksPlace } from "./git-hooks.ts";
@@ -13,13 +13,13 @@ import { allModules, modulesOn } from "./registry.ts";
 
 import { isatty } from "node:tty";
 
-/** What the platform gives the hook, or nothing when it is started by hand or its input cannot be read. */
+/** Empty where the hook is started by hand, or its input cannot be read. */
 function given(): Record<string, unknown> {
   // Asked of the descriptor: `process.stdin` would open it, and a pipe so opened may refuse a read that has to wait.
   return isatty(0) ? {} : (readInput() ?? {});
 }
 
-/** Places the hooks of these modules in git's folder, and gives a line for each that is not in place there. */
+/** Gives a line for each hook that could not be put in place. */
 function placeHooks(root: string, modules: Module[], place: HooksPlace): string {
   return hooksOf(modules)
     .filter(({ name }) =>
@@ -39,7 +39,8 @@ function start(): string {
   try {
     project = projectAt(root);
   } catch (error) {
-    // The guards hold meanwhile, git's hooks among them: once it is known, those of a module that is off are taken away.
+    // While the default branch is unknown the guards of every module hold, git's hooks among them: once it is known,
+    // those of a module that is off are taken away.
     const left = error instanceof UnknownDefault ? placeHooks(root, allModules(), hooksPlace(root)) : "";
     return `# Honsha\n\nThe plugin is not loaded in this repository. Tell the person: ${error instanceof Error ? error.message : String(error)}\n${left}`;
   }
@@ -47,7 +48,7 @@ function start(): string {
   dropHooksOff(project, place);
   const left = placeHooks(root, modulesOn(project.profile), place);
   const today = dayOf(new Date());
-  // A session that shortens what it holds goes on, and was told at its start.
+  // A session that compacts was told at its start.
   const newer = source === "compact" ? "" : newerAtStart(today);
   return startContext(project, today) + left + newer;
 }

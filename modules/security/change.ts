@@ -1,7 +1,6 @@
-// The scans of one change: its own commits for secrets, at every review and before its end, and the project's
-// dependencies for known vulnerabilities, where it changes a file that names them. A secret blocks the work, in every
-// lane, and so does a vulnerability that the change brings in with a dependency, until a version corrects it or the
-// person takes it; one that the project held before the change stops nothing, since a project often holds some.
+// The scans of one change: its own commits for secrets, and the project's dependencies where it changes a file that
+// names them. A secret blocks the work in every lane, and so does a vulnerability that the change brings in, until a
+// version corrects it or the person takes it.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -13,15 +12,11 @@ import { LET_THROUGH, scanDependencies, scanLine, type ScanResult, scanSecrets }
 import { settingsOf } from "./settings.ts";
 import { broughtIn, holeSaid, readHoles, takenBy } from "./vulnerabilities.ts";
 
-/** Where what the scanners printed of a change is kept. */
 const scansFolder = (root: string, change: Change): string => join(stateFolder(root), "scans", change.name);
 
 const stopped = (problem: string): Passed => ({ line: "", problem, packed: [], proves: [] });
 
-/**
- * Reads for secrets the commits that a change adds to its base. What the history held before is the project's
- * assessment to find: a change answers for its own commits. The scan is another in the tests.
- */
+/** Reads the change's own commits alone: what the history held before is the project's assessment to find. */
 export function secretsGate(root: string, change: Change, scan = scanSecrets): Passed {
   const result = scan(root, scansFolder(root, change), { commits: `${change.base}..HEAD` });
   const packed = [scanLine(result)];
@@ -50,7 +45,6 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): P
   );
 }
 
-/** What scans the dependencies of a folder: OSV-Scanner, and another in the tests. */
 export type Scan = (root: string, folder: string) => ScanResult;
 
 const unknown = (when: string, { detail, log }: ScanResult): string =>
@@ -65,9 +59,8 @@ const HOW_TO_TAKE =
 const proves = (said: string): string[] => [`osv-scanner: ${said}`];
 
 /**
- * The scan of the project's dependencies, where the change touches a file that names them, and null where it touches
- * no such file. They are scanned as they are with the change and, where that finds a vulnerability, as they were at
- * the change's base: it answers for what it brings in, which is corrected or taken by the person before anyone reads it.
+ * Null where the change touches no file of dependencies. A vulnerability that the project held before the change stops
+ * nothing, since a project often holds some: where the scan finds any, the change's base is scanned too.
  */
 export function vulnerabilitiesGate(
   project: Project,

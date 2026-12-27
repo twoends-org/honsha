@@ -1,5 +1,5 @@
-// The module `github`: what is particular to a repository on GitHub. It is on where the profile's `provider` names it.
-// Another host is another module like this one: `docs/hosts.md` says what it gives.
+// The module `github`, which is on where the profile's `provider` names it. Another host is another module like it:
+// `docs/hosts.md` says what one gives.
 
 import { createRequire } from "node:module";
 import type { Module } from "../../base/module.ts";

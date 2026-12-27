@@ -3,7 +3,6 @@ import { commit } from "../../base/shell-line-testing.ts";
 import { shellRefusal } from "./shell-testing.ts";
 import { test } from "node:test";
 
-/** What the guard says of a shell's line, on a work's branch unless another is given. */
 const shell = (line: string, branch = "work/0007-add-login"): string | null =>
   shellRefusal({ line, branch, defaultBranch: "main" });
 

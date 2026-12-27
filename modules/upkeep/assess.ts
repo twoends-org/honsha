@@ -1,7 +1,5 @@
-// `honsha assess` and `honsha assess record`: the steps of an assessment that need no judgement. An assessment reads
-// the whole project, by one agent or more, and its one change is their reports. `assess` opens that change, has each
-// module measure what its assessor cannot, and builds the packs; `record` writes a report from each answer and, once
-// every one is recorded, commits them. What was printed meanwhile stays in git's folder, never committed.
+// `honsha assess` opens the one change of an assessment, has each module measure what its assessor cannot, and builds
+// the packs. `honsha assess record` writes a report from each answer and, once every one is recorded, commits them.
 
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
@@ -44,18 +42,16 @@ import {
 } from "./assessment.ts";
 import { assessorsOn, standingsOf } from "./reports.ts";
 
-/** What the change of an assessment is called, whatever it assesses. */
 const SLUG = "assessment";
 
 interface Meta {
   /** The change's name. */
   name: string;
-  /** The commit that is assessed. */
   head: string;
   kinds: string[];
-  /** What was run for each kind, one line each, for its report. */
+  /** By kind, one line for each thing that was run. */
   measured: Record<string, string[]>;
-  /** What the host said of who reads the repository when the assessment began, where it was asked: `heldBecause`. */
+  /** Absent where the host was not asked. */
   readers?: ReadersKept;
 }
 
@@ -63,21 +59,19 @@ const assessmentFolder = (root: string, name: string): string => join(stateFolde
 const metaFile = (root: string, name: string): string => join(assessmentFolder(root, name), "meta.json");
 const packPath = (root: string, name: string, kind: string): string =>
   slashes(join(assessmentFolder(root, name), `${kind}-pack.md`));
-/** Where an assessor's answer is kept from the end of its agent until it is recorded. */
 const answerFile = (root: string, name: string, kind: string): string =>
   join(assessmentFolder(root, name), `${kind}.answer`);
 
 /**
- * Where the whole report of an assessment is kept. It outlives the change, and the next assessment reads it from
- * whatever folder it runs in: so it is in the folder of git that every worktree shares, and not in a worktree's own.
+ * The whole report outlives the change, and the next assessment reads it from whatever worktree it runs in: so it is in
+ * the folder that they share.
  */
 const keptAt = (root: string, name: string, kind: string): string =>
   join(sharedStateFolder(root), keptReport(name, kind));
 
 /**
- * The assessors that are asked for, each by what it assesses. Where none is named, those of the assessment that is under
- * way; and where none is, every one but those whose assessment the profile asks not to have, by 0 days: named, one of
- * them is made all the same.
+ * Where no kind is named, those of the assessment that is under way; where none is, all but those that the profile
+ * gives 0 days, which asks for none.
  */
 function assessorsNamed(project: Project, named: string[]): Assessor[] {
   const all = assessorsOn(project);
@@ -102,7 +96,6 @@ function assessorsNamed(project: Project, named: string[]): Assessor[] {
 
 const isLines = (each: unknown): boolean => Array.isArray(each) && each.every((line) => typeof line === "string");
 
-/** Whether an assessment's `meta.json` holds what the plugin writes there, for this change. */
 export function isMeta(value: unknown, name: string): value is Meta {
   if (!isObject(value)) return false;
   const { head, kinds, measured, readers } = value;
@@ -119,11 +112,7 @@ export function isMeta(value: unknown, name: string): value is Meta {
   );
 }
 
-/**
- * The record of a change's assessment, or null where none was begun. One that cannot be read is written anew by
- * `honsha assess`, once it is taken away: the reports that were recorded and the answers that are kept are files of
- * their own, and stay.
- */
+/** Null where no assessment was begun for this change; it throws where the record cannot be read. */
 function readMeta(root: string, name: string): Meta | null {
   const file = metaFile(root, name);
   if (!existsSync(file)) return null;
@@ -134,18 +123,16 @@ function readMeta(root: string, name: string): Meta | null {
   return readRecord(file, again, (value) => isMeta(value, name));
 }
 
-/** The kinds of an assessment whose answer is not recorded yet. */
 const notRecorded = (root: string, meta: Meta): string[] =>
   meta.kinds.filter((kind) => !existsSync(keptAt(root, meta.name, kind)));
 
-/** The assessment that is under way where the project is, with its change, or null. */
 function underWay(project: Project): { change: OwnChange; meta: Meta } | null {
   const change = keeperOf(project).ownOpen(project, SLUG);
   const meta = change === null ? null : readMeta(project.root, change.name);
   return change === null || meta === null ? null : { change, meta };
 }
 
-/** The same, where another change is open: none is under way, and nobody is stopped. */
+/** Null also where another change is open, on which `underWay` throws: an agent that ends there is not stopped. */
 function waitingFor(project: Project, agent: string): { assessor: Assessor; meta: Meta } | null {
   const assessor = assessorsOn(project).find((each) => each.agent === agent);
   if (assessor === undefined || !keeperOf(project).isOwn(project, SLUG)) return null;
@@ -155,11 +142,9 @@ function waitingFor(project: Project, agent: string): { assessor: Assessor; meta
 }
 
 /**
- * Before what is confidential is assessed in a project on a host that the plugin knows, the host is asked who can read the repository, where
- * the profile does not say that anyone can: the report would then be committed whole, for everyone to read. Such a
- * repository stops the assessment; an answer that cannot be had is said, and stops nothing: the report is then
- * committed as where anyone can read it. It gives the answer as the assessment's record keeps it, and nothing where
- * the host is not asked.
+ * Throws where anyone can read the repository and the profile does not say so, since the report would be committed
+ * whole. Where that is not known, the report is committed as the count of its findings alone; undefined where the host
+ * is not asked.
  */
 function heldToReaders(project: Project, readers: typeof askReaders, log: Log): ReadersKept | undefined {
   const found = readersFor(project, readers);
@@ -175,10 +160,7 @@ function heldToReaders(project: Project, readers: typeof askReaders, log: Log): 
   return keptReaders(found);
 }
 
-/**
- * The last assessment of a kind, with where its findings can be read: in the whole report that this machine kept, else
- * in the committed one where it holds them, else nowhere.
- */
+/** `readAt` is null where neither this machine nor the repository holds the findings. */
 function lastRead(project: Project, assessor: Assessor): AssessmentPack["last"] {
   const last = standingsOf(project).find((each) => each.assessor === assessor)?.last ?? null;
   if (last === null) return null;
@@ -187,7 +169,6 @@ function lastRead(project: Project, assessor: Assessor): AssessmentPack["last"] 
   return { ...last, readAt: last.whole ? assessor.report : null };
 }
 
-/** Opens the change that the reports will be, or takes up the one that is open. */
 function openAssessment(project: Project, assessors: Assessor[], now: Date, log: Log): OwnChange {
   const { root, profile } = project;
   const keeper = keeperOf(project);
@@ -211,7 +192,6 @@ function openAssessment(project: Project, assessors: Assessor[], now: Date, log:
   return keeper.own(project, { slug: SLUG, title: title.charAt(0).toUpperCase() + title.slice(1), intent }, now, log);
 }
 
-/** Measures what the assessors cannot, and writes their packs and the record of the assessment. */
 function begin(project: Project, name: string, assessors: Assessor[], found: ReadersKept | undefined, log: Log): Meta {
   const { root, profile } = project;
   const folder = assessmentFolder(root, name);
@@ -240,11 +220,7 @@ function begin(project: Project, name: string, assessors: Assessor[], found: Rea
   return meta;
 }
 
-/**
- * `named` are the kinds asked for, as `assessorsNamed` reads them; `now` is when the assessment's change is opened. It
- * takes no option: there is one way to assess a project. `readers` asks the host who can read the repository, another
- * in a test alone.
- */
+/** It takes no option, since there is one way to assess a project; only a test gives another `readers`. */
 export function assess(folder: string, named: string[], now: Date, log: Log, readers = askReaders): void {
   const project = projectAt(folder);
   const { root } = project;
@@ -254,7 +230,6 @@ export function assess(folder: string, named: string[], now: Date, log: Log, rea
   const meta = readMeta(root, change.name) ?? begin(project, change.name, assessors, found, log);
   const missing = notRecorded(root, meta);
   log("");
-  // Named, or, where none is, asked for by the profile: what this assessment does not read is said.
   const asked = named.length > 0 ? assessors : assessorsOn(project).filter((assessor) => assessor.days(project) > 0);
   const wanted = asked.map(({ kind }) => kind).filter((kind) => !meta.kinds.includes(kind));
   if (wanted.length > 0)
@@ -269,16 +244,14 @@ export function assess(folder: string, named: string[], now: Date, log: Log, rea
   log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha assess record`.");
 }
 
-/** The pack that waits for an assessor in a project, the one that its agent starts with there, or null. */
 export function assessPack(project: Project, agent: string): string | null {
   const waiting = waitingFor(project, agent);
   return waiting === null ? null : packPath(project.root, waiting.meta.name, waiting.assessor.kind);
 }
 
 /**
- * Keeps what an assessor's agent answered, as the agent gives it, so that the session carries no report. It gives
- * what to tell the agent where the answer is not an assessment of this commit, and null where the answer is kept,
- * where no assessment waits for it, or where an answer is kept already, as a reviewer's is.
+ * Gives what to tell the agent where its answer is not an assessment of this commit; null where the answer is kept,
+ * where one was kept already, and where no assessment waits for it.
  */
 export function assessKeep(project: Project, agent: string, answer: string): string | null {
   const waiting = waitingFor(project, agent);
@@ -288,7 +261,6 @@ export function assessKeep(project: Project, agent: string, answer: string): str
   return keepFirst(file, answer, meta.head, "assessment", (each) => parseAssessment(each, assessor).commit);
 }
 
-/** Writes a report from an answer, whole on this machine and, where it may be, whole in the repository. */
 function writeReport(project: Project, meta: Meta, assessor: Assessor, today: string, log: Log): void {
   const { root, profile } = project;
   const { kind, title, report: place } = assessor;
@@ -325,7 +297,6 @@ function writeReport(project: Project, meta: Meta, assessor: Assessor, today: st
 const foundIn = (root: string, meta: Meta, kind: string): string =>
   countedIn(readFileSync(keptAt(root, meta.name, kind), "utf8")).replace(/^none$/, "no finding");
 
-/** Records the answers that were kept as the assessors ended and, after the last one, commits the reports. */
 export function assessRecord(folder: string, today: string, log: Log): void {
   const project = projectAt(folder);
   const { root, profile } = project;

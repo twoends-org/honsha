@@ -21,7 +21,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** What git says where it cannot reach an address. */
 const said = (address: string): string => `fatal: unable to access '${address}': Failed to connect`;
 
 test("what git said is shown without the credentials that an address holds before its host", () => {
@@ -29,7 +28,6 @@ test("what git said is shown without the credentials that an address holds befor
   for (const held of ["user:made-up-word", "made-up-word", "user:made@up", "x-access-token:made-up-word"]) {
     assert.equal(withoutCredentials(said(`https://${held}@example.invalid/team/project.git/`)), plain, held);
   }
-  // Each address of the text, of any scheme, and nothing else of it.
   assert.equal(
     withoutCredentials("To ssh://git@example.invalid/a.git\n ! [rejected] http://u:p@example.invalid:8080/b.git"),
     "To ssh://example.invalid/a.git\n ! [rejected] http://example.invalid:8080/b.git",
@@ -39,7 +37,6 @@ test("what git said is shown without the credentials that an address holds befor
   }
 });
 
-/** A repository whose last commit changes one file, after a commit that adds it and each of these files. */
 function changed(settings: Record<string, string>): { repository: string; before: string; after: string } {
   const repository = temporaryRepository();
   for (const [name, text] of Object.entries(settings)) commitFile(repository, name, text);
@@ -130,7 +127,7 @@ test("a hook of the project's own that git starts for the plugin works in a bare
 
 test("an origin that takes the call and never answers is waited for no longer than the limit, and asks for no password", async () => {
   const repository = temporaryRepository();
-  // The system takes the call for the server, which says nothing: this process waits for git and answers nobody.
+  // The system accepts for the server, which never answers: this process is blocked while it waits for git.
   const server = createServer().listen(0, "127.0.0.1");
   await once(server, "listening");
   const address = server.address();
@@ -142,7 +139,6 @@ test("an origin that takes the call and never answers is waited for no longer th
   assert.ok(Date.now() - started < 20_000);
   server.close();
 
-  // A hook of the push says what git was told of the person who is not there to answer.
   mkdirSync(join(repository, ".git", "hooks"), { recursive: true });
   const hook = '#!/bin/sh\necho "$GIT_TERMINAL_PROMPT $GCM_INTERACTIVE"\nexit 1\n';
   writeFileSync(join(repository, ".git", "hooks", "pre-push"), hook, { mode: 0o755 });
@@ -153,7 +149,7 @@ test("an origin that takes the call and never answers is waited for no longer th
 
 test("an origin that wants a password opens no window of the system's, and a program that git was given answers", async () => {
   const repository = temporaryRepository();
-  // The server is on a thread of its own, since this one waits for git: it lets nobody in, and says its port.
+  // The server needs a thread of its own, since this one is blocked while it waits for git.
   const text =
     "const server = require('node:http').createServer((_, answer) => answer.writeHead(401, { 'WWW-Authenticate': 'Basic realm=\"x\"' }).end()); " +
     "server.listen(0, '127.0.0.1', () => require('node:worker_threads').parentPort.postMessage(server.address().port));";
@@ -201,7 +197,7 @@ test("a question on the commits is asked once, until a program starts that may c
   const added = (): string | null => git(repository, "rev-parse", "--verify", "--quiet", "refs/heads/added");
   const first = head();
   assert.equal(added(), null);
-  // Neither the same question nor one on the files of the folder has it asked again, and those are asked each time.
+  // Both questions on the commits were asked above, so only `status` starts git.
   const starts = startsOfGit(() => {
     for (let time = 0; time < 2; time++) {
       assert.equal(head(), first);
@@ -228,7 +224,7 @@ test("a question on the commits is asked once, until a program starts that may c
   assert.equal(diffs.filter((words) => words.includes(" diff ")).length, 1 + 2 + 2, diffs.join("\n"));
   mustGit(repository, "reset", "--quiet", "--hard", first ?? "");
 
-  // A git that writes, whether or not it is asked by the same function, and any program that is not git.
+  // A git that writes has them asked again, also where it is not started by `git.ts`.
   mustGit(repository, "branch", "added");
   assert.equal(added(), first);
   commitFile(repository, "one.txt", "two\n");

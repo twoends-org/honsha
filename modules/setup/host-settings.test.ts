@@ -75,7 +75,6 @@ test("a setting that a branch alone gives up is asked for and set all the same, 
     const { hostFor, written } = hostWith({ history: "no" });
     return { lines: words(said(applied, project, hostFor).lines), written };
   };
-  // Both commands and the doctor say why it is asked for all the same, whatever its own line says.
   assert.deepEqual(run(), { lines: ["unknown", "ok", "ok", "ok", "ok", "ok"], written: ["history"] });
   assert.deepEqual(run(showSettings).lines.slice(0, 1), ["unknown"]);
   const given = givenUp(projectAt(project));
@@ -179,7 +178,6 @@ test("a rule that lets someone pass is wrong and says whom, and neither command 
   assert.deepEqual(written, []);
 });
 
-/** What the person's run saw on a day, and then the project's lines for an account that the host shows less to. */
 function seenOn(project: string, host: ReturnType<typeof hostWith>, day: string): void {
   applySettings(project, () => {}, host.hostFor, day);
 }
@@ -212,7 +210,7 @@ test("what the host shows to an administrator alone is told by what the person's
   // Nothing is left to ask of the person's account.
   assert.equal(after.length, 5);
 
-  // A run of theirs that is shown as little as a session takes nothing of it away, and one that sees more writes it anew.
+  // A run that is shown as little as a session takes nothing away from what was seen.
   seenOnFailing(project, session, "2026-12-27");
   assert.deepEqual(said(showSettings, project, session.hostFor).lines, after);
   seenOn(project, hostWith({}), "2026-12-28");
@@ -238,7 +236,6 @@ test("a list that the person's run is not shown either is not asked of them agai
     );
     assert.equal(lines.length, 5);
   }
-  // What a later run is not shown takes nothing from what one saw, and a session that administers no more is told it too.
   seenOn(project, hostWith({}), "2026-12-27");
   seenOn(project, hostWith({}, {}, withheld), "2026-12-28");
   for (const session of [hostWith({ history: HIDDEN }), hostWith({}, {}, withheld)]) {
@@ -254,7 +251,6 @@ test("what the host answers to nobody is not told from what was seen of another 
   const now = (host: ReturnType<typeof hostWith>) =>
     lineOf(said(showSettings, project, host.hostFor).lines, PROTECTION);
   assert.match(now(hostWith({}, {}, unsaid)), /^unknown .+\(look in its settings\)$/);
-  // Nothing is left to try, and the run ends with no error.
   seenOn(project, hostWith({}, {}, unsaid), "2026-12-27");
   assert.match(now(hostWith({}, {}, HIDDEN)), /^unknown .+ was not shown it on 2026-12-27 either\)$/);
 });
@@ -290,7 +286,6 @@ test("a rule is said and noted as it stands once every other is written", () => 
   assert.match(lineOf(lines, PROTECTION), /^ok .+\. It lets nobody pass, as /);
 });
 
-/** A run that ends with an error, since a setting could not be read or set. */
 function seenOnFailing(project: string, host: ReturnType<typeof hostWith>, day: string): void {
   assert.throws(() => seenOn(project, host, day), /could not be read or set/);
 }
@@ -315,7 +310,6 @@ test("what an account is shown now counts before what was seen, and a fault of t
   assert.match(lineOf(lines, /Alerts/), /^unknown .+\(HTTP 500\)$/);
 });
 
-/** The line of the warnings for an account that the host hides them from. */
 const alertsIn = (project: string): string =>
   lineOf(said(showSettings, project, hostWith({ warnings: HIDDEN }).hostFor).lines, /Alerts/);
 

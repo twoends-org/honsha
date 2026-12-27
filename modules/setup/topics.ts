@@ -1,6 +1,6 @@
-// `honsha topics`: the plugin's written practice, on request. Alone it prints the index of when to consider what;
-// with a card's name it prints the card. The plugin's folder changes with every version, so a session asks this
-// command and never reads the files by their path.
+// `honsha topics`: the plugin's written practice, on request: the index of when to consider what, or the card that is
+// named. A session asks this command and never reads the files by their path, since the plugin's folder changes with
+// every version.
 
 import { cardsOf, readCard } from "../../base/cards.ts";
 import type { Card, Module } from "../../base/module.ts";
@@ -8,10 +8,8 @@ import { findProjectRoot } from "../../base/paths.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { allModules, modulesOn } from "../../base/registry.ts";
 
-/** The cards that a session asks for by their name. */
 const onRequest = (modules: Module[]): Card[] => cardsOf(modules, "card");
 
-/** The line of the start context that says that there are cards, or none where no module that is on has one. */
 export function topicsLine({ profile }: Project): string[] {
   const on = modulesOn(profile);
   const cards = onRequest(on).map(({ name }) => name);

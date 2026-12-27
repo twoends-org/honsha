@@ -14,7 +14,6 @@ import { standardLines, withoutGivenUp } from "./standard.ts";
 
 isolateGit();
 
-/** The line on one point, in this project. */
 const said = (root: string, name: string): string =>
   lineOf(
     standardLines(projectAt(root)).find((line) => typeof line !== "string" && line.name === name) ??
@@ -78,11 +77,9 @@ test("the notes that Claude Code keeps for the repository on this machine alone 
   writeFileSync(join(folder, "one.md"), "A note.\n");
   const one = /^missing .+: Claude Code keeps 1 note on this machine alone, in .+\/memory\./;
   assert.match(said(project, "knowledge"), one);
-  // Those of the main folder are the worktree's too.
   const worktree = join(temporaryFolder(), "worktree");
   mustGit(project, "worktree", "add", "--quiet", "--detach", worktree);
   assert.match(said(worktree, "knowledge"), one);
-  // Claude Code's folder may be another.
   const other = temporaryFolder();
   process.env.CLAUDE_CONFIG_DIR = other;
   context.after(() => {
@@ -145,7 +142,6 @@ test("`pointsOff` takes a reason on one line under each name, and nothing else",
     assert.throws(() => parseProfile(JSON.stringify({ pointsOff: wrong })), /"pointsOff" must be an object that gives/);
 });
 
-/** All that the doctor says in this folder. */
 const print = (folder: string): string => {
   const lines: string[] = [];
   doctor(folder, (line) => lines.push(line), { plugin: join(PLUGIN_ROOT, "base") });

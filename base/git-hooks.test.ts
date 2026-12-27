@@ -44,16 +44,14 @@ test("a hook's file is read for its start alone where it is large, and one that 
   const hooks = join(repository, ".git", "hooks");
   const file = join(hooks, "pre-push");
   mkdirSync(hooks, { recursive: true });
-  // One byte past what is read: the plugin's line, past it, is not seen.
+  // The plugin's line begins just past what is read.
   const large = `#!/bin/sh\n${"#".repeat(64 * 1024 - 10)}\n# honsha:pre-push\n`;
   writeFileSync(file, large);
   assert.equal(ensureHook(repository, "pre-push"), "foreign");
   assert.equal(readFileSync(file, "utf8"), large);
-  // The plugin's line at its start is seen, and the plugin's text takes the place of the large one.
   writeFileSync(file, `#!/bin/sh\n# honsha:pre-push\n${"#".repeat(64 * 1024)}\n`);
   assert.equal(ensureHook(repository, "pre-push"), "updated");
   assert.equal(readFileSync(file, "utf8"), readFileSync(hookTemplate("pre-push"), "utf8"));
-  // A folder of the hook's name is left as it is, whatever the person chose: neither taken away nor kept as theirs.
   mkdirSync(join(hooks, "commit-msg"));
   writeFileSync(join(hooks, "commit-msg", "inside"), "theirs\n");
   for (const own of [undefined, "replace", "integrate"] as const) {
@@ -61,7 +59,7 @@ test("a hook's file is read for its start alone where it is large, and one that 
   }
   assert.equal(readFileSync(join(hooks, "commit-msg", "inside"), "utf8"), "theirs\n");
   assert.ok(!existsSync(join(hooks, "commit-msg.own")));
-  // The line that the read cuts is no line: the plugin's own, at its start, is not seen there.
+  // The read ends right after `# honsha:pre-push`: cut there, the longer line would pass for the plugin's own.
   const cut = `#!/bin/sh\n${"#".repeat(64 * 1024 - 28)}\n# honsha:pre-push and the rest of a longer line\n`;
   writeFileSync(file, cut);
   assert.equal(ensureHook(repository, "pre-push"), "foreign");
@@ -103,11 +101,9 @@ test(
     } finally {
       chmodSync(folder, 0o755);
     }
-    // A file that cannot be opened is not known either, there; in .git/hooks it is the repository's own.
     const file = join(folder, "commit-msg");
     writeFileSync(file, TEMPLATE, { mode: 0o000 });
     assert.equal(ensureHook(repository, "commit-msg", "replace"), "elsewhere-own");
-    // In .git/hooks it is not moved, whatever the person chose.
     const plain = temporaryRepository();
     const hooks = join(plain, ".git", "hooks");
     mkdirSync(hooks, { recursive: true });
@@ -153,7 +149,6 @@ test("integrated, the repository's own hook is kept beside the guard and runs af
   assert.equal(tryGit(clone, "push", "origin", "main").ok, false);
   assert.equal(ran(clone), before);
 
-  // And where its own hook refuses, the push is refused.
   writeFileSync(`${file}.own`, own.replace("exit 0", "exit 1"), { mode: 0o755 });
   mustGit(clone, "switch", "--create", "work");
   assert.equal(tryGit(clone, "push", "origin", "work").ok, false);
@@ -208,7 +203,7 @@ test("a hook that is a link is the repository's own, and what it points to is ne
   assert.ok(!lstatSync(join(hooks, "pre-push")).isSymbolicLink());
   assert.equal(readFileSync(join(hooks, "pre-push"), "utf8"), readFileSync(hookTemplate("pre-push"), "utf8"));
 
-  // A link to a file that is not there, on this branch for instance, is a hook all the same: nothing is made for it.
+  // A link to a file that is not there, as on another branch, is a hook all the same.
   const missing = join(repository, "not-here");
   symlinkSync(missing, join(hooks, "commit-msg"));
   assert.equal(ensureHook(repository, "commit-msg"), "foreign");
@@ -230,17 +225,14 @@ test(
     // The owner's bit: the others are the machine's to grant or withhold (its umask).
     assert.equal(statSync(file).mode & 0o100, 0o100);
 
-    // And where an older text of the plugin's own lost its mode.
     writeFileSync(file, `${readFileSync(file, "utf8")}# an older text\n`);
     chmodSync(file, 0o644);
     assert.equal(ensureHook(repository, "pre-push"), "updated");
-    // The owner's bit: the others are the machine's to grant or withhold (its umask).
     assert.equal(statSync(file).mode & 0o100, 0o100);
 
-    // And where the text is the plugin's of today, and the mode is not: a copy of the folder can lose it.
+    // A copy of the folder can lose the mode alone.
     chmodSync(file, 0o644);
     assert.equal(ensureHook(repository, "pre-push"), "updated");
-    // The owner's bit: the others are the machine's to grant or withhold (its umask).
     assert.equal(statSync(file).mode & 0o100, 0o100);
     assert.equal(ensureHook(repository, "pre-push"), "current");
   },
@@ -340,7 +332,6 @@ test("where git tracks a copy, it is the plugin's only where every clone can run
 
 test("the folder where git looks for the hooks is git's, from the root, with forward slashes", () => {
   assert.equal(hooksFolder(elsewhere()), ".githooks");
-  // Named with the system's own separator, it is shown with forward slashes.
   const whole = temporaryFolder();
   assert.equal(hooksFolder(elsewhere(whole)), whole.replaceAll("\\", "/"));
   // A value that holds a line end is given as it is: the lines show it as a name is shown.
@@ -348,7 +339,6 @@ test("the folder where git looks for the hooks is git's, from the root, with for
   // A space, a tab or a CR at either end is the value's own: git looks in the folder that holds it.
   assert.equal(hooksFolder(elsewhere(" hk\t")), " hk\t");
   assert.equal(hooksFolder(elsewhere("hk\r")), "hk\r");
-  // A CR alone is a value, not an empty one.
   assert.equal(hooksFolder(elsewhere("\r")), "\r");
 });
 

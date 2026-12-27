@@ -93,21 +93,19 @@ for (const host of hosts()) {
           /The person chooses the account .+ and the rights of its sign-in: .+ give them its line/,
           line,
         );
-      // The refusal gives the session what it may run, in one line, so that it does not have to try.
       const runs = program.runs();
       assert.match(runs, LINE);
       for (const line of unlisted) {
         const why = refused(line) ?? "";
         assert.match(why, /is not on the list of what a session runs/, line);
         assert.ok(why.includes(runs), line);
-        // It may be a merge, an approval or a setting by a direct call: the words say what to do with each.
+        // An unlisted command may be a merge, an approval or a setting by a direct call.
         assert.match(why, /Where the change is ready to be merged or approved, say so;/, line);
         assert.match(why, /for a setting that the plugin asks for, `honsha host` gives them its line;/, line);
         assert.match(why, /for the rest that the work needs, tell them why, and give them the line\.$/, line);
       }
       for (const line of allowed) assert.equal(refused(line), null, line);
-      // By `xargs` even a reading is refused, since the line does not show all its words, and what is the person's alone
-      // keeps its own reason.
+      // The line does not show all the words that `xargs` gives, so even a reading is refused.
       const alone = allowed.filter((line) => line.startsWith(program.name));
       assert.ok(alone.length > 0);
       for (const line of alone)
@@ -140,7 +138,7 @@ for (const host of hosts()) {
           assert.ok(typeof answer === "object" && answer !== null && !Array.isArray(answer), JSON.stringify(answer));
           // One that the host does not have is refused, whether it can be asked or not.
           assert.match("refused" in answer ? answer.refused : answer.unknown, LINE);
-          // Nor is it known that it stays so: that is the host's own answer to say.
+          // Only an answer of the host's own can say that it stays so.
           assert.ok(!("stands" in answer), JSON.stringify(answer));
         }
         assert.ok(Date.now() - began < HOST_SECONDS * 1000);

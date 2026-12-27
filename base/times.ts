@@ -1,5 +1,5 @@
-// How long the checks, the rounds of a review and the publications took in a repository, kept on this machine alone, for
-// a session to see when they get worse and for whoever compares one project with another. No word of a finding is kept.
+// How long the checks, the rounds of a review and the publications of a repository took, kept on this machine alone, to
+// see when they get worse and to compare projects. No word of a finding is kept.
 
 import { existsSync, mkdirSync, readFileSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,26 +11,22 @@ import { slashes } from "./text.ts";
 interface Time {
   /** When it ended, in ISO 8601. */
   at: string;
-  /** How long it took, in milliseconds. */
+  /** In milliseconds. */
   took: number;
-  /** The system and the processor that it ran on. */
   platform: string;
 }
 
-/** A run of the project's checks. */
 export interface ChecksTime extends Time {
   what: "checks";
-  /** The key of the profile whose commands ran. */
   key: "verify";
   commands: string[];
   passed: boolean;
-  /** Whether what an earlier run passed was taken in place of one: `took` is then that run's. */
+  /** What an earlier run passed was taken in place of one: `took` is then that run's. */
   reused: boolean;
 }
 
 /**
- * The reviewers of a round, from its pack to the last of their answers. The checks of the round run meanwhile, may run
- * again, and have entries of their own.
+ * From the pack of the round to its last reviewer's answer. The checks that run meanwhile have entries of their own.
  */
 interface ReviewTime extends Time {
   what: "review";
@@ -41,7 +37,7 @@ interface ReviewTime extends Time {
   findings: Record<Severity, number>;
 }
 
-/** A change that went out, from the start of the command to its push. */
+/** From the start of the command to its push. */
 interface PublishTime extends Time {
   what: "publish";
   change: string;
@@ -49,10 +45,9 @@ interface PublishTime extends Time {
 }
 
 type Kept = ChecksTime | ReviewTime | PublishTime;
-/** What a command gives of a time: it ends as it is kept, where no `at` says when it did. */
+/** Where no `at` is given, the time ended as it is kept. */
 export type New<T> = T extends Kept ? Omit<T, "at" | "platform"> & { at?: string } : never;
 
-/** How many are kept: the oldest go. */
 const MOST = 500;
 
 export const PLATFORM = `${process.platform} ${process.arch}`;
@@ -91,7 +86,6 @@ const linesOf = (file: string): string[] =>
         .filter((line) => line !== "")
     : [];
 
-/** What a line holds, or null where it is not as the plugin writes it. */
 function parsed(line: string): Kept | null {
   try {
     const value: unknown = JSON.parse(line);
@@ -102,9 +96,8 @@ function parsed(line: string): Kept | null {
 }
 
 /**
- * Keeps a time. Where that cannot be done it says so, and stops nothing. The file is written whole beside the one that is
- * there and takes its place, so none is found half written. Of two that end at the same moment, in two worktrees, one may
- * be lost: a time is no state that anything stands on.
+ * Where it cannot keep the time it says so, and stops nothing. The file is replaced whole, so none is found half
+ * written; of two runs that end at once in two worktrees one time may be lost, and nothing stands on it.
  */
 export function keepTime(root: string, time: New<Kept>, log: Log): void {
   const file = fileOf(root);
@@ -121,13 +114,12 @@ export function keepTime(root: string, time: New<Kept>, log: Log): void {
   }
 }
 
-/** What is kept, in the order in which it was: the lines that cannot be read are left out. It throws where the file cannot be. */
+/** Leaves out the lines that cannot be read, and throws where the file cannot be. */
 export const keptTimes = (root: string): Kept[] =>
   linesOf(fileOf(root))
     .map(parsed)
     .filter((time) => time !== null);
 
-/** `honsha times`: prints what is kept, one JSON object a line, in the order in which they were kept. */
 export function times(folder: string, log: Log): void {
   const file = fileOf(projectAt(folder).root);
   let lines: string[];

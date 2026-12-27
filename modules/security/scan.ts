@@ -1,6 +1,6 @@
-// The scans of a whole repository by tools that the plugin does not carry: gitleaks reads its history for secrets,
-// OSV-Scanner its lockfiles and manifests, of any language, for dependencies with a known vulnerability. A tool that is not installed is said, never passed over in silence, and
-// what a tool printed stays in git's folder: a finding is read there, and no secret reaches a committed file.
+// The scans of a whole repository by tools that the plugin does not carry: gitleaks for secrets, OSV-Scanner for
+// dependencies with a known vulnerability. A tool that is not installed is said, never passed over in silence, and what
+// one printed stays out of the project's files, so that no secret is committed.
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
@@ -16,29 +16,29 @@ type ScanState =
   | "partial"
   /** The scanner ran and did not end as a scan does: nothing is known. */
   | "failed"
-  /** The scanner is not installed. */
   | "missing"
   /** The repository holds nothing that the scanner reads. */
   | "nothing";
 
 export interface ScanResult {
-  /** What was looked for: `secrets` or `dependencies`. */
+  /** `secrets` or `dependencies`. */
   what: string;
-  /** The tool and, where it reads one, the file. */
   scanner: string;
   state: ScanState;
   /** The findings counted, why it failed, or what its absence leaves unread. */
   detail: string;
-  /** The file with all that the scanner printed, as an absolute path with forward slashes, or null where it did not run. */
+  /**
+   * The file with what the scanner printed, as an absolute path with forward slashes, or null where there is none to
+   * read.
+   */
   log: string | null;
 }
 
 type Outcome = Pick<ScanResult, "state" | "detail">;
 
-/** The exit code that gitleaks is asked to give for leaks, since by itself it gives 1 for a leak and for an error alike. */
+/** Gitleaks is asked to end with this for a leak: by itself it gives 1 for a leak and for an error alike. */
 const LEAKS = 3;
 
-/** Reads how a gitleaks run ended: its exit code and its JSON report, a list with one entry for each leak. */
 export function readGitleaks(status: number | null, report: string | null, read = "the history"): Outcome {
   if (status === 0) return { state: "clean", detail: `no secret in ${read}` };
   if (status !== LEAKS) return { state: "failed", detail: `it ended with code ${status ?? "none"}` };
@@ -56,11 +56,10 @@ export function readGitleaks(status: number | null, report: string | null, read 
   };
 }
 
-/** The gravity of a vulnerability by its CVSS score, the gravest first, and `unrated` where the database gives none. */
+/** The gravest first: `graver` goes by this order. */
 const GRAVITY = ["critical", "high", "medium", "low", "unrated"] as const;
 export type Gravity = (typeof GRAVITY)[number];
 
-/** The graver of the two. */
 export const graver = (one: Gravity, other: Gravity): Gravity =>
   GRAVITY.indexOf(one) < GRAVITY.indexOf(other) ? one : other;
 
@@ -75,10 +74,7 @@ export function gravityOf(score: unknown): Gravity {
 /** OSV-Scanner's exit codes: 0 with nothing found, 1 with vulnerabilities, and this where it found no package to read. */
 const NO_PACKAGES = 128;
 
-/**
- * Reads how a run of `osv-scanner --format json` ended: its exit code and what it printed. A vulnerability is one
- * of its `groups`, which hold under one entry the names that the databases give to the same hole.
- */
+/** Counts the `groups`, each of which holds the names that the databases give to one hole. */
 export function readOsv(status: number | null, printed: string): Outcome {
   if (status === NO_PACKAGES) {
     return { state: "nothing", detail: "the repository holds no file of dependencies that osv-scanner reads" };
@@ -118,7 +114,6 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
-/** A scan in one line, for the person and for the pack. */
 export function scanLine({ what, scanner, state, detail, log }: ScanResult): string {
   const where = log === null || state === "clean" ? "" : `: \`${log}\``;
   if (state === "missing" || state === "nothing") return `${what}: ${detail}`;
@@ -127,30 +122,26 @@ export function scanLine({ what, scanner, state, detail, log }: ScanResult): str
   return `${what}, ${scanner}: ${detail}${where}`;
 }
 
-/** What a session is told where a scan found no scanner: installing one is the person's. Null where each was there. */
 export function missingScanner(scans: ScanResult[]): string | null {
   return scans.some(({ state }) => state === "missing")
     ? "Install no scanner yourself: `honsha doctor` says how the person does."
     : null;
 }
 
-/** How long a scan may take, in milliseconds: OSV-Scanner asks a service, which may not answer. */
+/** OSV-Scanner asks a service, which may not answer. */
 const SCAN_MS = 10 * 60 * 1000;
 
-/** Why a scanner that is there gave no answer. */
 const silence = (scanner: string, error: NodeJS.ErrnoException, most: number): string =>
   error.code === "ETIMEDOUT"
     ? `${scanner} had not ended after ${most / 1000} s, and was stopped`
     : `${scanner} did not start`;
 
 interface SecretScan {
-  /** The commits to read, as `git log` takes them (`<base>..HEAD`): a change's own. Without it, the history of every branch. */
+  /** As `git log` takes them, `<base>..HEAD`. Without it, the history of every branch. */
   commits?: string;
-  /** Gitleaks, and another command in the tests. */
   command?: string;
-  /** What has gitleaks's git pass over the repository's attributes, and another in the tests. */
   passedOver?: typeof attributesPassedOver;
-  /** How long it may take, in milliseconds. */
+  /** In milliseconds. */
   most?: number;
 }
 
@@ -158,27 +149,23 @@ const NOT_READ =
   "but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)";
 
 /**
- * What `git log` shows of a merge of two branches: what it holds beside what git joins by itself. Left to itself it shows
- * nothing, and of a merge of more branches it shows nothing either way.
+ * By itself `git log` shows nothing of a merge. With this it shows what a merge of two branches holds beside what git
+ * joins by itself, and still nothing of a merge of more.
  */
 const MERGES = "--diff-merges=remerge";
 
-/** What gitleaks asks `git log` for by itself, where it is given nothing. */
+/** What gitleaks asks `git log` for where it is given nothing. */
 const HISTORY = "--full-history --all";
 
 /**
- * How a value that is no secret is let through, by one entry of a file that the security reviewer always reads. The
- * scanner's own Fingerprint is not asked for: the one of a commit is no more once the change goes out as another commit,
- * and the one of what is staged silences the line for whatever comes to stand there. The entry names no rule, since what
- * one lets through another takes for its own. `pre-commit` says the same words.
+ * Not by the scanner's Fingerprint: the one of a commit is no more once the change goes out as another commit, and the
+ * one of a staged line silences whatever comes to stand there. The entry names no rule, since what one lets through
+ * another takes for its own. `pre-commit` says the same words.
  */
 export const LET_THROUGH =
   'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND"';
 
-/**
- * What to say of a merge of more than two branches among these commits, or among all: git shows nothing of what one adds.
- * A stash that holds untracked files is made as such a merge, and is no part of the history.
- */
+/** A stash that holds untracked files is a merge of more than two branches too, and no part of the history. */
 function manyMerged(root: string, commits: string | undefined): string[] {
   const among = commits === undefined ? ["--exclude=refs/stash", "--all"] : [commits];
   const merge = git(root, "rev-list", "--min-parents=3", "--max-count=1", ...among);
@@ -188,7 +175,6 @@ function manyMerged(root: string, commits: string | undefined): string[] {
   ];
 }
 
-/** Reads commits for secrets: the history of every branch, or the commits that are named. */
 export function scanSecrets(
   root: string,
   folder: string,
@@ -199,8 +185,8 @@ export function scanSecrets(
   rmSync(report, { force: true });
   const said = join(folder, "gitleaks.log");
   rmSync(said, { force: true });
-  // A comment on the secret's own line would silence gitleaks, in a file that nobody reads for security: what is no
-  // secret is let through in a file that the security reviewer always reads, as `LET_THROUGH` says.
+  // Without `--ignore-gitleaks-allow` a comment on the secret's own line would silence gitleaks, in a file that nobody
+  // reads for security. `LET_THROUGH` goes in a file that the security reviewer always reads.
   const args = [
     "git",
     "--no-banner",
@@ -213,8 +199,8 @@ export function scanSecrets(
     report,
     `--log-opts=${MERGES} ${commits ?? HISTORY}`,
   ];
-  // Gitleaks reads the patches of a git that it starts itself: an attribute of the repository that calls a file binary
-  // would leave its lines out of them, and the scan would find nothing in it.
+  // An attribute of the repository that calls a file binary would leave its lines out of the patches that gitleaks
+  // reads, and a secret there would not be found.
   let attributes: string | null = null;
   try {
     attributes = passedOver(root);
@@ -268,8 +254,8 @@ export function scanSecrets(
 }
 
 /**
- * What git ignores, by its names: the files that it holds all the same, or those that lie there and it does not hold.
- * None where git does not start or reads no repository there: the scanner then says what it can read.
+ * With `--cached` the ignored files that git holds all the same, with `--others` those that it does not hold. None
+ * where git reads no repository there: the scanner then says what it can read.
  */
 function ignoredBy(root: string, which: "--cached" | "--others"): string[] {
   try {
@@ -280,10 +266,6 @@ function ignoredBy(root: string, which: "--cached" | "--others"): string[] {
   }
 }
 
-/**
- * Has OSV-Scanner read the dependencies of the whole repository: every lockfile and manifest that it knows, in any
- * folder that git does not ignore. The command is another in the tests; `more` holds options of the scanner's own.
- */
 export function scanDependencies(
   root: string,
   folder: string,
@@ -297,8 +279,9 @@ export function scanDependencies(
   const said = join(folder, "osv-scanner.log");
   rmSync(said, { force: true });
   const base = { what: "dependencies", scanner: OSV.name };
-  // The scanner passes over what git ignores, though git holds it, and refuses it by its name too. Told to ignore nothing
-  // it reads whatever lies there, as the packages installed: only where nothing does, as in a copy of a commit, is it told.
+  // OSV-Scanner passes over a file that git ignores, also where git holds it or it is given by its name. `--no-ignore`
+  // has it read whatever lies there, as the packages installed, so it is given only where nothing ignored does, as in a
+  // copy of a commit.
   const ignored = ignoredBy(root, "--cached").filter(isDependencyFile);
   const whole = ignored.length > 0 && ignoredBy(root, "--others").length === 0;
   if (ignored.length > 0 && !whole) {
@@ -336,12 +319,10 @@ export function scanDependencies(
   return { ...base, ...outcome, log: slashes(report) };
 }
 
-/** The same scan, whose report names every package that it read, and not only those with a known vulnerability. */
 export function scanPackages(root: string, folder: string, command = OSV.name): ScanResult {
   return scanDependencies(root, folder, command, ["--all-packages"]);
 }
 
-/** Runs every scan over the repository, and keeps what the scanners printed in `folder`. */
 export function runScans(root: string, folder: string): ScanResult[] {
   mkdirSync(folder, { recursive: true });
   return [scanSecrets(root, folder), scanDependencies(root, folder)];

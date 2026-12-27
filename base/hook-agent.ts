@@ -1,11 +1,6 @@
-// The PreToolUse hook of the tool that starts an agent. It ends with code 2, and the reason on stderr, to refuse the
-// start of a reviewer or an assessor of the plugin's with a prompt that is more than the path of its pack, or, in a
-// project, with another pack than the one that waits for it there, as where that pack cannot be told: the platform
-// then gives the reason to the session. An agent of the plugin's that starts in a project is given the
-// effort, and the model where there is one, that the project has for `review`, as `honsha levels` says, whatever the
-// session asked for. In a project that has joined, and in a worktree without a profile of its repository, an input
-// that it cannot read is refused too, since it cannot say which agent starts. Every other agent goes on as it was
-// asked, and so does an error of the hook's own, which ends it with code 1 and is shown without stopping the start.
+// The PreToolUse hook of the tool that starts an agent: it refuses a reviewer or an assessor of the plugin's any prompt
+// but the path of its pack, and starts it on the effort, and the model, that the project has for `review`. An error of
+// its own ends it with code 1, and stops no start.
 import { existsSync } from "node:fs";
 import { agentRefusal, ownAgent } from "./agents.ts";
 import { readInput, unreadRefusal } from "./hook.ts";
@@ -20,7 +15,7 @@ interface HookInput {
   tool_input?: { subagent_type?: unknown; prompt?: unknown } | null;
 }
 
-/** Why the start of an agent of the plugin's is refused, or null: a pack that cannot be told lets none start. */
+/** A pack that cannot be told refuses the start, where any other error of the hook lets it go on. */
 function ownRefusal(
   project: Project | null,
   named: string,
@@ -43,7 +38,6 @@ function ownRefusal(
   return agentRefusal({ agent: named, prompt, exists, awaited });
 }
 
-/** The project of a folder, null outside one, or why its profile cannot be read. */
 function projectOf(folder: string): Project | null | { why: string } {
   if (findProjectRoot(folder) === null) return null;
   try {
@@ -70,8 +64,8 @@ try {
     process.stderr.write(`honsha: ${reason}\n`);
     process.exitCode = 2;
   } else if (project !== null && !("why" in project)) {
-    // It decides no permission: the start is allowed or asked as it would be without what the project says. A model
-    // that the session asked for goes where the project names none: the agent is then on the session's own.
+    // No permission is decided here: the start is allowed or asked as it would be without the hook. A model that the
+    // session asked for goes even where the project names none: the agent then runs on the session's own.
     const { model: _, ...kept } = asked as Record<string, unknown>;
     const updatedInput = { ...kept, ...project.profile.activities.review };
     process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput } }));

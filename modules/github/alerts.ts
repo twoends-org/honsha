@@ -1,5 +1,5 @@
-// What GitHub warns of in the dependencies of a repository: its Dependabot alerts, which are of the default branch. They
-// are read and never changed, and what GitHub answers is read here into a value of the contract.
+// Reads what GitHub warns of in the dependencies of a repository: its open Dependabot alerts, which are of the default
+// branch.
 
 import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
 import type { Severity } from "../../base/findings.ts";
@@ -7,14 +7,14 @@ import { asList, asObject } from "../../base/json.ts";
 import type { NotDone, Warning } from "../../base/module.ts";
 import { REPOSITORY, saysOff } from "./settings.ts";
 
-/** One object a line, for each open alert: those that the person dismissed there, or a rule of theirs did, are not open. */
+/** What the person dismissed there, by hand or by a rule, is not open. */
 const OPEN = `${REPOSITORY}/dependabot/alerts?state=open&per_page=100`;
-/** Of each alert, what is read here, under GitHub's own names: the rest of it is long. */
+/** One object a line, with only what is read here: a whole alert is long. */
 const FIELDS =
   ".[] | {dependency: {package: .dependency.package}, security_vulnerability, " +
   "security_advisory: (.security_advisory | {ghsa_id, cve_id, identifiers})}";
 
-/** GitHub's ecosystems by the names that OSV gives them. */
+/** From GitHub's names to those of OSV. */
 const ECOSYSTEMS = new Map([
   ["actions", "GitHub Actions"],
   ["composer", "Packagist"],
@@ -33,7 +33,7 @@ const ECOSYSTEMS = new Map([
 const isSeverity = (value: unknown): value is Severity =>
   value === "low" || value === "medium" || value === "high" || value === "critical";
 
-/** An alert, or undefined where the line is not one as GitHub documents it. */
+/** Undefined where the line is no alert in the form that GitHub documents. */
 function alertIn(line: string): Warning | undefined {
   let value: unknown;
   try {
@@ -47,7 +47,7 @@ function alertIn(line: string): Warning | undefined {
   const { ghsa_id, cve_id, identifiers } = asObject(advisory);
   const ids = [ghsa_id, cve_id, ...asList(identifiers).map((each) => asObject(each).value)];
   const names = ids.filter((each): each is string => typeof each === "string" && /^[A-Z]+-[\w-]+$/.test(each));
-  // GitHub says null where no version corrects it: what is not there at all is not understood, and is not that.
+  // GitHub gives null where no version corrects it: a field that is not there is an answer that is not understood.
   const corrected = patched === null ? null : asObject(patched).identifier;
   if (typeof name !== "string" || name === "" || !isSeverity(severity) || names.length === 0) return undefined;
   if (corrected !== null && (typeof corrected !== "string" || corrected === "")) return undefined;
@@ -63,12 +63,12 @@ function alertIn(line: string): Warning | undefined {
 const OFF = "they are off there, and the person turns them on: `honsha host` says how";
 
 /**
- * Whether GitHub refused the question to this sign-in, which it does until somebody gives it the right. It hides behind a
- * 404 what a sign-in may not see. A limit of the requests passes by itself, and so does an error of GitHub's own.
+ * Whether the sign-in lacks a right, which stays so until somebody gives it: GitHub hides behind a 404 what it may not
+ * see. A limit of the requests is no such lack, and passes by itself.
  */
 const isRefused = ({ stderr }: Answer): boolean => /\(HTTP 40[134]\)/.test(stderr) && !/\brate limit\b/i.test(stderr);
 
-/** Why GitHub did not answer, with the right that the sign-in of gh lacks, where gh names it on a line of its own. */
+/** gh names a scope that its sign-in lacks on a line of its own, after the error. */
 function missed(answer: Answer): NotDone & { stands?: true } {
   if (saysOff(answer)) return { unknown: OFF, stands: true };
   const { unknown } = unknownBy(answer);
@@ -77,7 +77,7 @@ function missed(answer: Answer): NotDone & { stands?: true } {
   return { unknown: why, ...(isRefused(answer) ? { stands: true } : {}) };
 }
 
-/** The open alerts, of all pages, or why they are not known: none is said only where GitHub answered that there is none. */
+/** An empty list only where GitHub answered that there is none. */
 export function alertsBy(ask: Ask): Warning[] | (NotDone & { stands?: true }) {
   const answer = ask(["--paginate", OPEN, "--jq", FIELDS]);
   if (answer.status !== 0) return missed(answer);

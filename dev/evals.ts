@@ -1,8 +1,6 @@
-// `pnpm evals`: runs the cases of `evals/` with `claude plugin eval`, whatever the caller's folder, and passes on what
-// it is given (`pnpm evals --case lane-first --runs 1`). The cases run on a copy of the plugin without what git
-// ignores, and with a temporary folder of the run's own, where `claude plugin eval` makes its sandboxes. It cleans up
-// after itself: the report of the run before is removed as it starts, and the copy and the run's temporary folder as
-// it ends. It belongs to the work on the plugin: no project that uses the plugin runs it.
+// Runs the cases of `evals/` with `claude plugin eval`, on a copy of the plugin, and passes on the options that it is
+// given:
+// `pnpm evals --case lane-first --runs 1`.
 
 import { mustGitNames } from "../base/git.ts";
 import { spawnSync } from "../base/programs.ts";
@@ -18,10 +16,9 @@ if (env === null)
   console.error("honsha: the bash of Git for Windows was not found, and the cases' fixtures need a bash to start");
 
 /**
- * The folder that the cases run on: the plugin as it is in the working folder, without what git ignores. With the
- * packages of `node_modules` beside the plugin, the paths of a case grow past what Windows takes, and the case does
- * not start (`ENAMETOOLONG`). It is inside the plugin's folder, which git ignores there: the eval runs only on a folder that
- * the person trusted, and it takes this one with the folder that holds it.
+ * Leaves out what git ignores: with `node_modules` the paths of a case grow past what Windows takes, and it does not
+ * start (`ENAMETOOLONG`). The copy is inside the plugin's folder because the eval runs only in a folder that the person
+ * trusted.
  */
 function copyOfPlugin(): string {
   const copy = join(plugin, ".evals-plugin");
@@ -48,9 +45,6 @@ const results = join(plugin, "evals", "results");
 // Only the last run's report is kept.
 rmSync(results, { recursive: true, force: true });
 const copy = copyOfPlugin();
-// The sandboxes of `claude plugin eval` go in the temporary folder of its process, the system's shared one unless it is
-// told another: two runs from two worktrees would then share it, and one could not tell its own sandboxes from the
-// other's. A folder made for this run holds this run's alone.
 const temporary = runFolder(tmpdir());
 
 const result = spawnSync(
@@ -60,14 +54,13 @@ const result = spawnSync(
 );
 if (result.error) console.error(`honsha: claude did not start: ${result.error.message}`);
 
-// The report is written beside the cases that ran, in the copy: it is kept where the plugin is.
+// The eval writes its report beside the cases, and so in the copy.
 if (existsSync(join(copy, "evals", "results"))) {
   cpSync(join(copy, "evals", "results"), results, { recursive: true });
   console.log(`honsha: the report is in ${results}`);
 }
 remove(copy);
-// A run that failed leaves its sandbox behind, in the run's own folder: the folder goes whole, and nothing else of the
-// temporary folder is touched. `--keep-temp` asks for the sandboxes, so it keeps them.
+// A run that failed leaves its sandbox behind, and `--keep-temp` asks to keep them all.
 if (given.includes("--keep-temp")) console.log(`honsha: the sandboxes are kept in ${temporary}`);
 else remove(temporary);
 process.exitCode = result.status ?? 1;

@@ -14,19 +14,17 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** When the works of the tests are opened and closed, on this machine's clock. */
 const NOW = new Date(2026, 11, 6, 9, 0);
 const NAME = "0001-add-login";
 const REPORT = "coverage/lcov.info";
 
-/** A check that writes the coverage report as the tests of a project would: here, from a file of the repository. */
+/** Stands in for the tests of a project, which would write the report. */
 const WRITER =
   'import { copyFileSync, mkdirSync } from "node:fs";\nmkdirSync("coverage", { recursive: true });\ncopyFileSync("lcov.txt", "coverage/lcov.info");\n';
 
 const code = (count: number, name = "step"): string =>
   `${Array.from({ length: count }, (_, index) => `${name}${index + 1}();`).join("\n")}\n`;
 
-/** A report that counts the first `counted` lines of each file, with those from `missedFrom` on run by no test. */
 function lcov(files: string[], counted: number, missedFrom: number): string {
   return files
     .map((file) => {
@@ -36,10 +34,6 @@ function lcov(files: string[], counted: number, missedFrom: number): string {
     .join("");
 }
 
-/**
- * An open work, with its file complete, in a project whose checks write the coverage report: on its branch, each
- * file of `added` is committed.
- */
 function measured(
   report: string,
   added: Record<string, string>,
@@ -88,7 +82,6 @@ test("a file that the report does not name is named by the check and in the work
   const file = readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8");
   assert.ok(file.includes(`\n- coverage: ${said}\n`));
 
-  // So is one where the change adds no line that the report counts.
   const none = measured(lcov(["src/a.js"], 10, 11), { "src/new.js": code(6) }, {}, "quick", { "src/a.js": code(10) });
   assert.match(
     capture((log) => workCheck(none, log)),
@@ -130,7 +123,6 @@ test("a file whose name starts with a space is measured by that name, which the 
 });
 
 test("the added lines are the same whatever form the person's git gives a diff", () => {
-  // Each of these changes what `git diff` prints for whoever set it: the names' prefixes, or what lies between hunks.
   const bare = measured(lcov(["src/a.js"], 10, 9), { "src/a.js": code(10) });
   mustGit(bare, "config", "diff.noprefix", "true");
   assert.throws(() => workCheck(bare, () => {}), /the tests run 80% of the 10 lines/);
@@ -186,7 +178,6 @@ test("only the report that the checks just wrote counts: one of an earlier run i
 test("a report that git does not ignore is refused before anything is removed", () => {
   const repository = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" });
   assert.throws(() => workCheck(repository, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
-  // Before anyone reads the change, too.
   const read = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" }, {}, "standard");
   assert.throws(() => review(read, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
   assert.deepEqual(readRounds(read, NAME), []);
@@ -202,12 +193,10 @@ test("a round does not pass under the minimum, and what no test runs is said to 
   const added = { "src/a.js": code(10), "src/b.js": code(6), "README.md": "Read me.\n" };
   const repository = measured(lcov(["src/a.js"], 10, 10), added, {}, "standard");
   const shown = capture((log) => reviewAndCheck(repository, log));
-  // A file of a kind that the report knows and does not name is said; one of another kind is no code to it.
   assert.match(
     shown,
     /^passed {3}coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: src\/b\.js\nrun by no test: src\/a\.js 10$/m,
   );
-  // The reviewers are told what is measured while they read.
   const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
   assert.match(
     pack,

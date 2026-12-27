@@ -1,6 +1,5 @@
-// `honsha lesson share`: the folders of lessons that every project on this machine reads. The person names them, as one
-// that they keep in a repository of their own or that a team shares. Where they are is a fact of one machine, and so it
-// is kept in the plugin's folder of the person's home, and never in a project's profile, which is committed.
+// `honsha lesson share`: the folders of lessons that the person has every project on this machine read. Where they are
+// is a fact of one machine, so it is kept in the person's home, and never in a project's profile, which is committed.
 
 import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
 import { isAbsolute, join, normalize, parse, relative, resolve } from "node:path";
@@ -13,17 +12,14 @@ import { isWithin } from "../../base/worktrees.ts";
 import { LESSONS_FOLDER } from "./lessons.ts";
 import { slashes } from "../../base/text.ts";
 
-/** The file of the plugin's folder in the person's home that names the shared folders. */
 export const SHARED_FILE = "shared-lessons.json";
 
 /**
- * Whether a path names one place from wherever it is read. On Windows a path that names no drive is absolute, and is
- * still read from the drive of where a command runs.
+ * On Windows `isAbsolute` takes a path that names no drive, which is still read from the drive of where a command runs.
  */
 const isWhole = (path: string): boolean =>
   isAbsolute(path) && parse(normalize(path)).root === parse(resolve(path)).root;
 
-/** Reads the file's text: one JSON object that holds `folders`, a list of whole paths, and nothing else. */
 export function parseShared(text: string): string[] {
   const { folders, ...more } = parseObject(text, SHARED_FILE, "with the shared `folders`");
   const [other] = Object.keys(more);
@@ -34,21 +30,20 @@ export function parseShared(text: string): string[] {
 }
 
 /**
- * Whether a folder that the file names is there. The path was written as where it leads: a link put on it since, as by
- * a pull of the repository that holds it, leads elsewhere, and is not followed.
+ * The file holds the path that a folder led to when it was shared: a link put in its place since, as by a pull, leads
+ * elsewhere and is not followed.
  */
 const isThere = (folder: string): boolean =>
   isFolder(folder) && relative(realpathSync.native(folder), resolve(folder)) === "";
 
-/** The folders that a home names, or none where it holds no such file. */
 function readShared(home: string): string[] {
   const file = join(home, SHARED_FILE);
   return existsSync(file) ? parseShared(readFileSync(file, "utf8")) : [];
 }
 
 /**
- * The shared folders that are there. A file that cannot be read names none here, and neither does a machine that can
- * name no home: what is wrong is `honsha doctor`'s to say, and no change stops for it.
+ * None where the file cannot be read or the machine can name no home: `honsha doctor` says what is wrong, and no change
+ * stops for it.
  */
 export function sharedFolders(home?: string): string[] {
   try {
@@ -60,26 +55,25 @@ export function sharedFolders(home?: string): string[] {
 
 const whereTo = (path: string): string => (isFolder(path) ? realpathSync.native(path) : resolve(path));
 
-/** Whether two paths lead to one folder, by a link or a short name too. One that is not there is compared as written. */
+/** Two paths may lead to one folder by a link or a short name. One that is not there is compared as written. */
 const isSame = (one: string, other: string): boolean => relative(whereTo(one), whereTo(other)) === "";
 
 /**
- * The folder of git that every worktree of a repository shares, as where its path leads, and the folder's place inside
- * the repository; null where git reads no repository there.
+ * `common` is the folder of git that every worktree of the repository shares, and `prefix` the folder's place from the
+ * top. Null where git reads no repository there.
  */
 function placeInRepository(folder: string): { common: string; prefix: string } | null {
   const answer = isFolder(folder) ? git(folder, "rev-parse", "--git-common-dir", "--show-prefix") : null;
   if (answer === null) return null;
-  // From the main folder git names the common one from where it runs, and from a worktree by its whole path; the two
-  // may also lead to one folder through a link or a short name.
+  // Git names the common folder from where it runs, but by its whole path from a worktree, and either may go through a
+  // link or a short name.
   const [common = "", prefix = ""] = answer.split(/\r?\n/);
   return { common: realpathSync.native(resolve(folder, common)), prefix };
 }
 
 /**
- * Where a project's own repository holds shared folders, each from its top and with a `/` at its end: empty where the
- * folder is the top itself.
- * Every worktree of the repository holds it, whichever of them the machine names. A clone is another repository.
+ * The shared folders that this repository holds, whichever of its worktrees the machine names: each from the top with a
+ * `/` at its end, or empty where it is the top itself. A clone is another repository.
  */
 export function sharedHere(root: string): string[] {
   const folders = sharedFolders();
@@ -91,10 +85,9 @@ export function sharedHere(root: string): string[] {
   });
 }
 
-/** A folder's place from the top of its repository, in the form of `sharedHere`: empty where git reads none. */
+/** In the form of `sharedHere`, and empty too where git reads no repository. */
 export const placeFromTop = (folder: string): string => placeInRepository(folder)?.prefix ?? "";
 
-/** The lines of `honsha doctor` on what the file names and is not there, or on what is wrong with the file. */
 export function sharedProblems(home: string): string[] {
   const file = slashes(join(home, SHARED_FILE));
   try {
@@ -123,7 +116,6 @@ function logShared(home: string, log: Log): void {
   for (const folder of folders) log(`${isThere(folder) ? "ok     " : "missing"}  ${slashes(folder)}`);
 }
 
-/** A folder as a person gives it, from where the command runs, which is not where the paths of the file are read. */
 function givenFolder(from: string, given: string): string {
   // The folder is said in lines that a session reads: a name that holds a line break would write lines of its own.
   if (given.trim() === "" || /\p{Cc}/u.test(given))
@@ -131,12 +123,10 @@ function givenFolder(from: string, given: string): string {
   return resolve(from, given);
 }
 
-/** With a folder, has every project on this machine read its lessons. Alone, names the folders that are shared. */
 export function share(from: string, given: string | undefined, log: Log, home = homeFolder()): void {
   if (given === undefined) return logShared(home, log);
   const folder = givenFolder(from, given);
   if (!isFolder(folder)) throw new Error(`${slashes(folder)} is no folder: what is shared is a folder that is there`);
-  // What the plugin keeps in the home, its lessons of the machine among it, every project reads already.
   if (isFolder(home) && isWithin(realpathSync.native(folder), realpathSync.native(home)))
     throw new Error(`${slashes(folder)} is in the plugin's own folder on this machine: every project reads it already`);
   if (isWithin(realpathSync.native(folder), realpathSync.native(PLUGIN_ROOT)))
@@ -154,7 +144,6 @@ export function share(from: string, given: string | undefined, log: Log, home = 
   logShared(home, log);
 }
 
-/** Has no project read a folder's lessons any longer. The folder stays as it is. */
 export function unshare(from: string, given: string, log: Log, home = homeFolder()): void {
   const folder = givenFolder(from, given);
   const folders = readShared(home);

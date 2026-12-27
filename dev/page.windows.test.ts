@@ -1,7 +1,5 @@
-// What the script of the page does, in a browser as a visitor has it: `site/page.js` works on a page, and only a browser
-// has one. It opens the page that `dev/site.ts` writes, without a window and with a profile of its own that goes with the
-// test, does there what a visitor does, and holds what the page then shows. It asks for no package: it takes the browser
-// that the machine has. Where there is none it is skipped, and never in a pipeline, which has one.
+// What the script of the page does (`site/page.js`), in the browser that the machine has, on the page that
+// `dev/site.ts` writes. Where there is no browser it is skipped, but never in a pipeline, which has one.
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -34,13 +32,12 @@ const TYPES: Record<string, string> = {
   ".woff2": "font/woff2",
 };
 
-/** A visit begins once the page is there: as it ends loading, the browser itself goes to what the address names. */
+/** As a page ends loading, the browser itself goes to what the address names: a visit begins after that. */
 const LOADED = `
 if (document.readyState !== "complete") await new Promise((done) => addEventListener("load", done));
 await new Promise((done) => setTimeout(done, 100));
 `;
 
-/** What a visitor does, one thing after the other, and what the page shows after each. It ends by naming it all. */
 const VISIT = `
 const at = (selector) => document.querySelector(selector);
 const seen = (selector) => [...document.querySelectorAll(selector)].filter((each) => each.checkVisibility());
@@ -120,7 +117,6 @@ try {
 }
 `;
 
-/** What a visitor with a small screen does: the map is out of sight by then, so a module's tile has to lead to its text. */
 const SMALL_VISIT = `
 const flow = document.querySelector("#honsha-flow");
 const review = document.querySelector("#honsha-review");
@@ -137,7 +133,6 @@ const said = { before, address: location.hash, inSight: inSight(), other: flow.c
 location.assign("/said?" + encodeURIComponent(JSON.stringify(said)));
 `;
 
-/** What the server of a visit answers: the files that are in the folder as it starts, by their address, and no other. */
 function filesOf(folder: string): Map<string, { type: string; body: Buffer | string }> {
   return new Map(
     readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -150,7 +145,7 @@ function filesOf(folder: string): Map<string, { type: string; body: Buffer | str
   );
 }
 
-/** Opens the page of a folder in the browser, in a window this wide, and gives what the visit named. */
+/** Gives what `script`, which runs in the page of the folder, sends to `/said`. */
 async function visit(browser: string, folder: string, script: string, width: number): Promise<Record<string, unknown>> {
   const files = filesOf(folder);
   const page = files.get("/index.html")?.body.toString() ?? assert.fail("there is no page");
@@ -226,7 +221,7 @@ test(
       linkAgain: "honsha-flow #honsha-flow",
       reviewStop: ["review", "security", "quality"],
       reviewOff: ["quality"],
-      // The checks run as a work ends too, and with neither nothing runs them.
+      // The checks run at the end of a work too: nothing runs them only where `review` and `flow` are both off.
       chosen: "Review and tests: quality acts here.",
       bothOff: "Review and tests: none of the modules that are on acts here.",
       key: '"modulesOff": ["review"]',
@@ -246,7 +241,6 @@ test(
       copies: ["Copied", "Copied", "Copied"],
       refused: "Select it by hand",
       afterwards: "Copy",
-      // What is off is kept in the browser, for the next visit.
       kept: '"provider": "other", "modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
     });
   },

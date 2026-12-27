@@ -19,7 +19,6 @@ import {
   verifiedCriteria,
 } from "./report.ts";
 
-/** What the close gives the section of a work whose profile says `public`: why the findings are held, and where the report is kept. */
 const HELD = {
   because: "anyone can read this repository (`public` in `honsha.json`)",
   agents: ["security-reviewer"],
@@ -34,7 +33,7 @@ test("what a security reader found is held where the profile says public, and wh
     "anyone can read this repository on its host, which the profile does not say",
   );
   assert.match(heldBecause(false, "unknown") ?? "", /^the repository's host could not be asked who can read it/);
-  // Where the host was not asked, as off GitHub, and where it said that not everyone reads, nothing is held.
+  // `undefined` is a host that was not asked, as off GitHub.
   assert.equal(heldBecause(false, undefined), null);
   assert.equal(heldBecause(false, "some"), null);
 });
@@ -123,7 +122,6 @@ test("a pass that names a finding of medium severity or more in the change is a 
   assert.deepEqual([lesser.verdict, lesser.overruled], ["pass", null]);
 });
 
-/** A report that says `pass` and gives this answer to its one criterion. */
 const answered = (answer: string) =>
   parseReport(`pass 3f2a9c1\n\n## Criteria\n\n1. ${answer}\n\n## Findings\n\nnone\n`);
 
@@ -134,11 +132,10 @@ test("a pass that answers a criterion with not met is a fail, whatever its first
   for (const answer of ["met — what was not met is", "not verifiable from the code — it may be not met"]) {
     assert.deepEqual([answered(answer).verdict, answered(answer).overruled], ["pass", null], answer);
   }
-  // Under another heading the same words answer no criterion.
   assert.equal(parseReport("pass 3f2a9c1\n\n## Earlier findings\n\n1. not met — old\n").verdict, "pass");
 });
 
-/** A report whose first criterion quotes a heading in a block, which ends with these lines. */
+/** The first criterion quotes a heading in a fenced block, which `close` ends. */
 const quoting = (close: string): string =>
   `pass 3f2a9c1\n\n## Criteria\n\n1. met — it writes:\n\n   \`\`\`\n## Findings\n${close}\n2. not met — a.ts:1\n\n## Findings\n\nnone\n`;
 
@@ -146,13 +143,12 @@ test("a heading that a report quotes in a fenced block ends no part of it, and a
   assert.deepEqual(parseReport(quoting("   ```\n")).overruled, "criterion");
   const opened = "pass 3f2a9c1\n\n## Summary\n\n~~~\nmeant to close\n\n## Criteria\n\n1. not met — a.ts:1\n";
   assert.deepEqual(parseReport(opened).overruled, "criterion");
-  // The marks of a block that comes after pair with it, across the heading.
+  // The open block pairs with the fence of a later one, across the heading.
   const across =
     "pass 3f2a9c1\n\n## Criteria\n\n1. met — it writes:\n\n```\none\n\n## There before\n\n- a.ts:1\n\n```\ntwo\n```\n";
   assert.ok(thereBefore(across) > 0);
 });
 
-/** What a report with these lines under "Criteria" leaves unverified of the criteria, by number, each with the reason. */
 function unverified(criteria: string, answers: string): [number, string][] {
   const report = `pass bbbbbbb\n\n## Criteria\n\n${answers}\n\n## Findings\n\nnone\n`;
   return verifiedCriteria(report, criteria.split("\n"), []).unverified.map(({ number, reason }) => [number, reason]);
@@ -228,7 +224,7 @@ test("a reason loses each folder of the machine that it is given, the inner one 
   );
 });
 
-/** A text without the folders of a container, whose names a project's own folders may have. */
+/** The folders of a container, whose names a project's own folders may have too. */
 const without = (text: string): string => withoutFolders(text, ["/app", "/root"]);
 
 test("a folder is taken off only where a path begins", () => {
@@ -282,7 +278,6 @@ test("a report that the reviewer put in a code fence is read and kept without th
   assert.deepEqual(parseReport(fenced).findings, { critical: 0, high: 0, medium: 0, low: 1 });
   assert.equal(reportText(fenced), "pass 3f2a9c1\n\n## Findings\n\n1. [low] a.ts:1 — a name\n");
   assert.equal(reportText("```markdown\r\npass 3f2a9c1\r\n```"), "pass 3f2a9c1\n");
-  // A fence inside the report is the reviewer's own, and stays.
   const inside = "pass 3f2a9c1\n\n## Findings\n\nnone\n\n## Not judged\n\n```\nnode --test\n```\n";
   assert.equal(reportText(inside), inside);
 });
@@ -352,7 +347,6 @@ const pack = renderPack({
 test("the pack names the commit, the diffs and the last reports, and takes no word of the author", () => {
   assert.match(pack, /^# Review pack: 0007-add-login, round 2$/m);
   assert.match(pack, new RegExp(`^- Commit: ${"b".repeat(40)}$`, "m"));
-  // The base is named with the branch that it was taken on: origin's, where the local one lagged.
   assert.match(pack, new RegExp(`^- Base: ${"a".repeat(40)}, on \`origin/main\`$`, "m"));
   assert.match(pack, /^## Files\n\nA\tsrc\/auth\.ts\nR100\tsrc\/old\.ts\t"src\/new\\u007f\.ts"\n\n## /m);
   assert.match(pack, /round-2\/diff\.patch`/);
@@ -362,11 +356,10 @@ test("the pack names the commit, the diffs and the last reports, and takes no wo
     /The last report of the reviewer: `C:\/repo\/\.git\/honsha\/review\/0007-add-login\/round-1\/reviewer\.md`/,
   );
   assert.doesNotMatch(pack, /The last report of the security-reviewer/);
-  // No answer of the author's to a finding: the only answers that the pack names are the reviewer's own.
+  // The only answers that the pack names are the reviewer's own, and none is the author's to a finding.
   assert.doesNotMatch(pack, /answers(?! to a criterion stay as the form gives them)/);
-  // Nor the messages of the commits, which are the author's account too.
+  // The messages of the commits are the author's account too.
   assert.doesNotMatch(pack, /## Commits/);
-  // The author's account is a file that a reviewer would otherwise find and judge.
   assert.match(pack, /^- Not yours to read: `docs\/work\/0007-add-login\.md`\. /m);
   assert.match(pack, /^- Read for security too, because of authentication/m);
   assert.match(
@@ -571,13 +564,10 @@ test("what was there before the change is no finding: it fails nothing and stays
   };
   const nothing = ["- Round 1, on bbbbbbb: security-reviewer pass", "", "The last round left nothing open."];
   assert.deepEqual(reviewRecord([round]), nothing);
-  // Nor is it the count of what is kept, in a repository that anyone reads.
   assert.deepEqual(reviewRecord([round], [], HELD), nothing);
-  // It is counted, for the person to hear how much the report holds of it.
   assert.equal(thereBefore(report), 2);
   assert.equal(thereBefore(report.replace(/- src\/read[^\n]+\n- src\/auth[^\n]+/, "none")), 0);
   assert.equal(thereBefore("pass bbbbbbb\n\n## Findings\n\nnone\n"), 0);
-  // Written in another form, each line that holds something is one.
   assert.equal(
     thereBefore("pass bbbbbbb\n\n## There before\n\nsrc/read.ts:3 is unbounded.\n\nSo is src/write.ts:8.\n"),
     2,
@@ -657,7 +647,6 @@ test("where anyone can read the repository, the work's file says that the securi
   );
   assert.equal(keptReview("0001-first", "security-reviewer"), "review/0001-first/security-reviewer-report.md");
   assert.doesNotMatch(open, /anyone logs in|no bound|auth\.ts|read\.ts/);
-  // The same round in a repository that only its people read is written whole.
   assert.match(reviewRecord([round]).join("\n"), /> 1\. \[high, pre-existing\] auth\.ts:4 — anyone logs in/);
 
   const clean: Round = { ...round, reports: { ...round.reports, "security-reviewer": "pass bbbbbbb\n" } };

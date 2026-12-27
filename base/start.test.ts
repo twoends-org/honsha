@@ -12,7 +12,7 @@ isolateGit();
 const START = join(PLUGIN_ROOT, "base", "start.mjs");
 const HOOKS = ["hook-start", "hook-edit", "hook-agent", "hook-agent-stop", "hook-shell"];
 
-/** Has Node.js say, as the first thing it does, that it is an older one: the plugin's own files know nothing of it. */
+/** Loaded before the script, it has Node.js say that it is an older one. */
 const OLDER =
   "data:text/javascript,Object.defineProperty(process,'versions',{value:{...process.versions,node:'20.11.1'}})";
 
@@ -22,7 +22,6 @@ interface Started {
   errors: string;
 }
 
-/** Starts a script of the plugin's as the hooks and the launchers do, on this Node.js or on one that says it is older. */
 function start(
   script: string,
   { older = false, input = "", args = [] as string[], cwd = process.cwd(), env = process.env } = {},
@@ -50,7 +49,6 @@ test("on a Node.js that runs the plugin, a script starts as itself, with what it
   assert.match(help.out, /^Usage:\n {2}honsha /);
   assert.match(start("cli", { args: ["no-such-command"] }).errors, /no-such-command/);
   assert.match(help.out, /^ {2}honsha work clear$/m);
-  // Refused before it reads any folder: what follows the command is never taken for anything.
   assert.match(start("cli", { args: ["work", "clear", "now"] }).errors, /`honsha work clear` takes nothing after it/);
   assert.match(help.out, /^ {2}honsha work update$/m);
   assert.match(start("cli", { args: ["work", "update", "now"] }).errors, /`honsha work update` takes nothing after it/);
@@ -113,7 +111,6 @@ test("on a Node.js too old, a session of a project that has joined is told at it
     assert.equal(refused.out, "");
     assert.match(refused.errors, /^honsha: the plugin needs Node\.js 26 or later, and `node` here is 20\.11\.1/);
 
-    // What the other hooks would say they cannot say: they let the session go on.
     for (const hook of HOOKS.filter((each) => each !== "hook-start" && each !== "hook-edit")) {
       assert.deepEqual(start(hook, { older: true, input }), SILENT, hook);
     }
@@ -170,17 +167,16 @@ test("every hook and the three launchers start through the one file that an old 
   assert.deepEqual([...new Set(started.map((hook) => hook.args[1]))].toSorted(), HOOKS.toSorted());
   assert.match(readFileSync(join(PLUGIN_ROOT, "bin", "honsha"), "utf8"), /base\/start\.mjs" cli "\$@"/);
   assert.match(readFileSync(join(PLUGIN_ROOT, "bin", "honsha.cmd"), "utf8"), /base\\start\.mjs" cli %\*/);
-  // PowerShell's own: it starts Node.js itself, with the arguments as it holds them, and hands on what is piped to it.
+  // It starts Node.js in two places: with what is piped to it, and with nothing.
   const ofPowerShell = readFileSync(join(PLUGIN_ROOT, "bin", "honsha.ps1"), "utf8");
   assert.match(ofPowerShell, /'base\\start\.mjs'/);
   assert.deepEqual(ofPowerShell.match(/& node \$start cli @given/g)?.length, 2);
   assert.match(ofPowerShell, /^exit \$LASTEXITCODE\n$/m);
-  // What is piped goes on in UTF-8 by an encoding that .NET made: one that New-Object gave is wrapped, and Windows
-  // PowerShell 5.1 then takes it for none and writes ASCII, a `?` for each letter outside it.
+  // The encoding is one that .NET made: Windows PowerShell 5.1 does not take the wrapped one that New-Object gives, and
+  // writes ASCII, a `?` for each letter outside it.
   assert.match(ofPowerShell, /^\$OutputEncoding = \[System\.Text\.UTF8Encoding\]::new\(\$false\)$/m);
   assert.doesNotMatch(ofPowerShell, /New-Object/);
-  // How it writes an argument for a PowerShell that hands on its double quotes as they are: the lines that the test
-  // below holds to a model of Windows. A change of one is a change of the other.
+  // The test below holds these lines to a model of Windows: a change of one is a change of the other.
   assert.ok(ofPowerShell.includes("$old = $PSVersionTable.PSVersion.Major -lt 6\n"));
   assert.ok(ofPowerShell.includes(`        elseif ($old -and $one -match '\\s') {\n`));
   assert.ok(
@@ -195,8 +191,8 @@ test("every hook and the three launchers start through the one file that an old 
 });
 
 /**
- * The arguments that a program of Windows reads in a line, as the C runtime that Node.js is built with splits it:
- * backslashes count only before a double quote, and inside quotes two double quotes are one.
+ * Splits a line as the C runtime of Node.js does on Windows: backslashes count only before a double quote, and inside
+ * quotes two double quotes are one.
  */
 function readByWindows(line: string): string[] {
   const read: string[] = [];
@@ -230,9 +226,9 @@ function readByWindows(line: string): string[] {
 }
 
 /**
- * Whether a PowerShell that hands on double quotes as they are puts quotes of its own around an argument: where a
- * space stands after an even number of double quotes. `escaped` says whether it leaves out of the count a quote that
- * follows a backslash, as a newer PowerShell does and Windows PowerShell 5.1 does not.
+ * A PowerShell that hands on double quotes as they are puts its own around an argument with a space after an even
+ * number of them. A newer one leaves a quote that follows a backslash out of the count, which is `escaped`, and Windows
+ * PowerShell 5.1 does not.
  */
 function quotedByPowerShell(argument: string, escaped: boolean): boolean {
   let quotes = 0;
@@ -244,7 +240,7 @@ function quotedByPowerShell(argument: string, escaped: boolean): boolean {
   return needed;
 }
 
-/** What bin/honsha.ps1 makes of an argument for such a PowerShell, by the patterns that the test above holds. */
+/** The patterns of `bin/honsha.ps1`, which the test above holds. */
 function writtenByLauncher(argument: string, old: boolean): string {
   if (argument === "") return '""';
   if (old && /\s/.test(argument)) {
@@ -277,20 +273,17 @@ test("an argument reaches the program whole by the launcher's patterns, as each 
     'ends \\"',
   ];
   for (const argument of whole) {
-    // Windows PowerShell counts every double quote, and adds its own quotes with nothing else: the launcher's writing
-    // leaves it no need of them.
+    // Windows PowerShell adds its own quotes with nothing else, so the launcher writes an argument that needs none.
     const old = writtenByLauncher(argument, true);
     assert.equal(quotedByPowerShell(old, false), false, argument);
     assert.deepEqual(readByWindows(`node ${old} next`), ["node", argument, "next"], `${argument}, old`);
-    // A newer PowerShell set to do as the old one leaves out a quote after a backslash, and doubles the backslashes
-    // before the quote that it adds.
+    // A newer PowerShell doubles the backslashes before the quote that it adds.
     const written = writtenByLauncher(argument, false);
     const line = quotedByPowerShell(written, true) ? `"${written.replace(/(\\+)$/, "$1$1")}"` : written;
     assert.deepEqual(readByWindows(`node ${line} next`), ["node", argument, "next"], `${argument}, newer`);
   }
 });
 
-/** What a file of the plugin's says where this pattern finds it. */
 const read = (file: string, pattern: RegExp): string | undefined =>
   pattern.exec(readFileSync(join(PLUGIN_ROOT, file), "utf8"))?.[1];
 
@@ -298,7 +291,6 @@ test("the Node.js that the plugin asks for is one, wherever it is written", () =
   const asked = read("package.json", /"node": ">=(\d+)"/);
   assert.match(asked ?? "", /^\d+$/);
   assert.equal(read("base/start.mjs", /^const MINIMUM = (\d+);$/m), asked);
-  // The README names it more than once, in sentences of its own: each number that it gives Node.js is this one.
   const readme = readFileSync(join(PLUGIN_ROOT, "README.md"), "utf8");
   const named = [...readme.matchAll(/Node\.js (?:is older than )?(\d+)/g)].map((found) => found[1]);
   assert.ok(named.length > 0);

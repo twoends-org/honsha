@@ -9,14 +9,12 @@ import { levels } from "./levels.ts";
 
 isolateGit();
 
-/** The lines that the command says in this folder. */
 function said(folder: string): string[] {
   const lines: string[] = [];
   levels(folder, (line) => lines.push(line));
   return lines;
 }
 
-/** Runs `honsha` with these words in this folder, on a machine whose home is the other one. */
 function honsha(folder: string, home: string, ...words: string[]): { status: number | null; out: string; err: string } {
   const result = spawnSync(process.execPath, [join(PLUGIN_ROOT, "base", "cli.ts"), ...words], {
     cwd: folder,
@@ -38,7 +36,6 @@ test("a project whose profile says nothing has the defaults, each activity on a 
   assert.deepEqual(lines.slice(1, 4), DEFAULTS);
   for (const activity of ["plan", "code", "review"])
     assert.equal(lines.filter((line) => line.startsWith(`${activity} `)).length, 1, activity);
-  // It is the project's from any folder of it.
   mkdirSync(join(project, "deep", "er"), { recursive: true });
   assert.deepEqual(said(join(project, "deep", "er")), lines);
 });

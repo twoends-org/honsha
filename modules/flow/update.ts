@@ -1,5 +1,5 @@
-// `honsha work update` and `honsha work clear`: what the person merged brought into the open work, and what merged
-// works left cleared.
+// `honsha work update` brings what the person merged into the open work, and `honsha work clear` clears what merged
+// works left here.
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -14,10 +14,8 @@ import { catchUp, clearMerged } from "./merged.ts";
 import { isClosed } from "./work-file.ts";
 
 /**
- * `honsha work clear`: brings the default branch to where the host has it, and clears what merged works left here.
- * It is run from a folder other than a merged work's worktree, once the session that worked there is archived, which
- * may leave the worktree on no branch: a folder that a program stands in cannot be removed on Windows, and the one
- * that runs the command never is.
+ * It is run from a folder other than the worktrees to clear, once their sessions are archived: a folder that a program
+ * stands in cannot be removed on Windows, and the one that runs the command never is.
  */
 export function workClear(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
@@ -32,16 +30,14 @@ export function workClear(folder: string, log: Log): void {
   }
 }
 
-/** What a work goes through again once the default branch is in it: its change is read from a new base. */
 const JUDGED_AGAIN = "`honsha work check` runs again, and says what else the change needs";
 
-/** A version of a file that a merge left in conflict, as git holds it: its mode and its blob. */
 interface Stage {
   mode: string;
   blob: string;
 }
 
-/** The files that a merge left in conflict, by their path from the top of the repository, each with its versions by stage. */
+/** By path from the repository's top, then by stage: 1 is what both sides had, 2 the work's, 3 what is brought in. */
 function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
   const files = new Map<string, Map<number, Stage>>();
   for (const entry of mustGitNames(root, "ls-files", "--unmerged")) {
@@ -53,17 +49,12 @@ function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
   return files;
 }
 
-/**
- * Mends what it can of the conflicts that a merge left: the files that a module knows how to mend, each a plain file
- * on both sides, which it writes and stages. Gives a line for each conflict that is left,
- * with its reason where it has one: the session resolves them.
- */
+/** Mends and stages what a module knows how to mend, and gives a line for each conflict that is left to the session. */
 function mendConflicts(root: string, merges: Merge[], log: Log): string[] {
   const left: string[] = [];
   for (const [path, stages] of unmergedFiles(root)) {
     const shown = shownName(path);
-    // The version that both sides had, the work's and the one brought in: read where each is a plain file, never a
-    // link, so that what is written in its place stays in the repository.
+    // Only a plain file is read, never a link, so that what is written in its place stays in the repository.
     const read = (number: number): string | null => {
       const stage = stages.get(number);
       return stage?.mode.startsWith("100") === true ? git(root, "cat-file", "blob", stage.blob) : null;
@@ -89,17 +80,12 @@ function mendConflicts(root: string, merges: Merge[], log: Log): string[] {
   return left;
 }
 
-/**
- * How a merge that stopped is finished: git keeps the lines of its conflicts, as comments, in a message that is not
- * edited, unless it is told to strip them.
- */
+/** Without `--cleanup=strip` git keeps the lines of the conflicts, as comments, in a message that is not edited. */
 const FINISH_MERGE = "`git add` it, then `git commit --no-edit --cleanup=strip`; or go back with `git merge --abort`";
 
 /**
- * `honsha work update`: brings the default branch into the work's, with a merge and never a rebase, since the branch
- * may be pushed and nothing is forced: origin's, fetched first, where the profile names a host, and the local one
- * where it names none. A conflict that a module knows how to mend is mended; at any other, the merge
- * stops in progress, and each file is named. It pushes nothing: the close does.
+ * A merge and never a rebase, since the branch may be pushed already and nothing is forced. At a conflict that no
+ * module can mend it throws, and leaves the merge in progress.
  */
 export function workUpdate(folder: string, log: Log): void {
   const { root, profile } = projectAt(folder);
@@ -136,8 +122,8 @@ export function workUpdate(folder: string, log: Log): void {
     return;
   }
   const count = Number(mustGit(root, "rev-list", "--count", `HEAD..${ref}`));
-  // Git's own message, as it writes it for a branch of origin's and for one of its own: the commit-msg hook lets it
-  // through. The ref is given whole, so that no branch of the same name is taken for it.
+  // The message that git itself would write, which the commit-msg hook lets through. The ref is given whole, so that no
+  // branch of the same name is taken for it.
   const message = `Merge ${hosted ? "remote-tracking " : ""}branch '${from}' into ${work.branch}`;
   const merged = tryGit(root, "merge", "--no-ff", "--no-edit", "--message", message, ref);
   if (!merged.ok) {

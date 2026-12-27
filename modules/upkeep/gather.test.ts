@@ -55,7 +55,6 @@ test("a sentence that one text holds twice is found with its one place, and a sh
   );
 });
 
-/** How many sentences two texts that hold this one alone say twice. */
 const twice = (sentence: string): number =>
   saidTwice([
     { path: "a.md", text: sentence },
@@ -133,7 +132,7 @@ test("a long text is read for sentences and names in no more time than another",
     "honsha ".repeat(30_000),
     "a. ".repeat(60_000),
     "|".repeat(400_000),
-    // Signs after which a line begins to a pattern, and that end none of the text's.
+    // A pattern's `^` matches after each of these signs, though none ends a line of the text.
     `\`a${"\u2028".repeat(200_000)}b\``,
     `\`a${"\r".repeat(200_000)}b\``,
     `\`a${"\u2029".repeat(200_000)}b\``,

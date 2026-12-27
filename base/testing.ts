@@ -31,49 +31,40 @@ export function temporaryFolder(): string {
   return folder;
 }
 
-// A file of tests is a process of its own, and at its end it removes the folders that it made. One that the host
-// still holds is left there: it is no reason for a file of tests to fail.
 process.on("exit", () => {
   for (const folder of made) {
     try {
       rmSync(folder, { recursive: true, force: true });
     } catch {
-      // Left where it is.
+      // The host still holds it, which is no reason for a file of tests to fail.
     }
   }
 });
 
-// Every test that takes anything from this file runs with a home of its own, an empty folder, and so does every
-// command and hook that it starts: no test reads or writes what the plugin keeps on the machine of whoever runs it,
-// and none finds a shared folder that it did not name.
+// Whatever takes anything from this file, and every command and hook that it starts, has an empty home of its own: no
+// test reads or writes what the plugin keeps on the machine of whoever runs it.
 const HOME = temporaryFolder();
 Object.assign(process.env, { HOME, USERPROFILE: HOME });
 delete process.env.CLAUDE_CONFIG_DIR;
 
-/** Has every project of a home, the tests' own where none is given, read the lessons of a folder, which it makes, and no other's. */
 export function shareLessons(folder: string, home = homeFolder()): void {
   mkdirSync(folder, { recursive: true });
   mkdirSync(home, { recursive: true });
   writeFileSync(join(home, "shared-lessons.json"), JSON.stringify({ folders: [realpathSync.native(folder)] }));
 }
 
-/** Shares the empty folder `lessons` of a new folder, which it gives. */
+/** Gives the folder that holds the shared one, `lessons`. */
 export function placeShared(home = homeFolder()): string {
   const holder = temporaryFolder();
   shareLessons(join(holder, "lessons"), home);
   return holder;
 }
 
-/** Has the tests' home share no folder, as a machine where `honsha lesson share` never ran. */
 export function shareNothing(): void {
   rmSync(join(homeFolder(), "shared-lessons.json"), { force: true });
 }
 
-/**
- * The options of the tests that run a tool itself, which are skipped on a machine that does not have it. The tool is
- * asked for its version at the first read of `skip`, which `test` makes when the test is declared, so that a file of
- * tests that takes none starts none.
- */
+/** The tool is asked for its version at the first read of `skip`: a file of tests that takes none starts none. */
 export function skippedWithout(
   tool: Tool,
   version: (tool: Tool) => string | null = toolVersion,
@@ -88,17 +79,14 @@ export function skippedWithout(
   };
 }
 
-/** A token in the form that gitleaks knows, made anew at each run: no file here holds what a scan would find. */
+/** In the form that gitleaks knows, and made anew at each run: no file here holds what a scan would find. */
 export function madeUpToken(): string {
   const letters = "ABCDEFGHIJKLMNOPQRSTUVWXYZabcdefghijklmnopqrstuvwxyz0123456789";
   const body = Array.from({ length: 36 }, () => letters[randomInt(letters.length)]).join("");
   return ["ghp", body].join("_");
 }
 
-/**
- * A path of this machine by the share that Windows gives of its drive, which names a host as any share does; null where
- * there is none, as on another system.
- */
+/** By the share that Windows gives of its drive, which names a host as any share does; null where there is none. */
 export function byShare(path: string): string | null {
   const [, drive = "", rest = ""] = /^([a-z]):[\\/](.*)$/i.exec(path) ?? [];
   const shared = `//localhost/${drive}$/${slashes(rest)}`;
@@ -106,9 +94,9 @@ export function byShare(path: string): string | null {
 }
 
 /**
- * Makes every git that the tests start, directly or through the code under test, ignore the host's configuration, and
- * start no maintenance of its own: that goes on in the background after a commit, and makes and removes files of the
- * repository while a test reads them. Nor does it wait for the disk: no test needs its commits after a power cut.
+ * Every git that the tests start ignores the host's configuration and starts no maintenance, which goes on after a
+ * commit and makes and removes files while a test reads them. Nor does it wait for the disk: no test needs its commits
+ * after a power cut.
  */
 export function isolateGit(): void {
   const configuration = join(temporaryFolder(), "gitconfig");
@@ -124,9 +112,8 @@ export function isolateGit(): void {
 }
 
 /**
- * A copy of a folder, in a temporary folder of its own. A repository that this file makes is whole in its folder, as
- * git keeps no path of the machine in it: its copy is another repository, on the same commits. One that is a linked
- * worktree, or that has one or a remote in a folder, names other folders, which its copy would share.
+ * Git keeps no path of the machine in a repository, so its copy is another one, on the same commits. One with a linked
+ * worktree, or with a remote in a folder, names other folders, which the copy would share.
  */
 export function copyOf(folder: string): string {
   const copy = temporaryFolder();
@@ -140,18 +127,16 @@ function newRepository(): string {
   return folder;
 }
 
-// The folders that the helpers below copy, each made at the first call for it in the file's process, after its
-// `isolateGit()`: a copy costs no start of git, and the starts of git are what the tests wait for.
+// Folders that are made once and then only copied: a copy costs no start of git, which is what the tests wait for. Each
+// is made at its first use, and so after the file's `isolateGit()`.
 const madeOnce = new Map<string, string>();
 
-/** A copy of the folder that `make` makes, which is made once for a key and given to no test. */
 export function copyOfOne(key: string, make: () => string): string {
   const one = madeOnce.get(key) ?? make();
   madeOnce.set(key, one);
   return copyOf(one);
 }
 
-/** An empty bare repository, for a test's origin. */
 export const temporaryOrigin = (): string =>
   copyOfOne("origin", () => {
     const folder = temporaryFolder();
@@ -159,23 +144,17 @@ export const temporaryOrigin = (): string =>
     return folder;
   });
 
-/** Gives a repository a remote `origin` that holds its `main`, and that it knows the default branch of, as a clone does. */
 export function givenOrigin(repository: string, origin: string): void {
   mustGit(repository, "remote", "add", "origin", origin);
   mustGit(repository, "push", "--quiet", "origin", "main");
   mustGit(repository, "remote", "set-head", "origin", "main");
 }
 
-/** Why a test of a folder that refuses a new file cannot run here, or false: root makes a file in any folder. */
 export const noRefusal = process.getuid?.() === 0 && "root makes a file in any folder";
 
-/**
- * Has `folder` refuse a new file while `act` runs, and then lets it again: by its mode on Linux and macOS, and on
- * Windows by a right denied, under which a file can still be taken away.
- */
+/** By its mode on Linux and macOS, and on Windows by a right denied, under which a file can still be taken away. */
 export function refusingNewFiles<T>(folder: string, act: () => T): T {
   const rights = (...change: string[]): void => {
-    // Windows's own tool of the rights of a file, which comes with the system.
     const outcome = spawnSync("icacls", [folder, ...change]);
     assert.equal(outcome.status, 0, outcome.stderr?.toString());
   };
@@ -190,7 +169,6 @@ export function refusingNewFiles<T>(folder: string, act: () => T): T {
   }
 }
 
-/** An empty repository on `main`, in a temporary folder. */
 export const temporaryRepository = (): string => copyOfOne("repository", newRepository);
 
 export function commitFile(repository: string, name: string, content: string): void {
@@ -200,10 +178,8 @@ export function commitFile(repository: string, name: string, content: string): v
   mustGit(repository, "commit", "--message", `chore: add ${name}`);
 }
 
-/** A command of a profile's `verify` that passes on every host. */
 const PASSES = 'node -e "process.exit(0)"';
 
-/** A repository that has joined, with one commit on `main` that adds its profile: one whose `verify` passes, unless another is given. */
 export function joinedProject(profile: object = { verify: [PASSES] }): string {
   const text = `${JSON.stringify(profile)}\n`;
   return copyOfOne(`joined ${text}`, () => {
@@ -213,10 +189,7 @@ export function joinedProject(profile: object = { verify: [PASSES] }): string {
   });
 }
 
-/**
- * A repository that has joined, with these files too, each in a commit of its own, and its origin, a bare one of its
- * own that has all of it. Both are copies, and git keeps where the second is in the first's configuration.
- */
+/** Git keeps the origin's path in the repository's configuration: it is written there anew in each copy of the two. */
 export function publishedProject(
   profile: object,
   files: Record<string, string> = {},
@@ -242,7 +215,6 @@ export function publishedProject(
   return { repository, origin };
 }
 
-/** Every file under a folder with its text, git's own among them. */
 export function filesUnder(folder: string): Map<string, string> {
   const files = readdirSync(folder, { recursive: true, withFileTypes: true }).filter((entry) => entry.isFile());
   return new Map(
@@ -253,7 +225,7 @@ export function filesUnder(folder: string): Map<string, string> {
   );
 }
 
-/** The words of each git that starts while `run` runs, but those that another git starts: git itself writes them down. */
+/** The words of each git that `run` starts, but not of one that another git starts. */
 export function startsOfGit(run: () => void): string[] {
   const folder = temporaryFolder();
   process.env.GIT_TRACE2_EVENT = folder;
@@ -271,7 +243,6 @@ export function startsOfGit(run: () => void): string[] {
   });
 }
 
-/** The scripts of the plugin, from its root: those of the base, of the modules and of the work on the plugin itself. */
 export const scriptsOf = (plugin: string): string[] =>
   ["base", "modules", "dev"].flatMap((folder) =>
     readdirSync(join(plugin, folder), { recursive: true, encoding: "utf8" })

@@ -17,9 +17,9 @@ import { settingsOf } from "./settings.ts";
 const reviewDays = (project: Project): number => settingsOf(project).upkeepReviewDays;
 
 /**
- * Whether the default branch holds what an assessment read at this commit, but for the reports and the account of its changes:
- * the local one and origin's alike, since what is merged on the host reaches the local one later. A commit that this
- * clone does not hold says nothing, and the project counts as changed.
+ * The local default branch and origin's both have to be as at that commit, since what is merged on the host reaches the
+ * local one later. The reports and the accounts of changes do not count, and a commit that this clone does not hold
+ * counts as changed.
  */
 function unchangedSince(project: Project, commit: string): boolean {
   const { root, profile } = project;
@@ -34,13 +34,11 @@ function unchangedSince(project: Project, commit: string): boolean {
   return branches.length > 0 && branches.every(holds);
 }
 
-/** The line that says which assessments are due, or none while every last one is current, or nothing changed since. */
 export function assessmentLine(project: Project, standings: Standing[], today: string): string[] {
   const due = standings.flatMap(({ assessor, last }) => {
     if (assessor.days(project) === 0) return [];
     if (last === null) return [`${assessor.kind} (never made)`];
     const age = daysBetween(last.date, today);
-    // For how many days a report is current is the profile's to say: the line names the age alone.
     const isCurrent = age < assessor.days(project) || unchangedSince(project, last.commit);
     return isCurrent ? [] : [`${assessor.kind} (${age} days old)`];
   });
@@ -48,17 +46,12 @@ export function assessmentLine(project: Project, standings: Standing[], today: s
   return [`Assessment due: ${due.join(", ")}. Tell the person: \`/honsha:assessment\` starts it.`];
 }
 
-/** The lines of a session's start: which assessments are due, and whether a review of the upkeep is. */
 export const dueLines = (project: Project, today: string): string[] => [
   ...assessmentLine(project, standingsOf(project), today),
   ...upkeepDueLine(lastUpkeepReview(project.root), reviewDays(project), today),
 ];
 
-/**
- * How the last assessment of each kind stands on a day: current, past the days that the profile gives it, or not
- * there. A report dated after the day is no age to count from: the clock of the machine that made it was ahead, or a
- * hand wrote the date.
- */
+/** A report may be dated after today, by a clock that was ahead or by a hand: that is no age to count from. */
 function assessmentLines(project: Project, today: string): Line[] {
   return standingsOf(project).map((standing) => ({
     line: assessmentStands(project, standing, today),
@@ -82,7 +75,6 @@ function assessmentStands(project: Project, { assessor, last }: Standing, today:
     : `old      ${stands}: \`/honsha:assessment\` starts another, in a session`;
 }
 
-/** How the last review of the upkeep stands on a day, by the record that this clone keeps of it. */
 function reviewLine({ root }: Project, days: number, today: string): string {
   const what = "the review of the upkeep";
   const last = lastUpkeepReview(root);
@@ -95,10 +87,7 @@ function reviewLine({ root }: Project, days: number, today: string): string {
   return age < days ? `ok       ${stands}` : `old      ${stands}: \`/honsha:upkeep\` starts another, in a session`;
 }
 
-/**
- * The checks that the project put off: a line for each whose day has come, and for each item that is in another form,
- * which would never come; else how many wait.
- */
+/** An item in another form would never come due, so it is said at once. */
 function checkLines(root: string, today: string): string[] {
   const kind = kindIn(root, CHECKS_FILE);
   if (kind === "link") {
@@ -134,10 +123,7 @@ export const upkeepLines = (project: Project, today: string): Line[] => [
   ...checkLines(project.root, today),
 ];
 
-/**
- * What comes after a change that ended where the project was never assessed, as it is when it has just joined: the
- * first assessment, which needs no asking. It reads the default branch, so it waits for the person's merge.
- */
+/** The first assessment needs no asking. It reads the default branch, so it waits for the person's merge. */
 export function firstAssessment(project: Project): string[] {
   const { defaultBranch } = project.profile;
   const never = standingsOf(project).filter(({ assessor, last }) => last === null && assessor.days(project) > 0);

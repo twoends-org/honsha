@@ -12,7 +12,7 @@ isolateGit();
 
 const START = join(PLUGIN_ROOT, "base", "start.mjs");
 
-/** Starts `honsha verify` on a command that hangs, ends the program that `words` started, and sees the command end. */
+/** Kills what `words` started, which runs `honsha verify` on a command that hangs: the command has to end too. */
 async function endsWith(words: (repository: string) => string[]): Promise<void> {
   const { command, file } = hanging();
   const repository = joinedProject({ verify: [command] });

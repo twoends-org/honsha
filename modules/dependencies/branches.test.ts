@@ -21,27 +21,24 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** Changes `main` as `change` does, then goes back to the work's branch. */
 function onMain(repository: string, change: () => void): void {
   mustGit(repository, "switch", "main");
   change();
   mustGit(repository, "switch", `work/${WORK}`);
 }
 
-/** Has `main` take what a branch changes in a commit of its own, as the host does with a squash. */
 const squash = (repository: string, branch: string): void =>
   onMain(repository, () => {
     mustGit(repository, "merge", "--squash", branch);
     mustGit(repository, "commit", "--message", `chore: squash ${branch}`);
   });
 
-/** A lockfile of forty packages, each on a line of its own as a package manager writes them, but for those given. */
+/** Each package is on a line of its own, as a package manager writes them. */
 const longLockfile = (given: Lockfile): string => {
   const held = Object.fromEntries(Array.from({ length: 40 }, (_, index) => [`p${index + 10}`, "1.0.0"]));
   return `${JSON.stringify({ ...held, ...given }, null, 2)}\n`;
 };
 
-/** A project whose `main` holds such a lockfile, with an open work, and `bot`, a branch that changes `p40` in it. */
 function withBot(): string {
   const repository = joinedProject();
   commitFile(repository, "package-lock.json", longLockfile({}));

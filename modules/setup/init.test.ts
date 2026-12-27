@@ -28,7 +28,6 @@ import { DOCUMENTS, init, isTemplate } from "./init.ts";
 
 isolateGit();
 
-/** The documents of a project that are still their templates. */
 const templates = (root: string): string[] => DOCUMENTS.filter((name) => isTemplate(root, `docs/project/${name}`));
 
 function runInit(folder: string, hooks?: "replace" | "integrate", branch?: string): string[] {
@@ -39,7 +38,6 @@ function runInit(folder: string, hooks?: "replace" | "integrate", branch?: strin
 
 let withCommit: string | undefined;
 
-/** A repository that can join: one commit on `main`, and nothing that is not committed. */
 function startedRepository(): string {
   if (withCommit === undefined) {
     withCommit = temporaryRepository();
@@ -51,7 +49,6 @@ function startedRepository(): string {
 test("it writes the profile, the documents and the guard", () => {
   const repository = startedRepository();
   const lines = runInit(repository);
-  // What it wrote is the project's first change, and it says how one is opened.
   assert.match(
     lines.join("\n"),
     /what was created is a change like any other\. A work is opened with `honsha work new`/,
@@ -61,7 +58,6 @@ test("it writes the profile, the documents and the guard", () => {
   for (const name of ["vision.md", "architecture.md", "conventions.md", "data-model.md"]) {
     assert.ok(existsSync(join(repository, "docs", "project", name)), name);
   }
-  // Each is its template until someone writes it, and is known as one by the note that opens it.
   assert.deepEqual(templates(repository), DOCUMENTS);
   const vision = join(repository, "docs", "project", "vision.md");
   // A formatter that wraps the note anew leaves it the note.
@@ -138,7 +134,6 @@ test("where git looks for the hooks elsewhere it writes nothing there, and says 
   }
   assert.equal(readFileSync(file, "utf8"), "#!/bin/sh\nexit 0\n");
   assert.ok(!existsSync(join(repository, ".git", "hooks", "commit-msg")));
-  // A value that holds a control character is shown as a name is, on one line.
   mustGit(repository, "config", "core.hooksPath", "hk\nok");
   assert.match(
     commitCheck(),
@@ -214,7 +209,6 @@ test("a new profile holds the defaults of the activities, for the project to cha
   });
 });
 
-/** The provider that a new profile takes from the address of `origin`. */
 function providerOf(address: string): string {
   const repository = startedRepository();
   mustGit(repository, "remote", "add", "origin", address);
@@ -254,7 +248,6 @@ test("it stops at a profile that is wrong, and writes nothing", () => {
   assert.ok(!existsSync(join(repository, "docs")));
 });
 
-/** What `honsha init` says of a profile that is there and is no file. */
 const NO_FILE =
   /^Error: honsha\.json is there and is no file, as a symbolic link is none: a profile is read through no link, since one that a repository holds may lead out of it\. Nothing was written: tell the person, who puts a file in its place$/;
 
@@ -273,7 +266,7 @@ test("it stops at a profile that is a link to a file, one that is there or not: 
   const linked = startedRepository();
   const broken = startedRepository();
   const outside = temporaryFolder();
-  // A profile that is wrong: read through the link, it would be said so.
+  // The profile is wrong, so a read through the link would give another error.
   writeFileSync(join(outside, "profile.json"), '{ "verify": "pnpm test" }\n');
   try {
     symlinkSync(join(outside, "profile.json"), join(linked, "honsha.json"), "file");
@@ -292,7 +285,6 @@ test("a document of the project behind a link is not read, so it is no template 
   const repository = startedRepository();
   runInit(repository);
   assert.equal(templates(repository).length, 4);
-  // The documents' folder, moved out of the project and linked back: a junction, or elsewhere a link to a folder.
   const outside = join(temporaryFolder(), "project");
   renameSync(join(repository, "docs", "project"), outside);
   symlinkSync(outside, join(repository, "docs", "project"), "junction");
@@ -301,7 +293,6 @@ test("a document of the project behind a link is not read, so it is no template 
 
 test("where the documents' folder is a link of the repository, the join stops before anything is written", () => {
   const repository = startedRepository();
-  // The documents' folder, linked out of the project: a junction, or elsewhere a link to a folder.
   const outside = temporaryFolder();
   mkdirSync(join(repository, "docs"));
   symlinkSync(outside, join(repository, "docs", "project"), "junction");
@@ -334,7 +325,6 @@ test("a document whose name is a link that leads nowhere is not written through 
   assert.ok(!existsSync(join(repository, "honsha.json")));
 });
 
-/** Whether a join wrote anything in a repository's folder. */
 const written = (repository: string): boolean =>
   existsSync(join(repository, "honsha.json")) || existsSync(join(repository, "docs"));
 
@@ -384,12 +374,10 @@ test("a branch whose name the profile would refuse stops the join before anythin
   assert.ok(!existsSync(join(detected, ".git", "hooks", "pre-push")));
   assert.throws(() => runInit(detected, undefined, long), /--branch takes a branch name of .*: it is release\/x+$/);
   assert.ok(!written(detected));
-  // A sign that git takes in a branch's name and the profile does not.
   const odd = startedRepository();
   mustGit(odd, "branch", "--quiet", "--move", "main", "ma+in");
   assert.throws(() => runInit(odd), /reads as ma\+in, and the profile takes a branch name of/);
   assert.ok(!written(odd));
-  // Thirty signs join.
   const most = startedRepository();
   mustGit(most, "branch", "--quiet", "--move", "main", long.slice(0, 30));
   runInit(most);
@@ -406,7 +394,6 @@ test("the branch that the person names is the one that the profile holds, where 
   );
   runInit(repository, undefined, "develop");
   assert.equal(parseProfile(readFileSync(join(repository, "honsha.json"), "utf8")).defaultBranch, "develop");
-  // Once the repository has joined, the profile says it, and changes in a work.
   assert.throws(
     () => runInit(repository, undefined, "main"),
     /--branch and --without are of the first join, and honsha\.json is there already/,

@@ -13,7 +13,6 @@ isolateGit();
 
 const TODAY = "2026-12-06";
 
-/** The whole start context of a new project with this profile. */
 const contextOf = (profile: object = {}, today = TODAY): string =>
   startContext(projectAt(joinedProject(profile)), today);
 
@@ -61,7 +60,7 @@ test("it names the documents of the project only where their folder is there", (
 });
 
 test("the start context with every line that can enter it at its longest stays under its limit", () => {
-  // The two names that a profile gives it, each as long as the profile takes: read as a profile, so that they are.
+  // `parseProfile` reads them below, so that their lengths are ones that a profile takes.
   const names = {
     defaultBranch: "b".repeat(BRANCH_LIMIT),
     language: "en-abcdefgh-abcdefgh-abcdefgh-abcdefgh".slice(0, LANGUAGE_LIMIT),
@@ -88,7 +87,7 @@ test("the start context with every line that can enter it at its longest stays u
   };
   const repository = joinedProject();
   mkdirSync(sharedStateFolder(repository), { recursive: true });
-  // Longer than any age that has four digits.
+  // "record unreadable" is longer than any age that has four digits.
   writeFileSync(join(sharedStateFolder(repository), "upkeep-review.json"), "{");
   const context = startContext(fill(repository), today);
   assert.match(context, /^- `docs\/project\/` says what the project is /m);
@@ -152,11 +151,10 @@ test("it says which assessments are due, each by its own days, and nothing of th
   assert.match(due({}), /^- Assessment due: security \(never made\), quality \(never made\)\. Tell the person/);
   for (const kind of ["security", "quality"])
     commitFile(repository, `docs/${kind}/assessment.md`, "# A\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n");
-  // How long a report is current is the profile's to say: the line names the age alone.
   assert.equal(due({}), "");
   assert.match(due({}, "2027-02-01"), /^- Assessment due: security \(62 days old\)\. Tell the person/);
   assert.equal(due({ securityAssessmentDays: 90 }, "2027-02-01"), "");
   assert.match(due({ qualityAssessmentDays: 60 }, "2027-02-01"), /, quality \(62 days old\)\./);
-  // A project that asks for none is told of none, never made or long past.
+  // With 0 days a project asks for no assessment.
   assert.equal(due({ qualityAssessmentDays: 0, securityAssessmentDays: 0 }, "2036-02-01"), "");
 });

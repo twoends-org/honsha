@@ -15,7 +15,7 @@ test("what gh says of a field is one of its two values, and anything else is sai
   assert.deepEqual(either(printed("null\n"), "yes", "no"), { unknown: "null" });
   assert.deepEqual(either({ status: 1, stdout: "true\n", stderr: "" }, "yes", "no"), { unknown: "true" });
   assert.deepEqual(either({ status: null, stdout: "", stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
-  // What gh prints is shown with its control characters escaped: a CR would let a terminal draw another line over it.
+  // Printed as it came, a CR would let a terminal draw another line over this one.
   assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\n"), "yes", "no"), {
     unknown: "x\\u000dok       GitHub protects `main`\\u001b[K",
   });
@@ -65,7 +65,7 @@ const HISTORY = [{ type: "deletion" }, { type: "non_fast_forward" }];
 const NOT_FOUND = new Error("gh: Not Found (HTTP 404)");
 const PLAN = "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)";
 
-/** A GitHub that answers each question by the start of its address, the first that fits, and keeps what is written. */
+/** Answers each question by the first key that it begins with. */
 function gitHub(answers: Record<string, unknown>): { ask: Ask; asked: string[]; written: [string, unknown][] } {
   const asked: string[] = [];
   const written: [string, unknown][] = [];
@@ -108,7 +108,6 @@ const AS_WANTED = {
   delete_branch_on_merge: true,
 };
 
-/** How the two settings of the repository itself stand with these fields, by the one question that both read. */
 function merging(fields: object) {
   const { ask, asked } = gitHub({ [REPOSITORY]: { ...AS_WANTED, ...fields } });
   const { squash, deletion } = settingsBy(ask, "main");
@@ -150,7 +149,7 @@ test("each writes its own fields alone, and what is read after it is asked again
 
 const RULES = `${REPOSITORY}/rules/branches/main`;
 const CLASSIC = `${REPOSITORY}/branches/main/protection`;
-/** A classic protection that holds everyone to all but the pull request, in the form that GitHub gives it. */
+/** Holds everyone to all but the pull request. */
 const PROTECTION = {
   enforce_admins: { enabled: true },
   allow_deletions: { enabled: false },
@@ -160,21 +159,17 @@ const NOT_SHOWN =
   "GitHub did not show whom the ruleset lets pass, though gh's user administers the repository: the sign-in of gh may lack that right";
 const NOT_PROTECTED = new Error("gh: Branch not protected (HTTP 404)");
 
-/** What is said of a thing that GitHub shows to an administrator alone. */
 const HIDDEN = {
   unknown: "GitHub shows it to whoever administers the repository, and not to gh's user",
   shownTo: "administrators",
 };
 
-/** Rules of the branch as GitHub names them, each with the ruleset that gives it. */
 const given = (ruleset_id: number, ...types: string[]) =>
   types.map((type) => ({ type, ruleset_id, ruleset_source_type: "Repository" }));
 
-/** The same rules, given by the repository's organisation. */
 const fromAbove = (rules: ReturnType<typeof given>) =>
   rules.map((rule) => ({ ...rule, ruleset_source_type: "Organization" }));
 
-/** How the two settings of the default branch stand with these answers. */
 function ruled(answers: Record<string, unknown>) {
   const { history, pullRequest } = settingsBy(gitHub(answers).ask, "main");
   return [history.read(), pullRequest.read()];
@@ -220,12 +215,12 @@ test("a classic protection counts for what it holds everyone to", () => {
 const ADMINISTERS = { [REPOSITORY]: true };
 const ADMINISTRATORS = { actor_type: "RepositoryRole", actor_id: 5, bypass_mode: "always" };
 
-/** GitHub's answer on whom a ruleset lets pass, or null where it leaves the list out. */
+/** Null where GitHub leaves the list out. */
 const listing = (id: number, bypass_actors: object[] | null) => ({
   [`${REPOSITORY}/rulesets/${id}`]: { bypass_actors },
 });
 
-/** Whom the two settings of the default branch let pass, for a user who administers the repository but where said. */
+/** `ADMINISTERS` comes last: its address begins every other, and the first that fits answers. */
 function passed(answers: Record<string, unknown>) {
   const { history, pullRequest } = settingsBy(gitHub({ ...answers, ...ADMINISTERS }).ask, "main");
   return [history.passing(), pullRequest.passing()];
@@ -290,7 +285,7 @@ test("whom a classic protection lets pass is weighed as a ruleset's list, and wh
     "whoever is at once (an app of number 7) and (whoever administers the repository)",
   ]);
   assert.deepEqual(byList([ADMINISTRATORS, app], loose), ["whoever administers the repository"]);
-  // Of a forced push too, also where of the deletion a ruleset holds everyone.
+  // An administrator passes the rule on a forced push, though a ruleset holds everyone to the one on the deletion.
   const pushing = { [RULES]: rules, ...listing(1, []), ...listing(2, [ADMINISTRATORS]), [CLASSIC]: loose };
   assert.deepEqual(passed(pushing)[0], ["whoever administers the repository"]);
   // It counts for the rules that it gives, and no other.
@@ -325,7 +320,6 @@ test("a user who does not administer the repository is not shown whom a rule let
   const { ask, asked } = gitHub({ [RULES]: rules, [REPOSITORY]: false });
   assert.deepEqual(settingsBy(ask, "main").history.passing(), HIDDEN);
   assert.deepEqual(asked, [REPOSITORY]);
-  // A fault is no hiding, wherever it comes.
   const fault = new Error("gh: Server Error (HTTP 500)");
   const why = { unknown: "gh: Server Error (HTTP 500)" };
   assert.deepEqual(passed({ [RULES]: rules, [`${REPOSITORY}/rulesets/1`]: fault, [CLASSIC]: NOT_PROTECTED })[0], why);
@@ -342,7 +336,7 @@ test("the list that a ruleset from above keeps from an administrator is not know
   const withheld = { ...listing(1, null), [CLASSIC]: NOT_PROTECTED };
   const above = fromAbove(given(1, "deletion", "non_fast_forward"));
   assert.deepEqual(passed({ [RULES]: above, ...withheld })[0], unknown);
-  // One of the repository's own is shown to its administrator: where it is not, another sign-in may be.
+  // The repository's own ruleset is shown to its administrator: where it is not, the sign-in may lack the right.
   assert.deepEqual(passed({ [RULES]: given(1, "deletion", "non_fast_forward"), ...withheld })[0], {
     unknown: NOT_SHOWN,
   });
@@ -357,7 +351,7 @@ test("the list that a ruleset from above keeps from an administrator is not know
   };
   const two = [...fromAbove(given(1, "deletion")), ...given(2, "non_fast_forward")];
   assert.deepEqual(passed({ [RULES]: two, ...failing })[0], { unknown: "gh: Server Error (HTTP 500)" });
-  // Who passes the one may be held by the other of the same rule, and is not where that one gives another rule.
+  // Who passes a ruleset may be held by another that gives the same rule, and is not by one that gives another rule.
   const both = { ...withheld, ...listing(2, [ADMINISTRATORS]) };
   const same = [...fromAbove(given(1, "deletion")), ...given(2, "deletion", "non_fast_forward")];
   assert.deepEqual(passed({ [RULES]: same.slice(0, 2), ...both })[0], unknown);
@@ -387,7 +381,7 @@ test("what the plan of the repository leaves out is said as GitHub says it, whet
   assert.deepEqual(history.read(), refused);
   const late = { [`POST ${REPOSITORY}/rulesets`]: new Error(PLAN), [`${REPOSITORY}/rulesets`]: [] };
   assert.deepEqual(settingsBy(gitHub(late).ask, "main").history.write(), refused);
-  // A right that is missing is another thing, and no reason to let it be.
+  // A right that is missing is no limit of the plan: somebody can give it.
   const rights = "gh: Resource not accessible by personal access token (HTTP 403)";
   assert.deepEqual(settingsBy(gitHub({ [RULES]: new Error(rights) }).ask, "main").history.read(), { unknown: rights });
 });
@@ -495,7 +489,6 @@ test("GitHub, which says for a moment what a setting was before its change, is a
   assert.deepEqual(waited, [500, 1000]);
   assert.deepEqual(asked, [REPOSITORY, `PATCH ${REPOSITORY}`, REPOSITORY, REPOSITORY, REPOSITORY]);
 
-  // It is not waited for without end, nor where it did not take the change.
   fields.delete_branch_on_merge = false;
   const stays = settingsBy(ask, "main", (ms) => waited.push(ms)).deletion;
   stays.write();

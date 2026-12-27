@@ -13,7 +13,6 @@ isolateGit();
 
 const plan = (repository: string): string => capture((log) => workPlan(repository, log));
 
-/** Says in the plan of a work what it writes, and leaves the approval to the person where `approved` is false. */
 function writes(repository: string, name: string, paths: string, approved = true): void {
   const file = join(repository, "docs", "work", `${name}.md`);
   const text = readFileSync(file, "utf8").replace(/^Writes: .*$/m, `Writes: ${paths}`);
@@ -61,13 +60,12 @@ test("a plan is ready for the person once it lacks their yes alone", () => {
 
 test("the plan names each open work that writes the same paths, wherever its file is, and no merged one", () => {
   const { repository } = hosted();
-  // One whose plan is committed on its branch.
   open(repository, "first", "standard");
   fillWork(repository, "0001-first");
   writes(repository, "0001-first", "src/auth/, docs/a.md");
   mustGit(repository, "commit", "--quiet", "--all", "--message", "docs: the plan");
   mustGit(repository, "switch", "--quiet", "main");
-  // One in a worktree, whose plan waits for its yes and is not committed.
+  // The plan of this one is not committed: its worktree alone holds it.
   open(repository, "second", "standard");
   mustGit(repository, "add", "--all");
   mustGit(repository, "commit", "--quiet", "--message", "docs: open");
@@ -75,7 +73,6 @@ test("the plan names each open work that writes the same paths, wherever its fil
   const tree = join(repository, "..", `${repository.split(/[\\/]/).at(-1)}-tree`);
   mustGit(repository, "worktree", "add", "--quiet", tree, "work/0002-second");
   writes(tree, "0002-second", "src/pay.ts");
-  // One that the default branch holds already.
   open(repository, "third", "standard");
   fillWork(repository, "0003-third");
   writes(repository, "0003-third", "src/");

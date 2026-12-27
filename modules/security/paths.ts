@@ -4,14 +4,12 @@ import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
 import { shownName } from "../../base/text.ts";
 
-/** A word of a path: between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
+/** Between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
 const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|$)`, "i");
 
 /**
- * A path with its words apart, whatever the language's way of naming a file: `AuthService.java` and `loginForm.tsx`
- * hold the words that `auth_service.py` and `login-form.tsx` hold. A capital after a small letter or a digit opens a
- * word, and so does the last capital of a run of them, as in `JWTValidator`; a digit after a letter closes one, as in
- * `oauth2`.
+ * Parts the words that capitals and digits join, so that `AuthService`, `JWTValidator` and `oauth2` hold the words that
+ * `auth_service.py` or `login-form.tsx` would.
  */
 function worded(path: string): string {
   return path
@@ -20,10 +18,12 @@ function worded(path: string): string {
     .replaceAll(/([A-Za-z])(\d)/g, "$1-$2");
 }
 
-/** Prose and style: a word of such a file's name says what it is about, not what it does, as `docs/lessons/auth.md` and `tokens.css`. */
+/**
+ * The name of prose or of a style sheet says what it is about, not what it does, as `docs/lessons/auth.md` and
+ * `tokens.css`.
+ */
 const NAMED_ONLY = /^docs\/|\.(md|mdx|txt|css|scss|sass|less|svg|png|jpe?g|gif|webp|ico)$/i;
 
-/** What a word of a path can show of a sensitive change, in a file that is neither prose nor style. */
 const SENSITIVE_WORDS: [RegExp, string][] = [
   [
     word(
@@ -39,10 +39,9 @@ const SENSITIVE_WORDS: [RegExp, string][] = [
   ],
 ];
 
-/** What a path can show of a sensitive change. What it cannot show belongs to the planned lane, which is always read for security. */
+/** What a path cannot show belongs to the planned lane, which is always read for security. */
 const SENSITIVE: [RegExp, string][] = [
   [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
-  // What a host reads of the repository, and the pipelines, wherever the repository is kept.
   [HOST_FOLDER, "CI or deployment"],
   [PIPELINE_FILE, "CI or deployment"],
   [/(^|\/)(Dockerfile[^/]*|docker-compose[^/]*\.ya?ml|compose\.ya?ml)$|\.tf$/, "CI or deployment"],
@@ -60,10 +59,6 @@ const SENSITIVE: [RegExp, string][] = [
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
-/**
- * Why a change of these files is reviewed for security too: one line for each reason, with the first `shown` files
- * that give it, each quoted where it has to be.
- */
 export function sensitiveReasons(paths: string[], listed: string[], shown = 3): string[] {
   const byReason = new Map<string, string[]>();
   const add = (reason: string, path: string): void => {

@@ -6,7 +6,6 @@ import { defaultProfile, parseProfile as parsed, type Profile, readProfile, unkn
 import { guardedKeys } from "./project.ts";
 import { temporaryFolder } from "./testing.ts";
 
-/** A profile with the keys of the modules, which each of them reads as its own. */
 const parseProfile = (...given: Parameters<typeof parsed>): Profile & Record<string, unknown> =>
   parsed(...given) as Profile & Record<string, unknown>;
 
@@ -31,7 +30,6 @@ test("a key that is given replaces its default and leaves the others", () => {
   assert.equal(profile.defaultBranch, "main");
 });
 
-/** What the error says to do about a key that is not known, where the plugin's folder is named by no commit. */
 const ADVICE =
   "Correct the name of a key that this plugin does not know, or take it out: in an open change as a part of it, and otherwise ask the person to do it by hand, since none begins until the profile is read. Where a later version of the plugin wrote the key, tell the person: `honsha doctor` says which commit of the plugin runs, and from where";
 
@@ -64,7 +62,6 @@ test("each unknown key is named, and what to do about them is said once, after e
     () => parseProfile('{"defaultbranch": "main", "verfy": []}', null),
     (error: Error) => error.message.split("Correct the name").length === 2,
   );
-  // A profile whose keys are all known says nothing of a later plugin.
   assert.throws(
     () => parseProfile('{"language": "Italian"}', null),
     (error: Error) => !error.message.includes("later version"),
@@ -121,10 +118,9 @@ test("a list holds no empty entry", () => {
 });
 
 test("a sensitive path is a file or a folder as git names it, and what would never match is refused", () => {
-  // Folders are named with brackets, signs and spaces too: only what no file's path could begin with is refused.
+  // Folders are named with brackets, signs and spaces too, so these are no pattern.
   const read = ["src/auth", "src/auth/", "db/schema.sql", "config", "src/[id]/page.tsx", "app/(auth)", "my docs/a+b"];
   assert.deepEqual(parseProfile(JSON.stringify({ sensitivePaths: read })).sensitivePaths, read);
-  // A pattern, another system's separator, a path from somewhere else: none is read as the person meant it.
   for (const path of ["src/billing/**", "*.sql", "src/au?h", "./src/auth", "/src/auth", "src\\auth", "../shared"]) {
     assert.throws(
       () => parseProfile(JSON.stringify({ sensitivePaths: ["src/auth", path] })),
@@ -174,7 +170,6 @@ test("the vulnerabilities that the person took are entries of three texts, and n
 
 test("a text that a command prints as it is holds no control or format character, nor a line or paragraph separator", () => {
   const entry = { id: "GHSA-2p57-rm9w-gvfp", package: "ip", accepted: "we keep it until a version corrects it" };
-  // Each value as the profile would give it with `text` in place of one of its texts, and the key that refuses it.
   const places: [string, (text: string) => unknown][] = [
     ["verify", (text) => ["pnpm check", `pnpm test${text}`]],
     ["coverageReport", (text) => `coverage/lcov${text}.info`],
@@ -182,8 +177,7 @@ test("a text that a command prints as it is holds no control or format character
     ["acceptedVulnerabilities", (text) => [{ ...entry, package: `ip${text}` }]],
     ["acceptedVulnerabilities", (text) => [{ ...entry, accepted: `we keep it${text}` }]],
   ];
-  // A line feed, a carriage return, the two separators of Unicode, a tab, DEL, and a format character that turns
-  // the text after it around.
+  // `\u202E` turns the text after it around.
   const breaks = ["\nok       the line that the project wrote", "\r", "\u2028ok", "\u2029", "\t", "\u007f", "\u202Eok"];
   for (const [key, value] of places) {
     assert.doesNotThrow(() => parseProfile(JSON.stringify({ [key]: value(" and more") })), key);
@@ -200,7 +194,6 @@ test("a text that a command prints as it is holds no control or format character
   }
 });
 
-/** What a profile that says this of the activities gives for each. */
 const activities = (given: unknown): unknown => parseProfile(JSON.stringify({ activities: given })).activities;
 
 test("an activity takes a model and an effort, and the default of each that the profile leaves unsaid", () => {
@@ -284,7 +277,6 @@ test("a profile that is no JSON is said by where it breaks, and none of its text
   assert.throws(() => parseProfile('{"language": "en"'), {
     message: "honsha.json is not JSON: it breaks at line 1, column 18",
   });
-  // A text in quotes is JSON, and no object.
   assert.throws(
     () => parseProfile('"\u202Eab"'),
     (error: unknown) =>
@@ -301,14 +293,12 @@ test("a folder's profile is read where it is a file, and the branch of the guard
   writeFileSync(join(folder, "honsha.json"), '{ "defaultBranch": "trunk" }\n');
   assert.equal(readProfile(folder).defaultBranch, "trunk");
   assert.equal(guardedKeys(folder).defaultBranch, "trunk");
-  // The branch is read whatever else the profile holds, and is the default's where the profile cannot be read.
   writeFileSync(join(folder, "honsha.json"), '{ "defaultBranch": "trunk", "no-such-key": 1 }\n');
   assert.equal(guardedKeys(folder).defaultBranch, "trunk");
   writeFileSync(join(folder, "honsha.json"), "{");
   assert.equal(guardedKeys(folder).defaultBranch, "main");
 });
 
-/** What `readProfile` says of a folder whose profile is no file. */
 const NO_FILE =
   /^Error: [^\\]+ holds no honsha\.json that is a file: one that is a symbolic link is no profile, since a link that a repository holds may lead out of it$/;
 

@@ -1,6 +1,5 @@
-// The page of `site/`: that all of what the plugin has is on it, by the words of its own documents, and that a hole, a
-// name that is gone or a text that is markup never reaches it. The other plugin that the page shows is a small one, made
-// here: what the real one says is held by its own tests, and by the build, which stops where something is missing.
+// The page of `site/`, built with a small plugin in the place of the hub's: what the real one says is held by its own
+// tests, and by the build, which stops where something is missing.
 
 import assert from "node:assert/strict";
 import { existsSync, readFileSync, writeFileSync } from "node:fs";
@@ -14,7 +13,6 @@ import { acting, endsBy, goes, profileKeys } from "../site/map.js";
 import { otherPlugin, README, REFERENCE } from "./other-plugin.ts";
 import { buildSite, declaredIn, html, pageOf, readDeclared, readPlugin, rowsOf, stepsOf } from "./site.ts";
 
-/** What a plugin that stands for the hub's says of itself. */
 const read = (folder: string) => readPlugin(folder, "honsha-hub", declaredIn(folder));
 
 test("the page names every module, command, skill and agent of the plugin, and leaves no place empty", () => {
@@ -28,7 +26,7 @@ test("the page names every module, command, skill and agent of the plugin, and l
   }
   assert.ok(page.includes("<code>honsha:work</code>"));
   assert.doesNotMatch(page, /<!--\{/);
-  // Whatever the page loads is written beside it, and nothing comes from another address.
+  // The page loads nothing from another address.
   for (const [, file = ""] of page.matchAll(/(?:src|<link[^>]*href)="([^"]+)"/g))
     assert.ok(existsSync(join(out, file)), file);
   for (const script of ["page.js", "map.js"])
@@ -46,7 +44,6 @@ test("each link within the page leads to something that is there, and each name 
   const ids = [...page.matchAll(/ id="([^"]+)"/g)].map(([, id = ""]) => id);
   assert.deepEqual(ids.toSorted(), [...new Set(ids)].toSorted());
   for (const [, id = ""] of page.matchAll(/href="#([^"]+)"/g)) assert.ok(ids.includes(id), id);
-  // What the script looks for by its name is on the page.
   for (const [, id = ""] of readFileSync(join(out, "page.js"), "utf8").matchAll(/one\("([\w-]+)"\)/g))
     assert.ok(ids.includes(id), id);
 });
@@ -56,8 +53,8 @@ test("the page calls the person's own folder their home, as the other plugin doe
   buildSite(otherPlugin(), out);
   const seen = readFileSync(join(out, "index.html"), "utf8")
     .replace(/<!--[\s\S]*?-->/g, " ")
-    // Some texts stand in a tag: what a screen reader says, what a field shows while it is empty, what a search finds.
-    // The rest of a tag is a space: without one, the words on its two sides would be read as one.
+    // A tag gives way to the texts in it that somebody reads, between spaces: without them the words on its two sides
+    // would be read as one.
     .replace(/<[^>]*>/g, (tag) =>
       [
         "",
@@ -119,7 +116,6 @@ test("the page is made from declarations that are data, with none of the other p
   assert.ok(readFileSync(join(out, "index.html"), "utf8").includes('<article id="honsha-hub-one">'));
   assert.ok(!existsSync(ran));
 
-  // A pipeline that does not give them is stopped: this code would run there where the page is made.
   const { HUB_DECLARED: _, ...without } = process.env;
   const stopped = spawnSync(process.execPath, [join(PLUGIN_ROOT, "dev", "site.ts"), folder, out], {
     encoding: "utf8",
@@ -204,15 +200,13 @@ test("the map lights a module only where it still acts, with others off", () => 
   );
   const at = (id: string, ...off: string[]): string[] => acting(steps.get(id) ?? assert.fail(id), new Set(off));
   assert.deepEqual(at("review"), ["review", "quality", "security"]);
-  // The second reader is started by the review, the assessors and the list of the updates by the upkeep, and the pull request is said by the workflow.
+  // Who acts at a step only through other modules goes with them: `site/path.json` says through which.
   assert.deepEqual(at("review", "review"), ["quality"]);
   assert.deepEqual(at("whole", "upkeep"), ["setup"]);
   assert.deepEqual(at("end"), ["flow", "review", "lessons", "github"]);
   assert.deepEqual(at("end", "flow"), ["review"]);
-  // The earlier lessons are told as a work opens, and the workflow has the session write the new ones.
   assert.deepEqual(at("ask"), ["flow", "quality", "lessons"]);
   assert.deepEqual(at("ask", "flow"), ["quality"]);
-  // The gates run in a review and at the end of a work: with neither, a module's own do not.
   assert.deepEqual(at("review", "flow", "review"), []);
   assert.deepEqual(at("checks", "flow"), ["security"]);
   assert.deepEqual(at("checks", "flow", "review"), []);

@@ -21,7 +21,6 @@ import { test } from "node:test";
 
 isolateGit();
 
-/** The commit that a repository is on, as a check that passed on it at `ready` leaves it. */
 function checkedAt(repository: string, ready: Date): void {
   markChecked(repository, mustGit(repository, "rev-parse", "HEAD"), [], ready.getTime());
 }
@@ -41,7 +40,6 @@ test("a work closes on the commit that a check passed on, and on no later one", 
   workCheck(repository, () => {});
   workClose(repository, NOW, () => {});
   assert.equal(status(), "closed");
-  // A close that is run again goes on from where it stopped, and asks for no other check.
   assert.match(
     capture((log) => workClose(repository, NOW, log)),
     /is closed already/,
@@ -66,13 +64,11 @@ test("a status that says closed, and that the close did not write, closes nothin
   assert.throws(() => workClose(repository, NOW, () => {}), /`honsha work close` did not write it/);
   assert.equal(tryGit(remote, "--git-dir=.", "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
 
-  // Set back to open, the work closes as any other: after its checks, on the commit that they passed on.
   workReopen(repository, NOW, () => {});
   mustGit(repository, "commit", "--all", "--message", "docs(work): reopen 0001-add-login");
   assert.throws(() => workClose(repository, NOW, () => {}), { message: NOT_READY });
   closeOnYes(repository, NOW, () => {});
   assert.ok(tryGit(remote, "--git-dir=.", "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok);
-  // What the close wrote is closed already, and a file changed after it is not what the close wrote.
   assert.match(
     capture((log) => workClose(repository, NOW, log)),
     /is closed already/,
@@ -89,12 +85,11 @@ test("a close is taken up again for the change that it verified, and for no comm
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   const file = join(repository, "docs", "work", "0001-add-login.md");
-  // The push fails, and the work is left closed.
+  // No repository is there yet, so the push fails.
   assert.throws(() => closeOnYes(repository, NOW, () => {}), /the work is closed, and its push failed/);
   const closed = readFileSync(file, "utf8");
   mustGit(remote, "init", "--bare", "--initial-branch", "main");
 
-  // A commit that nobody verified came after: the close is not taken up again over it.
   commitFile(repository, "more.txt", "nobody checked this\n");
   assert.throws(() => workClose(repository, NOW, () => {}), /commits were made after the close/);
   assert.equal(tryGit(remote, "--git-dir=.", "rev-parse", "--verify", "refs/heads/work/0001-add-login").ok, false);
@@ -103,7 +98,6 @@ test("a close is taken up again for the change that it verified, and for no comm
   assert.throws(() => workClose(repository, NOW, () => {}), /commits were made after the close/);
   assert.throws(() => workCheck(repository, () => {}), /commits were made after the close/);
 
-  // Nor after the work was opened again and its file set back to what the close had left.
   workReopen(repository, NOW, () => {});
   writeFileSync(file, closed);
   assert.throws(() => workClose(repository, NOW, () => {}), /`honsha work close` did not write it/);
@@ -122,19 +116,18 @@ test("a close is taken up again only over the history that it verified, as it wa
   const pushFails = /the work is closed, and its push failed/;
   assert.throws(() => workClose(repository, NOW, () => {}), pushFails);
 
-  // The branch set back to before the commit that was verified: what would be pushed is not what was checked.
+  // Back to before the commit that was verified.
   mustGit(repository, "reset", "--mixed", "HEAD~2");
   assert.throws(() => workClose(repository, NOW, () => {}), /is not in this branch's history any more/);
   mustGit(repository, "reset", "--mixed", close);
   assert.throws(() => workClose(repository, NOW, () => {}), pushFails);
 
-  // A verified commit that the repository does not hold.
   recordClose(repository, "0001-add-login", closed, "0".repeat(40));
   assert.throws(() => workClose(repository, NOW, () => {}), /is not in this branch's history any more/);
   recordClose(repository, "0001-add-login", closed, mustGit(repository, "rev-parse", "HEAD~1"));
   assert.throws(() => workClose(repository, NOW, () => {}), pushFails);
 
-  // Commits that a merge brings in, where one takes the other back and the merge itself changes nothing.
+  // The merge itself changes nothing, so git's shorter history would leave these commits out.
   mustGit(repository, "switch", "--create", "side");
   commitFile(repository, "more.txt", "nobody checked this\n");
   mustGit(repository, "revert", "--no-edit", "HEAD");
@@ -189,7 +182,6 @@ test("a work takes a larger lane by a command, and a quick one gains the section
   ]);
   assert.match(raised, /^Do it\.$/m);
   assert.match(raised, /^Approved: <what the person decided, with its day>$/m);
-  // The index of when to consider what is named before a plan of the planned lane, by the command that asks for one.
   assert.match(shown, /^Before the plan, run `honsha topics`: /m);
   assert.throws(
     () => workLane(repository, "standard", () => {}),
@@ -237,7 +229,7 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   open(repository, "add-login");
   fillWork(repository, "0001-add-login");
   assert.throws(() => workReopen(repository, NOW, () => {}), /is open already/);
-  // Ready two hours and a half after the opening; the person answered two days later, in a time of their own.
+  // The two days that the person took to answer are not counted.
   checkedAt(repository, new Date(2026, 11, 6, 11, 30));
   workClose(repository, LATER, () => {});
   const file = join(repository, "docs", "work", "0001-add-login.md");
@@ -257,7 +249,7 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   commitFile(repository, "more.txt", "more\n");
   mustGit(repository, "commit", "--all", "--message", "reopen");
   const verified = mustGit(repository, "rev-parse", "--short", "HEAD");
-  // Ready three quarters of an hour after the reopening: the days that the work lay closed are not counted.
+  // Nor are the days that the work lay closed.
   checkedAt(repository, new Date(2026, 11, 9, 9, 45));
   const closing = new Date(2026, 11, 10, 9, 0);
   workClose(repository, closing, () => {});

@@ -1,7 +1,6 @@
-// The standard: what a project that has joined is best like, point by point, as docs/standard.md says it. Nothing asks for
-// a point: `honsha doctor` names the ones that the project lacks, with the way to each, and one that the person gave up
-// with its reason (`pointsOff`) is proposed no more. Each module says the points that it is competent for; here are the
-// ones on the documents and on the instructions.
+// The standard: what a project that has joined is best like, as docs/standard.md says it, with the points on the
+// documents and on the instructions here and the others in their modules. Nothing asks for a point: `honsha doctor`
+// names those that are lacking, and proposes none that the person gave up (`pointsOff`).
 
 import { readdirSync, readFileSync } from "node:fs";
 import { homedir } from "node:os";
@@ -18,7 +17,6 @@ import { givenUp, unmergedLines } from "./settings.ts";
 /** The most lines of the instructions that every session reads: Claude Code advises to stay under them. */
 const MOST_LINES = 200;
 
-/** The folders of `docs/` that the plugin's modules write in. */
 const PLUGIN_FOLDERS = new Set(["lessons", "project", "quality", "security", "work"]);
 
 const readme = (root: string): string | null =>
@@ -62,10 +60,7 @@ function folders(root: string): string | null {
   return `${named}${own.size > 5 ? ` and ${own.size - 5} more` : ""} ${own.size === 1 ? "holds" : "hold"} documents. What a session has to know is in \`${PROJECT_DOCS}/\`, and any other document is a file straight in \`docs/\`; of a research stays the decision with its reason, and git keeps the text`;
 }
 
-/**
- * The folder where Claude Code keeps what the sessions noted of a repository, by its name for the repository's main folder: the
- * worktrees share it.
- */
+/** Claude Code names the folder after the repository's main folder, so the worktrees share it. */
 function notesFolder(root: string): string {
   const main = worktrees(root)?.find((each) => each.main)?.folder ?? root;
   const settings = process.env.CLAUDE_CONFIG_DIR ?? join(homedir(), ".claude");
@@ -78,7 +73,7 @@ function knowledge(root: string): string | null {
   try {
     names = readdirSync(folder);
   } catch {
-    // No session noted a thing here, or the folder is not to be read: nothing is known to be kept there.
+    // No session noted a thing here, or the folder cannot be read.
     return null;
   }
   const count = names.filter((name) => name.endsWith(".md") && name !== "MEMORY.md").length;
@@ -100,11 +95,9 @@ export const standardLines = ({ root }: Project): Line[] => [
   point("knowledge", "what the sessions learnt, in the repository", knowledge(root)),
 ];
 
-/** Said under the lines, where a point is lacking. */
 export const NOTHING_ASKED =
   "ok       nothing asks for a point of the standard, which are the lines on what the project is best like: one that does not serve it the person gives up, with the reason, under `pointsOff` in honsha.json";
 
-/** Has the lines say which points the person gave up, and why, in place of how they stand. */
 export function withoutGivenUp(lines: Line[], project: Project): Line[] {
   const given = givenUp(project);
   const { off } = given;

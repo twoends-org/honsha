@@ -23,7 +23,6 @@ function said(run: (log: (line: string) => void) => void): string[] {
   return lines;
 }
 
-/** A project, with what each step says there. */
 function project() {
   const repository = joinedProject();
   return {

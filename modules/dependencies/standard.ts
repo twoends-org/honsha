@@ -11,30 +11,27 @@ import { shownName } from "../../base/text.ts";
 import { namesPackages } from "./outdated.ts";
 import { settingsOf } from "./settings.ts";
 
-/** The files of these names that git holds. */
 const named = (tracked: string[], name: RegExp): string[] => tracked.filter((file) => name.test(basename(file)));
 
-/** The text of each: none through a symbolic link, which may lead out. */
+/** Reads none through a symbolic link, which may lead out. */
 const textsOf = (root: string, files: string[]): string[] =>
   files.filter((file) => kindIn(root, file) === "file").map((file) => readFileSync(join(root, file), "utf8"));
 
-/** The groups of a `package.json` whose versions are the project's to choose: a peer's is its user's. */
+/** Not `peerDependencies`: a peer's version is its user's to choose. */
 const GROUPS = ["dependencies", "devDependencies", "optionalDependencies"];
 
-/** One version, which lets no other in. */
 const EXACT = /^[=v]?\d+\.\d+\.\d+(?:[-+][\w.+-]+)?$/;
 
 /**
- * Whether a manifest lets another version of the package in: `^1.2.3`, `1.x`, `>=2`, `latest`, also where it names the
- * registry, as `npm:b@^1.2.3` and `jsr:^1.2.3`. An address, a folder or a word of the package manager's, as
- * `workspace:*`, is no version.
+ * True of `^1.2.3`, `1.x`, `>=2` and `latest`, also after the name of a registry, as in `npm:b@^1.2.3`. An address, a
+ * folder or a word of the package manager's, as `workspace:*`, is no version.
  */
 function isRange(version: string): boolean {
   const own = version.trim().replace(/^(?:npm|jsr):(?:@[^/@]+\/)?(?:[^@/]+@)?/, "");
   return !/[:/]/.test(own) && !EXACT.test(own);
 }
 
-/** What a `package.json` holds. One that does not parse holds nothing here: the package manager stops on it and says so. */
+/** One that does not parse holds nothing here: the package manager stops on it and says so. */
 function manifestIn(text: string): Record<string, unknown> {
   try {
     return asObject(JSON.parse(text));
@@ -43,7 +40,7 @@ function manifestIn(text: string): Record<string, unknown> {
   }
 }
 
-/** What a manifest gives versions to: its groups, and the catalogs that Bun keeps there, whose versions other manifests take. */
+/** Bun keeps its catalogs in a `package.json`, and other manifests take their versions from there. */
 const versionsIn = (manifest: Record<string, unknown>): unknown[] => [
   ...GROUPS.map((group) => manifest[group]),
   ...[manifest, asObject(manifest.workspaces)].flatMap(({ catalog, catalogs }) => [
@@ -53,8 +50,8 @@ const versionsIn = (manifest: Record<string, unknown>): unknown[] => [
 ];
 
 /**
- * The dependencies of a manifest that are given as a range. A package of the repository itself is no exception: whether one
- * that is asked at any version comes from there or from the registry is each package manager's to decide.
+ * A package of the repository itself is no exception: whether one that is asked at any version comes from there or from
+ * the registry is each package manager's to decide.
  */
 const rangesIn = (manifest: Record<string, unknown>): string[] =>
   versionsIn(manifest).flatMap((versions) =>
@@ -63,7 +60,7 @@ const rangesIn = (manifest: Record<string, unknown>): string[] =>
     ),
   );
 
-/** The same in the catalogs of a `pnpm-workspace.yaml` or a `.yarnrc.yml`: a name and a version a line. */
+/** Reads the catalogs of a `pnpm-workspace.yaml` or a `.yarnrc.yml`: a name and a version a line. */
 function rangesOfCatalogs(text: string): string[] {
   let isCatalog = false;
   return text.split("\n").flatMap((line) => {
@@ -83,7 +80,7 @@ function exactVersions(root: string, manifests: string[], catalogs: string[]): s
   return `${names.length} ${names.length === 1 ? "is" : "are"} given as a range, as ${shown}: an update of the lockfile may then take a version that nobody chose`;
 }
 
-/** The package managers that can refuse a young version, each by its lockfile, with where the setting is and its name. */
+/** The package managers that can refuse a young version, each with the setting for it. */
 const WAITS = [
   {
     lockfile: /^pnpm-lock\.yaml$/,
@@ -108,8 +105,8 @@ export function standardLines(project: Project): Line[] {
   const tracked = mustGitNames(root, "ls-files");
   if (!tracked.some(namesPackages)) return [];
   const waits = WAITS.filter(({ lockfile }) => tracked.some((file) => lockfile.test(basename(file))));
-  // A wait of 0, whatever unit or comment follows it, is none. How long another is no line judges, nor which folders it
-  // reaches: each package manager counts in its own unit, and looks for its settings in its own way.
+  // A wait of 0, whatever unit or comment follows it, is none. No line judges how long another is, nor which folders it
+  // reaches: each package manager has its own unit, and its own way to look for its settings.
   const young = waits.filter(({ file, key }) => {
     const wait = new RegExp(`^[ \\t]*"?${key}"?[ \\t]*[:=][ \\t]*["']?(?!0+(?![\\d.]))[^\\s"'#;]`, "m");
     return !textsOf(root, named(tracked, file)).some((text) => wait.test(text));

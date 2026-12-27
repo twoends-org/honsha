@@ -7,21 +7,20 @@ import type { Package } from "../../base/module.ts";
 import { scanPackages } from "./scan.ts";
 import { slashes } from "../../base/text.ts";
 
-/** The packages of a tree, or why nothing is known of them. What the scanner printed is kept in `keep`. */
+/** `keep` is the folder that keeps what the scanner printed. */
 export function packagesIn(tree: string, keep: string, scan = scanPackages): Package[] | { why: string } {
   const { state, detail, log } = scan(tree, keep);
   if (state === "nothing") return [];
   if (state === "failed") return { why: `osv-scanner did not run to its end (${detail}): \`${log}\`` };
   if (log === null) return { why: detail };
-  // The scanner names a file by its whole path. Both paths are taken by their one name: a temporary folder is often
-  // reached through a link, or written in a short form.
+  // The scanner names a file by its whole path, and a temporary folder is often reached through a link, or written in a
+  // short form: both paths are resolved.
   const from = realpathSync.native(tree);
   return readPackages(readFileSync(log, "utf8"), log, (path) => slashes(relative(from, realpathSync.native(path))));
 }
 
 /**
- * Reads the report that `osv-scanner --format json --all-packages` printed, which `file` names. `from` gives the path
- * of a file that the report names as the project knows it, since the scanner writes it whole.
+ * `file` names the report in an error, and `from` turns a whole path of the report into one from the project's root.
  */
 function readPackages(report: string, file: string, from: (path: string) => string): Package[] {
   return asList(parseObject(report, file, "as OSV-Scanner prints its report").results)

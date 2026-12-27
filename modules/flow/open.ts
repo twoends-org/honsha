@@ -32,12 +32,10 @@ import {
 
 const TEMPLATE = join(import.meta.dirname, "work.md");
 
-/** The names that works already have, as files here and on the default branch, and as branches here or on a remote. */
 function takenNames(root: string, defaultBranch: string): string[] {
   const folder = join(root, WORK_FOLDER);
   const files = kindIn(root, WORK_FOLDER) === "folder" ? readdirSync(folder).map(named) : [];
-  // A folder that starts a work from another branch, as a worktree's, may be behind the default one, which holds the
-  // works that were merged: their branches may be gone.
+  // The folder may be behind the default branch, whose files alone tell of a merged work once its branch is gone.
   const merged = (git(root, "ls-tree", "--name-only", `refs/heads/${defaultBranch}`, `${WORK_FOLDER}/`) ?? "")
     .split("\n")
     .map((path) => named(path.slice(WORK_FOLDER.length + 1)));
@@ -54,13 +52,12 @@ interface NewWork {
   title?: string;
   /** What the work answers, as the person named it: an entry of a list of theirs, an issue, a ticket. */
   reference?: string;
-  /** When the work is opened: its file gives the moment, on this machine's clock. */
   now: Date;
 }
 
 /**
- * Deletes the branch that a work started from, where it held nothing of its own and follows no other, as a new
- * worktree's does: the work has left it, and it held nothing that the default branch lacks.
+ * Deletes the branch that a work started from, as a new worktree's; git keeps it where it holds commits of its own. One
+ * that follows another branch was not made for the worktree alone, and stays.
  */
 function dropStart(root: string, branch: string, log: Log): void {
   if (git(root, "for-each-ref", "--format=%(upstream)", `refs/heads/${branch}`) !== "") return;
@@ -72,13 +69,11 @@ function dropStart(root: string, branch: string, log: Log): void {
   );
 }
 
-/** What a plan of the planned lane is written after: the cards of the practice, where a module that is on has one. */
 const beforePlanned = ({ profile }: Project): string[] =>
   cardsOf(modulesOn(profile), "card").length === 0
     ? []
     : ["Before the plan, run `honsha topics`: the plan names what of it bears on this work."];
 
-/** What a session does where a work cannot start, in a folder that may be a worktree. */
 function startFrom(defaultBranch: string): string {
   return `switch to ${defaultBranch} first, or, where another folder has it, to its commit: \`git switch --detach ${defaultBranch}\``;
 }
@@ -100,8 +95,8 @@ export function workNew(folder: string, { slug, lane, title, reference, now }: N
       `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch of this repository: the person corrects \`defaultBranch\` there`,
     );
   }
-  // A work starts at the default branch's commit: from that branch, or from one that holds nothing of its own, as
-  // the branch of a new worktree does, where the default one cannot be taken out since another folder has it.
+  // A work starts from the default branch, or from a new worktree's that holds nothing of its own: the default one
+  // cannot be taken out there, since another folder has it.
   const { defaultBranch } = profile;
   const current = git(root, "branch", "--show-current") ?? "";
   const elsewhere = current !== defaultBranch;
@@ -130,7 +125,7 @@ export function workNew(folder: string, { slug, lane, title, reference, now }: N
     opened: momentOf(now),
   });
   if (lane === "quick") for (const section of NOT_IN_QUICK) text = removeSection(text, `## ${section}`);
-  // The work's trace of what it answers: the plugin reads nothing there.
+  // The plugin itself never reads the reference.
   if (reference !== undefined) {
     text = text.replace(/^- Branch: .*$/m, (entry) => `${entry}\n- Reference: ${reference.trim()}`);
   }
@@ -158,11 +153,6 @@ export function workNew(folder: string, { slug, lane, title, reference, now }: N
   if (lane === "planned") for (const line of beforePlanned(project)) log(line);
 }
 
-/**
- * `honsha work lane <lane>`: the current work takes a larger lane, as it does when a case of that lane appears in it.
- * A work that was quick gains the sections that its file lacks, and its plan then waits for the person's approval as
- * any other does: the edit gate reads the same file.
- */
 export function workLane(folder: string, lane: string, log: Log): void {
   const project = projectAt(folder);
   const { root } = project;

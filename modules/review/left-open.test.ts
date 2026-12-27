@@ -11,7 +11,6 @@ isolateGit();
 
 const KEPT = "review/0007-add-login/security-reviewer-report.md";
 
-/** The record that the plugin writes of one round. */
 function recordOf(reports: Round["reports"], anyoneReads = false): string[] {
   const round: Round = {
     round: 1,
@@ -37,7 +36,6 @@ const REPORTS: Round["reports"] = {
 };
 
 const NONE = { findings: [], held: null };
-/** A project where the plugin keeps nothing yet. */
 const bare = (): Project => projectAt(joinedProject());
 
 test("what the last round left open is read from what the review writes, with its reviewer and its part", () => {

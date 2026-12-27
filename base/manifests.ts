@@ -1,6 +1,5 @@
 // The files of dependencies by their names, in any ecosystem: the one list for the scans and for the security review.
 
-/** The lockfiles by name, in any ecosystem: the files that hold the versions which a package manager chose. */
 const LOCKFILES = [
   // JavaScript
   "package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|deno\\.lock",
@@ -21,7 +20,10 @@ const LOCKFILES = [
   "osv-scanner-custom\\.json",
 ];
 
-/** The manifests, and the package manager's own settings, which choose where its packages come from. */
+/**
+ * With the package manager's own settings, which choose where packages come from, and pnpm's hooks, which can write a
+ * package's dependencies again.
+ */
 const MANIFESTS = [
   // JavaScript
   "package\\.json|pnpm-workspace\\.yaml|\\.npmrc|\\.yarnrc[^/]*|\\.pnpmfile\\.[cm]js|deno\\.jsonc?|bunfig\\.toml",
@@ -44,20 +46,15 @@ const MANIFESTS = [
 const ofNames = (names: string[]): RegExp => new RegExp(`(^|/)(${names.join("|")})$`);
 
 /**
- * The files that decide what an install brings in, by name and in any ecosystem: manifests, lockfiles, the package
- * manager's own settings, and pnpm's hooks, which can write a package's dependencies and the settings again. A work
- * that changes one has the project's dependencies scanned, and is read for security: this is the one list for both.
- * It holds what OSV-Scanner's documentation, and that of the library by which it reads, name as a lockfile or a
- * manifest, and `deno.lock`; a test has the names.
+ * What OSV-Scanner's documentation, and that of the library by which it reads, name as a lockfile or a manifest, and
+ * `deno.lock`. A change of one has the dependencies scanned, and is read for security.
  */
 export const DEPENDENCY_FILE = ofNames([...LOCKFILES, ...MANIFESTS]);
 
 const LOCKFILE = ofNames(LOCKFILES);
 
-/** Whether a file has the name of a lockfile. */
 export const isLockfile = (file: string): boolean => LOCKFILE.test(file);
 
-/** Whether a path is a file that names the project's dependencies. */
 export function isDependencyFile(path: string): boolean {
   return DEPENDENCY_FILE.test(path);
 }

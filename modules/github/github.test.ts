@@ -10,7 +10,6 @@ isolateGit();
 // The person who runs the tests may have named a host of theirs.
 delete process.env.GH_HOST;
 
-/** What the machine's SSH says of a name: these are github.com, and any other is its own host. */
 const WORK = ["github.com-work", "github.com_work", "github.work", "work", "GitHub-Work"];
 const hostnameOf = (name: string): string => (WORK.includes(name) ? "github.com" : name);
 const unasked = (name: string): string => assert.fail(`SSH was asked of ${name}`);
@@ -25,7 +24,6 @@ test("gh is told of a repository on GitHub's own hosts, by the remote's address"
     "github.com:octo/hello.js",
     "ssh://git@ssh.github.com:443/octo/hello.js.git",
   ])
-    // Whatever other host is the person's own.
     assert.deepEqual(
       namedBy(address, "github.example.com", unasked),
       { GH_HOST: "github.com", GH_REPO: "octo/hello.js" },
@@ -86,7 +84,7 @@ test("an address that names no repository of a host, or hides its host, is told 
     );
 });
 
-/** What `ssh -G` gives: the settings of a name, or why it cannot read its configuration. */
+/** What `ssh -G` prints for a name. */
 const ssh = (name: string): SpawnSyncReturns<string> =>
   (name === "broken"
     ? { status: 255, stdout: "", stderr: "config: line 1: Bad configuration option\n" }
@@ -96,7 +94,6 @@ const ssh = (name: string): SpawnSyncReturns<string> =>
         stderr: "",
       }) as SpawnSyncReturns<string>;
 
-/** What gh is started with, and told, for a question of the repository `me/hello` on `host`. */
 const question = (host: string): [string, NodeJS.ProcessEnv] => [
   "gh api repos/{owner}/{repo}",
   { GH_HOST: host, GH_REPO: "me/hello" },
@@ -140,7 +137,6 @@ test("the questions are of the repository of `origin`, whatever other remotes th
   assert.deepEqual(toldOf(enterprise), [question("github.example.com")]);
 });
 
-/** Starts `ssh -G` alone, as above. */
 const startsSsh: typeof spawner = () => (args) => ssh(args[0] ?? "");
 
 test("a pull request is opened on the repository of `origin`, and not on the one that it was forked from", () => {
