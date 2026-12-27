@@ -2,6 +2,7 @@
 // tests that run a scanner itself.
 
 import assert from "node:assert/strict";
+import type { Line } from "../../base/report.ts";
 import { skippedWithout } from "../../base/testing.ts";
 import { type Scan, vulnerabilitiesGate } from "./change.ts";
 import security from "./module.ts";
@@ -21,5 +22,16 @@ export function scanningWith<Result>(scan: Scan, act: () => Result): Result {
     return act();
   } finally {
     gate.run = run;
+  }
+}
+
+/** As `scanningWith`, of what the module says in the review of the upkeep: no test asks a host. */
+export function upkeepSaying<Result>(lines: Line[], act: () => Result): Result {
+  const said = security.upkeep;
+  security.upkeep = () => ({ project: lines, machine: [] });
+  try {
+    return act();
+  } finally {
+    security.upkeep = said;
   }
 }

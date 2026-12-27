@@ -15,7 +15,7 @@ const github: Module = {
   competences: [
     "Which addresses are GitHub's, an Enterprise server's among them",
     "Who can read the repository there, and the settings that the plugin wants there, read and put right: the merge, the default branch, the warnings of vulnerable dependencies",
-    "What GitHub warns of in the dependencies, its open Dependabot alerts, for the review of the upkeep",
+    "What GitHub warns of in the dependencies, its open Dependabot alerts, and in the code, those of CodeQL, for the review of the upkeep",
     "How the pull request of a change is opened on the repository of `origin`, and given another text",
     "Which commands of gh a session may run, to read and to work on a pull request: every other is refused, a merge, an approval, the settings and the sign-in among them",
   ],
@@ -32,6 +32,7 @@ const github: Module = {
       runs: () => commands().RUNS,
     },
     warnings: "Dependabot alerts",
+    scan: "CodeQL",
     holds: (address) => code().isGitHub(address),
     asked: (root, seconds) => code().asked(root, seconds),
     propose: (change) => code().propose(change),

@@ -4,18 +4,28 @@ import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
 import { shownName } from "../../base/text.ts";
 
-/** Between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. */
-const word = (words: string): RegExp => new RegExp(`(^|[/._-])(${words})([/._-]|$)`, "i");
+/** No path of git holds it, so a hyphen of the path's own parts no word: `cost-per-mission` is no `permission`. */
+const PARTED = "\0";
+
+/**
+ * Between separators, so that `auth` is found in `src/auth/login.ts` and not in `author.ts`. A word may be parted
+ * itself, as `worded` leaves the `signin` of `SignInForm`.
+ */
+const word = (words: string): RegExp =>
+  new RegExp(`(^|[/._${PARTED}-])(${words.replaceAll(/[a-z](?=[a-z])/g, `$&${PARTED}?`)})([/._${PARTED}-]|$)`, "i");
 
 /**
  * Parts the words that capitals and digits join, so that `AuthService`, `JWTValidator` and `oauth2` hold the words that
- * `auth_service.py` or `login-form.tsx` would.
+ * `auth_service.py` or `login-form.tsx` would. `ſ` and the sign of the kelvin are the letters that `folded` makes of them.
  */
 function worded(path: string): string {
+  const between = `$1${PARTED}$2`;
   return path
-    .replaceAll(/([a-z0-9])([A-Z])/g, "$1-$2")
-    .replaceAll(/([A-Z])([A-Z][a-z])/g, "$1-$2")
-    .replaceAll(/([A-Za-z])(\d)/g, "$1-$2");
+    .replaceAll("\u017f", "s")
+    .replaceAll("\u212a", "K")
+    .replaceAll(/([a-z0-9])([A-Z])/g, between)
+    .replaceAll(/([A-Z])([A-Z][a-z])/g, between)
+    .replaceAll(/([A-Za-z])(\d)/g, between);
 }
 
 /**
@@ -40,7 +50,7 @@ const SENSITIVE_WORDS: [RegExp, string][] = [
 ];
 
 /** What a path cannot show belongs to the planned lane, which is always read for security. */
-const SENSITIVE: [RegExp, string][] = [
+const SENSITIVE_NAMES: [RegExp, string][] = [
   [/(^|\/)\.env[^/]*$/, "secrets or cryptography"],
   [HOST_FOLDER, "CI or deployment"],
   [PIPELINE_FILE, "CI or deployment"],
@@ -59,18 +69,29 @@ const SENSITIVE: [RegExp, string][] = [
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
+/** git tells capitals apart, and a disk of Windows or of macOS does not: there `Hooks/` lands in `hooks/`. */
+const IN_ANY_CAPITALS = SENSITIVE_NAMES.map(([pattern, reason]): [RegExp, string] => [
+  new RegExp(pattern, "i"),
+  reason,
+]);
+
+/** By way of the capitals, so that `ſ` counts as the `s` that a disk of macOS takes it for. */
+const folded = (path: string): string => path.toUpperCase().toLowerCase();
+
 export function sensitiveReasons(paths: string[], listed: string[], shown = 3): string[] {
   const byReason = new Map<string, string[]>();
   const add = (reason: string, path: string): void => {
     byReason.set(reason, [...(byReason.get(reason) ?? []), path]);
   };
+  const inProfile = listed.map(folded);
   for (const path of paths) {
-    const inProfile = listed.find((entry) => path === entry || path.startsWith(entry.replace(/\/*$/, "/")));
-    if (inProfile !== undefined) add("listed in the profile's `sensitivePaths`", path);
+    const plain = folded(path);
+    if (inProfile.some((entry) => plain === entry || plain.startsWith(entry.replace(/\/*$/, "/"))))
+      add("listed in the profile's `sensitivePaths`", path);
     const words = worded(path);
     const builtIn =
       (NAMED_ONLY.test(path) ? undefined : SENSITIVE_WORDS.find(([pattern]) => pattern.test(words))) ??
-      SENSITIVE.find(([pattern]) => pattern.test(path));
+      IN_ANY_CAPITALS.find(([pattern]) => pattern.test(plain));
     if (builtIn !== undefined) add(builtIn[1], path);
   }
   return [...byReason].map(

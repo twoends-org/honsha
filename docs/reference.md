@@ -60,7 +60,7 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 | `verify`                  | `[]`     | The commands that check the project, in order.                                                                           |
 | `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                       |
 | `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                                      |
-| `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                            |
+| `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security, whatever the capitals of their names.                      |
 | `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, each with the reason.                                                         |
 | `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                            |
 | `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                         |

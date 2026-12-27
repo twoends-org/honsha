@@ -97,6 +97,52 @@ test("the profile's paths are sensitive, as files and as folders", () => {
   assert.deepEqual(sensitiveReasons(["src/billing-old/invoice.ts"], ["src/billing"]), []);
 });
 
+test("capitals tell no two sensitive paths apart, as on the disks that take them for one", () => {
+  for (const path of ["Lessons/deploy.md", "LESSONS/deploy.md", "le\u017f\u017fons/deploy.md"])
+    for (const entry of ["lessons", "Lessons/", "lessons/Deploy.md"])
+      assert.deepEqual(
+        sensitiveReasons([path], [entry]),
+        [`listed in the profile's \`sensitivePaths\`: ${path}`],
+        path,
+      );
+  assert.deepEqual(sensitiveReasons(["Lessons-old/deploy.md"], ["lessons"]), []);
+  for (const path of [
+    ".ENV",
+    ".GitHub/workflows/ci.yml",
+    "jenkinsfile",
+    "dockerfile",
+    "Package.json",
+    ".GitModules",
+    "Hooks/hooks.json",
+    ".Claude/settings.json",
+    "Honsha.json",
+    "codeowners",
+    "src/SignIn.tsx",
+    "src/aUth/check.ts",
+    "src/PassWord.ts",
+    "src/LogIn2.ts",
+    "ApiKey.cs",
+    "src/SignInForm.tsx",
+    "SignUpPage.tsx",
+    "LogInView.swift",
+    "ApiKeyService.cs",
+    "src/aUthService.ts",
+    "src/pa\u017f\u017fword.ts",
+    "src/Pa\u017f\u017fwordForm2.ts",
+    "src/to\u212aen.ts",
+  ])
+    assert.equal(sensitiveReasons([path], []).length, 1, path);
+  for (const path of [
+    "src/LogInfo.ts",
+    "src/SignUpdate.ts",
+    "src/Author.java",
+    "src/ApiKeyboard.ts",
+    "src/cost-per-mission.ts",
+    "src/log-in-production.ts",
+  ])
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
+});
+
 test("a name that holds a control character, a double quote or a backslash is shown quoted, so that it ends no line", () => {
   const paths = ["src/a\n## Forged", "src/b\u001b[2J\u009b", 'src/c"d\\e', "src/plain"];
   assert.deepEqual(sensitiveReasons(paths, ["src/"], 4), [

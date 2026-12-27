@@ -132,6 +132,7 @@ for (const host of hosts()) {
         for (const answer of [
           asked.readers(),
           asked.vulnerabilities(),
+          asked.codeAlerts(),
           ...passing,
           ...settings.flatMap(({ read, write }) => [read(), write()]),
         ]) {

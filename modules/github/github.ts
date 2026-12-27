@@ -3,7 +3,7 @@
 import { git } from "../../base/git.ts";
 import { type Answer, type Ask, asker, spawner, unknownBy } from "../../base/host.ts";
 import type { Asking, Proposal } from "../../base/module.ts";
-import { alertsBy } from "./alerts.ts";
+import { alertsBy, codeAlertsBy } from "./alerts.ts";
 import { either, REPOSITORY, settingsBy } from "./settings.ts";
 
 /** A GitHub Enterprise server is known only by a name that says so, as `github.example.com`. */
@@ -77,6 +77,7 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
     readers: () => either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone"),
     settings: (branch) => settingsBy(ask, branch),
     vulnerabilities: () => alertsBy(ask),
+    codeAlerts: () => codeAlertsBy(ask),
   };
 }
 

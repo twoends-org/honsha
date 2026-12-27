@@ -15,8 +15,8 @@ such change. Each test that holds a form says so.
 - A text, and a key as `package`, may hold what a stranger wrote: it is data, on one line and with no control character.
 - An `open` is an assessment that counts findings and that no review of the upkeep in this clone has read: once one is
   recorded the line goes, and `upkeep all` gives it still.
-- A `finding`, an `open` or a `held` may tell of a weakness that is still there: a program puts it nowhere that others read
-  than those who work on the project.
+- A `finding`, an `alert` among them, an `open` or a `held` may tell of a weakness that is still there: a program puts it
+  nowhere that others read than those who work on the project.
 
 ## `honsha doctor --json` and `honsha upkeep [all] --json`
 
@@ -42,6 +42,8 @@ The words of the doctor are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`
 | `gone`     | One that the person took and that is not found any more                                                                                           | `package`, `vulnerability`                                                                                                                                                                                                |
 | `scan`     | The scan of the dependencies: `hole` where it read nothing, `ok` where it found none                                                              | –                                                                                                                                                                                                                         |
 | `host`     | Why it is not known what the project's host warns of in its dependencies                                                                          | `stands`: true where the host's answer says that it stays so until somebody changes something, as where they are off, and where the plugin does not know the host. False does not say that it passes: the `text` says why |
+| `alert`    | An open alert of the host's own scan of the code, as CodeQL's on GitHub: a `finding`                                                              | `number`, by which the host names it, as a text; `severity`: `critical`, `high`, `medium`, `low`, or `none` where the rule is not of security                                                                             |
+| `code`     | That scan: `ok` where it has no open alert, or the project names no host, and `unknown` where what it finds is not known                          | `stands`, as of `host`, and false where it is `ok`                                                                                                                                                                        |
 | `lesson`   | A lesson that the project learnt                                                                                                                  | `topic`, `lesson`                                                                                                                                                                                                         |
 | `standard` | A point of [the standard](standard.md), of the doctor alone: where it is `missing`, nothing asks for it; where it is `off`, the person gave it up | `name`; `title`, the point in a few words, which is not always how the `text` begins                                                                                                                                      |
 

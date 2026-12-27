@@ -29,7 +29,7 @@ each key is for and its default.
 | `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
 | `coverageMinimum`         | `quality`      | more than 0, and 100 at most                                                                                                                       |
 | `qualityAssessmentDays`   | `quality`      | whole days, or 0 where no assessment is asked                                                                                                      |
-| `sensitivePaths`          | `security`     | paths from the root, with `/`: no pattern, no `./` or `/` first, no `..`                                                                           |
+| `sensitivePaths`          | `security`     | paths from the root, with `/`: no pattern, no `./` or `/` first, no `..`; compared without telling capitals apart                                  |
 | `securityAssessmentDays`  | `security`     | as `qualityAssessmentDays`                                                                                                                         |
 | `acceptedVulnerabilities` | `security`     | objects of `id`, `package` and `accepted` and no other key, each text on one line                                                                  |
 | `outdated`                | `dependencies` | commands, each on one line                                                                                                                         |

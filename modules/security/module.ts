@@ -21,6 +21,7 @@ const security: Module = {
     "Secrets, looked for in every commit as it is made and in the commits of a change (gitleaks)",
     "Known vulnerabilities that a change brings in with its dependencies (OSV-Scanner), and those that the person took",
     "Those that the project holds today, by the scan of the folder and by the warnings of the host, for the review of the upkeep",
+    "What the host's own scan of the code found and nobody closed, for the same review",
     "The assessment of the whole project's security",
     "What stays off a repository that anyone can read",
   ],
@@ -75,7 +76,7 @@ const security: Module = {
       confidential: true,
     },
   ],
-  upkeep: (at) => ({ project: project().upkeepOfDependencies(at), machine: [] }),
+  upkeep: (at) => ({ project: [...project().upkeepOfDependencies(at), ...project().upkeepOfCode(at)], machine: [] }),
   packages: (tree, keep) => (load("./packages.ts") as typeof import("./packages.ts")).packagesIn(tree, keep),
 };
 

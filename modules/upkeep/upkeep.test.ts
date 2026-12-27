@@ -17,7 +17,7 @@ import {
   temporaryOrigin,
   temporaryRepository,
 } from "../../base/testing.ts";
-import { withOsv } from "../security/testing.ts";
+import { upkeepSaying, withOsv } from "../security/testing.ts";
 import { lastUpkeepReview, recordUpkeepReview } from "./last-review.ts";
 import { upkeep, upkeepRecord } from "./upkeep.ts";
 import { test } from "node:test";
@@ -273,13 +273,20 @@ test("what the closed works left is said with the name of each, and what their f
   ]);
 });
 
-test("where anyone can read the repository, or a reviewer's words were held back, a line says where its security is told", () => {
-  const rule = /^what a security reviewer or assessor found and nobody corrected, .* is told in the session alone; /;
+test("where anyone can read the repository, a reviewer's words were held back or the host's scan has an open alert, a line says where its security is told", () => {
+  const rule =
+    /^what a security reviewer or assessor, or the host's scan of the code, found and nobody corrected, .* is told in the session alone; /;
   const said = (repository: string): number =>
     of(printed(repository).project, "ok").filter((line) => rule.test(line)).length;
   assert.equal(said(projectWithWorks()), 1);
   bareMachine();
-  assert.equal(said(joinedProject({ public: false })), 0);
+  const hidden = joinedProject({ public: false });
+  assert.equal(said(hidden), 0);
+  const alert = { line: "finding  Example (Scan), alert 12 (high): A hole, at a.ts:7", about: "alert" };
+  assert.equal(
+    upkeepSaying([alert], () => said(hidden)),
+    1,
+  );
   assert.equal(said(joinedProject({ public: true })), 1);
   assert.equal(said(joinedProject()), 1);
   const assessed = joinedProject({ public: false });

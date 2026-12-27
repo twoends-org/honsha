@@ -1,6 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { alertsBy } from "./alerts.ts";
+import type { Answer } from "../../base/host.ts";
+import { alertsBy, codeAlertsBy } from "./alerts.ts";
 
 const ID = "GHSA-aaaa-bbbb-cccc";
 
@@ -94,6 +95,84 @@ test("none is said only where GitHub said so: an answer that failed, or in anoth
     alert().replace("first_patched_version", "another_name"),
   ])
     assert.deepEqual(answered(`${alert()}\n${wrong}\n`), {
+      unknown: "GitHub gave an alert in a form that the plugin does not read",
+    });
+});
+
+const inCode = ({
+  number = 12 as unknown,
+  id = "js/injection" as unknown,
+  description = "Text of a request reaches a command" as unknown,
+  severity = "high" as unknown,
+  location = { path: "src/run.ts", start_line: 7 } as unknown,
+} = {}): string => JSON.stringify({ number, rule: { id, description, security_severity_level: severity }, location });
+
+const NEVER_READ: Answer = {
+  status: 1,
+  stdout: "",
+  stderr:
+    'gh: no analysis found (HTTP 404)\ngh: This API operation needs the "admin:repo_hook" scope. To request it, run: …\n',
+};
+const read = (stdout: string): Answer => ({ status: 0, stdout, stderr: "" });
+
+/** `analyses` is what GitHub answers of the times that CodeQL read the default branch. */
+function codeAlerts(
+  alerts: Answer,
+  analyses = read("1\n"),
+  branch = read("main\n"),
+): { said: ReturnType<typeof codeAlertsBy>; asked: string[] } {
+  const asked: string[] = [];
+  const said = codeAlertsBy((args) => {
+    const path = args.find((each) => each.startsWith("repos/")) ?? "";
+    asked.push(path);
+    if (path.includes("/analyses?")) return analyses;
+    return path.includes("/alerts?") ? alerts : branch;
+  });
+  return { said, asked };
+}
+
+test("the open alerts of CodeQL are asked for, and each is said with its rule, its severity and its place", () => {
+  const { said, asked } = codeAlerts(read(`${inCode()}\n${inCode({ number: 13, severity: null })}\n`));
+  const first = {
+    number: 12,
+    rule: "js/injection",
+    title: "Text of a request reaches a command",
+    gravity: "high",
+    file: "src/run.ts",
+    line: 7,
+  };
+  assert.deepEqual(said, [first, { ...first, number: 13, gravity: null }]);
+  assert.deepEqual(asked, ["repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100"]);
+});
+
+test("that CodeQL has no open alert is said only where it read the default branch", () => {
+  assert.deepEqual(codeAlerts(read(""), read("1\n"), read("release/2&3\n")), {
+    said: [],
+    asked: [
+      "repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100",
+      "repos/{owner}/{repo}",
+      "repos/{owner}/{repo}/code-scanning/analyses?tool_name=CodeQL&ref=refs%2Fheads%2Frelease%2F2%263&per_page=1",
+    ],
+  });
+  const never = { unknown: "it never read the code of the default branch", stands: true };
+  assert.deepEqual(codeAlerts(read(""), read("0\n")).said, never);
+  assert.deepEqual(codeAlerts(read(""), NEVER_READ).said, never);
+  assert.deepEqual(codeAlerts(NEVER_READ).said, never);
+  const silent = { status: null, stdout: "", stderr: "it gave no answer" };
+  assert.deepEqual(codeAlerts(read(""), silent).said, { unknown: "it gave no answer" });
+  assert.deepEqual(codeAlerts(read(""), read("1\n"), silent).said, { unknown: "it gave no answer" });
+  const off = "gh: Advanced Security must be enabled for this repository to use code scanning. (HTTP 403)";
+  assert.deepEqual(codeAlerts({ status: 1, stdout: "", stderr: `${off}\n` }).said, { unknown: off, stands: true });
+  for (const wrong of [
+    "{",
+    inCode({ number: "12" }),
+    inCode({ id: null }),
+    inCode({ description: "" }),
+    inCode({ severity: "grave" }),
+    inCode({ location: null }),
+    inCode({ location: { path: "src/run.ts" } }),
+  ])
+    assert.deepEqual(codeAlerts(read(`${inCode()}\n${wrong}\n`)).said, {
       unknown: "GitHub gave an alert in a form that the plugin does not read",
     });
 });

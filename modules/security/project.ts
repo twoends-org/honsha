@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hostOf } from "../../base/host.ts";
-import type { Measured, Warning } from "../../base/module.ts";
+import type { Asking, CodeAlert, Host, Measured, Missed } from "../../base/module.ts";
 import type { Project } from "../../base/project.ts";
 import type { Fact, Line } from "../../base/report.ts";
 import { oneLine } from "../../base/text.ts";
@@ -31,27 +31,25 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
   return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8"), scan.log) : [];
 }
 
-/**
- * Null where the project has no host. `warnings` is null where they are not known, and `unknown` then says why, in a
- * line that `stands` where it stays so until somebody changes something.
- */
-function warnedOf(
+/** `found` is null where it is not known: `why` says it, and `stands` where it stays so until somebody changes something. */
+type Heard<Each> = { by: string } & ({ found: Each[] } | { found: null; why: string; stands: boolean });
+
+/** Null where the project has no host. */
+function heardOf<Each>(
   { root, profile }: Project,
   hostFor: typeof hostOf,
-): { by: string; warnings: Warning[] | null; unknown: Line[] } | null {
+  nameOf: (host: Host) => string,
+  ask: (asking: Asking) => Each[] | Missed,
+): Heard<Each> | null {
   const host = hostFor(profile);
   if (host === null && profile.provider === "none") return null;
-  const by = host === null ? "the repository's host" : `${host.label} (${host.warnings})`;
-  const why = (text: string, stands: boolean): Line => ({
-    line: `unknown  ${oneLine(`what ${by} warns of in the dependencies: ${text}`)}`,
-    about: "host",
-    stands,
-  });
-  if (host === null) return { by, warnings: null, unknown: [why("the plugin does not know it", true)] };
-  const said = host.asked(root).vulnerabilities();
-  if (Array.isArray(said)) return { by, warnings: said, unknown: [] };
-  if ("refused" in said) return { by, warnings: null, unknown: [why(said.refused, true)] };
-  return { by, warnings: null, unknown: [why(said.unknown, said.stands === true || said.shownTo !== undefined)] };
+  if (host === null)
+    return { by: "the repository's host", found: null, why: "the plugin does not know it", stands: true };
+  const by = `${host.label} (${nameOf(host)})`;
+  const said = ask(host.asked(root));
+  if (Array.isArray(said)) return { by, found: said };
+  if ("refused" in said) return { by, found: null, why: said.refused, stands: true };
+  return { by, found: null, why: said.unknown, stands: said.stands === true || said.shownTo !== undefined };
 }
 
 const lineSaid = (text: string, facts: Omit<Fact, "line"> & { about: string }): Line => ({
@@ -78,8 +76,13 @@ export function upkeepOfDependencies(project: Project, scan = scanDependencies, 
     const read = holesOf([found]);
     // A scan that found something and names no vulnerability counts as one that read nothing.
     const scanned = found.state === "findings" && read?.length === 0 ? null : read;
-    const warned = warnedOf(project, hostFor);
-    const holes = warned === null ? (scanned ?? []) : togetherWith(scanned, warned.warnings, warned.by);
+    const warned = heardOf(
+      project,
+      hostFor,
+      ({ warnings }) => warnings,
+      (asking) => asking.vulnerabilities(),
+    );
+    const holes = warned === null ? (scanned ?? []) : togetherWith(scanned, warned.found, warned.by);
     const { acceptedVulnerabilities } = settingsOf(project);
     const taken = acceptedVulnerabilities.filter((entry) => {
       const still = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
@@ -100,12 +103,52 @@ export function upkeepOfDependencies(project: Project, scan = scanDependencies, 
     ];
     const none = "no dependency has a known vulnerability, but those that the person took and no version corrects";
     const looked = "osv-scanner looked in this folder";
-    const both = (warned?.warnings ?? null) === null ? looked : `${looked}, and ${warned?.by} on the default branch`;
+    const both = (warned?.found ?? null) === null ? looked : `${looked}, and ${warned?.by} on the default branch`;
     const clean: Line = { line: `ok       ${none}: ${both}`, about: "scan" };
-    return [...(said.length === 0 ? [clean] : said), ...(warned?.unknown ?? [])];
+    const unheard: Line[] =
+      warned === null || warned.found !== null
+        ? []
+        : [
+            {
+              line: `unknown  ${oneLine(`what ${warned.by} warns of in the dependencies: ${warned.why}`)}`,
+              about: "host",
+              stands: warned.stands,
+            },
+          ];
+    return [...(said.length === 0 ? [clean] : said), ...unheard];
   } finally {
     rmSync(folder, { recursive: true, force: true });
   }
+}
+
+const alertSaid = (by: string, { number, rule, title, gravity, file, line }: CodeAlert): Line => ({
+  line: `finding  ${oneLine(`${by}, alert ${number} (${gravity ?? "not of security"}): ${title} (${rule}), at ${file}:${line}`)}`,
+  about: "alert",
+  number: String(number),
+  severity: gravity ?? "none",
+});
+
+const cleanCode = (text: string): Line => ({ line: `ok       ${text}`, about: "code", stands: false });
+
+/**
+ * The open alerts of the host's scan of the code. Each is a `finding` and no `hole`: nobody but who works on the
+ * repository sees it before it is closed.
+ */
+export function upkeepOfCode(project: Project, hostFor = hostOf): Line[] {
+  const heard = heardOf(
+    project,
+    hostFor,
+    ({ scan }) => scan,
+    (asking) => asking.codeAlerts(),
+  );
+  if (heard === null) return [cleanCode("the project names no host, whose scan would read its code")];
+  const { by, found } = heard;
+  if (found === null) {
+    const why = oneLine(`what ${by} finds in the code: ${heard.why}`);
+    return [{ line: `unknown  ${why}`, about: "code", stands: heard.stands }];
+  }
+  if (found.length === 0) return [cleanCode(`${by} has no open alert on the code of the default branch`)];
+  return found.map((alert) => alertSaid(by, alert));
 }
 
 export function scansOf(project: Project, folder: string): Measured {

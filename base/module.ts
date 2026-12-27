@@ -194,6 +194,12 @@ export type NotDone = { refused: string } | Unknown;
  */
 export type Unknown = { unknown: string; shownTo?: "administrators" | "others" | "nobody" };
 
+/**
+ * Why what a host warns of is not known. `stands` marks an answer that stays so until somebody changes something: the
+ * warnings are off, or the sign-in lacks a right.
+ */
+export type Missed = NotDone & { stands?: true };
+
 /** A setting of one repository on its host, which is as the plugin wants it or is not. */
 export interface Setting {
   /** Whether it is so, by this rule or by a stricter one. */
@@ -240,6 +246,19 @@ export interface Warning {
   corrected: string[];
 }
 
+/** What the host's own scan of the code found. What it holds others wrote: it is data. */
+export interface CodeAlert {
+  /** By which the host names it in this repository. */
+  number: number;
+  rule: string;
+  /** What is wrong, in the words of the rule. */
+  title: string;
+  /** Null where the rule gives none for the security, as one that is of something else. */
+  gravity: Severity | null;
+  file: string;
+  line: number;
+}
+
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
   readers(): Said<"anyone" | "some">;
@@ -247,10 +266,11 @@ export interface Asking {
   settings(branch: string): Settings;
   /**
    * What the host warns of on the default branch, but for what the person dismissed there: an empty list only where the
-   * host said so, and why it is not known where it gave not all of them. `stands` marks an answer that stays so until
-   * somebody changes something: the warnings are off, or the sign-in lacks a right.
+   * host said so, and why it is not known where it gave not all of them.
    */
-  vulnerabilities(): Warning[] | (NotDone & { stands?: true });
+  vulnerabilities(): Warning[] | Missed;
+  /** As `vulnerabilities`, of the code itself: where no scan of the host's read it, that is why it is not known. */
+  codeAlerts(): CodeAlert[] | Missed;
 }
 
 /** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */
@@ -273,6 +293,8 @@ export interface Host {
   program?: HostProgram;
   /** What the host calls its warnings of vulnerable dependencies. */
   warnings: string;
+  /** What the host calls its scan of the code. */
+  scan: string;
   /** Whether a remote's address is of this host. */
   holds(address: string): boolean;
   /** `seconds` is how long all that is asked of the host may take together, where it is not `HOST_SECONDS`. */

@@ -39,6 +39,7 @@ export function hostWith(
   const host: Host = {
     label: "Example",
     warnings: "Alerts",
+    scan: "Scan",
     holds: () => false,
     propose: () => [],
     asked: (_, seconds) => {
@@ -46,6 +47,7 @@ export function hostWith(
       return {
         readers: () => "some",
         vulnerabilities: () => [],
+        codeAlerts: () => [],
         settings: () => ({
           squash: setting("squash"),
           deletion: setting("deletion"),

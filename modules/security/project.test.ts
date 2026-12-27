@@ -2,10 +2,10 @@ import assert from "node:assert/strict";
 import { mkdirSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import type { Host, Warning } from "../../base/module.ts";
+import type { CodeAlert, Host, Warning } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
 import { isolateGit, joinedProject } from "../../base/testing.ts";
-import { upkeepOfDependencies } from "./project.ts";
+import { upkeepOfCode, upkeepOfDependencies } from "./project.ts";
 import type { ScanResult } from "./scan.ts";
 import { type Line, lineOf } from "../../base/report.ts";
 
@@ -17,17 +17,23 @@ const holed = (name: string, id: string, vulnerabilities: object[] = []): object
   vulnerabilities,
 });
 
-const hostWith = (warned: ReturnType<ReturnType<Host["asked"]>["vulnerabilities"]>) => (): Host => ({
-  label: "Example",
-  warnings: "Alerts",
-  holds: () => false,
-  propose: () => [],
-  asked: () => ({
-    readers: () => "some",
-    settings: () => assert.fail("nothing calls for the settings"),
-    vulnerabilities: () => warned,
-  }),
-});
+type Asked = ReturnType<Host["asked"]>;
+
+const hostWith =
+  (warned: ReturnType<Asked["vulnerabilities"]>, inCode: ReturnType<Asked["codeAlerts"]> = []) =>
+  (): Host => ({
+    label: "Example",
+    warnings: "Alerts",
+    scan: "Scan",
+    holds: () => false,
+    propose: () => [],
+    asked: () => ({
+      readers: () => "some",
+      settings: () => assert.fail("nothing calls for the settings"),
+      vulnerabilities: () => warned,
+      codeAlerts: () => inCode,
+    }),
+  });
 
 type Found = [state: ScanResult["state"], packages?: object[], profile?: object, hostFor?: () => Host];
 
@@ -171,4 +177,64 @@ test("each line gives what another program is to know of it: the vulnerability, 
   ] as const)
     assert.deepEqual(facts("clean", [], {}, hostWith(standing)).at(-1), { about: "host", stands: true });
   assert.deepEqual(facts("clean", [], { provider: "other" }).at(-1), { about: "host", stands: true });
+});
+
+const inCode = (alerts: ReturnType<Asked["codeAlerts"]>, provider = "github"): Line[] =>
+  upkeepOfCode(projectAt(joinedProject({ provider })), hostWith([], alerts));
+
+const ALERT: CodeAlert = {
+  number: 12,
+  rule: "js/injection",
+  title: "Text of a request reaches a command",
+  gravity: "high",
+  file: "src/run.ts",
+  line: 7,
+};
+
+// Other programs read these facts: docs/programs.md names them.
+test("each open alert of the host's scan of the code is a finding, with its number and its severity", () => {
+  const other = { ...ALERT, number: 13, title: "A name\nthat \u001b[2Jnobody uses", gravity: null };
+  assert.deepEqual(inCode([ALERT, other]), [
+    {
+      line: "finding  Example (Scan), alert 12 (high): Text of a request reaches a command (js/injection), at src/run.ts:7",
+      about: "alert",
+      number: "12",
+      severity: "high",
+    },
+    {
+      line: "finding  Example (Scan), alert 13 (not of security): A name that [2Jnobody uses (js/injection), at src/run.ts:7",
+      about: "alert",
+      number: "13",
+      severity: "none",
+    },
+  ]);
+});
+
+const noAlert = (text: string): Line => ({ line: `ok       ${text}`, about: "code", stands: false });
+
+const alertsUnknown = (stands: boolean): Line => ({
+  line: "unknown  what Example (Scan) finds in the code: it is off",
+  about: "code",
+  stands,
+});
+
+// Other programs read these facts too.
+test("no alert on the code is said only where the host said so, or where there is none to ask", () => {
+  assert.deepEqual(inCode([]), [noAlert("Example (Scan) has no open alert on the code of the default branch")]);
+  const without = projectAt(joinedProject({ provider: "none" }));
+  assert.deepEqual(upkeepOfCode(without), [noAlert("the project names no host, whose scan would read its code")]);
+  assert.deepEqual(inCode({ unknown: "it is\noff" }), [alertsUnknown(false)]);
+  for (const standing of [
+    { unknown: "it is off", stands: true },
+    { refused: "it is off" },
+    { unknown: "it is off", shownTo: "others" },
+  ] as const)
+    assert.deepEqual(inCode(standing), [alertsUnknown(true)]);
+  assert.deepEqual(upkeepOfCode(projectAt(joinedProject({ provider: "other" }))), [
+    {
+      line: "unknown  what the repository's host finds in the code: the plugin does not know it",
+      about: "code",
+      stands: true,
+    },
+  ]);
 });
