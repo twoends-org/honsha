@@ -40,9 +40,8 @@ The version that writes another form brings the command that takes a project the
 
 `honsha init` writes a new profile with every key and its default, and reads `defaultBranch` from the repository and
 `provider` from the address of `origin`. The commands run in `sh` on every system, on Windows the one of Git for Windows,
-which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security, and so is the
-change that brings the first one, whatever modules it turns off: it is read against the default branch that it names, as
-`architecture.md` says under "The modules", 7.
+which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security. What
+the change that brings the first one is held to is in `architecture.md`, under "The modules", 7.
 
 **Work** (`modules/flow/work-file.ts`): `docs/work/<number>-<slug>.md`, committed with its change, on the branch
 `work/<number>-<slug>`.
@@ -88,6 +87,9 @@ made from. By them the next run knows a change that is out, though the push's an
 that were joined. Every worktree of the clone shares them, and the next publication writes over them.
 
 ### In git's own folder
+
+In the clone's own configuration, `honsha.defaultBranch`: the branch that the person said they merge into, where origin's
+default one holds no profile.
 
 In a folder `honsha/` inside git's own: the worktree's, but for what is marked as shared, which every worktree of the clone
 reads.

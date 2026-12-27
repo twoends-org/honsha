@@ -49,10 +49,13 @@
    repository with nothing of origin's on the first there of `main` and `master`. The folder's profile says it only where that
    one holds none, as in a project that is joining, or names a branch that is not here (`base/project.ts`). In a project that is
    joining it does not turn off the modules that have a change read, `review` and `security`, until the branch that it names
-   holds it. So in a project
-   with no origin whose branch has neither name nothing holds a branch that names itself, and `honsha doctor` says so. A clone
+   holds it. There it is to name the branch that the person said in this clone that they merge into (`honsha.defaultBranch` in
+   git's configuration, which `honsha init --branch` writes), and origin's own default one where they said none: git does not
+   tell the first from a proposer's own. Where it names another the commands stop, and say what to ask the person. Once the
+   branch that they said holds a profile, that counts as the merged one. So in a project
+   with no origin nothing holds a branch that names itself where neither `main` nor `master` holds a profile, and `honsha doctor` says so. A clone
    that does not know origin's default branch, as one whose remote was added by hand, guesses none, unless `main` or `master`
-   is the one branch that origin has there: no command runs until `git remote set-head origin --auto`, and every guard is on, git's hooks among them. A skill cannot be
+   is the one branch that origin has there: the commands stop until `git remote set-head origin --auto`. While they stop every guard is on, git's hooks among them, and `honsha init` alone goes on, which writes only what is missing. A skill cannot be
    hidden for one project: each opens with the module that it belongs to, and stops where that one is off.
 
 `dev/shape.test.ts` holds the first two, and the fourth in the scripts alone; `dev/hosts.test.ts` and `dev/without.test.ts`

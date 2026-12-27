@@ -7,7 +7,7 @@ import { dirname, join, resolve } from "node:path";
 import { kindIn } from "./files.ts";
 import { git, hasBranch } from "./git.ts";
 import { findProjectRoot, holderOf, noProfileAt, PROFILE_FILE } from "./paths.ts";
-import { guardedIn, offIn, type Profile, profileText, readProfile } from "./profile.ts";
+import { guardedIn, isBranchName, offIn, type Profile, profileText, readProfile } from "./profile.ts";
 import { allModules } from "./registry.ts";
 
 export type Log = (line: string) => void;
@@ -48,23 +48,24 @@ const OF_ORIGIN = "refs/remotes/origin/";
 const DEFAULT_OF_ORIGIN = `${OF_ORIGIN}HEAD`;
 const USUAL = ["main", "master"];
 
+const NOT_KNOWN =
+  "this clone does not know which branch of origin is its default one, and a change is read against that branch. " +
+  "`git remote set-head origin --auto` asks origin, once for each clone; where git answers that it is no valid ref, " +
+  'the clone lacks that branch, and `git fetch origin "+refs/heads/*:refs/remotes/origin/*"` comes first';
+
 export class UnknownDefault extends Error {
-  constructor() {
-    super(
-      "this clone does not know which branch of origin is its default one, and a change is read against that branch. " +
-        "`git remote set-head origin --auto` asks origin, once for each clone; where git answers that it is no valid ref, " +
-        'the clone lacks that branch, and `git fetch origin "+refs/heads/*:refs/remotes/origin/*"` comes first',
-    );
+  constructor(why = NOT_KNOWN) {
+    super(why);
   }
 }
 
 /**
- * The ref of the branch that the person merges into, or null where there is none. Whoever may push a branch may call it
+ * The ref of the branch that a clone takes for the default one, or null where there is none. Whoever may push a branch may call it
  * `main` or `HEAD`, so only a symbolic `HEAD` of origin counts, and without one `main` or `master` where origin has no
  * other branch here: anything else of origin's throws. With nothing of origin's here, the first of the two on this
  * machine counts.
  */
-function mergedInto(root: string): string | null {
+function ownDefault(root: string): string | null {
   const usual = USUAL.map((name) => `refs/heads/${name}`);
   const refs = git(root, "for-each-ref", "--format=%(refname) %(symref)", OF_ORIGIN, ...usual) ?? "";
   const there = new Map(
@@ -82,22 +83,54 @@ function mergedInto(root: string): string | null {
   return only;
 }
 
-/** The default branch by the profile that the person merged, or null where the branch they merge into holds none. */
-export function mergedDefault(root: string): string | null {
-  const into = mergedInto(root);
-  const text = into === null ? null : git(root, "show", `${into}:./${PROFILE_FILE}`);
-  // One that is no JSON stands for the default of each key, as it does wherever a guard reads it.
-  return text === null ? null : (guardedIn(text)?.defaultBranch ?? "main");
+/** Where a clone keeps the person's word on the branch that they merge into. No push and no fetch carries it. */
+export const SAID_DEFAULT = "honsha.defaultBranch";
+
+interface MergedInto {
+  branch: string;
+  /** The text of the profile that it holds, or null. */
+  profile: string | null;
+  /** Whether it is one of origin's or the one that the person said, and not a local branch by its usual name. */
+  known: boolean;
 }
+
+/** The branch that the person merges into: the clone's default one, or while that holds no profile the one they said. */
+function mergedInto(root: string): MergedInto | null {
+  const own = ownDefault(root);
+  if (own === null) return null;
+  const known = own.startsWith(OF_ORIGIN);
+  const profile = git(root, "show", `${own}:./${PROFILE_FILE}`);
+  const said = known && profile === null ? git(root, "config", "--local", "--get", SAID_DEFAULT) : null;
+  return isBranchName(said)
+    ? { branch: said, profile: mergedProfile(root, said), known }
+    : { branch: own.replace(/^refs\/(?:remotes\/origin|heads)\//, ""), profile, known };
+}
+
+const defaultIn = (into: MergedInto | null): string | null =>
+  // One that is no JSON stands for the default of each key, as it does wherever a guard reads it.
+  into === null || into.profile === null ? null : (guardedIn(into.profile)?.defaultBranch ?? "main");
+
+/** The default branch by the profile that the person merged, or null where the branch they merge into holds none. */
+export const mergedDefault = (root: string): string | null => defaultIn(mergedInto(root));
 
 /**
  * The default branch by the merged profile, and not by the folder's (`named`): a branch could else name itself, and so
- * choose what it is read against and which modules it turns off. The folder's counts where no profile was merged, and
- * where the branch that the merged one names is not here, so that a change can correct it.
+ * choose what it is read against and which modules it turns off. The folder's counts where the branch that the merged
+ * one names is not here, so that a change can correct it. Where no profile was merged it is to name the branch that the
+ * person merges into, where that is known: git tells it from a proposer's own by nothing else.
  */
 function defaultFor(root: string, named: string): string {
-  const merged = mergedDefault(root);
-  return merged === null || merged === named || !hasBranch(root, merged) ? named : merged;
+  const into = mergedInto(root);
+  const merged = defaultIn(into);
+  if (merged !== null) return merged === named || !hasBranch(root, merged) ? named : merged;
+  if (into === null || !into.known || into.branch === named) return named;
+  // Whoever holds origin names its branch, and git takes a name that reads as a sentence.
+  const shown = isBranchName(into.branch) ? `\`${into.branch}\`` : "another, by a name that a profile does not take";
+  throw new UnknownDefault(
+    `${PROFILE_FILE} names \`${named}\` as the default branch, and the one that this clone knows is ${shown}, which holds no ${PROFILE_FILE}. ` +
+      `Stop and ask the person which of the two they merge into: where it is \`${named}\`, they run \`git config ${SAID_DEFAULT} ${named}\`, once in each clone; ` +
+      "where it is the other, they correct `defaultBranch`",
+  );
 }
 
 /**
@@ -193,7 +226,7 @@ export function guardedHost(root: string, name: string): boolean {
   }
 }
 
-/** The default branch for a guard's words: the folder's where the clone does not know origin's. */
+/** The default branch for a guard's words: the folder's where it is not known which one counts. */
 export function guardedDefault(root: string): string {
   const { defaultBranch } = guardedKeys(root);
   try {

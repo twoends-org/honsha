@@ -12,7 +12,7 @@ import {
   type OwnHookChoice,
   ownHookName,
 } from "../../base/git-hooks.ts";
-import { git, hasBranch } from "../../base/git.ts";
+import { git, hasBranch, mustGit } from "../../base/git.ts";
 import { hosts } from "../../base/host.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { findProjectRoot, holdsProfile, PROFILE_FILE } from "../../base/paths.ts";
@@ -25,7 +25,7 @@ import {
   type Profile,
   readProfile,
 } from "../../base/profile.ts";
-import { defaultOfOrigin, guardedProject, type Log, refuseInside } from "../../base/project.ts";
+import { defaultOfOrigin, guardedProject, type Log, refuseInside, SAID_DEFAULT } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes, shownName } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
@@ -188,6 +188,12 @@ export function init(
       join(PROJECT_DOCS, name),
       "a document of the project",
       ". Nothing was written: stop and tell the person",
+    );
+  }
+  if (branch !== undefined) {
+    mustGit(root, "config", "--local", SAID_DEFAULT, branch);
+    log(
+      `noted    \`${branch}\` as the branch that the person merges into, in this clone's own configuration: where it is not origin's default one, each other clone needs \`git config ${SAID_DEFAULT} ${branch}\` until origin's default one holds ${PROFILE_FILE}`,
     );
   }
   const joined = place(

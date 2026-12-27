@@ -15,6 +15,7 @@ import { test } from "node:test";
 import { hookTemplate } from "../../base/git-hooks.ts";
 import { mustGit } from "../../base/git.ts";
 import { parseProfile } from "../../base/profile.ts";
+import { projectAt } from "../../base/project.ts";
 import {
   commitFile,
   copyOf,
@@ -392,8 +393,14 @@ test("the branch that the person names is the one that the profile holds, where 
     () => runInit(repository, undefined, "--force"),
     /--branch takes a branch name of letters, digits, `\.`, `_`, `\/` and `-`, 30 at most, that begins with a letter or a digit: it is --force$/,
   );
-  runInit(repository, undefined, "develop");
+  mustGit(repository, "update-ref", "refs/remotes/origin/main", "main");
+  assert.match(
+    runInit(repository, undefined, "develop")[0] ?? "",
+    /^noted {4}`develop` as the branch that the person merges into, .+ each other clone needs `git config honsha\.defaultBranch develop` until /,
+  );
   assert.equal(parseProfile(readFileSync(join(repository, "honsha.json"), "utf8")).defaultBranch, "develop");
+  // The join goes on here though origin's own is another.
+  assert.equal(projectAt(repository).profile.defaultBranch, "develop");
   assert.throws(
     () => runInit(repository, undefined, "main"),
     /--branch and --without are of the first join, and honsha\.json is there already/,

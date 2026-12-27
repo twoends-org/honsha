@@ -67,7 +67,8 @@ function run(folder: string, args: string[], more: Record<string, string> = {}, 
   const command = args[args[0]?.startsWith(`${ATTRIBUTES}=`) ? 1 : 0] ?? "";
   const ask = (): Ran => start(folder, args, more, limitMs);
   if (readsCommits(command, args)) return reading(JSON.stringify([folder, args, more]), ask);
-  return READ_MORE.has(command) ? reading(null, ask) : ask();
+  // The other forms of `config` may write.
+  return READ_MORE.has(command) || (command === "config" && args.includes("--get")) ? reading(null, ask) : ask();
 }
 
 function start(folder: string, args: string[], more: Record<string, string>, limitMs?: number): Ran {

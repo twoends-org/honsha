@@ -92,6 +92,9 @@ off once it is merged.
 Another `defaultBranch` counts from then on too: until it is merged a change is read against the one before. The one before
 is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says where none is found.
 Where you added the remote by hand, the clone may not know which one origin's is: the commands then stop, and say what to run.
+They stop too while origin's own holds no `honsha.json` and yours names another branch, as in a clone of a project that joined
+on `develop`: if that is where you merge, run `git config honsha.defaultBranch develop`, once in each clone. `honsha init --branch`
+does it in the one where the project joins.
 `setup` is always on, and the module of a host follows `provider`.
 
 ## What it wants of the host

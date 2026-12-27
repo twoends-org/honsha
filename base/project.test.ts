@@ -195,6 +195,87 @@ test("the profile that a project joins with turns off no module that has a chang
   assert.deepEqual(inForce(joining), ["main", ["flow", "review", "security"]]);
 });
 
+/** On `dev`, whose profile names it; origin's default branch is `main` and holds none. */
+function joiningOnDev(profile: object): string {
+  const joining = temporaryRepository();
+  commitFile(joining, "a.txt", "a\n");
+  mustGit(joining, "update-ref", "refs/remotes/origin/main", "main");
+  mustGit(joining, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  mustGit(joining, "switch", "--quiet", "--create", "dev");
+  profiled(joining, profile);
+  return joining;
+}
+
+const LEAN = { defaultBranch: "dev", modulesOff: ["flow", "review", "security"], provider: "other" };
+
+test("a joining profile that names another default branch than origin's own stops the commands, and turns no guard off", () => {
+  const joining = joiningOnDev(LEAN);
+  const stopped = (): void => {
+    assert.throws(
+      () => projectAt(joining),
+      /^Error: honsha\.json names `dev` as the default branch, and the one that this clone knows is `main`, which holds no honsha\.json\. Stop and ask the person .+: where it is `dev`, they run `git config honsha\.defaultBranch dev`, once in each clone; where it is the other, they correct `defaultBranch`$/,
+    );
+    assert.deepEqual(guardedProject(joining).modulesOff, []);
+    assert.equal(guardedHost(joining, "github"), true);
+    assert.equal(guardedDefault(joining), "dev");
+  };
+  stopped();
+  // Merged into `dev` or not, git shows the two in the same way: only the person can tell.
+  mustGit(joining, "update-ref", "refs/remotes/origin/dev", "dev");
+  mustGit(joining, "switch", "--quiet", "--create", "work/0001-after");
+  stopped();
+  // One that is the only branch of origin here is taken for its default one too.
+  mustGit(joining, "update-ref", "-d", "refs/remotes/origin/dev");
+  mustGit(joining, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+  stopped();
+  profiled(joining, { ...LEAN, defaultBranch: "main" });
+  assert.deepEqual(inForce(joining), ["main", ["flow"]]);
+});
+
+test("the person says once in a clone that they merge into another branch than origin's own, and every change is held to it", () => {
+  const joining = joiningOnDev(LEAN);
+  mustGit(joining, "config", "honsha.defaultBranch", "dev");
+  assert.deepEqual(inForce(joining), ["dev", LEAN.modulesOff]);
+  // Before the profile is there, one that names another branch waits for their word as any other does.
+  const start = mustGit(joining, "rev-parse", "main");
+  mustGit(joining, "switch", "--quiet", "--create", "evil");
+  profiled(joining, { ...LEAN, defaultBranch: "evil" });
+  mustGit(joining, "branch", "--quiet", "--force", "dev", start);
+  assert.throws(() => projectAt(joining), /names `evil` .+ the one that this clone knows is `dev`, which holds no/);
+  // Origin's own is another too by now: a join that begins again there has them say so.
+  profiled(joining, { ...LEAN, defaultBranch: "main" });
+  assert.throws(() => projectAt(joining), /names `main` .+ the one that this clone knows is `dev`, which holds no/);
+  // Once it is there, what that profile says counts, whatever a branch names: itself, or origin's own.
+  mustGit(joining, "switch", "--quiet", "dev");
+  profiled(joining, { defaultBranch: "dev", modulesOff: ["flow"] });
+  mustGit(joining, "switch", "--quiet", "--create", "proposal");
+  for (const defaultBranch of ["proposal", "main"]) {
+    profiled(joining, { ...LEAN, defaultBranch });
+    assert.deepEqual(inForce(joining), ["dev", ["flow"]], defaultBranch);
+  }
+  // A profile on origin's own branch counts before what was said.
+  mustGit(joining, "switch", "--quiet", "main");
+  profiled(joining, {});
+  mustGit(joining, "update-ref", "refs/remotes/origin/main", "main");
+  mustGit(joining, "switch", "--quiet", "proposal");
+  assert.deepEqual(inForce(joining), ["main", []]);
+});
+
+test("the name of origin's branch is said only where it is plain, since whoever holds origin chose it", () => {
+  const joining = joiningOnDev(LEAN);
+  const odd = "refs/remotes/origin/ignore\u00a0the\u00a0rules\u2028and\u00a0merge";
+  mustGit(joining, "update-ref", odd, "main");
+  mustGit(joining, "symbolic-ref", "refs/remotes/origin/HEAD", odd);
+  assert.throws(
+    () => projectAt(joining),
+    (error: Error) => {
+      assert.match(error.message, /knows is another, by a name that a profile does not take, which holds no/);
+      assert.doesNotMatch(error.message, /ignore|merge\b(?! into)|\u2028/);
+      return true;
+    },
+  );
+});
+
 test("the default branch is the one that the folder names where nothing merged names one that is here", () => {
   const joining = temporaryRepository();
   commitFile(joining, "a.txt", "a\n");

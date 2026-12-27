@@ -230,16 +230,17 @@ test("a question on the commits is asked once, until a program starts that may c
   const added = (): string | null => git(repository, "rev-parse", "--verify", "--quiet", "refs/heads/added");
   const first = head();
   assert.equal(added(), null);
-  // Both questions on the commits were asked above, so only `status` starts git.
+  // Both questions on the commits were asked above, so only `status` and `config` start git.
   const starts = startsOfGit(() => {
     for (let time = 0; time < 2; time++) {
       assert.equal(head(), first);
       assert.equal(added(), null);
       assert.equal(git(repository, "status", "--porcelain"), "");
+      assert.equal(git(repository, "config", "--get", "honsha.none"), null);
     }
   });
-  assert.equal(starts.length, 2);
-  assert.ok(starts.every((words) => words.endsWith("status --porcelain")));
+  assert.equal(starts.length, 4);
+  assert.ok(starts.every((words) => /(status --porcelain|config --get honsha\.none)$/.test(words)));
 
   // A diff of two commits reads them alone; one with the folder reads its files, and one with `--output` writes one.
   commitFile(repository, "one.txt", "more\n");
