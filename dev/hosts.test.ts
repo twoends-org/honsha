@@ -106,6 +106,18 @@ for (const host of hosts()) {
         assert.match(why, /for the rest that the work needs, tell them why, and give them the line\.$/, line);
       }
       for (const line of allowed) assert.equal(refused(line), null, line);
+      // By `xargs` even a reading is refused, since the line does not show all its words, and what is the person's alone
+      // keeps its own reason.
+      const alone = allowed.filter((line) => line.startsWith(program.name));
+      assert.ok(alone.length > 0);
+      for (const line of alone)
+        for (const by of ["cat words | xargs", "xargs -a words -n 1 env A=1", "sudo xargs -I {} timeout 9"])
+          assert.match(
+            refused(`${by} ${line}`) ?? "",
+            /`xargs` gives .+ Write its command whole, .+ as "\$value"/,
+            `${by} ${line}`,
+          );
+      assert.match(refused(`cat words | xargs ${merges[0]}`) ?? "", /The person merges: you never do/);
     });
 
     test("a host that cannot be asked says why, in a line for each question, and stops nothing", () => {

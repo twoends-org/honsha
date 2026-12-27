@@ -8,6 +8,8 @@ export interface ShellCommand {
   words: string[];
   /** Whether it is certain that no other command starts it: whether the shell comes to run it is not known. */
   certain: boolean;
+  /** Whether `xargs` starts it, which gives it words of its input or of a file that the line does not show. */
+  fed: boolean;
 }
 
 /** What may come before a command's name and is not it: a variable set for it alone, a word or a sign of the shell's. */
@@ -60,23 +62,28 @@ function takesNext(option: string, letters: RegExp, names: readonly string[]): b
   return option.length > 1 && option.search(letters) === option.length - 1;
 }
 
-/** Where the name of a command stands among its words, after what may come before it: -1 where it has none. */
-function nameAt(words: string[]): number {
+/**
+ * Where the name of a command stands among its words, after what may come before it, and whether `xargs` is one of the
+ * programs that start it: null where it has none.
+ */
+function nameIn(words: string[]): { name: number; fed: boolean } | null {
   let at = 0;
+  let fed = false;
   while (at < words.length) {
     const word = words[at] ?? "";
     at++;
     // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
     if (literal(word) === "" || BEFORE_NAME.test(word)) continue;
     // `command -v` says where the programs that it names are, and starts none.
-    if (runs([word], "command") && /^-[a-z]*v/i.test(literal(words[at] ?? ""))) return -1;
+    if (runs([word], "command") && /^-[a-z]*v/i.test(literal(words[at] ?? ""))) return null;
     const starter = STARTERS.find(({ program }) => runs([word], program));
-    if (starter === undefined) return at - 1;
+    if (starter === undefined) return { name: at - 1, fed };
+    if (starter.program === "xargs") fed = true;
     for (; literal(words[at] ?? "").startsWith("-"); at++)
       if (takesNext(words[at] ?? "", starter.letters, starter.names)) at++;
     at += starter.own;
   }
-  return -1;
+  return null;
 }
 
 /** Where the text of a here-document ends, at the end of the line that is its last: null where no line is. */
@@ -107,8 +114,8 @@ export function literal(word: string): string {
 
 /** The command that these words are, or null where it has no name. */
 function commandIn(words: string[]): ShellCommand | null {
-  const name = nameAt(words);
-  return name === -1 ? null : { words: words.slice(name), certain: name === 0 };
+  const found = nameIn(words);
+  return found === null ? null : { words: words.slice(found.name), certain: found.name === 0, fed: found.fed };
 }
 
 /** Why a line is refused whose commands the guard cannot tell apart, with how to write it instead. */
@@ -151,7 +158,7 @@ function commandsOf(line: string): string[][] | string {
   const endWord = (): void => {
     if (word === "" && !quoted) return;
     quoted = false;
-    // The quotes are out of the word already; a backslash that takes the next sign as it is stays in it.
+    // The quotes are out of the word already; a backslash that stands between double quotes may still be in it.
     if (inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = UNREAD_LINE;
     if (!redirects) words.push(word);
     redirects = false;

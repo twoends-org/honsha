@@ -300,7 +300,7 @@ export interface HostProgram {
    * merges, approves a change, changes the repository's settings, or touches the sign-in of the program, by another
    * account, other rights or a token that is printed. What a command inside the line gives is not in the words: a word
    * that it gives alone is empty, and an option that it goes on ends in `=`, since its value may be in it, and is not the
-   * next word.
+   * next word. A command that `xargs` starts is refused without the module, since the line does not show all its words.
    */
   refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
   /** What that list holds, in one line for a session that was refused. */

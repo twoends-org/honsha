@@ -16,6 +16,13 @@ function forces(line: string): boolean {
   });
 }
 
+/** Of each of the line's commands, whether `xargs` starts it. */
+function fedIn(line: string): boolean[] {
+  const commands = commandsIn(line);
+  assert.ok(typeof commands !== "string", line);
+  return commands.map(({ fed }) => fed);
+}
+
 test("a command inside another, between `$(` and `)` or backticks, is read as a command", () => {
   assert.ok(forces('echo "$(git push --force)"'));
   assert.ok(forces("out=`git push --force`"));
@@ -118,6 +125,21 @@ test("a command that env, xargs or a word of the shell's starts is read as a com
     "xargs -n 1 echo git push --force",
   ])
     assert.ok(!forces(line), line);
+});
+
+test("a command that xargs starts, alone or among other starters, is said to be given words that the line does not show", () => {
+  for (const line of ["xargs git log", "xargs -a words -n 1 env A=1 git log", "sudo -u deploy /usr/bin/xargs git log"])
+    assert.deepEqual(fedIn(line), [true], line);
+  // The name in a value or in a folder is no `xargs` that starts the command.
+  for (const line of ["REPO=acme/xargs git log", "env -C tools/xargs git log", "sudo -u xargs git log"])
+    assert.deepEqual(fedIn(line), [false], line);
+  assert.deepEqual(fedIn("cat words | xargs git log; git log; echo xargs; env git log xargs"), [
+    false,
+    true,
+    false,
+    false,
+    false,
+  ]);
 });
 
 test("a command that sudo, timeout or nice starts is read as a command, after their own options", () => {

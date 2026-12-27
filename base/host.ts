@@ -17,7 +17,7 @@ export const hosts = (): (Host & { name: string })[] =>
 export const hostOf = ({ provider }: { provider: string }): Host | null =>
   hosts().find(({ name }) => name === provider) ?? null;
 
-/** What a session is told of a command that is not its own to run, by what the host's module says that it does. */
+/** What a session is told of a command that is not its own to run, by what the host's module says that it does, or `fed`. */
 const REFUSALS = {
   merges: () => "The person merges: you never do. Tell them that the change is ready.",
   approves: () =>
@@ -30,6 +30,10 @@ const REFUSALS = {
     "The person chooses the account that you work as on the host, and the rights of its sign-in: you never change " +
     "them, and never have a token printed, or what may print one. Tell them which command needs their account or the " +
     "right, and why, and give them its line.",
+  fed: ({ name }: HostProgram) =>
+    `\`xargs\` gives \`${name}\` words that this line does not show, and one may turn a reading into what is not yours to ` +
+    `run: you never start \`${name}\` by it, not even to read. Write its command whole, in a loop where there are many, with ` +
+    'each value between double quotes, as "$value".',
   unlisted: (program: HostProgram) =>
     `This command of \`${program.name}\`, as the line gives it, is not on the list of what a session runs: ${program.runs()}. ` +
     "Whatever else is the person's, and you take no other way to it. Where the change is ready to be merged or approved, " +
@@ -43,8 +47,9 @@ const forHost = (word: string): string =>
 
 /** Why one of these commands is refused, where it is one of the host's program that a session may not run, or null. */
 export function hostRefusal(program: HostProgram, commands: ShellCommand[]): string | null {
-  for (const { words } of commands) {
-    const does = runs(words, program.name) ? program.refuses(words.map(forHost)) : null;
+  for (const { words, fed } of commands) {
+    if (!runs(words, program.name)) continue;
+    const does = program.refuses(words.map(forHost)) ?? (fed ? "fed" : null);
     if (does !== null) return REFUSALS[does](program);
   }
   return null;

@@ -36,7 +36,7 @@
     "modules": {
       "flow": "Refuses an edit outside the approved work",
       "guards": "Refuses a merge into the default branch, a push to it, a rewritten history, a skipped hook",
-      "github": "Refuses every command of gh but those to read and to propose the change",
+      "github": "Refuses every command of gh but those to read and to propose the change, and these too by xargs",
       "security": "Looks for secrets in each commit",
       "dependencies": "Moves the versions that the plan names, and no other"
     }
