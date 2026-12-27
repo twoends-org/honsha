@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { isKept } from "../../base/keeper.ts";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
-import { checksHeld, KEYS } from "./settings.ts";
+import { checksHeld, KEYS, OTHERS_FIRST, publishes } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const rounds = () => load("./rounds.ts") as typeof import("./rounds.ts");
@@ -25,12 +25,14 @@ const review: Module = {
   agents: ["reviewer"],
   keys: KEYS,
   reviewers: [{ agent: "reviewer", always: true, reasons: () => [], what: "", confidential: false }],
-  rules: (project) =>
-    isKept(project)
+  rules: (project) => [
+    ...(isKept(project)
       ? []
       : [
           "End no change that was not reviewed: `honsha review ask`, then `honsha review`, round after round until one passes.",
-        ],
+        ]),
+    ...(publishes(project) ? [OTHERS_FIRST] : []),
+  ],
   pack: (project, agent) => rounds().reviewPack(project, agent),
   answer: (project, agent, answer) => rounds().reviewKeep(project, agent, answer),
   awaits: checksHeld,

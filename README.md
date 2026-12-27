@@ -101,48 +101,6 @@ divided into several, that you merge one at a time.
 - **The decisions that nobody can take for you**, as whether to live with a vulnerability that has no correction yet.
   The session brings you each one, with what it recommends.
 
-## What it does not cover
-
-Each of these stays as it is. Know it before you rely on the plugin, above all where you are more than one.
-
-- **A review runs the change that it reads.** The project's checks and tests, as the change itself has them, run on your
-  computer, as you, while the agents read: before anyone said that the change does no harm. So does every other command
-  that its `honsha.json` names, once a session runs it. Where somebody else wrote it, read it yourself first, or have it
-  reviewed in a container or a virtual machine that holds nothing of yours.
-- **A change brings the checks that it has to pass.** Where its `verify` or its coverage is not what the merged
-  `honsha.json` says, the reviewers and you are told, and its own still count, since the change may need them. A script
-  that it empties shows in the diff alone. Look at both before you merge what somebody else wrote.
-- **The guards read command lines, and no connector.** They see what a session runs by the tools `Bash` and `PowerShell`,
-  and nothing that it does by a connector or another tool that merges, pushes or changes settings. Give such a tool the
-  right to read alone, and set the rule on the host.
-- **What matters for security is told by the names of the files.** `auth_service.ts` and `AuthService.ts` have the second
-  reader; `authservice.ts`, which runs its words together, and a name in another language do not. Name yours in
-  `sensitivePaths`, in `honsha.json`.
-- **A branch that takes `honsha.json` away has no plugin on it** in the repository's own folder: no module, no review and no
-  guard, as in a repository that never joined. Only the rules of your host still hold. Before a session goes on a branch that
-  somebody else wrote, see that it holds the file, and as a file and no link.
-- **In a public repository an outsider can hold up a publication that waits** for the checks of `publishChecks`. Of
-  GitHub Actions only the runs that a push began count, and a push takes the right to write. But a pull request of
-  theirs with the same commit can have yours cancelled, where your pipeline cancels what runs already for a branch of
-  the same name, and a hundred of them keep GitHub from giving every run. The publication stops: run the check and
-  `honsha publish` again, or in the second case commit the change anew. Have GitHub ask for your approval before it runs
-  the workflows of any external contributor. Of another service GitHub does not say who began a check: name there one
-  that does the same for a pull request as for a push.
-- **GitHub's own rule on those checks goes by their names.** The one that `honsha host apply` sets takes a commit on
-  which each name passed, whichever workflow or app gave it, and GitHub takes one that was skipped for passed. Whoever
-  may write in the repository can make such a check: give that right only to those whom you would let publish.
-- **`honsha doctor` reads a pipeline as text.** It says `ok` where one names the project's checks, though it does so in a
-  comment or in a step that is turned off: that does not prove that they run. Look at a run of the pipeline on your host.
-- **A folder that comes with its `.git` inside can have git start programs of whoever made it**: its hooks, and the filters
-  by which Git LFS works too, which run where git looks at the files, for a command of the plugin as for one of yours. A
-  clone brings none of them. Where somebody hands you a project as a folder or an archive, clone it from its address.
-- **On Windows a symbolic link in a repository can lead to another computer**, which is sent your credentials as soon as
-  anything opens it, a session's own tools too. Leave `core.symlinks` off, as the installer of Git for Windows does
-  unless you ask, before you take up a branch that somebody else wrote.
-- **In a private repository what is found of its security is committed whole**, and stays in the history. Before you let
-  anyone else read the repository, correct what the reports say, or begin a new one without that history: to delete the
-  files is not enough.
-
 ## Questions
 
 **What does it cost?** Time and tokens: each round of a review starts one or two agents that read the change. In return,
@@ -159,7 +117,7 @@ pipeline passed.
 **How do I know that there is a newer version?** The session tells you when it starts: once a day the plugin asks its own
 repository on GitHub. You take it with `claude plugin update honsha@honsha`, in a terminal, and the sessions that you start
 after that use it. To have Claude Code do it by itself, type `/plugin`, open **Marketplaces**, choose `honsha` and turn
-auto-update on: it stays off where the variable `DISABLE_AUTOUPDATER` is set.
+auto-update on: for this marketplace it is off by default.
 
 **Can a newer version change my project?** Not by itself. Where it writes its files in a new form, the change that takes
 your project there waits for you like any other. Once you merge it, everyone who uses the plugin on that project needs the
@@ -228,5 +186,6 @@ ask in words, or type their name after a slash, as `/honsha:upkeep`.
 
 ## Work on the plugin
 
-[CLAUDE.md](CLAUDE.md) says how the plugin itself is changed, and [docs/project/](docs/project/) how it is made. To
-report a vulnerability, follow [SECURITY.md](SECURITY.md). The licence is [MIT](LICENSE).
+[.claude/rules/plugin.md](.claude/rules/plugin.md) says how the plugin itself is changed, with what is of this one alone in
+[CLAUDE.md](CLAUDE.md), and [docs/project/](docs/project/) how it is made. To report a vulnerability, follow
+[SECURITY.md](SECURITY.md). The licence is [MIT](LICENSE).

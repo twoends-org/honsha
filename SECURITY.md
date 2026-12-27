@@ -24,9 +24,5 @@ repository, or show a secret. So does a change that escapes the checks and the r
 It counts by what anyone who uses the plugin can meet, alone or with others: a change that somebody else wrote, on a
 branch or from a fork, is ordinary use.
 
-Two things are no vulnerability by themselves:
-
-- **A way past a guard.** The guards are no boundary, and the [README](README.md) says so: they stop a mistake, and where
-  the host protects a branch, that is the control. It is a fault worth an ordinary issue.
-- **What the README declares**, under "What it does not cover", with what to do about it. What goes further than it says
-  there counts.
+**A way past a guard** is no vulnerability by itself. The guards are no boundary, and the [README](README.md) says so: they
+stop a mistake, and where the host protects a branch, that is the control. It is a fault worth an ordinary issue.

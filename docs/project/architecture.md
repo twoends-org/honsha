@@ -19,9 +19,7 @@
   until one that takes it away is merged; its reviewers start as the merged profile says; a vulnerability that its own
   profile accepts is said to be its author's word; and each change of a profile is read for security. Elsewhere the
   plugin does nothing, but refuse an agent of its own that is started with more than the line of its pack. Its guards
-  stop a session's mistakes and are no boundary: that is the host's protection of the default branch. The README
-  declares what stays open, under "What it does not cover", as that the checks run the code of a change before anyone
-  read it, and that a branch without the profile has no plugin in the repository's own folder.
+  stop a session's mistakes and are no boundary: that is the host's protection of the default branch.
 
 ## Structure
 

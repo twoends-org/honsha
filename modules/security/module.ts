@@ -27,6 +27,7 @@ const security: Module = {
   ],
   without: "nothing looks for secrets or known vulnerabilities, and no agent reads a change for security",
   agents: ["security-reviewer", "security-assessor"],
+  documents: ["docs/security"],
   tools: [GITLEAKS, OSV],
   keys: KEYS,
   cards: [

@@ -27,6 +27,10 @@ export const settingsOf = ({ profile }: Pick<Project, "profile">) => settingsIn(
 export const publishes = ({ profile }: Pick<Project, "profile">): boolean =>
   modulesOn(profile).every(({ unpublished }) => unpublished === undefined);
 
+/** Given at the start of a session, and once more where every publication passes: a session may have begun elsewhere. */
+export const OTHERS_FIRST =
+  "Publish what others wrote, even in part, or what answers others' words, such as an issue, only on the person's yes to its whole diff.";
+
 const mergedChecks = (project: Project): string[] | null => mergedValue(project, "publishChecks", PUBLISH_CHECKS);
 
 /** A change that takes a check out of the profile is still held to it, until it is published. */

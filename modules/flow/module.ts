@@ -35,6 +35,7 @@ const flow: Module = {
     oncePassed: "Go on to finish the work.",
     elsewhere: "a work of its own",
   },
+  documents: ["docs/work"],
   accounts: ["docs/work"],
   pullRequests: true,
   unpublished: "a change ends as its open work does, and the person merges it",

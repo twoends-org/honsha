@@ -24,6 +24,7 @@ const setup: Module = {
     "The model and the effort of each activity, and the cards of the practice",
   ],
   without: "nothing of the plugin runs",
+  documents: ["docs/project"],
   start: (at) => (load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
   doctor: {
     project: (at) => [

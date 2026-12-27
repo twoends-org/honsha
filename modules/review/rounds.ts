@@ -54,7 +54,7 @@ import {
   titleOf,
   writeChecks,
 } from "./state.ts";
-import { publishes } from "./settings.ts";
+import { OTHERS_FIRST, publishes } from "./settings.ts";
 import { confidentialReviewers, reviewersOn, wantedFor } from "./who.ts";
 
 export function reviewAsk(project: Project, log: Log, text = piped("what the person asked")): void {
@@ -65,10 +65,12 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
   if (publishes(project)) titleOf([["Request", text]]);
   writeRequest(project, text);
   log("written  what the person asked of this change, for its reviewers. Written again, it takes this one's place.");
-  if (publishes(project))
+  if (publishes(project)) {
     log(
       "Its first line goes out with the change, as the message of the commit: whoever reads the repository reads it.",
     );
+    log(OTHERS_FIRST);
+  }
   log(BEFORE_ROUNDS);
 }
 

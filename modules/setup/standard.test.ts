@@ -7,6 +7,7 @@ import { mustGit } from "../../base/git.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { parseProfile } from "../../base/profile.ts";
 import { projectAt } from "../../base/project.ts";
+import { allModules } from "../../base/registry.ts";
 import { type Fact, type Line, lineOf, onPoint, point } from "../../base/report.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { doctor } from "./doctor.ts";
@@ -59,6 +60,16 @@ test("a folder of documents that is not one of the plugin's is named, and a file
   assert.match(said(project, "folders"), /^missing .+: 00-vision holds documents\. What a session has to know /);
   for (const at of [1, 2, 3, 4, 5]) commitFile(project, `docs/0${at}-more/a.md`, "text\n");
   assert.match(said(project, "folders"), /: 00-vision, 01-more, 02-more, 03-more, 04-more and 1 more hold documents\./);
+});
+
+test("the folders that a module declares are the plugin's, those of a module that is off too", () => {
+  const declared = allModules().flatMap(({ documents = [] }) => documents);
+  assert.deepEqual(declared.toSorted(), ["docs/lessons", "docs/project", "docs/quality", "docs/security", "docs/work"]);
+  for (const modulesOff of [[], ["flow", "lessons", "quality", "security"]]) {
+    const project = joinedProject({ modulesOff });
+    for (const folder of declared) commitFile(project, `${folder}/one.md`, "text\n");
+    assert.match(said(project, "folders"), /^ok /);
+  }
 });
 
 test("the notes that Claude Code keeps for the repository on this machine alone are counted, and not read", (context) => {

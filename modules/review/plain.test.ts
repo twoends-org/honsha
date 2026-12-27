@@ -64,6 +64,7 @@ test("only where the project publishes is a title asked for, and the reviewer to
     }
     const shown = ask(repository, "Greet.\n\n1. It greets.");
     assert.equal(shown.includes("Its first line goes out with the change"), isJoined);
+    assert.equal(shown.includes("only on the person's yes to its whole diff"), isJoined);
     const isMessage = "the first line of the request is its message";
     commitFile(repository, "src.txt", "one\n");
     for (const text of ["two\n", "three\n"]) {

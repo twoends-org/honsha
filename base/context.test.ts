@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { CONTEXT_MAX_CHARS, startContext } from "./context.ts";
 import { hosts } from "./host.ts";
 import { type Profile, BRANCH_LIMIT, defaultProfile, LANGUAGE_LIMIT, parseProfile } from "./profile.ts";
-import { type Project, projectAt, sharedStateFolder } from "./project.ts";
+import { projectAt, sharedStateFolder } from "./project.ts";
 import { allModules } from "./registry.ts";
 import { commitFile, isolateGit, joinedProject } from "./testing.ts";
 
@@ -50,6 +50,13 @@ test("it gives the rule of the host's program where the project is on that host,
   for (const profile of [{}, { provider: "other" }]) assert.doesNotMatch(contextOf(profile), rule);
 });
 
+test("it asks for the person's yes to what others wrote where a session publishes, and nowhere else", () => {
+  const rule = /^\d+\. Publish what others wrote, .+ only on the person's yes to its whole diff\.$/m;
+  assert.match(contextOf({ modulesOff: ["flow", "guards"] }), rule);
+  for (const modulesOff of [[], ["flow"], ["guards"], ["flow", "guards", "review"]])
+    assert.doesNotMatch(contextOf({ modulesOff }), rule, modulesOff.join());
+});
+
 test("it names the documents of the project only where their folder is there", () => {
   const named = /^- `docs\/project\/` says what the project is and how it is built: read what you touch\.$/m;
   const project = joinedProject();
@@ -58,6 +65,19 @@ test("it names the documents of the project only where their folder is there", (
   commitFile(project, "docs/project/vision.md", "# Vision\n");
   assert.match(startContext(projectAt(project), TODAY), named);
 });
+
+/** What the project has to hold for the lines on its documents, its lessons and its assessments. */
+function withEveryLine(root: string): void {
+  for (const kind of ["security", "quality"]) {
+    mkdirSync(join(root, "docs", kind), { recursive: true });
+    const report = `# Assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n`;
+    writeFileSync(join(root, "docs", kind, "assessment.md"), report);
+  }
+  mkdirSync(join(root, "docs", "project"), { recursive: true });
+  mkdirSync(join(root, "docs", "lessons"));
+  const lesson = "# Lessons: auth\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
+  writeFileSync(join(root, "docs", "lessons", "auth.md"), lesson);
+}
 
 test("the start context with every line that can enter it at its longest stays under its limit", () => {
   // `parseProfile` reads them below, so that their lengths are ones that a profile takes.
@@ -70,32 +90,27 @@ test("the start context with every line that can enter it at its longest stays u
   const [host] = hosts()
     .map(({ name }) => ({ name, rules: contextOf({ provider: name }).length }))
     .toSorted((one, other) => other.rules - one.rules);
-  const profile = parseProfile(JSON.stringify({ ...names, verify: [], provider: host?.name }));
+  // With `flow` and `guards` off longer rules take the place of theirs, on a change that a session publishes; and a
+  // module with no line of its own, as `dependencies`, only adds its name to those that are off.
+  const profiles = [[], ["flow"], ["flow", "guards"], ["flow", "guards", "dependencies"]].map((modulesOff) =>
+    parseProfile(JSON.stringify({ ...names, verify: [], provider: host?.name, modulesOff })),
+  );
   // Both reports are ten years old: "never made" is shorter, and an age gains a digit only after twenty-seven years.
   const today = "2036-12-01";
-  const fill = (root: string): Project => {
-    for (const kind of ["security", "quality"]) {
-      mkdirSync(join(root, "docs", kind), { recursive: true });
-      const report = `# Assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n`;
-      writeFileSync(join(root, "docs", kind, "assessment.md"), report);
-    }
-    mkdirSync(join(root, "docs", "project"), { recursive: true });
-    mkdirSync(join(root, "docs", "lessons"));
-    const lesson = "# Lessons: auth\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
-    writeFileSync(join(root, "docs", "lessons", "auth.md"), lesson);
-    return { root, profile };
-  };
   const repository = joinedProject();
   mkdirSync(sharedStateFolder(repository), { recursive: true });
   // "record unreadable" is longer than any age that has four digits.
   writeFileSync(join(sharedStateFolder(repository), "upkeep-review.json"), "{");
-  const context = startContext(fill(repository), today);
-  assert.match(context, /^- `docs\/project\/` says what the project is /m);
-  assert.match(context, /^- Earlier work left lessons: /m);
-  assert.match(context, /^- Upkeep due \(record unreadable\)\. /m);
-  assert.match(context, /^- `verify` in `honsha\.json` is empty: /m);
-  assert.match(context, /^- Assessment due: security \(3653 days old\), quality \(3653 days old\)\. /m);
-  assert.ok(context.length <= CONTEXT_MAX_CHARS, `${context.length} characters, over ${CONTEXT_MAX_CHARS}`);
+  withEveryLine(repository);
+  for (const profile of profiles) {
+    const context = startContext({ root: repository, profile }, today);
+    assert.match(context, /^- `docs\/project\/` says what the project is /m);
+    assert.match(context, /^- Earlier work left lessons: /m);
+    assert.match(context, /^- Upkeep due \(record unreadable\)\. /m);
+    assert.match(context, /^- `verify` in `honsha\.json` is empty: /m);
+    assert.match(context, /^- Assessment due: security \(3653 days old\), quality \(3653 days old\)\. /m);
+    assert.ok(context.length <= CONTEXT_MAX_CHARS, `${context.length} characters, over ${CONTEXT_MAX_CHARS}`);
+  }
 });
 
 test("where modules are off it stays under its limit, names them, and holds nothing that they give", () => {

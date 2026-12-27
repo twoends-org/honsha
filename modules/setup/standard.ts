@@ -8,6 +8,7 @@ import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";
 import { mustGitNames } from "../../base/git.ts";
 import type { Project } from "../../base/project.ts";
+import { allModules } from "../../base/registry.ts";
 import { type Line, lineOf, point, pointIn } from "../../base/report.ts";
 import { asCode, shownName, slashes } from "../../base/text.ts";
 import { worktrees } from "../../base/worktrees.ts";
@@ -16,8 +17,6 @@ import { givenUp, unmergedLines } from "./settings.ts";
 
 /** The most lines of the instructions that every session reads: Claude Code advises to stay under them. */
 const MOST_LINES = 200;
-
-const PLUGIN_FOLDERS = new Set(["lessons", "project", "quality", "security", "work"]);
 
 const readme = (root: string): string | null =>
   kindIn(root, "README.md") === null
@@ -50,10 +49,13 @@ function documents(root: string): string | null {
 }
 
 function folders(root: string): string | null {
+  // Of a module that is off too: what it left in the project stays where it is.
+  const ofModules = new Set(allModules().flatMap(({ documents: declared }) => declared ?? []));
   const own = new Set<string>();
   for (const file of mustGitNames(root, "ls-files", "--", "docs")) {
     const [, folder, ...rest] = file.split("/");
-    if (folder !== undefined && rest.length > 0 && file.endsWith(".md") && !PLUGIN_FOLDERS.has(folder)) own.add(folder);
+    if (folder !== undefined && rest.length > 0 && file.endsWith(".md") && !ofModules.has(`docs/${folder}`))
+      own.add(folder);
   }
   if (own.size === 0) return null;
   const named = [...own].slice(0, 5).map(shownName).join(", ");

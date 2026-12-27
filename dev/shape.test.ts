@@ -18,6 +18,12 @@ const filesOf = (folder: string): string[] =>
 const sourcesOf = (folder: string): string[] =>
   filesOf(folder).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith("testing.ts"));
 
+/** The lines of a source but for its comments. */
+function codeOf(file: string): string {
+  const lines = readFileSync(join(PLUGIN_ROOT, file), "utf8").split("\n");
+  return lines.filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line)).join("\n");
+}
+
 function importsOf(file: string): string[] {
   const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
   const names = [...text.matchAll(/(?:from |import\(|load\()"(\.[^"]+)"/g)].map(([, name = ""]) => name);
@@ -52,11 +58,38 @@ test("no line that the code prints names a command of a module that may be off, 
   );
   const files = ["base", ...allModules().map(({ name }) => `modules/${name}`)].flatMap(sourcesOf);
   for (const file of files) {
-    const lines = readFileSync(join(PLUGIN_ROOT, file), "utf8").split("\n");
-    const code = lines.filter((line) => !/^\s*(?:\/\/|\/?\*)/.test(line)).join("\n");
+    const code = codeOf(file);
     for (const { module, command } of owners)
       if (!file.startsWith(`modules/${module}/`))
         assert.doesNotMatch(code, new RegExp(`honsha ${command}\\b`), `${file} names \`honsha ${command}\``);
+  }
+});
+
+test("a module declares each folder of documents that its code names, and no other file names one or keeps a list of them", () => {
+  // Whoever needs the folders asks the registry. Those of the module that is always on are there in every project.
+  const everywhere = allModules().flatMap(({ always, documents }) => (always === true ? (documents ?? []) : []));
+  const others = allModules().flatMap(({ name, always, documents }) =>
+    always === true ? [] : (documents ?? []).map((folder) => ({ module: name, folder })),
+  );
+  assert.ok(everywhere.length > 0 && others.length > 0);
+  for (const owner of ["", ...allModules().map(({ name }) => name)]) {
+    const declared = others.filter(({ module }) => module === owner).map(({ folder }) => folder);
+    const foreign = others.filter(({ module }) => module !== owner).map(({ folder }) => folder.replace(/^docs\//, ""));
+    for (const file of sourcesOf(owner === "" ? "base" : `modules/${owner}`)) {
+      const code = codeOf(file);
+      // In a pattern the slash is escaped, and a bracket may open a list.
+      for (const [, name] of code.matchAll(/\bdocs\\?\/\(?([a-z-]+)(?![a-z-]|\.\w)/g))
+        assert.ok(
+          [...everywhere, ...declared].includes(`docs/${name}`),
+          `${file} names docs/${name}, which its module does not declare`,
+        );
+      for (const word of foreign)
+        assert.doesNotMatch(
+          code,
+          new RegExp(`["'\`]${word}["'\`\\\\]`),
+          `${file} names the folder ${word} of another module`,
+        );
+    }
   }
 });
 
@@ -175,7 +208,7 @@ test("the plugin works alone: nothing that it runs or that a session reads names
   // The README tells a person of the other plugin, and the marketplace lists it: neither is read by a session.
   const read = ["base", "modules", "bin", "hooks", "evals", "docs"].flatMap(filesOf);
   const files = read.filter((file) => statSync(join(PLUGIN_ROOT, file)).isFile());
-  for (const file of [...files, "CLAUDE.md", ".claude-plugin/plugin.json"]) {
+  for (const file of [...files, "CLAUDE.md", ".claude/rules/plugin.md", ".claude-plugin/plugin.json"]) {
     const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
     assert.doesNotMatch(text, /(?<!Git)\bhub\b(?!\.com)/i, file);
   }

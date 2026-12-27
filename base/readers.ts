@@ -18,7 +18,7 @@ export const isReadersKept = (value: unknown): value is ReadersKept =>
 /**
  * Why what a security reviewer or assessor found is committed as its count alone, in words that follow `since`, or null
  * where it is committed whole. What is not known is taken as if anyone could read the repository; `readers` is
- * undefined where the host was not asked.
+ * undefined where `readersFor` gives it so.
  */
 export function heldBecause(saidPublic: boolean | null, readers: ReadersKept | undefined): string | null {
   if (saidPublic) return "anyone can read this repository (`public` in `honsha.json`, or in the one merged before it)";
@@ -44,8 +44,9 @@ function hostToAsk({ root, profile }: Project): Host | null {
 export const askReaders = (project: Project): Readers | undefined => hostToAsk(project)?.asked(project.root).readers();
 
 /**
- * Undefined where the profile settles it, or where nobody else has the repository. A profile that names no host settles
- * nothing: it may be older than the repository's origin.
+ * Undefined where the profile says that anyone can read the repository, or where the plugin knows no host to ask and the
+ * repository counts as private. It counts so where both profiles say that not everyone can read it, or where the profile
+ * names no host and there is no `origin` either: a profile may be older than that one.
  */
 export function readersFor(project: Project, ask = askReaders): Readers | "unsaid" | undefined {
   const { root, profile } = project;

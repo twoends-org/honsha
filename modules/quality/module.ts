@@ -28,6 +28,7 @@ const quality: Module = {
   ],
   without: "no check runs before a change is reviewed or ends, and nobody holds its code against the cards",
   agents: ["quality-assessor"],
+  documents: ["docs/quality"],
   keys: KEYS,
   cards: [
     { name: "principles", file: file("first-principles.md"), use: "start", readers: "all" },

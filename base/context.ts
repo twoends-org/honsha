@@ -7,10 +7,11 @@ import type { Project } from "./project.ts";
 import { modulesOffIn, modulesOn } from "./registry.ts";
 
 /**
- * With every line that can enter it at its longest, and the branch and the language of the profile as long as the
- * profile's checks take them. A test holds it.
+ * With every line that can enter it at its longest, whichever modules are off, and the branch and the language of the
+ * profile as long as the profile's checks take them. A test holds it: a new line that would pass it takes the place of
+ * another.
  */
-export const CONTEXT_MAX_CHARS = 2100;
+export const CONTEXT_MAX_CHARS = 2250;
 
 /** `today` is the day, as `2026-12-06`. */
 export function startContext(project: Project, today: string): string {

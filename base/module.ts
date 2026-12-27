@@ -444,7 +444,15 @@ export interface Module {
   packages?(tree: string, keep: string): Package[] | { why: string };
   host?: Host;
   keeper?: Keeper;
-  /** The folders where the project keeps the account of its changes: what is written there alters nothing of the project. */
+  /**
+   * The folders of `docs/` that are its own in a project, as `docs/work`: its `accounts` and those of the reports of its
+   * `assessors` are among them.
+   */
+  documents?: string[];
+  /**
+   * Those of its `documents` where the project keeps the account of its changes: what is written there alters nothing of
+   * the project.
+   */
   accounts?: string[];
   /** True where, while it is on, a change goes into the default branch by a pull request alone: the host is held to it. */
   pullRequests?: true;

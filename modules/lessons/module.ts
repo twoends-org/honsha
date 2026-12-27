@@ -19,6 +19,7 @@ const lessons: Module = {
     "The conflicts of two changes that each added a lesson, mended",
   ],
   without: "no lesson is written, searched or told to a session; the files of the earlier ones stay",
+  documents: ["docs/lessons"],
   start: ({ root }) => lesson().lessonsLine(root),
   opening: ({ root }) => lesson().lessonsToSearch(root),
   ending: ({ root }, change) => lesson().lessonsOfChange(root, change.name),
