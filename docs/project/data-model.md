@@ -23,6 +23,7 @@ each key is for and its default.
 | `public`                  | the base       | `true`, `false`, or `null` where nobody said                                                                                                       |
 | `activities`              | the base       | `plan`, `code` and `review`, each with a `model`, an `effort`, both or neither, by name; the model of `review` by its short name, of letters alone |
 | `modulesOff`              | the base       | names of modules, but `setup` and those of a host                                                                                                  |
+| `pointsOff`               | `setup`        | an object: under the name of a point of the standard, of 40 letters at most, the reason, on one line                                               |
 | `publish`                 | `review`       | commands, each on one line                                                                                                                         |
 | `verify`                  | `quality`      | commands, each on one line                                                                                                                         |
 | `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
@@ -49,14 +50,14 @@ which rewrites an argument that begins with `/` as a path. A change of the profi
 | Lane        | `quick`, `standard`, `planned` | only made larger, by a command                                              |
 | Status      | `open`, `closed`               | written by the close and by the reopening                                   |
 | Branch      | text                           |                                                                             |
-| Reference   | text, optional                 | what the work answers, in the person's words: an issue, an entry of a list  |
+| Reference   | text, optional                 | what the work answers, as the person named it: an issue, an entry of a list |
 | Opened      | moment                         | the day and the minute on the machine's clock, as `2026-12-15T10:32+01:00`  |
 | Closed      | moment                         | taken away by a reopening                                                   |
 | Reopened    | moment                         | taken away by the next close                                                |
 | Development | `<hours>h <minutes>m`          | from the opening to the commit that the person answered on, over reopenings |
 | sections    | Markdown                       | Intent, Scope, Acceptance criteria, Plan, Outcome                           |
 
-- The plan holds a line `Writes:`, the paths that the work writes, and a line `Approved:`, the person's words.
+- The plan holds a line `Writes:`, the paths that the work writes, and a line `Approved:`, what the person decided.
 - The quick lane's file holds no Scope, criteria or Plan.
 - A line of the form `<…>` is a place that waits to be filled: the work does not close while one is there.
 - Under Outcome the close writes `Review`, a line for each round, and `Verification`, what the gates proved and each
@@ -95,6 +96,7 @@ reads.
 | `assessment/<change>/`                         | the record `meta.json` of an assessment, each kind's pack and answer                                                    |
 | `assessment/<change>/<kind>-report.md`, shared | the whole report of an assessment                                                                                       |
 | `own-<slug>`                                   | the name of a change that a command makes, until it is committed                                                        |
+| `review/<change>/checks-running`               | the number of the process that runs the checks of a change                                                              |
 | `scans/`, `packages/`                          | what the scanners and the commands of `outdated` printed                                                                |
 | `verify.log`, `publish.log`                    | the output of the last run of `verify`, and of the commands of `publish`                                                |
 | `passed-verify.json`                           | the last run of `verify` that passed, on which files, with the coverage report that it wrote                            |

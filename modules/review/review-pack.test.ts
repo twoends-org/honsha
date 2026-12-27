@@ -28,7 +28,7 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(diff, /\+\+\+ b\/src\.txt/);
   assert.doesNotMatch(diff, /docs\/work/);
   const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
-  assert.match(pack, /### Intent\n\n> Do it\./);
+  assert.match(pack, /### Intent\n\nDo it\./);
   assert.match(pack, /### Plan\n\nOne step\.\n\nWrites: src\.txt\n\nApproved: "ok"/);
   assert.match(pack, /A\tsrc\.txt/);
   assert.doesNotMatch(pack, /What changed|It is done\.\n\n### Deviations/);

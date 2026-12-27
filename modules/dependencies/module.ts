@@ -18,6 +18,7 @@ const dependencies: Module = {
   ],
   without: "a session adds and updates packages by its own judgement alone",
   keys: KEYS,
+  doctor: { project: (at) => (load("./standard.ts") as typeof import("./standard.ts")).standardLines(at) },
   commands: [
     {
       name: "dependencies",

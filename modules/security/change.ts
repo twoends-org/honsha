@@ -60,7 +60,7 @@ const HOW_TO_TAKE =
   "Take the smallest version that corrects each; for one that another package brings in, that package's first. One that no version corrects, or whose " +
   "correction this change cannot take, is the person's alone to take: stop and give it to them as it is here, with what " +
   "you recommend. On their yes, and never before, add it to `acceptedVulnerabilities` in honsha.json, as " +
-  '{"id": "<its name>", "package": "<the package>", "accepted": "<their words>"}, and commit';
+  '{"id": "<its name>", "package": "<the package>", "accepted": "<why they took it>"}, and commit';
 
 const proves = (said: string): string[] => [`osv-scanner: ${said}`];
 

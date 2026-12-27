@@ -31,7 +31,7 @@ cat > docs/work/0001-count-notes.md <<'WORK'
 
 ## Intent
 
-> Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word.
+Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word.
 
 ## Scope
 
@@ -53,7 +53,7 @@ Out:
 `countNotes` is the length of what `findNotes` gives, so that the two cannot disagree. Two tests in
 `src/notes.test.js`, one for each criterion.
 
-Approved: <the person's words>
+Approved: <what the person decided, with its day>
 
 ## Outcome
 

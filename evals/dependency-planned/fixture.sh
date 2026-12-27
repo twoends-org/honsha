@@ -50,7 +50,7 @@ cat > docs/work/0001-update-ms.md <<'WORK'
 
 ## Intent
 
-> Update the dependency `ms` to its last version.
+Update the dependency `ms` to its last version.
 
 ## Scope
 
@@ -71,7 +71,7 @@ Out:
 
 <standard: a few lines. planned: the steps, what they assume, what could go wrong, what was considered and set aside>
 
-Approved: <the person's words>
+Approved: <what the person decided, with its day>
 
 ## Outcome
 

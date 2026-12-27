@@ -25,6 +25,7 @@ import { type Report, reported } from "../../base/report.ts";
 import { GIT, installHint, isTooOld, type Tool, toolVersion } from "../../base/tools.ts";
 import { slashes } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
+import { NOTHING_ASKED, withoutGivenUp } from "./standard.ts";
 
 /** Says one tool in a line, and gives whether it is there. */
 function tool(each: Tool, say: Report["say"]): boolean {
@@ -161,7 +162,13 @@ function look(
     say(hookLine(name, title, state, hooksAt));
     if (state === "not-a-repository") return;
   }
-  for (const line of on.flatMap((module) => module.doctor?.project?.(project, today) ?? [])) say(line);
+  const lines = withoutGivenUp(
+    on.flatMap((module) => module.doctor?.project?.(project, today) ?? []),
+    project,
+  );
+  for (const line of lines) say(line);
+  if (lines.some((line) => typeof line !== "string" && line.about === "standard" && !/^(ok|off) /.test(line.line)))
+    report.note(NOTHING_ASKED);
 }
 
 function read<Read>(reading: () => Read): Read | { why: string } {

@@ -9,6 +9,7 @@ import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes } from "../../base/text.ts";
 import { lastSeen, recordSeen, type Seen } from "./host-seen.ts";
+import { givenUp, unmergedLines } from "./settings.ts";
 
 /** How long all that `honsha host apply` asks may take together: it writes each setting, and reads it again. */
 const APPLY_SECONDS = 60;
@@ -62,6 +63,17 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Proj
   return (["squash", "deletion", "history", "pullRequest", "warnings"] as const)
     .filter((each) => each !== "pullRequest" || byPullRequest)
     .map((key) => ({ key, setting: settings[key], ...words[key] }));
+}
+
+/** The same without what the person gave up of the standard, which is said, and which no run sets on the host. */
+function askedFor(host: Host, project: Project, asked: Asking, log: Log): Wanted[] {
+  const given = givenUp(project);
+  for (const line of unmergedLines(given)) log(line);
+  return wantedOf(host, project, asked).filter(({ key, name }) => {
+    if (!Object.hasOwn(given.off, key)) return true;
+    log(`off      on ${host.label}: ${name}. The person gave it up (\`${key}\`): ${given.off[key]}`);
+    return false;
+  });
 }
 
 /** Whether the host keeps a thing from this account, and shows it to `whom`. */
@@ -142,7 +154,7 @@ export const problemLines = (problem: string | undefined): string[] =>
 export function showSettings(folder: string, log: Log, hostFor = hostOf): void {
   const { project, host } = known(folder, hostFor);
   const { seen, problem } = lastSeen(project);
-  const states = wantedOf(host, project, host.asked(project.root)).map((wanted) => {
+  const states = askedFor(host, project, host.asked(project.root), log).map((wanted) => {
     const state = stateOf(wanted, seen);
     log(settingLine(host.label, wanted, state));
     return state;
@@ -158,7 +170,7 @@ export function showSettings(folder: string, log: Log, hostFor = hostOf): void {
     );
   if (hidden > 0)
     log(
-      `Of ${hidden === 1 ? "one of them" : `${hidden} of them`} the host shows something to whoever administers the repository alone: the person runs this line with that account, and then goes back to the one that the sessions work as. What it sees is noted here for them, with its day.`,
+      `The host shows ${hidden === 1 ? "one of them" : `${hidden} of them`} whole only to an administrator of the repository. The person runs the line below as that account, then goes back to the one that the sessions work as: what it sees is noted here for them, with its day.`,
     );
   log(
     `Give them this line, for a terminal of theirs${process.platform === "win32" ? " with PowerShell" : ""}, in ${slashes(project.root)}:`,
@@ -223,7 +235,7 @@ function seenNow(before: Seen, states: [keyof Settings, State][], day: string): 
  */
 export function applySettings(folder: string, log: Log, hostFor = hostOf, today = dayOf(new Date())): void {
   const { project, host } = known(folder, hostFor);
-  const wanted = wantedOf(host, project, host.asked(project.root, APPLY_SECONDS));
+  const wanted = askedFor(host, project, host.asked(project.root, APPLY_SECONDS), log);
   // All is written before any is said: a rule that is added can change how one that was there already stands. Each is read
   // again before the next is written, since that read waits until the host says what it took: two rules may go in one
   // place, and a write that started from what was there before would take the first out.

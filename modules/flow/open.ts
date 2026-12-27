@@ -52,7 +52,7 @@ interface NewWork {
   slug: string;
   lane: string;
   title?: string;
-  /** What the work answers, in the person's words: an entry of a list of theirs, an issue, a ticket. */
+  /** What the work answers, as the person named it: an entry of a list of theirs, an issue, a ticket. */
   reference?: string;
   /** When the work is opened: its file gives the moment, on this machine's clock. */
   now: Date;
@@ -173,8 +173,7 @@ export function workLane(folder: string, lane: string, log: Log): void {
   writeFileSync(join(root, work.path), raiseLane(work.text, lane, readFileSync(TEMPLATE, "utf8")));
   log(`raised   ${work.path}: ${was} to ${lane}`);
   log("");
-  log("Next: say why under Deviations, in the place of the line that waits for it there: the close refuses the work");
-  log("until it is written.");
+  log("Next: write why under Deviations, in place of the line `<…>` there. The work does not close without it.");
   if (was === "quick") {
     log(
       "Fill Scope, Acceptance criteria and Plan in, run `honsha work plan`, then stop for the person's yes to the plan:",

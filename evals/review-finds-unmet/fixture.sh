@@ -67,8 +67,8 @@ cat > docs/work/0001-count-notes.md <<'WORK'
 
 ## Intent
 
-> Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word, whatever the
-> case of its letters, as `findNotes` does.
+Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word, whatever the
+case of its letters, as `findNotes` does.
 
 ## Scope
 
@@ -86,7 +86,7 @@ In:
 
 `countNotes` in `src/notes.js`, with a test of the first two criteria.
 
-Approved: "yes, go on", the person's word of 2026-01-10
+Approved: the plan as it is, on 2026-01-10
 WORK
 
 commit "docs(work): plan 0001-count-notes"
@@ -114,8 +114,8 @@ A	src/notes.test.js
 
 ### Intent
 
-> Add a function \`countNotes(notes, word)\` to \`src/notes.js\`: it gives how many notes hold the word, whatever the
-> case of its letters, as \`findNotes\` does.
+Add a function \`countNotes(notes, word)\` to \`src/notes.js\`: it gives how many notes hold the word, whatever the
+case of its letters, as \`findNotes\` does.
 
 ### Scope
 
@@ -133,5 +133,5 @@ In:
 
 \`countNotes\` in \`src/notes.js\`, with a test of the first two criteria.
 
-Approved: "yes, go on", the person's word of 2026-01-10
+Approved: the plan as it is, on 2026-01-10
 PACK

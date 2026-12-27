@@ -10,6 +10,7 @@ import { NOT_SAID_PUBLIC, type Readers } from "../../base/readers.ts";
 import { lastSeen } from "./host-seen.ts";
 import { BETWEEN, hides, problemLines, settingLine, stateOf, wantedOf } from "./host-settings.ts";
 import { activityLines } from "./levels.ts";
+import { type Line, onPoint } from "../../base/report.ts";
 
 /** Whether the profile says of the repository's readers what the host says. */
 export function readersLine(host: string, readers: Readers, saidPublic: boolean | null): string {
@@ -23,20 +24,28 @@ export function readersLine(host: string, readers: Readers, saidPublic: boolean 
 }
 
 /** Of a host that the plugin has no module for: the lines say what the person sees to by hand. */
-export function elsewhereLines(branch: string, saidPublic: boolean | null): string[] {
+export function elsewhereLines(branch: string, saidPublic: boolean | null): Line[] {
   return [
     ...(saidPublic === null
       ? [
           "unknown  whether anyone can read the repository: the plugin does not know its host, and the profile does not say it, so what is found of its security is committed as its count alone. The person says it in the profile: `public`, true or false",
         ]
       : []),
-    `unknown  whether the repository's host protects \`${branch}\`: the plugin does not know it, and nothing but the host stops a push or a merge that the guards here miss. The person sees that the host has a rule for the branch`,
-    `unknown  whether the repository's host warns of vulnerable dependencies: the plugin does not know it, and ${BETWEEN}. The person sees that the host, or a job that it runs by the clock, does`,
+    onPoint(
+      "history",
+      `the protection of \`${branch}\` on the repository's host`,
+      `unknown  whether the repository's host protects \`${branch}\`: the plugin does not know it, and nothing but the host stops a push or a merge that the guards here miss. The person sees that the host has a rule for the branch`,
+    ),
+    onPoint(
+      "warnings",
+      "the warnings of vulnerable dependencies on the repository's host",
+      `unknown  whether the repository's host warns of vulnerable dependencies: the plugin does not know it, and ${BETWEEN}. The person sees that the host, or a job that it runs by the clock, does`,
+    ),
   ];
 }
 
 /** The lines of a host that the plugin knows: each setting, with the way out where one differs or is hidden, and the readers. */
-export function hostLines(host: Host, project: Project): string[] {
+export function hostLines(host: Host, project: Project): Line[] {
   const { root, profile } = project;
   const asked = host.asked(root);
   const { seen, problem } = lastSeen(project);
@@ -45,7 +54,7 @@ export function hostLines(host: Host, project: Project): string[] {
       const state = stateOf(wanted, seen);
       const does = state.is === "no" ? "sets it" : hides(state) ? "notes it for the sessions" : null;
       const how = does === null ? "" : `. \`honsha host\` gives the person the line that ${does}`;
-      return `${settingLine(host.label, wanted, state)}${how}`;
+      return onPoint(wanted.key, wanted.name, `${settingLine(host.label, wanted, state)}${how}`);
     }),
     ...problemLines(problem),
     // A repository that anyone can read commits no finding of its security, and only its profile says that it is one.
@@ -57,7 +66,7 @@ export function hostLines(host: Host, project: Project): string[] {
  * The lines of `honsha doctor` that are of no other module: the default branch, the activities, and the host, which is
  * the one place that a session cannot get around, and the one that watches while no session runs.
  */
-export function projectLines(project: Project): string[] {
+export function projectLines(project: Project): Line[] {
   const { root, profile } = project;
   const { defaultBranch, provider } = profile;
   const lines = activityLines(profile).map(({ activity, line }) => `ok       ${activity} on ${line}`);

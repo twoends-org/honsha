@@ -15,7 +15,7 @@ function workFile(lane: string, { approved = false, status = "open" } = {}): str
     "",
     "Add the form, then the session.",
     "",
-    approved ? 'Approved: "ok" (2026-12-06)' : "Approved: <the person's words, and the date>",
+    approved ? 'Approved: "ok" (2026-12-06)' : "Approved: <what the person decided, with its day>",
     "",
   ].join("\n");
 }

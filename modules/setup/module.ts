@@ -5,6 +5,7 @@ import { createRequire } from "node:module";
 import { parseArgs } from "node:util";
 import { OWN_HOOK_CHOICES } from "../../base/git-hooks.ts";
 import type { Module } from "../../base/module.ts";
+import { KEYS } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const joining = () => load("./init.ts") as typeof import("./init.ts");
@@ -18,15 +19,19 @@ const setup: Module = {
     "The join of a repository: its profile, its documents, its git hooks",
     "The modules, which of them are on in a project, and what it goes without where one is off",
     "The state of the machine and of the project, with how to put right what is missing",
+    "The standard: what a project is best like, point by point, and the ones that the person gave up",
     "What the host protects and who can read the repository there, and how the person puts its settings right",
     "The model and the effort of each activity, and the cards of the practice",
   ],
   without: "nothing of the plugin runs",
   start: (at) => (load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
   doctor: {
-    project: (at) => (load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
+    project: (at) => [
+      ...(load("./standard.ts") as typeof import("./standard.ts")).standardLines(at),
+      ...(load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
+    ],
   },
-  ending: ({ root }) => ({ problems: joining().templateProblems(root), tell: [] }),
+  keys: KEYS,
   commands: [
     {
       name: "init",

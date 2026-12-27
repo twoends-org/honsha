@@ -27,7 +27,8 @@ documents, and you fill them in with the person.
    for the modules that stay on:
    - the language of the project's documents (`language`), and whether anyone can read the repository (`public`);
    - the commands that check the project (`verify`), which run in `sh` on every machine, Windows included. Without one no
-     change can be checked: where the project has no tests yet, ask for what it has, a build or a lint;
+     change can be checked. They hold the types, the lint, what is never used, the format and the tests, as far as the
+     language has them: where the project has no tests yet, ask for what it has;
    - where its tests can write a coverage report in LCOV, whether the lines that a change adds are held to it
      (`coverageReport`, written by a command of `verify` and ignored by git, and `coverageMinimum`);
    - the paths that are always read for security (`sensitivePaths`);
@@ -49,7 +50,9 @@ documents, and you fill them in with the person.
 7. Run `honsha doctor`, which also places the git hooks where one is missing. Tell the person in one message each line that
    is neither `ok` nor `off`, with what it asks of them: a tool that is missing, with the doctor's words on how to install
    it; what the host does not tell, which only they can look at there; a pipeline that is missing, or not known to run the
-   checks, which is a change of its own after this one. Leave these: a setting of the host that differs, which they saw
+   checks, which is a change of its own after this one. The lines on the standard of a project, which `docs/standard.md` of
+   the plugin explains, nothing asks for: propose which to meet, now or in a change of its own, and which to give up, and
+   write each that they give up, with their reason, under `pointsOff` in the profile. Leave these: a setting of the host that differs, which they saw
    already; an assessment or a review of the upkeep that is missing, since a project that has just joined has nothing to
    look back at yet.
 8. Finish as any change of the project. With `flow` on, that is the skill `honsha:work` from "Have it reviewed", or

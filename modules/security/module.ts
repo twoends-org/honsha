@@ -3,6 +3,7 @@
 import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
+import { point } from "../../base/report.ts";
 import { KEYS, settingsOf } from "./settings.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
@@ -30,6 +31,17 @@ const security: Module = {
   cards: [
     { name: "security", file: file("security.md"), use: "card", readers: ["security-reviewer", "security-assessor"] },
   ],
+  doctor: {
+    project: (at) => [
+      point(
+        "sensitivePaths",
+        "the paths that are always read for security",
+        settingsOf(at).sensitivePaths.length > 0
+          ? null
+          : "`sensitivePaths` in the profile names none, and the security reviewer is called by the names of the files alone. The person says which hold sign-in, permissions, money or personal data",
+      ),
+    ],
+  },
   gitHooks: [{ name: "pre-commit", title: "the secret check", file: file("pre-commit") }],
   gates: [
     { name: "secrets", order: 10, run: ({ root }, asked) => change().secretsGate(root, asked) },

@@ -2,9 +2,10 @@
 // program asks for it with `--json`, as one object, whose form is in docs/programs.md. A line opens with a word, eight
 // letters at most, that says how the thing stands.
 
+import { kindIn } from "./files.ts";
 import { noProfileAt } from "./paths.ts";
 import type { Log } from "./project.ts";
-import { slashes } from "./text.ts";
+import { shownName, slashes } from "./text.ts";
 
 /** A line with what a program is to know of it without reading its text: `about` says what it is of. */
 export interface Fact {
@@ -14,6 +15,23 @@ export interface Fact {
 }
 
 export type Line = string | Fact;
+
+/** A line on a point of the standard, by its name: docs/standard.md says what each is. The project may have given it up. */
+export const onPoint = (name: string, title: string, line: string): Fact => ({ line, about: "standard", name, title });
+
+/** The same, of a point that is met where it `lacks` nothing, and that nothing asks for where it does. */
+export const point = (name: string, title: string, lacks: string | null): Fact =>
+  onPoint(name, title, lacks === null ? `ok       ${title}` : `missing  ${title}: ${lacks}`);
+
+/**
+ * The same, of a point that is looked for in these files of a project. The plugin follows no symbolic link: where one of
+ * them is a link, and the others lack nothing, whether the point is met is not known.
+ */
+export function pointIn(root: string, files: string[], name: string, title: string, lacks: string | null): Fact {
+  const linked = files.filter((file) => kindIn(root, file) === "link").map(shownName);
+  if (lacks !== null || linked.length === 0) return point(name, title, lacks);
+  return onPoint(name, title, `unknown  ${title}: the plugin follows no symbolic link, as ${linked.join(", ")}`);
+}
 
 export const lineOf = (said: Line): string => (typeof said === "string" ? said : said.line);
 

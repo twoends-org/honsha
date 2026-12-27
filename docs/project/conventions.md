@@ -41,22 +41,14 @@ the module, and is left out where the change is of none.
   corrects those that it makes untrue.
 - A text that a session has to follow is a last resort. What can be a command, a check or a test is one: it costs a
   session nothing to read, and cannot be misread.
-- `node dev/linux.ts` runs the whole suite in a Linux container from another system, on the commit that is there: on Windows
-  the suite waits for the start of git, and takes many times as long. The container reads git's folder and writes nothing
-  of the machine. Its image (`dev/linux.Dockerfile`) is named by its digest and holds the scanners of the pipeline, which a
-  test compares, and is built once for each text of that file. Where Docker does not run, the suite runs on the machine: the
-  last line that the script prints says where it ran, and why. A container takes three tenths of Docker's memory at most,
-  so that two sessions run theirs side by side and none waits for the other. Where all the processors are taken, it weighs half of what
-  another container of the machine does.
-- On Windows only the files named `*.windows.test.ts` run, by a command of `verify`: what behaves otherwise there. That is
-  how a program is started, hidden and ended, a path and its drive, the shell, the launcher, a file held open, a link and
-  a right. The name is the whole mark: a test of such a thing goes in a file of that name, and most run in the container
-  too. `dev/shape.test.ts` refuses a script that asks for `win32` with no such file beside it, and a test of another file
-  that asks for it, but to be skipped there. The container fails where it skips a test of another file, which would run
-  nowhere (`dev/skipped.ts`). The tests of the page have the name too (`dev/page.windows.test.ts`), since the container has
-  no browser.
-- So nobody tries on Windows what is in no such file: what fails there alone is seen in use, and the test of its correction
-  goes in one.
+- `node dev/linux.ts` runs the whole suite in a Linux container, on the commit that is there: on Windows the suite waits for
+  the start of git, and takes many times as long. Where Docker does not run, the suite runs on the machine, and the last
+  line says so. The container writes nothing of the machine.
+- On Windows only the files named `*.windows.test.ts` run: what behaves otherwise there, as how a program is started and
+  ended, a path and its drive, the shell, a link and a right. The name is the whole mark, and `dev/shape.test.ts` refuses a
+  script that asks for `win32` with no such file beside it. The container fails where it skips a test of another file
+  (`dev/skipped.ts`). What fails on Windows and is in no such file is seen in use, and the test of its correction goes in
+  one.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
   digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
   vulnerabilities.
@@ -66,7 +58,6 @@ the module, and is left out where the change is of none.
 - A version of a package younger than seven days is refused (`pnpm-workspace.yaml`), in the lockfile too: one that was
   tampered with is most often withdrawn within hours. `dev/release-age.test.ts` holds the file to its three settings, so
   an exception is a change of that test too, on the person's yes, and goes as soon as its version is old enough.
-
 - A change of the form of what the plugin writes in a project counts one more in `FORMAT`, brings the command that takes
   a project there, and goes on reading the form before: a project is taken there by a change of its own, and works until
   then.

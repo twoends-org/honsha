@@ -65,7 +65,7 @@ const SETTINGS =
   /(^|\/)(pnpm-workspace\.yaml|\.npmrc|\.yarnrc[^/]*|bunfig\.toml|pip\.(conf|ini)|\.pypirc|poetry\.toml|[Nn]u[Gg]et\.[Cc]onfig)$/;
 
 /** Whether a file, by its name, is one that brings packages in: a manifest, or a lockfile. */
-const namesPackages = (path: string): boolean => isDependencyFile(path) && !SETTINGS.test(path);
+export const namesPackages = (path: string): boolean => isDependencyFile(path) && !SETTINGS.test(path);
 
 /** The profile names no command, and git holds a file that names packages. */
 const MISSING =

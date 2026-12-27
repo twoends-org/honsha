@@ -21,7 +21,7 @@ const lessons: Module = {
   without: "no lesson is written, searched or told to a session; the files of the earlier ones stay",
   start: ({ root }) => lesson().lessonsLine(root),
   opening: ({ root }) => lesson().lessonsToSearch(root),
-  ending: ({ root }, change) => ({ problems: [], tell: lesson().lessonsOfChange(root, change.name) }),
+  ending: ({ root }, change) => lesson().lessonsOfChange(root, change.name),
   doctor: { machine: (home) => lesson().sharedLines(home) },
   upkeep: (project, since) => (load("./upkeep.ts") as typeof import("./upkeep.ts")).upkeepOfLessons(project, since),
   texts: ({ root }) => lesson().lessonTexts(root),

@@ -142,7 +142,7 @@ test("with two reviewers one run records what is kept, and says who is still to 
   ends(repository, "honsha:reviewer", passes(head));
   assert.match(
     capture((log) => reviewRecord(repository, log)),
-    /^recorded reviewer: pass\nStill to come in round 1: security-reviewer\. /,
+    /^recorded reviewer: pass\nRound 1 waits for security-reviewer\. /,
   );
   ends(repository, "honsha:security-reviewer", passes(head));
   assert.match(
@@ -175,7 +175,7 @@ test("an assessor's answer is kept and recorded the same way", () => {
   ends(repository, "honsha:quality-assessor", sections(["Summary", "Findings", "Not read"]));
   assert.match(
     capture((log) => assessRecord(repository, TODAY, log)),
-    /^recorded quality: no finding\nStill to come: security\. /,
+    /^recorded quality: no finding\nThe assessment waits for security\. /,
   );
   ends(repository, "honsha:security-assessor", sections(["Summary", "Findings", "Weak points", "Not read"]));
   const shown = capture((log) => assessRecord(repository, TODAY, log));

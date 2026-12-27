@@ -37,6 +37,9 @@ changes nothing: it writes no file, no lesson, and opens nothing.
    | `lesson`          | Whether the code still does what it says, and whether it holds for other projects too: that one belongs to the machine's lessons or to the shared ones.                                                                                |
    | `ran`             | Of `honsha outdated`: which updates are worth it, by the skill `honsha:dependencies`. A version too young by its rule is none. An exception to it whose day has passed goes.                                                           |
 
+   A line of the doctor on a point of the standard that is `missing` nothing asks for: propose to meet it, or to give it up
+   with the person's reason under `pointsOff` in the profile, so that it is proposed no more.
+
 3. Look for what no command finds, and for less rather than more:
    - **What can go**: a rule that nobody wants any more or that is said twice in other words, a document that nobody reads,
      a check that never found anything, a module of the plugin that does not serve this project.

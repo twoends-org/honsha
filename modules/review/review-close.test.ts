@@ -113,11 +113,8 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.match(told, /Anyone can read this repository/);
   assert.match(
     told,
-    /this change does not correct, is written in no committed file,\na lesson included, and in no commit's message/,
+    /What the security-reviewer found, and this change does not correct, is told to the person in the session alone:\nwrite it in no file, lesson or commit's message\. A file that has to speak of it, or of what the person decided on it, names its round and its number\.$/im,
   );
-  assert.match(told, /of what\nthe person decided about it too, name it by its round and its number/);
-  // What the lines after a failed round ask, a test, a comment, a lesson, is of the correction, and is not forbidden.
-  assert.match(told, /A finding that the change corrects is told by its correction/);
 
   closeOnYes(repository, NOW, () => {});
   const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
@@ -218,7 +215,7 @@ test("where GitHub cannot be asked who reads the repository, a close commits no 
   const told = record(repository, "security-reviewer", "pass", LOOSELY);
   assert.match(
     told,
-    /^The repository's host could not be asked who can read it, and what is not known is taken as if anyone could\. What the security-reviewer found, and this change does not correct, is written in no committed file,$/m,
+    /^The repository's host could not be asked who can read it, and what is not known is taken as if anyone could\. So what the security-reviewer found, and this change does not correct, is told to the person in the session alone:$/m,
   );
   closeOnYes(repository, NOW, () => {});
   const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
@@ -240,7 +237,7 @@ test("where GitHub says that anyone reads the repository and the profile does no
   const told = record(repository, "security-reviewer", "pass", LOOSELY);
   assert.match(
     told,
-    /^Anyone can read this repository on its host, which the profile does not say\. What the security-reviewer found/m,
+    /^Anyone can read this repository on its host, which the profile does not say\. So what the security-reviewer found/m,
   );
   closeOnYes(repository, NOW, () => {});
   const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);

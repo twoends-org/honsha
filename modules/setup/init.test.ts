@@ -24,9 +24,12 @@ import {
   temporaryFolder,
   temporaryRepository,
 } from "../../base/testing.ts";
-import { init, templateProblems } from "./init.ts";
+import { DOCUMENTS, init, isTemplate } from "./init.ts";
 
 isolateGit();
+
+/** The documents of a project that are still their templates. */
+const templates = (root: string): string[] => DOCUMENTS.filter((name) => isTemplate(root, `docs/project/${name}`));
 
 function runInit(folder: string, hooks?: "replace" | "integrate", branch?: string): string[] {
   const lines: string[] = [];
@@ -59,29 +62,21 @@ test("it writes the profile, the documents and the guard", () => {
     assert.ok(existsSync(join(repository, "docs", "project", name)), name);
   }
   // Each is its template until someone writes it, and is known as one by the note that opens it.
-  assert.deepEqual(
-    templateProblems(repository).map((problem) => problem.replace(/ is still its template: .+$/, "")),
-    [
-      "docs/project/architecture.md",
-      "docs/project/conventions.md",
-      "docs/project/data-model.md",
-      "docs/project/vision.md",
-    ],
-  );
+  assert.deepEqual(templates(repository), DOCUMENTS);
   const vision = join(repository, "docs", "project", "vision.md");
   // A formatter that wraps the note anew leaves it the note.
   writeFileSync(
     vision,
     "# Vision\n\n> Replace each placeholder and delete this note once the file holds real\n> content.\n",
   );
-  assert.equal(templateProblems(repository).length, 4);
+  assert.equal(templates(repository).length, 4);
   // A written document is one whose opening note is gone, whatever it quotes further down.
   writeFileSync(
     vision,
     "# Vision\n\nA library of one function.\n\n> delete this note once the file holds real content\n",
   );
-  assert.equal(templateProblems(repository).length, 3);
-  assert.deepEqual(templateProblems(startedRepository()), []);
+  assert.equal(templates(repository).length, 3);
+  assert.deepEqual(templates(startedRepository()), []);
   for (const hook of ["pre-push", "commit-msg", "pre-commit"]) {
     assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
   }
@@ -296,12 +291,12 @@ test("it stops at a profile that is a link to a file, one that is there or not: 
 test("a document of the project behind a link is not read, so it is no template that is left to write", () => {
   const repository = startedRepository();
   runInit(repository);
-  assert.equal(templateProblems(repository).length, 4);
+  assert.equal(templates(repository).length, 4);
   // The documents' folder, moved out of the project and linked back: a junction, or elsewhere a link to a folder.
   const outside = join(temporaryFolder(), "project");
   renameSync(join(repository, "docs", "project"), outside);
   symlinkSync(outside, join(repository, "docs", "project"), "junction");
-  assert.deepEqual(templateProblems(repository), []);
+  assert.deepEqual(templates(repository), []);
 });
 
 test("where the documents' folder is a link of the repository, the join stops before anything is written", () => {

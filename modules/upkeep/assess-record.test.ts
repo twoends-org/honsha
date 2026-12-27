@@ -98,7 +98,7 @@ test("each answer becomes its report, and the last one writes the work's outcome
   const first = capture((log) => record(repository, "security", security(head.slice(0, 7)), log));
   assert.equal(
     first,
-    "recorded security: 1 medium\nStill to come: quality. Start it as `honsha assess` says, then run `honsha assess record` again.",
+    "recorded security: 1 medium\nThe assessment waits for quality. Where the agent is not running, start it with the line that `honsha assess` prints; once it has ended, run `honsha assess record` again.",
   );
   assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
   // With one answer still to come, running the first command again names the agent that is left.

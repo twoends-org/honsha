@@ -10,15 +10,25 @@ import type { Project } from "../../base/project.ts";
 import { shownName } from "../../base/text.ts";
 import { pipelineLine } from "./pipeline.ts";
 import { type QualitySettings, settingsOf } from "./settings.ts";
+import { type Line, onPoint, point } from "../../base/report.ts";
 
 /**
  * Whether the lines that a change adds are held to a coverage in this project, and by which key of the profile they
  * are where they are not: a project that joined before the measure was there has no other way to learn of it.
  */
-function coverageLine({ coverageReport, coverageMinimum }: QualitySettings): string {
+function coverageLine({ coverageReport, coverageMinimum }: QualitySettings): Line {
+  const title = "the coverage of the lines that a change adds";
   return coverageReport === ""
-    ? "off      the coverage of the lines that a change adds: `coverageReport` in the profile names no report. Have a command of `verify` write one in LCOV, a file that git ignores, and name it there"
-    : `ok       the tests must run ${coverageMinimum}% of the lines that a change adds, by ${coverageReport}`;
+    ? point(
+        "coverageReport",
+        title,
+        "`coverageReport` in the profile names no report. Have a command of `verify` write one in LCOV, a file that git ignores, and name it there",
+      )
+    : onPoint(
+        "coverageReport",
+        title,
+        `ok       the tests must run ${coverageMinimum}% of the lines that a change adds, by ${coverageReport}`,
+      );
 }
 
 /**
@@ -36,13 +46,17 @@ function pipelineLines(root: string, verify: string[]): string[] {
   return pipelineLine(verify, read, unread, linked);
 }
 
-export function qualityLines(project: Project): string[] {
+export function qualityLines(project: Project): Line[] {
   const settings = settingsOf(project);
   return [
     ...(settings.verify.length === 0
       ? ["missing  the commands that check the project: `verify` in the profile is empty"]
       : []),
     coverageLine(settings),
-    ...(project.profile.provider === "none" ? [] : pipelineLines(project.root, settings.verify)),
+    ...(project.profile.provider === "none"
+      ? []
+      : pipelineLines(project.root, settings.verify).map((line) =>
+          onPoint("pipeline", "a pipeline on the host that runs the checks", line),
+        )),
   ];
 }

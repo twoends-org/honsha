@@ -43,15 +43,24 @@ test("a change that no work holds is read against what the person asked, from wh
 });
 
 test("only where the project publishes is a title asked for, and the reviewer told that the commits are joined", () => {
-  const untitled = [`${"a".repeat(101)}\n\n1. It greets.`, "Greet the reader,\nwhoever comes in.\n\n1. It greets."];
+  const untitled: [text: string, why: RegExp][] = [
+    [
+      `${"a".repeat(101)}\n\n1. It greets.`,
+      /one line of 100 characters at most, .+ Here its first line is 101 characters long\./,
+    ],
+    [
+      "Greet the reader,\nwhoever comes in.\n\n1. It greets.",
+      /and an empty one after it\. Here its second line is not empty\./,
+    ],
+  ];
   for (const [modulesOff, isJoined] of [
     [["flow", "guards"], true],
     [["flow"], false],
   ] as const) {
     const { repository } = plainProject({ modulesOff });
     mustGit(repository, "switch", "--quiet", "--create", "dev");
-    for (const text of untitled) {
-      if (isJoined) assert.throws(() => ask(repository, text), /has to open with the title of the change/);
+    for (const [text, why] of untitled) {
+      if (isJoined) assert.throws(() => ask(repository, text), why);
       else assert.match(ask(repository, text), /^written /);
     }
     const shown = ask(repository, "Greet.\n\n1. It greets.");

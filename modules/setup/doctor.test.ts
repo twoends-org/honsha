@@ -386,7 +386,7 @@ test("a key of the file of the shared folders that holds a line of its own is sa
 test("it says whether the lines that a work adds are held to a coverage, and by which key of the profile where they are not", () => {
   assert.match(
     shown(joinedProject()),
-    /^off {6}the coverage of the lines that a change adds: `coverageReport` in the profile names no report\. /m,
+    /^missing {2}the coverage of the lines that a change adds: `coverageReport` in the profile names no report\. /m,
   );
   const on = shown(joinedProject({ coverageReport: "lcov.info", coverageMinimum: 85 }));
   assert.match(on, /^ok {7}the tests must run 85% of the lines that a change adds, by lcov\.info$/m);

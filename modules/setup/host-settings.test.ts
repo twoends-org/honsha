@@ -6,9 +6,12 @@ import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import type { Unknown } from "../../base/module.ts";
 import { projectAt, sharedStateFolder } from "../../base/project.ts";
-import { isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { hostLines, projectLines } from "./host-lines.ts";
 import { applyLine, applySettings, showSettings } from "./host-settings.ts";
+import { lineOf as textOf } from "../../base/report.ts";
+import { givenUp } from "./settings.ts";
+import { withoutGivenUp } from "./standard.ts";
 
 isolateGit();
 
@@ -45,6 +48,66 @@ test("where one differs the person is given the line that puts it right, and not
   assert.match(text, /\n\nOne of them can be put right, by the person alone: no session does it\.\n/);
   assert.equal(lines.at(-1), `  ${applyLine()}`);
   assert.deepEqual(written, []);
+});
+
+test("a setting that the person gave up is said with the reason, asks for no run, and no run sets it", () => {
+  const pointsOff = { deletion: "Each branch is kept for the audit.", history: "The plan has none." };
+  const { hostFor, written } = hostWith({ deletion: "no", squash: "no" });
+  const project = joinedProject({ pointsOff });
+  const { lines, error } = said(applySettings, project, hostFor);
+  assert.deepEqual([written, error], [["squash"], ""]);
+  assert.deepEqual(words(lines), ["off", "off", "ok", "ok", "ok"]);
+  assert.equal(
+    lines[0],
+    "off      on Example: the deletion of a branch once its pull request is merged. The person gave it up (`deletion`): Each branch is kept for the audit.",
+  );
+  const { hostFor: other } = hostWith({ deletion: "no" });
+  assert.deepEqual(words(said(showSettings, project, other).lines), ["off", "off", "ok", "ok", "ok"]);
+});
+
+test("a setting that a branch alone gives up is asked for and set all the same, until the default branch says so too", () => {
+  const project = joinedProject();
+  mustGit(project, "switch", "--quiet", "--create", "other");
+  const pointsOff = { history: "Not here.", readme: "Not here." };
+  const profile = JSON.parse(readFileSync(join(project, "honsha.json"), "utf8"));
+  commitFile(project, "honsha.json", `${JSON.stringify({ ...profile, pointsOff }, null, 2)}\n`);
+  const run = (applied = applySettings) => {
+    const { hostFor, written } = hostWith({ history: "no" });
+    return { lines: words(said(applied, project, hostFor).lines), written };
+  };
+  // Both commands and the doctor say why it is asked for all the same, whatever its own line says.
+  assert.deepEqual(run(), { lines: ["unknown", "ok", "ok", "ok", "ok", "ok"], written: ["history"] });
+  assert.deepEqual(run(showSettings).lines.slice(0, 1), ["unknown"]);
+  const given = givenUp(projectAt(project));
+  assert.deepEqual(given, { off: { readme: "Not here." }, unmerged: new Set(["history"]) });
+  const [why = "", ...others] = withoutGivenUp([], projectAt(project)).map(textOf);
+  assert.match(why, /^unknown {2}.+ \(`history`\): it counts once the default branch has it too, and till then /);
+  assert.equal(others.length, 1);
+  mustGit(project, "branch", "--force", "main", "other");
+  assert.deepEqual(run(), { lines: ["off", "ok", "ok", "ok", "ok"], written: [] });
+  // A profile there that cannot be read gives none up, and where there is none, as in a join, the folder's says it.
+  mustGit(project, "switch", "--quiet", "--create", "broken");
+  commitFile(project, "honsha.json", "{\n");
+  mustGit(project, "branch", "--force", "main", "broken");
+  mustGit(project, "switch", "--quiet", "other");
+  assert.deepEqual(run().written, ["history"]);
+  mustGit(project, "branch", "--quiet", "--delete", "--force", "main");
+  assert.deepEqual(run().written, []);
+});
+
+test("a branch that names itself as the default one gives up no setting that origin's default branch asks for", () => {
+  const project = joinedProject();
+  mustGit(project, "update-ref", "refs/remotes/origin/main", "main");
+  mustGit(project, "symbolic-ref", "refs/remotes/origin/HEAD", "refs/remotes/origin/main");
+  // A tag that anyone may push makes git's short name for that branch a longer one.
+  mustGit(project, "tag", "origin/main");
+  mustGit(project, "switch", "--quiet", "--create", "dev");
+  const profile = JSON.parse(readFileSync(join(project, "honsha.json"), "utf8"));
+  for (const defaultBranch of ["dev", "nowhere"]) {
+    const given = { ...profile, defaultBranch, pointsOff: { squash: "Not here." } };
+    commitFile(project, "honsha.json", `${JSON.stringify(given, null, 2)}\n`);
+    assert.deepEqual(givenUp(projectAt(project)), { off: {}, unmerged: new Set(["squash"]) }, defaultBranch);
+  }
 });
 
 const PLAN = { refused: "Upgrade to have it" };
@@ -133,7 +196,7 @@ test("what the host shows to an administrator alone is told by what the person's
   assert.match(lineOf(before, /Alerts/), /^unknown /);
   assert.match(
     before.join("\n"),
-    /\n\nOf 2 of them the host shows something to whoever administers the repository alone: .+ then goes back to the one that the sessions work as\. /,
+    /\n\nThe host shows 2 of them whole only to an administrator of the repository\. .+ then goes back to the one that the sessions work as: /,
   );
   assert.equal(before.at(-1), `  ${applyLine()}`);
 
@@ -234,7 +297,7 @@ function seenOnFailing(project: string, host: ReturnType<typeof hostWith>, day: 
 
 test("the doctor says of what differs and of what is hidden that `honsha host` gives the person their line", () => {
   const { hostFor } = hostWith({ deletion: "no", warnings: HIDDEN }, {}, HIDDEN);
-  const lines = hostLines(hostFor(), projectAt(joinedProject()));
+  const lines = hostLines(hostFor(), projectAt(joinedProject())).map(textOf);
   // A line that opens with `ok` names nothing to do: programs read it so.
   assert.deepEqual(
     lines.filter((line) => line.startsWith("ok ") && line.includes("gives the person")),

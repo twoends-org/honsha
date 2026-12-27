@@ -26,19 +26,21 @@ import {
   type Profile,
   readProfile,
 } from "../../base/profile.ts";
-import { guardedProject, refuseInside } from "../../base/project.ts";
+import { defaultOfOrigin, guardedProject, refuseInside } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes, shownName } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
-const PROJECT_DOCS = "docs/project";
+export const PROJECT_DOCS = "docs/project";
+/** The names of the project's documents, each with a template. */
+export const DOCUMENTS = readdirSync(PROJECT_TEMPLATES).toSorted();
 
 type Log = (line: string) => void;
 
 function detectDefaultBranch(root: string): string {
-  const remoteHead = git(root, "symbolic-ref", "--short", "refs/remotes/origin/HEAD");
-  if (remoteHead) return remoteHead.replace(/^origin\//, "");
+  const ofOrigin = defaultOfOrigin(root);
+  if (ofOrigin !== null) return ofOrigin;
   for (const usual of ["main", "master"]) {
     if (hasBranch(root, usual)) return usual;
   }
@@ -154,23 +156,10 @@ function openingNote(text: string): string {
   return note.map((line) => line.replace(/^>\s*/, "").trim()).join(" ");
 }
 
-/**
- * The project's documents that are still their templates, one line each: no change ends while there is one. It reads the note that opens a document, and nothing else: what a written document says is for
- * the person and the reviewers.
- */
-export function templateProblems(root: string): string[] {
-  return (
-    readdirSync(PROJECT_TEMPLATES)
-      .toSorted()
-      .map((name) => `${PROJECT_DOCS}/${name}`)
-      // Through no symbolic link, which a repository may hold and which may lead out of it: such a document is not read.
-      .filter((path) => kindIn(root, path) === "file")
-      .filter((path) => openingNote(readFileSync(join(root, path), "utf8")).includes(TEMPLATE_NOTE))
-      .map(
-        (path) => `${path} is still its template: write what holds of this project, and delete the note that opens it`,
-      )
-  );
-}
+/** Whether a document is there and is still its template: it reads the note that opens it, and nothing else. */
+export const isTemplate = (root: string, path: string): boolean =>
+  // Through no symbolic link, which a repository may hold and which may lead out of it: such a document is not read.
+  kindIn(root, path) === "file" && openingNote(readFileSync(join(root, path), "utf8")).includes(TEMPLATE_NOTE);
 
 /**
  * `hooks` is what the person chose for a git hook of the repository's own that is where one of the plugin's goes. `branch` is the branch that they merge
@@ -206,8 +195,7 @@ export function init(
   // Asked before the first file is written, and never again: a repository that has joined runs this in a change.
   const joinOn = holdsProfile(root) ? null : branchToJoinOn(root, branch);
   // Asked of every document before the first file is written: `place` then finds a file, or nothing, and no link.
-  const documents = readdirSync(PROJECT_TEMPLATES).toSorted();
-  for (const name of documents) {
+  for (const name of DOCUMENTS) {
     refuseLink(
       root,
       join(PROJECT_DOCS, name),
@@ -223,7 +211,7 @@ export function init(
   );
 
   let added = 0;
-  for (const name of documents) {
+  for (const name of DOCUMENTS) {
     if (place(root, join(PROJECT_DOCS, name), () => readFileSync(join(PROJECT_TEMPLATES, name), "utf8"), log))
       added += 1;
   }

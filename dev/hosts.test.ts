@@ -17,6 +17,7 @@ import { commitFile, isolateGit, joinedProject, temporaryRepository } from "../b
 import { shellRefusal } from "../modules/guards/shell.ts";
 import { projectLines } from "../modules/setup/host-lines.ts";
 import { init } from "../modules/setup/init.ts";
+import { lineOf } from "../base/report.ts";
 
 isolateGit();
 
@@ -122,7 +123,9 @@ for (const host of hosts()) {
       } finally {
         process.env.PATH = PATH;
       }
-      const lines = projectLines(project).filter((line) => line.includes(host.label));
+      const lines = projectLines(project)
+        .map(lineOf)
+        .filter((line) => line.includes(host.label));
       // Its five settings, and who can read the repository.
       assert.equal(lines.length, 6);
       for (const line of lines) assert.match(line, /^(unknown {2}whether |missing {2}on .+, which it does not offer )/);

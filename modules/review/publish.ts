@@ -125,7 +125,7 @@ export function publish(folder: string, log: Log): void {
   const endings = modules.flatMap(({ ending }) =>
     ending === undefined || open === null ? [] : [ending(project, open)],
   );
-  const problems = [...endings, ...verdicts].flatMap((each) => each.problems);
+  const problems = verdicts.flatMap((each) => each.problems);
   if (problems.length > 0) throw new Error(`${stopped}:\n${problems.join("\n")}`);
   const { proves } = passGates(project, asked.change, "end", stopped, log);
   for (const { keep } of verdicts) keep();
@@ -151,7 +151,7 @@ export function publish(folder: string, log: Log): void {
   const behind = followOut(root, profile.defaultBranch);
   if (behind !== null) log(`behind   ${behind}`);
   log("");
-  for (const lines of [...endings, ...verdicts].map((each) => each.tell).filter((each) => each.length > 0)) {
+  for (const lines of [...endings, ...verdicts.map((each) => each.tell)].filter((each) => each.length > 0)) {
     for (const line of lines) log(line);
     log("");
   }

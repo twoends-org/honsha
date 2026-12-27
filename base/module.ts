@@ -316,13 +316,6 @@ export interface LeftOpen {
   held: string[] | null;
 }
 
-/** What a module has to say of a change that is about to end. */
-interface Ending {
-  problems: string[];
-  /** What the session tells the person. */
-  tell: string[];
-}
-
 /** The tools of a session that a module refuses, each with its reason, or null. */
 interface Guards {
   /** `path` is the file from the project's root, with forward slashes. */
@@ -417,7 +410,8 @@ export interface Module {
   merges?: Merge[];
   /** What a session reads before a change begins. */
   opening?(project: Project): string[];
-  ending?(project: Project, change: OpenChange): Ending;
+  /** What the session tells the person of a change that is about to end. */
+  ending?(project: Project, change: OpenChange): string[];
   /** What comes after a change that ended, for the session to do or to tell. */
   after?(project: Project): string[];
   /** Its texts that a session reads and that may name what is gone. */

@@ -26,7 +26,7 @@ export const closeOnYes: typeof workClose = (repository, now, log) => {
 export function fillWork(repository: string, name: string): void {
   const file = join(repository, "docs", "work", `${name}.md`);
   const text = readFileSync(file, "utf8")
-    .replace("> <the person's request, in their words>", "> Do it.")
+    .replace("<what the person asked, whole, in the language of the project's documents>", "Do it.")
     .replace("- <what the work changes>", "- one file")
     .replace("- <what it leaves alone, though a reader could expect otherwise>", "- the rest")
     .replace(/^1\. <.*>$/m, "1. It is done.")

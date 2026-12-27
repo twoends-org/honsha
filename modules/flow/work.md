@@ -7,7 +7,7 @@
 
 ## Intent
 
-> <the person's request, in their words>
+<what the person asked, whole, in the language of the project's documents>
 
 ## Scope
 
@@ -29,7 +29,7 @@ Out:
 
 Writes: <the paths that the work writes, with commas between, a folder's with a slash at its end>
 
-Approved: <the person's words>
+Approved: <what the person decided, with its day>
 
 ## Outcome
 

@@ -72,7 +72,7 @@ test("the round passes only once both ended, whichever is the last, and that one
 
   const last = built().repository;
   keep(last, "reviewer", "pass");
-  assert.match(recorded(last), /Still to come in round 1: its checks\..+else run it/);
+  assert.match(recorded(last), /Round 1 waits for its checks\. Where .+ is not running, run it/);
   assert.match(
     capture((log) => review(last, log)),
     /Every reviewer has answered/,
@@ -104,7 +104,7 @@ test("checks that failed for a cause outside the change run again on the same ro
 test("a round is kept with its time as its reviewers answered, though its checks are still to end", () => {
   const { repository } = built();
   keep(repository, "reviewer", "pass");
-  assert.match(recorded(repository), /Still to come in round 1: its checks/);
+  assert.match(recorded(repository), /Round 1 waits for its checks/);
   assert.equal(timedRounds(repository).length, 1);
   assert.match(checks(repository).shown, /^Round 1 passed\./m);
   assert.equal(timedRounds(repository).length, 1);
@@ -157,7 +157,7 @@ test("checks that ran while the folder changed say nothing of the round", () => 
   assert.match(checks(repository).stopped, /the folder changed while the checks ran, so they say nothing of it/);
   mustGit(repository, "restore", ".");
   keep(repository, "reviewer", "pass");
-  assert.match(recorded(repository), /Still to come in round 1: its checks/);
+  assert.match(recorded(repository), /Round 1 waits for its checks/);
 });
 
 test("where no round is open there is nothing to check, and where no module checks a change nothing is waited for", () => {

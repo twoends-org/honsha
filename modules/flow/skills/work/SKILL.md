@@ -47,8 +47,8 @@ and fill the file that it creates in as its notes say. Two things to hold to:
 - An **acceptance criterion** is what the file's note says. What every work passes, the project's checks, the scans and
   the coverage, is none: the check before the close holds the work to it.
 
-The person's words, here and wherever this skill has you write them in a file, are written in the language of the
-project's documents, with nothing left out or added; what they decide is written as their decision, with its day.
+What the person says goes in a file in the language of the project's documents, with nothing left out or added and in no
+quotation; what they decide is written as their decision, with its day.
 
 ## 4. Plan, and stop (standard and planned)
 
@@ -58,7 +58,7 @@ settings, follow the skill `honsha:dependencies` too, from before the plan.
 Write the **Plan**, as the file's note says for the lane, with the paths that the work writes after `Writes:`. Run
 `honsha work plan`, which says what it lacks and which other open work writes the same paths: where one does, say so to
 the person, with which of the two you would merge first. Then show them the plan, with the lane, and stop. Write no code
-before their yes; then put their words after `Approved:`. A plan that changes afterwards is approved again.
+before their yes; then write what they decided, with its day, after `Approved:`. A plan that changes afterwards is approved again.
 
 ## 5. Do the work
 

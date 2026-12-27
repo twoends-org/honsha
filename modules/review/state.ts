@@ -11,17 +11,26 @@ import { slashes } from "../../base/text.ts";
 
 export const counted = (lines: number): string => `${lines} ${lines === 1 ? "line" : "lines"}`;
 
+/** The most characters of the title of a change. */
+const TITLE_LIMIT = 100;
+
 /**
  * The first line of what was asked of a change, which names it: `honsha publish` gives it to the commit that the change
  * goes out as. The reviewers read it with the rest, so no message goes out that nobody read.
  */
 export function titleOf(sections: Asked["sections"]): string {
   const [title = "", next = ""] = (sections[0]?.[1] ?? "").trim().split(/\r?\n/);
-  if (title === "" || title.length > 100 || next.trim() !== "")
+  const wrong =
+    title === ""
+      ? "there is none"
+      : title.length > TITLE_LIMIT
+        ? `its first line is ${title.length} characters long`
+        : next.trim() !== ""
+          ? "its second line is not empty"
+          : null;
+  if (wrong !== null)
     throw new Error(
-      "what the person asked has to open with the title of the change, in the form of the project's commit messages: one " +
-        "line of a hundred characters at most, and an empty one after it. `honsha publish` makes it the message of the " +
-        "commit, which whoever reads the repository reads. Write it again with `honsha review ask`",
+      `what the person asked opens with the title of the change, in the form of the project's commit messages: one line of ${TITLE_LIMIT} characters at most, and an empty one after it. Here ${wrong}. The title is the message of the commit that goes out: write it again with \`honsha review ask\``,
     );
   return title;
 }

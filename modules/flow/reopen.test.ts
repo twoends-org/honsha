@@ -154,7 +154,13 @@ test("a work takes a larger lane by a command, and a quick one gains the section
   const repository = joinedProject();
   open(repository, "add-login");
   const file = join(repository, "docs", "work", "0001-add-login.md");
-  writeFileSync(file, readFileSync(file, "utf8").replace("> <the person's request, in their words>", "> Do it."));
+  writeFileSync(
+    file,
+    readFileSync(file, "utf8").replace(
+      "<what the person asked, whole, in the language of the project's documents>",
+      "Do it.",
+    ),
+  );
   assert.throws(() => workLane(repository, "quick", () => {}), /the work is in the quick lane already/);
   assert.throws(() => workLane(repository, "large", () => {}), /the lane must be quick, standard, planned/);
 
@@ -174,8 +180,8 @@ test("a work takes a larger lane by a command, and a quick one gains the section
     "Plan",
     "Outcome",
   ]);
-  assert.match(raised, /^> Do it\.$/m);
-  assert.match(raised, /^Approved: <the person's words>$/m);
+  assert.match(raised, /^Do it\.$/m);
+  assert.match(raised, /^Approved: <what the person decided, with its day>$/m);
   // The index of when to consider what is named before a plan of the planned lane, by the command that asks for one.
   assert.match(shown, /^Before the plan, run `honsha topics`: /m);
   assert.throws(
@@ -190,7 +196,7 @@ test("a raised lane leaves a line under Deviations, and the work cannot be close
   fillWork(repository, "0001-add-login");
   const file = join(repository, "docs", "work", "0001-add-login.md");
   const shown = capture((log) => workLane(repository, "planned", log));
-  assert.match(shown, /^Next: say why under Deviations, in the place of the line that waits for it there/m);
+  assert.match(shown, /^Next: write why under Deviations, .+\. The work does not close without it\.$/m);
   assert.match(readFileSync(file, "utf8"), /### Deviations\n\n<why the work took the planned lane>\n\n### Left over/);
   mustGit(repository, "commit", "--all", "--message", "docs(work): raise the lane");
   const missing = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));

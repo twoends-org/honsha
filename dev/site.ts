@@ -9,7 +9,13 @@
 // by itself, and the page takes them as data, from the variable HUB_DECLARED, held to a form.
 //
 // It stops where a module, a command, a skill or an agent has no words: a page with a hole is never published. Every
-// text goes through `html`, so that none of it is markup.
+// text goes through `html`, so that none of it is markup. The page loads nothing from another address, and its policy
+// (`Content-Security-Policy`) refuses it. Without its script it shows everything, one thing below the other.
+//
+// How the page looks no test says: whoever changes that looks at it, on a small screen and in both themes, in what
+// `node dev/site.ts <the hub plugin's folder> coverage/site` writes, served by any local server. The pipeline publishes it
+// at every push to the default branch, and `page-daily.yml` once a day, because it shows another repository too: by itself,
+// since GitHub disables a workflow with a schedule after sixty days with no activity, and the pushes go on publishing.
 
 import { cpSync, existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { createRequire } from "node:module";

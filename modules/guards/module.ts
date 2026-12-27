@@ -18,7 +18,7 @@ const guards: Module = {
     "The form of a commit's first line, by Conventional Commits",
   ],
   without:
-    "a session may merge, push to the default branch, change the host's settings or whatever else its program changes there, and skip a hook, and only the host stops it; and it may work as another account that the host's program holds, which nothing stops, or ask for more rights there, which only the person's no in the browser stops",
+    "nothing here stops a session from merging, pushing to the default branch, changing the host's settings, skipping a hook or working as another account: only what the host itself refuses",
   rules: ({ profile }) => [
     `Never merge, push to \`${profile.defaultBranch}\`, force-push, change host settings or sign-in, or skip a hook (\`--no-verify\`), even when asked.`,
   ],

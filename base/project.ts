@@ -54,14 +54,22 @@ export function projectAt(folder: string): Project {
  */
 function offFor(root: string, defaultBranch: string, named: string[]): string[] {
   if (named.length === 0) return [];
+  const merged = mergedProfile(root, defaultBranch);
+  if (merged === null) return named;
+  const off = offIn(merged);
+  return named.filter((name) => off.includes(name));
+}
+
+/**
+ * The text of the profile that the default branch holds, as origin has that branch where there is one: what the person
+ * merged, where a folder's may be a branch's alone. Null where that branch holds none, or is not there.
+ */
+export function mergedProfile(root: string, defaultBranch: string): string | null {
   for (const ref of [`refs/remotes/origin/${defaultBranch}`, `refs/heads/${defaultBranch}`]) {
     const held = git(root, "show", `${ref}:./${PROFILE_FILE}`);
-    if (held === null && git(root, "rev-parse", "--verify", "--quiet", ref) === null) continue;
-    if (held === null) return named;
-    const off = offIn(held);
-    return named.filter((name) => off.includes(name));
+    if (held !== null || git(root, "rev-parse", "--verify", "--quiet", ref) !== null) return held;
   }
-  return named;
+  return null;
 }
 
 /**
@@ -102,6 +110,13 @@ export function guardedProject(root: string): Pick<Profile, "defaultBranch" | "m
   const { defaultBranch, modulesOff } = guardedKeys(root);
   return { defaultBranch, modulesOff: offFor(root, defaultBranch, modulesOff) };
 }
+
+/**
+ * The branch that origin names as its default, where git knows it: a clone does, and a remote added later may not. It is
+ * read from the whole name of the ref, which git makes no longer where a tag is called as the branch is.
+ */
+export const defaultOfOrigin = (root: string): string | null =>
+  git(root, "symbolic-ref", "refs/remotes/origin/HEAD")?.replace(/^refs\/remotes\/origin\//, "") ?? null;
 
 /** Where the plugin's state is in git's own folder: that of the worktree, and that of the repository. */
 interface StateFolders {

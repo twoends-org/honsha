@@ -193,7 +193,8 @@ const within = (path: string, folder: string): boolean => path === folder || pat
 export const meeting = (ours: string[], theirs: string[]): string[] =>
   ours.filter((path) => theirs.some((other) => within(path, other) || within(other, path)));
 
-const NOT_APPROVED = '"Plan" is not approved: once the person has said yes, write their words after "Approved:"';
+const NOT_APPROVED =
+  '"Plan" is not approved: once the person has said yes, write what they decided, with its day, after "Approved:"';
 
 /** Whether a problem of a work's file is that its plan waits for the person, who reads one that lacks nothing else. */
 export const isMissingApproval = (problem: string): boolean => problem === NOT_APPROVED;

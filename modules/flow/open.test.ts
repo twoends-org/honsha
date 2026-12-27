@@ -42,7 +42,7 @@ test("the quick lane's file holds the intent and the outcome alone, and closes w
   const said = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
   assert.match(said, /"Intent" is not filled in[\s\S]*"Outcome: What changed" is not filled in/);
   const text = readFileSync(file, "utf8")
-    .replace("> <the person's request, in their words>", "> Fix the typo.")
+    .replace("<what the person asked, whole, in the language of the project's documents>", "Fix the typo.")
     .replace(/^<what is true now.*>$/m, "The typo is fixed.");
   writeFileSync(file, text);
   mustGit(repository, "add", "--all");
@@ -291,27 +291,13 @@ test("a check of a complete work passes, makes no commit and leaves nothing unco
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
 });
 
-test("a document of the project that is still its template keeps a work from closing", () => {
+test("a document of the project that is still its template keeps no work from closing: nothing asks for one", () => {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "A project.\n");
   init(repository, () => {});
   writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: [PASSES] })}\n`);
   open(repository, "join-honsha");
   fillWork(repository, "0001-join-honsha");
-  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet: 4 things/));
-  for (const name of ["architecture", "conventions", "data-model", "vision"]) {
-    assert.ok(
-      shown.includes(
-        `missing  docs/project/${name}.md is still its template: write what holds of this project, and delete the note that opens it`,
-      ),
-      name,
-    );
-  }
-  // A document is written when the note is gone: what it then says is the project's to judge, and no command's.
-  for (const name of ["architecture", "conventions", "vision"])
-    writeFileSync(join(repository, "docs", "project", `${name}.md`), `# ${name}\n\nWhat holds here.\n`);
-  writeFileSync(join(repository, "docs", "project", "data-model.md"), "# Data model\n\nThe project holds no data.\n");
-  mustGit(repository, "commit", "--all", "--message", "docs: describe the project");
   assert.match(
     capture((log) => workCheck(repository, log)),
     /The work can be closed/,

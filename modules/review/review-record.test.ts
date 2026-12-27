@@ -98,7 +98,7 @@ test("a round that passes ends the review: what it left is corrected only where 
   // Each sentence is matched whole, so that it stands on one line of what the session reads.
   assert.match(
     told,
-    /^The review has ended, and what is changed from here on is read in another round\. Tell the person what it left open, and correct that only where they ask\.$/m,
+    /^Tell the person what the review left open, and correct that only where they ask: whatever is changed now is read in another round\.$/m,
   );
   assert.doesNotMatch(told, /worth it/);
 });
@@ -111,7 +111,7 @@ test("with two reviewers the round waits for both reports", () => {
   );
   assert.match(
     record(repository, "reviewer", "pass"),
-    /Still to come in round 1: security-reviewer\. Start it as `honsha review` says/,
+    /Round 1 waits for security-reviewer\. Where the agent is not running, start it with the line that `honsha review` prints/,
   );
   assert.match(
     runReview(repository),
@@ -136,7 +136,7 @@ test("what the security reviewer names as there before is counted at its record 
   const recorded = capture((log) => recordReport(repository, "security-reviewer", answer, log));
   assert.match(
     recorded,
-    /^What it names under "There before" \(2 lines\) is no finding of this change: correct none of it here, and write none of it in a committed file\.$/m,
+    /^Under "There before" it names what this change did not bring in \(2 lines\): correct none of it here, and write none of it in a committed file\.$/m,
   );
   const checked = capture((log) => workCheck(repository, log));
   const report = roundFile(repository, 1, "security-reviewer.md").replaceAll("\\", "/");
@@ -240,7 +240,7 @@ test("a report that passes a criterion that is not met fails its round, and the 
   const recorded = capture((log) => recordReport(repository, "reviewer", answer, log));
   assert.match(
     recorded,
-    /^It says `pass` and answers a criterion with `not met`: the criterion counts, and it fails\.$/m,
+    /^Its verdict was `pass`, and it answers a criterion with `not met`: the criterion counts, so the round fails\.$/m,
   );
   assert.match(recorded, /Round 1 failed/);
 });

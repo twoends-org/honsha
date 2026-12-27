@@ -25,7 +25,7 @@ A change is read for security when it is made. You read what no single change sh
 4. Read what the scanners found, in the files that the pack names: say of each finding whether it is a hole here and
    why. A dependency with a known vulnerability is a finding where the project reaches the vulnerable code, and a weak
    point where you cannot tell. One that the pack says the person took is their decision, and no finding again: it
-   is a weak point, with their words, and where the pack says that a version corrects it now, say so first.
+   is a weak point, with their reason, and where the pack says that a version corrects it now, say so first.
 5. Consider at least what each part of the pack's card names, a secret in the history and what a dependency's install
    script does among it.
 

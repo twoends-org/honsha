@@ -255,7 +255,10 @@ test("a request that was kept with no title is asked for again before anyone rea
   // As one that was written while the person merged, or by an earlier version of the plugin.
   writeRequest(projectAt(repository), "Greet the reader,\nwhoever comes in.\n\n1. It greets.");
   for (const command of [runReview, runPublish])
-    assert.throws(() => command(repository), /has to open with the title of the change/);
+    assert.throws(
+      () => command(repository),
+      /opens with the title of the change, .+ and an empty one after it\. Here /,
+    );
   assert.equal(onOrigin(origin), before);
 });
 

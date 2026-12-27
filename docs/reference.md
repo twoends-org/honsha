@@ -47,27 +47,29 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 
 The profile of a project is `honsha.json`, at the repository's root. Every key is optional; one that the plugin does not know is refused.
 
-| Key                       | Default  | What                                                                                                              |
-| ------------------------- | -------- | ----------------------------------------------------------------------------------------------------------------- |
-| `format`                  | `1`      | The form of the plugin's files in the project: `honsha init` writes it.                                           |
-| `language`                | `"en"`   | The language of the project's documents.                                                                          |
-| `defaultBranch`           | `"main"` | The branch that you merge into.                                                                                   |
-| `provider`                | `"none"` | The name of a host's module, as `"github"`, or `"other"`, or `"none"`.                                            |
-| `public`                  | `null`   | Whether anyone can read the repository: security findings are then not committed.                                 |
-| `modulesOff`              | `[]`     | The modules that the project goes without.                                                                        |
-| `activities`              | –        | The model and the effort of `plan`, `code` and `review`, that of `review` by its short name: see `honsha levels`. |
-| `verify`                  | `[]`     | The commands that check the project, in order.                                                                    |
-| `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                |
-| `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                               |
-| `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                     |
-| `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, in your words.                                                         |
-| `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                     |
-| `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                  |
-| `securityAssessmentDays`  | `30`     | How long an assessment of the security is current; `0` asks for none. One stays current while nothing changes.    |
-| `qualityAssessmentDays`   | `90`     | The same, of the quality.                                                                                         |
-| `upkeepReviewDays`        | `30`     | How long a review of the upkeep is current.                                                                       |
+| Key                       | Default  | What                                                                                                                     |
+| ------------------------- | -------- | ------------------------------------------------------------------------------------------------------------------------ |
+| `format`                  | `1`      | The form of the plugin's files in the project: `honsha init` writes it.                                                  |
+| `language`                | `"en"`   | The language of the project's documents.                                                                                 |
+| `defaultBranch`           | `"main"` | The branch that you merge into.                                                                                          |
+| `provider`                | `"none"` | The name of a host's module, as `"github"`, or `"other"`, or `"none"`.                                                   |
+| `public`                  | `null`   | Whether anyone can read the repository: security findings are then not committed.                                        |
+| `modulesOff`              | `[]`     | The modules that the project goes without.                                                                               |
+| `pointsOff`               | `{}`     | The points of [the standard](standard.md) that you gave up, each with the reason: `honsha doctor` proposes them no more. |
+| `activities`              | –        | The model and the effort of `plan`, `code` and `review`, that of `review` by its short name: see `honsha levels`.        |
+| `verify`                  | `[]`     | The commands that check the project, in order.                                                                           |
+| `coverageReport`          | `""`     | The LCOV report that a command of `verify` writes.                                                                       |
+| `coverageMinimum`         | `90`     | How many in a hundred of a change's added lines the tests must run.                                                      |
+| `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security.                                                            |
+| `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, each with the reason.                                                         |
+| `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                            |
+| `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                         |
+| `securityAssessmentDays`  | `30`     | How long an assessment of the security is current; `0` asks for none. One stays current while nothing changes.           |
+| `qualityAssessmentDays`   | `90`     | The same, of the quality.                                                                                                |
+| `upkeepReviewDays`        | `30`     | How long a review of the upkeep is current.                                                                              |
 
-[project/data-model.md](project/data-model.md) gives the form of each.
+[project/data-model.md](project/data-model.md) gives the form of each, and [standard.md](standard.md) says what a project is
+best like.
 
 ## What a project has to have
 
@@ -89,7 +91,8 @@ A module that a project names in `modulesOff` goes off once the default branch h
 
 ## What it wants of the host
 
-`honsha host` and `honsha doctor` say how each of these stands, and `honsha host apply` puts right what differs:
+`honsha host` and `honsha doctor` say how each of these stands, and `honsha host apply` puts right what differs, but for
+what you gave up under `pointsOff`:
 
 - a pull request is merged by a squash alone, and the commit takes its title;
 - a branch is deleted once its pull request is merged;
@@ -97,25 +100,18 @@ A module that a project names in `modulesOff` goes off once the default branch h
 - with `flow` on, nothing goes into the default branch but by a pull request. It asks for no approval;
 - the host warns of vulnerable dependencies.
 
-Both are about the repository of `origin`, and where its address does not say which that is they ask nothing and say why. On
-GitHub the rules of the default branch go in a ruleset named `honsha`, which you can change or take away in the repository's
-settings. A run that adds a rule to it keeps its other rules and branches, turns it on where you had turned it off, and
-leaves in it whom you let pass. The command changes no other ruleset and no classic protection, and a stricter rule is no difference. Where
-GitHub's plan does not offer one to the repository, the line gives what GitHub answers, and the rest is put right all the
-same.
+Both are about the repository of `origin`, and where its address does not say which that is they ask nothing and say why.
 
-Of the rules of the default branch the lines say whom GitHub lets pass them. Where it is someone, and not by a pull request
-alone, the line opens with `wrong`: you take them out in the repository's settings, and the command never does. That list
-GitHub shows to whoever administers the repository alone, and so the setting of the warnings. Whether they are on, another
-account learns from the list of the warnings, where GitHub lets it read that. For what is not shown, where the sessions work as another
-account, what your `honsha host apply` sees is noted in git's own folder of this clone, and they say it with its day, until
-you run it again. Without that run they say that it is not known, and `honsha host` gives you the line. The list of a
-ruleset of the organisation GitHub shows only to whoever may change that ruleset, and it does not tell the command whether a
-classic protection names some who may force a push. Where your account is not shown it either, it stays not known, and you
-look for it in the settings.
-
-A server of GitHub Enterprise with a name of its own is asked only where your `GH_HOST` is that name: set it on the machine.
-One under `ghe.com` needs nothing.
+- The rules of the default branch go in a ruleset of GitHub named `honsha`, which you can change or take away in the
+  repository's settings. The command changes no other ruleset, keeps what you added to its own, and takes a stricter rule for
+  no difference. Where GitHub's plan does not offer one, the line gives what GitHub answers, and the rest is put right.
+- Where someone may pass a rule by a push, the line opens with `wrong`: you take them out in the repository's settings, and
+  the command never does.
+- Whom a rule lets pass, and whether the warnings are on, GitHub shows to an administrator alone. Where the sessions work as
+  another account, what your `honsha host apply` sees is kept in git's own folder of this clone, and they say it with its
+  day, until you run it again. What your account is not shown either stays not known: you look for it in the settings.
+- A server of GitHub Enterprise with a name of its own is asked only where your `GH_HOST` is that name. One under `ghe.com`
+  needs nothing.
 
 ## The agents
 

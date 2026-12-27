@@ -465,29 +465,26 @@ function recordAnswer(
   log(`recorded ${reviewer}: ${report.verdict}${findingsLine(report.findings)}`);
   if (report.overruled === "finding")
     log(
-      "It says `pass` and names a finding of medium severity or more in the change: the finding counts, and it fails.",
+      "Its verdict was `pass`, and it holds a finding of medium severity or more: the finding counts, so the round fails.",
     );
   if (report.overruled === "criterion")
-    log("It says `pass` and answers a criterion with `not met`: the criterion counts, and it fails.");
+    log("Its verdict was `pass`, and it answers a criterion with `not met`: the criterion counts, so the round fails.");
   if (report.graveBefore)
     log("It names a critical or high hole that was there before this change: tell the person now.");
   const before = thereBefore(answer);
   if (before > 0) {
     log(
-      `What it names under "There before" (${counted(before)}) is no finding of this change: correct none of it here, and write none of it in a committed file.`,
+      `Under "There before" it names what this change did not bring in (${counted(before)}): correct none of it here, and write none of it in a committed file.`,
     );
   }
   const because = heldBecause(profile.public, round.readers);
   if (because !== null && confidential().includes(reviewer)) {
     // What a change corrects is published with its correction; what it leaves open would be published alone.
     log(
-      `${opening(because)}. What the ${reviewer} found, and this change does not correct, is written in no committed file,`,
+      `${opening(because)}. So what the ${reviewer} found, and this change does not correct, is told to the person in the session alone:`,
     );
     log(
-      "a lesson included, and in no commit's message: tell it to the person in the session alone. Where a committed file must speak of it, of what",
-    );
-    log(
-      "the person decided about it too, name it by its round and its number. A finding that the change corrects is told by its correction, its test and its lesson, as any other.",
+      "write it in no file, lesson or commit's message. A file that has to speak of it, or of what the person decided on it, names its round and its number.",
     );
   }
 }
@@ -510,19 +507,19 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
   const missing = missingReports(round);
   if (missing.length > 0) {
     return log(
-      `Still to come in round ${round.round}: ${missing.join(", ")}. Start it as \`honsha review\` says, then run \`honsha review record\` again.`,
+      `Round ${round.round} waits for ${missing.join(" and ")}. Where the agent is not running, start it with the line that \`honsha review\` prints; once it has ended, run \`honsha review record\` again.`,
     );
   }
   if (round.checks === null) {
     return log(
-      `Still to come in round ${round.round}: its checks. Where \`honsha review checks\` is running, wait for its end; else run it. It says what comes next.`,
+      `Round ${round.round} waits for its checks. Where \`honsha review checks\` is not running, run it: as it ends it says what comes next.`,
     );
   }
   log("");
   if (roundPassed(round)) {
     log(`Round ${round.round} passed. ${afterPass(project)}`);
     log(
-      "The review has ended, and what is changed from here on is read in another round. Tell the person what it left open, and correct that only where they ask.",
+      "Tell the person what the review left open, and correct that only where they ask: whatever is changed now is read in another round.",
     );
     sayUnverified(project, asked, round, log);
     return;
@@ -534,6 +531,8 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
   }
   log(`Round ${round.round} failed. ${opening(CORRECT)}, then run \`honsha review\` again.`);
   sayRethink(project, asked.change.name, log);
-  log("A finding that you hold to be wrong you do not set aside: show it in the change, with a test that proves the");
-  log("behaviour or a comment where a reader would stumble as the reviewer did, and the next round judges that.");
+  log(
+    "Where you hold a finding to be wrong, answer it in the change: a test that proves the behaviour, or a comment where",
+  );
+  log("a reader would stumble as the reviewer did. The next round judges that.");
 }

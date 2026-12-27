@@ -16,6 +16,7 @@
     "dev/scans.ts",
     "dev/site.ts",
     "hooks",
+    "modules/flow",
     "modules/github",
     "modules/guards",
     "modules/quality",

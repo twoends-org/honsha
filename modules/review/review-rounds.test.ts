@@ -41,7 +41,7 @@ test("a report that says pass and names a finding that fails a change is a faile
   const shown = record(repository, "reviewer", "pass", "1. **[high]** src.txt:1 — wrong");
   assert.match(
     shown,
-    /^recorded reviewer: fail \(1 high\)\nIt says `pass` and names a finding of medium severity or more/,
+    /^recorded reviewer: fail \(1 high\)\nIts verdict was `pass`, and it holds a finding of medium severity or more/,
   );
   assert.match(shown, /Round 1 failed/);
 });

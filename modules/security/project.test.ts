@@ -161,6 +161,8 @@ const facts = (...found: Found): object[] =>
 test("each line gives what another program is to know of it: the vulnerability, the scan, one that is gone, the host", () => {
   const hole = { about: "hole", package: "ip", vulnerability: "GHSA-1", severity: "high" };
   assert.deepEqual(facts("findings", [holed("ip", "GHSA-1")]), [hole]);
+  // The name of a package is its author's: no key of it begins a line or moves a terminal.
+  assert.deepEqual(facts("findings", [holed("i\u202ep\n\u001b[2J", "GHSA-1\n")]), [{ ...hole, package: "ip [2J" }]);
   assert.deepEqual(facts("clean"), [{ about: "scan" }]);
   assert.deepEqual(facts("missing"), [{ about: "scan" }]);
   const taken = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "ip", accepted: "It is never called." }] };

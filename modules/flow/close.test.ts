@@ -393,7 +393,7 @@ test("a check that passed has the work closed at once, and has it wait for a yes
     checkedIn({ provider: "github", public: false }, "anyone"),
     checkedIn({ provider: "github", public: false }, { unknown: "no answer" }),
   ]) {
-    assert.match(said, /^The work can be closed\. Its push would show it: .*\bany(?:one|body) c(?:an|ould)/m);
-    assert.match(said, /^Tell the person .*, and stop:\n`honsha work close` is run on their yes\.$/m);
+    assert.match(said, /^The work can be closed, and the close pushes it: .*\bany(?:one|body) c(?:an|ould)/m);
+    assert.match(said, /^Tell the person .*, and stop: run `honsha work close` once they say yes\.$/m);
   }
 });

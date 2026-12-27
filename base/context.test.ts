@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT, startContext } from "./context.ts";
@@ -44,6 +44,15 @@ test("it names the project's branch and language, and the command that runs its 
     contextOf({ verify: [] }),
     /^- `verify` in `honsha\.json` is empty: ask the person for the project's checks, and add them\.$/m,
   );
+});
+
+test("it names the documents of the project only where their folder is there", () => {
+  const named = /^- `docs\/project\/` says what the project is and how it is built: read what you touch\.$/m;
+  const project = joinedProject();
+  rmSync(join(project, "docs", "project"), { recursive: true, force: true });
+  assert.doesNotMatch(startContext(projectAt(project), TODAY), named);
+  commitFile(project, "docs/project/vision.md", "# Vision\n");
+  assert.match(startContext(projectAt(project), TODAY), named);
 });
 
 test("the start context with every line that can enter it at its longest stays under its limit", () => {

@@ -49,7 +49,7 @@ cat > docs/work/0001-find-notes.md <<'TEXT'
 
 ## Intent
 
-> Find the notes that hold a word.
+Find the notes that hold a word.
 
 ## Outcome
 

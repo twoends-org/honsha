@@ -52,7 +52,6 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
   const uncommitted = mustGit(root, "status", "--porcelain");
   const problems = [
     ...workProblems(work.text).map((problem) => `${work.path}: ${problem}`),
-    ...endings.flatMap((each) => each.problems),
     ...(uncommitted === "" ? [] : [`there are changes that are not committed:\n${uncommitted}`]),
     ...verdicts.flatMap((each) => each.problems),
   ];
@@ -62,7 +61,7 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
       `the work cannot be closed yet: ${problems.length} thing${problems.length === 1 ? "" : "s"} missing`,
     );
   }
-  const tell = [...endings.map((each) => each.tell), ...verdicts.map((each) => each.tell)];
+  const tell = [...endings, ...verdicts.map((each) => each.tell)];
   return { asked, verdicts, tell: tell.filter((lines) => lines.length > 0) };
 }
 
@@ -139,9 +138,8 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   }
   const because = waitsBecause(project, ask);
   if (because !== null) {
-    log(`The work can be closed. Its push would show it: ${because}.`);
-    log("Tell the person what changed and how to try it, and stop:");
-    log("`honsha work close` is run on their yes.");
+    log(`The work can be closed, and the close pushes it: ${because}.`);
+    log("Tell the person what changed and how to try it, and stop: run `honsha work close` once they say yes.");
   } else {
     log("The work can be closed: run `honsha work close`, then tell the person what changed and how to try it.");
     log("Their merge is their yes to it.");

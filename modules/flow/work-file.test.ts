@@ -186,14 +186,14 @@ test("what a review reads the change against is what the person asked and approv
     '"Scope" is not filled in',
     '"Acceptance criteria" is not filled in',
     '"Plan" is not filled in',
-    '"Plan" is not approved: once the person has said yes, write their words after "Approved:"',
+    '"Plan" is not approved: once the person has said yes, write what they decided, with its day, after "Approved:"',
   ]);
   // The outcome is written after the review, and the quick lane has no review.
   const before = complete("planned").replace(/^People log in\.$/m, "<what is true now>");
   assert.notDeepEqual(workProblems(before), []);
   assert.deepEqual(askedProblems(before), []);
   assert.deepEqual(askedProblems(complete("standard").replace(/^Approved: .*$/m, "Approved:")), [
-    '"Plan" is not approved: once the person has said yes, write their words after "Approved:"',
+    '"Plan" is not approved: once the person has said yes, write what they decided, with its day, after "Approved:"',
   ]);
 });
 
@@ -440,7 +440,7 @@ test("what writes in a work's file finds a heading as the file is read: outside 
   assert.ok(withScope.includes("People log in.\n\n```\n## Scope\n```"));
 });
 
-test("a plan is approved once the person's words are after its mark, and never in the quick lane", () => {
+test("a plan is approved once what the person decided is after its mark, and never in the quick lane", () => {
   assert.ok(isApproved(complete("standard")));
   assert.ok(!isApproved(fresh("standard")));
   assert.ok(!isApproved(complete("quick")));

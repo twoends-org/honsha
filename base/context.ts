@@ -3,6 +3,7 @@
 // and its lines.
 
 import { cardsOf, readCard } from "./cards.ts";
+import { kindIn } from "./files.ts";
 import type { Project } from "./project.ts";
 import { modulesOffIn, modulesOn } from "./registry.ts";
 
@@ -35,7 +36,9 @@ export function startContext(project: Project, today: string): string {
     "",
     "## This project",
     "",
-    "- `docs/project/` says what the project is and how it is built: read what you touch.",
+    ...(kindIn(project.root, "docs/project") === "folder"
+      ? ["- `docs/project/` says what the project is and how it is built: read what you touch."]
+      : []),
     ...modules.flatMap((module) => module.start?.(project, today) ?? []).map((line) => `- ${line}`),
     ...(off.length === 0
       ? []

@@ -63,8 +63,8 @@ const lineSaid = (text: string, facts: Omit<Fact, "line"> & { about: string }): 
 /** What another program is to know of a vulnerability: what it is told from another by, and how grave it is. */
 const factsOf = ({ package: name, names, gravity }: Hole) => ({
   about: "hole",
-  package: name,
-  vulnerability: names[0] ?? "",
+  package: oneLine(name),
+  vulnerability: oneLine(names[0] ?? ""),
   severity: gravity,
 });
 

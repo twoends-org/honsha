@@ -35,7 +35,8 @@ vulnerability that the project held before the change is reported as the lines o
 they say.
 
 You can run nothing. The checks of the project that the pack names run while you read, and the round passes only where
-they pass too: how they end is nothing for you to judge. Where it names none, none run. It carries the cards that the change is held against: the security card says what to look for first.
+they pass too: how they end is nothing for you to judge. Where it names none, none run. The pack also carries the cards
+that the change is held against: the security card says what to look for first.
 
 The pack also says how the scans of the change ended. Its commits were read for secrets before you: where that scan
 was not made, say so under "Not judged". Where the change touches a file that names the project's dependencies, a
@@ -43,7 +44,7 @@ lockfile or a manifest, they were scanned as they are with the change and as the
 names the scanner's report. A known vulnerability that the change brings in was corrected, or taken by the person,
 before the pack was built:
 
-- the pack names each that the person took, with their words, as the profile's `acceptedVulnerabilities` holds
+- the pack names each that the person took, with their reason, as the profile's `acceptedVulnerabilities` holds
   them: it is a weak point, and where the project reaches the vulnerable code you say how;
 - the others that the report names the project held before the change, in that package at any version: you report
   one, as `pre-existing`, only where the change makes its vulnerable code reachable.

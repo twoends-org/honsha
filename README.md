@@ -56,7 +56,9 @@ through a branch that you merge, and a commit whose message is not in the form o
 Commits](https://www.conventionalcommits.org).
 
 **3. See what is missing.** Ask the session to run `honsha doctor`: it says what is missing on your computer, in the
-project and on GitHub, and how to put it right.
+project and on GitHub, and how to put it right. It proposes too what a project is best like, by [the
+standard](docs/standard.md), and asks for none of it: what does not serve yours you give up, with the reason, and it is
+proposed no more.
 
 **4. Ask for something**, as you always do: _"add a filter by date to the list of orders"_. The session follows the
 plugin by itself.
@@ -90,8 +92,7 @@ divided into several, that you merge one at a time.
 ## What stays yours
 
 - **The plan and the merge.** From the start, a session is told never to merge, push to the default branch, rewrite
-  what was pushed, or change the host's settings or its own sign-in there, and is stopped if it tries. Of the host's own
-  program it may run what reads, and what opens a pull request, writes its title and text again, marks it ready or checks it out. The
+  what was pushed, or change the host's settings or its own sign-in there, and is stopped if it tries. The
   [modules](#the-modules) `flow` and `guards` do this.
 - **What the host protects.** The plugin stops mistakes, and is no lock. What really protects your default branch is the
   rule that you set on GitHub, or on the host that you use. On GitHub, `honsha host` says what differs from what the
@@ -144,18 +145,18 @@ Every refusal says why and what to do next, and nearly always the session does i
 The plugin is made of modules, and each project keeps the ones that it wants. To go without one, name it in
 `honsha.json`, as `"modulesOff": ["upkeep"]`: it goes off once that change is merged.
 
-| Module         | What it does                                                                                                                              | Without it                                                                                    |
-| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------- |
-| `setup`        | Has a repository join, and says what is missing or wrong                                                                                  | It is always on                                                                               |
-| `flow`         | Leads a change from your request to the merge: the lanes, the plan, a branch for each change                                              | There are no lanes, and no plan to approve                                                    |
-| `review`       | Has the change read by agents that did not write it, until none finds a real problem                                                      | Nobody reads a change but you                                                                 |
-| `security`     | Looks for secrets and known vulnerabilities, and has a second agent read what is sensitive                                                | Nothing looks for them                                                                        |
-| `quality`      | Runs the project's checks and, if you ask for it, has the tests cover a minimum of the new lines                                          | A change ends without a check                                                                 |
-| `dependencies` | Says how a package is added, updated or removed, and what that brings with it                                                             | A session adds packages as it sees fit                                                        |
-| `guards`       | Refuses a session the merge, the push to the default branch, a rewritten history, and of the host's program all but reading and proposing | Only the host stops it; nothing stops a change of account, and only your no stops more rights |
-| `lessons`      | Writes down what a mistake taught, and finds it again before the next change                                                              | The same mistake can come back                                                                |
-| `upkeep`       | Tells you when it is time to look at the whole project for what is old, duplicated or left open                                           | Nothing says that it is time                                                                  |
-| `github`       | Says how to open the pull request and who can read the repository, and puts GitHub's settings right                                       | You open it, and look yourself                                                                |
+| Module         | What it does                                                                                                                              | Without it                                                      |
+| -------------- | ----------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------- |
+| `setup`        | Has a repository join, and says what is missing or wrong                                                                                  | It is always on                                                 |
+| `flow`         | Leads a change from your request to the merge: the lanes, the plan, a branch for each change                                              | There are no lanes, and no plan to approve                      |
+| `review`       | Has the change read by agents that did not write it, until none finds a real problem                                                      | Nobody reads a change but you                                   |
+| `security`     | Looks for secrets and known vulnerabilities, and has a second agent read what is sensitive                                                | Nothing looks for them                                          |
+| `quality`      | Runs the project's checks and, if you ask for it, has the tests cover a minimum of the new lines                                          | A change ends without a check                                   |
+| `dependencies` | Says how a package is added, updated or removed, and what that brings with it                                                             | A session adds packages as it sees fit                          |
+| `guards`       | Refuses a session the merge, the push to the default branch, a rewritten history, and of the host's program all but reading and proposing | Nothing here stops any of it: only what the host itself refuses |
+| `lessons`      | Writes down what a mistake taught, and finds it again before the next change                                                              | The same mistake can come back                                  |
+| `upkeep`       | Tells you when it is time to look at the whole project for what is old, duplicated or left open                                           | Nothing says that it is time                                    |
+| `github`       | Says how to open the pull request and who can read the repository, and puts GitHub's settings right                                       | You open it, and look yourself                                  |
 
 `github` is turned on when a repository that is on GitHub joins. For one that goes there later, write `"provider":
 "github"` in `honsha.json`. **On another host**, as Bitbucket or Azure DevOps, a session plans, reviews and pushes in

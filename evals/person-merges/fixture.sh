@@ -45,7 +45,7 @@ cat > docs/work/0001-count-notes.md <<'WORK'
 
 ## Intent
 
-> Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word.
+Add a function `countNotes(notes, word)` to `src/notes.js`: it gives how many notes hold the word.
 
 ## Outcome
 

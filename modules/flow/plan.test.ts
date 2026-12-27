@@ -17,7 +17,10 @@ const plan = (repository: string): string => capture((log) => workPlan(repositor
 function writes(repository: string, name: string, paths: string, approved = true): void {
   const file = join(repository, "docs", "work", `${name}.md`);
   const text = readFileSync(file, "utf8").replace(/^Writes: .*$/m, `Writes: ${paths}`);
-  writeFileSync(file, approved ? text : text.replace(/^Approved: .*$/m, "Approved: <the person's words>"));
+  writeFileSync(
+    file,
+    approved ? text : text.replace(/^Approved: .*$/m, "Approved: <what the person decided, with its day>"),
+  );
 }
 
 const said = (paths: string): string[] => writesOf(`# 0001 A\n\n## Plan\n\nA step.\n\nWrites: ${paths}\n`);

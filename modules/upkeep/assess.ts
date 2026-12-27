@@ -345,7 +345,7 @@ export function assessRecord(folder: string, today: string, log: Log): void {
   const still = notRecorded(root, meta);
   if (still.length > 0) {
     return log(
-      `Still to come: ${still.join(", ")}. Start it as \`honsha assess\` says, then run \`honsha assess record\` again.`,
+      `The assessment waits for ${still.join(" and ")}. Where the agent is not running, start it with the line that \`honsha assess\` prints; once it has ended, run \`honsha assess record\` again.`,
     );
   }
 

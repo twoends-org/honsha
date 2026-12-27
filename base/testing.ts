@@ -48,6 +48,7 @@ process.on("exit", () => {
 // and none finds a shared folder that it did not name.
 const HOME = temporaryFolder();
 Object.assign(process.env, { HOME, USERPROFILE: HOME });
+delete process.env.CLAUDE_CONFIG_DIR;
 
 /** Has every project of a home, the tests' own where none is given, read the lessons of a folder, which it makes, and no other's. */
 export function shareLessons(folder: string, home = homeFolder()): void {

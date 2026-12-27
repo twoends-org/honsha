@@ -8,6 +8,7 @@ import { projectAt } from "../../base/project.ts";
 import { type Readers, readersFor } from "../../base/readers.ts";
 import { isolateGit, joinedProject } from "../../base/testing.ts";
 import { test } from "node:test";
+import { lineOf } from "../../base/report.ts";
 
 isolateGit();
 
@@ -30,8 +31,8 @@ test("the readers that the host names are held against what the profile says of 
 });
 
 test("of a host that the plugin does not know the lines say what the person sees to there", () => {
-  const [protection = "", alerts = ""] = elsewhereLines("trunk", false);
-  const [readers = ""] = elsewhereLines("trunk", null);
+  const [protection = "", alerts = ""] = elsewhereLines("trunk", false).map(lineOf);
+  const [readers = ""] = elsewhereLines("trunk", null).map(lineOf);
   assert.match(readers, /^unknown {2}whether anyone can read the repository: .* The person says it in the profile/);
   assert.match(
     protection,
@@ -175,11 +176,15 @@ const never = (): Readers => assert.fail("no host is asked");
 test("a profile that names no host settles nothing once the repository has an origin", () => {
   const project = projectAt(joinedProject());
   assert.equal(readersFor(project, never), undefined);
-  assert.ok(projectLines(project).every((line) => !line.includes("the host")));
+  assert.ok(
+    projectLines(project)
+      .map(lineOf)
+      .every((line) => !line.includes("the host")),
+  );
   mustGit(project.root, "remote", "add", "origin", "https://example.invalid/team/project.git");
   assert.equal(readersFor(project, never), "unsaid");
   assert.match(
-    projectLines(project).join("\n"),
+    projectLines(project).map(lineOf).join("\n"),
     /^wrong {4}the host: the repository has an `origin`, and the profile names none\./m,
   );
   assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);

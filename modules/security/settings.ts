@@ -10,7 +10,7 @@ export interface AcceptedVulnerability {
   id: string;
   /** The package that has it, at any version. */
   package: string;
-  /** The person's words. */
+  /** Why the person took it. */
   accepted: string;
 }
 
@@ -36,7 +36,7 @@ function isAccepted(value: unknown): boolean {
 const ACCEPTED_KEY: Key<AcceptedVulnerability[]> = {
   default: [],
   isValid: (value) => Array.isArray(value) && value.every(isAccepted),
-  expected: `a list of {"id", "package", "accepted"}: a name of the vulnerability, the package that has it, and the person's words, each ${ONE_LINE}`,
+  expected: `a list of {"id", "package", "accepted"}: a name of the vulnerability, the package that has it, and why the person took it, each ${ONE_LINE}`,
 };
 
 const SENSITIVE_PATHS: Key<string[]> = {

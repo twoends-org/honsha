@@ -1,7 +1,8 @@
 // What the person's `honsha host apply` saw of the host's settings, with its day. A host shows some of them to whoever
 // administers the repository alone, and the sessions work as an account that does not: what they are not shown they say by
 // this record. It is in the plugin's folder inside git's own, in the part that every worktree of the clone shares, and is
-// of one origin and one default branch: elsewhere it says nothing.
+// of one origin and one default branch: elsewhere it says nothing. A session can write there: the record tells the person
+// how things stood, and no gate and no guard may read it.
 
 import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, writeFileSync } from "node:fs";
