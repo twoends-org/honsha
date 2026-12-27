@@ -612,6 +612,8 @@ test("of a project on GitHub it says whether the host protects the default branc
 
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
   assert.match(shown(project), /^ok {7}a pipeline of the repository runs `pnpm test`$/m);
+  commitFile(project, ".github/workflows/check.yml", "steps:\n  - run: jq -r '.verify[]' honsha.json | sh -e\n");
+  assert.match(shown(project), /^ok {7}a pipeline of the repository runs the commands of `verify`, which it reads/m);
   // The path of a temporary folder may hold any letters, so it is taken out before the words are looked for.
   const hostless = joinedProject({ verify: ["pnpm test"] });
   const told = shown(hostless).replace(hostless.replaceAll("\\", "/"), "<the project>");

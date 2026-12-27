@@ -40,7 +40,9 @@ function pipelineLines(root: string, verify: string[]): string[] {
   const tracked = mustGitNames(root, "ls-files")
     .filter(isPipeline)
     .map((file) => ({ file, kind: kindIn(root, file) }));
-  const read = tracked.filter(({ kind }) => kind === "file").map(({ file }) => readFileSync(join(root, file), "utf8"));
+  const read = tracked
+    .filter(({ kind }) => kind === "file")
+    .map(({ file }) => ({ file, text: readFileSync(join(root, file), "utf8") }));
   const unread = tracked.filter(({ kind }) => kind !== "file" && kind !== "link").map(({ file }) => shownName(file));
   const linked = tracked.filter(({ kind }) => kind === "link").map(({ file }) => shownName(file));
   return pipelineLine(verify, read, unread, linked);
