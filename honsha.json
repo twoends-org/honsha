@@ -20,5 +20,6 @@
     "modules"
   ],
   "outdated": ["pnpm outdated"],
-  "publish": ["claude plugin update honsha@honsha"]
+  "publish": ["claude plugin update honsha@honsha"],
+  "publishChecks": ["check"]
 }

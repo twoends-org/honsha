@@ -114,6 +114,15 @@ Each of these stays as it is. Know it before you rely on the plugin, above all w
 - **What matters for security is told by the names of the files.** `auth_service.ts` and `AuthService.ts` have the second
   reader; `authservice.ts`, which runs its words together, and a name in another language do not. Name yours in
   `sensitivePaths`, in `honsha.json`.
+- **A branch that takes `honsha.json` away has no plugin on it** in the repository's own folder: no module, no review and no
+  guard, as in a repository that never joined. Only the rules of your host still hold. Before a session goes on a branch that
+  somebody else wrote, see that it holds the file, and as a file and no link.
+- **In a public repository an outsider can meddle with a publication that waits** for the checks of `publishChecks`: those
+  that a pull request of theirs with the same commit starts count too. One that judges the pull request, as its title, can
+  fail and hold the publication up, and one that asks less of a pull request than of a push can pass before yours began.
+  None of their code gets in. Name checks that do the same for both.
+- **`honsha doctor` reads a pipeline as text.** It says `ok` where one names the project's checks, though it does so in a
+  comment or in a step that is turned off: that does not prove that they run. Look at a run of the pipeline on your host.
 - **In a private repository what is found of its security is committed whole**, and stays in the history. Before you let
   anyone else read the repository, correct what the reports say, or begin a new one without that history: to delete the
   files is not enough.
@@ -127,6 +136,9 @@ less of what you merge comes back to be corrected. A project can go without the 
 machines of those who installed it. Two cases differ: a project that keeps its git hooks in a folder of the repository has
 the plugin's there too, and they run for everyone; and what you put right with `honsha host apply` is on GitHub, which holds
 everyone to it.
+
+**What do I install?** The last commit of `main`, which moves only to what the agents reviewed and this repository's
+pipeline passed.
 
 **How do I know that there is a newer version?** The session tells you when it starts: once a day the plugin asks its own
 repository on GitHub. You take it with `claude plugin update honsha@honsha`, in a terminal, and the sessions that you start

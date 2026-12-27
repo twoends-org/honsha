@@ -71,10 +71,11 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    session may write them where anyone reads. `codeAlerts` gives by the same rules what the host's own scan found in the
    code, and says why it is not known where that scan never read the default branch too: an open one is told in the session alone. A host
    with no such scan answers `refused`.
-6. `check` says how the host's check of that name stands on one commit: `none` where none began, `failed` where any run of it
-   did, whichever is the last, and `passed` only where the host itself would let the commit in by a rule that asks for it. A
-   run that was cancelled counts only where there is no other. A commit that the host does not hold is not known. `honsha publish` waits by it where
-   the profile names such checks (`publishChecks`), and the setting `checks` is that rule.
+6. `check` says how the host's check of that name stands on one commit: `none` where none began, `failed` where any run
+   of it did, whichever is the last, and `passed` only where the host itself would let the commit in by a rule that asks
+   for it. A run that was cancelled counts only where there is no other, and one that was skipped never: it proved
+   nothing. A commit that the host does not hold is not known. `honsha publish` waits by it where the profile names such
+   checks (`publishChecks`), and the setting `checks` is that rule.
 7. Name no secret and ask for none: the program has its own sign-in, which the person makes.
 8. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
 9. Add the module to the table of modules in `README.md`, and to the steps of the map where it acts (`site/path.json`). Run

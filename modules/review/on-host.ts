@@ -75,7 +75,7 @@ function takenOut(project: Project, none: string[], commit: string): string {
   const { defaultBranch } = project.profile;
   const gone = none.filter((name) => !publishChecks.includes(name));
   if (gone.length === 0) return "";
-  return `. This change takes ${said(gone)} out of \`publishChecks\`, and is held to it until it is published: have the pipeline run it until then. Where the host cannot any more, the person alone brings this change in, once each other check passed there: they take ${said(gone)} out of the host's rule on ${defaultBranch}, where one asks for it, and run \`git push origin ${commit}:refs/heads/${defaultBranch}\``;
+  return `. This change takes ${said(gone)} out of \`publishChecks\`, and is held to it until it is published: have the pipeline run it until then. Where the host cannot any more, the person alone brings this change in, once each other check passed there: they take ${said(gone)} out of the host's rule on ${defaultBranch}, where one asks for it, and run \`git push origin ${commit}:refs/heads/${defaultBranch}\`. Then run this again, which ends the publication`;
 }
 
 /**
@@ -121,7 +121,7 @@ export function mustPassOnHost(
       );
     if (none.length > 0 && idle >= BEGINS_WITHIN)
       throw new Error(
-        `${host.label} began no check named ${said(none)} on ${short}. ${still}. The project's pipeline has to run on a push to \`publish/**\`, and \`publishChecks\` to name its checks as the host does, with each that another of them waits for${takenOut(project, none, commit)}`,
+        `${host.label} began no check named ${said(none)} on ${short}. ${still}. The project's pipeline has to run on a push to \`publish/**\`, and \`publishChecks\` to name its checks as the host does, with each that another of them waits for: a job that it skips has not begun${takenOut(project, none, commit)}`,
       );
     if (waited >= ENDS_WITHIN)
       throw new Error(

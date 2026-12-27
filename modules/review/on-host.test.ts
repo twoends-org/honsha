@@ -172,14 +172,17 @@ test("a check that the change takes out and that the host runs no more is said w
     error,
     /This change takes `gone` out of `publishChecks`, .+ they take `gone` out of the host's rule on main, /,
   );
-  const [, ...words] = /`git (push origin [^`]+)`$/.exec(error)?.[1]?.split(" ") ?? [];
+  const [, ...words] = /`git (push origin [^`]+)`\. Then run this again/.exec(error)?.[1]?.split(" ") ?? [];
   // The commit that the host's checks were on, and no other that holds the same files.
   assert.ok(
     branches().some((branch) => branch.startsWith("publish/") && branch.endsWith(` ${words[1]?.split(":")[0]}`)),
   );
   mustGit(repository, "push", "--quiet", ...words);
   mustGit(repository, "fetch", "--quiet", "origin");
-  assert.deepEqual(run([]).asked, []);
+  const again = run([]);
+  assert.deepEqual([again.error, again.asked], ["", []]);
+  assert.match(again.shown, /^main is published already/);
+  assert.deepEqual(branches().length, 1);
 });
 
 test("a branch of an earlier commit that is gone from origin already is passed over without a word", () => {

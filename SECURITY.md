@@ -10,8 +10,9 @@ read by whoever maintains the plugin. No time for an answer is promised.
 
 ## Which version
 
-The plugin has no numbered versions: each commit of `main` is one. A report is read against the head of `main`, and a
-correction lands there. `claude plugin update honsha@honsha` takes it.
+The plugin has no numbered versions: each commit of `main` is one, and `main` moves only to a commit that the review and
+this repository's pipeline passed. A report is read against the head of `main`, and a correction lands there.
+`claude plugin update honsha@honsha` takes it.
 
 ## What counts
 

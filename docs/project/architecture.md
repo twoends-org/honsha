@@ -20,7 +20,8 @@
   change of a profile is read for security. Elsewhere the plugin does nothing, but refuse an agent of its own that is
   started with more than the line of its pack. Its guards stop a session's mistakes and are no boundary: that is the
   host's protection of the default branch. The README declares what stays open, under "What it does not cover", as that
-  the checks run the code of a change before anyone read it.
+  the checks run the code of a change before anyone read it, and that a branch without the profile has no plugin in the
+  repository's own folder.
 
 ## Structure
 
@@ -131,8 +132,9 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 ## Decisions
 
 - No package at run time, and no build: installing the plugin from its repository is enough.
-- Every commit of `main` is a published version. The start of a session asks the plugin's repository for its last commit,
-  once a day and for six seconds at most, and only says that there is a newer one: the update is the person's to run.
+- Every commit of `main` is a published version, and `main` moves only to one that the pipeline passed (`publishChecks` in
+  `honsha.json`). The start of a session asks the plugin's repository for its last commit, once a day and for six seconds at
+  most, and only says that there is a newer one: the update is the person's to run.
 - The plugin uses itself on its own repository in the version that is installed, which is the last one published: a change
   never approves itself.
 - The plugin names no technology of a project, no model, no person's project and no machine, and knows of no program that

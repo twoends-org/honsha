@@ -74,7 +74,10 @@ test("a pipeline that takes the commands from the profile is said to run them, a
     "- run: jq --raw-output '.verify[]' honsha.json | sh -e",
     "- run: jq --raw-output '(.verify // [])[]' honsha.json | sh -e # none by default",
   ]) {
-    assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [yaml(`steps:\n  ${line}\n`)], []), [reads], line);
+    for (const file of [".github/workflows/check.yml", ".github/workflows/check.yaml"]) {
+      const pipeline = { file, text: `steps:\n  ${line}\n` };
+      assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [pipeline], []), [reads], `${file}: ${line}`);
+    }
   }
   for (const pipeline of [
     yaml("# It runs what honsha.json holds in .verify\nsteps: []\n"),

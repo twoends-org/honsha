@@ -521,15 +521,18 @@ test("a check stands as its runs on the commit do, and one that failed counts be
   assert.equal(stands([]), "none");
   assert.equal(stands([run("queued")]), "running");
   assert.equal(stands([run("completed", "success"), run("in_progress")]), "running");
-  for (const conclusion of ["success", "neutral", "skipped"])
-    assert.equal(stands([run("completed", conclusion)]), "passed");
+  for (const conclusion of ["success", "neutral"]) assert.equal(stands([run("completed", conclusion)]), "passed");
   for (const conclusion of ["failure", "timed_out", "action_required", "stale", null])
     assert.equal(
       stands([run("completed", "success"), run("completed", conclusion), run("queued")]),
       "failed",
       String(conclusion),
     );
-  // Whoever opens a pull request with that commit can have a run of theirs cancelled.
+  // Whoever opens a pull request with that commit can have a run of theirs skipped, or cancelled.
+  const skipped = run("completed", "skipped");
+  assert.equal(stands([skipped]), "none");
+  assert.equal(stands([skipped, run("queued")]), "running");
+  assert.equal(stands([skipped, run("completed", "success")]), "passed");
   const cancelled = run("completed", "cancelled");
   assert.equal(stands([cancelled]), "failed");
   assert.equal(stands([cancelled, run("completed", "success")]), "passed");

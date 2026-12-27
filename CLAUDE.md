@@ -14,11 +14,13 @@ meet elsewhere is closed here at once, in one session.
    what the person asked, whole, and what must hold at the end as a numbered list. Then `honsha review`, and correct until
    a round passes. Correct what is real: a wrong behaviour, a hole in the security, an instruction that leads a session
    astray. Where rounds do not find less, make the approach simpler in place of one more patch.
-5. **Publish it** with `honsha publish`, without asking: it pushes the change to `main` as one commit and updates the
-   installed plugin, only where the checks and the review passed. The suite runs in Linux, in a container, and on this
-   machine the tests of Windows alone (`*.windows.test.ts`), both at each round, while the reviewers read: the end finds
-   them passed. Where Docker does not run, the whole suite runs on this machine. Never push by hand, rewrite what is
-   published or skip a hook. A version that turns out wrong is corrected by publishing another.
+5. **Publish it** with `honsha publish`, without asking, in the background: only where the checks and the review passed, it
+   sends the change as one commit to a branch `publish/…`, waits some minutes for the pipeline to pass there, moves `main`
+   to that commit and updates the installed plugin. Whoever installs the plugin takes `main`, so nothing reaches it that
+   the pipeline did not pass. The suite runs in Linux, in a container, and on this machine the tests of Windows alone
+   (`*.windows.test.ts`), both at each round, while the reviewers read: the end finds them passed. Where Docker does not
+   run, the whole suite runs on this machine. Never push by hand, rewrite what is published or skip a hook. A version that
+   turns out wrong is corrected by publishing another.
 6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
 
 What you notice outside the change, and has no bearing on the security, is one item (`- …`) in `docs/notes.md`, which the

@@ -103,18 +103,19 @@ and has to name that branch. As soon as origin's own default branch holds one, t
 counts no more.
 `setup` is always on, and the module of a host follows `provider`.
 
-**Checks of the host before a publication** (`publishChecks`): `honsha publish` sends the commit to a branch `publish/…`,
-waits there for the checks that you named, and moves the default branch only once all passed. So the project's pipeline has to
-run on a push to `publish/**` too. The command waits an hour at most, and stops once none of the named checks ran for five
-minutes and one of them did not begin: where a check waits for another, name both. Where one fails, the default branch stays
-where it was, and the next publication takes that branch away. Where the changes are merged by pull requests the key does
-nothing: there, have the host ask for the checks.
+**Checks of the host before a publication** (`publishChecks`): `honsha publish` sends the commit to a branch
+`publish/…`, waits there for the checks that you named, and moves the default branch only once all passed. So the
+project's pipeline has to run on a push to `publish/**` too. The command waits an hour at most, and stops once none of
+the named checks ran for five minutes and one of them did not begin: where a check waits for another, name both. A job
+that the pipeline skips has not begun. Where one fails, the default branch stays where it was, and the next publication
+takes that branch away. Where the changes are merged by pull requests the key does nothing: there, have the host ask for
+the checks.
 
 A change that takes a check out of the list waits for it still, and the rule that `honsha host apply` put on the host asks
 for it until you change that rule, which no command does. So take a check away in this order: publish the shorter list, take
 the check out of the ruleset `honsha` in the repository's settings, and only then out of the pipeline. Where the host cannot
 run it any more, take it out of the ruleset first, and then run the push that `honsha publish` names as it stops: it is of
-the commit that the other checks passed on.
+the commit that the other checks passed on. The next `honsha publish` ends that publication.
 
 ## What it wants of the host
 

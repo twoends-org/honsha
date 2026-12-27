@@ -11,20 +11,21 @@ export const REPOSITORY = "repos/{owner}/{repo}";
 const checkRuns = (commit: string, name: string): string =>
   `${REPOSITORY}/commits/${commit}/check-runs?check_name=${encodeURIComponent(name)}&per_page=100`;
 
-/** The conclusions with which GitHub takes a required check as passed. */
-const PASSED = new Set<unknown>(["success", "neutral", "skipped"]);
+/** The conclusions with which GitHub takes a required check as passed, but for `skipped`: such a one never ran. */
+const PASSED = new Set<unknown>(["success", "neutral"]);
 
 /**
  * GitHub may list more runs of one name on a commit, as of two events: one that failed counts, whichever is the last.
- * One that was cancelled says nothing where another did not: whoever opens a pull request with that very commit can have
- * theirs cancelled.
+ * One that was cancelled or skipped says nothing where another did not: whoever opens a pull request with that very
+ * commit can have theirs end so.
  */
 export function checkBy(ask: Ask, commit: string, name: string): Said<"passed" | "failed" | "running" | "none"> {
   const answer = ask([checkRuns(commit, name), "--jq", "[.check_runs[] | {status, conclusion}]"]);
   const runs = parsed(answer);
   if (!Array.isArray(runs) || !runs.every(isObject)) return unknownBy(answer);
-  if (runs.length === 0) return "none";
-  const whole = runs.filter(({ conclusion }) => conclusion !== "cancelled");
+  const begun = runs.filter(({ conclusion }) => conclusion !== "skipped");
+  if (begun.length === 0) return "none";
+  const whole = begun.filter(({ conclusion }) => conclusion !== "cancelled");
   if (whole.length === 0) return "failed";
   const ended = whole.filter(({ status }) => status === "completed");
   if (ended.some(({ conclusion }) => !PASSED.has(conclusion))) return "failed";
