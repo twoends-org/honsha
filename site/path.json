@@ -35,7 +35,8 @@
     "name": "Code and tests",
     "modules": {
       "flow": "Refuses an edit outside the approved work",
-      "guards": "Refuses a merge, a push to the default branch, whatever else changes something on the host but the pull request that it proposes, a skipped hook",
+      "guards": "Refuses a merge into the default branch, a push to it, a rewritten history, a skipped hook",
+      "github": "Refuses every command of gh but those to read and to propose the change",
       "security": "Looks for secrets in each commit",
       "dependencies": "Moves the versions that the plan names, and no other"
     }

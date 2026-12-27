@@ -3,9 +3,10 @@
 // that a session cannot get around, and the one that watches while no session runs, so the person should know whether it
 // holds. What is particular to one host is in its module.
 
-import type { Host } from "./module.ts";
+import type { Host, HostProgram } from "./module.ts";
 import { spawnSync, type SpawnSyncReturns, gitStarterEnvironment } from "./programs.ts";
 import { allModules } from "./registry.ts";
+import { literal, runs, type ShellCommand, SUBSTITUTED } from "./shell-line.ts";
 import { firstOf } from "./text.ts";
 
 /** Every host that the plugin knows, with the name of its module. */
@@ -15,6 +16,39 @@ export const hosts = (): (Host & { name: string })[] =>
 /** The host that a profile names, or null where it names none that the plugin knows. */
 export const hostOf = ({ provider }: { provider: string }): Host | null =>
   hosts().find(({ name }) => name === provider) ?? null;
+
+/** What a session is told of a command that is not its own to run, by what the host's module says that it does. */
+const REFUSALS = {
+  merges: () => "The person merges: you never do. Tell them that the change is ready.",
+  approves: () =>
+    "The person approves a pull request: you never do. Say what you found, and leave the approval to them.",
+  settings: () =>
+    "The person changes the settings of the repository on the host, with the rules that protect its branches, its " +
+    "secrets and its collaborators: you never do. Tell them what to change and why. Where it is a setting that the " +
+    "plugin asks for, `honsha host` gives them its line.",
+  account: () =>
+    "The person chooses the account that you work as on the host, and the rights of its sign-in: you never change " +
+    "them, and never have a token printed, or what may print one. Tell them which command needs their account or the " +
+    "right, and why, and give them its line.",
+  unlisted: (program: HostProgram) =>
+    `This command of \`${program.name}\`, as the line gives it, is not on the list of what a session runs: ${program.runs()}. ` +
+    "Whatever else is the person's, and you take no other way to it. Where the change is ready to be merged or approved, " +
+    "say so; for a setting that the plugin asks for, `honsha host` gives them its line; for the rest that the work " +
+    "needs, tell them why, and give them the line.",
+};
+
+/** A word as a host's `refuses` takes it: an option that a command inside the line goes on may have its value from it. */
+const forHost = (word: string): string =>
+  /^-[^=]*$/.test(word) && word.includes(SUBSTITUTED) ? `${literal(word)}=` : literal(word);
+
+/** Why one of these commands is refused, where it is one of the host's program that a session may not run, or null. */
+export function hostRefusal(program: HostProgram, commands: ShellCommand[]): string | null {
+  for (const { words } of commands) {
+    const does = runs(words, program.name) ? program.refuses(words.map(forHost)) : null;
+    if (does !== null) return REFUSALS[does](program);
+  }
+  return null;
+}
 
 /** What a program that asks the host answered. */
 export interface Answer {

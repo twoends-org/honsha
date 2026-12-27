@@ -49,6 +49,12 @@ function main(args: string[]): number {
     // A command that takes nothing has one way to run, and none that asks less of a change.
     if (command.takes === "" && rest.length > 0)
       throw new Error(`\`honsha ${command.name}\` takes nothing after it, and has no option: "${rest.join(" ")}"`);
+    // Claude Code sets the variable in all that a session starts, and in no terminal of the person's.
+    if (command.persons === true && (process.env["CLAUDECODE"] ?? "") !== "")
+      throw new Error(
+        `\`honsha ${command.name}\` is the person's alone to run, in a terminal of their own, outside Claude Code: ` +
+          "a session gives them its line, and waits",
+      );
     refuseOff(module, process.cwd());
     command.run(rest, process.cwd(), log);
     return 0;

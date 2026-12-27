@@ -38,12 +38,12 @@
    says it. Skills and agents may name one: whoever changes a command looks for it there, in every module. A file of the
    base that one module alone uses is that module's.
 5. The module of a host is on where the profile's `provider` names it, and `modulesOff` takes no name of one. What the others
-   need of a host they ask for through `base/host.ts`, and none names one. The guards alone ask every host, whichever is
-   on, so that a wrong `provider` lifts none.
+   need of a host they ask for through `base/host.ts`, and none names one. What is particular to a host is its module's
+   alone, the commands of its program among it: where no profile names the host, the plugin does not look at that program.
 6. A module that is off offers no command, checks nothing and says nothing, and its keys stay valid in the profile. The
    start of a session and `honsha doctor` name it: what does not run is never silent.
-7. A change that turns a module off is still held to it, until the default branch has the change. So is one that names
-   another default branch: the one that counts is what the profile names on origin's own default branch, and in a
+7. A change that turns a module off is still held to it, until the default branch has the change. So a change that names another
+   host is held to the program of both. So is one that names another default branch: the one that counts is what the profile names on origin's own default branch, and in a
    repository with nothing of origin's on the first there of `main` and `master`. The folder's profile says it only where that
    one holds none, as in a project that is joining, or names a branch that is not here (`base/project.ts`): so in a project
    with no origin whose branch has neither name nothing holds a branch that names itself, and `honsha doctor` says so. A clone
@@ -61,10 +61,13 @@ Each stops a mistake, and something gets past each.
 - **Edits** (`base/hook-edit.ts`; `flow`): an edit outside a work's branch, on a closed work or before the plan's approval;
   whatever is on, one in git's folder. What a shell command writes gets past it, and on Windows a file named through a
   share.
-- **Shell lines** (`base/hook-shell.ts`; `guards`): of the host's program, each command that is not on the host's list of
-  what a session runs, so a merge, an approval, a change of the settings or of the account; a push to the default branch,
-  a forced push, a hook skipped, a command that is the person's; of PowerShell, each line that names git, that program or
-  `honsha`, which is sent to Bash. It reads the command as text: a line built on purpose gets past it.
+- **Shell lines** (`base/hook-shell.ts`). The base tells the commands of a line apart (`base/shell-line.ts`), and each module
+  judges those of one program: `guards` those of git, a merge into the default branch, a push to it, a forced push, a hook
+  skipped; the module of the host those of the host's program, of which each that is not on its list of what a session runs
+  is refused, so a merge, an approval, a change of the settings or of the account. A line of PowerShell that names a program
+  which is judged is sent to Bash. The line is read as text: one built on purpose gets past it.
+- **Commands of the plugin** (`base/cli.ts`; always): one that is the person's alone does not start in a session of Claude Code,
+  which it knows by a variable that Claude Code sets.
 - **Agents** (`base/hook-agent.ts`; always): an agent of the plugin's started with another pack than the one that waits for
   it, or with more than its line.
 - **`pre-push`** (`guards`): a push to the default branch, once the remote has it, and one that is no fast-forward.

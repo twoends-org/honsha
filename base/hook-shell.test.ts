@@ -32,7 +32,7 @@ test("outside a project that has joined every command goes on", () => {
 
 test("in a project a command that is the person's alone is refused with code 2 and the reason", () => {
   const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", '{"defaultBranch": "main"}\n');
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "provider": "github"}\n');
   const merged = shell(repository, "git merge work/0001-add-login");
   assert.equal(merged.status, 2);
   assert.match(merged.errors, /^honsha: The person merges into main: you never do/);
@@ -41,8 +41,6 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.equal(shell(join(repository), "gh pr merge 3 --squash").status, 2);
   assert.equal(shell(repository, "git push --no-verify").status, 2);
   assert.deepEqual(shell(repository, "git push --set-upstream origin work/0001-add-login"), { status: 0, errors: "" });
-  assert.equal(shell(repository, "honsha host apply").status, 2);
-  assert.equal(shell(repository, "node base/start.mjs cli host apply").status, 2);
   assert.deepEqual(shell(repository, "pnpm test"), { status: 0, errors: "" });
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
 });
@@ -110,30 +108,53 @@ test("in a project a commit that skips the plugin's git hooks is refused, and on
   assert.deepEqual(shell(repository, 'git commit -m "feat: x"'), { status: 0, errors: "" });
 });
 
-test("in a project a line of PowerShell that names git, the host's program or honsha is sent to Bash", () => {
+test("in a project a line of PowerShell that names git or the host's program is sent to Bash, where its module is on", () => {
   const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
-  for (const line of ["git status", "gh pr merge 3", "honsha doctor"]) {
+  commitFile(repository, "honsha.json", '{"provider": "github"}\n');
+  for (const [line, named] of [
+    ["git status", "git"],
+    ["gh pr merge 3", "gh"],
+    ["git status; gh pr list", "gh and git"],
+  ] as const) {
     const refused = shell(repository, line, "PowerShell");
     assert.equal(refused.status, 2, line);
-    assert.match(refused.errors, /^honsha: The guard reads the lines of Bash alone, .* run it with the tool Bash\./);
+    assert.equal(
+      refused.errors,
+      `honsha: The guard reads the lines of Bash alone, and this one is of PowerShell and names ${named}: run it with the tool Bash.\n`,
+    );
   }
-  // The plugin's own script stands for `honsha`; a project's of the same name does not.
-  assert.equal(shell(repository, 'node "C:/a plugin/base/start.mjs" cli publish', "PowerShell").status, 2);
-  for (const line of ["Get-ChildItem", "node scripts/start.mjs --port 3000"])
+  for (const line of ["Get-ChildItem", "honsha doctor"])
     assert.deepEqual(shell(repository, line, "PowerShell"), { status: 0, errors: "" }, line);
   assert.deepEqual(shell(temporaryRepository(), "git push --force", "PowerShell"), { status: 0, errors: "" });
-  commitFile(repository, "honsha.json", '{"modulesOff": ["guards"]}\n');
+  commitFile(repository, "honsha.json", '{"modulesOff": ["guards"], "provider": "github"}\n');
   assert.deepEqual(shell(repository, "git status", "PowerShell"), { status: 0, errors: "" });
+  assert.equal(shell(repository, "gh pr list", "PowerShell").status, 2);
+});
+
+test("the host's program is held to its list where the module of the host is on, with the guards or without them", () => {
+  const refused = /^honsha: The person merges: you never do/;
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", '{"modulesOff": ["guards"], "provider": "github"}\n');
+  assert.match(shell(repository, "gh pr merge 3").errors, refused);
+  assert.match(shell(repository, "git push --force; gh pr merge 3").errors, refused);
+  assert.match(shell(repository, "gh alias list").errors, /^honsha: This command of `gh`, .* is not on the list/);
+  for (const line of ["gh pr list", "git push --force"])
+    assert.deepEqual(shell(repository, line), { status: 0, errors: "" }, line);
+  // On another host, or on none, the plugin says nothing of a program that is not the project's host's.
+  for (const profile of ['{"provider": "other"}\n', "{}\n"]) {
+    commitFile(repository, "honsha.json", profile);
+    assert.deepEqual(shell(repository, "gh pr merge 3"), { status: 0, errors: "" }, profile);
+    assert.equal(shell(repository, "git push --force").status, 2, profile);
+  }
 });
 
 // Each line of a session waits for the hook, and on Windows a start of git is a third of what it takes.
 test("the guard starts git only for a line that a branch decides on", () => {
   const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", "{}\n");
+  commitFile(repository, "honsha.json", '{"provider": "github"}\n');
   mustGit(repository, "switch", "--create", "work/0001-add-login");
   const starts = (line: string): string[] => startsOfGit(() => assert.equal(shell(repository, line).status, 0, line));
-  for (const line of ["git status", "gh pr list", 'git commit -m "docs: push"', "honsha doctor"])
+  for (const line of ["git status", "gh pr list", 'git commit -m "docs: push"'])
     assert.deepEqual(starts(line), [], line);
   for (const line of ["git push origin work/0001-add-login", "cd x && git -C . push origin v1.2.0"])
     assert.equal(starts(line).length, 2, line);
@@ -159,11 +180,12 @@ test("the guard stands on a profile that the commands refuse, in a folder inside
 
 test("a profile that is wrong does not switch the guard off, and its default branch is still read", () => {
   const repository = temporaryRepository();
-  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "notAKey": 1}\n');
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "provider": "github", "notAKey": 1}\n');
   assert.equal(shell(repository, "git merge work/0001-add-login").status, 2);
   assert.equal(shell(repository, "gh pr merge 3").status, 2);
   commitFile(repository, "honsha.json", "{\n");
   assert.equal(shell(repository, "git push origin main").status, 2);
+  assert.equal(shell(repository, "gh pr merge 3").status, 2);
 });
 
 test("the branch that the remote names as its default is guarded too, whatever the profile names", () => {

@@ -30,7 +30,7 @@ function modulesIn(folder: string): Module[] {
     .toSorted((one, other) => one.name.localeCompare(other.name));
 }
 
-/** What a profile says of the modules. Without a `provider`, as where a guard reads it, no module of a host is on. */
+/** What a profile says of the modules. Without a `provider` no module of a host is on: for a guard `guardedHost` says it. */
 type Off = { modulesOff: string[]; provider?: string };
 
 /** The modules that are on in a project, by its profile: of those of a host, the one that `provider` names. */

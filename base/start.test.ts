@@ -4,6 +4,7 @@ import { existsSync, mkdirSync, readFileSync, symlinkSync, writeFileSync } from 
 import { join } from "node:path";
 import { test } from "node:test";
 import { PLUGIN_ROOT } from "./paths.ts";
+import { allModules } from "./registry.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 
 isolateGit();
@@ -22,9 +23,14 @@ interface Started {
 }
 
 /** Starts a script of the plugin's as the hooks and the launchers do, on this Node.js or on one that says it is older. */
-function start(script: string, { older = false, input = "", args = [] as string[] } = {}): Started {
+function start(
+  script: string,
+  { older = false, input = "", args = [] as string[], cwd = process.cwd(), env = process.env } = {},
+): Started {
   const result = spawnSync(process.execPath, [...(older ? ["--import", OLDER] : []), START, script, ...args], {
     input,
+    cwd,
+    env,
     encoding: "utf8",
   });
   return { status: result.status, out: result.stdout, errors: result.stderr };
@@ -58,6 +64,27 @@ test("on a Node.js that runs the plugin, a script starts as itself, with what it
   const refused = start("hook-edit", { input: edit });
   assert.equal(refused.status, 2);
   assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/);
+});
+
+test("a command that is the person's alone is refused in a session, wherever it runs, and starts outside one", () => {
+  const theirs = allModules().flatMap(({ commands = [] }) => commands.filter(({ persons }) => persons === true));
+  assert.deepEqual(
+    theirs.map(({ name }) => name),
+    ["host apply"],
+  );
+  // Neither folder has a host, so that nothing is asked or written wherever the command gets to.
+  for (const cwd of [project(), temporaryFolder()]) {
+    const applied = (CLAUDECODE: string): Started =>
+      start("cli", { args: ["host", "apply"], cwd, env: { ...process.env, CLAUDECODE } });
+    const refused = applied("1");
+    assert.equal(refused.status, 1);
+    assert.equal(refused.out, "");
+    assert.match(
+      refused.errors,
+      /^honsha: `honsha host apply` is the person's alone to run, in a terminal of their own/,
+    );
+    assert.match(applied("").errors, /^honsha: (no honsha\.json at or above|the plugin knows no settings of) /);
+  }
 });
 
 test("on a Node.js too old for the plugin, the command says which one it needs", () => {

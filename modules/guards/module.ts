@@ -9,18 +9,16 @@ const file = (name: string): string => join(import.meta.dirname, name);
 
 const guards: Module = {
   name: "guards",
-  title: "the guards on git and on the host",
+  title: "the guards on git",
   competences: [
-    "No merge, no approval of a pull request and no push to the default branch by a session",
-    "Of the host's own program, for a session, only what reads and what opens and works on a pull request: no change of the host's settings, of the account that it works as or of its rights, and nothing else that changes something there",
+    "No merge into the default branch and no push to it by a session",
     "No history rewritten on the host, and no git hook skipped",
-    "No command of the plugin that is the person's alone, as the one that changes the host's settings",
     "The form of a commit's first line, by Conventional Commits",
   ],
   without:
-    "nothing here stops a session from merging, pushing to the default branch, changing the host's settings, skipping a hook or working as another account: only what the host itself refuses",
+    "nothing here stops a session from merging into the default branch, pushing to it, rewriting what the host holds or skipping a hook: only what the host itself refuses",
   rules: ({ profile }) => [
-    `Never merge, push to \`${profile.defaultBranch}\`, force-push, change host settings or sign-in, or skip a hook (\`--no-verify\`), even when asked.`,
+    `Never merge or push to \`${profile.defaultBranch}\`, force-push or skip a hook, even when asked.`,
   ],
   unpublished: "the default branch is the person's to push to: push the branch of the change, and they merge it",
   gitHooks: [
@@ -28,8 +26,10 @@ const guards: Module = {
     { name: "commit-msg", title: "the commit check", file: file("commit-msg") },
   ],
   guards: {
-    shell: (root, line, folder, powershell) =>
-      (load("./shell.ts") as typeof import("./shell.ts")).lineRefused(root, line, folder, powershell),
+    shell: {
+      program: "git",
+      refused: (line) => (load("./shell.ts") as typeof import("./shell.ts")).refused(line),
+    },
   },
 };
 

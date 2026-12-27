@@ -1,33 +1,16 @@
 import assert from "node:assert/strict";
-import { commit } from "./shell-testing.ts";
-import { shellRefusal } from "./shell.ts";
+import { commit } from "../../base/shell-line-testing.ts";
+import { shellRefusal } from "./shell-testing.ts";
 import { test } from "node:test";
 
 /** What the guard says of a shell's line, on a work's branch unless another is given. */
 const shell = (line: string, branch = "work/0007-add-login"): string | null =>
   shellRefusal({ line, branch, defaultBranch: "main" });
 
-/** What the guard says of a line whose commands it cannot tell apart. */
-const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
-
-test("a shell's line that merges on the host, or into the default branch, is refused", () => {
-  assert.match(shell("gh pr merge 12 --squash") ?? "", /The person merges: you never do/);
-  assert.match(shell("cd app && gh pr merge") ?? "", /The person merges/);
+test("a line that merges into the default branch is refused", () => {
   assert.match(shell("git merge work/0007-add-login", "main") ?? "", /The person merges into main/);
   assert.match(shell("git switch main && git merge --no-ff work/0007-add-login") ?? "", /merges into main/);
   assert.match(shell("git checkout main; git -C . merge work/0007-add-login") ?? "", /merges into main/);
-});
-
-test("a merge and an approval that reach the host through gh by another way are refused", () => {
-  const merges = [
-    // --help takes no word after it, wherever it stands, and a later one takes it back.
-    "gh pr --help merge 12 --help=false",
-    "gh --help pr merge 12 --help=false",
-    "gh pr --repo acme/app merge 12",
-  ];
-  for (const line of merges) assert.match(shell(line) ?? "", /The person merges: you never do/, line);
-  const approvals = ["gh pr review 12 --approve", "gh pr review -a -b fine"];
-  for (const line of approvals) assert.match(shell(line) ?? "", /The person approves a pull request/, line);
 });
 
 test("a push to the default branch, a forced one and one past the guard are refused", () => {
@@ -162,7 +145,7 @@ test("a commit, a merge and a push that keep the plugin's git hooks go on", () =
   for (const line of fine) assert.equal(shell(line), null, line);
 });
 
-test("what a work needs of git and gh goes on", () => {
+test("what a work needs of git goes on, and no other program is judged", () => {
   const fine = [
     "git status --short",
     "git push --set-upstream origin work/0007-add-login",
@@ -172,29 +155,17 @@ test("what a work needs of git and gh goes on", () => {
     "git diff main -- src/push.ts",
     "git switch main && git pull --ff-only && git switch work/0007-add-login && git merge main",
     "git merge --abort",
-    "gh pr create --base main --head work/0007-add-login",
-    "gh pr view 12",
-    "gh pr view 12 --json mergedAt,reviewDecision",
-    "gh api repos/{owner}/{repo}/pulls/12",
-    "gh api repos/{owner}/{repo}/pulls/12/comments",
     'echo "git push --force"',
     "FORCE=1 pnpm test",
+    "gh pr merge 12",
+    "honsha host apply",
   ];
   for (const line of fine) assert.equal(shell(line), null, line);
   assert.equal(shell("git fetch origin && git log origin/main", "main"), null);
 });
 
-test("a command inside another, between `$(` and `)` or backticks, is read as a command", () => {
-  assert.match(shell('echo "$(git push --force)"') ?? "", /never rewrites/);
-  assert.match(shell("out=`gh pr merge 3`") ?? "", /The person merges/);
-  assert.match(shell('git commit -m "say `gh pr merge 3`"') ?? "", /The person merges/);
-  assert.match(shell('echo "$(date)" && git push --force') ?? "", /never rewrites/);
-  assert.match(shell("diff <(git push --force) out.txt") ?? "", /never rewrites/);
-  assert.match(shell('git push origin "$(git branch --show-current)"', "main") ?? "", /Only the person moves main/);
-  assert.equal(shell('git log --format="$(echo %H)" main..HEAD'), null);
-});
-
 test("a command goes on after a command inside it, which stands as one of its words", () => {
+  assert.match(shell('git push origin "$(git branch --show-current)"', "main") ?? "", /Only the person moves main/);
   assert.match(shell('git push "$(git remote | head -1)" --force') ?? "", /never rewrites/);
   assert.match(shell("git push `git remote` --force") ?? "", /never rewrites/);
   assert.match(shell('git push "$(git remote)" HEAD:main') ?? "", /Only the person moves main/);
@@ -224,7 +195,6 @@ test("a word is read as it is written, without what a command inside it gives, w
   assert.match(shell("git -c core.hooksPath$(true)=/dev/null commit -m x") ?? "", /A commit never skips/);
   assert.match(shell("git config core.hooksPath`true` /dev/null") ?? "", /is never set from here/);
   assert.match(shell("git switch main$(true) && git merge work/0007-add-login") ?? "", /merges into main/);
-  assert.match(shell("gh pr merge$(true) 3") ?? "", /The person merges/);
 });
 
 test("an option that holds more than its name, a command inside it included, carries its value: the next word is read", () => {
@@ -257,196 +227,7 @@ test("a command inside the line that stands alone before a command's name is not
   assert.match(shell('git -C . "$(true)" push --force') ?? "", /never rewrites/);
 });
 
-test("in bash, a line that holds case or esac as a word inside `$( )` is refused, whatever else it holds", () => {
-  const lines = [
-    // Where bash takes the word as a keyword, and where it does not.
-    "n=$(case $1 in a) echo 1;; esac)",
-    'x=$("case" a in a) echo 1;; esac)',
-    "x=$('case' a in a) echo 1;; esac)",
-    'x=$(c"as"e a in a) echo 1;; esac)',
-    "x=$(\\case a in a) echo 1;; esac)",
-    'x="$(echo "esac")"',
-    "x=$(env case a in a) echo 1;; esac)",
-    "x=$(command case a in a) echo 1;; esac)",
-    "x=$(A=1 case a in a) echo 1;; esac)",
-    "x=$(time -p case a in a) echo 1;; esac)",
-    "x=$(coproc case a in a) echo 1;; esac)",
-    "x=$(function f case $1 in a) echo 1;; esac)",
-    "x=$(case a in esac)",
-    "x=$(case $1 in a) echo 1;; case) echo 2;; esac)",
-    "x=$(echo $(case a in a) echo 1;; esac))",
-    // What the guard read of a case inside a command until now.
-    "echo $(case a in a) git push --force;; esac)",
-    "echo $(case a in a) git push --no-verify origin main;; esac)",
-    "echo $(case a in a) claude -p ok;; esac)",
-    'git push "$(case a in a) echo origin;; esac)" --force',
-    "x=$(case a in (a) echo $(echo b);; esac); git push --force",
-    "x=$(case a in a) echo ok;; esac) && git push origin work/0007-add-login",
-  ];
-  for (const line of lines) {
-    assert.match(shell(line) ?? "", UNREAD_CASE, line);
-  }
-});
-
-test("a case outside `$( )` is read as bash reads it", () => {
-  for (const line of [
-    "case $x in a) git push --force;; esac",
-    "(case $x in a) git push --force;; esac)",
-    "x=`case $x in a) git push --force;; esac`",
-  ])
-    assert.match(shell(line) ?? "", /never rewrites/, line);
-  assert.equal(shell("case $x in a) git status;; esac"), null);
-});
-
-test("a command that comes after a word of the shell's own, or after `&`, is read as a command", () => {
-  const refused = [
-    "if true; then git push --force; fi",
-    "for each in 1 2; do git push --force; done",
-    "sleep 1 & git push --force",
-    '& "C:\\Git\\cmd\\git.exe" push --force',
-    "env GIT_TRACE=1 git push --force",
-    "time git push --force",
-    "{ git push --force; }",
-    "echo origin | xargs git push --force",
-  ];
-  for (const line of refused) assert.match(shell(line) ?? "", /never rewrites/, line);
-  assert.equal(shell("git push origin work/0007-add-login 2>&1"), null);
-  assert.match(shell("git push --force 2>&1 | tail -3") ?? "", /never rewrites/);
-});
-
-test("the reason names what a setting is, and sends to `honsha host` for what the plugin asks alone", () => {
-  assert.match(
-    shell("gh secret set TOKEN") ?? "",
-    /its secrets and its collaborators: you never do\..* Where it is a setting that the plugin asks for, `honsha host`/,
-  );
-});
-
-test("a command that env, xargs or a word of the shell's starts is read as a command, after their own options", () => {
-  const starters = [
-    "env -u GH_TOKEN",
-    "env -uGH_TOKEN A=1",
-    "env -i -u GH_TOKEN --chdir /tmp A=1",
-    "env --unset=GH_TOKEN --",
-    "/usr/bin/env -C /tmp",
-    "env -u A sudo -u deploy",
-    "echo 3 | xargs -n 1",
-    "echo 3 | xargs -r -n1 -P 4",
-    "echo 3 | xargs --max-args 1 -I {}",
-    "exec -a name",
-    "command -p",
-    "time -p",
-    "/usr/bin/time -f %e -o times.txt",
-    "nohup",
-    "env -a name",
-    "env --argv0 name",
-    "env -S",
-    "echo 3 | xargs -J %",
-    "echo 3 | xargs -I {} -S 1024 -R 2",
-    "env -P /usr/bin",
-    ".",
-    "BODY='two\nlines'",
-  ];
-  for (const starter of starters) assert.match(shell(`${starter} gh pr merge 3`) ?? "", /The person merges/, starter);
-  for (const line of [
-    "env",
-    "env -u",
-    "command -v gh",
-    "command -v gh gitleaks osv-scanner",
-    "command -V gh",
-    "env -u GH_TOKEN gh pr list",
-    "xargs -n 1 echo gh pr merge",
-  ])
-    assert.equal(shell(line), null, line);
-});
-
-test("a command that sudo, timeout or nice starts is read as a command, after their own options", () => {
-  for (const before of [
-    "sudo",
-    "sudo -E",
-    "sudo -u deploy -H",
-    "sudo -Eu deploy",
-    "sudo -uroot",
-    "sudo -u$(whoami)",
-    "sudo -S -p ''",
-    'sudo --prompt ""',
-    "sudo --command-timeout 60 -h server",
-    "sudo --user=deploy GIT_TRACE=1",
-    "sudo --user deploy --",
-    "/usr/bin/sudo",
-    "timeout 60",
-    "timeout -k 5 60",
-    "timeout -k5 60",
-    "timeout -sKILL 60",
-    "timeout --signal KILL --foreground 60",
-    'timeout "$(cat limit)"',
-    "nice",
-    "nice -n 10",
-    "nice -10",
-    "sudo timeout 60 nice env A=1",
-    "time sudo",
-    "BRANCH=fix/timeout",
-    "FOR=x/sudo nice",
-  ]) {
-    assert.match(shell(`${before} git push --force`) ?? "", /never rewrites/, before);
-    assert.match(shell(`${before} gh pr merge 3`) ?? "", /The person merges/, before);
-    assert.match(shell(`${before} honsha host apply`) ?? "", /the person's alone to run/, before);
-    assert.equal(shell(`${before} git status`), null, before);
-  }
-  for (const line of ["sudo", "timeout 60", "nice -n", "sudo apt install git", "timeout 60 echo git push --force"])
-    assert.equal(shell(line), null, line);
-});
-
-test("what stands between quotes, or in a here-document, is text and no command", () => {
-  const fine = [
-    'echo "done; git push --force"',
-    "echo 'done | gh pr merge 3'",
-    "git commit -m 'docs: mention `gh pr merge` in the readme'",
-    'gh pr create --title "x" --body "refuses \\`git push --force\\` and \\`claude -p\\`"',
-    'git commit -m "docs: it\'s done; git push --force is refused"',
-    commit("docs: explain the guard", "", "The hook refuses `git push --force` and `gh pr merge`.", "git push --force"),
-    commit("docs: don't push", "", "git push --force is the person's"),
-    "cat > notes.md <<EOF\ngh pr merge 3\nEOF",
-    "cat > notes.md <<-'END'\n\tgit push --force\n\tEND\ngit status",
-  ];
-  for (const line of fine) assert.equal(shell(line), null, line);
-  assert.match(shell(`${commit("docs: explain")} && git push --force`) ?? "", /never rewrites/);
-  assert.match(shell("cat > notes.md <<EOF\ntext\nEOF\ngit push --force") ?? "", /never rewrites/);
-});
-
-test("a comment, a sign that a backslash takes as it is and a text that never ends hide no command", () => {
-  const refused = [
-    "# don't do this\ngit push --force",
-    "ls # don't\ngit push --force",
-    '# say "hi\ngit push --force',
-    "git commit -m 'don'\\''t stop' && git push --force",
-    "echo it\\'s && git push --force",
-    'echo "C:\\\\dir\\\\"; git push --force',
-    'echo "it\'s" && git push --force',
-    'echo "$(echo "a b")"; git push --force',
-    "git push \\\n  --force origin x",
-    "tr a b <<< hello\ngit push --force",
-    'grep x <<< "text"\ngit push --force',
-    "x=$((1<<4))\ngit push --force",
-    "cat <<EOF\nit's `x` $(y\nEOF\ngit push --force",
-    "git commit -m \"$(cat <<'EOF'\nmsg\nEOF)\" && git push --force",
-    "if git push --force; then echo ok; fi",
-    "while ! git push --force; do sleep 1; done",
-  ];
-  for (const line of refused) assert.match(shell(line) ?? "", /never rewrites/, line);
-  const fine = [
-    "echo x # see (git push --force)",
-    "# run `git push --force` never\nls",
-    "find . -name x -exec echo git push --force \\; -print",
-    "echo a#b; echo ${#x} ${x#a}",
-  ];
-  for (const line of fine) assert.equal(shell(line), null, line);
-});
-
 const onMain = (line: string): string | null => shellRefusal({ line, branch: "main", defaultBranch: "main" });
-
-test("a typographic quote is no quote of `sh`: the plain one opens a text that runs nothing", () => {
-  assert.equal(shell("echo “it's”; git push --force'"), null);
-});
 
 test("on the default branch a line has left it only by a plain switch, and a push is read without redirections", () => {
   const refused = [
@@ -491,48 +272,8 @@ test("on the default branch a line has left it only by a plain switch, and a pus
     assert.equal(onMain(line), null, line);
 });
 
-test("where the output of a command goes is no part of its last word", () => {
-  const lines = [
-    "gh pr merge>log",
-    "gh pr merge 3>log",
-    "echo 3 |xargs gh pr merge>>log",
-    "gh pr merge<in.txt",
-    "gh>log pr merge 3",
-    ">log gh pr merge 3",
-    "2>&1 gh pr merge 3",
-    "gh pr >$(date).log merge 3",
-    "gh pr > 'a b' merge 3",
-    "gh pr <<<text merge 3",
-    "echo a > $(gh pr merge 3)",
-  ];
-  for (const line of [...lines, "A=2>&1 gh pr merge 3", "gh&>log pr merge 3", "echo \\>& gh pr merge 3"])
-    assert.match(shell(line) ?? "", /The person merges/, line);
-  assert.equal(shell("gh pr list>merge"), null);
-  assert.equal(shell("gh pr > merge list"), null);
-  // A sign between quotes, or after a backslash, is a text like any other.
+test("a sign of the shell's between quotes, or after a backslash, is a text like any other", () => {
   assert.match(shell('git commit -m ">" --no-verify') ?? "", /never skips/);
   assert.match(shell("git commit -m \\> --no-verify") ?? "", /never skips/);
   assert.match(shell('git commit -m "2">log --no-verify') ?? "", /never skips/);
-});
-
-test("a command of the plugin that is the person's alone is refused, by each launcher and by the line that they are given", () => {
-  const theirs = /^`honsha host apply` is the person's alone to run: you never do/;
-  for (const line of [
-    "honsha host apply",
-    "cd app && honsha host apply",
-    "/opt/honsha/bin/honsha host apply",
-    "honsha.cmd host apply",
-    'node "C:/x/honsha/base/start.mjs" cli host apply',
-    "node --no-warnings base/start.mjs cli host apply",
-  ])
-    assert.match(shell(line) ?? "", theirs, line);
-  for (const line of [
-    "honsha host",
-    "honsha doctor",
-    "honsha lesson find host apply",
-    "node base/start.mjs cli host",
-    "node dev/start.mjs host apply",
-    "echo 'honsha host apply'",
-  ])
-    assert.equal(shell(line), null, line);
 });

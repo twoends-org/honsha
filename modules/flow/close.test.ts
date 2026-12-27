@@ -15,7 +15,8 @@ import {
   temporaryOrigin,
   temporaryRepository,
 } from "../../base/testing.ts";
-import { shellRefusal } from "../guards/shell.ts";
+import { hostOf, hostRefusal } from "../../base/host.ts";
+import { commandsIn } from "../../base/shell-line.ts";
 import { lessonAdd } from "../lessons/lesson.ts";
 import { init } from "../setup/init.ts";
 import { runVerify } from "../quality/run.ts";
@@ -182,9 +183,14 @@ test("where the repository has a host, closing pushes the branch and says how th
     ),
     shown,
   );
-  // The shell guard lets the session run them.
-  for (const line of [create, edit])
-    assert.equal(shellRefusal({ line, branch: "work/0001-add-login", defaultBranch: "main" }), null, line);
+  // The host's list lets the session run them.
+  const program = hostOf({ provider: "github" })?.program;
+  assert.ok(program !== undefined);
+  for (const line of [create, edit]) {
+    const commands = commandsIn(line);
+    assert.ok(typeof commands !== "string", line);
+    assert.equal(hostRefusal(program, commands), null, line);
+  }
   // It holds the path of the work's file and the outcome as the close committed it, and nothing else of the file.
   const committed = mustGit(repository, "show", "HEAD:docs/work/0001-add-login.md");
   assert.equal(

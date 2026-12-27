@@ -2,28 +2,26 @@
 // `testing.ts`. `docs/hosts.md` says how one is made.
 
 import assert from "node:assert/strict";
-import { existsSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { describe, test } from "node:test";
 import { pathToFileURL } from "node:url";
 
 import { mustGit } from "../base/git.ts";
 import type { HostExamples } from "../base/host-testing.ts";
-import { HOST_SECONDS, hostOf, hosts } from "../base/host.ts";
+import { HOST_SECONDS, hostOf, hostRefusal, hosts } from "../base/host.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { projectAt } from "../base/project.ts";
 import { allModules, modulesOffIn, modulesOn } from "../base/registry.ts";
 import { commitFile, isolateGit, joinedProject, temporaryRepository } from "../base/testing.ts";
-import { shellRefusal } from "../modules/guards/shell.ts";
 import { projectLines } from "../modules/setup/host-lines.ts";
 import { init } from "../modules/setup/init.ts";
 import { lineOf } from "../base/report.ts";
+import { commandsIn } from "../base/shell-line.ts";
 
 isolateGit();
 
 const LINE = /^\S[^\r\n]*$/;
-const refused = (line: string): string | null =>
-  shellRefusal({ line, branch: "work/0007-add-login", defaultBranch: "main" });
 
 for (const host of hosts()) {
   describe(`the host \`${host.name}\``, async () => {
@@ -59,14 +57,23 @@ for (const host of hosts()) {
     });
 
     test("what is the person's alone is refused, and what a session needs goes on", () => {
-      if (host.program === undefined) {
-        assert.equal(host.refuses, undefined);
-        return;
-      }
-      assert.match(host.program, /^[a-z0-9-]+$/);
+      const { program } = host;
       const module = allModules().find(({ name }) => name === host.name);
+      const folder = join(PLUGIN_ROOT, "modules", host.name);
+      const starts = readdirSync(folder)
+        .filter((name) => name.endsWith(".ts") && !name.endsWith("test.ts"))
+        .some((name) => /\b(spawner|spawn|spawnSync|execFile)\b/.test(readFileSync(join(folder, name), "utf8")));
+      const uses = starts || (module?.tools ?? []).length > 0;
+      assert.equal(program !== undefined, uses, "a module gives the list of the program that it uses, and of no other");
+      if (program === undefined) return;
+      const refused = (line: string): string | null => {
+        const commands = commandsIn(line);
+        assert.ok(typeof commands !== "string", line);
+        return hostRefusal(program, commands);
+      };
+      assert.match(program.name, /^[a-z0-9-]+$/);
       assert.ok(
-        module?.tools?.some(({ name }) => name === host.program),
+        module?.tools?.some(({ name }) => name === program.name),
         "its program is one of its tools",
       );
       const { merges, approves, settings, accounts, unlisted, allowed } = EXAMPLES;
@@ -74,7 +81,12 @@ for (const host of hosts()) {
         assert.ok(lines === null || lines.length > 0);
       for (const line of merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
       for (const line of approves) assert.match(refused(line) ?? "", /The person approves/, line);
-      for (const line of settings) assert.match(refused(line) ?? "", /The person changes the settings/, line);
+      for (const line of settings)
+        assert.match(
+          refused(line) ?? "",
+          /The person changes the settings .+ its secrets and its collaborators: you never do\..* Where it is a setting that the plugin asks for, `honsha host`/,
+          line,
+        );
       for (const line of accounts ?? [])
         assert.match(
           refused(line) ?? "",
@@ -82,7 +94,7 @@ for (const host of hosts()) {
           line,
         );
       // The refusal gives the session what it may run, in one line, so that it does not have to try.
-      const runs = host.runs?.() ?? "";
+      const runs = program.runs();
       assert.match(runs, LINE);
       for (const line of unlisted) {
         const why = refused(line) ?? "";

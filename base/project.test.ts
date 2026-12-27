@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, mustGit } from "./git.ts";
-import { guardedDefault, guardedProject, projectAt, stateFolder } from "./project.ts";
+import { guardedDefault, guardedHost, guardedProject, projectAt, stateFolder } from "./project.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
@@ -113,12 +113,47 @@ test("a branch that names another default branch, its own or one that it made, i
   assert.deepEqual(inForce(repository), ["beside", ["review"]]);
 });
 
+test("a branch that names another host is held to the one that was merged too, until it is merged itself", () => {
+  const repository = temporaryRepository();
+  const on = (): string[] => ["github", "other"].filter((name) => guardedHost(repository, name));
+  profiled(repository, { provider: "github" });
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-move");
+  profiled(repository, { provider: "other" });
+  assert.deepEqual(on(), ["github", "other"]);
+  // One that names another default branch too, its own, moves nothing.
+  profiled(repository, { provider: "other", defaultBranch: "work/0001-move" });
+  assert.deepEqual(on(), ["github", "other"]);
+  mustGit(repository, "branch", "--force", "main", "HEAD~1");
+  assert.deepEqual(on(), ["other"]);
+});
+
+test("the host of a profile that nobody merged is the folder's, and where nothing can be read each is held on", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "# A project\n");
+  writeFileSync(join(repository, "honsha.json"), '{"provider": "other"}\n');
+  assert.deepEqual([guardedHost(repository, "other"), guardedHost(repository, "github")], [true, false]);
+  writeFileSync(join(repository, "honsha.json"), "{");
+  assert.equal(guardedHost(repository, "github"), true);
+});
+
+test("a profile that names no host as it is to be written lifts none, in the folder or merged", () => {
+  for (const wrong of ['{"provider": "GitHub"}\n', '{"provider": 1}\n', "{\n"]) {
+    const repository = temporaryRepository();
+    commitFile(repository, "honsha.json", wrong);
+    assert.equal(guardedHost(repository, "github"), true, wrong);
+    mustGit(repository, "switch", "--quiet", "--create", "work/0001-move");
+    profiled(repository, { provider: "other" });
+    assert.equal(guardedHost(repository, "github"), true, `merged: ${wrong}`);
+  }
+});
+
 test("where the clone does not know origin's default branch, none is guessed among more: no command runs, and no guard is off", () => {
   const repository = temporaryRepository();
   mustGit(repository, "branch", "--move", "master");
   profiled(repository, { defaultBranch: "master", modulesOff: ["review"] });
   mustGit(repository, "update-ref", "refs/remotes/origin/master", "HEAD");
   assert.deepEqual(inForce(repository), ["master", ["review"]]);
+  assert.equal(guardedHost(repository, "github"), false);
   // Whoever may push a branch pushes one with the name that is looked for first.
   mustGit(repository, "switch", "--quiet", "--create", "aside");
   profiled(repository, { defaultBranch: "main", modulesOff: ["review", "security"] });
@@ -131,6 +166,7 @@ test("where the clone does not know origin's default branch, none is guessed amo
     );
     assert.deepEqual(guardedProject(repository).modulesOff, []);
     assert.equal(guardedDefault(repository), "master");
+    assert.equal(guardedHost(repository, "github"), true);
   };
   stopped();
   // One alone with another name is not known to be the default one: a clone may hold a single branch.

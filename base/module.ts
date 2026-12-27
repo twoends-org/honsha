@@ -9,6 +9,7 @@ import type { GitHook } from "./git-hooks.ts";
 import type { Key } from "./profile.ts";
 import type { Log, Project } from "./project.ts";
 import type { Tool } from "./tools.ts";
+import type { ShellCommand } from "./shell-line.ts";
 import type { Line } from "./report.ts";
 
 export interface Command {
@@ -17,7 +18,7 @@ export interface Command {
   /** What follows the name, as `<slug> --lane quick|standard|planned`; empty for a command that takes nothing. */
   takes: string;
   summary: string;
-  /** True of one that is the person's alone to run: the guards refuse it to a session. */
+  /** True of one that is the person's alone to run: it is refused in a session, whichever module is on (`base/cli.ts`). */
   persons?: true;
   /** `folder` is where the command runs. A command whose `takes` is empty is never run with an argument. */
   run(args: string[], folder: string, log: Log): void;
@@ -276,8 +277,8 @@ export interface Proposal {
 export interface Host {
   /** As a person calls it: "GitHub". */
   label: string;
-  /** The host's own command-line program, whose commands the guards read; none where it has none. */
-  program?: string;
+  /** The host's own command-line program, where the module uses one. */
+  program?: HostProgram;
   /** What the host calls its warnings of vulnerable dependencies. */
   warnings: string;
   /** Whether a remote's address is of this host. */
@@ -286,17 +287,24 @@ export interface Host {
   asked(root: string, seconds?: number): Asking;
   /** How a session proposes a change there, as lines for it. */
   propose(change: Proposal): string[];
+}
+
+/** The command-line program of a host, with what a session may run of it where the host's module is on. */
+export interface HostProgram {
+  /** As a line names it: "gh". */
+  name: string;
   /**
-   * Why a session may not run a command of `program`, word by word, and null for one that it may: those are on a list of
-   * the host's, which holds what reads and what opens and works on a change, and every other is refused, one that the
-   * host does not know too. Of what the program's own commands do it says what is told in words of its own: that one merges, approves a change,
-   * changes the repository's settings, or touches the sign-in of the program, by another account, other rights or
-   * a token that is printed. What a command inside the line gives is not in the words: a word that it gives alone is empty, and an
-   * option that it goes on ends in `=`, since its value may be in it, and is not the next word.
+   * Why a session may not run a command of the program, word by word, and null for one that it may: those are on a list of
+   * the module's, which holds what reads and what opens and works on a change, and every other is refused, one that the
+   * module does not know too. Of what the program's own commands do it says what is told in words of its own: that one
+   * merges, approves a change, changes the repository's settings, or touches the sign-in of the program, by another
+   * account, other rights or a token that is printed. What a command inside the line gives is not in the words: a word
+   * that it gives alone is empty, and an option that it goes on ends in `=`, since its value may be in it, and is not the
+   * next word.
    */
-  refuses?(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
+  refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
   /** What that list holds, in one line for a session that was refused. */
-  runs?(): string;
+  runs(): string;
 }
 
 /** Where the review of a change stands, for whoever is to end it. */
@@ -321,12 +329,29 @@ export interface LeftOpen {
   held: string[] | null;
 }
 
+/** A line of `sh` that a session is about to run. */
+export interface ShellLine {
+  root: string;
+  /** Where the line runs. */
+  folder: string;
+  line: string;
+  commands: ShellCommand[];
+}
+
+/** Which commands of a program a session is refused. */
+export interface ShellGuard {
+  /** Its name. A line that does not name it is not judged. */
+  program: string;
+  /** Why the line is refused, or null. */
+  refused(line: ShellLine): string | null;
+}
+
 /** The tools of a session that a module refuses, each with its reason, or null. */
 interface Guards {
   /** `path` is the file from the project's root, with forward slashes. */
   edit?(root: string, path: string): string | null;
-  /** Asked of a line that names git, a host's program or the plugin's own command alone. `folder` is where the line runs. */
-  shell?(root: string, line: string, folder: string, powershell: boolean): string | null;
+  /** Of the program of a host the host's own module says it, by `Host.program`. */
+  shell?: ShellGuard;
 }
 
 /** Mends a file that a merge left in conflict. */

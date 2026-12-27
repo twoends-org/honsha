@@ -3,6 +3,7 @@ import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { CONTEXT_LIMIT, startContext } from "./context.ts";
+import { hosts } from "./host.ts";
 import { type Profile, BRANCH_LIMIT, defaultProfile, LANGUAGE_LIMIT, parseProfile } from "./profile.ts";
 import { type Project, projectAt, sharedStateFolder } from "./project.ts";
 import { allModules } from "./registry.ts";
@@ -29,10 +30,7 @@ test("it holds the principles under the plugin's own title, the rules numbered a
 test("it names the project's branch and language, and the command that runs its checks without listing them", () => {
   const profile = { defaultBranch: "trunk", language: "it", verify: ["pnpm run lint", "pnpm test"] };
   const context = contextOf(profile);
-  assert.match(
-    context,
-    /^\d+\. Never merge, push to `trunk`, force-push, change host settings or sign-in, or skip a hook \(`--no-verify`\), even when asked\.$/m,
-  );
+  assert.match(context, /^\d+\. Never merge or push to `trunk`, force-push or skip a hook, even when asked\.$/m);
   assert.match(context, /in the language `it`/);
   assert.match(context, /^- `honsha verify` runs the project's checks\.$/m);
   assert.match(context, /^- Before you write code, read what it is held to: `honsha topics code`\.$/m);
@@ -44,6 +42,13 @@ test("it names the project's branch and language, and the command that runs its 
     contextOf({ verify: [] }),
     /^- `verify` in `honsha\.json` is empty: ask the person for the project's checks, and add them\.$/m,
   );
+});
+
+test("it gives the rule of the host's program where the project is on that host, and nowhere else", () => {
+  const rule = /^\d+\. Of `gh`, only read and propose, even when asked\.$/m;
+  assert.match(contextOf({ provider: "github" }), rule);
+  assert.match(contextOf({ provider: "github", modulesOff: ["guards"] }), rule);
+  for (const profile of [{}, { provider: "other" }]) assert.doesNotMatch(contextOf(profile), rule);
 });
 
 test("it names the documents of the project only where their folder is there", () => {
@@ -61,8 +66,12 @@ test("the start context with every line that can enter it at its longest stays u
     defaultBranch: "b".repeat(BRANCH_LIMIT),
     language: "en-abcdefgh-abcdefgh-abcdefgh-abcdefgh".slice(0, LANGUAGE_LIMIT),
   };
-  // The line that asks for the commands is longer than the one that names `honsha verify`.
-  const profile = parseProfile(JSON.stringify({ ...names, verify: [] }));
+  // The line that asks for the commands is longer than the one that names `honsha verify`, and the module of a host has a
+  // rule of its own.
+  const [host] = hosts()
+    .map(({ name }) => ({ name, rules: contextOf({ provider: name }).length }))
+    .toSorted((one, other) => other.rules - one.rules);
+  const profile = parseProfile(JSON.stringify({ ...names, verify: [], provider: host?.name }));
   // Both reports are ten years old: "never made" is shorter, and an age gains a digit only after twenty-seven years.
   const today = "2036-12-01";
   const fill = (root: string): Project => {
@@ -71,6 +80,7 @@ test("the start context with every line that can enter it at its longest stays u
       const report = `# Assessment\n\n- Assessed: 2026-12-01\n- Commit: abcdef1\n`;
       writeFileSync(join(root, "docs", kind, "assessment.md"), report);
     }
+    mkdirSync(join(root, "docs", "project"), { recursive: true });
     mkdirSync(join(root, "docs", "lessons"));
     const lesson = "# Lessons: auth\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
     writeFileSync(join(root, "docs", "lessons", "auth.md"), lesson);
@@ -81,6 +91,7 @@ test("the start context with every line that can enter it at its longest stays u
   // Longer than any age that has four digits.
   writeFileSync(join(sharedStateFolder(repository), "upkeep-review.json"), "{");
   const context = startContext(fill(repository), today);
+  assert.match(context, /^- `docs\/project\/` says what the project is /m);
   assert.match(context, /^- Earlier work left lessons: /m);
   assert.match(context, /^- Upkeep due \(record unreadable\)\. /m);
   assert.match(context, /^- `verify` in `honsha\.json` is empty: /m);

@@ -17,19 +17,24 @@ const github: Module = {
     "Who can read the repository there, and the settings that the plugin wants there, read and put right: the merge, the default branch, the warnings of vulnerable dependencies",
     "What GitHub warns of in the dependencies, its open Dependabot alerts, for the review of the upkeep",
     "How the pull request of a change is opened on the repository of `origin`, and given another text",
-    "Which commands of gh a session may run, to read and to work on a pull request, for the guards to refuse every other",
+    "Which commands of gh a session may run, to read and to work on a pull request: every other is refused, a merge, an approval, the settings and the sign-in among them",
   ],
-  without: "a pull request is opened by hand, and nothing says what the host protects",
+  without:
+    "a pull request is opened by hand, nothing says what the host protects, and nothing here stops a command of the host's program",
+  // What it may run is said in full where a command is refused.
+  rules: () => ["Of `gh`, only read and propose, even when asked."],
   tools: [GH],
   host: {
     label: "GitHub",
-    program: "gh",
+    program: {
+      name: "gh",
+      refuses: (words) => commands().refuses(words),
+      runs: () => commands().RUNS,
+    },
     warnings: "Dependabot alerts",
     holds: (address) => code().isGitHub(address),
     asked: (root, seconds) => code().asked(root, seconds),
     propose: (change) => code().propose(change),
-    refuses: (words) => commands().refuses(words),
-    runs: () => commands().RUNS,
   },
 };
 

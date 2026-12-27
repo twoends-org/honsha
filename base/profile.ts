@@ -147,11 +147,18 @@ const DEFAULT_ACTIVITIES: Record<Activity, Setting> = {
 };
 
 /** The keys of the base, given the modules that can be turned off. */
+/** What `provider` may name: a host that the plugin knows, another one, or none. */
+const providersOf = (modules: Module[]): string[] => [
+  ...modules.filter(({ host }) => host !== undefined).map(({ name }) => name),
+  "other",
+  "none",
+];
+
 const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
   const names = modules
     .filter((module) => module.always !== true && module.host === undefined)
     .map((module) => module.name);
-  const providers = [...modules.filter(({ host }) => host !== undefined).map(({ name }) => name), "other", "none"];
+  const providers = providersOf(modules);
   return {
     format: {
       default: 1,
@@ -292,15 +299,23 @@ export function offIn(text: string): string[] {
 /**
  * The keys that the guards stand on, each read alone and whatever else the profile holds: a profile that another key
  * makes invalid must not switch them off. Where it names no branch, or one that is no branch's name, the branch is
- * `main`. Null for a text that is no JSON. What is wrong with the profile is said by the commands that read it whole.
+ * `main`. Where it names no host, there is none; where what it names is wrong, as `GitHub` for `github`, the host is null:
+ * it is not known. Null for a text that is no JSON. What is wrong with the profile is said by the commands that read it
+ * whole.
  */
-export function guardedIn(text: string): Pick<Profile, "defaultBranch" | "modulesOff"> | null {
+export function guardedIn(
+  text: string,
+): (Pick<Profile, "defaultBranch" | "modulesOff"> & { provider: string | null }) | null {
   let data: unknown;
   try {
     data = JSON.parse(text);
   } catch {
     return null;
   }
-  const named = isObject(data) ? data.defaultBranch : undefined;
-  return { defaultBranch: isBranchName(named) ? named : "main", modulesOff: offIn(text) };
+  const { defaultBranch, provider = "none" } = isObject(data) ? data : {};
+  return {
+    defaultBranch: isBranchName(defaultBranch) ? defaultBranch : "main",
+    modulesOff: offIn(text),
+    provider: providersOf(allModules()).find((each) => each === provider) ?? null,
+  };
 }

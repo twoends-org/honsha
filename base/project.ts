@@ -135,9 +135,10 @@ export function mergedProfile(root: string, defaultBranch: string): string | nul
 /**
  * The keys that the guards stand on, as the folder's profile gives them. One that cannot be read, as while an edit or a
  * merge is half done, is read as the last commit has it: it would otherwise turn every module on, and the edit that
- * mends it would be refused. Where that one cannot be read either, the branch is `main` and every module is on.
+ * mends it would be refused. Where that one cannot be read either, the branch is `main`, every module is on, and which
+ * host the project is on is not known.
  */
-export function guardedKeys(root: string): Pick<Profile, "defaultBranch" | "modulesOff"> {
+export function guardedKeys(root: string): Pick<Profile, "defaultBranch" | "modulesOff"> & { provider: string | null } {
   let text: string | null = null;
   try {
     text = profileText(root);
@@ -147,7 +148,9 @@ export function guardedKeys(root: string): Pick<Profile, "defaultBranch" | "modu
   const now = text === null ? null : guardedIn(text);
   if (now !== null) return now;
   const committed = git(root, "show", `HEAD:./${PROFILE_FILE}`);
-  return (committed === null ? null : guardedIn(committed)) ?? { defaultBranch: "main", modulesOff: [] };
+  return (
+    (committed === null ? null : guardedIn(committed)) ?? { defaultBranch: "main", modulesOff: [], provider: null }
+  );
 }
 
 /**
@@ -175,6 +178,25 @@ export function guardedProject(root: string): Pick<Profile, "modulesOff"> {
   } catch (error) {
     // No command runs until the clone knows it, and meanwhile nothing that a branch says turns a guard off.
     if (error instanceof UnknownDefault) return { modulesOff: [] };
+    throw error;
+  }
+}
+
+/**
+ * Whether the module of a host is on for a guard, whatever is wrong with the project's profile: where the folder's names
+ * it, or the one that the person merged does. So a branch that names another host is still held to this one until it is
+ * merged. Where one of the two does not let it be known which host it names, the module is on.
+ */
+export function guardedHost(root: string, name: string): boolean {
+  const { defaultBranch, provider } = guardedKeys(root);
+  if (provider === null || provider === name) return true;
+  try {
+    const merged = mergedProfile(root, defaultFor(root, defaultBranch));
+    if (merged === null) return false;
+    const held = guardedIn(merged)?.provider ?? null;
+    return held === null || held === name;
+  } catch (error) {
+    if (error instanceof UnknownDefault) return true;
     throw error;
   }
 }

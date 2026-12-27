@@ -37,7 +37,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                                                                         |
 | `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                                                                |
 | `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                                                                      |
-| `honsha host apply`                    | `setup`        | Puts them right, and notes for the sessions what the host shows to you alone. You run it, by the line that `honsha host` prints: `guards` refuses it to a session.        |
+| `honsha host apply`                    | `setup`        | Puts them right, and notes for the sessions what the host shows to you alone. You run it, by the line that `honsha host` prints: in a session it refuses to start.        |
 | `honsha doctor [--read-only] [--json]` | `setup`        | Says what the machine and the project lack and whether a newer version is published, and places missing git hooks. With `--read-only`, it changes nothing in the project. |
 | `honsha levels [--json]`               | `setup`        | Says which model and effort each activity is at.                                                                                                                          |
 | `honsha times`                         | `setup`        | Prints how long the last checks, reviews and publications took here, for another program to read.                                                                         |
@@ -130,8 +130,9 @@ command. The session starts it.
 
 ## The shells of Windows
 
-A session runs `honsha`, git and the host's program with Bash: `guards` sends a line of PowerShell that names one of them
-there, since it reads the lines of Bash alone. In your own terminal you use the shell that you like.
+A session runs git and the host's program with Bash: `guards` sends there a line of PowerShell that names git, and the module
+of the host one that names the host's program, since only the lines of Bash are read. In your own terminal you use the shell
+that you like.
 
 On Windows each shell has a launcher of its own: Git Bash takes `honsha`, PowerShell `honsha.ps1` and cmd
 `honsha.cmd`. PowerShell hands the command its arguments as they were written. cmd reads the line that calls

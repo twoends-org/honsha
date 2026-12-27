@@ -98,7 +98,7 @@ async function wholeChange(plugin: string, repository: string, there: (name: str
   await honsha("modules");
   await honsha("doctor");
 
-  // Outside a work the edits are the flow's to refuse, and what is the person's alone is the guards'.
+  // Outside a work the edits are the flow's to refuse, and what of git is the person's alone is the guards'.
   assert.equal(await session.edits("auth.js"), there("flow") ? 2 : 0);
   assert.equal(await session.runs("git push origin main"), there("guards") ? 2 : 0);
   assert.equal(await session.runs("git status"), 0);

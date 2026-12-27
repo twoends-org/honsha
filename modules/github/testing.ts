@@ -18,6 +18,11 @@ export const EXAMPLES: HostExamples = {
     "../github.com/project",
   ],
   merges: [
+    "gh pr merge",
+    // --help takes no word after it, wherever it stands, and a later one takes it back.
+    "gh pr --help merge 12 --help=false",
+    "gh --help pr merge 12 --help=false",
+    "gh pr merge$(true) 3",
     "gh pr merge 12 --squash",
     "gh pr -R acme/app merge 12",
     "gh pr --repo=github.com/acme/app merge 12",

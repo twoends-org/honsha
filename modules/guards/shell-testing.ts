@@ -1,4 +1,10 @@
-// How a session writes a command, for the tests of the shell guard.
+// How the tests ask the guard of git about a line.
 
-/** The form in which a session writes a commit's message of more lines than one. */
-export const commit = (...body: string[]): string => ["git commit -m \"$(cat <<'EOF'", ...body, "EOF", ')"'].join("\n");
+import { commandsIn } from "../../base/shell-line.ts";
+import { gitRefusal } from "./shell.ts";
+
+/** What a session is told of a line that it is about to run on this branch, or null where the line goes on. */
+export function shellRefusal(attempt: { line: string; branch: string; defaultBranch: string }): string | null {
+  const commands = commandsIn(attempt.line);
+  return typeof commands === "string" ? commands : gitRefusal({ ...attempt, commands });
+}
