@@ -144,7 +144,8 @@
         <h2>How a change goes, and who does what</h2>
         <p>
           Choose a stop to see which modules act there, or a module to see what it takes care of. A project goes without
-          the modules that it does not want: switch some off, and see what is left.
+          the modules that it does not want: switch some off, and see what is left. <code>github</code> is only for a
+          repository that is on GitHub: on another host, it is off.
         </p>
         <ol class="path" id="path">
           <!--{path}-->
@@ -170,6 +171,11 @@
           <p data-ending="none">
             Nobody but its author has read the change, and only what the host protects can stop the session from pushing
             it to the default branch.
+          </p>
+          <p data-without="github">
+            Your repository is on another host, as Bitbucket or GitLab.
+            <b>You open the pull request there yourself</b>, where a change has one, and see for yourself that the host
+            protects the default branch.
           </p>
           <p class="key">
             In the project's <code>honsha.json</code>: <code id="key"></code>

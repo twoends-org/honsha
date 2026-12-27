@@ -79,6 +79,10 @@ try {
     said.bothOff = at("#chosen").textContent;
     press('[data-turn="flow"]');
     said.key = at("#key").textContent;
+    said.onGitHub = seen("[data-without]").length;
+    press('[data-turn="github"]');
+    said.elsewhere = [at("#key").textContent, ...seen("[data-without]").map((each) => each.dataset.without)];
+    press('[data-turn="github"]');
     press('#sets [data-off="*"]');
     said.ending = seen("[data-ending]").map((each) => each.dataset.ending);
     press('[data-turn="lessons"]');
@@ -226,13 +230,16 @@ test(
       chosen: "Review and tests: quality acts here.",
       bothOff: "Review and tests: none of the modules that are on acts here.",
       key: '"modulesOff": ["review"]',
+      onGitHub: 0,
+      elsewhere: ['"provider": "other", "modulesOff": ["review"]', "github"],
       ending: ["none"],
-      keyAgain: '"modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
+      keyAgain:
+        '"provider": "other", "modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
       found: ["honsha lesson find [word…]"],
       none: [0, 1],
       agents: ["", "Agents", "Agents", "Agents", "Agents"],
       copied: [
-        '"modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
+        '"provider": "other", "modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
         "/plugin marketplace add twoends-org/honsha\n/plugin install honsha@honsha\n/reload-plugins",
         "/plugin install other",
       ],
@@ -240,7 +247,7 @@ test(
       refused: "Select it by hand",
       afterwards: "Copy",
       // What is off is kept in the browser, for the next visit.
-      kept: '"modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
+      kept: '"provider": "other", "modulesOff": ["flow", "review", "security", "quality", "dependencies", "guards", "upkeep"]',
     });
   },
 );

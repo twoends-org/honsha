@@ -37,9 +37,14 @@ interface Declared {
   gitHooks: string[];
   tools: string[];
   keeps: string[];
-  /** Whether a project may turn it off. */
-  turns: boolean;
+  turnedBy: TurnedBy;
 }
+
+/**
+ * The key of the settings by which a module is on or off: the host's own by `provider`, as the address of the repository
+ * has it, and any other by `modulesOff`. None for one that is always on.
+ */
+type TurnedBy = "modulesOff" | "provider" | null;
 
 /** A module as the registry of a plugin gives it, by what the page reads of it. */
 interface Loaded {
@@ -70,8 +75,7 @@ interface Shown {
   without: string;
   competences: string[];
   things: Thing[];
-  /** Whether a project may turn it off. */
-  turns: boolean;
+  turnedBy: TurnedBy;
 }
 
 interface Plugin {
@@ -163,7 +167,7 @@ export function declaredIn(folder: string): Declared[] {
     gitHooks: names(module.gitHooks),
     tools: names(module.tools),
     keeps: module.keeps ?? [],
-    turns: module.always !== true && module.host === undefined,
+    turnedBy: module.always === true ? null : module.host === undefined ? "modulesOff" : "provider",
   }));
 }
 
@@ -175,7 +179,7 @@ const isDeclared = (value: unknown): value is Declared =>
   typeof value["name"] === "string" &&
   /^[a-z][a-z0-9-]*$/.test(value["name"]) &&
   typeof value["title"] === "string" &&
-  typeof value["turns"] === "boolean" &&
+  [null, "modulesOff", "provider"].some((each) => each === value["turnedBy"]) &&
   LISTS.every((key) => {
     const held = value[key];
     return Array.isArray(held) && held.every((each) => typeof each === "string");
@@ -227,7 +231,7 @@ export function readPlugin(folder: string, name: string, declarations: Declared[
       ...tools.map((each) => ({ kind: "Programs", name: each, what: "" })),
       ...keeps.map((each) => ({ kind: "Keeps in your home", name: each, what: "" })),
     ];
-    const { competences, title, turns } = declared;
+    const { competences, title, turnedBy } = declared;
     return {
       name: declared.name,
       title,
@@ -235,7 +239,7 @@ export function readPlugin(folder: string, name: string, declarations: Declared[
       without,
       competences,
       things,
-      turns,
+      turnedBy,
     };
   });
   // The README's order is that of a change; the folders' is that of the alphabet.
@@ -262,20 +266,26 @@ export function stepsOf(text: string, modules: string[]): Step[] {
 const idOf = (plugin: Plugin, module: string): string => `${plugin.name}-${module}`;
 const capital = (text: string): string => text.charAt(0).toUpperCase() + text.slice(1);
 
-/** The tiles of a plugin's modules. Each is a link to what is said of the module below, which works without a script. */
+/**
+ * The tiles of a plugin's modules. Each is a link to what is said of the module below, which works without a script. On
+ * the map of a change a module that can go has a switch; where there is none to turn, the tile says in words which can.
+ */
 function tiles(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
-    .map(({ name, title, turns }) => {
+    .map(({ name, title, turnedBy }) => {
       const at = steps.flatMap((step) => {
         const act = step.modules[name];
         return act === undefined ? [] : [`<span data-at="${escaped(step.id)}">${html(whatOf(act))}</span>`];
       });
+      const onMap = steps.length > 0;
       const turn =
-        steps.length > 0 && turns
-          ? `<button type="button" role="switch" aria-checked="true" aria-label="${escaped(name)}" data-turn="${escaped(name)}" hidden></button>`
+        onMap && turnedBy !== null
+          ? `<button type="button" role="switch" aria-checked="true" aria-label="${escaped(name)}" data-turn="${escaped(name)}" data-by="${turnedBy}" hidden></button>`
           : "";
+      const words = turnedBy === null ? "Always on" : onMap ? "" : "Optional";
+      const stays = words === "" ? "" : `<span class="stays">${words}</span>`;
       const id = escaped(idOf(plugin, name));
-      return `<li data-module="${escaped(name)}"><a href="#${id}"><b>${escaped(name)}</b><span class="title">${html(capital(title))}</span>${at.join("")}</a>${turn}</li>`;
+      return `<li data-module="${escaped(name)}"><a href="#${id}"><b>${escaped(name)}</b><span class="title">${html(capital(title))}</span>${at.join("")}${stays}</a>${turn}</li>`;
     })
     .join("\n");
 }
@@ -299,7 +309,7 @@ function thingsOf(things: Thing[]): string {
 /** What is said of each module of a plugin, all of it there: the script shows one at a time. */
 function details(plugin: Plugin, steps: Step[]): string {
   return plugin.modules
-    .map(({ name, does, without, competences, things, turns }) => {
+    .map(({ name, does, without, competences, things, turnedBy }) => {
       const at = steps.flatMap((step) => {
         const act = step.modules[name];
         if (act === undefined) return [];
@@ -308,7 +318,7 @@ function details(plugin: Plugin, steps: Step[]): string {
         return [`<li><b>${html(step.name)}</b><span>${html(words)}</span></li>`];
       });
       const acts = at.length === 0 ? "" : `<h4>Where it acts</h4><ul class="said">${at.join("")}</ul>`;
-      const off = turns || !without.startsWith("It is always") ? `Without it: ${without}` : without;
+      const off = turnedBy === null ? without : `Without it: ${without}`;
       return `<article id="${escaped(idOf(plugin, name))}"><div><h3>${escaped(name)}</h3><p class="does">${html(does)}.</p><p class="off">${html(off)}.</p><h4>What it takes care of</h4><ul class="plain">${competences.map((each) => `<li>${html(each)}</li>`).join("")}</ul></div><div>${acts}${thingsOf(things)}</div></article>`;
     })
     .join("\n");

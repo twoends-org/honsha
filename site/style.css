@@ -465,6 +465,11 @@ pre + button,
   text-decoration: line-through;
 }
 
+.tiles .stays {
+  margin-top: 4px;
+  font-weight: 800;
+}
+
 .tiles [role="switch"] {
   position: absolute;
   top: 4px;

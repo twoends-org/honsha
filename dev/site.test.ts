@@ -10,7 +10,7 @@ import { PLUGIN_ROOT } from "../base/paths.ts";
 import { spawnSync } from "../base/programs.ts";
 import { allModules } from "../base/registry.ts";
 import { temporaryFolder } from "../base/testing.ts";
-import { acting, endsBy, goes, profileKey } from "../site/map.js";
+import { acting, endsBy, goes, profileKeys } from "../site/map.js";
 import { otherPlugin, README, REFERENCE } from "./other-plugin.ts";
 import { buildSite, declaredIn, html, pageOf, readDeclared, readPlugin, rowsOf, stepsOf } from "./site.ts";
 
@@ -140,7 +140,8 @@ test("declarations in another form are refused, a name that leads to another fol
     [{ ...one, name: "../one" }],
     [{ ...one, title: 1 }],
     [{ ...one, keeps: [1] }],
-    [{ ...one, turns: undefined }],
+    [{ ...one, turnedBy: undefined }],
+    [{ ...one, turnedBy: "honsha" }],
   ])
     assert.throws(() => readDeclared(JSON.stringify(wrong)), /not in the form that `--declared` prints/);
   assert.throws(() => readDeclared(""), /HUB_DECLARED, are not in the form/);
@@ -232,9 +233,41 @@ test("the map says how a change ends, and the line that the profile takes", () =
   assert.equal(ends("flow", "guards", "review"), "none");
   const page = readFileSync(join(PLUGIN_ROOT, "site", "index.html"), "utf8");
   for (const each of ["flow", "guards", "review", "none"]) assert.ok(page.includes(`data-ending="${each}"`), each);
-  assert.equal(profileKey(["flow", "guards"], new Set()), '"modulesOff": []');
-  assert.equal(
-    profileKey(["flow", "guards", "review"], new Set(["review", "flow"])),
-    '"modulesOff": ["flow", "review"]',
-  );
+  const modules = [
+    { name: "flow", by: "modulesOff" },
+    { name: "github", by: "provider" },
+    { name: "review", by: "modulesOff" },
+  ];
+  const keys = (...off: string[]): string => profileKeys(modules, new Set(off));
+  assert.equal(keys(), '"modulesOff": []');
+  assert.equal(keys("review", "flow"), '"modulesOff": ["flow", "review"]');
+  // `modulesOff` takes no name of a host's module: the profile names another host in its place.
+  assert.equal(keys("github"), '"provider": "other", "modulesOff": []');
+  assert.equal(keys("github", "flow"), '"provider": "other", "modulesOff": ["flow"]');
+});
+
+test("the page says of every module whether one may go without it, and by which key", () => {
+  const out = temporaryFolder();
+  buildSite(otherPlugin(), out);
+  const page = readFileSync(join(out, "index.html"), "utf8");
+  const tileOf = (name: string): string =>
+    new RegExp(`<li data-module="${name}">.*</li>`).exec(page)?.[0] ?? assert.fail(`no tile of ${name}`);
+  for (const { name, always, host } of allModules()) {
+    const tile = tileOf(name);
+    const by = / data-by="(\w+)"/.exec(tile)?.[1];
+    assert.equal(by, always === true ? undefined : host === undefined ? "modulesOff" : "provider", name);
+    assert.equal(tile.includes(">Always on<"), always === true, name);
+    // What the page says once the host's own module is off names that module.
+    assert.equal(page.includes(`data-without="${name}"`), host !== undefined, name);
+  }
+  // The other plugin has no map, and nothing to switch: its tiles say it in words.
+  assert.match(tileOf("one"), />Optional</);
+  assert.doesNotMatch(tileOf("one"), /role="switch"/);
+  const folder = otherPlugin();
+  const always = declaredIn(folder).map((each) => ({ ...each, turnedBy: null }));
+  buildSite(folder, out, always);
+  const other = readFileSync(join(out, "index.html"), "utf8");
+  assert.match(other, /<li data-module="one">.*>Always on<.*<\/li>/);
+  assert.match(other, /<article id="honsha-hub-one">.*<p class="off">Nobody does\.<\/p>/);
+  assert.match(page, /<article id="honsha-hub-one">.*<p class="off">Without it: Nobody does\.<\/p>/);
 });

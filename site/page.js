@@ -2,7 +2,7 @@
 // lights the modules that act at a stop and the stops at which a module acts, turns modules off, and searches the list.
 // It runs in the browser as it is, loads only `map.js`, and keeps the modules that are off in the browser alone.
 
-import { acting, endsBy, goes, profileKey } from "./map.js";
+import { acting, endsBy, goes, profileKeys } from "./map.js";
 
 const all = (selector, within = document) => [...within.querySelectorAll(selector)];
 const one = (id) => document.getElementById(id);
@@ -15,7 +15,8 @@ const stops = all("#path li").map((item) => ({
   acts: JSON.parse(item.dataset.acts),
 }));
 const tiles = all("#modules li");
-const canTurn = tiles.filter((tile) => tile.querySelector("[data-turn]")).map((tile) => tile.dataset.module);
+const turning = all("#modules [data-turn]").map(({ dataset: { turn, by } }) => ({ name: turn, by }));
+const canTurn = turning.map(({ name }) => name);
 const off = new Set();
 /** What is chosen on the map: a stop or a module. */
 let chosen = { stop: null, module: tiles[1].dataset.module };
@@ -81,7 +82,8 @@ function draw() {
     pressed(button, names.length === off.size && names.every((name) => off.has(name)));
   }
   for (const line of all("[data-ending]")) line.hidden = line.dataset.ending !== endsBy(off);
-  one("key").textContent = profileKey(canTurn, off);
+  for (const line of all("[data-without]")) line.hidden = !off.has(line.dataset.without);
+  one("key").textContent = profileKeys(turning, off);
   say();
 }
 

@@ -36,12 +36,14 @@ export const goes = ({ yours }, off) =>
 export const endsBy = (off) => ["flow", "guards", "review"].find((name) => !off.has(name)) ?? "none";
 
 /**
- * The key of the profile that turns the modules off, in the order of the map.
- * @param {string[]} names
+ * What the profile says to have the modules off, in the order of the map: the module of the host goes by naming another
+ * host, and any other by its own name.
+ * @param {{ name: string, by: string | undefined }[]} modules
  * @param {Set<string>} off
  */
-export const profileKey = (names, off) =>
-  `"modulesOff": [${names
-    .filter((name) => off.has(name))
-    .map((name) => `"${name}"`)
-    .join(", ")}]`;
+export const profileKeys = (modules, off) => {
+  const gone = modules.filter(({ name }) => off.has(name));
+  const names = gone.filter(({ by }) => by === "modulesOff").map(({ name }) => `"${name}"`);
+  const host = gone.some(({ by }) => by === "provider") ? '"provider": "other", ' : "";
+  return `${host}"modulesOff": [${names.join(", ")}]`;
+};
