@@ -181,7 +181,7 @@ export function writesOf(text: string): string[] {
 
 const within = (path: string, folder: string): boolean => path === folder || path.startsWith(`${folder}/`);
 
-export const meeting = (ours: string[], theirs: string[]): string[] =>
+export const pathsInCommon = (ours: string[], theirs: string[]): string[] =>
   ours.filter((path) => theirs.some((other) => within(path, other) || within(other, path)));
 
 const NOT_APPROVED =

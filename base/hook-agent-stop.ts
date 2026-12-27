@@ -27,8 +27,8 @@ function handedBack(input: unknown): unknown {
   return isObject(input) ? input["message"] : undefined;
 }
 
-/** Notes the agent where it was not sent back yet: the platform says it at an agent's end, and not at a hand-back. */
-function sentBack(root: string, agent: string): boolean {
+/** Gives whether it was noted before: the platform says it at an agent's end, and not at a hand-back. */
+function noteSentBack(root: string, agent: string): boolean {
   const file = join(stateFolder(root), "sent-back");
   if (existsSync(file) && readFileSync(file, "utf8").split("\n").includes(agent)) return true;
   appendFileSync(file, `${agent}\n`);
@@ -64,7 +64,8 @@ function complaint(): string | null {
   // An agent is sent back once: out of form a second time it ends, and the command says that no answer is kept. At a
   // hand-back one that the platform does not name cannot be told from the next, and is not sent back.
   const { agent_id: id } = input;
-  const again = handed === undefined ? input.stop_hook_active === true : typeof id !== "string" || sentBack(root, id);
+  const again =
+    handed === undefined ? input.stop_hook_active === true : typeof id !== "string" || noteSentBack(root, id);
   return again ? null : said;
 }
 

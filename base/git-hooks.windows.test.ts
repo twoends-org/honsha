@@ -3,7 +3,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
-import { drafts, elsewhere, foundElsewhere, oldCopy, ownHook, TEMPLATE } from "./git-hooks-testing.ts";
+import { drafts, repositoryWithHooksPath, foundElsewhere, oldCopy, ownHook, TEMPLATE } from "./git-hooks-testing.ts";
 import { ensureHook } from "./git-hooks.ts";
 import { spawn } from "./programs.ts";
 import { isolateGit, noRefusal, refusingNewFiles, temporaryRepository } from "./testing.ts";
@@ -82,7 +82,7 @@ test(
 );
 
 test("where git looks for the hooks elsewhere, a copy with the line ends of Windows is the plugin's there alone", () => {
-  const repository = elsewhere();
+  const repository = repositoryWithHooksPath();
   mkdirSync(join(repository, ".githooks"));
   writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE.replaceAll("\n", "\r\n"), { mode: 0o755 });
   // The sh of Git for Windows runs it as it is, and sh elsewhere cannot.

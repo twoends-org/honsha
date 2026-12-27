@@ -30,7 +30,7 @@ export function record(repository: string, kind: string, answer: string, log: (l
   assessRecord(repository, TODAY, log);
 }
 
-export function security(commit: string): string {
+export function securityAnswer(commit: string): string {
   return [
     `assessment ${commit}`,
     "",
@@ -57,7 +57,7 @@ export function security(commit: string): string {
   ].join("\n");
 }
 
-export function quality(commit: string, seen = "none"): string {
+export function qualityAnswer(commit: string, seen = "none"): string {
   return [
     `assessment ${commit}`,
     "",

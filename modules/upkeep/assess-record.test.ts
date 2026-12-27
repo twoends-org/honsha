@@ -16,9 +16,9 @@ import {
   capture,
   folderOf,
   NOW,
-  quality,
+  qualityAnswer,
   record,
-  security,
+  securityAnswer,
   TODAY,
   WORK,
   QUALITY,
@@ -35,7 +35,7 @@ test("in a worktree a report is written with neither the main folder nor the per
   mustGit(main, "worktree", "add", "--quiet", "--detach", tree);
   assess(tree, ["quality"], NOW, () => {});
   const paths = [join(tree, "a.js"), join(stateFolder(tree), "pack.md"), join(homedir(), "notes.md")];
-  const answer = quality(mustGit(tree, "rev-parse", "HEAD")).replace("Sound.", `Read: ${paths.join(", ")}.`);
+  const answer = qualityAnswer(mustGit(tree, "rev-parse", "HEAD")).replace("Sound.", `Read: ${paths.join(", ")}.`);
   record(tree, "quality", answer, () => {});
   assert.match(
     readFileSync(join(tree, "docs", "quality", "assessment.md"), "utf8"),
@@ -94,7 +94,7 @@ test("it refuses to begin on changes that are not committed, and on another work
 
 test("each answer becomes its report, and the last one writes the work's outcome and commits", () => {
   const { repository, head } = assessed();
-  const first = capture((log) => record(repository, "security", security(head.slice(0, 7)), log));
+  const first = capture((log) => record(repository, "security", securityAnswer(head.slice(0, 7)), log));
   assert.equal(
     first,
     "recorded security: 1 medium\nThe assessment waits for quality. Where the agent is not running, start it with the line that `honsha assess` prints; once it has ended, run `honsha assess record` again.",
@@ -104,7 +104,7 @@ test("each answer becomes its report, and the last one writes the work's outcome
   assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
   assert.doesNotMatch(again, /security-assessor/);
 
-  const shown = capture((log) => record(repository, "quality", quality(head), log));
+  const shown = capture((log) => record(repository, "quality", qualityAnswer(head), log));
   assert.match(
     shown,
     /^recorded quality: no finding\ncommitted docs\/security\/assessment\.md, docs\/quality\/assessment\.md\n\nNext: run `honsha work check`, .+\nTell the person what was found, from the gravest/,
@@ -138,12 +138,15 @@ test("each answer becomes its report, and the last one writes the work's outcome
 
 test("an answer for another commit, or with no assessment begun, is refused and writes nothing", () => {
   const { repository } = assessed();
-  assert.throws(() => record(repository, "security", security("0000000"), () => {}), /and the pack names/);
+  assert.throws(() => record(repository, "security", securityAnswer("0000000"), () => {}), /and the pack names/);
   assert.ok(!existsSync(join(repository, SECURITY)));
 
   const other = joinedProject();
   workNew(other, { slug: "add-login", lane: "quick", now: NOW }, () => {});
-  assert.throws(() => record(other, "security", security("0000000"), () => {}), /the work 0001-add-login is open here/);
+  assert.throws(
+    () => record(other, "security", securityAnswer("0000000"), () => {}),
+    /the work 0001-add-login is open here/,
+  );
 });
 
 test("a report whose folder is a link of the repository is not written, and nothing is where the link leads", () => {
@@ -153,7 +156,7 @@ test("a report whose folder is a link of the repository is not written, and noth
   mkdirSync(join(repository, "docs"), { recursive: true });
   symlinkSync(outside, join(repository, "docs", "security"), "junction");
   assert.throws(
-    () => record(repository, "security", security(head), () => {}),
+    () => record(repository, "security", securityAnswer(head), () => {}),
     /^Error: docs\/security\/assessment\.md is a symbolic link, or lies behind one, and a report of an assessment is written through none, since a link that a repository holds may lead out of it: stop and tell the person$/,
   );
   assert.deepEqual(readdirSync(outside), []);
@@ -162,8 +165,8 @@ test("a report whose folder is a link of the repository is not written, and noth
 
 test("the assessment's work closes as any work of the quick lane, with the reports as its one change", () => {
   const { repository, head } = assessed();
-  record(repository, "security", security(head), () => {});
-  const said = capture((log) => record(repository, "quality", quality(head), log));
+  record(repository, "security", securityAnswer(head), () => {});
+  const said = capture((log) => record(repository, "quality", qualityAnswer(head), log));
   assert.match(said, /^Next: run `honsha work check`, and do what its last lines say\.$/m);
   assert.throws(() => workClose(repository, NOW, () => {}), /no `honsha work check` passed on this commit/);
   const reports = mustGit(repository, "rev-parse", "--short", "HEAD");
@@ -187,7 +190,7 @@ test("the commit of an assessment holds its own files alone, whatever else is st
   const { repository, head } = assessed(["quality"]);
   writeFileSync(join(repository, "staged.txt"), "nobody read this\n");
   mustGit(repository, "add", "staged.txt");
-  record(repository, "quality", quality(head), () => {});
+  record(repository, "quality", qualityAnswer(head), () => {});
   assert.equal(
     mustGit(repository, "show", "--name-only", "--format=", "HEAD"),
     `docs/quality/assessment.md\ndocs/work/${WORK}.md`,
@@ -200,13 +203,13 @@ test("a public repository commits the count of the security findings and none of
   record(
     repository,
     "quality",
-    quality(head).replace(
+    qualityAnswer(head).replace(
       "## Findings\n\nnone",
       "## Findings\n\n1. [low] auth.js:1 — a name that says nothing (Code 1).",
     ),
     () => {},
   );
-  const shown = capture((log) => record(repository, "security", security(head), log));
+  const shown = capture((log) => record(repository, "security", securityAnswer(head), log));
   assert.match(
     shown,
     /^Anyone can read this repository \(`public` in `honsha\.json`\), so what is committed of its security counts the findings and holds none\. Read them in /m,
@@ -240,7 +243,7 @@ test("what the quality assessor sees of the security is in no commit, whoever re
   for (const profile of [{ public: true }, { public: false }]) {
     const { repository, head } = assessed(["quality"], profile);
     const seen = "1. auth.js:1 — anyone reads another's record.\n\n```\n## Not read\n```\n\nIt has two lines.";
-    const shown = capture((log) => record(repository, "quality", quality(head, seen), log));
+    const shown = capture((log) => record(repository, "quality", qualityAnswer(head, seen), log));
     const kept = join(folderOf(repository), "quality-report.md");
     assert.ok(
       shown.includes(
@@ -258,7 +261,7 @@ test("what the quality assessor sees of the security is in no commit, whoever re
     );
     // The same words where nothing was seen: that there is something would be a hint of its own.
     const other = assessed(["quality"], profile);
-    const quiet = capture((log) => record(other.repository, "quality", quality(other.head), log));
+    const quiet = capture((log) => record(other.repository, "quality", qualityAnswer(other.head), log));
     assert.doesNotMatch(quiet, /saw something/);
     assert.equal(sectionsOf(readFileSync(join(other.repository, QUALITY), "utf8")), sectionsOf(committed));
   }
@@ -284,7 +287,7 @@ test("where GitHub cannot be asked who reads the repository, the security report
   );
   assert.equal(kept(), "unknown");
 
-  const shown = capture((log) => record(repository, "security", security(head), log));
+  const shown = capture((log) => record(repository, "security", securityAnswer(head), log));
   assert.match(
     shown,
     /^The repository's host could not be asked who can read it, and what is not known is taken as if anyone could, so what is committed of its security counts the findings and holds none\. Read them in /m,
@@ -310,7 +313,7 @@ test("where GitHub says that not everyone reads the repository, the security rep
     () => {},
     () => "some",
   );
-  const shown = capture((log) => record(repository, "security", security(head), log));
+  const shown = capture((log) => record(repository, "security", securityAnswer(head), log));
   assert.doesNotMatch(shown, /counts the findings and holds none/);
   assert.match(readFileSync(join(repository, SECURITY), "utf8"), /^1\. \[medium\] auth\.js:1/m);
 });
@@ -322,7 +325,7 @@ test("an assessment made in a worktree keeps its whole report for the next one, 
   const tree = join(temporaryFolder(), "tree");
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
   assess(tree, ["security"], NOW, () => {});
-  record(tree, "security", security(head), () => {});
+  record(tree, "security", securityAnswer(head), () => {});
   closeOnYes(tree, NOW, () => {});
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);
   mustGit(repository, "worktree", "remove", "--force", tree);
@@ -339,7 +342,7 @@ test("an assessment made in a worktree keeps its whole report for the next one, 
 
 test("on a machine that did not make the last assessment, the next one reads the report that the default branch holds", () => {
   const { repository, head } = assessed(["security"]);
-  record(repository, "security", security(head), () => {});
+  record(repository, "security", securityAnswer(head), () => {});
   closeOnYes(repository, NOW, () => {});
   mustGit(repository, "switch", "main");
   mustGit(repository, "merge", "--no-edit", `work/${WORK}`);

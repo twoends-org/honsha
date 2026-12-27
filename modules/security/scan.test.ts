@@ -260,10 +260,10 @@ test("a scanner that does not end is stopped at its limit, and nothing is known"
   // The scanners' words begin with `git` and `scan`: with Node.js as the command, a file of that name stands for each.
   const root = temporaryRepository();
   for (const name of ["git", "scan"]) writeFileSync(join(root, name), "setTimeout(() => {}, 60_000);\n");
-  const [folder, command, most] = [temporaryFolder(), process.execPath, 1000];
+  const [folder, command, limitMs] = [temporaryFolder(), process.execPath, 1000];
   for (const [scanner, { state, detail }] of [
-    ["gitleaks", scanSecrets(root, folder, { command, most })],
-    ["osv-scanner", scanDependencies(root, folder, command, [], most)],
+    ["gitleaks", scanSecrets(root, folder, { command, limitMs })],
+    ["osv-scanner", scanDependencies(root, folder, command, [], limitMs)],
   ] as const)
     assert.deepEqual([state, detail], ["failed", `${scanner} had not ended after 1 s, and was stopped`]);
 });

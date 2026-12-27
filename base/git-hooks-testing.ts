@@ -42,11 +42,10 @@ export function ownHook(repository: string, name: string, ending = "exit 0"): st
   return file;
 }
 
-/** What the hooks of `ownHook` were given so far. */
-export const ran = (repository: string): string =>
+export const givenToOwnHooks = (repository: string): string =>
   existsSync(join(repository, "ran.txt")) ? readFileSync(join(repository, "ran.txt"), "utf8") : "";
 
-export function elsewhere(value = ".githooks"): string {
+export function repositoryWithHooksPath(value = ".githooks"): string {
   const repository = temporaryRepository();
   mustGit(repository, "config", "core.hooksPath", value);
   return repository;

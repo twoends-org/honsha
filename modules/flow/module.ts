@@ -32,7 +32,7 @@ const flow: Module = {
     start: ({ root, profile }) => (load("./base.ts") as typeof import("./base.ts")).baseOf(root, profile.defaultBranch),
     own: (project, about, now, log) => keeper().ownWork(project, about, now, log),
     begins: "A work is opened with `honsha work new`, as the skill `honsha:work` says",
-    passed: "Go on to finish the work.",
+    oncePassed: "Go on to finish the work.",
     elsewhere: "a work of its own",
   },
   accounts: ["docs/work"],

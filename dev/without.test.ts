@@ -24,7 +24,9 @@ isolateGit();
 
 const PASSES = 'node -e "process.exit(0)"';
 const WORK = "0001-add-login";
-const NAMES = allModules().flatMap(({ name, always, host }) => (always === true || host !== undefined ? [] : [name]));
+const OPTIONAL = allModules().flatMap(({ name, always, host }) =>
+  always === true || host !== undefined ? [] : [name],
+);
 const HOSTS = allModules().flatMap(({ name, host }) => (host === undefined ? [] : [name]));
 
 interface Ended {
@@ -172,7 +174,7 @@ function pluginWithout(names: string[]): string {
 
 // Each test waits for the programs that it starts, and they run together.
 describe("the plugin without a module", { concurrency: 8 }, () => {
-  for (const name of NAMES) {
+  for (const name of OPTIONAL) {
     test(`a change goes from its beginning to its end where \`${name}\` is off`, async () => {
       const repository = projectWithout([name]);
       await wholeChange(PLUGIN_ROOT, repository, (each) => each !== name);
@@ -195,11 +197,11 @@ describe("the plugin without a module", { concurrency: 8 }, () => {
   test("a change goes from its beginning to its end where every module is on, and where all that can be are off", async () => {
     await Promise.all([
       wholeChange(PLUGIN_ROOT, projectWithout([]), () => true),
-      wholeChange(PLUGIN_ROOT, projectWithout(NAMES), () => false),
+      wholeChange(PLUGIN_ROOT, projectWithout(OPTIONAL), () => false),
     ]);
   });
 
-  for (const name of NAMES) {
+  for (const name of OPTIONAL) {
     test(`the plugin loads and runs without the folder of \`${name}\``, async () => {
       // Its keys are unknown where its folder is gone, and the profile names none.
       const repository = joinedProject({});
@@ -209,7 +211,7 @@ describe("the plugin without a module", { concurrency: 8 }, () => {
       assert.match(context.shown, /^# Honsha$/m);
       const shown = await session.honsha("modules");
       assert.deepEqual(
-        NAMES.filter((each) => !new RegExp(`^on +${each}:`, "m").test(shown)),
+        OPTIONAL.filter((each) => !new RegExp(`^on +${each}:`, "m").test(shown)),
         [name],
       );
       const answers = await Promise.all([

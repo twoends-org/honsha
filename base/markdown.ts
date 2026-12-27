@@ -36,14 +36,13 @@ export function fencesIn(lines: string[]): ("opens" | "inside" | "closes" | null
  */
 export function laidOut(text: string): string {
   const lines: string[] = [];
-  let gap = false;
+  let isBlankNext = false;
   /** The kind of the mark of the list above, or null where there is none. */
   let list: string | null = null;
-  /** Whether the fenced block was opened at the start of a line. */
-  let outer = false;
+  let isFenceAtLineStart = false;
   const put = (line: string): void => {
-    if (gap && lines.length > 0) lines.push("");
-    gap = false;
+    if (isBlankNext && lines.length > 0) lines.push("");
+    isBlankNext = false;
     lines.push(line);
   };
   // A carriage return alone ends a line as a Markdown reader takes it: kept inside one, it would let text leave a quote.
@@ -53,18 +52,18 @@ export function laidOut(text: string): string {
     const fence = fences[at];
     if (fence === "inside" || fence === "closes") {
       lines.push(line);
-      if (fence === "closes") gap = outer;
+      if (fence === "closes") isBlankNext = isFenceAtLineStart;
       continue;
     }
     if (line === "") {
-      gap = true;
+      isBlankNext = true;
       continue;
     }
     const indented = line.startsWith(" ") || line.startsWith("\t");
     if (fence === "opens") {
-      outer = !indented;
-      if (outer) {
-        gap = true;
+      isFenceAtLineStart = !indented;
+      if (isFenceAtLineStart) {
+        isBlankNext = true;
         list = null;
       }
       put(line);
@@ -76,9 +75,9 @@ export function laidOut(text: string): string {
       continue;
     }
     if (HEADING.test(line)) {
-      gap = true;
+      isBlankNext = true;
       put(line);
-      gap = true;
+      isBlankNext = true;
       list = null;
       continue;
     }
@@ -86,7 +85,7 @@ export function laidOut(text: string): string {
     // blank line a formatter takes them into the block above.
     const opens = LIST_MARK.exec(line);
     const kind = opens === null ? null : (opens[1] ?? opens[2] ?? null);
-    if (kind !== list) gap = true;
+    if (kind !== list) isBlankNext = true;
     list = kind;
     put(line);
   }

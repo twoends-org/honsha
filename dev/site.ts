@@ -326,14 +326,14 @@ function path(steps: Step[]): string {
     .join("\n");
 }
 
-function typed(readme: string): string[] {
+function installLines(readme: string): string[] {
   const [, block = ""] = /^```\n([\s\S]*?)^```$/m.exec(section(readme, "Start")) ?? [];
   const lines = block.split("\n").filter((line) => line !== "");
   if (lines.length === 0) throw new Error("no block of the README says how the plugin is installed");
   return lines;
 }
 
-function needs(readme: string): string {
+function requirement(readme: string): string {
   const [first] = /^You need [\s\S]*?\.(?=\s)/m.exec(section(readme, "Start")) ?? [];
   if (first === undefined) throw new Error("the README does not say what is needed");
   return first.replaceAll("\n", " ");
@@ -353,9 +353,9 @@ export function pageOf(template: string, own: Plugin, hub: Plugin, steps: Step[]
     "hub-modules": tiles(hub, []),
     "hub-details": details(hub, []),
     list: list([own, hub]),
-    needs: html(needs(own.readme)),
-    install: escaped(typed(own.readme).join("\n")),
-    "hub-install": escaped(typed(hub.readme).join("\n")),
+    needs: html(requirement(own.readme)),
+    install: escaped(installLines(own.readme).join("\n")),
+    "hub-install": escaped(installLines(hub.readme).join("\n")),
   };
   return template.replaceAll(/<!--\{([a-z-]+)\}-->/g, (_, name: string) => {
     const part = parts[name];

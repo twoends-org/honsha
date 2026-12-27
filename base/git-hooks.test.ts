@@ -11,7 +11,14 @@ import {
   writeFileSync,
 } from "node:fs";
 import { join } from "node:path";
-import { TEMPLATE, elsewhere, foundElsewhere, joinedRepository, ownHook, ran } from "./git-hooks-testing.ts";
+import {
+  TEMPLATE,
+  repositoryWithHooksPath,
+  foundElsewhere,
+  joinedRepository,
+  ownHook,
+  givenToOwnHooks,
+} from "./git-hooks-testing.ts";
 import { ensureHook, hooksFolder, hookTemplate } from "./git-hooks.ts";
 import { mustGit, tryGit } from "./git.ts";
 import { spawnSync } from "./programs.ts";
@@ -77,7 +84,7 @@ test(
     // Opened so that it waits for a writer, the FIFO would hold the test until it times out.
     assert.equal(ensureHook(repository, "pre-push", "integrate"), "foreign-unmoved");
     assert.ok(!existsSync(join(hooks, "pre-push.own")));
-    const other = elsewhere();
+    const other = repositoryWithHooksPath();
     mkdirSync(join(other, ".githooks"));
     assert.equal(spawnSync("mkfifo", [join(other, ".githooks", "commit-msg")]).status, 0);
     assert.equal(ensureHook(other, "commit-msg"), "elsewhere-own");
@@ -92,7 +99,7 @@ test(
       (process.getuid?.() === 0 && "root searches any folder"),
   },
   () => {
-    const repository = elsewhere();
+    const repository = repositoryWithHooksPath();
     const folder = join(repository, ".githooks");
     mkdirSync(folder);
     chmodSync(folder, 0o600);
@@ -141,18 +148,18 @@ test("integrated, the repository's own hook is kept beside the guard and runs af
 
   commitFile(clone, "first.txt", "one\n");
   assert.ok(tryGit(clone, "push", "origin", "main").ok);
-  assert.match(ran(clone), /^given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main 0{40}\n$/);
+  assert.match(givenToOwnHooks(clone), /^given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main 0{40}\n$/);
 
   // Where the guard refuses, the repository's own hook does not run.
   commitFile(clone, "second.txt", "two\n");
-  const before = ran(clone);
+  const before = givenToOwnHooks(clone);
   assert.equal(tryGit(clone, "push", "origin", "main").ok, false);
-  assert.equal(ran(clone), before);
+  assert.equal(givenToOwnHooks(clone), before);
 
   writeFileSync(`${file}.own`, own.replace("exit 0", "exit 1"), { mode: 0o755 });
   mustGit(clone, "switch", "--create", "work");
   assert.equal(tryGit(clone, "push", "origin", "work").ok, false);
-  assert.match(ran(clone).slice(before.length), /refs\/heads\/work/);
+  assert.match(givenToOwnHooks(clone).slice(before.length), /refs\/heads\/work/);
 });
 
 test("the commit check and the secret check run the repository's own hooks after themselves too", () => {
@@ -165,10 +172,10 @@ test("the commit check and the secret check run the repository's own hooks after
   mustGit(repository, "add", ".gitignore");
 
   assert.equal(tryGit(repository, "commit", "--message", "add the list").ok, false);
-  assert.doesNotMatch(ran(repository), /COMMIT_EDITMSG/);
+  assert.doesNotMatch(givenToOwnHooks(repository), /COMMIT_EDITMSG/);
   assert.ok(tryGit(repository, "commit", "--message", "chore: add the list").ok);
-  assert.match(ran(repository), /^given: \n/);
-  assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
+  assert.match(givenToOwnHooks(repository), /^given: \n/);
+  assert.match(givenToOwnHooks(repository), /given: .*COMMIT_EDITMSG\n/);
 });
 
 test("a hook that was kept beside the plugin's is not written over by another", () => {
@@ -239,7 +246,7 @@ test(
 );
 
 test("where git looks for the hooks elsewhere, the plugin writes nothing there and says what it finds", () => {
-  const repository = elsewhere();
+  const repository = repositoryWithHooksPath();
   mkdirSync(join(repository, ".githooks"));
   assert.equal(foundElsewhere(repository), "elsewhere-none");
   const file = join(repository, ".githooks", "commit-msg");
@@ -258,7 +265,7 @@ test(
   "where git looks for the hooks elsewhere, a copy that git cannot run is not taken for the plugin's",
   { skip: process.platform === "win32" && "Windows keeps no such mode" },
   () => {
-    const repository = elsewhere();
+    const repository = repositoryWithHooksPath();
     mkdirSync(join(repository, ".githooks"));
     writeFileSync(join(repository, ".githooks", "commit-msg"), TEMPLATE, { mode: 0o644 });
     assert.equal(foundElsewhere(repository), "elsewhere-own");
@@ -266,7 +273,7 @@ test(
 );
 
 test("where git looks for the hooks elsewhere, a link there is not the plugin's, whatever it points to", (t) => {
-  const repository = elsewhere();
+  const repository = repositoryWithHooksPath();
   mkdirSync(join(repository, ".githooks"));
   const shared = join(repository, "shared-hook");
   writeFileSync(shared, TEMPLATE, { mode: 0o755 });
@@ -280,28 +287,28 @@ test("where git looks for the hooks elsewhere, a link there is not the plugin's,
 });
 
 test("where core.hooksPath names no folder, git runs no hook from it, and the plugin writes nothing", () => {
-  const file = elsewhere("a-file");
+  const file = repositoryWithHooksPath("a-file");
   writeFileSync(join(file, "a-file"), "not a folder\n");
   assert.equal(ensureHook(file, "commit-msg", "replace"), "elsewhere-none");
   assert.equal(readFileSync(join(file, "a-file"), "utf8"), "not a folder\n");
-  const missing = elsewhere("not-here");
+  const missing = repositoryWithHooksPath("not-here");
   assert.equal(ensureHook(missing, "commit-msg", "replace"), "elsewhere-none");
   assert.ok(!existsSync(join(missing, "not-here")));
   // An empty value names `./` to rev-parse, and git runs no hook from the top of the worktree: a copy there is no hook.
-  const empty = elsewhere("");
+  const empty = repositoryWithHooksPath("");
   writeFileSync(join(empty, "commit-msg"), TEMPLATE, { mode: 0o755 });
   assert.equal(ensureHook(empty, "commit-msg", "replace"), "elsewhere-none");
   assert.ok(!existsSync(join(empty, ".git", "hooks", "commit-msg")));
   assert.equal(hooksFolder(empty), "");
   // The value is read as git holds it: ` .githooks` is not `.githooks`, where the plugin's copy stands.
-  const spaced = elsewhere(" .githooks");
+  const spaced = repositoryWithHooksPath(" .githooks");
   mkdirSync(join(spaced, ".githooks"));
   writeFileSync(join(spaced, ".githooks", "commit-msg"), TEMPLATE, { mode: 0o755 });
   assert.equal(ensureHook(spaced, "commit-msg"), "elsewhere-none");
 });
 
 test("where git looks for the hooks through a loop of links, git runs none, and nothing stops", (t) => {
-  const repository = elsewhere("loop");
+  const repository = repositoryWithHooksPath("loop");
   try {
     symlinkSync(join(repository, "loop"), join(repository, "loop"));
   } catch {
@@ -313,7 +320,7 @@ test("where git looks for the hooks through a loop of links, git runs none, and 
 
 test("where git tracks a copy, it is the plugin's only where every clone can run it, by its own name in the index", () => {
   // `[A]` is a pattern to git, which `hA` matches: the index of the one folder says nothing of the other.
-  const repository = elsewhere("h[A]");
+  const repository = repositoryWithHooksPath("h[A]");
   const other = join("hA", "commit-msg");
   const copy = join("h[A]", "commit-msg");
   for (const each of [copy, other]) {
@@ -331,19 +338,19 @@ test("where git tracks a copy, it is the plugin's only where every clone can run
 });
 
 test("the folder where git looks for the hooks is git's, from the root, with forward slashes", () => {
-  assert.equal(hooksFolder(elsewhere()), ".githooks");
+  assert.equal(hooksFolder(repositoryWithHooksPath()), ".githooks");
   const whole = temporaryFolder();
-  assert.equal(hooksFolder(elsewhere(whole)), whole.replaceAll("\\", "/"));
+  assert.equal(hooksFolder(repositoryWithHooksPath(whole)), whole.replaceAll("\\", "/"));
   // A value that holds a line end is given as it is: the lines show it as a name is shown.
-  assert.equal(hooksFolder(elsewhere("hk\nok       the commit check")), "hk\nok       the commit check");
+  assert.equal(hooksFolder(repositoryWithHooksPath("hk\nok       the commit check")), "hk\nok       the commit check");
   // A space, a tab or a CR at either end is the value's own: git looks in the folder that holds it.
-  assert.equal(hooksFolder(elsewhere(" hk\t")), " hk\t");
-  assert.equal(hooksFolder(elsewhere("hk\r")), "hk\r");
-  assert.equal(hooksFolder(elsewhere("\r")), "\r");
+  assert.equal(hooksFolder(repositoryWithHooksPath(" hk\t")), " hk\t");
+  assert.equal(hooksFolder(repositoryWithHooksPath("hk\r")), "hk\r");
+  assert.equal(hooksFolder(repositoryWithHooksPath("\r")), "\r");
 });
 
 test("a value that ends with a CR names another folder than the one without it, where git finds no hook", () => {
-  const repository = elsewhere("hk\r");
+  const repository = repositoryWithHooksPath("hk\r");
   mkdirSync(join(repository, "hk"));
   writeFileSync(join(repository, "hk", "commit-msg"), TEMPLATE, { mode: 0o755 });
   assert.equal(ensureHook(repository, "commit-msg"), "elsewhere-none");

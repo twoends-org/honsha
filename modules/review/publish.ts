@@ -4,7 +4,7 @@
 import { mkdirSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { runInShell } from "../../base/commands.ts";
-import { passGates } from "../../base/gates.ts";
+import { mustPassGates } from "../../base/gates.ts";
 import { askingOrigin, commitTree, git, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
@@ -120,7 +120,7 @@ export function publish(folder: string, log: Log): void {
   );
   const problems = verdicts.flatMap((each) => each.problems);
   if (problems.length > 0) throw new Error(`${stopped}:\n${problems.join("\n")}`);
-  const { proves } = passGates(project, asked.change, "end", stopped, log);
+  const { proves } = mustPassGates(project, asked.change, "end", stopped, log);
   for (const { keep } of verdicts) keep();
   if (mustGit(root, "rev-parse", "HEAD") !== head || mustGit(root, "status", "--porcelain") !== "")
     throw new Error(`${stopped}: the folder changed while the checks ran, so they say nothing of ${head.slice(0, 7)}`);

@@ -6,9 +6,8 @@ import { type ChecksTime, keepTime, keptTimes, type New, PLATFORM } from "../../
 const MINUTE = 60_000;
 
 const LONG = 3 * MINUTE;
-/** With fewer runs behind it nothing is usual yet; and what takes less than this is slow for nobody. */
-const USUAL_FROM = 3;
-const SHORT = MINUTE / 6;
+const RUNS_FOR_USUAL = 3;
+const NEVER_SLOW_UNDER_MS = MINUTE / 6;
 
 const inWords = (took: number): string => {
   const seconds = Math.round(took / 1000);
@@ -38,7 +37,7 @@ function usual(root: string, { key, commands }: Pick<ChecksTime, "key" | "comman
     return isSame ? [time.took] : [];
   });
   const last = took.slice(-9);
-  if (last.length < USUAL_FROM) return null;
+  if (last.length < RUNS_FOR_USUAL) return null;
   return last.toSorted((one, other) => one - other)[Math.floor((last.length - 1) / 2)] ?? null;
 }
 
@@ -46,7 +45,7 @@ export function keepChecks(root: string, run: Omit<New<ChecksTime>, "what">, log
   const before = run.reused ? null : usual(root, run);
   keepTime(root, { what: "checks", ...run }, log);
   if (run.reused) return;
-  const isTwice = before !== null && run.took > 2 * before && run.took > SHORT;
+  const isTwice = before !== null && run.took > 2 * before && run.took > NEVER_SLOW_UNDER_MS;
   if (run.took <= LONG && !isTwice) return;
   const than = [
     ...(run.took > LONG ? [`more than ${LONG / MINUTE} minutes`] : []),

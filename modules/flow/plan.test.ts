@@ -6,7 +6,7 @@ import { mustGit } from "../../base/git.ts";
 import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
 import { workPlan } from "./plan.ts";
 import { fillWork } from "./testing.ts";
-import { meeting, writesOf } from "./work-file.ts";
+import { pathsInCommon, writesOf } from "./work-file.ts";
 import { capture, hosted, open } from "./work-testing.ts";
 
 isolateGit();
@@ -39,11 +39,11 @@ test("the paths of a plan are read off its lines, however each is written", () =
 });
 
 test("two works meet on a path that both write, and in a folder that one writes", () => {
-  assert.deepEqual(meeting(["src/a.ts", "docs"], ["src/a.ts"]), ["src/a.ts"]);
-  assert.deepEqual(meeting(["src/auth/login.ts"], ["src/auth"]), ["src/auth/login.ts"]);
+  assert.deepEqual(pathsInCommon(["src/a.ts", "docs"], ["src/a.ts"]), ["src/a.ts"]);
+  assert.deepEqual(pathsInCommon(["src/auth/login.ts"], ["src/auth"]), ["src/auth/login.ts"]);
   // What is said is a path of this work: the words of another branch are not carried here.
-  assert.deepEqual(meeting(["src/auth"], ["src/auth/login.ts"]), ["src/auth"]);
-  assert.deepEqual(meeting(["src/auth"], ["src/author.ts", "src/authn"]), []);
+  assert.deepEqual(pathsInCommon(["src/auth"], ["src/auth/login.ts"]), ["src/auth"]);
+  assert.deepEqual(pathsInCommon(["src/auth"], ["src/author.ts", "src/authn"]), []);
 });
 
 test("a plan is ready for the person once it lacks their yes alone", () => {

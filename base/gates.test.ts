@@ -14,7 +14,7 @@ import type { Scan } from "../modules/security/change.ts";
 import { scanningWith, withGitleaks } from "../modules/security/testing.ts";
 import type { Change } from "./module.ts";
 import { changedFiles } from "./change.ts";
-import { passGates } from "./gates.ts";
+import { mustPassGates } from "./gates.ts";
 import { mustGit } from "./git.ts";
 import { projectAt } from "./project.ts";
 import { commitFile, isolateGit, joinedProject, madeUpToken, temporaryFolder } from "./testing.ts";
@@ -98,7 +98,7 @@ test("the gates read from the change's base the files that it touches: no caller
   const repository = gated();
   const project = projectAt(repository);
   const change = changeOf(repository);
-  const read = outcome((log) => scanningWith(clean, () => passGates(project, change, "end", "it stops", log)));
+  const read = outcome((log) => scanningWith(clean, () => mustPassGates(project, change, "end", "it stops", log)));
   assert.equal(read.stopped, null, read.shown);
   assert.deepEqual(passed(read.shown), ORDER);
 
@@ -106,7 +106,7 @@ test("the gates read from the change's base the files that it touches: no caller
   const untouched = gated("quick");
   const quick = projectAt(untouched);
   const other = changeOf(untouched);
-  const run = outcome((log) => scanningWith(never, () => passGates(quick, other, "end", "it stops", log)));
+  const run = outcome((log) => scanningWith(never, () => mustPassGates(quick, other, "end", "it stops", log)));
   assert.equal(run.stopped, null, run.shown);
   assert.deepEqual(passed(run.shown), ["secrets", "checks", "coverage"]);
 });
@@ -117,7 +117,7 @@ test("a file under the works' folder is read by the gates as any other, and the 
   const project = projectAt(repository);
   const change = changeOf(repository);
   assert.deepEqual(changedFiles(repository, change), ["docs/work/sub/package.json", "src/a.js"]);
-  const run = outcome((log) => scanningWith(clean, () => passGates(project, change, "end", "it stops", log)));
+  const run = outcome((log) => scanningWith(clean, () => mustPassGates(project, change, "end", "it stops", log)));
   assert.equal(run.stopped, null, run.shown);
   assert.deepEqual(passed(run.shown), ORDER);
 });
@@ -151,7 +151,7 @@ test(
     mustGit(repository, "merge", "--quiet", "--no-edit", merged);
     const run = outcome((log) =>
       scanningWith(clean, () =>
-        passGates(projectAt(repository), { ...changeOf(repository), base: merged }, "end", "it stops", log),
+        mustPassGates(projectAt(repository), { ...changeOf(repository), base: merged }, "end", "it stops", log),
       ),
     );
     assert.equal(run.stopped, null, run.shown);

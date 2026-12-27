@@ -8,7 +8,7 @@ import { mustGit } from "../../base/git.ts";
 import { homeFolder } from "../../base/paths.ts";
 import { projectAt } from "../../base/project.ts";
 import { allModules } from "../../base/registry.ts";
-import { commitFile, isolateGit, joinedProject, placeShared, shareNothing } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject, newSharedHolder, shareNothing } from "../../base/testing.ts";
 import { doubles, type PlacedLesson, TOOLS, upkeepOfLessons, versionsNamed } from "./upkeep.ts";
 import { lineOf } from "../../base/report.ts";
 
@@ -37,7 +37,7 @@ function machineLessons(name: string, text: string): void {
 }
 
 function sharedLessons(name: string, text: string): void {
-  const folder = join(placeShared(), "lessons");
+  const folder = join(newSharedHolder(), "lessons");
   writeFileSync(join(folder, `${name}.md`), text);
 }
 

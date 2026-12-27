@@ -187,7 +187,7 @@ test("the report names what was assessed, what the scanners said without a path 
     assessment,
     measured: SCANS,
     folders: ["C:\\r"],
-    held: null,
+    whyHeld: null,
   });
   assert.match(
     report,
@@ -214,7 +214,7 @@ test("a report that is held back says nothing of the scans either: a rule that s
     assessment: parseAssessment(QUALITY, QUALITY_KIND),
     measured: ["secrets, gitleaks: 1 finding, by the rule aws-access-token"],
     folders: [],
-    held: "anyone can read this repository",
+    whyHeld: "anyone can read this repository",
   });
   assert.match(report, /- Findings: 1 medium\n\n## Findings not committed\n/);
   assert.doesNotMatch(report, /aws|gitleaks/);
@@ -230,7 +230,7 @@ test("a report of quality has its own title and no scans", () => {
     assessment: parseAssessment(QUALITY, QUALITY_KIND),
     measured: [],
     folders: [],
-    held: null,
+    whyHeld: null,
   });
   assert.match(report, /^# Quality assessment\n\n- Assessed: 2026-12-06\n[\s\S]*- Findings: 1 medium\n\n## Summary\n/);
   assert.doesNotMatch(report, /## Scans|gitleaks/);
@@ -250,7 +250,7 @@ test("a report with no finding says none", () => {
     assessment,
     measured: [],
     folders: [],
-    held: null,
+    whyHeld: null,
   });
   assert.match(report, /^- Findings: none$/m);
   assert.equal(countedIn(report), "none");
@@ -266,7 +266,7 @@ test("the report that a public repository commits counts the findings and holds 
     assessment: parseAssessment(ANSWER, SECURITY_KIND),
     measured: SCANS,
     folders: [],
-    held: PUBLIC,
+    whyHeld: PUBLIC,
   });
   assert.match(report, /^- Findings: 1 high, 1 low$/m);
   assert.match(report, /^## Findings not committed$/m);
@@ -292,7 +292,7 @@ function summaryOf(summary: string): string {
     assessment: parseAssessment(answer, QUALITY_KIND),
     measured: [],
     folders: [],
-    held: null,
+    whyHeld: null,
   });
   assert.match(report, /\n\n## Findings\n\nnone\n\n## Security\n\nnone\n\n## Not read\n\nnone\n$/);
   return report.slice(report.indexOf("## Summary\n\n") + "## Summary\n\n".length, report.indexOf("\n\n## Findings"));
@@ -417,12 +417,12 @@ test("what an assessor sees for this machine alone is in no part of the committe
   const assessment = parseAssessment(twice, kind);
   assert.deepEqual(assessment.findings, { critical: 0, high: 0, medium: 1, low: 0 });
   const written = { title: "Quality assessment", kind: "quality", date: "2026-12-06", commit: "abcdef1", change: "w" };
-  const report = renderReport({ ...written, assessment, measured: [], folders: [], held: null, unsaid: "Security" });
+  const report = renderReport({ ...written, assessment, measured: [], folders: [], whyHeld: null, unsaid: "Security" });
   assert.doesNotMatch(report, /auth\.js|high/);
   assert.match(report, /\n\n## Not read\n\nnone\n$/);
   // The report that stays on the machine holds it, and the person is sent there wherever it does not say "none".
   const whole = (each: string, folders: string[] = []): string =>
-    renderReport({ ...written, assessment: parseAssessment(each, kind), measured: [], folders, held: null });
+    renderReport({ ...written, assessment: parseAssessment(each, kind), measured: [], folders, whyHeld: null });
   assert.ok(whole(twice).includes(seen));
   assert.ok(!saysNone(whole(twice), "Security"));
   assert.ok(saysNone(whole(QUALITY), "Security"));
@@ -433,7 +433,7 @@ test("what an assessor sees for this machine alone is in no part of the committe
     assessment: parseAssessment(folder, kind),
     measured: [],
     folders: ["/a/project"],
-    held: null,
+    whyHeld: null,
     unsaid: "Security",
   });
   assert.match(stripped, /^```$/m);

@@ -196,8 +196,8 @@ function foundElsewhere(root: string, file: string, name: string): SeenHook {
   return indexed === "" || indexed.startsWith("100755 ") ? "elsewhere-current" : "elsewhere-own";
 }
 
-/** In bytes: far more than any hook of the plugin's, and little enough to hold at once. */
-const MOST_READ = 64 * 1024;
+/** Far more than any hook of the plugin's, and little enough to hold at once. */
+const MOST_BYTES_READ = 64 * 1024;
 
 interface ReadHook {
   text: string;
@@ -208,7 +208,8 @@ interface ReadHook {
 /**
  * Reads the start of a hook's file, which whoever writes the repository may have made anything: a link is not followed,
  * since what it points to may be shared, and a FIFO, a device or a folder is `other`, since it would hold or stop the
- * read. `unread` is what cannot be opened or read, and a file longer than `MOST_READ` is given to its last whole line.
+ * read. `unread` is what cannot be opened or read, and a file longer than `MOST_BYTES_READ` is given to its last whole
+ * line.
  */
 function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook {
   const there = lstatSync(file, { throwIfNoEntry: false });
@@ -231,7 +232,7 @@ function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook
       return "unread";
     }
     if (!opened.isFile()) return "other";
-    const bytes = Buffer.alloc(Math.min(opened.size, MOST_READ));
+    const bytes = Buffer.alloc(Math.min(opened.size, MOST_BYTES_READ));
     let count: number;
     try {
       count = readSync(descriptor, bytes, 0, bytes.length, 0);
@@ -240,7 +241,7 @@ function readHook(file: string): "none" | "link" | "other" | "unread" | ReadHook
       return "unread";
     }
     const read = bytes.subarray(0, count).toString("utf8");
-    const whole = opened.size <= MOST_READ;
+    const whole = opened.size <= MOST_BYTES_READ;
     return {
       // The last line of a part is cut, and could pass for the plugin's own line.
       text: whole ? read : read.slice(0, read.lastIndexOf("\n") + 1),

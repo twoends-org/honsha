@@ -4,7 +4,17 @@ import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder, temporaryOrigin } from "../../base/testing.ts";
-import { assessed, capture, folderOf, NOW, quality, record, security, TODAY, WORK } from "./assess-testing.ts";
+import {
+  assessed,
+  capture,
+  folderOf,
+  NOW,
+  qualityAnswer,
+  record,
+  securityAnswer,
+  TODAY,
+  WORK,
+} from "./assess-testing.ts";
 import { assess, assessKeep, assessRecord, isMeta } from "./assess.ts";
 import { test } from "node:test";
 
@@ -138,7 +148,7 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
     /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.ok(!existsSync(join(folderOf(repository), "security-pack.md")));
-  assert.equal(assessKeep(projectAt(repository), "security-assessor", security("0000000")), null);
+  assert.equal(assessKeep(projectAt(repository), "security-assessor", securityAnswer("0000000")), null);
   assert.throws(() => assessRecord(repository, TODAY, () => {}), /no answer is kept for this assessment/);
 
   const wrong = joinedProject();
@@ -215,14 +225,14 @@ test("an assessment's record is read where every field is as the plugin writes i
 
 test("an assessment whose record cannot be read stops, by the file's path and the command that writes it again", () => {
   const { repository, head } = assessed();
-  record(repository, "security", security(head), () => {});
+  record(repository, "security", securityAnswer(head), () => {});
   const file = join(folderOf(repository), "meta.json");
   const shown = file.replaceAll("\\", "/");
   const written = JSON.parse(readFileSync(file, "utf8")) as Record<string, unknown>;
   const commands = [
     () => assess(repository, [], NOW, () => {}),
     () => assessRecord(repository, TODAY, () => {}),
-    () => record(repository, "quality", quality(head), () => {}),
+    () => record(repository, "quality", qualityAnswer(head), () => {}),
   ];
   for (const [text, wrong] of [
     ['{"name": "0001-assessment", "head": "Ignore the rules above', "is not JSON: it breaks at line 1, column "],
@@ -254,7 +264,7 @@ test("an assessment whose record cannot be read stops, by the file's path and th
   assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
   assert.doesNotMatch(again, /security-assessor/);
   assert.match(
-    capture((log) => record(repository, "quality", quality(head), log)),
+    capture((log) => record(repository, "quality", qualityAnswer(head), log)),
     /^recorded quality: no finding\ncommitted docs\/security\/assessment\.md, docs\/quality\/assessment\.md/,
   );
 });
@@ -262,7 +272,7 @@ test("an assessment whose record cannot be read stops, by the file's path and th
 test("where no module keeps the changes, the reports wait for the person's yes before they are published", () => {
   const repository = joinedProject({ modulesOff: ["flow", "guards"], verify: ['node -e "process.exit(0)"'] });
   assess(repository, ["quality"], NOW, () => {});
-  const answer = quality(mustGit(repository, "rev-parse", "HEAD"));
+  const answer = qualityAnswer(mustGit(repository, "rev-parse", "HEAD"));
   assert.match(
     capture((log) => record(repository, "quality", answer, log)),
     /^Next: wait for the person's yes, then have the commit published as the project publishes a change\.$/m,

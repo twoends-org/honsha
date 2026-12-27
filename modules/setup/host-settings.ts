@@ -71,11 +71,10 @@ function askedFor(host: Host, project: Project, asked: Asking, log: Log): Wanted
   });
 }
 
-/** Whether the host keeps a thing from this account, and shows it to `whom`. */
-const isKept = (said: State["is"] | State["passing"], whom: Unknown["shownTo"]): boolean =>
+const isShownOnlyTo = (said: State["is"] | State["passing"], whom: Unknown["shownTo"]): boolean =>
   typeof said === "object" && "shownTo" in said && said.shownTo === whom;
 
-const isHidden = (said: State["is"] | State["passing"]): boolean => isKept(said, "administrators");
+const isHidden = (said: State["is"] | State["passing"]): boolean => isShownOnlyTo(said, "administrators");
 
 /** Whether the host shows some of it to whoever administers the repository alone, and nobody saw it here before. */
 export const hides = ({ is, passing }: State): boolean => isHidden(is) || isHidden(passing);
@@ -97,7 +96,7 @@ export function stateOf({ key, setting }: Pick<Wanted, "key" | "setting">, seen:
   if (is !== "yes") return { is };
   const passing = setting.passing();
   // A list that others alone are shown, as one set above the repository, may have been seen by a run of theirs.
-  const isSeen = isHidden(passing) || (isKept(passing, "others") && before.passing !== undefined);
+  const isSeen = isHidden(passing) || (isShownOnlyTo(passing, "others") && before.passing !== undefined);
   return isSeen ? { is, passing: saw, day: before.day } : { is, passing };
 }
 
@@ -169,9 +168,12 @@ export function showSettings(folder: string, log: Log, hostFor = hostOf): void {
 }
 
 /** Whether another run, by an account that administers no more than the repository, would do and see nothing more. */
-const isDone = ({ is, passing }: State): boolean =>
+const hasNothingLeft = ({ is, passing }: State): boolean =>
   is === "yes"
-    ? passing === undefined || Array.isArray(passing) || isKept(passing, "others") || isKept(passing, "nobody")
+    ? passing === undefined ||
+      Array.isArray(passing) ||
+      isShownOnlyTo(passing, "others") ||
+      isShownOnlyTo(passing, "nobody")
     : typeof is === "object" && "refused" in is;
 
 /** Null where the host took the write, undefined where there was nothing to write. */
@@ -184,7 +186,7 @@ function sayPut(host: string, wanted: Wanted, why: Written, log: Log): { state: 
   const after = state.is;
   if (why === undefined || after === "yes") {
     log(settingLine(host, { name: why === undefined ? name : `${name}, set now`, without }, state));
-    return { state, done: isDone(state) };
+    return { state, done: hasNothingLeft(state) };
   }
   if (why !== null && "refused" in why) {
     log(settingLine(host, wanted, { is: why }));
@@ -210,8 +212,8 @@ function seenNow(before: Seen, states: [keyof Settings, State][], day: string): 
     if (is !== "yes") continue;
     if (Array.isArray(passing)) seen[key] = { day, passing };
     // The host answers the list to nobody: the rule is given in another way since, so the list seen before goes.
-    else if (passing === undefined || isKept(passing, "nobody")) seen[key] = { day };
-    else if (isKept(passing, "others") && seen[key]?.passing === undefined) seen[key] = { day };
+    else if (passing === undefined || isShownOnlyTo(passing, "nobody")) seen[key] = { day };
+    else if (isShownOnlyTo(passing, "others") && seen[key]?.passing === undefined) seen[key] = { day };
   }
   return seen;
 }

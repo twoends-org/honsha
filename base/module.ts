@@ -55,8 +55,8 @@ export interface Asked {
   sections: [string, string][];
   /** The lines that hold the numbered criteria; none where nothing was numbered. */
   criteria: string[];
-  /** What is asked now and was not when the person approved it, or null. */
-  since: { commit: string; changes: string[] } | null;
+  /** Null where what is asked is what the person approved, or nothing was approved. */
+  changedSinceApproval: { commit: string; changes: string[] } | null;
   /** Why every reviewer reads the change whatever it touches, or null. */
   readByAll: string | null;
   /** Why nobody reviews a change of this kind, and what to do where it needs a review; null where it is reviewed. */
@@ -96,13 +96,12 @@ export interface Keeper {
   /** How a change is opened, as a sentence. */
   begins: string;
   /** What the session does once the review passed, as a sentence, or null where the review says it. */
-  passed: string | null;
+  oncePassed: string | null;
   /** How whoever corrects a thing later goes about it, as "a work of its own". */
   elsewhere: string;
 }
 
-/** How a gate ended on a change. */
-export interface Passed {
+export interface GateOutcome {
   /** Said to whoever runs the command; empty where the gate said it itself as it ran. */
   line: string;
   /** Why the change stops here, or null. */
@@ -128,7 +127,7 @@ export interface Gate {
    */
   meanwhile?(project: Project): string[];
   /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
-  run(project: Project, change: Change, changed: string[], log: Log): Passed | null;
+  run(project: Project, change: Change, changed: string[], log: Log): GateOutcome | null;
 }
 
 export interface Reviewer {
@@ -153,8 +152,7 @@ export interface Assessor {
   what: string;
   /** The report's place, from the project's root. */
   report: string;
-  /** The title of its report. */
-  title: string;
+  reportTitle: string;
   /** The sections that its answer must hold. */
   headings: string[];
   /** For how many days its report is current, by the profile: 0 where the project asks for none. */
@@ -348,8 +346,7 @@ interface Guards {
   shell?: ShellGuard;
 }
 
-/** Mends a file that a merge left in conflict. */
-export interface Merge {
+export interface ConflictMender {
   /** Whether a file, from the project's root, is one that it mends. */
   mends(root: string, path: string): boolean;
   /** The file's text, with what is left to resolve in it or null; null where it cannot be mended. */
@@ -429,7 +426,7 @@ export interface Module {
   leftOpen?(project: Project, record: string[]): LeftOpen;
   /** Whether the last review is complete and passed on the change as it is committed now. */
   wasRead?(project: Project): boolean;
-  merges?: Merge[];
+  merges?: ConflictMender[];
   /** What a session reads before a change begins. */
   opening?(project: Project): string[];
   /** What the session tells the person of a change that is about to end. */

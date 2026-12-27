@@ -53,8 +53,8 @@ export function shareLessons(folder: string, home = homeFolder()): void {
   writeFileSync(join(home, "shared-lessons.json"), JSON.stringify({ folders: [realpathSync.native(folder)] }));
 }
 
-/** Gives the folder that holds the shared one, `lessons`. */
-export function placeShared(home = homeFolder()): string {
+/** The shared folder is `lessons` in it. */
+export function newSharedHolder(home = homeFolder()): string {
   const holder = temporaryFolder();
   shareLessons(join(holder, "lessons"), home);
   return holder;

@@ -5,7 +5,7 @@ import { mustGit } from "../../base/git.ts";
 import { commitFile, isolateGit, joinedProject, temporaryFolder } from "../../base/testing.ts";
 import { heldInOwnCommits } from "./merged.ts";
 import { workClear } from "./update.ts";
-import { capture, hosted, landOnHost, open, unknown, PASSES } from "./work-testing.ts";
+import { capture, hosted, landOnHost, open, leftUnknown, PASSES } from "./work-testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -333,9 +333,9 @@ test("a worktree on no branch is taken for a merged work's only where it alone s
   assert.match(shown, leftOfWork("0002-locked", "locked", "it is locked"));
   assert.match(shown, leftOfWork("0003-running", "running", "it holds the folder that runs the command"));
   const twice = "another worktree on no branch stands at that commit too, so which is the work's is not known";
-  assert.match(shown, unknown("0004-twins", "twins", twice));
-  assert.match(shown, unknown("0004-twins", "look", twice));
-  assert.match(shown, unknown("0005-fast", "fast", "main stands at that commit too, as where a work is opened"));
+  assert.match(shown, leftUnknown("0004-twins", "twins", twice));
+  assert.match(shown, leftUnknown("0004-twins", "look", twice));
+  assert.match(shown, leftUnknown("0005-fast", "fast", "main stands at that commit too, as where a work is opened"));
   assert.doesNotMatch(shown, /past|^cleared/m);
   assert.equal(mustGit(repository, "branch", "--list", "work/*"), branches);
   for (const folder of [changed.tree, locked.tree, twins.tree, look, past, fast]) {

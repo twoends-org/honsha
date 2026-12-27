@@ -18,7 +18,7 @@ const filesOf = (folder: string): string[] =>
 const sourcesOf = (folder: string): string[] =>
   filesOf(folder).filter((file) => file.endsWith(".ts") && !file.endsWith(".test.ts") && !file.endsWith("testing.ts"));
 
-function namedBy(file: string): string[] {
+function importsOf(file: string): string[] {
   const text = readFileSync(join(PLUGIN_ROOT, file), "utf8");
   const names = [...text.matchAll(/(?:from |import\(|load\()"(\.[^"]+)"/g)].map(([, name = ""]) => name);
   return names.map((name) => slashes(resolve(PLUGIN_ROOT, dirname(file), name)).slice(PLUGIN_ROOT.length + 1));
@@ -26,10 +26,10 @@ function namedBy(file: string): string[] {
 
 test("the base names no module, and a module names the base and itself alone", () => {
   for (const file of sourcesOf("base"))
-    for (const name of namedBy(file)) assert.ok(name.startsWith("base/"), `${file} imports ${name}`);
+    for (const name of importsOf(file)) assert.ok(name.startsWith("base/"), `${file} imports ${name}`);
   for (const { name } of allModules())
     for (const file of sourcesOf(`modules/${name}`))
-      for (const other of namedBy(file))
+      for (const other of importsOf(file))
         assert.ok(other.startsWith("base/") || other.startsWith(`modules/${name}/`), `${file} imports ${other}`);
 });
 
@@ -37,7 +37,7 @@ test("a file of the base that one module alone uses is none: it is that module's
   const sources = ["base", ...allModules().map(({ name }) => `modules/${name}`)].flatMap(sourcesOf);
   const users = new Map<string, Set<string>>();
   for (const file of sources)
-    for (const name of namedBy(file))
+    for (const name of importsOf(file))
       users.set(name, (users.get(name) ?? new Set()).add(file.split("/", file.startsWith("base/") ? 1 : 2).join("/")));
   const single = [...users].filter(([file, by]) => file.startsWith("base/") && by.size === 1 && !by.has("base"));
   assert.deepEqual(

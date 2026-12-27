@@ -362,28 +362,32 @@ test("a reopened work counts the stretch from its reopening alone, and keeps the
   assert.deepEqual([...closed.keys()], ["Lane", "Status", "Branch", "Opened", "Closed", "Development"]);
 });
 
-const without = (text: string): boolean => !parseWork(text).header.has("Development");
+const hasNoDevelopment = (text: string): boolean => !parseWork(text).header.has("Development");
 
 test("a close writes no development where its stretch has no known start or end, or ends before it starts", () => {
   // Opened before the moment was written: a day alone.
   const dayOnly = closeWork(complete("standard"), [], "2026-12-07T10:00+00:00", Date.UTC(2026, 11, 7, 9));
-  assert.ok(without(dayOnly));
+  assert.ok(hasNoDevelopment(dayOnly));
   // Reopened after a close that wrote none: the earlier stretch is unknown.
   assert.ok(
-    without(
+    hasNoDevelopment(
       closeWork(reopenWork(dayOnly, "2026-12-08T09:00+00:00"), [], "2026-12-08T11:00+00:00", Date.UTC(2026, 11, 8, 10)),
     ),
   );
   // No moment of the commit's readiness.
-  assert.ok(without(closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", null)));
+  assert.ok(hasNoDevelopment(closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", null)));
   // A clock set back.
   assert.ok(
-    without(closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", Date.UTC(2026, 11, 6, 8, 59))),
+    hasNoDevelopment(
+      closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T10:00+00:00", Date.UTC(2026, 11, 6, 8, 59)),
+    ),
   );
   // A total that the new stretch leaves unknown says nothing of the earlier one either.
   const first = closeWork(openedAt("2026-12-06T09:00+00:00"), [], "2026-12-06T12:00+00:00", Date.UTC(2026, 11, 6, 10));
   assert.equal(parseWork(first).header.get("Development"), "1h 00m");
-  assert.ok(without(closeWork(reopenWork(first, "2026-12-08T09:00+00:00"), [], "2026-12-08T11:00+00:00", null)));
+  assert.ok(
+    hasNoDevelopment(closeWork(reopenWork(first, "2026-12-08T09:00+00:00"), [], "2026-12-08T11:00+00:00", null)),
+  );
 });
 
 test("closing and reopening change the lines under the title alone, never the author's below them", () => {

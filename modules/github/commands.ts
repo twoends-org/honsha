@@ -26,13 +26,10 @@ const LIST = new Set(
   }).flatMap(([group, actions]) => actions.split(" ").map((action) => `${group} ${action}`)),
 );
 
-const ALONE = new Set(["status", "help", "version"]);
+const WITHOUT_ACTION = new Set(["status", "help", "version"]);
 
-/**
- * The line does not show what the word holds: a command inside the line leaves it empty, and a variable leaves its
- * name.
- */
-const isUnsaid = (word: string): boolean => /^($|[$@])/.test(word);
+/** A command inside the line leaves a word empty, and a variable leaves its name. */
+const isNotShown = (word: string): boolean => /^($|[$@])/.test(word);
 
 /**
  * gh takes the word after any option before them as its value, but for an option that holds one, after `=` or after its
@@ -130,7 +127,7 @@ function readsByApi(words: string[]): boolean {
   const given = givenIn(words, OF_API);
   // The first is `api` itself, and gh takes one address.
   const [, address = ""] = given?.bare ?? [];
-  if (given === null || given.bare.length !== 2 || isUnsaid(address)) return false;
+  if (given === null || given.bare.length !== 2 || isNotShown(address)) return false;
   const valuesOf = (...names: string[]): string[] =>
     given.options.filter(([name]) => names.includes(name)).map(([, value]) => value);
   const fields = valuesOf("raw-field", "field");
@@ -150,13 +147,13 @@ function mayRun(words: string[], group: string | undefined, action: string | und
   if (group === "api") return readsByApi(words);
   // It prints the token of each account where it is asked to.
   if (group === "auth" && action === "status")
-    return !words.slice(1).some((word) => isUnsaid(word) || /^(-a*t|--show-token)/.test(word));
+    return !words.slice(1).some((word) => isNotShown(word) || /^(-a*t|--show-token)/.test(word));
   if (group === "pr" && action === "edit") {
     // Beside `pr` and `edit` it takes one word, which says the pull request: another may be an option from a variable.
     const given = givenIn(words, OF_EDIT);
     return given !== null && given.bare.length <= 3;
   }
-  return ALONE.has(group) || LIST.has(`${group} ${action}`);
+  return WITHOUT_ACTION.has(group) || LIST.has(`${group} ${action}`);
 }
 
 /**

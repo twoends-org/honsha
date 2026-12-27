@@ -5,7 +5,7 @@ import { git } from "../../base/git.ts";
 import type { ShellLine } from "../../base/module.ts";
 import { isBranchName } from "../../base/profile.ts";
 import { guardedKeys } from "../../base/project.ts";
-import { literal, namesLong, runs, type ShellCommand, SUBSTITUTED } from "../../base/shell-line.ts";
+import { withoutSubstituted, namesLong, runs, type ShellCommand, SUBSTITUTED } from "../../base/shell-line.ts";
 
 interface ShellAttempt {
   line: string;
@@ -15,17 +15,25 @@ interface ShellAttempt {
   defaultBranch: string;
 }
 
-/** git's own options that take their value as the next word. */
-const GIT_VALUED = /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--super-prefix|--attr-source)$/;
+const GIT_OPTIONS_TAKING_NEXT_WORD =
+  /^(-c|-C|--git-dir|--work-tree|--namespace|--config-env|--super-prefix|--attr-source)$/;
 
 /** Passes over, among git's own options, a word that only a command inside the line gives, as `$(…)`. */
 function gitCommand(words: string[]): { options: string[]; subcommand: string; rest: string[] } {
   let index = 1;
-  for (let word = literal(words[1] ?? ""); index < words.length; word = literal(words[index] ?? "")) {
+  for (
+    let word = withoutSubstituted(words[1] ?? "");
+    index < words.length;
+    word = withoutSubstituted(words[index] ?? "")
+  ) {
     if (word !== "" && !word.startsWith("-")) break;
-    index += GIT_VALUED.test(words[index] ?? "") ? 2 : 1;
+    index += GIT_OPTIONS_TAKING_NEXT_WORD.test(words[index] ?? "") ? 2 : 1;
   }
-  return { options: words.slice(1, index), subcommand: literal(words[index] ?? ""), rest: words.slice(index + 1) };
+  return {
+    options: words.slice(1, index),
+    subcommand: withoutSubstituted(words[index] ?? ""),
+    rest: words.slice(index + 1),
+  };
 }
 
 const SKIPPED_HOOKS = new Map([
@@ -77,7 +85,7 @@ const COMMIT_LONG_VALUED = [
 function commitSkipsHooks(rest: string[]): boolean {
   for (let at = 0; at < rest.length; at++) {
     const given = rest[at] ?? "";
-    const word = literal(given);
+    const word = withoutSubstituted(given);
     if (word === "--") return false;
     if (NO_VERIFY.test(word)) return true;
     if (namesLong(given, COMMIT_LONG_VALUED)) at++;
@@ -96,8 +104,11 @@ function commitSkipsHooks(rest: string[]): boolean {
  * `GIT_CONFIG_` variable anywhere in the line.
  */
 function skipsHooks(subcommand: string, options: string[], rest: string[], line: string): boolean {
-  if (options.some((word) => /core\.hookspath/i.test(literal(word))) || /\bGIT_CONFIG_/i.test(line)) return true;
-  return subcommand === "commit" ? commitSkipsHooks(rest) : rest.some((word) => NO_VERIFY.test(literal(word)));
+  if (options.some((word) => /core\.hookspath/i.test(withoutSubstituted(word))) || /\bGIT_CONFIG_/i.test(line))
+    return true;
+  return subcommand === "commit"
+    ? commitSkipsHooks(rest)
+    : rest.some((word) => NO_VERIFY.test(withoutSubstituted(word)));
 }
 
 const CONFIG_LONG_VALUED = ["file", "blob", "type", "value", "url", "default", "comment"];
@@ -110,7 +121,7 @@ function setsHooksPath(rest: string[]): boolean {
   const named: string[] = [];
   for (let at = 0; at < rest.length; at++) {
     const given = rest[at] ?? "";
-    const word = literal(given);
+    const word = withoutSubstituted(given);
     if (/^--(get|unset)/.test(word)) return false;
     if (/^-[ft]$/.test(given) || namesLong(given, CONFIG_LONG_VALUED)) at++;
     else if (!word.startsWith("-")) named.push(word);
@@ -120,11 +131,11 @@ function setsHooksPath(rest: string[]): boolean {
 }
 
 function pushRefusal(rest: string[], branch: string, defaultBranch: string): string | null {
-  if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.*)$/i.test(literal(word))))
+  if (rest.some((word) => /^(--force.*|-[a-z]*f[a-z]*|\+.*)$/i.test(withoutSubstituted(word))))
     return "A push never rewrites what the remote holds: a forced push is the person's to make, if they want it.";
   // Where each word that is no option sends a branch: after `:`, or the whole word without one.
   const destinations = rest
-    .filter((word) => word !== "" && !literal(word).startsWith("-"))
+    .filter((word) => word !== "" && !withoutSubstituted(word).startsWith("-"))
     .map((word) => word.replace(/^.*:/, ""));
   // `HEAD` and `@`, with no `:`, send the branch that the folder is on to its own name.
   const named = new Set([
@@ -134,7 +145,8 @@ function pushRefusal(rest: string[], branch: string, defaultBranch: string): str
   ]);
   // What a command inside the push gives is not known here: on the default branch it may be that one.
   const unsaid = destinations.length <= 1 || destinations.some((each) => each.includes(SUBSTITUTED));
-  const toDefault = destinations.some((each) => named.has(literal(each))) || (branch === defaultBranch && unsaid);
+  const toDefault =
+    destinations.some((each) => named.has(withoutSubstituted(each))) || (branch === defaultBranch && unsaid);
   return toDefault ? `Only the person moves ${defaultBranch}: you never push to it.` : null;
 }
 
@@ -145,7 +157,7 @@ function pushRefusal(rest: string[], branch: string, defaultBranch: string): str
 function leavesBranch(subcommand: string, options: string[], rest: string[]): boolean {
   if (options.some((option) => option.includes(SUBSTITUTED) || /^(-C|--git-dir|--work-tree)/.test(option)))
     return false;
-  const named = rest.filter((word) => word === "-" || !literal(word).startsWith("-"));
+  const named = rest.filter((word) => word === "-" || !withoutSubstituted(word).startsWith("-"));
   if (subcommand === "switch" || rest.some((word) => /^(-[bB]|--orphan)/.test(word))) return named.length > 0;
   return named.length === 1 && !rest.includes("--") && !/^\.{0,2}\/|^\.|\/$/.test(named[0] ?? "");
 }
@@ -162,7 +174,7 @@ export function gitRefusal({ line, commands, branch, defaultBranch }: ShellAttem
   for (const { words, certain } of commands) {
     if (!runs(words, "git")) continue;
     const { options, subcommand, rest } = gitCommand(words);
-    const written = new Set(rest.map(literal));
+    const written = new Set(rest.map(withoutSubstituted));
     const skipped = SKIPPED_HOOKS.get(subcommand);
     if (skipped !== undefined && skipsHooks(subcommand, options, rest, line)) return skipped;
     if (subcommand === "config" && setsHooksPath(rest)) {

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { commit } from "./shell-line-testing.ts";
-import { commandsIn, literal, runs } from "./shell-line.ts";
+import { commandsIn, withoutSubstituted, runs } from "./shell-line.ts";
 import { test } from "node:test";
 
 const UNREAD_CASE = /cannot tell where a `\$\( \)` that holds `case` or `esac` ends.*Write the `case` outside/;
@@ -9,15 +9,15 @@ function forces(line: string): boolean {
   const commands = commandsIn(line);
   assert.ok(typeof commands !== "string", line);
   return commands.some(({ words }) => {
-    const [, push, ...rest] = words.map(literal);
+    const [, push, ...rest] = words.map(withoutSubstituted);
     return runs(words, "git") && push === "push" && rest.includes("--force");
   });
 }
 
-function fedIn(line: string): boolean[] {
+function startedByXargsIn(line: string): boolean[] {
   const commands = commandsIn(line);
   assert.ok(typeof commands !== "string", line);
-  return commands.map(({ fed }) => fed);
+  return commands.map(({ startedByXargs }) => startedByXargs);
 }
 
 test("a command inside another, between `$(` and `)` or backticks, is read as a command", () => {
@@ -125,11 +125,11 @@ test("a command that env, xargs or a word of the shell's starts is read as a com
 
 test("a command that xargs starts, alone or among other starters, is said to be given words that the line does not show", () => {
   for (const line of ["xargs git log", "xargs -a words -n 1 env A=1 git log", "sudo -u deploy /usr/bin/xargs git log"])
-    assert.deepEqual(fedIn(line), [true], line);
+    assert.deepEqual(startedByXargsIn(line), [true], line);
   // The name in a value or in a folder is no `xargs` that starts the command.
   for (const line of ["REPO=acme/xargs git log", "env -C tools/xargs git log", "sudo -u xargs git log"])
-    assert.deepEqual(fedIn(line), [false], line);
-  assert.deepEqual(fedIn("cat words | xargs git log; git log; echo xargs; env git log xargs"), [
+    assert.deepEqual(startedByXargsIn(line), [false], line);
+  assert.deepEqual(startedByXargsIn("cat words | xargs git log; git log; echo xargs; env git log xargs"), [
     false,
     true,
     false,

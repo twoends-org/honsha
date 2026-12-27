@@ -109,8 +109,8 @@ test("a report gives its verdict, its commit and its findings by severity", () =
   assert.equal(report.verdict, "fail");
   assert.equal(report.commit, "3f2a9c1");
   assert.deepEqual(report.findings, { critical: 0, high: 2, medium: 1, low: 1 });
-  assert.ok(report.graveBefore);
-  assert.equal(parseReport("pass 3f2a9c1\n\n## Findings\n\nnone\n").graveBefore, false);
+  assert.ok(report.hasGravePreExisting);
+  assert.equal(parseReport("pass 3f2a9c1\n\n## Findings\n\nnone\n").hasGravePreExisting, false);
 });
 
 test("a pass that names a finding of medium severity or more in the change is a fail, whatever its first line says", () => {
@@ -136,11 +136,11 @@ test("a pass that answers a criterion with not met is a fail, whatever its first
 });
 
 /** The first criterion quotes a heading in a fenced block, which `close` ends. */
-const quoting = (close: string): string =>
+const reportQuotingHeading = (close: string): string =>
   `pass 3f2a9c1\n\n## Criteria\n\n1. met — it writes:\n\n   \`\`\`\n## Findings\n${close}\n2. not met — a.ts:1\n\n## Findings\n\nnone\n`;
 
 test("a heading that a report quotes in a fenced block ends no part of it, and a block that nothing closes hides none", () => {
-  assert.deepEqual(parseReport(quoting("   ```\n")).overruled, "criterion");
+  assert.deepEqual(parseReport(reportQuotingHeading("   ```\n")).overruled, "criterion");
   const opened = "pass 3f2a9c1\n\n## Summary\n\n~~~\nmeant to close\n\n## Criteria\n\n1. not met — a.ts:1\n";
   assert.deepEqual(parseReport(opened).overruled, "criterion");
   // The open block pairs with the fence of a later one, across the heading.
@@ -202,7 +202,7 @@ test("a criterion and its reason are each on one line, with no path of the machi
     "pass bbbbbbb\r\n\r\n## Criteria\r\n\r\n1. met — a\r\n2. not verifiable from the code — C:/repo/src/a.ts:9 and\r\n   C:\\repo\\b.ts say\u001b[2J little.\r\n\r\n## Findings\r\n";
   const criteria = ["", "1. One.", "2. The seconds are", "   in the Outcome.", ""];
   assert.deepEqual(verifiedCriteria(report, criteria, ["C:\\repo"]), {
-    count: 2,
+    total: 2,
     unverified: [
       {
         number: 2,
@@ -312,7 +312,7 @@ const FIRST: PackInput = {
   account: [],
   files: ["A\tsrc/auth.ts"],
   sections: [],
-  since: null,
+  changedSinceApproval: null,
   cards: [],
 };
 
@@ -337,7 +337,7 @@ const pack = renderPack({
     ["Intent", "> Let people log in."],
     ["Acceptance criteria", "1. A person logs in."],
   ],
-  since: {
+  changedSinceApproval: {
     commit: "c0ffee1",
     changes: ["Acceptance criteria:", "  - 1. A person logs in, and out.", "  + 1. A person logs in."],
   },
@@ -552,7 +552,7 @@ test("what was there before the change is no finding: it fails nothing and stays
   const parsed = parseReport(report);
   assert.equal(parsed.verdict, "pass");
   assert.deepEqual(parsed.findings, { critical: 0, high: 0, medium: 0, low: 0 });
-  assert.equal(parsed.graveBefore, false);
+  assert.equal(parsed.hasGravePreExisting, false);
   const round: Round = {
     round: 1,
     head: "b".repeat(40),

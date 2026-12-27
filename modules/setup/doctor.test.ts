@@ -10,7 +10,7 @@ import {
   isolateGit,
   joinedProject,
   noRefusal,
-  placeShared,
+  newSharedHolder,
   refusingNewFiles,
   temporaryFolder,
   temporaryRepository,
@@ -360,7 +360,7 @@ test("a shared folder of lessons that is gone is said, and so is a file of them 
   const home = temporaryFolder();
   assert.doesNotMatch(shown(joinedProject(), home), /shared/);
 
-  const holder = placeShared(home);
+  const holder = newSharedHolder(home);
   rmSync(holder, { recursive: true });
   assert.match(
     shown(temporaryFolder(), home),
@@ -563,7 +563,7 @@ test("it says so where the profile names no command that checks the project", ()
 
 test("it names the topics of a shared folder, and says what is wrong with a file that a hand wrote", () => {
   const home = temporaryFolder();
-  const holder = placeShared(home);
+  const holder = newSharedHolder(home);
   assert.match(
     shown(temporaryFolder(), home),
     /^off {6}the shared lessons of .+\/lessons: it holds none\. By hand, a topic is a file, `<topic>\.md`, /m,

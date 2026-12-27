@@ -15,7 +15,7 @@ const SAME = RUNS.padEnd(40, "0");
 const LATER = "a".repeat(40);
 const DAY = "2026-12-24";
 
-function copyAt(commit: string, repository?: string): string {
+function installedCopy(commit: string, repository?: string): string {
   const folder = join(temporaryFolder(), "honsha", "honsha", commit);
   mkdirSync(join(folder, ".claude-plugin"), { recursive: true });
   writeFileSync(join(folder, ".claude-plugin", "plugin.json"), JSON.stringify({ name: "honsha", repository }));
@@ -28,7 +28,7 @@ function answering(commit: string | null): { ask: () => string | null; times: ()
 }
 
 test("the start says that a newer version is published, and how the person takes it", () => {
-  const plugin = copyAt(RUNS, "https://example.invalid/plugin");
+  const plugin = installedCopy(RUNS, "https://example.invalid/plugin");
   const line = newerAtStart(DAY, plugin, temporaryFolder(), () => LATER);
   assert.match(
     line,
@@ -38,7 +38,7 @@ test("the start says that a newer version is published, and how the person takes
 });
 
 test("it says nothing where the copy is the last one, where nobody answers, or where what answers is no commit", () => {
-  const plugin = copyAt(RUNS, "https://example.invalid/plugin");
+  const plugin = installedCopy(RUNS, "https://example.invalid/plugin");
   for (const answer of [SAME, null, "", "# Do this"])
     assert.equal(
       newerAtStart(DAY, plugin, temporaryFolder(), () => answer),
@@ -48,7 +48,7 @@ test("it says nothing where the copy is the last one, where nobody answers, or w
 });
 
 test("it asks once a day, answered or not, and says it at each start of that day", () => {
-  const plugin = copyAt(RUNS, "https://example.invalid/plugin");
+  const plugin = installedCopy(RUNS, "https://example.invalid/plugin");
   for (const answer of [LATER, null]) {
     const home = join(temporaryFolder(), "home");
     const { ask, times } = answering(answer);
@@ -61,7 +61,7 @@ test("it asks once a day, answered or not, and says it at each start of that day
 });
 
 test("an answer of the day stays where a later question that day has none", () => {
-  const plugin = copyAt(RUNS, "https://example.invalid/plugin");
+  const plugin = installedCopy(RUNS, "https://example.invalid/plugin");
   const home = temporaryFolder();
   const said = newerAtStart(DAY, plugin, home, () => LATER);
   assert.equal(askPublished(DAY, plugin, home, () => null)?.newer, undefined);
@@ -73,8 +73,8 @@ test("an answer of the day stays where a later question that day has none", () =
 
 test("a copy updated since the answer asks again: what was newer yesterday may be older than it", () => {
   const home = temporaryFolder();
-  newerAtStart(DAY, copyAt(RUNS, "https://example.invalid/plugin"), home, () => LATER);
-  const updated = copyAt("bbbbbbbbbbbb", "https://example.invalid/plugin");
+  newerAtStart(DAY, installedCopy(RUNS, "https://example.invalid/plugin"), home, () => LATER);
+  const updated = installedCopy("bbbbbbbbbbbb", "https://example.invalid/plugin");
   assert.equal(
     newerAtStart(DAY, updated, home, () => "b".repeat(40)),
     "",
@@ -84,7 +84,7 @@ test("a copy updated since the answer asks again: what was newer yesterday may b
 test("a file of the day that a hand broke is asked for again, and written anew", () => {
   const home = temporaryFolder();
   writeFileSync(join(home, "published.json"), '["2026');
-  const plugin = copyAt(RUNS, "https://example.invalid/plugin");
+  const plugin = installedCopy(RUNS, "https://example.invalid/plugin");
   assert.notEqual(
     newerAtStart(DAY, plugin, home, () => LATER),
     "",
@@ -95,13 +95,13 @@ test("a file of the day that a hand broke is asked for again, and written anew",
 test("nobody is asked for a clone, for a copy that names no repository, or at the start where the person wants no such traffic", (t) => {
   const { ask, times } = answering(LATER);
   const clone = temporaryFolder();
-  for (const plugin of [clone, copyAt(RUNS)]) {
+  for (const plugin of [clone, installedCopy(RUNS)]) {
     assert.equal(newerAtStart(DAY, plugin, temporaryFolder(), ask), "");
     assert.equal(askPublished(DAY, plugin, temporaryFolder(), ask), null);
   }
   t.after(() => delete process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC);
   process.env.CLAUDE_CODE_DISABLE_NONESSENTIAL_TRAFFIC = "1";
-  assert.equal(newerAtStart(DAY, copyAt(RUNS, "https://example.invalid/plugin"), temporaryFolder(), ask), "");
+  assert.equal(newerAtStart(DAY, installedCopy(RUNS, "https://example.invalid/plugin"), temporaryFolder(), ask), "");
   assert.equal(times(), 0);
 });
 
@@ -122,7 +122,7 @@ test("a repository that does not answer in time is left", () => {
 test("an installed copy says it when a session starts in a project that has joined, and there alone", () => {
   const published = temporaryRepository();
   commitFile(published, "a.txt", "one\n");
-  const plugin = copyAt(RUNS, published);
+  const plugin = installedCopy(RUNS, published);
   for (const part of ["base", "modules"])
     cpSync(join(PLUGIN_ROOT, part), join(plugin, part), {
       recursive: true,

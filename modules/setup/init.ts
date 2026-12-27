@@ -109,8 +109,8 @@ function place(root: string, path: string, content: () => string, log: Log): boo
   return true;
 }
 
-function hookLine(name: string, title: string, state: HookState, where: string): string {
-  const { folder, none, own } = elsewhereWords(name, where);
+function hookLine(name: string, title: string, state: HookState, hooksAt: string): string {
+  const { folder, none, own } = elsewhereWords(name, hooksAt);
   const lines: Record<HookState, string> = {
     placed: `created  ${title}`,
     updated: `updated  ${title}`,

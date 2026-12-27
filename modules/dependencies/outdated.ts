@@ -21,7 +21,7 @@ const MOST_LINES = 100;
  * Far more of a line than is printed. What takes a terminal's sequences out takes the square of a line's length, and a
  * line may hold a whole file.
  */
-const MOST_SIGNS = 4000;
+const MOST_SIGNS_READ = 4000;
 
 /** Whoever publishes a package chooses its name and its versions, and a session reads them here. */
 const DATA =
@@ -31,7 +31,7 @@ const DATA =
 function shownLines(output: string): { lines: string[]; more: number } {
   const lines = output
     .split("\n")
-    .map((line) => cut(oneLine(stripVTControlCharacters(line.slice(0, MOST_SIGNS)))))
+    .map((line) => cut(oneLine(stripVTControlCharacters(line.slice(0, MOST_SIGNS_READ)))))
     // The frame of a table holds neither a letter nor a digit.
     .filter((line) => /[\p{L}\p{N}]/u.test(line));
   return { lines: lines.slice(0, MOST_LINES), more: Math.max(0, lines.length - MOST_LINES) };
@@ -87,7 +87,7 @@ function sayOne(each: Listed, log: Log): void {
   if (each.more > 0) log(`  and ${each.more} more, in the file that the last line gives`);
 }
 
-export function outdated(folder: string, log: Log, json = false, limit = LIMIT_MS): void {
+export function outdated(folder: string, log: Log, json = false, limitMs = LIMIT_MS): void {
   const project = projectAt(folder);
   const { root } = project;
   const { outdated: commands } = settingsOf(project);
@@ -105,7 +105,7 @@ export function outdated(folder: string, log: Log, json = false, limit = LIMIT_M
   const listed = commands.map((command, at) => {
     const file = join(scans, `outdated-${at + 1}.log`);
     writeFileSync(file, "");
-    const ended = runInShell(root, command, file, { limit });
+    const ended = runInShell(root, command, file, { limitMs });
     const printed = shownLines(readFileSync(file, "utf8"));
     const each: Listed = { command, status: ended.status, why: whyNot(ended), ...printed, file: slashes(file) };
     // As it ends, and not with the others: each may take minutes.

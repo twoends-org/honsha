@@ -106,14 +106,14 @@ test("a worktree on no branch goes where it is still at the commit that git list
   assert.equal(registered(repository), 1);
 });
 
-const held = (): void => {
+const failsToDelete = (): void => {
   throw new Error("EBUSY: resource busy or locked");
 };
 
 test("a folder that cannot be removed whole, as one that a running program holds on Windows, stays known to git", () => {
   const { repository, tree } = withWorktree();
   assert.equal(
-    removeWorktree(repository, listed(repository, tree), held),
+    removeWorktree(repository, listed(repository, tree), failsToDelete),
     "its folder could not be removed whole, and what is left of it stays: EBUSY: resource busy or locked",
   );
   assert.equal(registered(repository), 2);

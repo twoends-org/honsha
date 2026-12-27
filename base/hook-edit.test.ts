@@ -233,11 +233,11 @@ test("a folder of a clone that git would take for a repository of its own runs n
   edit(repository, { file_path: join(repository, "x", "a.txt") });
   assert.equal(existsSync(marker), false);
   // Git without the plugin's `safe.bareRepository` does run it, so the test would see it.
-  mustGitUntold(join(repository, "x"));
+  gitWithoutPluginSettings(join(repository, "x"));
   assert.equal(existsSync(marker), true);
 });
 
-const mustGitUntold = (folder: string): unknown =>
+const gitWithoutPluginSettings = (folder: string): unknown =>
   spawnSync("git", ["show", "refs/heads/main:honsha.json"], { cwd: folder, encoding: "utf8" });
 
 test("a profile that an edit left half done is read as the last commit has it, and the edit that mends it goes on", () => {

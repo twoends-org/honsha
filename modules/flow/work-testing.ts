@@ -34,7 +34,7 @@ export function hosted(): { repository: string; host: string } {
   return { repository, host: origin };
 }
 
-export const unknown = (name: string, folder: string, reason: string): RegExp =>
+export const leftUnknown = (name: string, folder: string, reason: string): RegExp =>
   new RegExp(`^left {5}the worktree .*/${folder}, on no branch at the tip of work/${name}: ${reason}$`, "m");
 
 export function landOnHost(host: string, files: Record<string, string>): void {

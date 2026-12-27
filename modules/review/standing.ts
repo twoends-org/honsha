@@ -22,7 +22,7 @@ import {
 } from "./report.ts";
 import { slashes } from "../../base/text.ts";
 import { counted, readRounds, reportFile } from "./state.ts";
-import { confidential, reviewersOn, wantedFor } from "./who.ts";
+import { confidentialReviewers, reviewersOn, wantedFor } from "./who.ts";
 
 /**
  * The rounds go with the worktree that the change was made in, so the last reports are kept in the folder of git that
@@ -57,7 +57,7 @@ export function askedOf(project: Project, log: Log): Asked {
 }
 
 export const afterPass = (project: Project): string =>
-  keeperOf(project).passed ??
+  keeperOf(project).oncePassed ??
   "Have the change go out as the project says: by `honsha publish`, or where that refuses by a branch, which the person merges. A branch sends each commit out as it is, so it is reviewed on the branch.";
 
 /**
@@ -90,9 +90,9 @@ export function criteriaIn(project: Project, criteria: string[], round: Round): 
  * A round passes with criteria that it did not verify, and nothing else of the review tells them apart from those that
  * are met.
  */
-export function unverifiedLines({ count, unverified }: CriteriaStanding): string[] {
+export function unverifiedLines({ total, unverified }: CriteriaStanding): string[] {
   if (unverified.length === 0) return [];
-  const of = count === 1 ? "the one acceptance criterion" : `${unverified.length} of the ${count} acceptance criteria`;
+  const of = total === 1 ? "the one acceptance criterion" : `${unverified.length} of the ${total} acceptance criteria`;
   return [
     `The last round did not verify ${of}, so nothing here says that ${unverified.length === 1 ? "it is" : "they are"} met:`,
     ...unverified.flatMap(({ number, criterion, reason, answered }) => [
@@ -175,8 +175,8 @@ export function verdictOn(project: Project, asked: Asked): Verdict {
   const held =
     because === null
       ? null
-      : { because, agents: confidential(), kept: (reviewer: string) => keptReview(change.name, reviewer) };
-  const criteria = last === undefined ? { count: 0, unverified: [] } : criteriaIn(project, asked.criteria, last);
+      : { because, agents: confidentialReviewers(), kept: (reviewer: string) => keptReview(change.name, reviewer) };
+  const criteria = last === undefined ? { total: 0, unverified: [] } : criteriaIn(project, asked.criteria, last);
   return {
     problems: problem === null ? [] : [problem],
     record: reviewRecord(rounds, machineFolders(root), held, criteria.unverified.length),

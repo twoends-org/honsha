@@ -3,7 +3,7 @@
 import { readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { markChecked } from "./checked.ts";
-import { passGates } from "../../base/gates.ts";
+import { mustPassGates } from "../../base/gates.ts";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { workClose } from "./close.ts";
@@ -16,7 +16,13 @@ export const closeOnYes: typeof workClose = (repository, now, log) => {
   const project = projectAt(repository);
   const work = currentWork(project.root);
   if (!isClosed(work.text)) {
-    const { proves } = passGates(project, askedOf(project, log).change, "end", "the work cannot be closed yet", log);
+    const { proves } = mustPassGates(
+      project,
+      askedOf(project, log).change,
+      "end",
+      "the work cannot be closed yet",
+      log,
+    );
     markChecked(repository, mustGit(repository, "rev-parse", "HEAD"), proves);
   }
   workClose(repository, now, log);

@@ -14,7 +14,7 @@ import {
   askedProblems,
   isClosed,
   isMissingApproval,
-  meeting,
+  pathsInCommon,
   nameOfBranch,
   parseWork,
   WORK_FOLDER,
@@ -65,7 +65,7 @@ export function workPlan(folder: string, log: Log): void {
       log(`unknown  ${name}, a work that is not merged yet, does not say which paths it writes`);
       continue;
     }
-    const both = meeting(ours, theirs);
+    const both = pathsInCommon(ours, theirs);
     if (both.length === 0) continue;
     met += 1;
     log(`warning  ${name}, a work that is not merged yet, writes in the same paths as this one: ${both.join(", ")}`);

@@ -11,7 +11,7 @@ import {
   filesUnder,
   isolateGit,
   joinedProject,
-  placeShared,
+  newSharedHolder,
   shareNothing,
   temporaryFolder,
   temporaryOrigin,
@@ -284,7 +284,7 @@ test("nothing that a file holds adds a line or a heading to what is printed", ()
 test("the command changes no file of the project or of the home, nor of git's own folder", () => {
   const repository = projectWithWorks();
   machineLessons("shell", topic("shell", lesson("2026-12-07", "One.")));
-  placeShared();
+  newSharedHolder();
   const files = (): Map<string, string>[] => [filesUnder(repository), filesUnder(homeFolder())];
   const before = files();
   printed(repository);

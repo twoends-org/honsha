@@ -7,8 +7,8 @@ import { allModules, modulesOn } from "../../base/registry.ts";
 export const reviewersOn = ({ profile }: Project): Reviewer[] =>
   modulesOn(profile).flatMap(({ reviewers }) => reviewers ?? []);
 
-/** The reviewers whose words are kept off a repository that anyone may read, whether their module is on or off. */
-export const confidential = (): string[] =>
+/** Those whose module is off too. */
+export const confidentialReviewers = (): string[] =>
   allModules()
     .flatMap(({ reviewers }) => reviewers ?? [])
     .filter((reviewer) => reviewer.confidential)

@@ -5,7 +5,7 @@ import { existsSync, readFileSync, rmSync } from "node:fs";
 import { join } from "node:path";
 import { pathsOf } from "../../base/change.ts";
 import { diffArgs, mustGit, tryGit } from "../../base/git.ts";
-import type { Change, Passed } from "../../base/module.ts";
+import type { Change, GateOutcome } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { shownName } from "../../base/text.ts";
 import {
@@ -59,7 +59,7 @@ export function verifyTook(milliseconds: number): string {
   return `\`verify\` took ${Math.floor(seconds / 60)}m ${seconds % 60}s, on the machine that ran it`;
 }
 
-export function checksGate(project: Project, log: Log): Passed {
+export function checksGate(project: Project, log: Log): GateOutcome {
   const { root } = project;
   const { verify: commands, coverageReport: report } = settingsOf(project);
   const proves = (took: number): string[] => [...commands.map((command) => `\`${command}\`: passed`), verifyTook(took)];
@@ -90,7 +90,7 @@ export function checksGate(project: Project, log: Log): Passed {
 }
 
 /** What the reviewers are told, since the checks run while they read. */
-export function checksHeld(project: Project): string[] {
+export function checksTold(project: Project): string[] {
   const { verify } = settingsOf(project);
   if (verify.length === 0) throw new Error(NO_COMMAND);
   return verify.map((command) => `\`${command}\``);
@@ -106,15 +106,15 @@ function shown(items: string[]): string[] {
 }
 
 function coverageSaid(found: ChangeCoverage, minimum: number): string {
-  if (found.counted === 0) return "the change adds no line that the coverage report counts";
-  return `the tests run ${percentRun(found)}% of the ${found.counted} lines that the change adds and the coverage report counts, and the profile asks for ${minimum}%`;
+  if (found.countedByReport === 0) return "the change adds no line that the coverage report counts";
+  return `the tests run ${percentRun(found)}% of the ${found.countedByReport} lines that the change adds and the coverage report counts, and the profile asks for ${minimum}%`;
 }
 
 function missedSaid(found: ChangeCoverage): string[] {
   return shown(found.missed.map(([file, lines]) => `${shownName(file)} ${asRanges(lines)}`));
 }
 
-export function coverageHeld(project: Project): string[] {
+export function coverageTold(project: Project): string[] {
   const { coverageReport, coverageMinimum } = settingsOf(project);
   if (coverageReport === "") return [];
   holdIgnored(project.root, coverageReport);
@@ -124,7 +124,7 @@ export function coverageHeld(project: Project): string[] {
 }
 
 /** Null where the profile names no report. */
-export function coverageGate(project: Project, change: Change): Passed | null {
+export function coverageGate(project: Project, change: Change): GateOutcome | null {
   const { root } = project;
   const { coverageReport: report, coverageMinimum } = settingsOf(project);
   if (report === "") return null;

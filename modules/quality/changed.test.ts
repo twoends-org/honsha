@@ -157,14 +157,14 @@ test("the coverage of a change counts its added lines that the report counts, an
   const added = lines({ "src/a.ts": [3, 2, 4, 5], "src/new.ts": [1, 2], "README.md": [1], "src/a.test.ts": [7] });
   const found = coverageOfChange(added, coverage);
   // Line 4 is one that cannot run, and line 9 is not the change's.
-  assert.equal(found.counted, 3);
+  assert.equal(found.countedByReport, 3);
   assert.equal(found.run, 1);
   assert.deepEqual(found.missed, [["src/a.ts", [2, 3]]]);
   // README.md is not among them: the report names no file of its kind.
   assert.deepEqual(found.unknown, ["src/new.ts", "src/a.test.ts"]);
 });
 
-const of = (run: number, counted: number) => ({ run, counted, missed: [], unknown: [] });
+const of = (run: number, countedByReport: number) => ({ run, countedByReport, missed: [], unknown: [] });
 
 test("the minimum is reached by the lines themselves, and the share that is shown never says more than is so", () => {
   assert.ok(coverageReaches(of(9, 10), 90));

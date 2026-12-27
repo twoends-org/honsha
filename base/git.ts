@@ -63,14 +63,14 @@ function readsCommits(command: string, args: string[]): boolean {
 }
 
 /** Runs a git, or gives what the same one answered where nothing can have changed it since. */
-function run(folder: string, args: string[], more: Record<string, string> = {}, most?: number): Ran {
+function run(folder: string, args: string[], more: Record<string, string> = {}, limitMs?: number): Ran {
   const command = args[args[0]?.startsWith(`${ATTRIBUTES}=`) ? 1 : 0] ?? "";
-  const ask = (): Ran => start(folder, args, more, most);
+  const ask = (): Ran => start(folder, args, more, limitMs);
   if (readsCommits(command, args)) return reading(JSON.stringify([folder, args, more]), ask);
   return READ_MORE.has(command) ? reading(null, ask) : ask();
 }
 
-function start(folder: string, args: string[], more: Record<string, string>, most?: number): Ran {
+function start(folder: string, args: string[], more: Record<string, string>, limitMs?: number): Ran {
   // Without `core.quotepath=false` git quotes and escapes a path with letters beyond ASCII, which then matches no name.
   // The environment is the host's, since git hands it on to the project's own hooks.
   const result = spawnSync(
@@ -80,12 +80,12 @@ function start(folder: string, args: string[], more: Record<string, string>, mos
       cwd: folder,
       encoding: "utf8",
       maxBuffer: MOST_MIB * 1024 * 1024,
-      timeout: most,
+      timeout: limitMs,
       env: { ...hostEnvironment(), ...more },
     },
   );
   if (result.error !== undefined && "code" in result.error && result.error.code === "ETIMEDOUT") {
-    const output = `git gave no answer within ${(most ?? 0) / 1000} s, and was stopped`;
+    const output = `git gave no answer within ${(limitMs ?? 0) / 1000} s, and was stopped`;
     return { ok: false, answer: "", stdout: "", output };
   }
   if (result.error !== undefined && "code" in result.error && result.error.code === "ENOBUFS") {
@@ -229,15 +229,14 @@ const ORIGIN_MS = 2 * 60 * 1000;
 const PUSH_MS = 15 * 60 * 1000;
 
 /**
- * For a git that may wait on a host that does not answer: it is stopped after `most` milliseconds, and the output then
- * says so.
+ * For a git that may wait on a host that does not answer: it is stopped after `limitMs`, and the output then says so.
  */
 export function askingOrigin(
   folder: string,
   args: ["fetch" | "ls-remote" | "push", ...string[]],
-  most = args[0] === "push" ? PUSH_MS : ORIGIN_MS,
+  limitMs = args[0] === "push" ? PUSH_MS : ORIGIN_MS,
 ): GitOutcome & { stdout: string } {
-  const { ok, output, stdout } = run(folder, args, ASKS_NOBODY, most);
+  const { ok, output, stdout } = run(folder, args, ASKS_NOBODY, limitMs);
   return { ok, output, stdout };
 }
 
@@ -248,11 +247,11 @@ const PUBLISHED_MS = 6000;
  * The last commit of the default branch at an address, or null where it does not answer in time. It runs in the
  * plugin's own folder, since the git of a project may send an address elsewhere.
  */
-export function publishedHead(address: string, most = PUBLISHED_MS): string | null {
+export function publishedHead(address: string, limitMs = PUBLISHED_MS): string | null {
   const result = spawnSync("git", [...GIT_OPTIONS, "ls-remote", "--quiet", "--", address, "HEAD"], {
     cwd: PLUGIN_ROOT,
     encoding: "utf8",
-    timeout: most,
+    timeout: limitMs,
     stdio: ["ignore", "pipe", "ignore"],
     env: { ...hostEnvironment(), ...ASKS_NOBODY },
   });

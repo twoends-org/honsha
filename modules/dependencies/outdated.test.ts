@@ -12,14 +12,14 @@ isolateGit();
 const NONE =
   "ok       no file of dependencies is in the repository, of those that the plugin knows by name, or only settings of a package manager: none names a package to update";
 
-function printed(commands: string[], limit?: number): { lines: string[]; repository: string } {
+function printed(commands: string[], limitMs?: number): { lines: string[]; repository: string } {
   const repository = joinedProject({ outdated: commands });
-  return { lines: linesIn(repository, limit), repository };
+  return { lines: linesIn(repository, limitMs), repository };
 }
 
-function linesIn(repository: string, limit?: number): string[] {
+function linesIn(repository: string, limitMs?: number): string[] {
   const lines: string[] = [];
-  outdated(repository, (line) => lines.push(line), false, limit);
+  outdated(repository, (line) => lines.push(line), false, limitMs);
   return lines;
 }
 

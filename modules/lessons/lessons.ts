@@ -9,8 +9,8 @@ export const MACHINE_LESSONS = "lessons";
 
 export const TOPIC_CAP = 10;
 
-/** In characters: a lesson that needs more is two lessons, or a document of the project. */
-export const FIELD_LIMIT = 300;
+/** A lesson that needs more is two lessons, or a document of the project. */
+export const FIELD_MAX_CHARS = 300;
 
 export const STORES = ["project", "machine", "shared"] as const;
 export type Store = (typeof STORES)[number];
@@ -68,8 +68,8 @@ export function parseFields(text: string): Omit<Lesson, "heading"> {
   for (const field of FIELDS) {
     const value = found.get(field);
     if (value === undefined || value === "") problems.push(`\`${field}:\` is missing`);
-    else if (value.length > FIELD_LIMIT)
-      problems.push(`\`${field}:\` is ${value.length} characters long, and ${FIELD_LIMIT} is the most`);
+    else if (value.length > FIELD_MAX_CHARS)
+      problems.push(`\`${field}:\` is ${value.length} characters long, and ${FIELD_MAX_CHARS} is the most`);
   }
   if (problems.length > 0) {
     throw new Error(
@@ -143,9 +143,9 @@ export function topicProblems(text: string): string[] {
           : `${lines.length} lines that are no field of it, and its readers are not shown them`;
       problems.push(`${name} holds ${count}: "${(lines[0] ?? "").slice(0, 60)}"`);
     }
-    for (const field of FIELDS.filter((each) => held[each].length > FIELD_LIMIT)) {
+    for (const field of FIELDS.filter((each) => held[each].length > FIELD_MAX_CHARS)) {
       problems.push(
-        `in ${name} \`${field}\` is ${held[field].length} characters long, and its readers are shown the first ${FIELD_LIMIT}`,
+        `in ${name} \`${field}\` is ${held[field].length} characters long, and its readers are shown the first ${FIELD_MAX_CHARS}`,
       );
     }
     const symptom = bareText(lesson.symptom);

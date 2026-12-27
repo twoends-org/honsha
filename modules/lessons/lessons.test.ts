@@ -3,7 +3,7 @@ import { test } from "node:test";
 import {
   addLesson,
   checkTopic,
-  FIELD_LIMIT,
+  FIELD_MAX_CHARS,
   type Lesson,
   mendTopic,
   parseFields,
@@ -43,7 +43,7 @@ test("a lesson is read from three labelled lines, in any order and with Windows 
 });
 
 test("a lesson that lacks a field, repeats one, runs on or says more is refused, with every problem at once", () => {
-  const wrong = `Symptom: one\nSymptom: two\nCause: ${"x".repeat(FIELD_LIMIT + 1)}\nAnd then I tried something else.\n`;
+  const wrong = `Symptom: one\nSymptom: two\nCause: ${"x".repeat(FIELD_MAX_CHARS + 1)}\nAnd then I tried something else.\n`;
   assert.throws(
     () => parseFields(wrong),
     (error: Error) => {
@@ -127,7 +127,7 @@ test("a topic's file that a hand wrote is told what is wrong with it, by what it
     "## Second",
     "",
     "- Symptom: ci  fails",
-    `- Cause: ${"x".repeat(FIELD_LIMIT + 1)}`,
+    `- Cause: ${"x".repeat(FIELD_MAX_CHARS + 1)}`,
     "- Do: Commit it.",
     "",
   ].join("\n");

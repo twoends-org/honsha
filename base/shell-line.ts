@@ -6,8 +6,8 @@ export interface ShellCommand {
   words: string[];
   /** Whether it is certain that no other command starts it: whether the shell comes to run it is not known. */
   certain: boolean;
-  /** Whether `xargs` starts it, which gives it words of its input or of a file that the line does not show. */
-  fed: boolean;
+  /** It then takes words, of the input of `xargs` or of a file, that the line does not show. */
+  startedByXargs: boolean;
 }
 
 /** What may come before a command's name and is not it: a variable set for it alone, a word or a sign of the shell's. */
@@ -61,20 +61,20 @@ function takesNext(option: string, letters: RegExp, names: readonly string[]): b
 }
 
 /** `name` is the place of the command's name among the words. Null where they hold none. */
-function nameIn(words: string[]): { name: number; fed: boolean } | null {
+function nameIn(words: string[]): { name: number; startedByXargs: boolean } | null {
   let at = 0;
-  let fed = false;
+  let startedByXargs = false;
   while (at < words.length) {
     const word = words[at] ?? "";
     at++;
     // A word that a command inside the line gives alone is passed over, as a variable set before the name is.
-    if (literal(word) === "" || BEFORE_NAME.test(word)) continue;
+    if (withoutSubstituted(word) === "" || BEFORE_NAME.test(word)) continue;
     // `command -v` says where the programs that it names are, and starts none.
-    if (runs([word], "command") && /^-[a-z]*v/i.test(literal(words[at] ?? ""))) return null;
+    if (runs([word], "command") && /^-[a-z]*v/i.test(withoutSubstituted(words[at] ?? ""))) return null;
     const starter = STARTERS.find(({ program }) => runs([word], program));
-    if (starter === undefined) return { name: at - 1, fed };
-    if (starter.program === "xargs") fed = true;
-    for (; literal(words[at] ?? "").startsWith("-"); at++)
+    if (starter === undefined) return { name: at - 1, startedByXargs };
+    if (starter.program === "xargs") startedByXargs = true;
+    for (; withoutSubstituted(words[at] ?? "").startsWith("-"); at++)
       if (takesNext(words[at] ?? "", starter.letters, starter.names)) at++;
     at += starter.own;
   }
@@ -98,17 +98,19 @@ function heredocEnd(line: string, from: number, last: string): number | null {
 export const SUBSTITUTED = "\u0000";
 
 /**
- * What is written of a word, without what a command inside it gives, which can be anything: a line is refused, and an
- * option known, by this. Whether an option takes the next word is read of the whole word instead, since what the
- * command gives may be the value.
+ * What a command inside a word gives can be anything: a line is refused, and an option known, by the rest of the word.
+ * Whether an option takes the next word is read of the whole word instead, since what the command gives may be the
+ * value.
  */
-export function literal(word: string): string {
+export function withoutSubstituted(word: string): string {
   return word.replaceAll(SUBSTITUTED, "");
 }
 
 function commandIn(words: string[]): ShellCommand | null {
   const found = nameIn(words);
-  return found === null ? null : { words: words.slice(found.name), certain: found.name === 0, fed: found.fed };
+  return found === null
+    ? null
+    : { words: words.slice(found.name), certain: found.name === 0, startedByXargs: found.startedByXargs };
 }
 
 const UNREAD_LINE =
@@ -142,7 +144,8 @@ function commandsOf(line: string): string[][] | string {
     if (word === "" && !quoted) return;
     quoted = false;
     // The quotes are out of the word already; a backslash that stands between double quotes may still be in it.
-    if (inside.includes("$(") && /^(case|esac)$/.test(literal(word).replaceAll("\\", ""))) unread = UNREAD_LINE;
+    if (inside.includes("$(") && /^(case|esac)$/.test(withoutSubstituted(word).replaceAll("\\", "")))
+      unread = UNREAD_LINE;
     if (!redirects) words.push(word);
     redirects = false;
     word = "";
@@ -243,7 +246,7 @@ function commandsOf(line: string): string[][] | string {
 /** Whether the first word names this program, whatever its folder and its ending on Windows. */
 export function runs(words: string[], program: string): boolean {
   const name =
-    literal(words[0] ?? "")
+    withoutSubstituted(words[0] ?? "")
       .split(/[\\/]/)
       .at(-1) ?? "";
   return name.toLowerCase().replace(/\.(exe|cmd|ps1)$/, "") === program;

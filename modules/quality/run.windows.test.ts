@@ -63,7 +63,7 @@ test("a command that is run alone says why it has no status: no shell, one that 
   };
   assert.match(why({ shell: null }), /^there is no `sh` for it: none was found beside git/);
   assert.match(why({ shell: join(root, "no-such-shell") }), /^the shell did not start: .*ENOENT/);
-  assert.equal(why({ limit: 500 }), "it had not ended after 0.5 s, and `sh` was stopped");
+  assert.equal(why({ limitMs: 500 }), "it had not ended after 0.5 s, and `sh` was stopped");
 });
 
 test("a shell that a signal ends fails its command, and the log says nothing more of it", () => {

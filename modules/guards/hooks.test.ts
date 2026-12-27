@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { rmSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { guardedClone, joinedRepository, ownHook, ran } from "../../base/git-hooks-testing.ts";
+import { guardedClone, joinedRepository, ownHook, givenToOwnHooks } from "../../base/git-hooks-testing.ts";
 import { ensureHook } from "../../base/git-hooks.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
 import { temporaryOrigin, commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
@@ -74,8 +74,11 @@ test("where the repository holds no profile the three hooks refuse nothing, and 
   commitFile(repository, "second.txt", "two\n");
   const push = tryGit(repository, "push", "origin", "main");
   assert.ok(push.ok, push.output);
-  assert.match(ran(repository), /given: .*COMMIT_EDITMSG\n/);
-  assert.match(ran(repository), /given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main [0-9a-f]{40}\n/);
+  assert.match(givenToOwnHooks(repository), /given: .*COMMIT_EDITMSG\n/);
+  assert.match(
+    givenToOwnHooks(repository),
+    /given: origin .+\nrefs\/heads\/main [0-9a-f]{40} refs\/heads\/main [0-9a-f]{40}\n/,
+  );
 
   // A profile that the last commit holds counts where the folder has lost it: taking the file away opens nothing.
   commitFile(repository, "honsha.json", "{}\n");

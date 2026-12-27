@@ -4,7 +4,7 @@
 import type { Host, HostProgram } from "./module.ts";
 import { spawnSync, type SpawnSyncReturns, gitStarterEnvironment } from "./programs.ts";
 import { allModules } from "./registry.ts";
-import { literal, runs, type ShellCommand, SUBSTITUTED } from "./shell-line.ts";
+import { withoutSubstituted, runs, type ShellCommand, SUBSTITUTED } from "./shell-line.ts";
 import { firstOf } from "./text.ts";
 
 export const hosts = (): (Host & { name: string })[] =>
@@ -25,7 +25,7 @@ const REFUSALS = {
     "The person chooses the account that you work as on the host, and the rights of its sign-in: you never change " +
     "them, and never have a token printed, or what may print one. Tell them which command needs their account or the " +
     "right, and why, and give them its line.",
-  fed: ({ name }: HostProgram) =>
+  startedByXargs: ({ name }: HostProgram) =>
     `\`xargs\` gives \`${name}\` words that this line does not show, and one may turn a reading into what is not yours to ` +
     `run: you never start \`${name}\` by it, not even to read. Write its command whole, in a loop where there are many, with ` +
     'each value between double quotes, as "$value".',
@@ -38,12 +38,12 @@ const REFUSALS = {
 
 /** An option that goes on with a command inside the line may have its value from it: the `=` says so. */
 const forHost = (word: string): string =>
-  /^-[^=]*$/.test(word) && word.includes(SUBSTITUTED) ? `${literal(word)}=` : literal(word);
+  /^-[^=]*$/.test(word) && word.includes(SUBSTITUTED) ? `${withoutSubstituted(word)}=` : withoutSubstituted(word);
 
 export function hostRefusal(program: HostProgram, commands: ShellCommand[]): string | null {
-  for (const { words, fed } of commands) {
+  for (const { words, startedByXargs } of commands) {
     if (!runs(words, program.name)) continue;
-    const does = program.refuses(words.map(forHost)) ?? (fed ? "fed" : null);
+    const does = program.refuses(words.map(forHost)) ?? (startedByXargs ? "startedByXargs" : null);
     if (does !== null) return REFUSALS[does](program);
   }
   return null;
@@ -63,11 +63,11 @@ export const HOST_SECONDS = 15;
 /** Starts `command` with no shell between, so that the limit stops the program itself, though not what it started. */
 export const spawner =
   (command: [string, ...string[]], cwd: string, environment: NodeJS.ProcessEnv = {}) =>
-  (args: string[], ms: number, input = ""): SpawnSyncReturns<string> =>
+  (args: string[], limitMs: number, input = ""): SpawnSyncReturns<string> =>
     spawnSync(command[0], [...command.slice(1), ...args], {
       cwd,
       encoding: "utf8",
-      timeout: ms,
+      timeout: limitMs,
       input,
       env: gitStarterEnvironment(environment),
     });
@@ -78,7 +78,7 @@ export const spawner =
  * its texts undefined, and the answer gives the error's message.
  */
 export function asker(
-  run: (args: string[], ms: number, input?: string) => SpawnSyncReturns<string>,
+  run: (args: string[], limitMs: number, input?: string) => SpawnSyncReturns<string>,
   seconds = HOST_SECONDS,
 ): Ask {
   const deadline = Date.now() + seconds * 1000;

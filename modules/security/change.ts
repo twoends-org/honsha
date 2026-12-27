@@ -5,7 +5,7 @@
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { isDependencyFile } from "../../base/manifests.ts";
-import type { Change, Passed } from "../../base/module.ts";
+import type { Change, GateOutcome } from "../../base/module.ts";
 import { type Project, stateFolder } from "../../base/project.ts";
 import { treeAt } from "../../base/worktrees.ts";
 import { LET_THROUGH, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
@@ -14,10 +14,10 @@ import { broughtIn, holeSaid, readHoles, takenBy } from "./vulnerabilities.ts";
 
 const scansFolder = (root: string, change: Change): string => join(stateFolder(root), "scans", change.name);
 
-const stopped = (problem: string): Passed => ({ line: "", problem, packed: [], proves: [] });
+const stopped = (problem: string): GateOutcome => ({ line: "", problem, packed: [], proves: [] });
 
 /** Reads the change's own commits alone: what the history held before is the project's assessment to find. */
-export function secretsGate(root: string, change: Change, scan = scanSecrets): Passed {
+export function secretsGate(root: string, change: Change, scan = scanSecrets): GateOutcome {
   const result = scan(root, scansFolder(root, change), { commits: `${change.base}..HEAD` });
   const packed = [scanLine(result)];
   if (result.state === "clean") {
@@ -67,13 +67,13 @@ export function vulnerabilitiesGate(
   change: Change,
   changed: string[],
   scan: Scan = scanDependencies,
-): Passed | null {
+): GateOutcome | null {
   const { root } = project;
   const { acceptedVulnerabilities } = settingsOf(project);
   if (!changed.some(isDependencyFile)) return null;
   const folder = scansFolder(root, change);
   const result = scan(root, folder);
-  const passed = (said: string, taken: string[] = []): Passed => ({
+  const passed = (said: string, taken: string[] = []): GateOutcome => ({
     line: `passed   osv-scanner: ${said}`,
     problem: null,
     packed: [

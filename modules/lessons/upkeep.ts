@@ -34,8 +34,8 @@ interface NamedTool {
   name: string;
   /** Its name as a text may write it, as a part of a pattern. */
   written: string;
-  /** Whether one number alone is a version of it, as people write `Node 26`: of another it is a count of something. */
-  whole?: true;
+  /** As people write `Node 26`: of another tool, one number alone is a count of something. */
+  oneNumberIsVersion?: true;
 }
 
 const PROGRAMS = [GIT, ...allModules().flatMap(({ tools }) => tools ?? [])];
@@ -43,12 +43,12 @@ const PROGRAMS = [GIT, ...allModules().flatMap(({ tools }) => tools ?? [])];
 /** The tools that the plugin itself asks for their version: a lesson on another is the session's to judge. */
 export const TOOLS: NamedTool[] = [
   ...PROGRAMS.map(({ name }) => ({ name, written: name })),
-  { name: "Node.js", written: String.raw`node(?:\.js)?`, whole: true },
+  { name: "Node.js", written: String.raw`node(?:\.js)?`, oneNumberIsVersion: true },
   { name: "Claude Code", written: String.raw`claude\scode` },
 ];
 
-export function versionsNamed(text: string, { written, whole }: NamedTool): string[] {
-  const numbers = whole === true ? String.raw`\d+(?:\.\d+)*` : String.raw`\d+(?:\.\d+)+`;
+export function versionsNamed(text: string, { written, oneNumberIsVersion }: NamedTool): string[] {
+  const numbers = oneNumberIsVersion === true ? String.raw`\d+(?:\.\d+)*` : String.raw`\d+(?:\.\d+)+`;
   const pattern = new RegExp(
     String.raw`(?<![\p{L}\p{N}_./-])${written}\s(?:version\s)?v?(${numbers})(?![\p{L}\p{N}])`,
     "giu",

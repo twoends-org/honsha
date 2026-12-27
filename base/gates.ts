@@ -56,8 +56,8 @@ function runEach(project: Project, change: Change, step: Step, log: Log): Gates 
   return { ...passed, problem: null };
 }
 
-/** Throws at a gate that fails, after `stopped`, which says what cannot go on. */
-export function passGates(
+/** `stopped` opens what is thrown at a gate that fails: it says what cannot go on. */
+export function mustPassGates(
   project: Project,
   change: Change,
   step: Exclude<Step, "meanwhile">,

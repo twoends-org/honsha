@@ -23,8 +23,8 @@ export function readersLine(host: string, readers: Readers, saidPublic: boolean 
   return `unknown  whether anyone can read the repository on ${host}: it could not be read (${readers.unknown})`;
 }
 
-/** For a host that the plugin has no module for: what the person sees to by hand. */
-export function elsewhereLines(branch: string, saidPublic: boolean | null): Line[] {
+/** What the person sees to by hand. */
+export function unknownHostLines(branch: string, saidPublic: boolean | null): Line[] {
   return [
     ...(saidPublic === null
       ? [
@@ -88,7 +88,7 @@ export function projectLines(project: Project): Line[] {
   }
   const host = hostOf(profile);
   if (host !== null) return [...lines, ...hostLines(host, project)];
-  if (provider !== "none") return [...lines, ...elsewhereLines(defaultBranch, profile.public)];
+  if (provider !== "none") return [...lines, ...unknownHostLines(defaultBranch, profile.public)];
   if (git(root, "remote", "get-url", "origin") === null) return lines;
   return [
     ...lines,

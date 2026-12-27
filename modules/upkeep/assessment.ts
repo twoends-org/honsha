@@ -138,7 +138,7 @@ export function parseAssessment(
     throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}`);
   }
   // The count is committed, so it leaves out the section that no commit holds.
-  const counted = unsaid === undefined ? body : instead(body, unsaid, "none");
+  const counted = unsaid === undefined ? body : replaceEverySection(body, unsaid, "none");
   return { commit, findings: countFindings(counted).findings, body };
 }
 
@@ -148,8 +148,7 @@ export function saysNone(report: string, heading: string): boolean {
   return said.length > 0 && said.every(({ lines }) => /^(?:none\.?)?$/i.test(lines.slice(1).join("\n").trim()));
 }
 
-/** The text with `words` under every heading of that name. */
-const instead = (text: string, heading: string, words: string): string =>
+const replaceEverySection = (text: string, heading: string, words: string): string =>
   partsOf(text)
     .flatMap((part) => (part.heading === heading.toLowerCase() ? [`## ${heading}`, "", words, ""] : part.lines))
     .join("\n")
@@ -166,28 +165,28 @@ interface ReportInput {
   measured: string[];
   /** The folders of this machine to take off the paths that the assessor wrote. */
   folders: string[];
-  /**
-   * Why the findings are not committed (`heldBecause`), and the report is then their count alone; null for the whole
-   * report.
-   */
-  held: string | null;
+  /** As `heldBecause` gives it: the report is then the count of the findings alone, and whole where this is null. */
+  whyHeld: string | null;
   /** The heading of the section that this copy leaves out, since no commit may hold it. */
   unsaid?: string | undefined;
 }
 
 export function renderReport(input: ReportInput): string {
-  const { title, kind, date, commit, change, assessment, measured, folders, held, unsaid } = input;
+  const { title, kind, date, commit, change, assessment, measured, folders, whyHeld, unsaid } = input;
   const found = findingsLine(assessment.findings);
   // The same words whether it saw something or not: that there is something would say where to look.
   const kept = `No commit says what was seen here: the whole report is on the machine that made the assessment, in the plugin's folder inside git's own, \`${keptReport(change, kind)}\`.`;
   const sections =
-    held === null
+    whyHeld === null
       ? // The section goes before the folders do: a folder taken off a line may leave the mark of a block.
-        withoutFolders(unsaid === undefined ? assessment.body : instead(assessment.body, unsaid, kept), folders)
+        withoutFolders(
+          unsaid === undefined ? assessment.body : replaceEverySection(assessment.body, unsaid, kept),
+          folders,
+        )
       : [
           "## Findings not committed",
           "",
-          `${opening(held)}, so what was found is not written here. The whole`,
+          `${opening(whyHeld)}, so what was found is not written here. The whole`,
           `report is on the machine that made the assessment, in the plugin's folder inside git's own: \`${keptReport(change, kind)}\`.`,
         ].join("\n");
   return [
@@ -199,7 +198,7 @@ export function renderReport(input: ReportInput): string {
     `- Findings: ${found === "" ? "none" : found.trim().slice(1, -1)}`,
     "",
     // What a scan found is a finding too: a rule that says which key is in the history tells where to look for it.
-    ...(measured.length > 0 && held === null ? ["## Scans", "", ...measured.map((line) => `- ${line}`), ""] : []),
+    ...(measured.length > 0 && whyHeld === null ? ["## Scans", "", ...measured.map((line) => `- ${line}`), ""] : []),
     sections,
     "",
   ].join("\n");

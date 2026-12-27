@@ -11,7 +11,7 @@ import { parseWork } from "../flow/work-file.ts";
 import { review } from "../review/rounds.ts";
 import { recordReport, reviewAndCheck } from "../review/testing.ts";
 import { type Scan, secretsGate, vulnerabilitiesGate } from "./change.ts";
-import type { Change, Passed } from "../../base/module.ts";
+import type { Change, GateOutcome } from "../../base/module.ts";
 import type { ScanResult } from "./scan.ts";
 import { scanningWith, withGitleaks } from "./testing.ts";
 import { test } from "node:test";
@@ -95,7 +95,7 @@ const changeOf = (repository: string): Change => ({
   account: [],
 });
 
-const dependencies = (repository: string, scan: Scan = scanHoles): Passed | null =>
+const dependencies = (repository: string, scan: Scan = scanHoles): GateOutcome | null =>
   vulnerabilitiesGate(projectAt(repository), changeOf(repository), ["package-lock.json"], scan);
 
 const IP: Held = ["ip", "2.0.1", "GHSA-2p57-rm9w-gvfp"];

@@ -12,8 +12,8 @@ const OPEN_HEAD = /^\*\*([^*]+)\*\*, ([^:*]+):$/;
 
 const HELD = /^\*\*[^*]+\*\*: what it left open is not written here/;
 
-/** The lines that hold nothing open: how the rounds went, or that no one reviews the change. */
-const isSaid = (line: string): boolean =>
+/** The line says how the rounds went, or that no one reviews the change. */
+const holdsNothingOpen = (line: string): boolean =>
   /^(?:- Round \d+, on |None[.:])/.test(line) || line === NOTHING_LEFT || line === LEFT_HEAD;
 
 /**
@@ -29,7 +29,7 @@ export function leftOpen({ root }: Project, record: string[]): LeftOpen {
     if (reviewer !== undefined && part !== undefined) parts.push({ from: `${reviewer}, ${part}`, lines: [] });
     else if (line.startsWith(">")) parts.at(-1)?.lines.push(line.replace(/^> ?/, ""));
     else if (HELD.test(line)) isHeld = true;
-    else if (!isSaid(line)) unnamed.push(line);
+    else if (!holdsNothingOpen(line)) unnamed.push(line);
   }
   return {
     findings: parts.flatMap(({ from, lines }) => itemsOf(lines).map((item) => `${from}: ${item}`)),

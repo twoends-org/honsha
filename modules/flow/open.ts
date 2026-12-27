@@ -74,7 +74,7 @@ const beforePlanned = ({ profile }: Project): string[] =>
     ? []
     : ["Before the plan, run `honsha topics`: the plan names what of it bears on this work."];
 
-function startFrom(defaultBranch: string): string {
+function howToStart(defaultBranch: string): string {
   return `switch to ${defaultBranch} first, or, where another folder has it, to its commit: \`git switch --detach ${defaultBranch}\``;
 }
 
@@ -103,14 +103,14 @@ export function workNew(folder: string, { slug, lane, title, reference, now }: N
   const local = `refs/heads/${defaultBranch}`;
   if (elsewhere && (nameOfBranch(current) !== null || git(root, "rev-parse", "--verify", "--quiet", local) === null)) {
     throw new Error(
-      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}: ${startFrom(defaultBranch)}`,
+      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}: ${howToStart(defaultBranch)}`,
     );
   }
   catchUp(root, profile, log);
   const own = elsewhere ? Number(mustGit(root, "rev-list", "--count", `${local}..HEAD`)) : 0;
   if (own > 0) {
     throw new Error(
-      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}, with ${own} commit${own === 1 ? "" : "s"} that ${defaultBranch} lacks: ${startFrom(defaultBranch)}`,
+      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}, with ${own} commit${own === 1 ? "" : "s"} that ${defaultBranch} lacks: ${howToStart(defaultBranch)}`,
     );
   }
 

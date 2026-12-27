@@ -5,7 +5,7 @@ import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkedOn, forgetChecked, markChecked } from "./checked.ts";
 import { dayOf } from "../../base/days.ts";
-import { passGates } from "../../base/gates.ts";
+import { mustPassGates } from "../../base/gates.ts";
 import { askingOrigin, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
 import type { Asked, Verdict } from "../../base/module.ts";
@@ -117,15 +117,15 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   // Before anything is examined: a check that fails leaves nothing of what an earlier one proved.
   forgetChecked(root);
   const { asked, tell } = examine(project, work, log);
-  const { proves } = passGates(project, asked.change, "end", STOPPED, log);
+  const { proves } = mustPassGates(project, asked.change, "end", STOPPED, log);
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
   for (const line of tell.flatMap((lines) => [...lines, ""])) log(line);
   // Last before the close's lines, which send the session to "the lines above".
-  const { since } = asked;
-  if (since !== null) {
-    log(`What the work asks has changed since its plan was approved, in commit ${since.commit}:`);
-    for (const line of since.changes) log(line);
+  const { changedSinceApproval } = asked;
+  if (changedSinceApproval !== null) {
+    log(`What the work asks has changed since its plan was approved, in commit ${changedSinceApproval.commit}:`);
+    for (const line of changedSinceApproval.changes) log(line);
     log("");
   }
   const because = waitsBecause(project, ask);
@@ -136,7 +136,8 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
     log("The work can be closed: run `honsha work close`, then tell the person what changed and how to try it.");
     log("Their merge is their yes to it.");
   }
-  if (since !== null) log("Show them the lines above as they are: their approval was of the plan as it stood then.");
+  if (changedSinceApproval !== null)
+    log("Show them the lines above as they are: their approval was of the plan as it stood then.");
 }
 
 /**
@@ -198,17 +199,19 @@ export function workClose(folder: string, now: Date, log: Log): void {
     const ready = checkedOn(root, head);
     if (ready === null) throw new Error(NOT_READY);
     const { asked, verdicts } = examine(project, work, log);
-    const { since } = asked;
+    const { changedSinceApproval } = asked;
     const commit = mustGit(root, "rev-parse", "--short", "HEAD");
     const today = dayOf(now);
     const { verified } = ready;
     if (verified.length > 0) log(`passed   the gates of \`honsha work check\` on ${commit}: they are not run again`);
-    const sections = (since?.changes ?? []).filter((line) => !line.startsWith(" ")).map((line) => line.slice(0, -1));
+    const sections = (changedSinceApproval?.changes ?? [])
+      .filter((line) => !line.startsWith(" "))
+      .map((line) => line.slice(0, -1));
     const items = [
       ...(verified.length > 0 ? verified : ["nothing: no module that checks a change is on in this project"]),
-      ...(since === null
+      ...(changedSinceApproval === null
         ? []
-        : [`changed since the plan was approved, in commit ${since.commit}: ${sections.join(", ")}`]),
+        : [`changed since the plan was approved, in commit ${changedSinceApproval.commit}: ${sections.join(", ")}`]),
       ...verdicts.flatMap((each) => each.unproved),
     ];
     const verification = [

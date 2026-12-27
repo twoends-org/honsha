@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { recordUpkeepReview } from "../modules/upkeep/last-review.ts";
-import { CONTEXT_LIMIT } from "./context.ts";
+import { CONTEXT_MAX_CHARS } from "./context.ts";
 import { mustGit } from "./git.ts";
 import { homeFolder, PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
@@ -9,7 +9,7 @@ import {
   commitFile,
   isolateGit,
   joinedProject,
-  placeShared,
+  newSharedHolder,
   shareNothing,
   temporaryFolder,
   temporaryRepository,
@@ -41,7 +41,7 @@ test("in a project that has joined it gives the context and places the guard", (
   const started = startIn(repository);
   assert.equal(started.status, 0);
   assert.match(started.context, /^# Honsha\n/);
-  assert.ok(started.context.length <= CONTEXT_LIMIT);
+  assert.ok(started.context.length <= CONTEXT_MAX_CHARS);
   for (const hook of ["pre-push", "commit-msg", "pre-commit"]) {
     assert.ok(existsSync(join(repository, ".git", "hooks", hook)), hook);
   }
@@ -195,7 +195,7 @@ test("it says that there are lessons where the machine or a shared folder holds 
   writeFileSync(join(repository, "docs", "lessons", "empty.md"), "# Lessons: empty\n");
   const lesson = "# Lessons: shell\n\n## 2026-12-06\n\n- Symptom: a\n- Cause: b\n- Do: c\n";
 
-  const holder = placeShared();
+  const holder = newSharedHolder();
   assert.doesNotMatch(startIn(repository).context, /lessons/);
   writeFileSync(join(holder, "lessons", "shell.md"), lesson);
   assert.match(startIn(repository).context, /^- Earlier work left lessons: /m);

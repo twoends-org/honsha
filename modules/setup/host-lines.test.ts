@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { elsewhereLines, projectLines, readersLine } from "./host-lines.ts";
+import { unknownHostLines, projectLines, readersLine } from "./host-lines.ts";
 import { pipelineLine } from "../quality/pipeline.ts";
 import { asker, HOST_SECONDS, isPipeline, spawner, unknownBy } from "../../base/host.ts";
 import type { SpawnSyncReturns } from "../../base/programs.ts";
@@ -31,8 +31,8 @@ test("the readers that the host names are held against what the profile says of 
 });
 
 test("of a host that the plugin does not know the lines say what the person sees to there", () => {
-  const [protection = "", alerts = ""] = elsewhereLines("trunk", false).map(lineOf);
-  const [readers = ""] = elsewhereLines("trunk", null).map(lineOf);
+  const [protection = "", alerts = ""] = unknownHostLines("trunk", false).map(lineOf);
+  const [readers = ""] = unknownHostLines("trunk", null).map(lineOf);
   assert.match(readers, /^unknown {2}whether anyone can read the repository: .* The person says it in the profile/);
   assert.match(
     protection,

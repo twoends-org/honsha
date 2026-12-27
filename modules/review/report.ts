@@ -4,6 +4,7 @@
 import { countFindings, findingsLine, type Report, reportText } from "../../base/findings.ts";
 import { isObject } from "../../base/json.ts";
 import { fencesIn, laidOut } from "../../base/markdown.ts";
+import type { Asked } from "../../base/module.ts";
 import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
 import { asSection, oneLine, shownName, withoutFolders } from "../../base/text.ts";
 
@@ -38,11 +39,11 @@ export function parseReport(answer: string): Report {
       `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}"`,
     );
   }
-  const { findings, graveBefore, failing } = countFindings(text);
+  const { findings, hasGravePreExisting, failing } = countFindings(text);
   const unmet = numbered(partOf(text, "Criteria")).some((each) => NOT_MET.test(each.text));
   const fails = failing ? "finding" : unmet ? "criterion" : null;
   const overruled = verdict === "pass" ? fails : null;
-  return { verdict: overruled === null ? verdict : "fail", commit, findings, graveBefore, overruled };
+  return { verdict: overruled === null ? verdict : "fail", commit, findings, hasGravePreExisting, overruled };
 }
 
 interface Numbered {
@@ -73,9 +74,9 @@ interface Unverified {
   answered: boolean;
 }
 
-/** `count` is of all the criteria, verified or not. */
 export interface CriteriaStanding {
-  count: number;
+  /** Of all the criteria, verified or not. */
+  total: number;
   unverified: Unverified[];
 }
 
@@ -99,7 +100,7 @@ export function verifiedCriteria(report: string, criteria: string[], folders: st
     if (open === undefined) return [];
     return [{ ...left, reason: oneLine(withoutFolders(open.text, folders)), answered: true }];
   });
-  return { count: asked.length, unverified };
+  return { total: asked.length, unverified };
 }
 
 export interface PackInput {
@@ -133,8 +134,7 @@ export interface PackInput {
   files: string[];
   /** What the person wrote or approved, by heading. */
   sections: [string, string][];
-  /** What is asked now and was not when the person approved it, or null where it is the same. */
-  since: { commit: string; changes: string[] } | null;
+  changedSinceApproval: Asked["changedSinceApproval"];
   cards: string[];
 }
 
@@ -143,7 +143,7 @@ export interface PackInput {
  * the change.
  */
 export function renderPack(input: PackInput): string {
-  const { earlier, since } = input;
+  const { earlier, changedSinceApproval } = input;
   return [
     `# Review pack: ${input.name}, round ${input.round}`,
     "",
@@ -196,17 +196,17 @@ export function renderPack(input: PackInput): string {
     "## The change, as the person asked for it and approved it",
     "",
     ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", body.trim(), ""]),
-    ...(since === null
+    ...(changedSinceApproval === null
       ? []
       : [
           "### Changed since the plan was approved",
           "",
-          `The plan was first approved in commit ${since.commit}. Since then the sections above have changed: the`,
+          `The plan was first approved in commit ${changedSinceApproval.commit}. Since then the sections above have changed: the`,
           "lines after `-` went, and those after `+` came. Where less is asked now than was approved, and the",
           "sections above do not give that as the person's decision, with its day, it is a finding.",
           "",
           "```",
-          ...since.changes,
+          ...changedSinceApproval.changes,
           "```",
           "",
         ]),

@@ -4,7 +4,7 @@
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { askingOrigin, git, mustGit, mustGitNames, tryGit } from "../../base/git.ts";
-import type { Merge } from "../../base/module.ts";
+import type { ConflictMender } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
@@ -50,7 +50,7 @@ function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
 }
 
 /** Mends and stages what a module knows how to mend, and gives a line for each conflict that is left to the session. */
-function mendConflicts(root: string, merges: Merge[], log: Log): string[] {
+function mendConflicts(root: string, merges: ConflictMender[], log: Log): string[] {
   const left: string[] = [];
   for (const [path, stages] of unmergedFiles(root)) {
     const shown = shownName(path);

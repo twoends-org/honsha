@@ -98,10 +98,10 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
     say(`left     what merged works left: git could not read ${defaultBranch}, the works' branches or the worktrees`);
     return lines;
   }
-  const loose = new Map<string, Worktree[]>();
+  const detachedByCommit = new Map<string, Worktree[]>();
   for (const tree of trees) {
     if (tree.main || tree.branch !== null || tree.head === null) continue;
-    loose.set(tree.head, [...(loose.get(tree.head) ?? []), tree]);
+    detachedByCommit.set(tree.head, [...(detachedByCommit.get(tree.head) ?? []), tree]);
   }
   const done = new Set(
     files
@@ -144,10 +144,10 @@ export function clearMerged(root: string, defaultBranch: string, log: Log): numb
       continue;
     }
     const onIt = trees.find((each) => each.branch === ref);
-    const atTip = onIt === undefined ? (loose.get(commit) ?? []) : [];
+    const atTip = onIt === undefined ? (detachedByCommit.get(commit) ?? []) : [];
     // They are taken for this work alone, whether they go or stay: another branch at the same commit is then cleared as
     // if no worktree stood there.
-    if (onIt === undefined) loose.delete(commit);
+    if (onIt === undefined) detachedByCommit.delete(commit);
     if (atTip.length > 1 || (atTip.length === 1 && commit === tip)) {
       const why =
         atTip.length > 1

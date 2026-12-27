@@ -53,7 +53,7 @@ export function askedOf({ root, profile }: Project, log: Log): Asked {
     change: { name: work.name, base: base.commit, baseBranch: base.branch, account: [work.path] },
     sections: ASKED_SECTIONS.map((heading) => [heading, (parsed.sections.get(heading) ?? []).join("\n").trim()]),
     criteria: parsed.sections.get("Acceptance criteria") ?? [],
-    since: sinceApproval(root, base.commit, work),
+    changedSinceApproval: sinceApproval(root, base.commit, work),
     readByAll: lane === "planned" ? "the planned lane, whose changes every reviewer reads" : null,
     unreviewed:
       lane === "quick"

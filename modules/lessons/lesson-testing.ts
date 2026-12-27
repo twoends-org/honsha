@@ -5,7 +5,7 @@ import { rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { homeFolder } from "../../base/paths.ts";
-import { joinedProject, placeShared } from "../../base/testing.ts";
+import { joinedProject, newSharedHolder } from "../../base/testing.ts";
 import { workNew } from "../flow/open.ts";
 import { topicsOf } from "./lesson.ts";
 import { parseTopic, type Store } from "./lessons.ts";
@@ -49,7 +49,7 @@ export function forgetMachineLessons(): void {
 export function projectWithWork(): { repository: string; holder: string } {
   const repository = joinedProject();
   forgetMachineLessons();
-  const holder = placeShared();
+  const holder = newSharedHolder();
   workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
   return { repository, holder };
 }

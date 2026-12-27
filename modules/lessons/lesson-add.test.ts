@@ -6,7 +6,7 @@ import {
   commitFile,
   isolateGit,
   joinedProject,
-  placeShared,
+  newSharedHolder,
   shareLessons,
   shareNothing,
   temporaryFolder,
@@ -43,7 +43,7 @@ function joinedHolder(): string {
 test("a lesson of the repository that is added after a round passed is said to be read by nobody, unless the person asked for it", () => {
   const repository = joinedProject();
   forgetMachineLessons();
-  placeShared();
+  newSharedHolder();
   workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, "0001-add-login");
   commitFile(repository, "src.txt", "one\n");

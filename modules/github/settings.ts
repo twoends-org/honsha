@@ -85,8 +85,8 @@ function send(host: Remembering, method: string, path: string, body?: object): N
   };
 }
 
-/** In milliseconds: for a moment after a change GitHub answers as before it. */
-const WAITS = [500, 1000, 2000, 2000];
+/** For a moment after a change GitHub answers as before it. */
+const WAITS_MS = [500, 1000, 2000, 2000];
 
 const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
@@ -97,7 +97,7 @@ function settling<S extends Setting>(host: Remembering, setting: S, pause: (ms: 
     ...setting,
     read() {
       let is = read();
-      for (const ms of taken ? WAITS : []) {
+      for (const ms of taken ? WAITS_MS : []) {
         if (is !== "no") break;
         pause(ms);
         host.forget();

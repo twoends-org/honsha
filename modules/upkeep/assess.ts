@@ -66,7 +66,7 @@ const answerFile = (root: string, name: string, kind: string): string =>
  * The whole report outlives the change, and the next assessment reads it from whatever worktree it runs in: so it is in
  * the folder that they share.
  */
-const keptAt = (root: string, name: string, kind: string): string =>
+const keptReportFile = (root: string, name: string, kind: string): string =>
   join(sharedStateFolder(root), keptReport(name, kind));
 
 /**
@@ -124,7 +124,7 @@ function readMeta(root: string, name: string): Meta | null {
 }
 
 const notRecorded = (root: string, meta: Meta): string[] =>
-  meta.kinds.filter((kind) => !existsSync(keptAt(root, meta.name, kind)));
+  meta.kinds.filter((kind) => !existsSync(keptReportFile(root, meta.name, kind)));
 
 function underWay(project: Project): { change: OwnChange; meta: Meta } | null {
   const change = keeperOf(project).ownOpen(project, SLUG);
@@ -164,7 +164,7 @@ function heldToReaders(project: Project, readers: typeof askReaders, log: Log): 
 function lastRead(project: Project, assessor: Assessor): AssessmentPack["last"] {
   const last = standingsOf(project).find((each) => each.assessor === assessor)?.last ?? null;
   if (last === null) return null;
-  const kept = last.change === null ? null : keptAt(project.root, last.change, assessor.kind);
+  const kept = last.change === null ? null : keptReportFile(project.root, last.change, assessor.kind);
   if (kept !== null && existsSync(kept)) return { ...last, readAt: slashes(kept) };
   return { ...last, readAt: last.whole ? assessor.report : null };
 }
@@ -263,7 +263,7 @@ export function assessKeep(project: Project, agent: string, answer: string): str
 
 function writeReport(project: Project, meta: Meta, assessor: Assessor, today: string, log: Log): void {
   const { root, profile } = project;
-  const { kind, title, report: place } = assessor;
+  const { kind, reportTitle, report: place } = assessor;
   const file = answerFile(root, meta.name, kind);
   const assessment = parseAssessment(readFileSync(file, "utf8"), assessor);
   if (!meta.head.startsWith(assessment.commit)) {
@@ -272,7 +272,7 @@ function writeReport(project: Project, meta: Meta, assessor: Assessor, today: st
     );
   }
   const report = {
-    title,
+    title: reportTitle,
     kind,
     date: today,
     commit: meta.head,
@@ -281,21 +281,21 @@ function writeReport(project: Project, meta: Meta, assessor: Assessor, today: st
     measured: meta.measured[kind] ?? [],
     folders: machineFolders(root),
   };
-  const kept = keptAt(root, meta.name, kind);
+  const kept = keptReportFile(root, meta.name, kind);
   // Asked before either copy is written: the branch that is assessed may hold the report's place as a link.
   refuseLink(root, place, "a report of an assessment");
-  const held = assessor.confidential ? heldBecause(profile.public, meta.readers) : null;
+  const whyHeld = assessor.confidential ? heldBecause(profile.public, meta.readers) : null;
   mkdirSync(dirname(join(root, place)), { recursive: true });
-  writeFileSync(join(root, place), renderReport({ ...report, held, unsaid: assessor.unsaid }));
+  writeFileSync(join(root, place), renderReport({ ...report, whyHeld, unsaid: assessor.unsaid }));
   // Last, since its being there is what says that the answer is recorded.
   mkdirSync(dirname(kept), { recursive: true });
-  writeFileSync(kept, renderReport({ ...report, held: null }));
+  writeFileSync(kept, renderReport({ ...report, whyHeld: null }));
   rmSync(file);
   log(`recorded ${kind}: ${foundIn(root, meta, kind)}`);
 }
 
 const foundIn = (root: string, meta: Meta, kind: string): string =>
-  countedIn(readFileSync(keptAt(root, meta.name, kind), "utf8")).replace(/^none$/, "no finding");
+  countedIn(readFileSync(keptReportFile(root, meta.name, kind), "utf8")).replace(/^none$/, "no finding");
 
 export function assessRecord(folder: string, today: string, log: Log): void {
   const project = projectAt(folder);
@@ -338,12 +338,12 @@ export function assessRecord(folder: string, today: string, log: Log): void {
     const because = confidential ? heldBecause(profile.public, meta.readers) : null;
     if (because === null) continue;
     log(
-      `${opening(because)}, so what is committed of its ${kind} counts the findings and holds none. Read them in ${slashes(keptAt(root, meta.name, kind))}`,
+      `${opening(because)}, so what is committed of its ${kind} counts the findings and holds none. Read them in ${slashes(keptReportFile(root, meta.name, kind))}`,
     );
     log("and tell them to the person in the session alone: write of them in no committed file.");
   }
   for (const { kind, unsaid } of assessors) {
-    const kept = keptAt(root, meta.name, kind);
+    const kept = keptReportFile(root, meta.name, kind);
     if (unsaid === undefined || saysNone(readFileSync(kept, "utf8"), unsaid)) continue;
     log(
       `The ${kind} assessor saw something of the security, and no commit holds it. Read it under "${unsaid}" in ${slashes(kept)}`,

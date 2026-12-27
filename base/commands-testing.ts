@@ -8,8 +8,8 @@ import { pathToFileURL } from "node:url";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { temporaryFolder } from "./testing.ts";
 
-/** The address of `programs.ts`, quoted, for the scripts that these tests write. */
-export const PROGRAMS = JSON.stringify(pathToFileURL(join(PLUGIN_ROOT, "base", "programs.ts")).href);
+/** Quoted, for the scripts that these tests write. */
+export const PROGRAMS_IMPORT = JSON.stringify(pathToFileURL(join(PLUGIN_ROOT, "base", "programs.ts")).href);
 
 /** The program hangs in another that it starts, which writes its process id in `file`. */
 export function hanging(): { command: string; file: string } {
@@ -18,7 +18,7 @@ export function hanging(): { command: string; file: string } {
   const file = join(folder, "pid");
   writeFileSync(
     program,
-    `import { spawnSync } from ${PROGRAMS};
+    `import { spawnSync } from ${PROGRAMS_IMPORT};
 import { renameSync, writeFileSync } from "node:fs";
 if (process.argv[2] === "in") {
   writeFileSync(${JSON.stringify(`${file}.new`)}, String(process.pid));

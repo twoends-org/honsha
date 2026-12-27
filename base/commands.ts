@@ -46,19 +46,18 @@ export const NO_SHELL = "none was found beside git. Tell the person, who install
 export type Ended = { status: number } | { status: null; started: boolean; why: string };
 
 /**
- * The command is the project's own, so it runs with the host's environment. Past `limit`, in milliseconds, `sh` is
- * stopped with what it started, and so it is where this process, or on Windows the one that launched it, is ended
- * meanwhile.
+ * The command is the project's own, so it runs with the host's environment. Past `limitMs`, `sh` is stopped with what it
+ * started, and so it is where this process, or on Windows the one that launched it, is ended meanwhile.
  */
 export function runInShell(
   root: string,
   command: string,
   logFile: string,
-  { shell = shellOn(root), limit }: { shell?: string | null; limit?: number } = {},
+  { shell = shellOn(root), limitMs }: { shell?: string | null; limitMs?: number } = {},
 ): Ended {
   if (shell === null) return { status: null, started: false, why: `there is no \`sh\` for it: ${NO_SHELL}` };
   const launcher = process.platform === "win32" ? process.ppid : 0;
-  const words = [shell, SCRIPT, String(limit ?? 0), String(process.pid), String(launcher)];
+  const words = [shell, SCRIPT, String(limitMs ?? 0), String(process.pid), String(launcher)];
   const { stdout, error } = spawnSync(process.execPath, [join(import.meta.dirname, "supervise.ts"), ...words], {
     cwd: root,
     encoding: "utf8",
@@ -74,7 +73,7 @@ export function runInShell(
     return {
       status: null,
       started: true,
-      why: `it had not ended after ${(limit ?? 0) / 1000} s, and \`sh\` was stopped`,
+      why: `it had not ended after ${(limitMs ?? 0) / 1000} s, and \`sh\` was stopped`,
     };
   if (ended.error !== null) return { status: null, started: false, why: `the shell did not start: ${ended.error}` };
   return ended.status === null ? { status: null, started: true, why: "a signal ended it" } : { status: ended.status };

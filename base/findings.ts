@@ -16,8 +16,8 @@ export interface Report {
   /** The commit that the report says it read, as the reviewer wrote it. */
   commit: string;
   findings: Record<Severity, number>;
-  /** Whether it names a critical or high hole that was there before the change. */
-  graveBefore: boolean;
+  /** Grave is critical or high. */
+  hasGravePreExisting: boolean;
   /**
    * What fails the change although the first line says `pass`, a finding or a criterion that is not met: `verdict` is
    * then `fail`. Null where nothing does.
@@ -25,7 +25,7 @@ export interface Report {
   overruled: "finding" | "criterion" | null;
 }
 
-export interface Counted extends Pick<Report, "findings" | "graveBefore"> {
+export interface Counted extends Pick<Report, "findings" | "hasGravePreExisting"> {
   /** Whether a finding of medium severity or more is of the change itself, which fails it whatever the first line says. */
   failing: boolean;
 }
@@ -34,7 +34,7 @@ export interface Counted extends Pick<Report, "findings" | "graveBefore"> {
 export function countFindings(text: string): Counted {
   const counted: Counted = {
     findings: { critical: 0, high: 0, medium: 0, low: 0 },
-    graveBefore: false,
+    hasGravePreExisting: false,
     failing: false,
   };
   for (const [, found = "", before] of text.matchAll(
@@ -44,7 +44,7 @@ export function countFindings(text: string): Counted {
     if (severity === undefined) continue;
     counted.findings[severity] += 1;
     if (before === undefined && severity !== "low") counted.failing = true;
-    if (before !== undefined && (severity === "critical" || severity === "high")) counted.graveBefore = true;
+    if (before !== undefined && (severity === "critical" || severity === "high")) counted.hasGravePreExisting = true;
   }
   return counted;
 }

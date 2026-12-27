@@ -67,7 +67,7 @@ const security: Module = {
       kind: "security",
       what: "the security",
       report: "docs/security/assessment.md",
-      title: "Security assessment",
+      reportTitle: "Security assessment",
       headings: ["Summary", "Findings", "Weak points", "Not read"],
       days: (at) => settingsOf(at).securityAssessmentDays,
       measure: (at, folder) => project().scansOf(at, folder),

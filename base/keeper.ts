@@ -73,7 +73,7 @@ export function writeRequest(project: Project, text: string): void {
 }
 
 /** Holds the name of a change that a command of the plugin is making, until it is committed. */
-const ownFile = (root: string, slug: string): string => join(stateFolder(root), `own-${slug}`);
+const ownNameFile = (root: string, slug: string): string => join(stateFolder(root), `own-${slug}`);
 
 const ownName = (root: string, slug: string): string => `${slug}-${mustGit(root, "rev-parse", "--short=12", "HEAD")}`;
 
@@ -87,7 +87,7 @@ function ownOf(root: string, slug: string, name: string): OwnChange {
       // Reports that say what the ones before said, word for word, leave nothing to commit.
       if (mustGit(root, "status", "--porcelain", "--", ...files) !== "")
         mustGit(root, "commit", "--message", message, "--", ...files);
-      rmSync(ownFile(root, slug), { force: true });
+      rmSync(ownNameFile(root, slug), { force: true });
     },
     next: "wait for the person's yes, then have the commit published as the project publishes a change",
   };
@@ -104,13 +104,13 @@ const plain: Keeper = {
       change: { name: nameHere(project), base: commit, baseBranch: branch, account: [] },
       sections: [["Request", request]],
       criteria: request.split("\n"),
-      since: null,
+      changedSinceApproval: null,
       readByAll: null,
       unreviewed: null,
     };
   },
   ownOpen({ root }, slug) {
-    const file = ownFile(root, slug);
+    const file = ownNameFile(root, slug);
     const name = existsSync(file) ? readFileSync(file, "utf8").trim() : null;
     // One that was left unfinished is not taken up again on another commit: what it measured is of the old one.
     return name === ownName(root, slug) ? ownOf(root, slug, name) : null;
@@ -120,11 +120,11 @@ const plain: Keeper = {
   own({ root }, { slug }) {
     const name = ownName(root, slug);
     mkdirSync(stateFolder(root), { recursive: true });
-    writeFileSync(ownFile(root, slug), `${name}\n`);
+    writeFileSync(ownNameFile(root, slug), `${name}\n`);
     return ownOf(root, slug, name);
   },
   begins:
     "A change is made on a branch of its own, begun before its first commit, or on the default branch where the project publishes from there and origin holds it",
-  passed: null,
+  oncePassed: null,
   elsewhere: "a change of its own",
 };

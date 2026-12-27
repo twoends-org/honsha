@@ -8,7 +8,7 @@ import { keepFirst } from "../../base/answers.ts";
 import { cardsFor } from "../../base/cards.ts";
 import { changedFiles, pathsOf } from "../../base/change.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
-import { heldMeanwhile, passGates, runGates } from "../../base/gates.ts";
+import { heldMeanwhile, mustPassGates, runGates } from "../../base/gates.ts";
 import { commitsArgs, diffArgs, git, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
@@ -54,7 +54,7 @@ import {
   titleOf,
   writeChecks,
 } from "./state.ts";
-import { confidential, reviewersOn, wantedFor } from "./who.ts";
+import { confidentialReviewers, reviewersOn, wantedFor } from "./who.ts";
 
 export function reviewAsk(project: Project, log: Log, text = piped("what the person asked")): void {
   if (isKept(project))
@@ -224,7 +224,7 @@ function readersOfRound(
   readers: typeof askReaders,
   log: Log,
 ): ReadersKept | undefined {
-  const guarded = confidential().filter((agent) => reviewers.includes(agent));
+  const guarded = confidentialReviewers().filter((agent) => reviewers.includes(agent));
   const found = guarded.length === 0 ? undefined : readersFor(project, readers);
   if (found === undefined) return undefined;
   const then = `what the ${guarded.join(" and the ")} leaves open is committed as its count alone, and kept whole on this machine`;
@@ -272,7 +272,7 @@ function standsFor(
 
 function writeRound(
   project: Project,
-  { change, sections, since }: Asked,
+  { change, sections, changedSinceApproval }: Asked,
   record: RoundRecord,
   told: { earlier: Round | null; reasons: string[]; gates: string[]; meanwhile: string[]; files: string[] },
 ): void {
@@ -320,7 +320,7 @@ function writeRound(
       account: change.account,
       files: told.files,
       sections,
-      since,
+      changedSinceApproval,
       cards: cardsFor(profile, record.reviewers),
     }),
   );
@@ -376,7 +376,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   // read.
   const stopped = "the change cannot be reviewed yet";
   const meanwhile = heldMeanwhile(project);
-  const { packed } = passGates(project, change, "before", stopped, log);
+  const { packed } = mustPassGates(project, change, "before", stopped, log);
 
   const found = readersOfRound(project, reviewers, readers, log);
   const record = {
@@ -438,7 +438,7 @@ function recordAnswer(
     );
   if (report.overruled === "criterion")
     log("Its verdict was `pass`, and it answers a criterion with `not met`: the criterion counts, so the round fails.");
-  if (report.graveBefore)
+  if (report.hasGravePreExisting)
     log("It names a critical or high hole that was there before this change: tell the person now.");
   const before = thereBefore(answer);
   if (before > 0) {
@@ -447,7 +447,7 @@ function recordAnswer(
     );
   }
   const because = heldBecause(profile.public, round.readers);
-  if (because !== null && confidential().includes(reviewer)) {
+  if (because !== null && confidentialReviewers().includes(reviewer)) {
     // What a change corrects is published with its correction; what it leaves open would be published alone.
     log(
       `${opening(because)}. So what the ${reviewer} found, and this change does not correct, is told to the person in the session alone:`,

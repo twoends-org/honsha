@@ -102,11 +102,11 @@ const question = (host: string): [string, NodeJS.ProcessEnv] => [
 test("the questions are of the repository of `origin`, whatever other remotes there are, within the limit given", (t) => {
   t.after(() => delete process.env.GH_HOST);
   const told: [string, NodeJS.ProcessEnv | undefined][] = [];
-  const limits: number[] = [];
-  const start: typeof spawner = (command, _, environment) => (args, ms) => {
+  const limitsMs: number[] = [];
+  const start: typeof spawner = (command, _, environment) => (args, limitMs) => {
     told.push([[...command, args[0]].join(" "), environment]);
     if (command[0] === "ssh") return ssh(args[0] ?? "");
-    limits.push(ms);
+    limitsMs.push(limitMs);
     return { status: 0, stdout: "true\n", stderr: "" } as SpawnSyncReturns<string>;
   };
   const repository = temporaryRepository();
@@ -119,7 +119,7 @@ test("the questions are of the repository of `origin`, whatever other remotes th
   };
   assert.deepEqual(toldOf("https://github.com/me/hello.git"), [question("github.com")]);
   assert.deepEqual(toldOf("git@work:me/hello.git"), [["ssh -G work", undefined], question("github.com")]);
-  for (const limit of limits) assert.ok(limit > 50_000 && limit <= 60_000);
+  for (const limitMs of limitsMs) assert.ok(limitMs > 50_000 && limitMs <= 60_000);
 
   mustGit(repository, "remote", "set-url", "origin", "git@broken:me/hello.git");
   assert.deepEqual(asked(repository, 60, start).readers(), {

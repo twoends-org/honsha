@@ -79,8 +79,7 @@ export function parseLcov(text: string, root: string): Coverage {
 }
 
 export interface ChangeCoverage {
-  /** The added lines that the report counts. */
-  counted: number;
+  countedByReport: number;
   run: number;
   missed: [string, number[]][];
   /** The files with added lines that the report does not name, though it names files of the same kind. */
@@ -91,7 +90,7 @@ const kindOf = (path: string): string => /\.[^./]+$/.exec(path)?.[0] ?? "";
 
 export function coverageOfChange(added: Lines, coverage: Coverage): ChangeCoverage {
   const known = new Set([...coverage.keys()].map(kindOf));
-  const result: ChangeCoverage = { counted: 0, run: 0, missed: [], unknown: [] };
+  const result: ChangeCoverage = { countedByReport: 0, run: 0, missed: [], unknown: [] };
   for (const [file, lines] of added) {
     const times = coverage.get(file);
     if (times === undefined) {
@@ -100,7 +99,7 @@ export function coverageOfChange(added: Lines, coverage: Coverage): ChangeCovera
     }
     const counted = [...lines].filter((line) => times.has(line)).toSorted((one, other) => one - other);
     const missed = counted.filter((line) => times.get(line) === 0);
-    result.counted += counted.length;
+    result.countedByReport += counted.length;
     result.run += counted.length - missed.length;
     if (missed.length > 0) result.missed.push([file, missed]);
   }
@@ -108,13 +107,13 @@ export function coverageOfChange(added: Lines, coverage: Coverage): ChangeCovera
 }
 
 /** A change with no line to count passes. */
-export function coverageReaches({ counted, run }: ChangeCoverage, minimum: number): boolean {
-  return run * 100 >= minimum * counted;
+export function coverageReaches({ countedByReport, run }: ChangeCoverage, minimum: number): boolean {
+  return run * 100 >= minimum * countedByReport;
 }
 
 /** Rounded down, so that it never says more than is so. */
-export function percentRun({ counted, run }: ChangeCoverage): number {
-  return counted === 0 ? 100 : Math.floor((run * 100) / counted);
+export function percentRun({ countedByReport, run }: ChangeCoverage): number {
+  return countedByReport === 0 ? 100 : Math.floor((run * 100) / countedByReport);
 }
 
 /** Line numbers in order, as `3-5, 9`. */

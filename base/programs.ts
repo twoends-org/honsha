@@ -7,14 +7,14 @@ export type { SpawnSyncReturns } from "node:child_process";
 
 const kept = new Map<string, unknown>();
 let isReading = false;
-/** Whether a program was started that goes on beside this process, and may change anything at any time. */
-let isAccompanied = false;
+/** It goes on while this process does, and may change anything at any time. */
+let hasProgramBeside = false;
 
 /** Forgets what was kept before the start, since a program may write as it starts, and after it, for what it wrote. */
 const forgetting = <T extends (...args: never[]) => unknown>(start: T, goesOn = false): T =>
   ((...args: Parameters<T>) => {
     if (isReading) return start(...args);
-    if (goesOn) isAccompanied = true;
+    if (goesOn) hasProgramBeside = true;
     kept.clear();
     try {
       return start(...args);
@@ -39,7 +39,7 @@ export function reading<T>(key: string | null, ask: () => T): T {
   isReading = true;
   try {
     const answer = ask();
-    if (key !== null && !isAccompanied) kept.set(key, answer);
+    if (key !== null && !hasProgramBeside) kept.set(key, answer);
     return answer;
   } finally {
     isReading = false;

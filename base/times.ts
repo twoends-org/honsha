@@ -48,7 +48,7 @@ type Kept = ChecksTime | ReviewTime | PublishTime;
 /** Where no `at` is given, the time ended as it is kept. */
 export type New<T> = T extends Kept ? Omit<T, "at" | "platform"> & { at?: string } : never;
 
-const MOST = 500;
+const MOST_KEPT = 500;
 
 export const PLATFORM = `${process.platform} ${process.arch}`;
 
@@ -107,7 +107,7 @@ export function keepTime(root: string, time: New<Kept>, log: Log): void {
     mkdirSync(sharedStateFolder(root), { recursive: true });
     const lines = linesOf(file);
     const line = JSON.stringify({ at: new Date().toISOString(), platform: PLATFORM, ...time });
-    writeFileSync(draft, `${[...lines.slice(1 - MOST), line].join("\n")}\n`);
+    writeFileSync(draft, `${[...lines.slice(1 - MOST_KEPT), line].join("\n")}\n`);
     renameSync(draft, file);
   } catch (error) {
     log(`warning  how long this took is not kept in ${slashes(file)}: ${saidOf(error)}`);

@@ -37,8 +37,8 @@ function tool(each: Tool, say: Report["say"]): boolean {
   return version !== null;
 }
 
-function hookLine(name: string, title: string, state: FoundHook | SeenHook, where: string): string {
-  const { folder, none, own } = elsewhereWords(name, where);
+function hookLine(name: string, title: string, state: FoundHook | SeenHook, hooksAt: string): string {
+  const { folder, none, own } = elsewhereWords(name, hooksAt);
   const placedBy = "`honsha doctor` places the plugin's, and so does the start of a session";
   const lines: Record<FoundHook | SeenHook, string> = {
     none: `missing  ${title}: no ${name} hook is there. ${placedBy}`,

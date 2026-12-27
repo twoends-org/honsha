@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
-import { CONTEXT_LIMIT, startContext } from "./context.ts";
+import { CONTEXT_MAX_CHARS, startContext } from "./context.ts";
 import { hosts } from "./host.ts";
 import { type Profile, BRANCH_LIMIT, defaultProfile, LANGUAGE_LIMIT, parseProfile } from "./profile.ts";
 import { type Project, projectAt, sharedStateFolder } from "./project.ts";
@@ -95,7 +95,7 @@ test("the start context with every line that can enter it at its longest stays u
   assert.match(context, /^- Upkeep due \(record unreadable\)\. /m);
   assert.match(context, /^- `verify` in `honsha\.json` is empty: /m);
   assert.match(context, /^- Assessment due: security \(3653 days old\), quality \(3653 days old\)\. /m);
-  assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
+  assert.ok(context.length <= CONTEXT_MAX_CHARS, `${context.length} characters, over ${CONTEXT_MAX_CHARS}`);
 });
 
 test("where modules are off it stays under its limit, names them, and holds nothing that they give", () => {
@@ -109,7 +109,7 @@ test("where modules are off it stays under its limit, names them, and holds noth
   assert.match(off, /^1\. /m);
   for (const { name } of all) {
     const context = contextOf({ modulesOff: [name] });
-    assert.ok(context.length <= CONTEXT_LIMIT, `${context.length} characters, over ${CONTEXT_LIMIT}`);
+    assert.ok(context.length <= CONTEXT_MAX_CHARS, `${context.length} characters, over ${CONTEXT_MAX_CHARS}`);
     assert.match(context, new RegExp(`Off here, .*: \`${name}\`\\.$`, "m"));
   }
 });

@@ -13,7 +13,7 @@ export interface Supervised {
   error: string | null;
 }
 
-const EVERY_MS = 1000;
+const LOOK_EVERY_MS = 1000;
 
 /** Elsewhere than on Windows the program was started as a group of its own, which `-pid` names. */
 function endTree(pid: number): void {
@@ -33,7 +33,7 @@ function endTree(pid: number): void {
  * `launcher` is the process that waits for `honsha`, or 0 where its end says nothing. On Windows a launcher stays for
  * as long as what it started, so where it is gone the command was interrupted.
  */
-function supervise(shell: string, script: string, limit: number, honsha: number, launcher: number): void {
+function supervise(shell: string, script: string, limitMs: number, honsha: number, launcher: number): void {
   const isWindows = process.platform === "win32";
   const child = spawn(shell, ["-c", script], {
     stdio: "ignore",
@@ -60,19 +60,19 @@ function supervise(shell: string, script: string, limit: number, honsha: number,
     // `honsha` goes first: it would take the end of the command for its answer, and write that down.
     if (isThere(honsha)) process.kill(honsha, "SIGKILL");
     stop();
-  }, EVERY_MS);
+  }, LOOK_EVERY_MS);
   const timer = setTimeout(
     () => {
       late = true;
       if (child.pid !== undefined) endTree(child.pid);
     },
-    limit === 0 ? 2 ** 31 - 1 : limit,
+    limitMs === 0 ? 2 ** 31 - 1 : limitMs,
   );
   child.on("error", (error) => say({ status: null, late, error: error.message }));
   child.on("exit", (status) => say({ status: late ? null : status, late, error: null }));
 }
 
-const [shell = "", script = "", limit = "0", honsha = "0", launcher = "0", apart = ""] = process.argv.slice(2);
+const [shell = "", script = "", limitMs = "0", honsha = "0", launcher = "0", apart = ""] = process.argv.slice(2);
 if (apart === "") {
   // `honsha` waits for the second all the same, which holds the same stdout.
   const again = [import.meta.filename, ...process.argv.slice(2), "apart"];
@@ -82,4 +82,4 @@ if (apart === "") {
     detached: true,
     windowsHide: true,
   }).unref();
-} else supervise(shell, script, Number(limit), Number(honsha), Number(launcher));
+} else supervise(shell, script, Number(limitMs), Number(honsha), Number(launcher));

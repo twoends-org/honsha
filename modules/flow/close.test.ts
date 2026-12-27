@@ -9,7 +9,7 @@ import {
   givenOrigin,
   isolateGit,
   joinedProject,
-  placeShared,
+  newSharedHolder,
   shareNothing,
   temporaryFolder,
   temporaryOrigin,
@@ -59,7 +59,7 @@ test("a repository with no file of Node.js joins, and its first work closes on a
 
 test("a check names the lessons that the work wrote, for the person to say which are for other projects too", () => {
   const repository = joinedProject();
-  placeShared();
+  newSharedHolder();
   open(repository, "add-login");
   lessonAdd(
     repository,
