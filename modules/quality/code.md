@@ -39,7 +39,9 @@ When: you write or change code, in any language. The reviewer holds a change aga
 
 ## Comments and documents
 
-18. A comment says why, or what the code cannot say: a constraint, a trap, a decision. One that repeats the code goes.
+18. Write no comment by default. One is there for what the code cannot say: why, a constraint, a trap, a decision; and it
+    says that in a sentence or two. Where it repeats the code, a name or a type, it goes; where it says what a name
+    should, the name changes.
 19. A document that the change makes untrue is corrected in the same change.
 
 ## Running

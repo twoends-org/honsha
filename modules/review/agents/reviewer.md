@@ -24,12 +24,17 @@ stands at the commit, and never a line of the diff: whoever follows it opens the
 2. What the change does beyond its scope and its approved plan, where the pack holds them.
 3. A behaviour that changed with no test that would fail without the change.
 4. Code, comments or documents that the change makes untrue, the files of `docs/project/` among them.
-5. What breaks the project's conventions (`docs/project/conventions.md`), the first principles or a card in the pack,
+5. Where the pack holds the card on code, each comment that the change adds or rewrites, against that card's rule on
+   comments: one that repeats the code, a name or a type, that says what a name should, or that says at length what a
+   sentence or two would. Say what it repeats, or what can go with nothing lost. One that only moved with its code is not
+   the change's, and one that the project's conventions ask for is judged on its length alone. They are one finding, with
+   the place of each.
+6. What breaks the project's conventions (`docs/project/conventions.md`), the first principles or a card in the pack,
    where the breach has a consequence that you can name.
-6. A lesson that the change adds under `docs/lessons/`, or in a folder of lessons that other projects read: whether it is
+7. A lesson that the change adds under `docs/lessons/`, or in a folder of lessons that other projects read: whether it is
    true, and whether a later reader could follow it into a mistake. Lessons belong to every change's scope, whatever
    the scope names.
-7. Where the pack says that the coverage is measured, what that measure lets through: a file of code that the change adds
+8. Where the pack says that the coverage is measured, what that measure lets through: a file of code that the change adds
    and that no test loads, which it does not count; a line whose behaviour matters and that no test that you read reaches.
 
 Do not report style that a tool checks, nor a preference that no rule states. Name a secret or a person's data by its
@@ -46,9 +51,10 @@ By what the change does once it is merged.
 
 - **critical**: it loses or exposes data, or stops the project, with no simple way back;
 - **high**: in ordinary use a result is wrong, or a check or a refusal lets through what it is there to stop;
-- **medium**: a case that can arise goes wrong, and you say which: what is given, and the wrong result; a changed behaviour or the correction of a finding has no test that would
-  fail without it; a document or a comment tells its reader to rely on what is not so;
-- **low**: the rest, such as names, form, a comment, how a test is written, or a doubt for which you find no such case.
+- **medium**: a case that can arise goes wrong, and you say which: what is given, and the wrong result; a changed
+  behaviour or the correction of a finding has no test that would fail without it; a document or a comment tells its
+  reader to rely on what is not so; a comment that the change adds or rewrites breaks the card's rule on comments;
+- **low**: the rest, such as names, form, how a test is written, or a doubt for which you find no such case.
 
 A part that the project's documents, as they stood before the change, call a safety net against mistakes, and no
 boundary, is judged on ordinary use. A way past it that a line or an input built on purpose takes is a low finding,
