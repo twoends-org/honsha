@@ -6,8 +6,9 @@ import { homedir } from "node:os";
 import { dirname, join, resolve } from "node:path";
 import { kindIn } from "./files.ts";
 import { git, hasBranch } from "./git.ts";
+import { asObject } from "./json.ts";
 import { findProjectRoot, holderOf, noProfileAt, PROFILE_FILE } from "./paths.ts";
-import { guardedIn, isBranchName, offIn, type Profile, profileText, readProfile } from "./profile.ts";
+import { guardedIn, isBranchName, type Key, offIn, type Profile, profileText, readProfile } from "./profile.ts";
 import { allModules } from "./registry.ts";
 
 export type Log = (line: string) => void;
@@ -40,8 +41,10 @@ export function projectAt(folder: string): Project {
   }
   refuseInside(root);
   const profile = readProfile(root);
-  const defaultBranch = defaultFor(root, profile.defaultBranch);
-  return { root, profile: { ...profile, defaultBranch, modulesOff: offFor(root, defaultBranch, profile.modulesOff) } };
+  const into = mergedInto(root);
+  const defaultBranch = defaultFor(root, profile.defaultBranch, into);
+  const modulesOff = offFor(root, defaultBranch, profile.modulesOff, into);
+  return { root, profile: { ...profile, defaultBranch, modulesOff } };
 }
 
 const OF_ORIGIN = "refs/remotes/origin/";
@@ -59,6 +62,17 @@ export class UnknownDefault extends Error {
   }
 }
 
+/** The refs that are here by these patterns, each with the one that it leads to where it is symbolic. */
+function refsWith(root: string, ...patterns: string[]): Map<string, string> {
+  const refs = git(root, "for-each-ref", "--format=%(refname) %(symref)", ...patterns) ?? "";
+  return new Map(
+    refs.split(/\r?\n/).map((line): [string, string] => {
+      const [ref = "", leadsTo = ""] = line.split(" ");
+      return [ref, leadsTo];
+    }),
+  );
+}
+
 /**
  * The ref of the branch that a clone takes for the default one, or null where there is none. Whoever may push a branch may call it
  * `main` or `HEAD`, so only a symbolic `HEAD` of origin counts, and without one `main` or `master` where origin has no
@@ -67,13 +81,7 @@ export class UnknownDefault extends Error {
  */
 function ownDefault(root: string): string | null {
   const usual = USUAL.map((name) => `refs/heads/${name}`);
-  const refs = git(root, "for-each-ref", "--format=%(refname) %(symref)", OF_ORIGIN, ...usual) ?? "";
-  const there = new Map(
-    refs.split(/\r?\n/).map((line): [string, string] => {
-      const [ref = "", leadsTo = ""] = line.split(" ");
-      return [ref, leadsTo];
-    }),
-  );
+  const there = refsWith(root, OF_ORIGIN, ...usual);
   const own = there.get(DEFAULT_OF_ORIGIN) ?? "";
   if (own.startsWith(OF_ORIGIN)) return own;
   const ofOrigin = [...there.keys()].filter((ref) => ref.startsWith(OF_ORIGIN));
@@ -85,6 +93,8 @@ function ownDefault(root: string): string | null {
 
 /** Where a clone keeps the person's word on the branch that they merge into. No push and no fetch carries it. */
 export const SAID_DEFAULT = "honsha.defaultBranch";
+
+const saidDefault = (root: string): string | null => git(root, "config", "--local", "--get", SAID_DEFAULT);
 
 interface MergedInto {
   branch: string;
@@ -100,18 +110,18 @@ function mergedInto(root: string): MergedInto | null {
   if (own === null) return null;
   const known = own.startsWith(OF_ORIGIN);
   const profile = git(root, "show", `${own}:./${PROFILE_FILE}`);
-  const said = known && profile === null ? git(root, "config", "--local", "--get", SAID_DEFAULT) : null;
+  const said = known && profile === null ? saidDefault(root) : null;
   return isBranchName(said)
-    ? { branch: said, profile: mergedProfile(root, said), known }
+    ? { branch: said, profile: profileOn(root, said), known }
     : { branch: own.replace(/^refs\/(?:remotes\/origin|heads)\//, ""), profile, known };
 }
 
-const defaultIn = (into: MergedInto | null): string | null =>
+const defaultIn = (profile: string | null): string | null =>
   // One that is no JSON stands for the default of each key, as it does wherever a guard reads it.
-  into === null || into.profile === null ? null : (guardedIn(into.profile)?.defaultBranch ?? "main");
+  profile === null ? null : (guardedIn(profile)?.defaultBranch ?? "main");
 
 /** The default branch by the profile that the person merged, or null where the branch they merge into holds none. */
-export const mergedDefault = (root: string): string | null => defaultIn(mergedInto(root));
+export const mergedDefault = (root: string): string | null => defaultIn(mergedInto(root)?.profile ?? null);
 
 /**
  * The default branch by the merged profile, and not by the folder's (`named`): a branch could else name itself, and so
@@ -119,9 +129,8 @@ export const mergedDefault = (root: string): string | null => defaultIn(mergedIn
  * one names is not here, so that a change can correct it. Where no profile was merged it is to name the branch that the
  * person merges into, where that is known: git tells it from a proposer's own by nothing else.
  */
-function defaultFor(root: string, named: string): string {
-  const into = mergedInto(root);
-  const merged = defaultIn(into);
+function defaultFor(root: string, named: string, into = mergedInto(root)): string {
+  const merged = defaultIn(into?.profile ?? null);
   if (merged !== null) return merged === named || !hasBranch(root, merged) ? named : merged;
   if (into === null || !into.known || into.branch === named) return named;
   // Whoever holds origin names its branch, and git takes a name that reads as a sentence.
@@ -134,13 +143,13 @@ function defaultFor(root: string, named: string): string {
 }
 
 /**
- * A module is off only where the default branch turns it off too, so that a change that turns one off is held to it
- * until it is merged. Where that branch holds no profile, as when a project joins, the folder's says it, but of those
+ * A module is off only where the merged profile turns it off too, so that a change that turns one off is held to it
+ * until it is merged. Where no profile was merged, as when a project joins, the folder's says it, but of those
  * that have a change read: whoever proposes the profile would else choose that nobody reads it.
  */
-function offFor(root: string, defaultBranch: string, named: string[]): string[] {
+function offFor(root: string, defaultBranch: string, named: string[], into: MergedInto | null): string[] {
   if (named.length === 0) return [];
-  const merged = mergedProfile(root, defaultBranch);
+  const merged = mergedProfile(root, defaultBranch, into);
   if (merged === null) {
     const reading = allModules().filter(({ reviewers }) => reviewers !== undefined);
     return named.filter((name) => reading.every((module) => module.name !== name));
@@ -150,11 +159,34 @@ function offFor(root: string, defaultBranch: string, named: string[]): string[] 
 }
 
 /**
- * The text of the profile on the default branch, on origin's where there is one: what the person merged, and not what a
- * branch alone holds. Null where that branch holds none, or is not there.
+ * The text of the profile that the person merged, and not what a branch alone holds: the default branch's or, where
+ * that one holds none or is only what the folder names, the profile of the branch that they merge into. Null where
+ * neither holds one.
  */
-export function mergedProfile(root: string, defaultBranch: string): string | null {
-  for (const ref of [`refs/remotes/origin/${defaultBranch}`, `refs/heads/${defaultBranch}`]) {
+export function mergedProfile(root: string, defaultBranch: string, into = mergedInto(root)): string | null {
+  const merged = defaultIn(into?.profile ?? null);
+  const held = merged === null || merged === defaultBranch ? profileOn(root, defaultBranch) : null;
+  return held ?? into?.profile ?? null;
+}
+
+/**
+ * What the merged profile says under a key, whatever a change says there: the key's default where it says nothing that
+ * the key admits, and null where no profile was merged, as in a project that is joining.
+ */
+export function mergedValue<Value>({ root, profile }: Project, name: string, key: Key<Value>): Value | null {
+  const merged = mergedProfile(root, profile.defaultBranch);
+  if (merged === null) return null;
+  try {
+    const value = asObject(JSON.parse(merged))[name];
+    return key.isValid(value) ? (value as Value) : key.default;
+  } catch {
+    return key.default;
+  }
+}
+
+/** The text of the profile that a branch holds, origin's where there is one. */
+function profileOn(root: string, branch: string): string | null {
+  for (const ref of [`refs/remotes/origin/${branch}`, `refs/heads/${branch}`]) {
     const held = git(root, "show", `${ref}:./${PROFILE_FILE}`);
     if (held !== null || git(root, "rev-parse", "--verify", "--quiet", ref) !== null) return held;
   }
@@ -199,7 +231,8 @@ export function guardedProject(root: string): Pick<Profile, "modulesOff"> {
   // Each edit and each line of a session waits for this: git is asked only where the answer may change something.
   if (modulesOff.length === 0) return { modulesOff };
   try {
-    return { modulesOff: offFor(root, defaultFor(root, defaultBranch), modulesOff) };
+    const into = mergedInto(root);
+    return { modulesOff: offFor(root, defaultFor(root, defaultBranch, into), modulesOff, into) };
   } catch (error) {
     // No command runs until the clone knows it, and meanwhile nothing that a branch says turns a guard off.
     if (error instanceof UnknownDefault) return { modulesOff: [] };
@@ -216,7 +249,8 @@ export function guardedHost(root: string, name: string): boolean {
   const { defaultBranch, provider } = guardedKeys(root);
   if (provider === null || provider === name) return true;
   try {
-    const merged = mergedProfile(root, defaultFor(root, defaultBranch));
+    const into = mergedInto(root);
+    const merged = mergedProfile(root, defaultFor(root, defaultBranch, into), into);
     if (merged === null) return false;
     const held = guardedIn(merged)?.provider ?? null;
     return held === null || held === name;
@@ -235,6 +269,29 @@ export function guardedDefault(root: string): string {
     if (error instanceof UnknownDefault) return defaultBranch;
     throw error;
   }
+}
+
+/**
+ * Each branch that the person may merge into, for a guard: what the folder's profile names is one of them, and not the
+ * only one, since a change may name another there. The others are the default one of each remote, or a usual name where
+ * the clone does not know origin's, whether it is here or not, the one that the person said, and what the profile on any
+ * of these names.
+ */
+export function guardedBranches(root: string): string[] {
+  const usual = USUAL.flatMap((name) => [OF_ORIGIN + name, `refs/heads/${name}`]);
+  const there = refsWith(root, "refs/remotes/*/HEAD", ...usual);
+  const said = saidDefault(root);
+  const isKnown = Boolean(there.get(DEFAULT_OF_ORIGIN));
+  const refs = [
+    ...[...there.values()].filter((leadsTo) => leadsTo !== ""),
+    ...(isKnown ? [] : usual.filter((ref) => there.has(ref))),
+    ...(said === null ? [] : [OF_ORIGIN + said, `refs/heads/${said}`]),
+  ];
+  const names = refs.flatMap((ref) => [
+    ref.replace(/^refs\/(?:remotes\/[^/]+|heads)\//, ""),
+    defaultIn(git(root, "show", `${ref}:./${PROFILE_FILE}`)),
+  ]);
+  return [...new Set([guardedKeys(root).defaultBranch, ...(isKnown ? [] : USUAL), ...names.filter(isBranchName)])];
 }
 
 /**

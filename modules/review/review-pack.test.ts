@@ -28,10 +28,10 @@ test("a review builds the pack of the change, without the work's file, and names
   assert.match(diff, /\+\+\+ b\/src\.txt/);
   assert.doesNotMatch(diff, /docs\/work/);
   const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
-  assert.match(pack, /### Intent\n\nDo it\./);
-  assert.match(pack, /### Plan\n\nOne step\.\n\nWrites: src\.txt\n\nApproved: "ok"/);
+  assert.match(pack, /### Intent\n\n> Do it\./);
+  assert.match(pack, /### Plan\n\n> One step\.\n>\n> Writes: src\.txt\n>\n> Approved: "ok"/);
   assert.match(pack, /A\tsrc\.txt/);
-  assert.doesNotMatch(pack, /What changed|It is done\.\n\n### Deviations/);
+  assert.doesNotMatch(pack, /What changed|It is done\.\n(?:> ?)?\n(?:> )?### Deviations/);
   assert.match(pack, /^## Card: Code$/m);
   assert.doesNotMatch(pack, /^## Card: Security$/m);
   assert.ok(!existsSync(roundFile(repository, 1, "since.patch")));
@@ -48,7 +48,11 @@ test("the pack's files show each name as the plugin quotes it, and a file that m
   mustGit(repository, "commit", "--message", "chore: move src.txt");
   runReview(repository);
   const pack = readFileSync(roundFile(repository, 1, "pack.md"), "utf8");
-  const files = /^## Files\n\n([\s\S]*?)\n\n## /m.exec(pack)?.[1]?.split("\n") ?? [];
+  const files =
+    /^## Files\n\n([\s\S]*?)\n\n## /m
+      .exec(pack)?.[1]
+      ?.split("\n")
+      .map((line) => line.slice("> ".length)) ?? [];
   assert.deepEqual(files.toSorted(), ['A\t"src/odd\\u007f.js"', 'R100\tsrc.txt\t"moved\\u007f.txt"']);
   assert.doesNotMatch(pack, /\\177/);
 });
@@ -82,7 +86,7 @@ test("the pack holds a change that attributes or a submodule's settings keep out
   both();
   const read = head(repository);
   const files = (round: number): string => readFileSync(roundFile(repository, round, "pack.md"), "utf8");
-  assert.match(files(1), /^A\tpart$/m);
+  assert.match(files(1), /^> A\tpart$/m);
   assert.match(readFileSync(roundFile(repository, 1, "diff.patch"), "utf8"), /^\+one$/m);
 
   const changes = [
@@ -99,6 +103,21 @@ test("the pack holds a change that attributes or a submodule's settings keep out
   }
 });
 
+test("a symbolic link that the commit holds is named in the pack, for the reviewers to open none", () => {
+  const repository = workWithChange();
+  // Git then takes a plain file for the link, on a machine that lets nobody make one too.
+  mustGit(repository, "config", "core.symlinks", "false");
+  writeFileSync(join(repository, "notes"), "../../outside");
+  const target = mustGit(repository, "hash-object", "-w", "notes");
+  mustGit(repository, "update-index", "--add", "--cacheinfo", `120000,${target},notes`);
+  mustGit(repository, "commit", "--message", "chore: link the notes");
+  runReview(repository);
+  assert.match(
+    readFileSync(roundFile(repository, 1, "pack.md"), "utf8"),
+    /^- The repository holds symbolic links, .+:\n {2}- `notes`$/m,
+  );
+});
+
 test("the pack says which of the project's checks run while the reviewers read, and that no word of their end comes", () => {
   const repository = workWithChange();
   const shown = runReview(repository);
@@ -113,6 +132,13 @@ test("the pack says which of the project's checks run while the reviewers read, 
   );
 });
 
+test("a command that holds a backquote does not end what sets it apart in the pack", () => {
+  const repository = workWithChange();
+  commitFile(repository, "honsha.json", '{ "verify": ["echo `pwd`"] }\n');
+  runReview(repository);
+  assert.match(readFileSync(roundFile(repository, 1, "pack.md"), "utf8"), /^ {2}- `` echo `pwd` ``$/m);
+});
+
 test("a change of a project that names no check is not sent to the reviewers", () => {
   const repository = workWithChange();
   commitFile(repository, "honsha.json", "{}\n");
@@ -123,7 +149,7 @@ test("a change of a project that names no check is not sent to the reviewers", (
 test("a sensitive file, or the planned lane, adds the security reviewer", () => {
   const byPath = workWithChange("auth.js");
   const shown = runReview(byPath);
-  assert.match(shown, /Read for security too, because of authentication, sessions or permissions: auth\.js/);
+  assert.match(shown, /Read for security too, because of authentication, sessions or permissions: `auth\.js`/);
   assert.match(shown, /honsha:security-reviewer/);
   const pack = readFileSync(roundFile(byPath, 1, "pack.md"), "utf8");
   assert.match(pack, /^- Read for security too, because of authentication/m);
@@ -159,13 +185,13 @@ test("another work's file, and any other file under the works' folder, is the ch
   commitFile(repository, "docs/work/0001-first.md", "# 0001 First, changed\n");
   commitFile(repository, "docs/work/migrations/1.sql", "create table people (name text);\n");
   const shown = runReview(repository);
-  assert.match(shown, /Read for security too, because of a data schema: docs\/work\/migrations\/1\.sql/);
+  assert.match(shown, /Read for security too, because of a data schema: `docs\/work\/migrations\/1\.sql`/);
   assert.match(shown, /honsha:security-reviewer/);
   const file = (round: number, part: string): string =>
     readFileSync(join(repository, ".git", "honsha", "review", name, `round-${round}`, part), "utf8");
   const pack = file(1, "pack.md");
-  assert.match(pack, /^M\tdocs\/work\/0001-first\.md$/m);
-  assert.match(pack, /^A\tdocs\/work\/migrations\/1\.sql$/m);
+  assert.match(pack, /^> M\tdocs\/work\/0001-first\.md$/m);
+  assert.match(pack, /^> A\tdocs\/work\/migrations\/1\.sql$/m);
   assert.doesNotMatch(pack, /\tdocs\/work\/0002-add-login\.md/);
   const diff = file(1, "diff.patch");
   assert.match(diff, /^\+\+\+ b\/docs\/work\/0001-first\.md$/m);

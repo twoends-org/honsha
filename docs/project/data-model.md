@@ -25,6 +25,7 @@ each key is for and its default.
 | `modulesOff`              | the base       | names of modules, but `setup` and those of a host                                                                                                  |
 | `pointsOff`               | `setup`        | an object: under the name of a point of the standard, of 40 letters at most, the reason, on one line                                               |
 | `publish`                 | `review`       | commands, each on one line                                                                                                                         |
+| `publishChecks`           | `review`       | names of checks of the host, each once, of 100 signs at most and on one line                                                                       |
 | `verify`                  | `quality`      | commands, each on one line                                                                                                                         |
 | `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
 | `coverageMinimum`         | `quality`      | more than 0, and 100 at most                                                                                                                       |
@@ -86,6 +87,9 @@ that holds it, in the same words where nothing was seen.
 made from. By them the next run knows a change that is out, though the push's answer was lost, and git keeps the commits
 that were joined. Every worktree of the clone shares them, and the next publication writes over them.
 
+`refs/honsha/passing` is the commit that waits for the checks of `publishChecks`, on the branch `publish/<its first 12
+signs>` of origin's. Both go once the default branch moved to it, or as another commit is sent in its place.
+
 ### In git's own folder
 
 In the clone's own configuration, `honsha.defaultBranch`: the branch that the person said they merge into, where origin's
@@ -115,8 +119,8 @@ reads.
 | `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }`                                       |
 
 **Seen settings** (`modules/setup/host-seen.ts`): `{ "of": "<mark>", "seen": { "<setting>": { "day", "passing" } } }`, the settings
-that were as the plugin wants them, each with its day and, of a rule, whom it let pass, where the host showed that. The mark is of the address of `origin`
-and of the default branch: for others the record says nothing.
+that were as the plugin wants them, each with its day and, of a rule, whom it let pass, where the host showed that. The mark is of the address of `origin`,
+of the default branch and of the checks that the host is asked to hold it to: for others the record says nothing.
 
 **Review round** (`modules/review/report.ts`): its record holds the number, the commit read (`head`), the base that the
 change was read from (`base`), the reviewers called, and the mark of what was asked (`asked`). Where the host was asked who
@@ -164,6 +168,7 @@ answered to the copy at `asked` (`base/newer.ts`): where it is not there or cann
 
 - A change ends only where its last round passed on that very change, read from the same base, and its gates pass on that
   commit: `honsha work close` and `honsha publish`.
+- `honsha publish` moves the default branch only to a commit on which each check of `publishChecks` passed on the host.
 - With `flow` on, a file is edited only on a work's branch, and once the plan is approved where the lane has one:
   `modules/flow/edits.ts`.
 - A work of the quick lane changes no file that is read for security.

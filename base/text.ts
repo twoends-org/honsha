@@ -33,20 +33,59 @@ const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
 /** Those of `UNSEEN`, and the two that the quoting itself escapes. */
 const QUOTED = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"\\]/u;
 
+/** Each UTF-16 unit by itself, as JSON writes one, so that `JSON.parse` gives the text back. */
+const escaped = (text: string): string =>
+  text.replaceAll(UNSEEN, (each) =>
+    each
+      .split("")
+      .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
+      .join(""),
+  );
+
 /**
  * Quoted as git quotes a name, where it holds a character of `QUOTED`. A joiner and a soft hyphen are format characters
  * too, so a name that a script or an emoji writes with one is quoted.
  */
 export function shownName(name: string): string {
   if (!QUOTED.test(name)) return name;
-  // JSON leaves those from DEL on as they are: here each UTF-16 unit is escaped by itself, as JSON writes one, so that
-  // `JSON.parse` gives the name back.
-  return JSON.stringify(name).replaceAll(UNSEEN, (each) =>
-    each
-      .split("")
-      .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
-      .join(""),
-  );
+  // JSON leaves those from DEL on as they are.
+  return escaped(JSON.stringify(name));
+}
+
+/**
+ * One form for the names that a disk of Windows or of macOS takes for one, while git tells them apart: whatever their
+ * capitals, with `ß` as `ss` and a ligature as its letters, and with an accent composed in one way.
+ */
+export const folded = (name: string): string => name.toLowerCase().toUpperCase().toLowerCase().normalize("NFC");
+
+/**
+ * As code in Markdown, behind more backquotes than the text itself has in a row and on one line, so that nothing in it
+ * ends the span.
+ */
+export function asCode(given: string): string {
+  const text = escaped(given);
+  const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
+  if (longest === 0) return `\`${text}\``;
+  const mark = "`".repeat(longest + 1);
+  return `${mark} ${text} ${mark}`;
+}
+
+/** Every sign that a reader may take for the end of a line ends one here, so that no line of the text is left unquoted. */
+export const quoted = (text: string): string[] =>
+  text.split(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/).map((line) => `> ${line}`.trimEnd());
+
+const BRANCH_SIGNS = 60;
+/** What is not seen, or is seen as a space, as the blank of braille is; and the backtick. */
+const NO_NAME = /[\p{C}\p{Z}\p{Default_Ignorable_Code_Point}\u2800`]/u;
+
+/**
+ * Whoever makes a branch chooses its name, and git takes one that reads as a sentence, by the spaces of other scripts
+ * too. It is set apart as a name, short and on one line, and nothing in it ends the quotation.
+ */
+export function shownBranch(name: string): string {
+  const signs = [...name];
+  const kept = signs.slice(0, BRANCH_SIGNS).map((sign) => (NO_NAME.test(sign) ? "?" : sign));
+  return `\`${kept.join("")}${signs.length > BRANCH_SIGNS ? "…" : ""}\``;
 }
 
 export const opening = (clause: string): string => clause.charAt(0).toUpperCase() + clause.slice(1);

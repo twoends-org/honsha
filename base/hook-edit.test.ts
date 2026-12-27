@@ -155,7 +155,7 @@ test("a profile that is wrong does not switch the guard off", () => {
     writeFileSync(join(repository, "honsha.json"), profile);
     const refused = edit(repository, { file_path: "src/new.ts" });
     assert.equal(refused.status, 2, profile);
-    assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/, profile);
+    assert.match(refused.errors, /^honsha: No work is open: `main` is not a work's branch/, profile);
   }
 });
 

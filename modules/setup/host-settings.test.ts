@@ -36,6 +36,26 @@ test("a pull request is wanted only where the workflow is on", () => {
   assert.deepEqual(words(without), ["ok", "ok", "ok", "ok"]);
 });
 
+test("the checks that a publication waits for are wanted as a rule of the branch, by their names", () => {
+  const { hostFor } = hostWith({ checks: "no" });
+  const profile = { modulesOff: ["flow", "guards"], publishChecks: ["build", "test"] };
+  const { lines } = said(showSettings, joinedProject(profile), hostFor);
+  assert.match(
+    lines.join("\n"),
+    /^missing {2}on Example: the rule that `main` moves only to a commit that passed `build`, `test`\. Without it /m,
+  );
+  // Merged as it is, a check that a change names and that never runs would close the branch to everyone.
+  const project = joinedProject(profile);
+  commitFile(project, "honsha.json", JSON.stringify({ ...profile, publishChecks: ["`never` runs"] }));
+  mustGit(project, "update-ref", "refs/remotes/origin/main", "HEAD~1");
+  assert.match(said(showSettings, project, hostFor).lines.join("\n"), /passed `build`, `test`\. Without/);
+  mustGit(project, "update-ref", "refs/remotes/origin/main", "HEAD");
+  assert.match(said(showSettings, project, hostFor).lines.join("\n"), /passed `` `never` runs ``\. Without/);
+  // No session publishes there, and the key waits for the day when one does.
+  const merging = said(showSettings, joinedProject({ publishChecks: ["build"] }), hostFor).lines;
+  assert.deepEqual(words(merging), ["ok", "ok", "ok", "ok", "ok"]);
+});
+
 test("where one differs the person is given the line that puts it right, and nothing is written", () => {
   const { hostFor, written } = hostWith({ history: "no", warnings: { unknown: "HTTP 500" } });
   const { lines } = said(showSettings, joinedProject(), hostFor);
@@ -59,7 +79,7 @@ test("a setting that the person gave up is said with the reason, asks for no run
   assert.deepEqual(words(lines), ["off", "off", "ok", "ok", "ok"]);
   assert.equal(
     lines[0],
-    "off      on Example: the deletion of a branch once its pull request is merged. The person gave it up (`deletion`): Each branch is kept for the audit.",
+    "off      on Example: the deletion of a branch once its pull request is merged. The person gave it up (`deletion`): `Each branch is kept for the audit.`",
   );
   const { hostFor: other } = hostWith({ deletion: "no" });
   assert.deepEqual(words(said(showSettings, project, other).lines), ["off", "off", "ok", "ok", "ok"]);
@@ -330,6 +350,17 @@ test("what was seen is of one origin and one branch, and of no other, and names 
   const held = JSON.parse(readFileSync(join(project, "honsha.json"), "utf8")) as object;
   commitFile(project, "honsha.json", JSON.stringify({ ...held, defaultBranch: "trunk" }));
   assert.match(alertsIn(project), /^unknown /);
+});
+
+test("what was seen of the rule on the checks is of those that the project named then", () => {
+  const project = joinedProject({ modulesOff: ["flow", "guards"], publishChecks: ["build"] });
+  const stands = (): string =>
+    lineOf(said(showSettings, project, hostWith({ checks: HIDDEN }).hostFor).lines, /moves only to a commit/);
+  seenOn(project, hostWith({}), "2026-12-26");
+  assert.match(stands(), /^ok .+ saw on 2026-12-26/);
+  const held = JSON.parse(readFileSync(join(project, "honsha.json"), "utf8")) as object;
+  commitFile(project, "honsha.json", JSON.stringify({ ...held, publishChecks: ["build", "test"] }));
+  assert.match(stands(), /^unknown /);
 });
 
 test("what was seen in one worktree is said in every other of the clone", () => {

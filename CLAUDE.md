@@ -22,8 +22,13 @@ meet elsewhere is closed here at once, in one session.
 6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
 
 What you notice outside the change, and has no bearing on the security, is one item (`- …`) in `docs/notes.md`, which the
-periodic review reads and empties. A hole in the security, and a weak point that stays as it is, are told to the person at
-once and go in no file and no commit's message: anyone can read this repository.
+periodic review reads and empties.
+
+**A weakness of the security** counts by what anyone who uses the plugin can meet, alone or with others: a change that
+somebody else wrote is ordinary use. Tell the person of it at once, and write it in no file and in no commit's message,
+since anyone can read this repository. A hole is corrected. A weak point that stays, on the person's yes, is declared in the
+README, under "What it does not cover", with what the reader does about it. A way past a guard is neither: `SECURITY.md`
+says what it is.
 
 The commands here run the installed version, which is the last one published: `node base/start.mjs cli <command>` runs the
 one that you are changing. A new key of the profile goes in this repository's own `honsha.json` once the version that

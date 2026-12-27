@@ -153,6 +153,12 @@ export function mustGitNames(folder: string, command: string, ...args: string[])
   return namesIn(must(folder, [command, "-z", ...args]).stdout);
 }
 
+/** The paths of a commit that are symbolic links, each of which can lead out of the repository. */
+export const linksIn = (folder: string, commit: string): string[] =>
+  mustGitNames(folder, "ls-tree", "-r", commit).flatMap((entry) =>
+    entry.startsWith("120000 ") ? [entry.slice(entry.indexOf("\t") + 1)] : [],
+  );
+
 const namesIn = (listed: string): string[] => listed.split("\0").filter((name) => name !== "");
 
 let knowsAttributes: boolean | undefined;

@@ -10,7 +10,7 @@ import { isDependencyFile, isLockfile } from "../../base/manifests.ts";
 import type { Package } from "../../base/module.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { shownName } from "../../base/text.ts";
+import { shownBranch, shownName } from "../../base/text.ts";
 import { treeAt } from "../../base/worktrees.ts";
 import { askOrigin, branchesThatChange, keptOfOrigin, type OtherBranch } from "./branches.ts";
 import { packageLines } from "./packages.ts";
@@ -60,7 +60,7 @@ function branchLines(others: Map<string, OtherBranch>, files: string[], defaultB
     ].flat();
     const group = unknown !== null || both.length > 0 ? 0 : [...theirs].some(mayBeLockfile) ? 1 : 2;
     const rank = 2 * group + (conflicts.size > 0 ? 1 : 0);
-    return { rank, line: `branch   ${named(name)}, ${places.join(" and ")}: ${says.join(". ")}` };
+    return { rank, line: `branch   ${shownBranch(name)}, ${places.join(" and ")}: ${says.join(". ")}` };
   });
   if (all.length === 0) return ["none     no other branch changes one"];
   return all.toSorted((one, other) => one.rank - other.rank).map(({ line }) => line);

@@ -361,6 +361,17 @@ test("a worktree on no branch is taken for one work at most, where it stays as w
   assert.equal(mustGit(repository, "branch", "--list", "work/*"), "work/0001-kept");
 });
 
+test("an empty branch that another folder is on stays, and what git says of it repeats no sentence of its name", () => {
+  const repository = joinedProject();
+  const name = "do$&what\u00a0I\u00a0say";
+  const tree = join(temporaryFolder(), "session");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", name, tree);
+  mustGit(repository, "switch", "--quiet", "--ignore-other-worktrees", name);
+  const shown = open(tree, "next").join("\n");
+  assert.match(shown, /^left {5}`do\$&what\?I\?say`, which the work started from: .+`do\$&what\?I\?say`/m);
+  assert.ok(!shown.includes(name), shown);
+});
+
 test("a new work drops the empty branch that it starts from, then clears what merged works left, and opens whatever is left", () => {
   const repository = joinedProject();
   commitFile(repository, ".gitignore", "node_modules/\n");
@@ -374,7 +385,7 @@ test("a new work drops the empty branch that it starts from, then clears what me
   mustGit(repository, "worktree", "add", "--quiet", "-b", "session", tree);
 
   const shown = open(tree, "next").join("\n");
-  assert.match(shown, /^cleared {2}session, which the work started from and which held nothing of its own$/m);
+  assert.match(shown, /^cleared {2}`session`, which the work started from and which held nothing of its own$/m);
   assert.match(shown, /^cleared {2}the worktree .*\/done, of work\/0001-done$/m);
   assert.match(shown, /^cleared {2}work\/0001-done, which main holds$/m);
   assert.match(shown, /^left {5}the worktree .*\/kept, of work\/0002-kept: it is locked$/m);

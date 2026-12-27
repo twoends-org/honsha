@@ -4,7 +4,7 @@ import { git } from "../../base/git.ts";
 import { type Answer, type Ask, asker, spawner, unknownBy } from "../../base/host.ts";
 import type { Asking, Proposal } from "../../base/module.ts";
 import { alertsBy, codeAlertsBy } from "./alerts.ts";
-import { either, REPOSITORY, settingsBy } from "./settings.ts";
+import { checkBy, either, REPOSITORY, settingsBy } from "./settings.ts";
 
 /** A GitHub Enterprise server is known only by a name that says so, as `github.example.com`. */
 export function isGitHub(address: string): boolean {
@@ -75,7 +75,8 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
       : asker(start(["gh", "api"], root, origin), seconds);
   return {
     readers: () => either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone"),
-    settings: (branch) => settingsBy(ask, branch),
+    settings: (branch, checks) => settingsBy(ask, branch, checks),
+    check: (commit, name) => checkBy(ask, commit, name),
     vulnerabilities: () => alertsBy(ask),
     codeAlerts: () => codeAlertsBy(ask),
   };

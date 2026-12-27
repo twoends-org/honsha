@@ -4,6 +4,7 @@ import { readFileSync } from "node:fs";
 import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
+import { shownBranch } from "../../base/text.ts";
 import { askedChanges, isApproved, nameOfBranch, WORK_FOLDER } from "./work-file.ts";
 
 export interface CurrentWork {
@@ -19,7 +20,9 @@ export function currentWork(root: string): CurrentWork {
   const branch = git(root, "branch", "--show-current") ?? "";
   const name = nameOfBranch(branch);
   if (name === null)
-    throw new Error(`${branch || "this"} is no work's branch: a work is opened with \`honsha work new\``);
+    throw new Error(
+      `${branch === "" ? "this" : shownBranch(branch)} is no work's branch: a work is opened with \`honsha work new\``,
+    );
   const path = `${WORK_FOLDER}/${name}.md`;
   const kind = kindIn(root, path);
   if (kind === "link") {

@@ -371,6 +371,7 @@ const PACK = {
   defaultBranch: "main",
   language: "en",
   tracked: [],
+  symbolicLinks: [],
   last: null,
   own: [],
   cards: [],
@@ -388,16 +389,18 @@ test("the pack names the commit, the last report, the folders, what is the asses
     ...PACK,
     language: "it",
     tracked: ["src/auth.js", "README.md"],
+    symbolicLinks: ["docs/notes"],
     last: { ...LAST, readAt: "docs/security/assessment.md" },
     own: ["## Scans", "", "- one", ""],
     cards: ["# Security\n\nWhen: always.\n"],
   });
   assert.match(
     pack,
-    /^# Assessment pack: 0006-assessment, security\n\n- Commit: abcdef1234567890, where the project stood when the assessment began/,
+    /^# Assessment pack: 0006-assessment, security\n\n- What stands behind `>` is quoted, .+\n- Commit: abcdef1234567890, where the project stood when the assessment began/,
   );
   assert.match(pack, /- The last assessment: `docs\/security\/assessment\.md`, made on 2026-11-01 on commit 1234567/);
   assert.match(pack, /- The language of the report's text: `it`\./);
+  assert.match(pack, /^- The repository holds symbolic links, .+:\n {2}- `docs\/notes`$/m);
   assert.match(pack, /## Files by folder\n\n- `\.` \(1\)\n- `src\/` \(1\)\n\n## Scans\n\n- one\n\n## Card: Security\n/);
   assert.match(renderAssessmentPack(PACK), /^- The last assessment: none, this is the first$/m);
 });

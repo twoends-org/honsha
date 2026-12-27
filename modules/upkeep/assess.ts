@@ -7,7 +7,7 @@ import { startLines } from "../../base/agents.ts";
 import { keepFirst } from "../../base/answers.ts";
 import { cardsFor } from "../../base/cards.ts";
 import { refuseLink } from "../../base/files.ts";
-import { mustGit, mustGitNames } from "../../base/git.ts";
+import { linksIn, mustGit, mustGitNames } from "../../base/git.ts";
 import { isObject, readRecord } from "../../base/json.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import type { Assessor, OwnChange } from "../../base/module.ts";
@@ -197,7 +197,7 @@ function begin(project: Project, name: string, assessors: Assessor[], found: Rea
   const folder = assessmentFolder(root, name);
   mkdirSync(folder, { recursive: true });
   const head = mustGit(root, "rev-parse", "HEAD");
-  const tracked = mustGitNames(root, "ls-files");
+  const [tracked, symbolicLinks] = [mustGitNames(root, "ls-files"), linksIn(root, head)];
   const { defaultBranch, language } = profile;
   const measured: Meta["measured"] = {};
   for (const assessor of assessors) {
@@ -207,7 +207,18 @@ function begin(project: Project, name: string, assessors: Assessor[], found: Rea
     const [last, cards] = [lastRead(project, assessor), cardsFor(profile, [assessor.agent])];
     writeFileSync(
       packPath(root, name, assessor.kind),
-      renderAssessmentPack({ name, kind: assessor.kind, head, defaultBranch, language, tracked, last, own, cards }),
+      renderAssessmentPack({
+        name,
+        kind: assessor.kind,
+        head,
+        defaultBranch,
+        language,
+        tracked,
+        symbolicLinks,
+        last,
+        own,
+        cards,
+      }),
     );
     if (said.length > 0) log("");
     for (const line of said) log(line);

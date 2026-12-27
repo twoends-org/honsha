@@ -4,9 +4,9 @@
 import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
-import { isDependencyFile } from "../../base/manifests.ts";
+import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
 import { spawnSync, gitStarterEnvironment } from "../../base/programs.ts";
-import { slashes, shownName } from "../../base/text.ts";
+import { asCode, slashes, shownName } from "../../base/text.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
@@ -52,7 +52,10 @@ export function readGitleaks(status: number | null, report: string | null, read 
   const rules = new Set(leaks.map((leak) => String((leak as { RuleID?: unknown } | null)?.RuleID ?? "unknown rule")));
   return {
     state: "findings",
-    detail: `${plural(leaks.length, "finding")}, by the ${rules.size === 1 ? "rule" : "rules"} ${[...rules].toSorted().join(", ")}`,
+    detail: `${plural(leaks.length, "finding")}, by the ${rules.size === 1 ? "rule" : "rules"} ${[...rules]
+      .toSorted()
+      .map((rule) => asCode(shownName(rule)))
+      .join(", ")}`,
   };
 }
 
@@ -281,10 +284,10 @@ export function scanDependencies(
   // OSV-Scanner passes over a file that git ignores, also where git holds it or it is given by its name. `--no-ignore`
   // has it read whatever lies there, as the packages installed, so it is given only where nothing ignored does, as in a
   // copy of a commit.
-  const ignored = ignoredBy(root, "--cached").filter(isDependencyFile);
+  const ignored = ignoredBy(root, "--cached").filter((path) => isDependencyFile(path) && !isPassedOver(path));
   const whole = ignored.length > 0 && ignoredBy(root, "--others").length === 0;
   if (ignored.length > 0 && !whole) {
-    const detail = `git holds and ignores ${ignored.map(shownName).join(", ")}, and ${OSV.name} passes over what git ignores: have .gitignore leave it, or take it out of git`;
+    const detail = `git holds and ignores ${ignored.map((path) => asCode(shownName(path))).join(", ")}, and ${OSV.name} passes over what git ignores: have .gitignore leave it, or take it out of git`;
     writeFileSync(said, `${detail}\n`);
     return { ...base, state: "failed", detail, log: slashes(said) };
   }

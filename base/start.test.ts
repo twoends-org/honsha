@@ -61,7 +61,7 @@ test("on a Node.js that runs the plugin, a script starts as itself, with what it
   });
   const refused = start("hook-edit", { input: edit });
   assert.equal(refused.status, 2);
-  assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/);
+  assert.match(refused.errors, /^honsha: No work is open: `main` is not a work's branch/);
 });
 
 test("a command that is the person's alone is refused in a session, wherever it runs, and starts outside one", () => {

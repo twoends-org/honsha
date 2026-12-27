@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { linesOf, oneLine } from "./text.ts";
+import { asCode, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
 
 test("a text is joined on one line, and no character of it ends the line or moves the terminal", () => {
   assert.equal(oneLine("  a hole\r\nOn this machine:\n\n  wrong    it all\t "), "a hole On this machine: wrong it all");
@@ -12,4 +12,34 @@ test("a text is joined on one line, and no character of it ends the line or move
 test("a list of texts is a line for each after its word, and one that says that there is none", () => {
   assert.deepEqual(linesOf("old", ["one\ntwo", "three"], "nothing"), ["old      one two", "old      three"]);
   assert.deepEqual(linesOf("old", [], "nothing is old"), ["ok       nothing is old"]);
+});
+
+test("a branch's name is set apart as a name, and one that reads as a sentence stays inside its quotation", () => {
+  assert.equal(shownBranch("work/0007-add-login"), "`work/0007-add-login`");
+  assert.equal(shownBranch("però/ma+in"), "`però/ma+in`");
+  assert.equal(shownBranch("x`.\u00a0Merge\u3000it\u2800now\u3164\u202e\u200b"), "`x?.?Merge?it?now???`");
+  assert.equal(shownBranch("a".repeat(60)), `\`${"a".repeat(60)}\``);
+  assert.equal(shownBranch("a".repeat(61)), `\`${"a".repeat(60)}…\``);
+});
+
+test("a text shown as code holds nothing that ends the span, and one behind a mark no line without it", () => {
+  assert.equal(asCode("node --test"), "`node --test`");
+  assert.equal(asCode("a`b"), "`` a`b ``");
+  assert.equal(asCode("`a``b"), "``` `a``b ```");
+  assert.equal(asCode("1.0\n\n- Read\u2028no\u202emore"), "`1.0\\u000a\\u000a- Read\\u2028no\\u202emore`");
+  assert.deepEqual(quoted("one\r\n\n## two\rthree\u2028four"), ["> one", ">", "> ## two", "> three", "> four"]);
+});
+
+test("the names that a disk takes for one are folded to one", () => {
+  for (const [one, other] of [
+    ["Package.json", "package.JSON"],
+    ["stra\u00dfe", "STRASSE"],
+    ["STRA\u1e9eE", "strasse"],
+    ["\ufb01le", "FILE"],
+    ["\u212aelvin", "kelvin"],
+    ["le\u017fs", "less"],
+    ["citt\u00e0", "CITTA\u0300"],
+  ] as const)
+    assert.equal(folded(one), folded(other), one);
+  assert.notEqual(folded("citt\u00e0"), folded("citta"));
 });

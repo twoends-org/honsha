@@ -2,7 +2,7 @@
 
 import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
-import { shownName } from "../../base/text.ts";
+import { asCode, folded, shownName } from "../../base/text.ts";
 
 /**
  * No path of git holds it, so a hyphen of the path's own parts no word but where the list has one: `cost-per-mission`
@@ -22,13 +22,16 @@ function word(words: string): RegExp {
 
 /**
  * Parts the words that capitals and digits join, so that `AuthService`, `JWTValidator` and `oauth2` hold the words that
- * `auth_service.py` or `login-form.tsx` would. `ſ` and the sign of the kelvin are the letters that `folded` makes of them.
+ * `auth_service.py` or `login-form.tsx` would. A sign that `folded` makes letters of, as `ß`, stands as those letters.
  */
 function worded(path: string): string {
   const between = `$1${PARTED}$2`;
   return path
-    .replaceAll("\u017f", "s")
-    .replaceAll("\u212a", "K")
+    .replaceAll(/[^\p{ASCII}]/gu, (sign) => {
+      const letters = folded(sign);
+      if (!/^[a-z]+$/.test(letters)) return sign;
+      return sign === sign.toLowerCase() ? letters : letters.toUpperCase();
+    })
     .replaceAll(/([a-z0-9])([A-Z])/g, between)
     .replaceAll(/([A-Z])([A-Z][a-z])/g, between)
     .replaceAll(/([A-Za-z])(\d)/g, between);
@@ -81,9 +84,6 @@ const IN_ANY_CAPITALS = SENSITIVE_NAMES.map(([pattern, reason]): [RegExp, string
   reason,
 ]);
 
-/** By way of the capitals, so that `ſ` counts as the `s` that a disk of macOS takes it for. */
-const folded = (path: string): string => path.toUpperCase().toLowerCase();
-
 export function sensitiveReasons(paths: string[], listed: string[], shown = 3): string[] {
   const byReason = new Map<string, string[]>();
   const add = (reason: string, path: string): void => {
@@ -102,6 +102,9 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
   }
   return [...byReason].map(
     ([reason, files]) =>
-      `${reason}: ${files.slice(0, shown).map(shownName).join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
+      `${reason}: ${files
+        .slice(0, shown)
+        .map((file) => asCode(shownName(file)))
+        .join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
   );
 }

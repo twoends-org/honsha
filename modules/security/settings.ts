@@ -2,7 +2,7 @@
 
 import { isObject } from "../../base/json.ts";
 import { assessmentDaysKey, isInside, isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
-import type { Project } from "../../base/project.ts";
+import { mergedValue, type Project } from "../../base/project.ts";
 
 export interface AcceptedVulnerability {
   /** As the scanner's report gives it: `GHSA-…`, `CVE-…`. */
@@ -51,3 +51,7 @@ export const KEYS = {
 };
 
 export const settingsOf = ({ profile }: Pick<Project, "profile">) => settingsIn(profile, KEYS);
+
+/** A change can write an entry for what it brings in: these are the ones that it did not. */
+export const acceptedBefore = (project: Project): AcceptedVulnerability[] =>
+  mergedValue(project, "acceptedVulnerabilities", ACCEPTED_KEY) ?? [];

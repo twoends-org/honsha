@@ -1,9 +1,10 @@
 #!/bin/sh
 # honsha:pre-push
 # Placed by the Honsha plugin, which rewrites it when its text changes: add nothing here.
-# Refuses a push to the default branch, once the remote has it, and one that is no fast-forward. That branch is the
-# profile's, and the one that the remote names too. A repository without a profile is left alone, and its own earlier
-# hook, kept as `pre-push.own`, runs after this one.
+# Refuses a push to the default branch, once the remote has it, and one that is no fast-forward. That branch is what the
+# profile here names, and what a change to it cannot move: the remote's own, the one that the person said, and what the
+# profile on either names. A repository without a profile is left alone, and its own earlier hook, kept as
+# `pre-push.own`, runs after this one.
 
 root=$(git rev-parse --show-toplevel) || exit 1
 # A symbolic link is no profile: it may lead out of the repository.
@@ -21,11 +22,36 @@ if ! in_folder && ! in_commit; then
   cat >/dev/null
   exit 0
 fi
-branch=$({ { in_folder && cat "$root/honsha.json" 2>/dev/null; } || git show HEAD:honsha.json 2>/dev/null; } |
-  sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
-[ -n "$branch" ] || branch=main
-head=$(git symbolic-ref --quiet --short "refs/remotes/$1/HEAD" 2>/dev/null)
-head=${head#"$1/"}
+# The branch that a profile names, which is `main` where it names none.
+named_by() {
+  named=$(printf '%s\n' "$1" |
+    sed -n 's/.*"defaultBranch"[[:space:]]*:[[:space:]]*"\([^"]*\)".*/\1/p' | head -n 1)
+  printf '%s\n' "${named:-main}"
+}
+guarded=$(named_by "$({ in_folder && cat "$root/honsha.json" 2>/dev/null; } || git show HEAD:honsha.json 2>/dev/null)")
+# Takes a branch of the remote, and what the profile that it holds names.
+guard() {
+  guarded="$guarded $1"
+  if held=$(git show "$2:honsha.json" 2>/dev/null); then guarded="$guarded $(named_by "$held")"; fi
+}
+head=$(git symbolic-ref --quiet "refs/remotes/$1/HEAD" 2>/dev/null)
+if [ -n "$head" ]; then
+  guard "${head#"refs/remotes/$1/"}" "$head"
+else
+  # Of origin's they count whether they are here or not: a clone of one branch alone knows no other.
+  for usual in main master; do
+    if [ "$1" = origin ] || git rev-parse --verify --quiet "refs/remotes/$1/$usual" >/dev/null; then
+      guard "$usual" "refs/remotes/$1/$usual"
+    fi
+  done
+fi
+said=$(git config --local --get honsha.defaultBranch 2>/dev/null)
+[ -z "$said" ] || guard "$said" "refs/remotes/$1/$said"
+
+# A branch may be called by a sentence, and a session reads what this prints.
+shown() {
+  printf '`%s`' "$(printf '%s' "${1#refs/heads/}" | LC_ALL=C tr -c 'A-Za-z0-9._/-' '?' | cut -c 1-60)"
+}
 
 is_zero() {
   case "$1" in
@@ -40,15 +66,17 @@ while read -r local_ref local_sha remote_ref remote_sha; do
   if is_zero "$remote_sha"; then
     continue
   fi
-  if [ "$remote_ref" = "refs/heads/$branch" ] || [ "$remote_ref" = "refs/heads/$head" ]; then
-    echo "honsha: a push to ${remote_ref#refs/heads/} is refused. Push a work branch: the person merges." >&2
-    exit 1
-  fi
+  case " $guarded " in
+    *" ${remote_ref#refs/heads/} "*)
+      echo "honsha: a push to $(shown "$remote_ref") is refused. Push a work branch: the person merges." >&2
+      exit 1
+      ;;
+  esac
   if is_zero "$local_sha"; then
     continue
   fi
   if ! git merge-base --is-ancestor "$remote_sha" "$local_sha" 2>/dev/null; then
-    echo "honsha: a push to $remote_ref that is not a fast-forward is refused. If the remote moved, fetch first." >&2
+    echo "honsha: a push to $(shown "$remote_ref") that is not a fast-forward is refused. If the remote moved, fetch first." >&2
     exit 1
   fi
 done <<EOF

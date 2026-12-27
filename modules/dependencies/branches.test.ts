@@ -47,7 +47,7 @@ function withBot(): string {
   return repository;
 }
 
-const BOT = "branch   bot, here: package-lock.json";
+const BOT = "branch   `bot`, here: package-lock.json";
 const IN_CONFLICT = "In conflict with main, so it may be merged already: package-lock.json";
 
 test("another branch that changes a file of dependencies is named, here, on origin or both, with what this work changes too", () => {
@@ -63,13 +63,13 @@ test("another branch that changes a file of dependencies is named, here, on orig
   mustGit(repository, "update-ref", `refs/remotes/origin/work/${WORK}`, "HEAD");
   mustGit(repository, "symbolic-ref", "refs/remotes/origin/HEAD", `refs/remotes/origin/work/${WORK}`);
   assert.deepEqual(run(repository, readsLockfiles).branches, [
-    "branch   work/0002-other, here and on origin: package-lock.json",
-    "branch   bot, on origin: app/go.mod",
+    "branch   `work/0002-other`, here and on origin: package-lock.json",
+    "branch   `bot`, on origin: app/go.mod",
   ]);
   write(repository, "package-lock.json", lockfile({ ms: "2.1.4" }));
   assert.equal(
     run(repository, readsLockfiles).branches[0],
-    "branch   work/0002-other, here and on origin: package-lock.json. This change touches package-lock.json too",
+    "branch   `work/0002-other`, here and on origin: package-lock.json. This change touches package-lock.json too",
   );
 });
 
@@ -121,7 +121,7 @@ test("a branch still open is named by the place to which the default branch move
     mustGit(repository, "mv", "package-lock.json", "web/package-lock.json");
     mustGit(repository, "commit", "--message", "chore: move the lockfile");
   });
-  assert.deepEqual(branchesOf(repository), ["branch   bot, here: web/package-lock.json"]);
+  assert.deepEqual(branchesOf(repository), ["branch   `bot`, here: web/package-lock.json"]);
 });
 
 test("a branch whose change the default branch took and then took back is named: its merge would bring it again", () => {
@@ -139,12 +139,12 @@ test("a branch that takes a lockfile away is named, and so is one that changes o
   mustGit(repository, "rm", "--quiet", "package-lock.json");
   mustGit(repository, "commit", "--message", "chore: take the lockfile away");
   mustGit(repository, "switch", `work/${WORK}`);
-  assert.deepEqual(branchesOf(repository), ["branch   takes-away, here: package-lock.json"]);
+  assert.deepEqual(branchesOf(repository), ["branch   `takes-away`, here: package-lock.json"]);
   mustGit(repository, "branch", "-D", "takes-away");
   onBranch(repository, "binary", "bun.lockb", "\0one");
   onMain(repository, () => commitFile(repository, "bun.lockb", "\0two"));
   assert.deepEqual(branchesOf(repository), [
-    "branch   binary, here: bun.lockb. In conflict with main, so it may be merged already: bun.lockb",
+    "branch   `binary`, here: bun.lockb. In conflict with main, so it may be merged already: bun.lockb",
   ]);
 });
 
@@ -154,7 +154,7 @@ test("a branch that git cannot merge is named with why, and stops no other", () 
   const tree = mustGit(repository, "rev-parse", "broken^{tree}");
   rmSync(join(repository, ".git", "objects", tree.slice(0, 2), tree.slice(2)));
   const [broken = "", ...others] = branchesOf(repository);
-  assert.match(broken, /^branch {3}broken, here: git could not say what its merge changes \(.+\)$/);
+  assert.match(broken, /^branch {3}`broken`, here: git could not say what its merge changes \(.+\)$/);
   assert.ok(broken.includes(tree), broken);
   assert.deepEqual(others, [BOT]);
 });
@@ -187,7 +187,7 @@ test("of a branch that changes many files the line names ten, the lockfiles firs
   mustGit(repository, "switch", `work/${WORK}`);
   const eight = Array.from({ length: 8 }, (_, index) => `p${index + 10}/package.json`).join(", ");
   assert.deepEqual(branchesOf(repository), [
-    `branch   work/${WORK}\u00a0more, here: odd.lock, pnpm-lock.yaml, ${eight}, and 4 more`,
+    `branch   \`work/${WORK}?more\`, here: odd.lock, pnpm-lock.yaml, ${eight}, and 4 more`,
   ]);
 });
 
@@ -197,8 +197,8 @@ test("of the branches that change a lockfile, the one in conflict comes last", (
   onBranch(repository, "a-manifest", "package.json", "{}\n");
   onMain(repository, () => commitFile(repository, "package-lock.json", longLockfile({ p40: "3.0.0" })));
   assert.deepEqual(branchesOf(repository), [
-    "branch   later, here: package-lock.json",
+    "branch   `later`, here: package-lock.json",
     `${BOT}. ${IN_CONFLICT}`,
-    "branch   a-manifest, here: package.json",
+    "branch   `a-manifest`, here: package.json",
   ]);
 });

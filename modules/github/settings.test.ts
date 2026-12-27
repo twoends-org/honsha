@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answer, Ask } from "../../base/host.ts";
-import { either, heldToBy, settingsBy, warningsBy } from "./settings.ts";
+import { checkBy, either, heldToBy, settingsBy, warningsBy } from "./settings.ts";
 
 const printed = (stdout: string) => ({ status: 0, stdout, stderr: "" });
 const failed = (stderr: string) => ({ status: 1, stdout: "", stderr });
@@ -133,7 +133,7 @@ test("the merge and the branch that is deleted are read of the repository, in on
 test("each writes its own fields alone, and what is read after it is asked again", () => {
   const fields = { ...AS_WANTED, allow_merge_commit: true };
   const { ask, asked, written } = gitHub({ [REPOSITORY]: fields });
-  const { squash, deletion } = settingsBy(ask, "main", never);
+  const { squash, deletion } = settingsBy(ask, "main", [], never);
   squash.read();
   assert.equal(squash.write(), null);
   fields.allow_merge_commit = false;
@@ -478,7 +478,7 @@ test("GitHub, which says for a moment what a setting was before its change, is a
   const fields = { ...AS_WANTED, delete_branch_on_merge: false };
   const { ask, asked } = gitHub({ [REPOSITORY]: fields });
   const waited: number[] = [];
-  const { deletion } = settingsBy(ask, "main", (ms) => {
+  const { deletion } = settingsBy(ask, "main", [], (ms) => {
     waited.push(ms);
     fields.delete_branch_on_merge = waited.length === 2;
   });
@@ -490,13 +490,13 @@ test("GitHub, which says for a moment what a setting was before its change, is a
   assert.deepEqual(asked, [REPOSITORY, `PATCH ${REPOSITORY}`, REPOSITORY, REPOSITORY, REPOSITORY]);
 
   fields.delete_branch_on_merge = false;
-  const stays = settingsBy(ask, "main", (ms) => waited.push(ms)).deletion;
+  const stays = settingsBy(ask, "main", [], (ms) => waited.push(ms)).deletion;
   stays.write();
   waited.length = 0;
   assert.equal(stays.read(), "no");
   assert.equal(waited.length, 4);
   const fails = gitHub({ [`PATCH ${REPOSITORY}`]: new Error("gh: Server Error (HTTP 500)"), [REPOSITORY]: fields });
-  const { deletion: refused } = settingsBy(fails.ask, "main", never);
+  const { deletion: refused } = settingsBy(fails.ask, "main", [], never);
   assert.deepEqual(refused.write(), { unknown: "gh: Server Error (HTTP 500)" });
   assert.equal(refused.read(), "no");
 });
@@ -504,11 +504,115 @@ test("GitHub, which says for a moment what a setting was before its change, is a
 test("a change that GitHub does not find is said to be another account's to make, where gh's user is no administrator", () => {
   const why = (admin: unknown) => {
     const { ask } = gitHub({ [`PATCH ${REPOSITORY}`]: NOT_FOUND, [REPOSITORY]: admin });
-    return settingsBy(ask, "main", never).squash.write();
+    return settingsBy(ask, "main", [], never).squash.write();
   };
   assert.deepEqual(why(false), {
     unknown: `${NOT_FOUND.message}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
   });
   assert.deepEqual(why(true), { unknown: NOT_FOUND.message });
   assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND.message });
+});
+
+const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
+
+test("a check stands as its runs on the commit do, and one that failed counts beside one that passed", () => {
+  const commit = "a".repeat(40);
+  const stands = (runs: unknown) => checkBy(gitHub({ [REPOSITORY]: runs }).ask, commit, "check");
+  assert.equal(stands([]), "none");
+  assert.equal(stands([run("queued")]), "running");
+  assert.equal(stands([run("completed", "success"), run("in_progress")]), "running");
+  for (const conclusion of ["success", "neutral", "skipped"])
+    assert.equal(stands([run("completed", conclusion)]), "passed");
+  for (const conclusion of ["failure", "timed_out", "action_required", "stale", null])
+    assert.equal(
+      stands([run("completed", "success"), run("completed", conclusion), run("queued")]),
+      "failed",
+      String(conclusion),
+    );
+  // Whoever opens a pull request with that commit can have a run of theirs cancelled.
+  const cancelled = run("completed", "cancelled");
+  assert.equal(stands([cancelled]), "failed");
+  assert.equal(stands([cancelled, run("completed", "success")]), "passed");
+  assert.equal(stands([run("in_progress"), cancelled]), "running");
+  assert.deepEqual(stands(NOT_FOUND), { unknown: "gh: Not Found (HTTP 404)" });
+  assert.ok(typeof stands({ message: "x" }) === "object");
+  assert.ok(typeof stands([null]) === "object");
+
+  const { ask, asked } = gitHub({ [REPOSITORY]: [run("completed", "success")] });
+  checkBy(ask, commit, "build & test / linux");
+  assert.deepEqual(asked, [
+    `${REPOSITORY}/commits/${commit}/check-runs?check_name=build%20%26%20test%20%2F%20linux&per_page=100`,
+  ]);
+});
+
+const STATUSES = "required_status_checks";
+const requiring = (ruleset_id: number, ...checks: string[]) => ({
+  type: STATUSES,
+  ruleset_id,
+  ruleset_source_type: "Repository",
+  checks,
+});
+const contexts = (...names: string[]) => names.map((context) => ({ context }));
+
+const checksOf = (answers: Record<string, unknown>) =>
+  settingsBy(gitHub(answers).ask, "main", ["build", "test"]).checks;
+
+test("the checks that the branch asks for are read of every ruleset and of the classic protection, each by its name", () => {
+  assert.equal(checksOf({ [RULES]: [requiring(1, "build"), requiring(2, "test", "lint")] }).read(), "yes");
+  assert.equal(checksOf({ [RULES]: [requiring(1, "build")], [CLASSIC]: NOT_PROTECTED }).read(), "no");
+  const classic = { ...PROTECTION, [STATUSES]: { strict: false, contexts: ["test"] } };
+  assert.equal(checksOf({ [RULES]: [requiring(1, "build")], [CLASSIC]: classic }).read(), "yes");
+  const loose = { ...classic, enforce_admins: { enabled: false } };
+  assert.equal(checksOf({ [RULES]: [requiring(1, "build")], [CLASSIC]: loose }).read(), "no");
+  assert.ok(typeof checksOf({ [RULES]: [{ ...requiring(1), checks: null }] }).read() === "object");
+});
+
+const byClassic = (...checks: string[]) => ({ ...PROTECTION, [STATUSES]: { contexts: checks } });
+
+test("whom the rule of the checks lets pass is weighed for each check", () => {
+  const rules = {
+    [RULES]: [requiring(1, "build"), requiring(2, "test")],
+    ...listing(1, []),
+    ...listing(2, [ADMINISTRATORS]),
+  };
+  const administrators = ["whoever administers the repository"];
+  assert.deepEqual(checksOf({ ...rules, [CLASSIC]: NOT_PROTECTED, ...ADMINISTERS }).passing(), administrators);
+  assert.deepEqual(checksOf({ ...rules, [CLASSIC]: byClassic("build"), ...ADMINISTERS }).passing(), administrators);
+  assert.deepEqual(checksOf({ ...rules, [CLASSIC]: byClassic("test"), ...ADMINISTERS }).passing(), []);
+});
+
+test("the rule of the checks is written strict, and joins the checks that the ruleset asks for already", () => {
+  const strict = { strict_required_status_checks_policy: true };
+  const wanted = { type: STATUSES, parameters: { ...strict, [STATUSES]: contexts("build", "test") } };
+  const own = {
+    type: STATUSES,
+    parameters: {
+      strict_required_status_checks_policy: false,
+      do_not_enforce_on_create: true,
+      [STATUSES]: [{ context: "test", integration_id: 5 }],
+    },
+  };
+  // What the person set of it is theirs, and stays.
+  const joined = {
+    type: STATUSES,
+    parameters: { ...own.parameters, [STATUSES]: [{ context: "test", integration_id: 5 }, { context: "build" }] },
+  };
+  for (const [rules, after] of [
+    [null, [wanted]],
+    [HISTORY, [...HISTORY, wanted]],
+    [
+      [own, ...HISTORY],
+      [joined, ...HISTORY],
+    ],
+  ] as const) {
+    const { ask, written } = gitHub({
+      [`${REPOSITORY}/rulesets/7`]: { rules, include: [], exclude: [], bypass_actors: [] },
+      [`${REPOSITORY}/rulesets`]: rules === null ? [] : [7],
+    });
+    assert.equal(settingsBy(ask, "main", ["build", "test"]).checks.write(), null);
+    assert.deepEqual(
+      written.map(([, body]) => (body as { rules: unknown }).rules),
+      [after],
+    );
+  }
 });

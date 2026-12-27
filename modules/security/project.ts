@@ -170,7 +170,7 @@ export function scansOf(project: Project, folder: string): Measured {
             "",
             "From the profile's `acceptedVulnerabilities`, as each stands against the scan of the dependencies.",
             "",
-            ...taken.map((line) => `- ${line}`),
+            ...taken.map((text) => `- ${text}`),
             "",
           ]
         : []),

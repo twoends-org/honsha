@@ -9,6 +9,7 @@ import { git, hasBranch, mustGit, tryGit } from "../../base/git.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { shownBranch } from "../../base/text.ts";
 import { currentWork } from "./current.ts";
 import { catchUp, clearMerged, named } from "./merged.ts";
 import {
@@ -64,8 +65,8 @@ function dropStart(root: string, branch: string, log: Log): void {
   const deleted = tryGit(root, "branch", "--quiet", "--delete", branch);
   log(
     deleted.ok
-      ? `cleared  ${branch}, which the work started from and which held nothing of its own`
-      : `left     ${branch}, which the work started from: ${deleted.output}`,
+      ? `cleared  ${shownBranch(branch)}, which the work started from and which held nothing of its own`
+      : `left     ${shownBranch(branch)}, which the work started from: ${deleted.output.replaceAll(branch, () => shownBranch(branch))}`,
   );
 }
 
@@ -100,17 +101,16 @@ export function workNew(folder: string, { slug, lane, title, reference, now }: N
   const { defaultBranch } = profile;
   const current = git(root, "branch", "--show-current") ?? "";
   const elsewhere = current !== defaultBranch;
+  const here = current === "" ? "no branch" : shownBranch(current);
   const local = `refs/heads/${defaultBranch}`;
   if (elsewhere && (nameOfBranch(current) !== null || git(root, "rev-parse", "--verify", "--quiet", local) === null)) {
-    throw new Error(
-      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}: ${howToStart(defaultBranch)}`,
-    );
+    throw new Error(`a work starts from ${defaultBranch}, and this is ${here}: ${howToStart(defaultBranch)}`);
   }
   catchUp(root, profile, log);
   const own = elsewhere ? Number(mustGit(root, "rev-list", "--count", `${local}..HEAD`)) : 0;
   if (own > 0) {
     throw new Error(
-      `a work starts from ${defaultBranch}, and this is ${current || "no branch"}, with ${own} commit${own === 1 ? "" : "s"} that ${defaultBranch} lacks: ${howToStart(defaultBranch)}`,
+      `a work starts from ${defaultBranch}, and this is ${here}, with ${own} commit${own === 1 ? "" : "s"} that ${defaultBranch} lacks: ${howToStart(defaultBranch)}`,
     );
   }
 

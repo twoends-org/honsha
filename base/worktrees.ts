@@ -4,6 +4,7 @@ import { existsSync, mkdtempSync, realpathSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { isAbsolute, join, relative, resolve, sep } from "node:path";
 import { git, mustGit, tryGit } from "./git.ts";
+import { shownBranch } from "./text.ts";
 
 export interface Worktree {
   /** As git writes it: with forward slashes on every system. */
@@ -63,7 +64,7 @@ function deleteFolder(folder: string): void {
 }
 
 function standing(ref: string | null, commit: string | null): string {
-  if (ref !== null && ref !== "HEAD") return `on ${ref.replace(/^refs\/heads\//, "")}`;
+  if (ref !== null && ref !== "HEAD") return `on ${shownBranch(ref.replace(/^refs\/heads\//, ""))}`;
   return `at ${commit?.slice(0, 7) ?? "no commit"} on no branch`;
 }
 

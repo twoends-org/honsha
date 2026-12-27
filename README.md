@@ -101,6 +101,23 @@ divided into several, that you merge one at a time.
 - **The decisions that nobody can take for you**, as whether to live with a vulnerability that has no correction yet.
   The session brings you each one, with what it recommends.
 
+## What it does not cover
+
+Each of these stays as it is. Know it before you rely on the plugin, above all where you are more than one.
+
+- **A review runs the change that it reads.** The project's checks and tests, as the change itself has them, run on your
+  computer, as you, while the agents read: before anyone said that the change does no harm. Where somebody else wrote it,
+  read it yourself first, or have it reviewed in a container or a virtual machine that holds nothing of yours.
+- **The guards read command lines, and no connector.** They see what a session runs by the tools `Bash` and `PowerShell`,
+  and nothing that it does by a connector or another tool that merges, pushes or changes settings. Give such a tool the
+  right to read alone, and set the rule on the host.
+- **What matters for security is told by the names of the files.** `auth_service.ts` and `AuthService.ts` have the second
+  reader; `authservice.ts`, which runs its words together, and a name in another language do not. Name yours in
+  `sensitivePaths`, in `honsha.json`.
+- **In a private repository what is found of its security is committed whole**, and stays in the history. Before you let
+  anyone else read the repository, correct what the reports say, or begin a new one without that history: to delete the
+  files is not enough.
+
 ## Questions
 
 **What does it cost?** Time and tokens: each round of a review starts one or two agents that read the change. In return,

@@ -27,7 +27,7 @@ import {
 } from "../../base/profile.ts";
 import { defaultOfOrigin, guardedProject, type Log, refuseInside, SAID_DEFAULT } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { slashes, shownName } from "../../base/text.ts";
+import { shownBranch, shownName, slashes } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
@@ -70,13 +70,13 @@ function branchToJoinOn(root: string, said: string | undefined): string {
   const branch = said ?? detectDefaultBranch(root);
   if (!isBranchName(branch)) {
     throw new Error(
-      `the branch that the person merges into reads as ${shownName(branch)}, and the profile takes ${BRANCH_NAME}. ${stop}. ` +
+      `the branch that the person merges into reads as ${shownBranch(branch)}, and the profile takes ${BRANCH_NAME}. ${stop}. ` +
         "They give the branch a name that the profile takes, or name another with `honsha init --branch <name>`",
     );
   }
   const current = git(root, "branch", "--show-current") ?? "";
   if (current !== branch) {
-    const on = current === "" ? "on no branch" : `on ${current}`;
+    const on = current === "" ? "on no branch" : `on ${shownBranch(current)}`;
     throw new Error(
       `the repository is ${on}, and the branch that the person merges into ${said === undefined ? "reads as" : "was given as"} ${branch}: the join starts from that branch. ${stop}. ` +
         (said === undefined

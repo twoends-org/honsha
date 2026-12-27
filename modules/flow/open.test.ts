@@ -114,7 +114,7 @@ test("past 9999 the number takes five digits, and the work is a work as any othe
 test("a work starts from the default branch, in a repository that has a commit", () => {
   const repository = joinedProject();
   open(repository, "first");
-  assert.throws(() => open(repository, "second"), /a work starts from main, and this is work\/0001-first/);
+  assert.throws(() => open(repository, "second"), /a work starts from main, and this is `work\/0001-first`/);
   const empty = temporaryRepository();
   writeFileSync(join(empty, "honsha.json"), "{}\n");
   assert.throws(() => open(empty, "first"), /has no commit yet/);
@@ -142,7 +142,7 @@ test("a work starts from a branch that holds nothing of its own, as a new worktr
   commitFile(busy, "own.txt", "one\n");
   assert.throws(
     () => open(busy, "third"),
-    /^Error: a work starts from main, and this is busy, with 1 commit that main lacks: .*`git switch --detach main`/,
+    /^Error: a work starts from main, and this is `busy`, with 1 commit that main lacks: .*`git switch --detach main`/,
   );
   assert.equal(mustGit(busy, "branch", "--show-current"), "busy");
 });
@@ -247,7 +247,7 @@ test("outside a project, or off a work's branch, the commands say so", () => {
     () => open(temporaryFolder(), "x"),
     /^Error: no honsha\.json at or above .+, up to the top of the repository or worktree that holds it: this repository has not joined the Honsha workflow, and the plugin does nothing in it\. Joining is the person's to ask for, with `\/honsha:join`: run no `honsha init` on your own$/,
   );
-  assert.throws(() => workCheck(joinedProject(), () => {}), /main is no work's branch/);
+  assert.throws(() => workCheck(joinedProject(), () => {}), /`main` is no work's branch/);
 });
 
 test("a check names what the file lacks and what is not committed, and runs no command", () => {

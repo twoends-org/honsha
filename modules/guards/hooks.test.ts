@@ -19,9 +19,10 @@ test("the default branch is the profile's", () => {
   writeFileSync(join(clone, "honsha.json"), '{\n  "defaultBranch": "trunk"\n}\n');
   mustGit(clone, "push", "origin", "main");
   mustGit(clone, "push", "origin", "main:trunk");
+  mustGit(clone, "remote", "set-head", "origin", "trunk");
   commitFile(clone, "second.txt", "two\n");
   assert.ok(tryGit(clone, "push", "origin", "main").ok);
-  assert.match(tryGit(clone, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
+  assert.match(tryGit(clone, "push", "origin", "main:trunk").output, /a push to `trunk` is refused/);
 });
 
 test("the branch that the remote names as its default is refused too, under a profile that names another", () => {
@@ -32,8 +33,50 @@ test("the branch that the remote names as its default is refused too, under a pr
   commitFile(clone, "second.txt", "two\n");
   const push = tryGit(clone, "push", "origin", "main");
   assert.equal(push.ok, false);
-  assert.match(push.output, /a push to main is refused/);
+  assert.match(push.output, /a push to `main` is refused/);
   assert.ok(tryGit(clone, "push", "origin", "main:work/0001-add-login").ok);
+});
+
+const profile = (defaultBranch: string) => `{\n  "defaultBranch": "${defaultBranch}"\n}\n`;
+
+test("a change to the profile that names another branch does not open the one that is merged into", () => {
+  const clone = guardedClone();
+  const pushed = (branch: string): string => tryGit(clone, "push", "origin", `HEAD:${branch}`).output;
+  mustGit(clone, "push", "origin", "main", "main:develop");
+  // The clone does not know yet which branch of origin is its own: a usual name stands for it.
+  commitFile(clone, "honsha.json", profile("work/0001-mine"));
+  assert.match(pushed("main"), /a push to `main` is refused/);
+  mustGit(clone, "remote", "set-head", "origin", "main");
+  mustGit(clone, "config", "honsha.defaultBranch", "develop");
+  assert.match(pushed("develop"), /a push to `develop` is refused/);
+  mustGit(clone, "config", "--unset", "honsha.defaultBranch");
+  // Merged, the profile that names it holds each later change to it.
+  mustGit(clone, "switch", "--quiet", "--create", "merged", "HEAD~1");
+  commitFile(clone, "honsha.json", profile("develop"));
+  mustGit(clone, "update-ref", "refs/remotes/origin/main", "HEAD");
+  mustGit(clone, "switch", "--quiet", "main");
+  assert.match(pushed("develop"), /a push to `develop` is refused/);
+  assert.match(pushed("work/0001-mine"), /new branch/);
+});
+
+test("in a clone of one branch alone, which knows no other of origin's, the usual names are not open", () => {
+  const whole = guardedClone();
+  mustGit(whole, "push", "origin", "main", "main:mine");
+  const clone = join(temporaryFolder(), "one");
+  const origin = mustGit(whole, "remote", "get-url", "origin");
+  mustGit(whole, "clone", "--quiet", "--branch", "mine", "--single-branch", origin, clone);
+  ensureHook(clone, "pre-push");
+  commitFile(clone, "honsha.json", profile("work/0001-mine"));
+  assert.match(tryGit(clone, "push", "origin", "HEAD:main").output, /a push to `main` is refused/);
+});
+
+test("a branch called by a sentence is shown as a name, short and on one line", () => {
+  const clone = guardedClone();
+  const name = `work/0001-a\u00a0\`now\`-${"x".repeat(80)}`;
+  mustGit(clone, "push", "origin", `main:${name}`);
+  mustGit(clone, "commit", "--quiet", "--amend", "--allow-empty", "--message", "chore: another");
+  const { output } = tryGit(clone, "push", "--force", "origin", `main:${name}`);
+  assert.match(output, /a push to `work\/0001-a\?\??\?now\?-x{1,45}` that is not a fast-forward is refused/);
 });
 
 test("a work branch is pushed, and pushed again", () => {
@@ -84,13 +127,13 @@ test("where the repository holds no profile the three hooks refuse nothing, and 
   commitFile(repository, "honsha.json", "{}\n");
   rmSync(join(repository, "honsha.json"));
   assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
-  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
+  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to `main` is refused/);
   // And the branch that it names is still the one that only the person moves.
   commitFile(repository, "honsha.json", '{\n  "defaultBranch": "trunk"\n}\n');
   mustGit(repository, "push", "origin", "main:trunk");
   rmSync(join(repository, "honsha.json"));
   commitFile(repository, "third.txt", "three\n");
-  assert.match(tryGit(repository, "push", "origin", "main:trunk").output, /a push to trunk is refused/);
+  assert.match(tryGit(repository, "push", "origin", "main:trunk").output, /a push to `trunk` is refused/);
 });
 
 test("a profile that the last commit holds as a symbolic link is none to the hooks", () => {
@@ -145,7 +188,7 @@ test("a profile that is a symbolic link in the folder is none to the hooks, and 
   symlinkSync(outside, join(repository, "honsha.json"));
   assert.equal(tryGit(repository, "commit", "--allow-empty", "--message", "Add the form").ok, false);
   mustGit(repository, "commit", "--allow-empty", "--message", "chore: go on");
-  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to main is refused/);
+  assert.match(tryGit(repository, "push", "origin", "main").output, /a push to `main` is refused/);
   assert.ok(tryGit(repository, "push", "origin", "main:trunk").ok);
 });
 

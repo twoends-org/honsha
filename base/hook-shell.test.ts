@@ -154,7 +154,8 @@ test("the guard starts git only for a line that a branch decides on", () => {
   for (const line of ["git status", "gh pr list", 'git commit -m "docs: push"'])
     assert.deepEqual(starts(line), [], line);
   for (const line of ["git push origin work/0001-add-login", "cd x && git -C . push origin v1.2.0"])
-    assert.equal(starts(line).length, 2, line);
+    // The branches that may be the default one, what the person said, the profile there, and the branch it runs on.
+    assert.equal(starts(line).length, 4, line);
 });
 
 test("in a project a line of git's that holds a case inside `$( )` is refused; outside one it goes on", () => {
@@ -220,14 +221,14 @@ test("the branch that the remote names as its default is guarded too, whatever t
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", '{"defaultBranch": "trunk"}\n');
   mustGit(repository, "remote", "add", "origin", remote);
-  mustGit(repository, "push", "origin", "main");
+  mustGit(repository, "push", "origin", "main:develop");
   mustGit(repository, "switch", "--create", "work/0001-add-login");
-  assert.deepEqual(shell(repository, "git push origin work/0001-add-login:main"), { status: 0, errors: "" });
+  assert.deepEqual(shell(repository, "git push origin work/0001-add-login:develop"), { status: 0, errors: "" });
 
-  mustGit(repository, "remote", "set-head", "origin", "main");
-  const refused = shell(repository, "git push origin work/0001-add-login:main");
+  mustGit(repository, "remote", "set-head", "origin", "develop");
+  const refused = shell(repository, "git push origin work/0001-add-login:develop");
   assert.equal(refused.status, 2);
-  assert.equal(refused.errors, "honsha: Only the person moves main: you never push to it.\n");
+  assert.equal(refused.errors, "honsha: Only the person moves develop: you never push to it.\n");
   assert.match(shell(repository, "git push origin HEAD:trunk").errors, /Only the person moves trunk/);
   assert.deepEqual(shell(repository, "git push origin work/0001-add-login"), { status: 0, errors: "" });
 });

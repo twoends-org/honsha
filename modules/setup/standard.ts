@@ -9,7 +9,7 @@ import { kindIn } from "../../base/files.ts";
 import { mustGitNames } from "../../base/git.ts";
 import type { Project } from "../../base/project.ts";
 import { type Line, lineOf, point, pointIn } from "../../base/report.ts";
-import { shownName, slashes } from "../../base/text.ts";
+import { asCode, shownName, slashes } from "../../base/text.ts";
 import { worktrees } from "../../base/worktrees.ts";
 import { DOCUMENTS, isTemplate, PROJECT_DOCS } from "./init.ts";
 import { givenUp, unmergedLines } from "./settings.ts";
@@ -108,7 +108,7 @@ export function withoutGivenUp(lines: Line[], project: Project): Line[] {
     looked.add(name);
     const why = Object.hasOwn(off, name) ? off[name] : undefined;
     if (why === undefined || lineOf(line).startsWith("ok ")) return line;
-    return { ...line, line: `off      ${String(line.title)}: the person gave it up (\`${name}\`): ${why}` };
+    return { ...line, line: `off      ${String(line.title)}: the person gave it up (\`${name}\`): ${asCode(why)}` };
   });
   const others = Object.keys(off).filter((name) => !looked.has(name));
   return [

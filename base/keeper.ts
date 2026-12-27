@@ -2,6 +2,7 @@
 // is on. There a change is the commits of its branch that origin's default branch does not hold, and what was asked is
 // what `writeRequest` wrote.
 
+import { createHash } from "node:crypto";
 import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import type { Base } from "./change.ts";
@@ -42,6 +43,8 @@ function begunOn(root: string, base: string | null): string | null {
   return first === "" ? base : (git(root, "rev-parse", "--verify", "--quiet", `${first}^1`) ?? base);
 }
 
+const BRANCH_SIGNS = 40;
+
 /**
  * The commit is a part of the name, so that a branch that goes on after its change went out does not read what was
  * asked of that change.
@@ -49,7 +52,13 @@ function begunOn(root: string, base: string | null): string | null {
 function nameHere(project: Project): string {
   const branch = git(project.root, "branch", "--show-current") ?? "";
   const commit = begunOn(project.root, startOf(project).commit);
-  return `${branch.replaceAll(/[^A-Za-z0-9._-]/g, "-") || "no-branch"}-${commit?.slice(0, 12) ?? "whole"}`;
+  const plain = branch.replaceAll(/[^A-Za-z0-9._-]/g, "-") || "no-branch";
+  // The name is said wherever the change is, and whoever made the branch chose it. What is cut off tells two apart.
+  const short =
+    plain.length <= BRANCH_SIGNS
+      ? plain
+      : `${plain.slice(0, BRANCH_SIGNS)}-${createHash("sha256").update(branch).digest("hex").slice(0, 8)}`;
+  return `${short}-${commit?.slice(0, 12) ?? "whole"}`;
 }
 
 function baseHere(project: Project): { commit: string; branch: string } {

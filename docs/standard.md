@@ -29,9 +29,10 @@ A setting of the host is given up once the default branch says so.
 | `deletion`       | On the host, a branch deleted once its pull request is merged                                                                                                                                           | What is left is what is still open                                       |
 | `history`        | On the host, a default branch that nobody deletes or rewrites                                                                                                                                           | The guards stop mistakes, and only the host is a boundary                |
 | `pullRequest`    | On the host, with `flow` on, nothing into the default branch but by a pull request                                                                                                                      | The same                                                                 |
+| `checks`         | On the host, without `flow` and `guards` and with `publishChecks` in the profile, a default branch that moves only to a commit that passed those checks                                                 | What is published straight to that branch was checked before it is there |
 | `warnings`       | On the host, the warnings of vulnerable dependencies                                                                                                                                                    | A vulnerability is found in what the project holds already               |
 
-`honsha host` says the last five one by one, and gives the person the line that puts right those that they did not give up.
+`honsha host` says the last six one by one, and gives the person the line that puts right those that they did not give up.
 
 ## Points that a person decides
 

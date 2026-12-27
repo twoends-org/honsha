@@ -5,7 +5,8 @@ import { isDay } from "../../base/days.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
 import { laidOut, replaceEverySection, sectionsOf } from "../../base/markdown.ts";
 import type { Assessor } from "../../base/module.ts";
-import { asSection, opening, shownName, withoutFolders } from "../../base/text.ts";
+import { linkLines, QUOTES } from "../../base/pack.ts";
+import { asCode, asSection, opening, shownName, withoutFolders } from "../../base/text.ts";
 
 export interface LastAssessment {
   /** As `2026-12-06`. */
@@ -45,7 +46,7 @@ export function folderCounts(tracked: string[]): string[] {
   }
   const lines = [...counts]
     .toSorted(([one, some], [other, others]) => others - some || one.localeCompare(other))
-    .map(([folder, count]) => `- \`${shownName(folder)}\` (${count})`);
+    .map(([folder, count]) => `- ${asCode(shownName(folder))} (${count})`);
   if (lines.length <= FOLDERS_SHOWN) return lines;
   return [...lines.slice(0, FOLDERS_SHOWN), `- and ${lines.length - FOLDERS_SHOWN} folders more`];
 }
@@ -57,6 +58,7 @@ export interface AssessmentPack {
   defaultBranch: string;
   language: string;
   tracked: string[];
+  symbolicLinks: string[];
   /**
    * `readAt` is the path of its whole report, or null where that was not committed and this machine does not hold it.
    */
@@ -77,11 +79,13 @@ export function renderAssessmentPack(input: AssessmentPack): string {
   return [
     `# Assessment pack: ${input.name}, ${input.kind}`,
     "",
+    QUOTES,
     `- Commit: ${input.head}, where the project stood when the assessment began`,
     `- The repository: ${input.tracked.length} tracked files`,
     "- The project's own rules and shape: `docs/project/`",
     lastLine(input.last),
     `- The language of the report's text: \`${input.language}\`. Its headings and the words in square brackets stay as the form gives them.`,
+    ...linkLines(input.symbolicLinks),
     "",
     "## Files by folder",
     "",

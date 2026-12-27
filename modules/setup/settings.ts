@@ -1,9 +1,10 @@
 // What a project's profile says of the standard: the points that the person gave up.
 
-import { asObject, isObject } from "../../base/json.ts";
+import { isObject } from "../../base/json.ts";
 import type { Settings } from "../../base/module.ts";
 import { isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
-import { mergedProfile, type Project } from "../../base/project.ts";
+import { mergedValue, type Project } from "../../base/project.ts";
+import { modulesOn } from "../../base/registry.ts";
 
 const POINTS_OFF: Key<Record<string, string>> = {
   default: {},
@@ -22,19 +23,15 @@ const EACH_OF_THE_HOST: Record<keyof Settings, true> = {
   deletion: true,
   history: true,
   pullRequest: true,
+  checks: true,
   warnings: true,
 };
 
 /** In the order in which they are said. */
 export const OF_THE_HOST = Object.keys(EACH_OF_THE_HOST) as (keyof Settings)[];
 
-function givesUp(merged: string, name: string): boolean {
-  try {
-    return Object.hasOwn(asObject(asObject(JSON.parse(merged)).pointsOff), name);
-  } catch {
-    return false;
-  }
-}
+export const awaitedChecks = (project: Project): string[] =>
+  modulesOn(project.profile).flatMap(({ awaits }) => awaits?.(project) ?? []);
 
 interface GivenUp {
   off: Record<string, string>;
@@ -47,12 +44,12 @@ interface GivenUp {
  * anyone who can push may have written what another branch says. Where that branch holds no profile yet, as in a join,
  * the folder's counts.
  */
-export function givenUp({ root, profile }: Project): GivenUp {
-  const { pointsOff } = settingsIn(profile, KEYS);
+export function givenUp(project: Project): GivenUp {
+  const { pointsOff } = settingsIn(project.profile, KEYS);
   const ofTheHost = OF_THE_HOST.filter((name) => Object.hasOwn(pointsOff, name));
   if (ofTheHost.length === 0) return { off: pointsOff, unmerged: new Set() };
-  const merged = mergedProfile(root, profile.defaultBranch);
-  const unmerged = new Set<string>(ofTheHost.filter((name) => merged !== null && !givesUp(merged, name)));
+  const merged = mergedValue(project, "pointsOff", POINTS_OFF);
+  const unmerged = new Set<string>(ofTheHost.filter((name) => merged !== null && !Object.hasOwn(merged, name)));
   return { off: Object.fromEntries(Object.entries(pointsOff).filter(([name]) => !unmerged.has(name))), unmerged };
 }
 

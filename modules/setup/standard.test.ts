@@ -129,7 +129,7 @@ test("a point that the person gave up says so with the reason, unless it is met,
   ];
   assert.deepEqual(withoutGivenUp(lines, project).map(lineOf), [
     "ok       honsha.json",
-    "off      README.md: the person gave it up (`readme`): Nobody else reads it.",
+    "off      README.md: the person gave it up (`readme`): `Nobody else reads it.`",
     "ok       on GitHub: the merge by a squash",
     "missing  the folders: one is there",
     "unknown  `lost`, under `pointsOff` in honsha.json: no point that is looked at here has that name. Correct it where it is mistyped; the name of a point of a module that is off, or of another host, may stay",
@@ -172,7 +172,7 @@ test("the document of the standard names each point that the code looks at, and 
     ),
   );
   // The settings of a host are points by the keys that the contract gives them.
-  const settings = ["squash", "deletion", "history", "pullRequest", "warnings"];
+  const settings = ["squash", "deletion", "history", "pullRequest", "checks", "warnings"];
   const written = readFileSync(join(PLUGIN_ROOT, "docs", "standard.md"), "utf8").matchAll(/^\| `(\w+)`/gm);
   assert.deepEqual([...written].map(([, name]) => name).toSorted(), [...new Set([...named, ...settings])].toSorted());
 });

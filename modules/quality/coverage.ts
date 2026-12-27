@@ -7,7 +7,7 @@ import { pathsOf } from "../../base/change.ts";
 import { diffArgs, mustGit, tryGit } from "../../base/git.ts";
 import type { Change, GateOutcome } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
-import { shownName } from "../../base/text.ts";
+import { asCode, shownName } from "../../base/text.ts";
 import {
   addedLines,
   asRanges,
@@ -93,7 +93,7 @@ export function checksGate(project: Project, log: Log): GateOutcome {
 export function checksTold(project: Project): string[] {
   const { verify } = settingsOf(project);
   if (verify.length === 0) throw new Error(NO_COMMAND);
-  return verify.map((command) => `\`${command}\``);
+  return verify.map(asCode);
 }
 
 function readCoverage(root: string, path: string): Coverage | null {

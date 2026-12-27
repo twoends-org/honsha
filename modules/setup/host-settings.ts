@@ -7,9 +7,9 @@ import type { Asking, Host, NotDone, Rule, Setting, Settings, Unknown } from "..
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { slashes } from "../../base/text.ts";
+import { asCode, slashes } from "../../base/text.ts";
 import { lastSeen, recordSeen, type Seen } from "./host-seen.ts";
-import { givenUp, OF_THE_HOST, unmergedLines } from "./settings.ts";
+import { awaitedChecks, givenUp, OF_THE_HOST, unmergedLines } from "./settings.ts";
 
 /** For all the questions of `honsha host apply` together, which writes each setting and reads it again. */
 const APPLY_SECONDS = 60;
@@ -32,9 +32,12 @@ interface State {
   day?: string;
 }
 
-export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Project, asked: Asking): Wanted[] {
+export function wantedOf({ warnings }: Pick<Host, "warnings">, project: Project, asked: Asking): Wanted[] {
+  const { profile } = project;
   const branch = `\`${profile.defaultBranch}\``;
-  const settings = asked.settings(profile.defaultBranch);
+  const on = modulesOn(profile);
+  const checks = awaitedChecks(project);
+  const settings = asked.settings(profile.defaultBranch, checks);
   const words: Record<keyof Settings, Pick<Wanted, "name" | "without">> = {
     squash: {
       name: "the merge by a squash alone, under the title of the pull request",
@@ -52,10 +55,17 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Proj
       name: `the rule that a change goes into ${branch} by a pull request alone`,
       without: "nothing there stops a push that the guards here miss",
     },
+    checks: {
+      name: `the rule that ${branch} moves only to a commit that passed ${checks.map(asCode).join(", ")}`,
+      without: "a push or a merge can bring there what those checks did not pass",
+    },
     warnings: { name: `the warnings of vulnerable dependencies (${warnings})`, without: BETWEEN },
   };
-  const byPullRequest = modulesOn(profile).some(({ pullRequests }) => pullRequests === true);
-  return OF_THE_HOST.filter((each) => each !== "pullRequest" || byPullRequest).map((key) => ({
+  const unasked = new Set<keyof Settings>([
+    ...(on.some(({ pullRequests }) => pullRequests === true) ? [] : (["pullRequest"] as const)),
+    ...(checks.length > 0 ? [] : (["checks"] as const)),
+  ]);
+  return OF_THE_HOST.filter((each) => !unasked.has(each)).map((key) => ({
     key,
     setting: settings[key],
     ...words[key],
@@ -68,7 +78,7 @@ function askedFor(host: Host, project: Project, asked: Asking, log: Log): Wanted
   for (const line of unmergedLines(given)) log(line);
   return wantedOf(host, project, asked).filter(({ key, name }) => {
     if (!Object.hasOwn(given.off, key)) return true;
-    log(`off      on ${host.label}: ${name}. The person gave it up (\`${key}\`): ${given.off[key]}`);
+    log(`off      on ${host.label}: ${name}. The person gave it up (\`${key}\`): ${asCode(given.off[key] ?? "")}`);
     return false;
   });
 }

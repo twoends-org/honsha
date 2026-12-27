@@ -9,12 +9,11 @@ import { cardsFor } from "../../base/cards.ts";
 import { changedFiles, pathsOf } from "../../base/change.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
 import { heldMeanwhile, mustPassGates, runGates } from "../../base/gates.ts";
-import { commitsArgs, diffArgs, git, mustDiffNames, mustGit } from "../../base/git.ts";
+import { commitsArgs, diffArgs, git, linksIn, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
 import type { Asked } from "../../base/module.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
-import { modulesOn } from "../../base/registry.ts";
 import {
   heldBecause,
   keptReaders,
@@ -55,6 +54,7 @@ import {
   titleOf,
   writeChecks,
 } from "./state.ts";
+import { publishes } from "./settings.ts";
 import { confidentialReviewers, reviewersOn, wantedFor } from "./who.ts";
 
 export function reviewAsk(project: Project, log: Log, text = piped("what the person asked")): void {
@@ -75,9 +75,6 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
 const BEFORE_ROUNDS =
   "Before the first round, look for what most of them fail for: a behaviour that changed, a refusal and a failure too, " +
   "with no test that fails without the change; and a comment, a document or a message that the change made untrue.";
-
-const publishes = ({ profile }: Project): boolean =>
-  modulesOn(profile).every(({ unpublished }) => unpublished === undefined);
 
 function waitingRound(project: Project, reviewer: string): { name: string; round: Round } | null {
   const name = keeperOf(project).open(project)?.name;
@@ -320,6 +317,7 @@ function writeRound(
       meanwhile: told.meanwhile,
       account: change.account,
       files: told.files,
+      symbolicLinks: linksIn(root, head),
       sections,
       changedSinceApproval,
       cards: cardsFor(profile, record.reviewers),

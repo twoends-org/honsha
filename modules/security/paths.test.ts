@@ -98,14 +98,20 @@ test("the profile's paths are sensitive, as files and as folders", () => {
 });
 
 test("capitals tell no two sensitive paths apart, as on the disks that take them for one", () => {
-  for (const path of ["Lessons/deploy.md", "LESSONS/deploy.md", "le\u017f\u017fons/deploy.md"])
+  for (const path of ["Lessons/deploy.md", "LESSONS/deploy.md", "le\u017f\u017fons/deploy.md", "le\u00dfons/deploy.md"])
     for (const entry of ["lessons", "Lessons/", "lessons/Deploy.md"])
       assert.deepEqual(
         sensitiveReasons([path], [entry]),
-        [`listed in the profile's \`sensitivePaths\`: ${path}`],
+        [`listed in the profile's \`sensitivePaths\`: \`${path}\``],
         path,
       );
   assert.deepEqual(sensitiveReasons(["Lessons-old/deploy.md"], ["lessons"]), []);
+  // An accent that is one sign, or a letter and the accent after it: a disk of macOS takes the two for one name.
+  for (const [path, entry] of [
+    ["contabilit\u00e0/iva.ts", "contabilita\u0300"],
+    ["CONTABILITA\u0300/iva.ts", "contabilit\u00e0/"],
+  ] as const)
+    assert.equal(sensitiveReasons([path], [entry]).length, 1, path);
   for (const path of [
     ".ENV",
     ".GitHub/workflows/ci.yml",
@@ -130,6 +136,12 @@ test("capitals tell no two sensitive paths apart, as on the disks that take them
     "src/pa\u017f\u017fword.ts",
     "src/Pa\u017f\u017fwordForm2.ts",
     "src/to\u212aen.ts",
+    "src/pa\u00dfword.ts",
+    "src/PA\u1e9eWORD.ts",
+    "src/myPa\u00dfword.ts",
+    "src/certi\ufb01cate.ts",
+    "Package.json",
+    "PACKAGE-LOCK.JSON",
   ])
     assert.equal(sensitiveReasons([path], []).length, 1, path);
   for (const path of [
@@ -173,7 +185,7 @@ test("a word of two parts is found however a name writes it, and in no longer wo
 test("a name that holds a control character, a double quote or a backslash is shown quoted, so that it ends no line", () => {
   const paths = ["src/a\n## Forged", "src/b\u001b[2J\u009b", 'src/c"d\\e', "src/plain"];
   assert.deepEqual(sensitiveReasons(paths, ["src/"], 4), [
-    'listed in the profile\'s `sensitivePaths`: "src/a\\n## Forged", "src/b\\u001b[2J\\u009b", "src/c\\"d\\\\e", src/plain',
+    'listed in the profile\'s `sensitivePaths`: `"src/a\\n## Forged"`, `"src/b\\u001b[2J\\u009b"`, `"src/c\\"d\\\\e"`, `src/plain`',
   ]);
 });
 
@@ -196,6 +208,6 @@ test("a name that holds a format character or a separator of lines is shown quot
 test("the files of one reason share a line, which names three of them at most", () => {
   const reasons = sensitiveReasons(["a/auth.ts", "b/login.ts", "c/session.ts", "d/password.ts", "e/roles.ts"], []);
   assert.deepEqual(reasons, [
-    "authentication, sessions or permissions: a/auth.ts, b/login.ts, c/session.ts, and 2 more",
+    "authentication, sessions or permissions: `a/auth.ts`, `b/login.ts`, `c/session.ts`, and 2 more",
   ]);
 });

@@ -15,6 +15,8 @@ const SLUG = /^[a-z0-9]+(-[a-z0-9]+)*$/;
 const SLUG_LIMIT = 50;
 // The number is written in four digits, and in as many as it needs past 9999.
 const NAME = /^(\d{4,})-[a-z0-9]+(-[a-z0-9]+)*$/;
+/** Of the number, its hyphen and the slug: a branch made by hand may hold a whole sentence there. */
+const NAME_LIMIT = 10 + SLUG_LIMIT;
 
 export function isLane(value: string): value is Lane {
   return (LANES as readonly string[]).includes(value);
@@ -38,7 +40,7 @@ export const slugOf = (name: string): string => name.replace(/^\d+-/, "");
 
 export function nameOfBranch(branch: string): string | null {
   const name = branch.startsWith(BRANCH_PREFIX) ? branch.slice(BRANCH_PREFIX.length) : "";
-  return NAME.test(name) ? name : null;
+  return name.length <= NAME_LIMIT && NAME.test(name) ? name : null;
 }
 
 export function highestNumber(names: Iterable<string>): number {

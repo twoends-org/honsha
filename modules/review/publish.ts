@@ -10,7 +10,9 @@ import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { shownBranch } from "../../base/text.ts";
 import { keepTime } from "../../base/times.ts";
+import { dropPassing, mustPassOnHost, type Waiting } from "./on-host.ts";
 import { settingsOf } from "./settings.ts";
 import { askedOf } from "./standing.ts";
 import { readRounds, titleOf } from "./state.ts";
@@ -19,16 +21,30 @@ import { readRounds, titleOf } from "./state.ts";
 const SENT = { out: "refs/honsha/sent", judged: "refs/honsha/judged" };
 
 /**
- * After a push that failed it gives the same commit again, since origin may still be taking the first. Where the person
- * signs it may be another, as a signature may hold the time it was made at, and git then refuses the second of the two.
+ * After a run that was cut short it gives the same commit again: origin may still be taking the first, and the host's
+ * checks are on that one. A signature may hold the time that it was made at, so a commit that is signed as the person
+ * signs is not made anew.
  */
 function joined(root: string, base: string, head: string, title: string): string {
   // Unlike `git commit`, `git commit-tree` does not sign by itself where the person signs their commits.
   const signs = git(root, "config", "--type=bool", "commit.gpgsign") === "true" ? ["--gpg-sign"] : [];
+  const made = git(root, "rev-parse", "--verify", "--quiet", SENT.out);
+  if (made !== null && signs.length > 0 && isJoined(root, made, base, head, title)) return made;
   const out = commitTree(root, head, ...signs, "-p", base, "-m", title, `${head}^{tree}`);
   mustGit(root, "update-ref", SENT.out, out);
   mustGit(root, "update-ref", SENT.judged, head);
   return out;
+}
+
+/** Whether a commit is the signed one that these make. */
+function isJoined(root: string, commit: string, base: string, head: string, title: string): boolean {
+  const [tree, dated] = (git(root, "log", "-1", "--no-show-signature", "--format=%T %cI", head) ?? "").split(" ");
+  const parts = git(root, "log", "-1", "--no-show-signature", "--format=%T %cI %P%n%B", commit) ?? "";
+  return (
+    parts.trimEnd() === `${tree} ${dated} ${base}\n${title}` &&
+    git(root, "rev-parse", "--verify", "--quiet", SENT.judged) === head &&
+    /^gpgsig/m.test((git(root, "cat-file", "commit", commit) ?? "").split("\n\n")[0] ?? "")
+  );
 }
 
 /**
@@ -50,7 +66,7 @@ function notReady({ root, profile }: Project): string | null {
   const { defaultBranch } = profile;
   const branch = git(root, "branch", "--show-current") ?? "";
   if (branch !== defaultBranch)
-    return `a change is published from ${defaultBranch}, and this is ${branch || "no branch"}`;
+    return `a change is published from ${defaultBranch}, and this is ${branch === "" ? "no branch" : shownBranch(branch)}`;
   const uncommitted = mustGit(root, "status", "--porcelain");
   if (uncommitted !== "") return `there are changes that are not committed:\n${uncommitted}`;
   // What git says of a fetch that failed is not shown: it may hold the address of origin, credentials and all.
@@ -91,7 +107,8 @@ function runAfter(project: Project, out: string, log: Log): void {
   }
 }
 
-export function publish(folder: string, log: Log): void {
+/** Only a test gives `waiting`. */
+export function publish(folder: string, log: Log, waiting?: Waiting): void {
   const started = Date.now();
   const project = projectAt(folder);
   const { root, profile } = project;
@@ -108,6 +125,7 @@ export function publish(folder: string, log: Log): void {
   if (head === mustGit(root, "rev-parse", `refs/remotes/origin/${profile.defaultBranch}`)) {
     // A run that was cut short after its push, or whose commands failed, goes on from there.
     log(`${profile.defaultBranch} is published already, on ${head.slice(0, 7)}`);
+    dropPassing(root, log);
     return runAfter(project, head, log);
   }
   const keeper = keeperOf(project);
@@ -129,6 +147,7 @@ export function publish(folder: string, log: Log): void {
   // newer commit would undo it.
   const count = mustGit(root, "rev-list", "--count", `${asked.change.base}..${head}`);
   const out = joined(root, asked.change.base, head, title);
+  const onHost = mustPassOnHost(project, out, log, waiting);
   const push = askingOrigin(root, ["push", "origin", `${out}:refs/heads/${profile.defaultBranch}`]);
   if (!push.ok)
     throw new Error(
@@ -136,6 +155,7 @@ export function publish(folder: string, log: Log): void {
     );
   const from = count === "1" ? "" : `: ${count} commits joined into one`;
   log(`pushed   ${profile.defaultBranch}, on ${out.slice(0, 7)}${from}`);
+  dropPassing(root, log);
   // Timed before the commands of `publish`: what they take is the project's, and one that fails ends this run.
   const change = asked.change.name;
   const rounds = readRounds(root, change).length;
@@ -148,7 +168,7 @@ export function publish(folder: string, log: Log): void {
     log("");
   }
   log("Tell the person what was published, and what was verified of it:");
-  for (const proof of [...proves, ...verdicts.flatMap((each) => each.unproved)]) log(`- ${proof}`);
+  for (const proof of [...proves, ...onHost, ...verdicts.flatMap((each) => each.unproved)]) log(`- ${proof}`);
   // Last, since a command that fails ends this run, and no later one says what was verified.
   runAfter(project, out, log);
 }

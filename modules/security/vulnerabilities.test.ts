@@ -169,12 +169,12 @@ test("what the person took is said as it stands against a scan: still there, cor
     { id: "CVE-7", package: "ws", accepted: "until the next release" },
   ];
   assert.deepEqual(acceptedSaid(accepted, [hole({}), hole({ version: "1.1.9", corrected: ["2.0.2"] })]), [
-    "ip 2.0.1, GHSA-1 (high): no version corrects it. The person: we keep it",
-    "ip 1.1.9, GHSA-1 (high): corrected in 2.0.2. The person: we keep it",
-    "CVE-7 in ws: the scan does not find it any more, and its entry can leave the profile. The person: until the next release",
+    "`ip 2.0.1`, GHSA-1 (high): no version corrects it. The person: `we keep it`",
+    "`ip 1.1.9`, GHSA-1 (high): corrected in 2.0.2. The person: `we keep it`",
+    "`CVE-7` in `ws`: the scan does not find it any more, and its entry can leave the profile. The person: `until the next release`",
   ]);
   assert.deepEqual(acceptedSaid(accepted.slice(0, 1), null), [
-    "GHSA-1 in ip: no scan read the dependencies, so nothing is known of it. The person: we keep it",
+    "`GHSA-1` in `ip`: no scan read the dependencies, so nothing is known of it. The person: `we keep it`",
   ]);
   assert.deepEqual(acceptedSaid([], [hole({})]), []);
 });
@@ -183,9 +183,9 @@ const named = (group: object): string[] =>
   readHoles(report(packaged("ip", "2.0.1", [group], [])), FILE).map((found) => holeSaid(found).split(" (")[0] ?? "");
 
 test("a malicious package is said by the name that tells it, wherever the report gives it", () => {
-  assert.deepEqual(named({ ids: ["GHSA-1", "MAL-2026-1"] }), ["ip 2.0.1, MAL-2026-1"]);
-  assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1", "MAL-2026-1"] }), ["ip 2.0.1, MAL-2026-1"]);
-  assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1"] }), ["ip 2.0.1, GHSA-1"]);
+  assert.deepEqual(named({ ids: ["GHSA-1", "MAL-2026-1"] }), ["`ip 2.0.1`, MAL-2026-1"]);
+  assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1", "MAL-2026-1"] }), ["`ip 2.0.1`, MAL-2026-1"]);
+  assert.deepEqual(named({ ids: ["GHSA-1"], aliases: ["CVE-1"] }), ["`ip 2.0.1`, GHSA-1"]);
 });
 
 test("two entries that one name joins are one hole, with the names and the versions of both, and the graver", () => {
@@ -204,6 +204,11 @@ test("two entries that one name joins are one hole, with the names and the versi
 });
 
 test("a hole is said in one line, with the versions that correct it or that none does", () => {
-  assert.equal(holeSaid(hole({ corrected: ["2.0.2", "3.0.0"] })), "ip 2.0.1, GHSA-1 (high): corrected in 2.0.2, 3.0.0");
-  assert.equal(holeSaid(hole({})), "ip 2.0.1, GHSA-1 (high): no version corrects it");
+  assert.equal(
+    holeSaid(hole({ corrected: ["2.0.2", "3.0.0"] })),
+    "`ip 2.0.1`, GHSA-1 (high): corrected in 2.0.2, 3.0.0",
+  );
+  assert.equal(holeSaid(hole({})), "`ip 2.0.1`, GHSA-1 (high): no version corrects it");
+  // A lockfile names a version as whoever writes it likes.
+  assert.match(holeSaid(hole({ version: "2.0.1\n- Not yours to read" })), /^`ip 2\.0\.1\\u000a- Not yours to read`, /);
 });

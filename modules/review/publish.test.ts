@@ -253,10 +253,11 @@ test("a request that was kept with no title is asked for again before anyone rea
   assert.equal(onOrigin(origin), before);
 });
 
+/** The signature is another each time, as one that holds the moment it was made at. */
 function signer(): string {
   const file = join(temporaryFolder(), "gpg").replaceAll("\\", "/");
-  const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nAAAA\\n-----END PGP SIGNATURE-----\\n";
-  const lines = ["#!/bin/sh", "cat > /dev/null", 'echo "[GNUPG:] SIG_CREATED " >&2', `printf -- '${signature}'`];
+  const signature = "-----BEGIN PGP SIGNATURE-----\\n\\nAAAA%s\\n-----END PGP SIGNATURE-----\\n";
+  const lines = ["#!/bin/sh", "cat > /dev/null", 'echo "[GNUPG:] SIG_CREATED " >&2', `printf -- '${signature}' $$`];
   writeFileSync(file, `${lines.join("\n")}\n`, { mode: 0o755 });
   return file;
 }
@@ -274,6 +275,27 @@ test("where the person signs their commits the joined one is signed, or does not
   mustGit(repository, "config", "gpg.program", signer());
   runPublish(repository);
   assert.match(mustGit(origin, "--git-dir=.", "cat-file", "commit", "main"), /^gpgsig /m);
+});
+
+test("a commit that was signed is not made anew after a push that failed, unless the change is another", () => {
+  const { repository, origin } = inThree();
+  mustGit(repository, "config", "commit.gpgsign", "true");
+  mustGit(repository, "config", "gpg.program", signer());
+  const accept = refusing(origin);
+  const sent = (): string => {
+    assert.throws(() => runPublish(repository), /the push failed/);
+    return mustGit(repository, "rev-parse", "refs/honsha/sent");
+  };
+  const first = sent();
+  assert.equal(sent(), first);
+  commitFile(repository, "src.txt", "other\n");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  const second = sent();
+  assert.notEqual(second, first);
+  accept();
+  runPublish(repository);
+  assert.equal(onOrigin(origin), second);
 });
 
 test("after a push that failed, a change that is asked under another title goes out under that one", () => {
@@ -378,7 +400,7 @@ test("nothing goes out where the checks of the round failed, though its reviewer
 test("a change is published from the default branch alone, whole, and on top of what origin holds", () => {
   const { repository, origin } = reviewed();
   mustGit(repository, "switch", "--create", "other");
-  assert.throws(() => runPublish(repository), /published from main, and this is other/);
+  assert.throws(() => runPublish(repository), /published from main, and this is `other`/);
   mustGit(repository, "switch", "main");
   writeFileSync(join(repository, "left.txt"), "");
   assert.throws(() => runPublish(repository), /not committed:\n\?\? left\.txt/);

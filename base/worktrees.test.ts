@@ -74,7 +74,7 @@ test("a folder that is no longer the worktree that git lists there, on its branc
   const { repository, tree } = withWorktree();
   const entry = listed(repository, tree);
   mustGit(tree, "switch", "--quiet", "--create", "other");
-  assert.match(removeWorktree(repository, entry) ?? "", /is on other now, not on session/);
+  assert.match(removeWorktree(repository, entry) ?? "", /is on `other` now, not on `session`/);
 
   // Its `.git` gone, the folder answers for no repository of git's, or for one above it.
   rmSync(join(tree, ".git"));
@@ -97,7 +97,7 @@ test("a worktree on no branch goes where it is still at the commit that git list
   commitFile(tree, "c.txt", "three\n");
   assert.equal(removeWorktree(repository, entry), `it is at ${at(tree)} on no branch now, not at ${was} on no branch`);
   mustGit(tree, "switch", "--quiet", "--create", "other");
-  assert.equal(removeWorktree(repository, entry), `it is on other now, not at ${was} on no branch`);
+  assert.equal(removeWorktree(repository, entry), `it is on \`other\` now, not at ${was} on no branch`);
   assert.ok(existsSync(join(tree, "c.txt")));
 
   mustGit(tree, "switch", "--quiet", "--detach");

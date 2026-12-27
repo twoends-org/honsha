@@ -11,6 +11,7 @@ import type { Settings } from "../../base/module.ts";
 import { isLine } from "../../base/profile.ts";
 import { type Project, sharedStateFolder } from "../../base/project.ts";
 import { slashes } from "../../base/text.ts";
+import { awaitedChecks } from "./settings.ts";
 
 const RECORD = "host-seen.json";
 
@@ -24,7 +25,7 @@ interface SeenSetting {
 export type Seen = Partial<Record<keyof Settings, SeenSetting>>;
 
 interface SeenRecord {
-  /** A hash of the origin and the default branch, since an address may hold a password. */
+  /** A hash of the origin, the default branch and the checks asked for there, since an address may hold a password. */
   of: string;
   seen: Seen;
 }
@@ -41,11 +42,12 @@ const isSeenRecord = (value: unknown): value is SeenRecord & Record<string, unkn
   isObject(value.seen) &&
   Object.values(value.seen).every(isSeenSetting);
 
-const markOf = ({ root, profile }: Project): string =>
-  createHash("sha256")
-    .update(JSON.stringify([git(root, "remote", "get-url", "origin"), profile.defaultBranch]))
-    .digest("hex")
-    .slice(0, 16);
+function markOf(project: Project): string {
+  const { root, profile } = project;
+  const checks = awaitedChecks(project);
+  const of = [git(root, "remote", "get-url", "origin"), profile.defaultBranch, ...(checks.length > 0 ? [checks] : [])];
+  return createHash("sha256").update(JSON.stringify(of)).digest("hex").slice(0, 16);
+}
 
 export function lastSeen(project: Project): { seen: Seen; problem?: string } {
   const file = join(sharedStateFolder(project.root), RECORD);

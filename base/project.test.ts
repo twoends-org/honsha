@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { writeFileSync } from "node:fs";
 import { join, resolve } from "node:path";
 import { git, mustGit } from "./git.ts";
-import { guardedDefault, guardedHost, guardedProject, projectAt, stateFolder } from "./project.ts";
+import { guardedBranches, guardedDefault, guardedHost, guardedProject, projectAt, stateFolder } from "./project.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
@@ -296,4 +296,45 @@ test("the default branch is the one that the folder names where nothing merged n
   mustGit(broken, "switch", "--quiet", "--create", "dev");
   profiled(broken, { defaultBranch: "dev", modulesOff: ["review"] });
   assert.deepEqual(inForce(broken), ["main", []]);
+});
+
+test("what a change may not turn off by itself is the merged profile's, also where the branch that this names holds none", () => {
+  const joining = joiningOnDev({ defaultBranch: "next", modulesOff: ["flow"], provider: "github" });
+  const start = mustGit(joining, "rev-parse", "main");
+  mustGit(joining, "config", "honsha.defaultBranch", "dev");
+  mustGit(joining, "switch", "--quiet", "--create", "proposal");
+  profiled(joining, { ...LEAN, defaultBranch: "next", modulesOff: ["flow", "guards", "lessons"] });
+  // The merged profile names a branch that is not there yet, or that holds no profile yet.
+  for (const next of [null, start]) {
+    if (next !== null) mustGit(joining, "branch", "next", next);
+    assert.deepEqual(inForce(joining), ["next", ["flow"]]);
+    assert.equal(guardedHost(joining, "github"), true);
+  }
+  // Nor does a change choose them by naming itself where the merged profile names a branch that is gone.
+  mustGit(joining, "branch", "--quiet", "--delete", "--force", "next");
+  profiled(joining, { ...LEAN, defaultBranch: "proposal", modulesOff: ["flow", "guards", "lessons"] });
+  assert.deepEqual(inForce(joining), ["proposal", ["flow"]]);
+});
+
+const guarded = (repository: string): string[] => guardedBranches(repository).toSorted();
+
+test("a guard holds each branch that may be the one merged into, whatever a change names", () => {
+  // Origin's own branch, and what its profile names.
+  const joining = joiningOnDev({ defaultBranch: "mine" });
+  assert.deepEqual(guarded(joining), ["main", "mine"]);
+  mustGit(joining, "switch", "--quiet", "main");
+  profiled(joining, { defaultBranch: "dev" });
+  mustGit(joining, "update-ref", "refs/remotes/origin/main", "main");
+  mustGit(joining, "switch", "--quiet", "dev");
+  assert.deepEqual(guarded(joining), ["dev", "main", "mine"]);
+  // What the person said, and what its profile names.
+  mustGit(joining, "config", "honsha.defaultBranch", "said");
+  mustGit(joining, "update-ref", "refs/remotes/origin/said", "main~1");
+  assert.deepEqual(guarded(joining), ["dev", "main", "mine", "said"]);
+  // Another remote's own; and where the clone does not know origin's, the usual names, be they here or not.
+  mustGit(joining, "config", "--unset", "honsha.defaultBranch");
+  mustGit(joining, "update-ref", "refs/remotes/fork/trunk", "main~1");
+  mustGit(joining, "symbolic-ref", "refs/remotes/fork/HEAD", "refs/remotes/fork/trunk");
+  mustGit(joining, "symbolic-ref", "--delete", "refs/remotes/origin/HEAD");
+  assert.deepEqual(guarded(joining), ["dev", "main", "master", "mine", "trunk"]);
 });

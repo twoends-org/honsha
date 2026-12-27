@@ -130,7 +130,7 @@ test("the questions are of the repository of `origin`, whatever other remotes th
   const enterprise = "https://github.example.com/me/hello.git";
   mustGit(repository, "remote", "set-url", "origin", enterprise);
   const { readers, settings } = asked(repository, 60, start);
-  for (const answer of [readers(), settings("main").warnings.write()])
+  for (const answer of [readers(), settings("main", []).warnings.write()])
     assert.match((answer as { unknown: string }).unknown, /^`origin` is on github\.example\.com: /);
   assert.deepEqual(told, []);
   process.env.GH_HOST = "github.example.com";

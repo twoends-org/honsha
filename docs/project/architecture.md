@@ -14,10 +14,13 @@
   registry for the modules that are on, and has them do the step. It names no module.
 - **State**: files alone: in the repository, in git's own folder of its clone, and in `.honsha/` in the person's home.
   `data-model.md` says what each holds.
-- **Trust**: whoever runs a session in a repository that holds a `honsha.json`. Elsewhere the plugin does nothing, but
-  refuse an agent of its own that is started with more than the line of its pack. Its guards stop a session's mistakes
-  and are no boundary: that is the host's protection of the default branch. The checks run the code of a change before
-  anyone read it: whoever has a change of somebody else reviewed reads it first.
+- **Trust**: whoever runs a session in a repository that holds a `honsha.json`, and what was merged there. A change is not
+  trusted, whoever wrote it. It is held to a module, to the guard of a branch and to a check before the publication until
+  one that takes it away is merged; a vulnerability that its own profile accepts is said to be its author's word; and each
+  change of a profile is read for security. Elsewhere the plugin does nothing, but refuse an agent of its own that is
+  started with more than the line of its pack. Its guards stop a session's mistakes and are no boundary: that is the
+  host's protection of the default branch. The README declares what stays open, under "What it does not cover", as that
+  the checks run the code of a change before anyone read it.
 
 ## Structure
 
@@ -52,7 +55,7 @@
    holds it. There it is to name the branch that the person said in this clone that they merge into (`honsha.defaultBranch` in
    git's configuration, which `honsha init --branch` writes), and origin's own default one where they said none: git does not
    tell the first from a proposer's own. Where it names another the commands stop, and say what to ask the person. Once the
-   branch that they said holds a profile, that counts as the merged one. So in a project
+   branch that they said holds a profile, that counts as the merged one, whatever other branch the change names. So in a project
    with no origin nothing holds a branch that names itself where neither `main` nor `master` holds a profile, and `honsha doctor` says so. A clone
    that does not know origin's default branch, as one whose remote was added by hand, guesses none, unless `main` or `master`
    is the one branch that origin has there: the commands stop until `git remote set-head origin --auto`. While they stop every guard is on, git's hooks among them, and `honsha init` alone goes on, which writes only what is missing. A skill cannot be
@@ -82,8 +85,9 @@ Each stops a mistake, and something gets past each.
   **`commit-msg`** (`guards`): a first line that is not in the form of Conventional Commits. **`pre-commit`** (`security`): a
   commit that adds what gitleaks takes for a secret, unless gitleaks is missing or fails. `--no-verify` gets past the three.
 
-- The shell guard and `pre-push` stand on the default branch that the folder's profile names and on the one that a remote
-  names as its default.
+- The shell guard and `pre-push` stand on the default branch that the folder's profile names, and on each that a change to
+  it cannot move: the one that a remote names as its default, or `main` and `master` where the clone does not know it, be they here or not, the
+  one that the person said that they merge into, and what the profile on any of these names.
 - A profile that another key makes invalid switches no guard off: each reads the keys that it needs alone. In a worktree
   whose branch holds no profile, the shell guard stands on that of the repository's main folder. In a folder inside a
   repository, both guards of a session's tools stand on the profile at the repository's top, whatever one below it says.
@@ -91,6 +95,10 @@ Each stops a mistake, and something gets past each.
   that fails by itself stops nothing, and its error is shown.
 - Where a repository has a git hook of its own in one of the three places, the plugin touches nothing and the person
   chooses, by `honsha init --hooks`. Where git looks for the hooks elsewhere (`core.hooksPath`), the plugin writes nothing.
+
+- A session reads what the plugin prints, and whoever makes a branch chooses its name, which may be a sentence: it is shown
+  as code, on one line and cut (`shownBranch` in `base/text.ts`). The name of a file is shown on one line, with what is not
+  seen escaped (`shownName`).
 
 What the host has to enforce, `honsha doctor` says as far as it can see, and `honsha host apply` puts right, from the
 person's terminal alone. A host's module reads and writes each setting (`Settings` in `base/module.ts`), and `modules/setup/`
@@ -105,7 +113,9 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does not
   hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to the
   default branch as one commit, only where the checks and the last round passed on that very commit, and then runs the
-  commands of `publish`. With `guards` on, the session pushes a branch and the person merges.
+  commands of `publish`. Where the profile names checks of the host (`publishChecks`), that one commit goes first on a
+  branch of its own, `publish/<commit>`, and the default branch moves to it once they passed there
+  (`modules/review/on-host.ts`). A check that the change takes out of the profile is asked for still. With `guards` on, the session pushes a branch and the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own. Secrets and known vulnerabilities come before anyone reads the
   change; the project's checks and the coverage run while the reviewers read; the end passes the change through all of
   them. What the project's commands passed counts for the same files, commands and system, so the end does not run it
@@ -130,7 +140,9 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   another project.
 - The steps that need no judgement are commands, and the commands that check a change take no option: nothing skips a
   review or accepts one that failed.
-- The reviewers and the assessors read a pack that a command builds, and never the session's account of the change.
+- The reviewers and the assessors read a pack that a command builds, and never the session's account of the change. What the
+  pack quotes, of the change or of the person, stands behind `>` or as code, so that none passes for the plugin's; and it names
+  the symbolic links of the commit, for nobody to open one (`base/pack.ts`).
 - With `flow` on, the person approves a plan and merges: between the two a session goes on by itself, but for a push to a
   repository that anyone can read, or of which nothing says who can. Their yes is not proved: what enforces it is the host.
 - What the plugin reads of a repository by itself it reads through no symbolic link, which may lead out of it.

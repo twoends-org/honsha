@@ -6,7 +6,8 @@ import { isObject } from "../../base/json.ts";
 import { fencesIn, laidOut, replaceEverySection, type Section, sectionsOf } from "../../base/markdown.ts";
 import type { Asked } from "../../base/module.ts";
 import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
-import { asSection, oneLine, shownName, withoutFolders } from "../../base/text.ts";
+import { linkLines, QUOTES } from "../../base/pack.ts";
+import { asSection, oneLine, quoted, shownName, withoutFolders } from "../../base/text.ts";
 
 /** How many rounds fail in a row before the author is told to look at the approach, and not at the findings alone. */
 export const RETHINK_AFTER = 3;
@@ -138,6 +139,7 @@ export interface PackInput {
   account: string[];
   /** The files that the change touches, as `filesShown` gives them. */
   files: string[];
+  symbolicLinks: string[];
   /** What the person wrote or approved, by heading. */
   sections: [string, string][];
   changedSinceApproval: Asked["changedSinceApproval"];
@@ -153,6 +155,7 @@ export function renderPack(input: PackInput): string {
   return [
     `# Review pack: ${input.name}, round ${input.round}`,
     "",
+    QUOTES,
     `- Commit: ${input.head}`,
     `- Base: ${input.base}, on \`${input.baseBranch}\``,
     `- The language of your answer's text: \`${input.language}\`. Its headings, the words in square brackets and the reviewer's three answers to a criterion stay as the form gives them, in English.`,
@@ -194,14 +197,15 @@ export function renderPack(input: PackInput): string {
         `- Not yours to read: \`${file}\`. What the person asked and approved is below, and the rest of it is the author's account, which is written after you`,
     ),
     ...input.reasons.map((reason) => `- ${reason}`),
+    ...linkLines(input.symbolicLinks),
     "",
     "## Files",
     "",
-    ...input.files,
+    ...input.files.flatMap(quoted),
     "",
     "## The change, as the person asked for it and approved it",
     "",
-    ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", body.trim(), ""]),
+    ...input.sections.flatMap(([heading, body]) => [`### ${heading}`, "", ...quoted(body.trim()), ""]),
     ...(changedSinceApproval === null
       ? []
       : [
@@ -211,9 +215,7 @@ export function renderPack(input: PackInput): string {
           "lines after `-` went, and those after `+` came. Where less is asked now than was approved, and the",
           "sections above do not give that as the person's decision, with its day, it is a finding.",
           "",
-          "```",
-          ...changedSinceApproval.changes,
-          "```",
+          ...changedSinceApproval.changes.flatMap(quoted),
           "",
         ]),
     ...input.cards.flatMap((card) => [asSection(card, "Card: "), ""]),
@@ -400,10 +402,10 @@ export function reviewRecord(
       const part = partOf(report, heading);
       if (part.length === 0) return [];
       // Laid out before it is quoted, since the project's format check reads the file.
-      const quoted = laidOut(part.join("\n"))
+      const lines = laidOut(part.join("\n"))
         .split("\n")
         .map((line) => `> ${withoutFolders(line, folders)}`.trimEnd());
-      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...quoted];
+      return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...lines];
     });
     return seenOfSecurity(report) === 0 ? written : [...written, ...notWritten(NOT_WRITTEN.ofSecurity)];
   });

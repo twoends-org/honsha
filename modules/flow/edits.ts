@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
 import { guardedDefault } from "../../base/project.ts";
+import { shownBranch } from "../../base/text.ts";
 import { BRANCH_PREFIX, isClosed, nameOfBranch, parseWork, planProblems, WORK_FOLDER } from "./work-file.ts";
 
 export interface EditAttempt {
@@ -23,7 +24,7 @@ export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt):
   const name = nameOfBranch(branch);
   if (name === null) {
     return (
-      `No work is open: ${branch || "HEAD"} is not a work's branch (\`${BRANCH_PREFIX}<number>-<slug>\`). ` +
+      `No work is open: ${branch === "" ? "HEAD" : shownBranch(branch)} is not a work's branch (\`${BRANCH_PREFIX}<number>-<slug>\`). ` +
       `Follow the skill \`honsha:work\` from its first step; \`honsha work new\` opens the work, from ${defaultBranch()} or from a branch that holds nothing of its own.`
     );
   }

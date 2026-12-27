@@ -30,6 +30,7 @@ const hostWith =
     asked: () => ({
       readers: () => "some",
       settings: () => assert.fail("nothing calls for the settings"),
+      check: () => assert.fail("nothing calls for a check"),
       vulnerabilities: () => warned,
       codeAlerts: () => inCode,
     }),
@@ -60,11 +61,11 @@ const warning = (name: string, ...names: string[]): Warning => ({
 test("the review of the upkeep names each known vulnerability that the person did not take, and a scan that did not run", () => {
   const packages = [holed("ip", "GHSA-1"), holed("tar", "GHSA-2")];
   assert.deepEqual(said("findings", packages), [
-    "hole     ip 1.0.0, GHSA-1 (high): no version corrects it",
-    "hole     tar 1.0.0, GHSA-2 (high): no version corrects it",
+    "hole     `ip 1.0.0`, GHSA-1 (high): no version corrects it",
+    "hole     `tar 1.0.0`, GHSA-2 (high): no version corrects it",
   ]);
   const taken = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "ip", accepted: "It is never called." }] };
-  assert.deepEqual(said("findings", packages, taken), ["hole     tar 1.0.0, GHSA-2 (high): no version corrects it"]);
+  assert.deepEqual(said("findings", packages, taken), ["hole     `tar 1.0.0`, GHSA-2 (high): no version corrects it"]);
   const none = [
     "ok       no dependency has a known vulnerability, but those that the person took and no version corrects: osv-scanner looked in this folder",
   ];
@@ -81,10 +82,10 @@ test("the review of the upkeep names a vulnerability that the person took once a
   const events = [{ introduced: "0" }, { fixed: "1.0.1" }];
   const affected = [{ package: { name: "ip", ecosystem: "npm" }, ranges: [{ type: "SEMVER", events }] }];
   assert.deepEqual(said("findings", [holed("ip", "GHSA-1", [{ id: "GHSA-1", affected }])], taken), [
-    "hole     ip 1.0.0, GHSA-1 (high): corrected in 1.0.1. The person: It is never called.",
+    "hole     `ip 1.0.0`, GHSA-1 (high): corrected in 1.0.1. The person: `It is never called.`",
   ]);
   assert.deepEqual(said("clean", [], taken), [
-    "hole     GHSA-1 in ip: the scan does not find it any more, and its entry can leave the profile. The person: It is never called.",
+    "hole     `GHSA-1` in `ip`: the scan does not find it any more, and its entry can leave the profile. The person: `It is never called.`",
   ]);
 });
 
@@ -93,9 +94,9 @@ test("what the scan of the folder and the host both saw is one line, by any of i
   const host = hostWith([warning("some-thing", "CVE-1", "GHSA-1", "MAL-1"), warning("ip", "GHSA-3", "CVE-3")]);
   const there = "Example (Alerts) warns of it on the default branch";
   assert.deepEqual(said("findings", packages, {}, host), [
-    `hole     Some-Thing 1.0.0, MAL-1 (critical): corrected in 2.0.0. osv-scanner finds it in this folder, and ${there}`,
-    "hole     tar 1.0.0, GHSA-2 (high): no version corrects it. osv-scanner finds it in this folder, and Example (Alerts) has no open warning of it",
-    `hole     ip unknown, GHSA-3 (critical): corrected in 2.0.0. ${there}, and osv-scanner does not find it in this folder`,
+    `hole     \`Some-Thing 1.0.0\`, MAL-1 (critical): corrected in 2.0.0. osv-scanner finds it in this folder, and ${there}`,
+    "hole     `tar 1.0.0`, GHSA-2 (high): no version corrects it. osv-scanner finds it in this folder, and Example (Alerts) has no open warning of it",
+    `hole     \`ip unknown\`, GHSA-3 (critical): corrected in 2.0.0. ${there}, and osv-scanner does not find it in this folder`,
   ]);
   // The same name in another package, or in a package of that name in another ecosystem, is another vulnerability.
   for (const other of [warning("ip", "GHSA-2"), { ...warning("tar", "GHSA-2"), ecosystem: "NuGet" }])
@@ -105,7 +106,7 @@ test("what the scan of the folder and the host both saw is one line, by any of i
   assert.equal(said("findings", packages.slice(1), {}, hostWith([unsure])).length, 1);
   assert.deepEqual(said("missing", [], {}, hostWith([warning("ip", "GHSA-3")])), [
     "hole     dependencies: why",
-    `hole     ip unknown, GHSA-3 (critical): corrected in 2.0.0. ${there}`,
+    `hole     \`ip unknown\`, GHSA-3 (critical): corrected in 2.0.0. ${there}`,
   ]);
 });
 
@@ -115,14 +116,17 @@ test("a vulnerability that the person took is gone only where neither the scan n
   assert.match(said("clean", [], taken, hostWith([uncorrected]))[0] ?? "", /^ok /);
   assert.match(
     said("clean", [], taken, hostWith([warning("ip", "GHSA-1")]))[0] ?? "",
-    /^hole {5}ip unknown, GHSA-1 \(critical\): corrected in 2\.0\.0\. .+ The person: It is never called\.$/,
+    /^hole {5}`ip unknown`, GHSA-1 \(critical\): corrected in 2\.0\.0\. .+ The person: `It is never called\.`$/,
   );
-  assert.match(said("clean", [], taken, hostWith([]))[0] ?? "", /^hole {5}GHSA-1 in ip: the scan does not find it any/);
+  assert.match(
+    said("clean", [], taken, hostWith([]))[0] ?? "",
+    /^hole {5}`GHSA-1` in `ip`: the scan does not find it any/,
+  );
   assert.deepEqual(said("missing", [], taken, hostWith([])), ["hole     dependencies: why"]);
   // The host alone knows the correction here.
   assert.match(
     said("findings", [holed("ip", "GHSA-1")], taken, hostWith([warning("ip", "GHSA-1")]))[0] ?? "",
-    /^hole {5}ip 1\.0\.0, GHSA-1 \(critical\): corrected in 2\.0\.0\. .+ The person: /,
+    /^hole {5}`ip 1\.0\.0`, GHSA-1 \(critical\): corrected in 2\.0\.0\. .+ The person: /,
   );
   // The person may have written the name otherwise than the host does.
   const python = { acceptedVulnerabilities: [{ id: "GHSA-1", package: "Some_Thing", accepted: "Never called." }] };
@@ -144,7 +148,7 @@ test("what the host warns of is said not to be known, and never none, where it d
     "unknown  what the repository's host warns of in the dependencies: the plugin does not know it",
   ]);
   assert.deepEqual(said("findings", [holed("ip", "GHSA-1")], {}, hostWith({ unknown: "why" })), [
-    "hole     ip 1.0.0, GHSA-1 (high): no version corrects it. osv-scanner finds it in this folder",
+    "hole     `ip 1.0.0`, GHSA-1 (high): no version corrects it. osv-scanner finds it in this folder",
     "unknown  what Example (Alerts) warns of in the dependencies: why",
   ]);
 });

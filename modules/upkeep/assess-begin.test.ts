@@ -102,7 +102,7 @@ test("the pack of security says how each vulnerability that the person took stan
   // nothing is known.
   assert.match(
     pack,
-    /^## Vulnerable dependencies that the person took\n\n.+\n\n- GHSA-1 in ip: (the scan does not find it any more, and its entry can leave the profile|no scan read the dependencies, so nothing is known of it)\. The person: we keep it$/m,
+    /^## Vulnerable dependencies that the person took\n\n.+\n\n- `GHSA-1` in `ip`: (the scan does not find it any more, and its entry can leave the profile|no scan read the dependencies, so nothing is known of it)\. The person: `we keep it`$/m,
   );
 });
 
@@ -113,7 +113,7 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(pack, /^- The last assessment: none, this is the first$/m);
   assert.match(pack, /^- secrets/m);
   assert.match(pack, /^- dependencies: (osv-scanner is not installed|the repository holds no file of dependencies)/m);
-  assert.match(pack, /^- authentication, sessions or permissions: auth\.js$/m);
+  assert.match(pack, /^- authentication, sessions or permissions: `auth\.js`$/m);
   assert.match(pack, /^## Card: Security$/m);
   const other = readFileSync(join(folderOf(repository), "quality-pack.md"), "utf8");
   assert.match(other, /^## The project's checks\n\nNobody ran them for you: `node -e "process\.exit\(0\)"`\.$/m);
@@ -134,9 +134,26 @@ test("the pack reads the tracked files by their names as git holds them, and quo
   commitFile(repository, ".github/workflows/check\u007f.yml", "jobs: {}\n");
   assess(repository, ["security"], NOW, () => {});
   const pack = readFileSync(join(folderOf(repository), "security-pack.md"), "utf8");
-  assert.match(pack, /^- CI or deployment: "\.github\/workflows\/check\\u007f\.yml"$/m);
+  assert.match(pack, /^- CI or deployment: `"\.github\/workflows\/check\\u007f\.yml"`$/m);
   assert.match(pack, /^- `\.github\/` \(1\)$/m);
   assert.ok(!pack.includes("\\177"));
+});
+
+test("the packs of an assessment name the symbolic links, and nothing that a file is called or runs ends its own span", () => {
+  const repository = joinedProject({ verify: ["echo `pwd`"] });
+  commitFile(repository, "a`b/c.txt", "one\n");
+  mustGit(repository, "config", "core.symlinks", "false");
+  writeFileSync(join(repository, "notes"), "../../outside");
+  const target = mustGit(repository, "hash-object", "-w", "notes");
+  mustGit(repository, "update-index", "--add", "--cacheinfo", `120000,${target},notes`);
+  mustGit(repository, "commit", "--quiet", "--message", "chore: link the notes");
+  assess(repository, ["security", "quality"], NOW, () => {});
+  for (const kind of ["security", "quality"]) {
+    const pack = readFileSync(join(folderOf(repository), `${kind}-pack.md`), "utf8");
+    assert.match(pack, /^- The repository holds symbolic links, .+:\n {2}- `notes`$/m);
+    assert.match(pack, /^- `` a`b\/ `` \(1\)$/m);
+    if (kind === "quality") assert.match(pack, /^Nobody ran them for you: `` echo `pwd` ``\.$/m);
+  }
 });
 
 test("one kind is assessed alone where it is named, and runs no scan where it is not security", () => {

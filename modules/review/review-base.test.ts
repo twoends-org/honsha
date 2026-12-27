@@ -42,7 +42,11 @@ function broughtFromHost(repository: string, file: string): string {
 const LAGS =
   /^warning {2}main is 1 commit behind origin\/main, as the last fetch left it: the change is read from origin\/main$/m;
 
-const filesOf = (pack: string): string[] => /^## Files\n\n([\s\S]*?)\n\n## /m.exec(pack)?.[1]?.split("\n") ?? [];
+const filesOf = (pack: string): string[] =>
+  /^## Files\n\n([\s\S]*?)\n\n## /m
+    .exec(pack)?.[1]
+    ?.split("\n")
+    .map((line) => line.slice("> ".length)) ?? [];
 
 const metaOf = (repository: string, round: number): Record<string, unknown> =>
   JSON.parse(readFileSync(roundFile(repository, round, "meta.json"), "utf8")) as Record<string, unknown>;

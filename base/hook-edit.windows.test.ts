@@ -10,7 +10,7 @@ test("on the default branch an edit is refused with code 2 and the reason", () =
   const repository = project();
   const refused = edit(repository, { file_path: join(repository, "src", "new.ts") });
   assert.equal(refused.status, 2);
-  assert.match(refused.errors, /^honsha: No work is open: main is not a work's branch/);
+  assert.match(refused.errors, /^honsha: No work is open: `main` is not a work's branch/);
 });
 
 test("a file that is named on another host is not looked for, and is not the project's", (t) => {

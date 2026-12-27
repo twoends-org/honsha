@@ -275,7 +275,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
   assert.match(
     readFileSync(roundFile(repository, 2, "pack.md"), "utf8"),
     new RegExp(
-      `### Changed since the plan was approved\\n\\nThe plan was first approved in commit ${approved}\\.[\\s\\S]*\`\`\`\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\`\`\``,
+      `### Changed since the plan was approved\\n\\nThe plan was first approved in commit ${approved}\\.[\\s\\S]*\\n\\n> Acceptance criteria:\\n>   - 1\\. It is done\\.\\n>   \\+ 1\\. It is begun\\.\\n\\n`,
     ),
   );
   record(repository, "reviewer", "pass");

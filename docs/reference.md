@@ -22,7 +22,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha review checks`                 | `review`       | Runs the project's checks on the commit that the reviewers are reading: where they fail, the round fails.                                                                 |
 | `honsha review record`                 | `review`       | Records the reviewers' answers, and says what comes next.                                                                                                                 |
 | `honsha review ask`                    | `review`       | Without `flow`: keeps what you asked, for the reviewers.                                                                                                                  |
-| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it.                                                  |
+| `honsha publish`                       | `review`       | Without `flow` and `guards`: pushes the change to the default branch as one commit, once checks and review passed on it, and the host's `publishChecks`.                  |
 | `honsha verify`                        | `quality`      | Runs the project's checks.                                                                                                                                                |
 | `honsha dependencies`                  | `dependencies` | Names the packages that a change moves, and the branches that move some too.                                                                                              |
 | `honsha outdated [--json]`             | `dependencies` | Runs the project's own list of what can be updated, or says that no file there names a package.                                                                           |
@@ -64,6 +64,7 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 | `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, each with the reason.                                                         |
 | `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                            |
 | `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                         |
+| `publishChecks`           | `[]`     | Checks of the host, by their names, that `honsha publish` waits for before the default branch moves.                     |
 | `securityAssessmentDays`  | `30`     | How long an assessment of the security is current; `0` asks for none. One stays current while nothing changes.           |
 | `qualityAssessmentDays`   | `90`     | The same, of the quality.                                                                                                |
 | `upkeepReviewDays`        | `30`     | How long a review of the upkeep is current.                                                                              |
@@ -102,6 +103,19 @@ and has to name that branch. As soon as origin's own default branch holds one, t
 counts no more.
 `setup` is always on, and the module of a host follows `provider`.
 
+**Checks of the host before a publication** (`publishChecks`): `honsha publish` sends the commit to a branch `publish/…`,
+waits there for the checks that you named, and moves the default branch only once all passed. So the project's pipeline has to
+run on a push to `publish/**` too. The command waits an hour at most, and stops once none of the named checks ran for five
+minutes and one of them did not begin: where a check waits for another, name both. Where one fails, the default branch stays
+where it was, and the next publication takes that branch away. Where the changes are merged by pull requests the key does
+nothing: there, have the host ask for the checks.
+
+A change that takes a check out of the list waits for it still, and the rule that `honsha host apply` put on the host asks
+for it until you change that rule, which no command does. So take a check away in this order: publish the shorter list, take
+the check out of the ruleset `honsha` in the repository's settings, and only then out of the pipeline. Where the host cannot
+run it any more, take it out of the ruleset first, and then run the push that `honsha publish` names as it stops: it is of
+the commit that the other checks passed on.
+
 ## What it wants of the host
 
 `honsha host` and `honsha doctor` say how each of these stands, and `honsha host apply` puts right what differs, but for
@@ -111,6 +125,8 @@ what you gave up under `pointsOff`:
 - a branch is deleted once its pull request is merged;
 - the default branch is neither deleted nor rewritten, by anyone;
 - with `flow` on, nothing goes into the default branch but by a pull request. It asks for no approval;
+- without `flow` and `guards`, and with `publishChecks` in the merged profile, the default branch moves only to a commit that
+  passed those checks;
 - the host warns of vulnerable dependencies.
 
 Both are about the repository of `origin`, and where its address does not say which that is they ask nothing and say why.

@@ -3,8 +3,7 @@
 
 import { git } from "../../base/git.ts";
 import type { ShellLine } from "../../base/module.ts";
-import { isBranchName } from "../../base/profile.ts";
-import { guardedKeys, SAID_DEFAULT } from "../../base/project.ts";
+import { guardedBranches, guardedKeys, SAID_DEFAULT } from "../../base/project.ts";
 import { withoutSubstituted, namesLong, runs, type ShellCommand, SUBSTITUTED } from "../../base/shell-line.ts";
 
 interface ShellAttempt {
@@ -212,17 +211,13 @@ const turnsOnBranch = ({ words }: ShellCommand): boolean =>
   runs(words, "git") && ON_BRANCH.has(gitCommand(words).subcommand);
 
 export function refused({ root, folder, line, commands }: ShellLine): string | null {
-  const { defaultBranch: own } = guardedKeys(root);
   // Each command of a session waits for the guard, and for each git that the guard starts.
-  if (!commands.some(turnsOnBranch)) return gitRefusal({ line, commands, branch: "", defaultBranch: own });
-  // The default branch of each remote is guarded beside the profile's: a profile that names another does not move the
-  // guard off the one that the person merges into.
-  const ofRemotes = git(root, "for-each-ref", "--format=%(symref:lstrip=3)", "refs/remotes/*/HEAD") ?? "";
-  const guarded = new Set([own, ...ofRemotes.split(/\r?\n/).filter(isBranchName)]);
+  if (!commands.some(turnsOnBranch))
+    return gitRefusal({ line, commands, branch: "", defaultBranch: guardedKeys(root).defaultBranch });
   // In a worktree the session's folder may be on another branch than the root. Git starts in the root and is sent to
   // the folder, since one that is gone then gives no branch, and not an error.
   const branch = git(root, "-C", folder, "branch", "--show-current") ?? "";
-  for (const defaultBranch of guarded) {
+  for (const defaultBranch of guardedBranches(root)) {
     const why = gitRefusal({ line, commands, branch, defaultBranch });
     if (why !== null) return why;
   }

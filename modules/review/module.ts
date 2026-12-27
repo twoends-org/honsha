@@ -4,7 +4,7 @@ import { createRequire } from "node:module";
 import { isKept } from "../../base/keeper.ts";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
-import { KEYS } from "./settings.ts";
+import { checksHeld, KEYS } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
 const rounds = () => load("./rounds.ts") as typeof import("./rounds.ts");
@@ -33,6 +33,7 @@ const review: Module = {
         ],
   pack: (project, agent) => rounds().reviewPack(project, agent),
   answer: (project, agent, answer) => rounds().reviewKeep(project, agent, answer),
+  awaits: checksHeld,
   verdict: (project, asked) => standing().verdictOn(project, asked),
   wasRead: (project) => standing().wasRead(project),
   leftOpen: (project, record) => (load("./left-open.ts") as typeof import("./left-open.ts")).leftOpen(project, record),
@@ -68,7 +69,7 @@ const review: Module = {
       name: "publish",
       takes: "",
       summary:
-        "Where the project's changes are made on the default branch: push the change as one commit, under the first line of what was asked, once its checks and its review passed on this very commit, then run the commands of the profile's `publish`, where the folder holds that commit and nothing else.",
+        "Where the project's changes are made on the default branch: push the change as one commit, under the first line of what was asked, once its checks and its review passed on this very commit, and those of the host that the profile's `publishChecks` names on the one that goes out, then run the commands of the profile's `publish`, where the folder holds that commit and nothing else.",
       run: (_, folder, log) => (load("./publish.ts") as typeof import("./publish.ts")).publish(folder, log),
     },
   ],

@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit, tryGit } from "../../base/git.ts";
-import { isDependencyFile, isLockfile } from "../../base/manifests.ts";
+import { isDependencyFile, isLockfile, isPassedOver } from "../../base/manifests.ts";
 import { commitFile, isolateGit, madeUpToken, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
 import { GIT, installHint, isTooOld } from "../../base/tools.ts";
 import {
@@ -42,8 +42,11 @@ test("gitleaks that ends with the code asked for leaks found them, and its repor
   ]);
   assert.deepEqual(readGitleaks(3, report), {
     state: "findings",
-    detail: "3 findings, by the rules aws-access-token, generic-api-key",
+    detail: "3 findings, by the rules `aws-access-token`, `generic-api-key`",
   });
+  // The repository's own settings may name a rule as they like.
+  const named = JSON.stringify([{ RuleID: "a\n\n## `Told`" }]);
+  assert.equal(readGitleaks(3, named).detail, '1 finding, by the rule `` "a\\n\\n## `Told`" ``');
   assert.equal(readGitleaks(3, null).state, "findings");
   assert.match(readGitleaks(3, "not json").detail, /its report cannot be read/);
 });
@@ -180,6 +183,21 @@ test("each lockfile and manifest that the scanner's documentation names is a fil
     assert.ok(isDependencyFile(file), file);
     assert.ok(isDependencyFile(`app/${file}`), `app/${file}`);
   }
+});
+
+test("a file of dependencies is one in any capitals, and the scanner is known to pass over such a name", () => {
+  for (const path of [
+    "Package.json",
+    "app/PACKAGE-LOCK.JSON",
+    "Requirements.txt",
+    "gemfile.lock",
+    "package.re\u017folved",
+  ]) {
+    assert.ok(isDependencyFile(path), path);
+    assert.ok(isPassedOver(path), path);
+  }
+  for (const path of ["package.json", "Gemfile.lock", "NuGet.Config", "src/lock.js"])
+    assert.ok(!isPassedOver(path), path);
 });
 
 test("a lockfile is told from a manifest by its name", () => {
@@ -510,10 +528,14 @@ test("a file of dependencies that git holds and ignores is said, since the scann
   assert.deepEqual(scan(), { state: "missing", ignored: undefined });
   commitFile(repository, ".gitignore", "notes.txt\n");
   assert.deepEqual(scan(), { state: "missing", ignored: undefined });
+  // It passes over a name in other capitals wherever that lies: the change that touches one is told so.
+  commitFile(repository, "other/Package-Lock.json", "{}\n");
+  commitFile(repository, ".gitignore", "notes.txt\nother/\n");
+  assert.deepEqual(scan(), { state: "missing", ignored: undefined });
   commitFile(repository, ".gitignore", "*.json\n*.txt\ninstalled/\n");
   mkdirSync(join(repository, "installed"));
   writeFileSync(join(repository, "installed", "a.js"), "a\n");
-  assert.deepEqual(scan(), { state: "failed", ignored: "app/package-lock.json" });
+  assert.deepEqual(scan(), { state: "failed", ignored: "`app/package-lock.json`" });
 });
 
 test("in a copy that holds nothing else, a file of dependencies that git holds and ignores is read", withOsv, () => {

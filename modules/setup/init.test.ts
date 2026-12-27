@@ -342,7 +342,7 @@ test("the first time it refuses a repository with no commit, off the branch that
   mustGit(elsewhere, "switch", "--quiet", "--create", "feature");
   assert.throws(
     () => runInit(elsewhere),
-    /the repository is on feature, and the branch that the person merges into reads as main: the join starts from that branch\. Nothing was written: .* run `honsha init --branch <name>`$/,
+    /the repository is on `feature`, and the branch that the person merges into reads as main: the join starts from that branch\. Nothing was written: .* run `honsha init --branch <name>`$/,
   );
   mustGit(elsewhere, "switch", "--quiet", "--detach", "main");
   assert.throws(() => runInit(elsewhere), /the repository is on no branch, and the branch .* reads as main/);
@@ -368,7 +368,7 @@ test("a branch whose name the profile would refuse stops the join before anythin
   assert.throws(
     () => runInit(detected),
     new RegExp(
-      `^Error: the branch that the person merges into reads as ${long}, and the profile takes a branch name of letters, digits, .* 30 at most, that begins with a letter or a digit\\. Nothing was written: stop, and tell the person what is in the way\\. They give the branch a name that the profile takes, or name another with \`honsha init --branch <name>\`$`,
+      `^Error: the branch that the person merges into reads as \`${long}\`, and the profile takes a branch name of letters, digits, .* 30 at most, that begins with a letter or a digit\\. Nothing was written: stop, and tell the person what is in the way\\. They give the branch a name that the profile takes, or name another with \`honsha init --branch <name>\`$`,
     ),
   );
   assert.ok(!written(detected));
@@ -377,7 +377,7 @@ test("a branch whose name the profile would refuse stops the join before anythin
   assert.ok(!written(detected));
   const odd = startedRepository();
   mustGit(odd, "branch", "--quiet", "--move", "main", "ma+in");
-  assert.throws(() => runInit(odd), /reads as ma\+in, and the profile takes a branch name of/);
+  assert.throws(() => runInit(odd), /reads as `ma\+in`, and the profile takes a branch name of/);
   assert.ok(!written(odd));
   const most = startedRepository();
   mustGit(most, "branch", "--quiet", "--move", "main", long.slice(0, 30));

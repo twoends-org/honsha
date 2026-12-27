@@ -7,6 +7,30 @@ import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base
 /** gh itself writes in this address the repository that it is told of (`namedBy` in `github.ts`). */
 export const REPOSITORY = "repos/{owner}/{repo}";
 
+/** The checks of a commit, an app's or a job's of GitHub Actions, that have this name. */
+const checkRuns = (commit: string, name: string): string =>
+  `${REPOSITORY}/commits/${commit}/check-runs?check_name=${encodeURIComponent(name)}&per_page=100`;
+
+/** The conclusions with which GitHub takes a required check as passed. */
+const PASSED = new Set<unknown>(["success", "neutral", "skipped"]);
+
+/**
+ * GitHub may list more runs of one name on a commit, as of two events: one that failed counts, whichever is the last.
+ * One that was cancelled says nothing where another did not: whoever opens a pull request with that very commit can have
+ * theirs cancelled.
+ */
+export function checkBy(ask: Ask, commit: string, name: string): Said<"passed" | "failed" | "running" | "none"> {
+  const answer = ask([checkRuns(commit, name), "--jq", "[.check_runs[] | {status, conclusion}]"]);
+  const runs = parsed(answer);
+  if (!Array.isArray(runs) || !runs.every(isObject)) return unknownBy(answer);
+  if (runs.length === 0) return "none";
+  const whole = runs.filter(({ conclusion }) => conclusion !== "cancelled");
+  if (whole.length === 0) return "failed";
+  const ended = whole.filter(({ status }) => status === "completed");
+  if (ended.some(({ conclusion }) => !PASSED.has(conclusion))) return "failed";
+  return ended.length < whole.length ? "running" : "passed";
+}
+
 /** The one ruleset that the plugin writes: it touches no other, and no classic protection. */
 const RULESET = "honsha";
 
@@ -141,10 +165,15 @@ function ofRepository(host: Remembering, wanted: Record<string, boolean | string
   };
 }
 
-const HISTORY = [{ type: "deletion" }, { type: "non_fast_forward" }];
+interface WantedRule {
+  type: string;
+  parameters?: Record<string, unknown>;
+}
+
+const HISTORY: WantedRule[] = [{ type: "deletion" }, { type: "non_fast_forward" }];
 
 /** No approval is asked for: GitHub lets nobody approve their own pull request, and a person may work alone. */
-const PULL_REQUEST = [
+const PULL_REQUEST: WantedRule[] = [
   {
     type: "pull_request",
     parameters: {
@@ -157,7 +186,38 @@ const PULL_REQUEST = [
   },
 ];
 
+const CHECKS = "required_status_checks";
+
+/**
+ * GitHub then takes a push only of a commit that passed them on another branch, and a merge only of a branch that holds
+ * the default one, so that what lands is what was checked.
+ */
+const checksRule = (names: string[]): WantedRule => ({
+  type: CHECKS,
+  parameters: {
+    strict_required_status_checks_policy: true,
+    [CHECKS]: names.map((context) => ({ context })),
+  },
+});
+
+/** One rule on the checks counts as one for each check, since two rulesets may ask for different ones. */
+const ofCheck = (name: string): string => `${CHECKS}: ${name}`;
+
+const contextsOf = (rule: Record<string, unknown>): string[] => {
+  const { [CHECKS]: listed } = isObject(rule.parameters) ? rule.parameters : {};
+  const contexts = Array.isArray(listed) ? listed.map((each: unknown) => (isObject(each) ? each.context : null)) : [];
+  return contexts.filter((each) => typeof each === "string");
+};
+
+const namesOf = (rule: WantedRule): string[] =>
+  rule.type === CHECKS ? contextsOf({ ...rule }).map(ofCheck) : [rule.type];
+
 const isOn = (held: unknown): boolean => isObject(held) && held.enabled === true;
+
+function classicChecks({ [CHECKS]: held }: Record<string, unknown>): string[] {
+  const contexts = isObject(held) ? held.contexts : null;
+  return isTexts(contexts) ? contexts.map(ofCheck) : [];
+}
 
 /**
  * The rules that hold everyone: none where administrators pass, and not `pull_request` where the protection names who
@@ -170,6 +230,7 @@ export function heldToBy(protection: Record<string, unknown>): string[] {
     ...(isOn(allow_deletions) ? [] : ["deletion"]),
     ...(isOn(allow_force_pushes) ? [] : ["non_fast_forward"]),
     ...(isObject(reviews) && letsNobodySkip(reviews) ? ["pull_request"] : []),
+    ...classicChecks(protection),
   ];
 }
 
@@ -186,11 +247,12 @@ const ADMINISTRATORS = "whoever administers the repository";
  * Null where the protection does not give that rule. By GitHub's documentation it holds no administrator unless it says
  * so, and GitHub does not answer whether it names others who may force a push.
  */
-function passingClassic(protection: Record<string, unknown>, type: string): string[] | Unknown | null {
+function passingClassic(protection: Record<string, unknown>, rule: string): string[] | Unknown | null {
   const { allow_deletions, allow_force_pushes, required_pull_request_reviews: reviews } = protection;
   const administrators = isOn(protection.enforce_admins) ? [] : [ADMINISTRATORS];
-  if (type === "deletion") return isOn(allow_deletions) ? null : administrators;
-  if (type === "non_fast_forward")
+  if (rule.startsWith(ofCheck(""))) return classicChecks(protection).includes(rule) ? administrators : null;
+  if (rule === "deletion") return isOn(allow_deletions) ? null : administrators;
+  if (rule === "non_fast_forward")
     return isOn(allow_force_pushes)
       ? null
       : administrators.length > 0
@@ -219,21 +281,28 @@ function classicOf(host: Remembering, branch: string): { protection: Record<stri
 }
 
 interface Given {
-  type: string;
+  /** As `namesOf` gives them. */
+  names: string[];
   ruleset_id: number;
   /** `Repository`, or what is above it. */
   ruleset_source_type?: unknown;
 }
 
-const isGiven = (value: unknown): value is Given =>
-  isObject(value) && typeof value.type === "string" && Number.isInteger(value.ruleset_id);
+function givenIn(value: unknown): Given | null {
+  if (!isObject(value) || typeof value.type !== "string" || !Number.isInteger(value.ruleset_id)) return null;
+  const { type, checks, ruleset_id, ruleset_source_type } = value;
+  const names = type === CHECKS ? (isTexts(checks) ? checks.map(ofCheck) : null) : [type];
+  return names === null ? null : { names, ruleset_id: ruleset_id as number, ruleset_source_type };
+}
 
 /** From every ruleset in force, those of the repository's organisation among them. */
 function rulesOf({ read }: Remembering, branch: string): Given[] | NotDone {
   const at = `${REPOSITORY}/rules/branches/${encodeURIComponent(branch)}?per_page=100`;
-  const answer = read(at, "--jq", "[.[] | {type, ruleset_id, ruleset_source_type}]");
-  const rules = parsed(answer);
-  return Array.isArray(rules) && rules.every(isGiven) ? rules : notDone(answer);
+  const contexts = `checks: [.parameters.${CHECKS}[]?.context]`;
+  const answer = read(at, "--jq", `[.[] | {type, ruleset_id, ruleset_source_type, ${contexts}}]`);
+  const listed = parsed(answer);
+  const rules = Array.isArray(listed) ? listed.map(givenIn) : [null];
+  return rules.every((rule) => rule !== null) ? rules : notDone(answer);
 }
 
 /** GitHub's own roles, by their numbers. */
@@ -290,13 +359,14 @@ function passingAll([first = [], ...others]: string[][]): string[] {
   return [...all, `whoever is at once ${rest.map((list) => `(${list.join(" or ")})`).join(" and ")}`];
 }
 
-function ofBranch(host: Remembering, branch: string, wanted: { type: string }[]): Rule {
-  const holds = (rules: string[]): boolean => wanted.every(({ type }) => rules.includes(type));
+function ofBranch(host: Remembering, branch: string, wanted: WantedRule[]): Rule {
+  const names = wanted.flatMap(namesOf);
+  const holds = (rules: string[]): boolean => names.every((name) => rules.includes(name));
   return {
     read() {
       const given = rulesOf(host, branch);
       if (!Array.isArray(given)) return given;
-      const rules = given.map(({ type }) => type);
+      const rules = given.flatMap((rule) => rule.names);
       if (holds(rules)) return "yes";
       const classic = classicOf(host, branch);
       if (!("protection" in classic)) return classic;
@@ -310,13 +380,13 @@ function ofBranch(host: Remembering, branch: string, wanted: { type: string }[])
       if (!Array.isArray(given)) return known(given);
       const all = new Set<string>();
       let missed: Unknown | null = null;
-      for (const { type } of wanted) {
-        const each = given.filter((rule) => rule.type === type).map((rule) => passingRuleset(host, rule));
+      for (const name of names) {
+        const each = given.filter((rule) => rule.names.includes(name)).map((rule) => passingRuleset(host, rule));
         // One that lets nobody pass holds everyone, whatever the others of the same rule let through.
         if (each.some(isNone)) continue;
         const classic = classicOf(host, branch);
         const ofClassic =
-          "protection" in classic ? classic.protection && passingClassic(classic.protection, type) : known(classic);
+          "protection" in classic ? classic.protection && passingClassic(classic.protection, name) : known(classic);
         if (isNone(ofClassic)) continue;
         if (ofClassic !== null) each.push(ofClassic);
         const lists: string[][] = [];
@@ -334,12 +404,26 @@ function ofBranch(host: Remembering, branch: string, wanted: { type: string }[])
   };
 }
 
+/** A ruleset holds one rule of a kind: the checks that it asks for already stay, and the missing ones go beside them. */
+function withRule(rules: Record<string, unknown>[], wanted: WantedRule): Record<string, unknown>[] {
+  const held = rules.find(({ type }) => type === wanted.type);
+  if (held === undefined) return [...rules, { ...wanted }];
+  if (wanted.type !== CHECKS) return rules;
+  const { [CHECKS]: listed, ...parameters } = isObject(held.parameters) ? held.parameters : {};
+  const there = contextsOf(held);
+  const missing = contextsOf({ ...wanted }).filter((context) => !there.includes(context));
+  const all = [...(Array.isArray(listed) ? listed : []), ...missing.map((context) => ({ context }))];
+  return rules.map((rule) =>
+    rule === held ? { ...held, parameters: { ...wanted.parameters, ...parameters, [CHECKS]: all } } : rule,
+  );
+}
+
 /**
  * What the ruleset holds may be the person's own, and stays: its rules, its branches, and whom it lets pass, whom the
  * person alone takes out. It is made to hold this branch, also where someone had left the branch out or turned the
  * ruleset off.
  */
-function writeRules(host: Remembering, ref: string, wanted: { type: string }[]): NotDone | null {
+function writeRules(host: Remembering, ref: string, wanted: WantedRule[]): NotDone | null {
   const at = `${REPOSITORY}/rulesets`;
   const own = `[.[] | select(.name == "${RULESET}" and .target == "branch") | .id]`;
   const listed = host.read(`${at}?includes_parents=false&per_page=100`, "--jq", own);
@@ -367,7 +451,6 @@ function writeRules(host: Remembering, ref: string, wanted: { type: string }[]):
   if (!isTexts(include) || !isTexts(exclude) || !Array.isArray(rules) || !rules.every(isObject)) return notDone(found);
   // Who may change the ruleset is shown the list. Without it nothing is written, which might empty it.
   if (!Array.isArray(actors)) return administers(host) === "no" ? { unknown: CHANGES_ACCOUNT } : { unknown: NOT_SHOWN };
-  const missing = wanted.filter(({ type }) => rules.every((rule) => rule.type !== type));
   return send(
     host,
     "PUT",
@@ -375,7 +458,7 @@ function writeRules(host: Remembering, ref: string, wanted: { type: string }[]):
     body(
       [...new Set([...include, ref])],
       exclude.filter((each) => each !== ref),
-      [...rules, ...missing],
+      wanted.reduce(withRule, rules),
       actors,
     ),
   );
@@ -404,7 +487,7 @@ export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Ans
   return { unknown: `${hides} whether gh's user does is not known: ${rightsSay.unknown}` };
 }
 
-export function settingsBy(ask: Ask, branch: string, pause = sleep): Settings {
+export function settingsBy(ask: Ask, branch: string, checks: string[] = [], pause = sleep): Settings {
   const host = remembering(ask);
   const alerts = `${REPOSITORY}/vulnerability-alerts`;
   const settled = <S extends Setting>(setting: S): S => settling(host, setting, pause);
@@ -413,6 +496,7 @@ export function settingsBy(ask: Ask, branch: string, pause = sleep): Settings {
     deletion: settled(ofRepository(host, DELETION)),
     history: settled(ofBranch(host, branch, HISTORY)),
     pullRequest: settled(ofBranch(host, branch, PULL_REQUEST)),
+    checks: settled(ofBranch(host, branch, checks.length === 0 ? [] : [checksRule(checks)])),
     warnings: settled({
       read: () =>
         warningsBy(

@@ -3,6 +3,7 @@
 
 import { asList, asObject, asText, type Json, parseObject } from "../../base/json.ts";
 import type { Warning } from "../../base/module.ts";
+import { asCode } from "../../base/text.ts";
 import type { AcceptedVulnerability } from "./settings.ts";
 import { graver, gravityOf, type Gravity } from "./scan.ts";
 
@@ -128,8 +129,8 @@ interface Accepted {
 
 export function acceptedStand(accepted: AcceptedVulnerability[], holes: Hole[] | null): Accepted[] {
   return accepted.flatMap((entry) => {
-    const person = `The person: ${entry.accepted}`;
-    const named = `${entry.id} in ${entry.package}`;
+    const person = `The person: ${asCode(entry.accepted)}`;
+    const named = `${asCode(entry.id)} in ${asCode(entry.package)}`;
     const without = (text: string): Accepted[] => [{ text: `${named}: ${text}. ${person}`, entry, hole: null }];
     if (holes === null) return without("no scan read the dependencies, so nothing is known of it");
     const found = holes.filter((hole) => takenBy(hole, [entry]) !== undefined);
@@ -140,7 +141,7 @@ export function acceptedStand(accepted: AcceptedVulnerability[], holes: Hole[] |
 
 export function holeSaid({ package: name, version, names, gravity, corrected, seen }: Hole): string {
   const way = corrected.length > 0 ? `corrected in ${corrected.join(", ")}` : "no version corrects it";
-  return `${name} ${version}, ${names[0]} (${gravity}): ${way}${seen === undefined ? "" : `. ${seen}`}`;
+  return `${asCode(`${name} ${version}`)}, ${names[0]} (${gravity}): ${way}${seen === undefined ? "" : `. ${seen}`}`;
 }
 
 /** An empty `ecosystem` is one that is not known, and tells no two apart. */

@@ -45,7 +45,7 @@ test("a file that the scanner reads is one of dependencies whatever its name, in
   commitFile(repository, "odd.lock", lockfile({ ms: "2.1.2" }));
   workNew(repository, { slug: "add-settings", lane: "planned", now: NOW }, () => {});
   onBranch(repository, "other", "odd.lock", lockfile({ ms: "2.1.3" }));
-  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   other, here: odd.lock"]);
+  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   `other`, here: odd.lock"]);
   write(repository, "odd.lock", lockfile({ ms: "2.1.4" }));
   assert.deepEqual(run(repository, readsLockfiles).packages, [
     filesLine("odd.lock"),

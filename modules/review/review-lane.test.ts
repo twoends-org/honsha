@@ -53,7 +53,7 @@ test("the quick lane is no way around the review of a sensitive file", () => {
   const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
   assert.match(
     shown,
-    /the quick lane has no review, and the change touches authentication, sessions or permissions: auth\.js: raise the lane with `honsha work lane planned`, and go on from its plan$/m,
+    /the quick lane has no review, and the change touches authentication, sessions or permissions: `auth\.js`: raise the lane with `honsha work lane planned`, and go on from its plan$/m,
   );
 });
 
@@ -65,8 +65,8 @@ test("the quick lane knows a sensitive file by its name as it is, whatever lette
   commitFile(repository, "qualità/a.txt", "one\n");
   commitFile(repository, "più/schema.sql", "one\n");
   const shown = capture((log) => assert.throws(() => closeOnYes(repository, NOW, log), /cannot be closed yet/));
-  assert.match(shown, /the change touches listed in the profile's `sensitivePaths`: qualità\/a\.txt: raise the lane/);
-  assert.match(shown, /the change touches a data schema: più\/schema\.sql: raise the lane/);
+  assert.match(shown, /the change touches listed in the profile's `sensitivePaths`: `qualità\/a\.txt`: raise the lane/);
+  assert.match(shown, /the change touches a data schema: `più\/schema\.sql`: raise the lane/);
 });
 
 test("the quick lane sees a file that is moved out of a sensitive path, and a change of the profile", () => {
@@ -77,7 +77,7 @@ test("the quick lane sees a file that is moved out of a sensitive path, and a ch
   mustGit(moved, "mv", "auth.js", "helper.js");
   mustGit(moved, "commit", "--message", "move it");
   const shown = capture((log) => assert.throws(() => workCheck(moved, log), /cannot be closed yet/));
-  assert.match(shown, /the change touches authentication, sessions or permissions: auth\.js/);
+  assert.match(shown, /the change touches authentication, sessions or permissions: `auth\.js`/);
 
   const profile = joinedProject();
   workNew(profile, { slug: "add-login", lane: "quick", now: NOW }, () => {});
@@ -102,10 +102,13 @@ test("the profile that a project joins with is read for security, whatever it tu
   for (const modulesOff of [[], ["review", "security"]]) {
     const quick = joiningWork("quick", modulesOff);
     const shown = capture((log) => assert.throws(() => workCheck(quick, log), /cannot be closed yet/));
-    assert.match(shown, /the quick lane has no review, and the change touches the project's profile, .*: honsha\.json/);
+    assert.match(
+      shown,
+      /the quick lane has no review, and the change touches the project's profile, .*: `honsha\.json`/,
+    );
     assert.match(
       runReview(joiningWork("standard", modulesOff)),
-      /^Read for security too, because of the project's profile, .*: honsha\.json\.$/m,
+      /^Read for security too, because of the project's profile, .*: `honsha\.json`\.$/m,
     );
   }
 });

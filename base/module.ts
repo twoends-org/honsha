@@ -230,6 +230,8 @@ export interface Settings {
   history: Rule;
   /** Nothing goes into the default branch but by a pull request. */
   pullRequest: Rule;
+  /** The default branch moves only to a commit that passed the checks that the project names. */
+  checks: Rule;
   /** The host warns of a vulnerability that is found in a dependency after the project took it. */
   warnings: Setting;
 }
@@ -262,8 +264,10 @@ export interface CodeAlert {
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
   readers(): Said<"anyone" | "some">;
-  /** `branch` is the default branch, by the profile. */
-  settings(branch: string): Settings;
+  /** `branch` is the default branch, by the profile, and `checks` the names that the modules give by `awaits`. */
+  settings(branch: string, checks: string[]): Settings;
+  /** How the host's check of this name stands on a commit: `none` where it did not begin. */
+  check(commit: string, name: string): Said<"passed" | "failed" | "running" | "none">;
   /**
    * What the host warns of on the default branch, but for what the person dismissed there: an empty list only where the
    * host said so, and why it is not known where it gave not all of them.
@@ -441,6 +445,8 @@ export interface Module {
   accounts?: string[];
   /** True where, while it is on, a change goes into the default branch by a pull request alone: the host is held to it. */
   pullRequests?: true;
+  /** The host's checks that a commit passes before the default branch moves to it, by name: the host is held to them. */
+  awaits?(project: Project): string[];
   /** Why a session publishes no change by itself while it is on, and how one goes out then. */
   unpublished?: string;
   verdict?(project: Project, asked: Asked): Verdict;

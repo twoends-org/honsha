@@ -1,10 +1,10 @@
 // What the tests of the host's settings share: a host that has them as a test says, and what a command says of them.
 
-import type { Host, NotDone, Setting, Unknown } from "../../base/module.ts";
+import type { Host, NotDone, Setting, Settings, Unknown } from "../../base/module.ts";
 import type { showSettings } from "./host-settings.ts";
 
 type Is = "yes" | "no" | NotDone;
-type Name = "squash" | "deletion" | "history" | "pullRequest" | "warnings";
+type Name = keyof Settings;
 
 /**
  * `given` holds the settings that are not as the plugin wants them. A write puts its setting right, but for what
@@ -48,6 +48,7 @@ export function hostWith(
         readers: () => "some",
         vulnerabilities: () => [],
         codeAlerts: () => [],
+        check: () => "none",
         settings: () => ({
           squash: setting("squash"),
           deletion: setting("deletion"),
@@ -56,6 +57,7 @@ export function hostWith(
             passing: () => (typeof passing === "function" ? passing(written) : passing),
           },
           pullRequest: { ...setting("pullRequest"), passing: () => [] },
+          checks: { ...setting("checks"), passing: () => [] },
           warnings: setting("warnings"),
         }),
       };

@@ -1,5 +1,7 @@
 // The files of dependencies by their names, in any ecosystem: the one list for the scans and for the security review.
 
+import { folded } from "./text.ts";
+
 const LOCKFILES = [
   // JavaScript
   "package-lock\\.json|npm-shrinkwrap\\.json|pnpm-lock\\.yaml|yarn\\.lock|bun\\.lockb?|deno\\.lock",
@@ -51,10 +53,15 @@ const ofNames = (names: string[]): RegExp => new RegExp(`(^|/)(${names.join("|")
  */
 export const DEPENDENCY_FILE = ofNames([...LOCKFILES, ...MANIFESTS]);
 
-const LOCKFILE = ofNames(LOCKFILES);
+/** On a disk that tells no capitals apart, `Package.json` is the file that the package manager reads. */
+const inAnyCapitals = (names: RegExp): RegExp => new RegExp(names, "i");
 
-export const isLockfile = (file: string): boolean => LOCKFILE.test(file);
+const ANY_LOCKFILE = inAnyCapitals(ofNames(LOCKFILES));
+const ANY_DEPENDENCY_FILE = inAnyCapitals(DEPENDENCY_FILE);
 
-export function isDependencyFile(path: string): boolean {
-  return DEPENDENCY_FILE.test(path);
-}
+export const isLockfile = (path: string): boolean => ANY_LOCKFILE.test(folded(path));
+
+export const isDependencyFile = (path: string): boolean => ANY_DEPENDENCY_FILE.test(folded(path));
+
+/** OSV-Scanner knows a file by its usual name alone, and passes over one written otherwise without a word. */
+export const isPassedOver = (path: string): boolean => isDependencyFile(path) && !DEPENDENCY_FILE.test(path);

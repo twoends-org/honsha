@@ -126,13 +126,14 @@ for (const host of hosts()) {
       process.env.PATH = "";
       try {
         const began = Date.now();
-        const wanted = asked.settings("main");
+        const wanted = asked.settings("main", ["check"]);
         const settings = Object.values(wanted);
-        const passing = [wanted.history.passing(), wanted.pullRequest.passing()];
+        const passing = [wanted.history, wanted.pullRequest, wanted.checks].map((rule) => rule.passing());
         for (const answer of [
           asked.readers(),
           asked.vulnerabilities(),
           asked.codeAlerts(),
+          asked.check("HEAD", "check"),
           ...passing,
           ...settings.flatMap(({ read, write }) => [read(), write()]),
         ]) {
@@ -149,7 +150,7 @@ for (const host of hosts()) {
       const lines = projectLines(project)
         .map(lineOf)
         .filter((line) => line.includes(host.label));
-      // Its five settings, and who can read the repository.
+      // The five settings that are asked for where no check is named, and who can read the repository.
       assert.equal(lines.length, 6);
       for (const line of lines) assert.match(line, /^(unknown {2}whether |missing {2}on .+, which it does not offer )/);
     });

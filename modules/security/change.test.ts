@@ -77,8 +77,8 @@ function holes(held: Held[]): string {
 const PASSES = 'node -e "process.exit(0)"';
 const NAME = "0001-add-settings";
 
-function withLockfile(before: Held[], after: Held[]): string {
-  const repository = joinedProject({ verify: [PASSES] });
+function withLockfile(before: Held[], after: Held[], profile: object = {}): string {
+  const repository = joinedProject({ verify: [PASSES], ...profile });
   commitFile(repository, "package-lock.json", "{}\n");
   if (before.length > 0) commitFile(repository, "holes.json", holes(before));
   workNew(repository, { slug: "add-settings", lane: "standard", now: NOW }, () => {});
@@ -137,6 +137,30 @@ test("a manifest of any language has the dependencies scanned, and a scan that f
   }
 });
 
+const clean: Scan = () => ({
+  ...SCANNED,
+  state: "clean",
+  detail: "no dependency with a known vulnerability",
+  log: null,
+});
+
+test("a file of dependencies in other capitals has the scan run, which is said to have passed over it", () => {
+  const { repository } = withWork();
+  const [project, change] = [projectAt(repository), changeOf(repository)];
+  const gate = () => vulnerabilitiesGate(project, change, ["app/Package-Lock.json", "settings.js"], clean);
+  // One that the change takes away is there no more for anyone to read.
+  assert.doesNotMatch(gate()?.line ?? "", /passes over/);
+  commitFile(repository, "app/Package-Lock.json", "{}\n");
+  const found = gate();
+  assert.equal(found?.problem, null);
+  assert.match(
+    found?.line ?? "",
+    /^passed {3}osv-scanner: no dependency .+\nunread {3}osv-scanner passes over `app\/Package-Lock\.json`, whose name .+: nothing is known of the packages there$/,
+  );
+  for (const said of [found?.packed, found?.proves])
+    assert.match(said?.at(-1) ?? "", /osv-scanner passes over `app\/Package-Lock\.json`/);
+});
+
 test("a vulnerability that a work brings in with a dependency keeps it from its review, corrected or not", () => {
   const repository = withLockfile([], [IP, LODASH]);
   const refused = dependencies(repository)?.problem ?? "";
@@ -144,8 +168,8 @@ test("a vulnerability that a work brings in with a dependency keeps it from its 
     refused,
     /^the change brings in 2 known vulnerabilities with its dependencies, by osv-scanner \(`.+`\):$/m,
   );
-  assert.match(refused, /^ {2}ip 2\.0\.1, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it$/m);
-  assert.match(refused, /^ {2}lodash 4\.17\.20, GHSA-35jh-r3h4-6jhm \(high\): corrected in 4\.17\.21$/m);
+  assert.match(refused, /^ {2}`ip 2\.0\.1`, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it$/m);
+  assert.match(refused, /^ {2}`lodash 4\.17\.20`, GHSA-35jh-r3h4-6jhm \(high\): corrected in 4\.17\.21$/m);
   assert.match(refused, /^Take the smallest version that corrects each; /m);
   assert.match(refused, /is the person's alone to take: stop and give it to them/);
   assert.match(refused, /On their yes, and never before, add it to `acceptedVulnerabilities` in honsha\.json/);
@@ -184,17 +208,17 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const shown = scanningWith(scanHoles, () => capture((log) => reviewAndCheck(repository, log)));
   assert.match(
     shown,
-    /^passed {3}osv-scanner: the change brings in what the person took in the profile, and nothing else: ip GHSA-2p57-rm9w-gvfp$/m,
+    /^passed {3}osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp\. The change itself adds what accepts `ip` GHSA-2p57-rm9w-gvfp, which counts only where the person said so$/m,
   );
   const pack = readFileSync(join(stateFolder(repository), "review", NAME, "round-1", "pack.md"), "utf8");
   assert.match(pack, /^ {2}- dependencies, osv-scanner: some findings: `.+`$/m);
   assert.match(
     pack,
-    /^ {2}- dependencies: the change brings in what the person took in the profile, and nothing else: /m,
+    /^ {2}- dependencies: the change brings in what the profile accepts, and nothing else: .+ The change itself adds /m,
   );
   assert.match(
     pack,
-    /^ {2}- brought in by the change, and taken by the person: ip 2\.0\.1, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it\. The person: we keep it until a version corrects it$/m,
+    /^ {2}- brought in by the change, and accepted by an entry that the change itself adds: `ip 2\.0\.1`, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it\. The change gives the reason: `we keep it until a version corrects it`$/m,
   );
 
   const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
@@ -204,7 +228,24 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
-    /^- osv-scanner: the change brings in what the person took in the profile, and nothing else: ip GHSA-2p57-rm9w-gvfp$/m,
+    /^- osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp\. The change itself adds /m,
+  );
+});
+
+test("a vulnerability that the merged profile accepts already is the person's word, and no entry of the change's", () => {
+  const accepted = { id: "GHSA-2p57-rm9w-gvfp", package: "ip", accepted: "it is never called" };
+  const repository = withLockfile([], [IP], { acceptedVulnerabilities: [accepted] });
+  // A change may write another reason for it: the person's is the one that was merged.
+  const rewritten = { ...accepted, accepted: "it is safe" };
+  commitFile(repository, "honsha.json", JSON.stringify({ verify: [PASSES], acceptedVulnerabilities: [rewritten] }));
+  const found = dependencies(repository);
+  assert.equal(
+    found?.line,
+    "passed   osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp",
+  );
+  assert.match(
+    found?.packed.at(-1) ?? "",
+    /accepted by an entry that was merged before it: `ip 2\.0\.1`, .+ The person: `it is never called`$/,
   );
 });
 

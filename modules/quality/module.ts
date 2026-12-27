@@ -4,6 +4,7 @@ import { createRequire } from "node:module";
 import { join } from "node:path";
 import type { Module } from "../../base/module.ts";
 import { projectAt } from "../../base/project.ts";
+import { asCode } from "../../base/text.ts";
 import { KEYS, settingsOf } from "./settings.ts";
 
 const load = createRequire(import.meta.url);
@@ -67,7 +68,7 @@ const quality: Module = {
       measure: () => ({ said: [], pack: [], tell: null }),
       pack: (project) => {
         const { verify } = settingsOf(project);
-        const named = verify.length > 0 ? verify.map((check) => `\`${check}\``).join(", ") : "none is set";
+        const named = verify.length > 0 ? verify.map(asCode).join(", ") : "none is set";
         return ["## The project's checks", "", `Nobody ran them for you: ${named}.`, ""];
       },
       confidential: false,
