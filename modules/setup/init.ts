@@ -25,7 +25,7 @@ import {
   type Profile,
   readProfile,
 } from "../../base/profile.ts";
-import { defaultOfOrigin, guardedProject, refuseInside } from "../../base/project.ts";
+import { defaultOfOrigin, guardedProject, type Log, refuseInside } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes, shownName } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
@@ -33,8 +33,6 @@ import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
 const PROJECT_TEMPLATES = join(import.meta.dirname, "documents");
 export const PROJECT_DOCS = "docs/project";
 export const DOCUMENTS = readdirSync(PROJECT_TEMPLATES).toSorted();
-
-type Log = (line: string) => void;
 
 function detectDefaultBranch(root: string): string {
   const ofOrigin = defaultOfOrigin(root);

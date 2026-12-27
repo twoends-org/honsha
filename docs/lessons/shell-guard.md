@@ -34,7 +34,7 @@
 
 - Symptom: round after round, a review found one more command of `gh` that the guard let through, as the ones that add a key to a repository, that move a branch or that ask for more rights.
 - Cause: the guard named what is refused, so whatever nobody had thought of went on, and so would each command that a later version of the program adds.
-- Do: for a program of which a session needs little, name what goes on, as modules/github/commands.ts does, refuse the rest, and say what the list holds. Refuse too a word that the line does not tell, as one from a variable, where it may be the command's name or change what it does, and every command that xargs starts, which gives it such words, after those of the line or inside them.
+- Do: for a program of which a session needs little, list what goes on, as modules/github/commands.ts does, refuse the rest and say what the list holds. Refuse too a word that the line does not tell, as one from a variable, where it may name the command or change it, and every command that xargs starts.
 
 ## 2026-12-27, main-46a9bf2c85c4
 

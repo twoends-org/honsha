@@ -38,6 +38,7 @@ import {
   type RoundRecord,
   reviewersPassed,
   roundPassed,
+  seenOfSecurity,
   thereBefore,
 } from "./report.ts";
 import { afterPass, askedOf, CORRECT, criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
@@ -444,6 +445,12 @@ function recordAnswer(
   if (before > 0) {
     log(
       `Under "There before" it names what this change did not bring in (${counted(before)}): correct none of it here, and write none of it in a committed file.`,
+    );
+  }
+  const seen = seenOfSecurity(answer);
+  if (seen > 0) {
+    log(
+      `Under "Security" it names what somebody could use (${counted(seen)}). What this change brought in is corrected here, as any finding. What stays is told to the person in the session alone: write of it in no file, lesson or commit's message.`,
     );
   }
   const because = heldBecause(profile.public, round.readers);

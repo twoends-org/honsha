@@ -47,7 +47,9 @@
 7. A change that turns a module off is still held to it, until the default branch has the change. So a change that names another
    host is held to the program of both. So is one that names another default branch: the one that counts is what the profile names on origin's own default branch, and in a
    repository with nothing of origin's on the first there of `main` and `master`. The folder's profile says it only where that
-   one holds none, as in a project that is joining, or names a branch that is not here (`base/project.ts`): so in a project
+   one holds none, as in a project that is joining, or names a branch that is not here (`base/project.ts`). In a project that is
+   joining it does not turn off the modules that have a change read, `review` and `security`, until the branch that it names
+   holds it. So in a project
    with no origin whose branch has neither name nothing holds a branch that names itself, and `honsha doctor` says so. A clone
    that does not know origin's default branch, as one whose remote was added by hand, guesses none, unless `main` or `master`
    is the one branch that origin has there: no command runs until `git remote set-head origin --auto`, and every guard is on, git's hooks among them. A skill cannot be

@@ -16,7 +16,17 @@ export const KEYS = {
   pointsOff: POINTS_OFF,
 };
 
-const OF_THE_HOST: readonly (keyof Settings)[] = ["squash", "deletion", "history", "pullRequest", "warnings"];
+/** A record, so that the compiler refuses one that lacks a setting. */
+const EACH_OF_THE_HOST: Record<keyof Settings, true> = {
+  squash: true,
+  deletion: true,
+  history: true,
+  pullRequest: true,
+  warnings: true,
+};
+
+/** In the order in which they are said. */
+export const OF_THE_HOST = Object.keys(EACH_OF_THE_HOST) as (keyof Settings)[];
 
 function givesUp(merged: string, name: string): boolean {
   try {

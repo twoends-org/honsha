@@ -5,7 +5,7 @@ import { appendFileSync, mkdirSync, readFileSync, statSync, writeFileSync } from
 import { join } from "node:path";
 import { NO_SHELL, runInShell, shellOn } from "../../base/commands.ts";
 import { git } from "../../base/git.ts";
-import { stateFolder } from "../../base/project.ts";
+import { type Log, stateFolder } from "../../base/project.ts";
 
 const SHOWN_LINES = 40;
 
@@ -14,8 +14,6 @@ interface VerifyRun {
   results: { command: string; passed: boolean }[];
   logFile: string;
 }
-
-type Log = (line: string) => void;
 
 function lastLines(text: string): string[] {
   const lines = text.trimEnd().split(/\r?\n/);

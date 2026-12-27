@@ -1,7 +1,7 @@
 // `honsha lesson add` and `honsha lesson find`: writes a lesson down in its fixed form, and finds those that bear on a
 // piece of work.
 
-import { existsSync, mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync } from "node:fs";
 import { join, relative } from "node:path";
 import { isFile, isFolder, kindIn } from "../../base/files.ts";
 import { keeperOf } from "../../base/keeper.ts";
@@ -27,6 +27,7 @@ import {
   topicProblems,
   wordsHeld,
 } from "./lessons.ts";
+import { rewrite } from "./rewrite.ts";
 import { placeFromTop, sharedFolders, sharedHere, sharedProblems } from "./shared.ts";
 
 function read<Read>(reading: () => Read): Read | null {
@@ -191,17 +192,16 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
     );
   }
   const others = topicsIn({ folder: target, within }).map((each) => each.topic);
-  let text: string;
-  try {
-    text = addLesson(existsSync(file) ? readFileSync(file, "utf8") : null, topic, { heading, ...lesson });
-  } catch (error) {
-    // The refusal sends its reader to the topic's file, and the machine's is not in the project.
-    throw new Error(`${error instanceof Error ? error.message : String(error)} (${slashes(file)})`, {
-      cause: error,
-    });
-  }
-  mkdirSync(target, { recursive: true });
-  writeFileSync(file, text);
+  const text = rewrite(file, (held) => {
+    try {
+      return addLesson(held, topic, { heading, ...lesson });
+    } catch (error) {
+      // The refusal sends its reader to the topic's file, and the machine's is not in the project.
+      throw new Error(`${error instanceof Error ? error.message : String(error)} (${slashes(file)})`, {
+        cause: error,
+      });
+    }
+  });
 
   const shown: Record<Store, string> = {
     project: `${LESSONS_FOLDER}/${topic}.md`,

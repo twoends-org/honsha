@@ -9,7 +9,7 @@ import { type Log, type Project, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { slashes } from "../../base/text.ts";
 import { lastSeen, recordSeen, type Seen } from "./host-seen.ts";
-import { givenUp, unmergedLines } from "./settings.ts";
+import { givenUp, OF_THE_HOST, unmergedLines } from "./settings.ts";
 
 /** For all the questions of `honsha host apply` together, which writes each setting and reads it again. */
 const APPLY_SECONDS = 60;
@@ -55,9 +55,11 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, { profile }: Proj
     warnings: { name: `the warnings of vulnerable dependencies (${warnings})`, without: BETWEEN },
   };
   const byPullRequest = modulesOn(profile).some(({ pullRequests }) => pullRequests === true);
-  return (["squash", "deletion", "history", "pullRequest", "warnings"] as const)
-    .filter((each) => each !== "pullRequest" || byPullRequest)
-    .map((key) => ({ key, setting: settings[key], ...words[key] }));
+  return OF_THE_HOST.filter((each) => each !== "pullRequest" || byPullRequest).map((key) => ({
+    key,
+    setting: settings[key],
+    ...words[key],
+  }));
 }
 
 /** Logs each setting that the person gave up and leaves it out, so that no run sets it. */

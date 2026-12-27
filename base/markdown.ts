@@ -29,6 +29,34 @@ export function fencesIn(lines: string[]): ("opens" | "inside" | "closes" | null
   });
 }
 
+export interface Section {
+  /** In small letters, and empty for what comes before the first heading. */
+  heading: string;
+  /** With the heading's own line. */
+  lines: string[];
+}
+
+/** Cuts a text at its `##` headings, each at the start of its line. One inside a fenced block is none, but where `inBlocks`. */
+export function sectionsOf(text: string, inBlocks = false): Section[] {
+  const lines = text.split(/\r\n|\r|\n/);
+  const fences = inBlocks ? [] : fencesIn(lines);
+  const sections: Section[] = [{ heading: "", lines: [] }];
+  for (const [at, line] of lines.entries()) {
+    if (line.startsWith("## ") && (fences[at] ?? null) === null)
+      sections.push({ heading: line.slice("## ".length).trim().toLowerCase(), lines: [] });
+    sections.at(-1)?.lines.push(line);
+  }
+  return sections;
+}
+
+export const replaceEverySection = (text: string, heading: string, words: string): string =>
+  sectionsOf(text)
+    .flatMap((section) =>
+      section.heading === heading.toLowerCase() ? [`## ${heading}`, "", words, ""] : section.lines,
+    )
+    .join("\n")
+    .trim();
+
 /**
  * Changes only blank lines and the ends of lines, as Markdown formatters agree on them for paragraphs, lists, headings
  * and fenced blocks. What they disagree on, such as the mark of emphasis, and any other block, such as a quote, stays

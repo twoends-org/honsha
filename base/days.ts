@@ -1,6 +1,6 @@
 // The days that the plugin writes and compares: a day as a text, and how many lie between two.
 
-const two = (part: number): string => String(part).padStart(2, "0");
+export const two = (part: number): string => String(part).padStart(2, "0");
 
 /** The day as `2026-12-06`, on this machine's clock. */
 export function dayOf(now: Date): string {

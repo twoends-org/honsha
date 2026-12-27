@@ -5,7 +5,7 @@ import { test } from "node:test";
 import { pathToFileURL } from "node:url";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
-import { noRefusal, refusingNewFiles, temporaryFolder } from "./testing.ts";
+import { holding, noRefusal, refusingNewFiles, temporaryFolder } from "./testing.ts";
 
 test("a file of tests leaves no temporary folder behind, the tests' home and a repository among them", () => {
   const shared = pathToFileURL(join(PLUGIN_ROOT, "base", "testing.ts")).href;
@@ -57,3 +57,13 @@ test("a folder refuses a new file while the test asks it to, and takes one again
   write("taken");
   assert.deepEqual(readdirSync(folder), ["taken"]);
 });
+
+test(
+  "a program that lets a file go by itself may have ended before the test does",
+  { skip: process.platform !== "win32" && "only Windows keeps a file from being moved while it is open" },
+  async () => {
+    const file = join(temporaryFolder(), "a.txt");
+    writeFileSync(file, "one");
+    await holding(file, () => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, 1500), 1);
+  },
+);

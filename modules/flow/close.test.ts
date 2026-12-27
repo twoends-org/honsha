@@ -18,6 +18,7 @@ import {
 import { hostOf, hostRefusal } from "../../base/host.ts";
 import { commandsIn } from "../../base/shell-line.ts";
 import { lessonAdd } from "../lessons/lesson.ts";
+import { recordReport, reviewAndCheck } from "../review/testing.ts";
 import { init } from "../setup/init.ts";
 import { runVerify } from "../quality/run.ts";
 import { workCheck, workReopen } from "./close.ts";
@@ -36,11 +37,15 @@ test("a repository with no file of Node.js joins, and its first work closes on a
   commitFile(repository, "check.sh", "test -f main.py\n");
   init(repository, () => {});
   writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: ["sh check.sh"] })}\n`);
-  open(repository, "join-honsha");
+  open(repository, "join-honsha", "standard");
   fillWork(repository, "0001-join-honsha");
   for (const name of ["architecture", "conventions", "data-model", "vision"])
     writeFileSync(join(repository, "docs", "project", `${name}.md`), `# ${name}\n\nWhat holds here.\n`);
   mustGit(repository, "commit", "--all", "--message", "docs: describe the project");
+  reviewAndCheck(repository, () => {});
+  const read = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
+  recordReport(repository, "reviewer", `pass ${read}\n\n## Criteria\n\n1. met — main.py:1\n`, () => {});
+  recordReport(repository, "security-reviewer", `pass ${read}\n\n## Findings\n\nnone\n`, () => {});
   const checked = capture((log) => workCheck(repository, log));
   assert.match(checked, /^passed {3}sh check\.sh \(/m);
   assert.match(checked, /The work can be closed/);

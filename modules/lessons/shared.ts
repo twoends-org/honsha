@@ -1,7 +1,7 @@
 // `honsha lesson share`: the folders of lessons that the person has every project on this machine read. Where they are
 // is a fact of one machine, so it is kept in the person's home, and never in a project's profile, which is committed.
 
-import { existsSync, mkdirSync, readFileSync, realpathSync, writeFileSync } from "node:fs";
+import { existsSync, readFileSync, realpathSync } from "node:fs";
 import { isAbsolute, join, normalize, parse, relative, resolve } from "node:path";
 import { isFolder } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
@@ -10,6 +10,7 @@ import { findProjectRoot, homeFolder, PLUGIN_ROOT } from "../../base/paths.ts";
 import type { Log } from "../../base/project.ts";
 import { isWithin } from "../../base/worktrees.ts";
 import { LESSONS_FOLDER } from "./lessons.ts";
+import { rewrite } from "./rewrite.ts";
 import { slashes } from "../../base/text.ts";
 
 export const SHARED_FILE = "shared-lessons.json";
@@ -105,9 +106,11 @@ export function sharedProblems(home: string): string[] {
   }
 }
 
-function writeShared(home: string, folders: string[]): void {
-  mkdirSync(home, { recursive: true });
-  writeFileSync(join(home, SHARED_FILE), `${JSON.stringify({ folders }, null, 2)}\n`);
+function changeShared(home: string, change: (folders: string[]) => string[]): void {
+  rewrite(join(home, SHARED_FILE), (held) => {
+    const folders = change(held === null ? [] : parseShared(held));
+    return `${JSON.stringify({ folders }, null, 2)}\n`;
+  });
 }
 
 function logShared(home: string, log: Log): void {
@@ -139,16 +142,16 @@ export function share(from: string, given: string | undefined, log: Log, home = 
     throw new Error(
       `${slashes(folder)} is where a project keeps its own lessons: what is shared is a folder beside them`,
     );
-  const folders = readShared(home);
-  if (!folders.some((each) => isSame(each, folder))) writeShared(home, [...folders, realpathSync.native(folder)]);
+  changeShared(home, (folders) =>
+    folders.some((each) => isSame(each, folder)) ? folders : [...folders, realpathSync.native(folder)],
+  );
   logShared(home, log);
 }
 
 export function unshare(from: string, given: string, log: Log, home = homeFolder()): void {
   const folder = givenFolder(from, given);
-  const folders = readShared(home);
-  const left = folders.filter((each) => !isSame(each, folder));
-  if (left.length === folders.length) throw new Error(`${slashes(folder)} is not shared on this machine`);
-  writeShared(home, left);
+  if (!readShared(home).some((each) => isSame(each, folder)))
+    throw new Error(`${slashes(folder)} is not shared on this machine`);
+  changeShared(home, (folders) => folders.filter((each) => !isSame(each, folder)));
   logShared(home, log);
 }

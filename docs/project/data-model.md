@@ -40,7 +40,9 @@ The version that writes another form brings the command that takes a project the
 
 `honsha init` writes a new profile with every key and its default, and reads `defaultBranch` from the repository and
 `provider` from the address of `origin`. The commands run in `sh` on every system, on Windows the one of Git for Windows,
-which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security.
+which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security, and so is the
+change that brings the first one, whatever modules it turns off: it is read against the default branch that it names, as
+`architecture.md` says under "The modules", 7.
 
 **Work** (`modules/flow/work-file.ts`): `docs/work/<number>-<slug>.md`, committed with its change, on the branch
 `work/<number>-<slug>`.
@@ -73,7 +75,8 @@ was the last. **Note**: an item of `docs/notes.md`, what a session noticed outsi
 takes it out.
 
 **Assessment report** (`modules/upkeep/assessment.ts`): `docs/security/assessment.md` and `docs/quality/assessment.md`. Its
-first lines say when it was made, of which commit, by which change, and the count of findings by severity. Where anyone can
+first lines say when it was made, of which commit, by which change, and the count of findings by severity. It is open until
+a review of the upkeep is recorded on a commit that holds it (`heldAt` in `modules/upkeep/reports.ts`). Where anyone can
 read the repository, or that is not known, the one on security holds the count alone, and nothing of the scans. The one on
 quality never says what its assessor happened to see of the security: under that heading it names the report on the machine
 that holds it, in the same words where nothing was seen.
@@ -127,6 +130,8 @@ reads the repository, it holds the answer too (`readers`).
   again on it.
 - An answer is kept as its agent ends, the first for a round, and is never erased. A round with no answer gives its number
   to the next.
+- What a reviewer that is not the security's saw of it stands under a heading of its own and goes in no commit, whoever can
+  read the repository: a work's file says that there is some, and where the report is kept.
 - A criterion that a report answers with neither `met` nor `not met` is not verified: it fails nothing, and the person is
   told.
 - A record that cannot be read stops every command that needs it, with its path and the way out.
@@ -140,7 +145,9 @@ counts as none.
 
 `.honsha/lessons/<topic>.md` holds the machine's lessons, in the form of a project's. `.honsha/shared-lessons.json`,
 `{ "folders": ["<whole path>"] }`, names the folders of lessons that every project on this machine reads, each by where its
-path leads: `honsha lesson share` writes it. `.honsha/published.json`,
+path leads: `honsha lesson share` writes it. The sessions of every project write these two, so a command writes the new text in a lock
+beside it, `<file>.lock`, that only one at a time can make and that then takes the file's place: another waits, and past
+two seconds writes nothing and says so. `.honsha/published.json`,
 `{ "day": "<day>", "asked": "<commit>", "published": "<commit>" or null }`, keeps for the day what the plugin's repository
 answered to the copy at `asked` (`base/newer.ts`): where it is not there or cannot be read, it is asked again.
 

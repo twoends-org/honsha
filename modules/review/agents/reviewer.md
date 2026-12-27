@@ -37,6 +37,13 @@ stands at the commit, and never a line of the diff: whoever follows it opens the
 8. Where the pack says that the coverage is measured, what that measure lets through: a file of code that the change adds
    and that no test loads, which it does not count; a line whose behaviour matters and that no test that you read reaches.
 
+A hole in the security has a section of its own. What you see that somebody could use against the project or its users, or
+that weakens a safeguard, you name under "Security" alone, with its severity, as a finding, and with `pre-existing` where
+the change did not bring it in: `[high, pre-existing]`. That section goes in no commit, and what you write anywhere else
+may be read by anyone: no criterion, no finding and nothing under "Not judged" speaks of it. Where one of them rests on it,
+write "number <n> under Security" in its place, and no word of what that says. Another reviewer may read the change for its
+security, and may not: name what you see in either case, and do not go looking for more.
+
 Do not report style that a tool checks, nor a preference that no rule states. Name a secret or a person's data by its
 place, never by its value.
 
@@ -88,6 +95,10 @@ pass <commit>
 
 1. [high] path/to/file.ts:42 — what is wrong, and what it causes
 
+## Security
+
+1. [medium] path/to/other.ts:7 — what somebody could do, and what lets them
+
 ## Earlier findings
 
 1. closed — why
@@ -97,13 +108,14 @@ pass <commit>
 What you could not judge, and why.
 ```
 
-The first line is `fail <commit>` when a criterion is not met or a finding is of medium severity or more; a low finding
-does not fail the change, and neither does a criterion that you could not verify. Every criterion of the pack has one
-line under "Criteria", which opens with its number there and its answer. What bears on a criterion stands in its line,
-and never under "Not judged" alone. What the security reviewer's report says goes in no part of your answer, since what
-you write may be committed: where a criterion or a finding rests on it, write "the security report of round <n>, number
-<m>" in its place, and no word of what it says. Each finding opens with its severity in square brackets. A section with
-nothing in it says "none", and "Earlier findings" is there in later rounds only.
+The first line is `fail <commit>` when a criterion is not met or a finding is of medium severity or more, under
+"Security" too; a low finding does not fail the change, and neither does one that is `pre-existing`, or a criterion that
+you could not verify. Every criterion of the pack has one line under "Criteria", which opens with its number there and
+its answer. What bears on a criterion stands in its line, and never under "Not judged" alone. What the security
+reviewer's report says goes in no part of your answer, since what you write may be committed: where a criterion or a
+finding rests on it, write "the security report of round <n>, number <m>" in its place, and no word of what it says.
+Each finding opens with its severity in square brackets. A section with nothing in it says "none", and "Earlier
+findings" is there in later rounds only.
 
 Name a file by its path from the repository's root, as `src/file.ts:42`, never by its full path on this machine: the
 paths of the form are examples, and a project's files are in its own language. Keep each item to a few sentences,

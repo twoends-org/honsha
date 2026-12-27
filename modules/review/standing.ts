@@ -17,6 +17,7 @@ import {
   reviewRecord,
   type Round,
   roundPassed,
+  seenOfSecurity,
   thereBefore,
   verifiedCriteria,
 } from "./report.ts";
@@ -103,13 +104,24 @@ export function unverifiedLines({ total, unverified }: CriteriaStanding): string
   ];
 }
 
-function thereBeforeLines(root: string, name: string, last: Round): string[] {
+/** What the last reports hold that no record of the change says. */
+function unwrittenLines(root: string, name: string, last: Round): string[] {
   return Object.entries(last.reports).flatMap(([reviewer, report]) => {
-    const lines = thereBefore(report);
-    if (lines === 0) return [];
+    const [before, seen] = [thereBefore(report), seenOfSecurity(report)];
+    const file = reportFile(root, name, last.round, reviewer);
     return [
-      `The ${reviewer}'s last report holds ${counted(lines)} under "There before": what was there before this change, and no finding of it.`,
-      `Tell the person how many, in the session alone, and that the report holds them: ${reportFile(root, name, last.round, reviewer)}, which is kept.`,
+      ...(before === 0
+        ? []
+        : [
+            `The ${reviewer}'s last report holds ${counted(before)} under "There before": what was there before this change, and no finding of it.`,
+            `Tell the person how many, in the session alone, and that the report holds them: ${file}, which is kept.`,
+          ]),
+      ...(seen === 0
+        ? []
+        : [
+            `The ${reviewer}'s last report holds ${counted(seen)} under "Security", and no commit says what.`,
+            `Tell the person each, in the session alone, and that the report holds them: ${file}, which is kept.`,
+          ]),
     ];
   });
 }
@@ -172,18 +184,15 @@ export function verdictOn(project: Project, asked: Asked): Verdict {
     wanted.map(({ agent }) => agent),
   );
   const because = heldBecause(profile.public, last?.readers);
-  const held =
-    because === null
-      ? null
-      : { because, agents: confidentialReviewers(), kept: (reviewer: string) => keptReview(change.name, reviewer) };
+  const held = because === null ? null : { because, agents: confidentialReviewers() };
   const criteria = last === undefined ? { total: 0, unverified: [] } : criteriaIn(project, asked.criteria, last);
   return {
     problems: problem === null ? [] : [problem],
-    record: reviewRecord(rounds, machineFolders(root), held, criteria.unverified.length),
+    record: reviewRecord(change.name, rounds, machineFolders(root), held, criteria.unverified.length),
     unproved: criteria.unverified.map(
       ({ number, reason }) => `criterion ${number}, not verified by the review: ${reason}`,
     ),
-    tell: [...(last === undefined ? [] : thereBeforeLines(root, change.name, last)), ...unverifiedLines(criteria)],
+    tell: [...(last === undefined ? [] : unwrittenLines(root, change.name, last)), ...unverifiedLines(criteria)],
     keep: () => keepReports(root, change.name, last),
   };
 }

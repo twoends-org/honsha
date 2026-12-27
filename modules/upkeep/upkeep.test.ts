@@ -194,6 +194,32 @@ test("the last assessment that counts a finding is open, with its day, its count
   ]);
 });
 
+test("a review of the upkeep closes the assessments that it read, and one made since is open", () => {
+  bareMachine();
+  const repository = joinedProject();
+  const open = (all = false): string[] =>
+    of(printed(repository, all).project, "open").map((line) => line.split(":")[0] ?? "");
+  const reviewed = (): void => {
+    const commit = mustGit(repository, "rev-parse", "HEAD");
+    upkeepRecord(projectAt(repository), commit, "2026-12-22", () => {});
+  };
+  reviewed();
+  commitFile(repository, "docs/security/assessment.md", report("1 medium"));
+  commitFile(repository, "docs/quality/assessment.md", report("2 low"));
+  const both = ["the security assessment of 2026-12-06", "the quality assessment of 2026-12-06"];
+  assert.deepEqual(open(), both);
+
+  reviewed();
+  assert.deepEqual(open(), []);
+  assert.deepEqual(open(true), both);
+  // What is written in the report since makes it no other assessment.
+  commitFile(repository, "docs/security/assessment.md", `${report("1 medium")}\nClosed.\n`);
+  assert.deepEqual(open(), []);
+  // Another of the same day is known by the commit that it read.
+  commitFile(repository, "docs/quality/assessment.md", report("2 low").replace("a".repeat(40), "b".repeat(40)));
+  assert.deepEqual(open(), ["the quality assessment of 2026-12-06"]);
+});
+
 function projectWithWorks(): string {
   bareMachine();
   const repository = joinedProject();
@@ -358,7 +384,7 @@ test("a review reads what came after the commit that the last one read, and the 
   printed(repository);
   record("2026-12-22");
   assert.deepEqual(lines, [
-    `recorded  the review of the upkeep of 2026-12-22: the next reads what comes after ${read.slice(0, 7)}`,
+    `recorded  the review of the upkeep of 2026-12-22: the next reads what comes after ${read.slice(0, 7)}, and no assessment that this commit holds is open any longer`,
   ]);
   assert.deepEqual(lastUpkeepReview(repository), { state: "made", date: "2026-12-22", commit: read });
 

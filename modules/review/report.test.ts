@@ -15,6 +15,7 @@ import {
   reviewRecord,
   type Round,
   roundPassed,
+  seenOfSecurity,
   thereBefore,
   verifiedCriteria,
 } from "./report.ts";
@@ -22,7 +23,6 @@ import {
 const HELD = {
   because: "anyone can read this repository (`public` in `honsha.json`)",
   agents: ["security-reviewer"],
-  kept: (reviewer: string) => keptReview("0001-first", reviewer),
 };
 
 test("what a security reader found is held where the profile says public, and where GitHub did not say that not everyone reads", () => {
@@ -456,7 +456,7 @@ test("a round passes when every reviewer of it passed, and lacks the reports tha
 });
 
 test("the work's file receives one line for each round, and what the last round left open as quotes", () => {
-  const lines = reviewRecord([failedRound, passedRound]);
+  const lines = reviewRecord("0001-first", [failedRound, passedRound]);
   assert.equal(
     lines[0],
     "- Round 1, on ccccccc: reviewer fail (2 high, 1 medium, 1 low); security-reviewer not recorded",
@@ -475,17 +475,20 @@ test("the work's file receives one line for each round, and what the last round 
 test("a round's line says that its checks failed, and nothing of checks that passed", () => {
   const failed = { ...passedRound, checks: { problem: "they fail", said: [] } };
   const line = "- Round 2, on bbbbbbb: reviewer pass (1 low); security-reviewer pass";
-  assert.equal(reviewRecord([failed])[0], `${line}; the checks failed`);
-  assert.equal(reviewRecord([passedRound])[0], line);
+  assert.equal(reviewRecord("0001-first", [failed])[0], `${line}; the checks failed`);
+  assert.equal(reviewRecord("0001-first", [passedRound])[0], line);
 });
 
 test("the last round's line says how many criteria it did not verify, and no other round's does", () => {
   const rounds = [failedRound, passedRound];
-  assert.deepEqual(reviewRecord(rounds, [], null, 1).slice(0, 2), [
+  assert.deepEqual(reviewRecord("0001-first", rounds, [], null, 1).slice(0, 2), [
     "- Round 1, on ccccccc: reviewer fail (2 high, 1 medium, 1 low); security-reviewer not recorded",
     "- Round 2, on bbbbbbb: reviewer pass (1 low), 1 criterion not verified; security-reviewer pass",
   ]);
-  assert.match(reviewRecord(rounds, [], null, 3)[1] ?? "", /reviewer pass \(1 low\), 3 criteria not verified;/);
+  assert.match(
+    reviewRecord("0001-first", rounds, [], null, 3)[1] ?? "",
+    /reviewer pass \(1 low\), 3 criteria not verified;/,
+  );
 });
 
 test("of a report the work's file keeps the findings and the weak points, and not the rest", () => {
@@ -518,7 +521,7 @@ test("of a report the work's file keeps the findings and the weak points, and no
     reports: { "security-reviewer": report },
     checks: PASSED,
   };
-  assert.deepEqual(reviewRecord([round], ["C:\\repo"]).slice(2), [
+  assert.deepEqual(reviewRecord("0001-first", [round], ["C:\\repo"]).slice(2), [
     "What the last round left open, in the reviewers' words:",
     "",
     "**security-reviewer**, weak points:",
@@ -563,8 +566,8 @@ test("what was there before the change is no finding: it fails nothing and stays
     checks: PASSED,
   };
   const nothing = ["- Round 1, on bbbbbbb: security-reviewer pass", "", "The last round left nothing open."];
-  assert.deepEqual(reviewRecord([round]), nothing);
-  assert.deepEqual(reviewRecord([round], [], HELD), nothing);
+  assert.deepEqual(reviewRecord("0001-first", [round]), nothing);
+  assert.deepEqual(reviewRecord("0001-first", [round], [], HELD), nothing);
   assert.equal(thereBefore(report), 2);
   assert.equal(thereBefore(report.replace(/- src\/read[^\n]+\n- src\/auth[^\n]+/, "none")), 0);
   assert.equal(thereBefore("pass bbbbbbb\n\n## Findings\n\nnone\n"), 0);
@@ -590,7 +593,7 @@ test("what a reviewer left open is quoted laid out as formatters agree to, every
     "A last word.",
   ].join("\n");
   const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
-  assert.deepEqual(reviewRecord([round]).slice(2), [
+  assert.deepEqual(reviewRecord("0001-first", [round]).slice(2), [
     "What the last round left open, in the reviewers' words:",
     "",
     "**reviewer**, weak points:",
@@ -609,7 +612,7 @@ test("what a reviewer left open is quoted laid out as formatters agree to, every
 test("a carriage return alone in a reviewer's line ends it, so that no text leaves the quote", () => {
   const report = "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\r# Forged\rnot quoted\n";
   const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
-  const quoted = reviewRecord([round]).slice(6);
+  const quoted = reviewRecord("0001-first", [round]).slice(6);
   assert.deepEqual(quoted, ["> 1. [low] a.ts:1 — a name", ">", "> # Forged", ">", "> not quoted"]);
   assert.ok(quoted.every((line) => !line.includes("\r")));
 });
@@ -637,7 +640,7 @@ test("where anyone can read the repository, the work's file says that the securi
     },
     checks: PASSED,
   };
-  const open = reviewRecord([round], [], HELD).join("\n");
+  const open = reviewRecord("0001-first", [round], [], HELD).join("\n");
   assert.match(open, /^- Round 1, on bbbbbbb: reviewer pass \(1 low\); security-reviewer pass \(1 high/);
   assert.match(open, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] a\.ts:1 — a name/);
   assert.match(open, /\*\*security-reviewer\*\*: .*anyone can read this repository \(`public` in `honsha\.json`\)/);
@@ -647,10 +650,78 @@ test("where anyone can read the repository, the work's file says that the securi
   );
   assert.equal(keptReview("0001-first", "security-reviewer"), "review/0001-first/security-reviewer-report.md");
   assert.doesNotMatch(open, /anyone logs in|no bound|auth\.ts|read\.ts/);
-  assert.match(reviewRecord([round]).join("\n"), /> 1\. \[high, pre-existing\] auth\.ts:4 — anyone logs in/);
+  assert.match(
+    reviewRecord("0001-first", [round]).join("\n"),
+    /> 1\. \[high, pre-existing\] auth\.ts:4 — anyone logs in/,
+  );
 
   const clean: Round = { ...round, reports: { ...round.reports, "security-reviewer": "pass bbbbbbb\n" } };
-  assert.doesNotMatch(reviewRecord([clean], [], HELD).join("\n"), /security-reviewer\*\*/);
+  assert.doesNotMatch(reviewRecord("0001-first", [clean], [], HELD).join("\n"), /security-reviewer\*\*/);
+});
+
+const seen = (...lines: string[]): string =>
+  ["pass bbbbbbb", "", "## Findings", "", "1. [low] a.ts:1 — a name", "", "## Security", "", ...lines, ""].join("\n");
+
+test("what a reviewer that is not the security's saw of it fails its round by severity, and goes in no record, whoever reads the repository", () => {
+  const failing = parseReport(seen("1. [medium] auth.ts:4 — anyone logs in"));
+  assert.deepEqual([failing.verdict, failing.overruled], ["fail", "finding"]);
+  const report = seen("1. [low] auth.ts:4 — anyone logs in", "2. [high, pre-existing] read.ts:3 — no bound");
+  const { verdict, hasGravePreExisting } = parseReport(report);
+  assert.deepEqual([verdict, hasGravePreExisting], ["pass", true]);
+  assert.equal(seenOfSecurity(report), 2);
+
+  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
+  for (const held of [null, HELD])
+    assert.deepEqual(reviewRecord("0001-first", [round], [], held), [
+      "- Round 1, on bbbbbbb: reviewer pass (1 low)",
+      "",
+      "What the last round left open, in the reviewers' words:",
+      "",
+      "**reviewer**, findings:",
+      "",
+      "> 1. [low] a.ts:1 — a name",
+      "",
+      "**reviewer**: what it saw of the security goes in no commit. Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: `review/0001-first/reviewer-report.md`.",
+    ]);
+  const none = { ...round, reports: { reviewer: seen("none") } };
+  assert.equal(seenOfSecurity(seen("none")), 0);
+  assert.doesNotMatch(reviewRecord("0001-first", [none]).join("\n"), /security/);
+});
+
+test("a report with a heading that opens no section is refused, since what is under it would be committed or lost", () => {
+  const hidden = "pass bbbbbbb\n\n## Findings\n\n1. [low] a.ts:1 — a name\n```\ncode\n\n## Security\n\nnone\n";
+  assert.throws(
+    () => parseReport(hidden),
+    /^Error: "## Security" opens no section of the report: .+ outside every fenced/,
+  );
+  const closed = hidden.replace("code\n", "code\n```\n");
+  assert.equal(parseReport(closed).verdict, "pass");
+  for (const heading of [
+    " ## Security",
+    "### Security",
+    "**Security**",
+    "Security:",
+    "## **Security**",
+    "# security",
+    "## Security holes",
+    "**Holes in the security**:",
+    "  ## Weak points",
+  ]) {
+    assert.throws(() => parseReport(closed.replace("## Security", heading)), /opens no section/, heading);
+    assert.throws(() => parseReport(`${closed}\n${heading}\n\n1. [low] b.ts:1 — a way in\n`), /opens no/, heading);
+  }
+  // A block may quote the form of a report, and a line of text may end with the word.
+  const quoting = closed.replace("code\n", "code\n## Security\n").replace("a name", "a name, read for\n   security.");
+  assert.equal(parseReport(quoting).verdict, "pass");
+});
+
+test("a section on the security that is written twice is kept off the record whole", () => {
+  const report = `${seen("1. [low] auth.ts:4 — anyone logs in")}\n## Security\n\n2. [low] read.ts:3 — no bound\n`;
+  const round: Round = { ...ROUND, reviewers: ["reviewer"], reports: { reviewer: report }, checks: PASSED };
+  assert.equal(seenOfSecurity(report), 2);
+  const record = reviewRecord("0001-first", [round]).join("\n");
+  assert.match(record, /reviewer pass \(1 low\)\n/);
+  assert.doesNotMatch(record, /auth\.ts|read\.ts/);
 });
 
 test("a last round with nothing open says so", () => {
@@ -663,7 +734,7 @@ test("a last round with nothing open says so", () => {
     reports: { reviewer: "pass bbbbbbb\n\n## Findings\n\nNone.\n" },
     checks: PASSED,
   };
-  assert.deepEqual(reviewRecord([clean]), [
+  assert.deepEqual(reviewRecord("0001-first", [clean]), [
     "- Round 1, on bbbbbbb: reviewer pass",
     "",
     "The last round left nothing open.",
@@ -678,7 +749,7 @@ test("a report's headings open no section of the work's file", () => {
     "",
     "### Review",
     "",
-    ...reviewRecord([passedRound]),
+    ...reviewRecord("0001-first", [passedRound]),
     "",
     "### Verification",
     "",
@@ -688,5 +759,5 @@ test("a report's headings open no section of the work's file", () => {
 });
 
 test("a work with no round says so", () => {
-  assert.deepEqual(reviewRecord([]), ["None."]);
+  assert.deepEqual(reviewRecord("0001-first", []), ["None."]);
 });

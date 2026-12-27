@@ -13,6 +13,8 @@ such change. Each test that holds a form says so.
   profile names and keeps what they print in git's folder: whoever can change that profile then has a command run by
   whoever runs the program, with nobody looking.
 - A text, and a key as `package`, may hold what a stranger wrote: it is data, on one line and with no control character.
+- An `open` is an assessment that counts findings and that no review of the upkeep in this clone has read: once one is
+  recorded the line goes, and `upkeep all` gives it still.
 - A `finding`, an `open` or a `held` may tell of a weakness that is still there: a program puts it nowhere that others read
   than those who work on the project.
 

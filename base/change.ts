@@ -1,9 +1,8 @@
 // The change that is judged, as git holds it: the commit that it is read from, and what of it the gates and the
 // reviewers read.
 
-import { diffArgs, git, mustDiffNames, tryGit } from "./git.ts";
+import { diffArgs, mustDiffNames, tryGit } from "./git.ts";
 import type { Change } from "./module.ts";
-import { PROFILE_FILE } from "./paths.ts";
 
 export interface Base {
   /** Null where the default branch is no branch here. */
@@ -24,16 +23,11 @@ export const pathsOf = ({ account }: Pick<Change, "account">): string[] => [
 ];
 
 /**
- * A file that moved counts at both its places, so that one taken out of a sensitive path is seen; the profile counts
- * only where the base holds one, since a change that makes the project join changes none. The names are as git holds
- * them, to match the patterns: quote one before you show it.
+ * A file that moved counts at both its places, so that one taken out of a sensitive path is seen. The names are as git
+ * holds them, to match the patterns: quote one before you show it.
  */
-export function changedFiles(root: string, change: Change, head = "HEAD"): string[] {
-  const paths = mustDiffNames(root, "--name-only", "--no-renames", change.base, head, "--", ...pathsOf(change));
-  const isJoining =
-    paths.includes(PROFILE_FILE) && git(root, "cat-file", "-e", `${change.base}:${PROFILE_FILE}`) === null;
-  return isJoining ? paths.filter((path) => path !== PROFILE_FILE) : paths;
-}
+export const changedFiles = (root: string, change: Change, head = "HEAD"): string[] =>
+  mustDiffNames(root, "--name-only", "--no-renames", change.base, head, "--", ...pathsOf(change));
 
 export function sameChange(root: string, change: Pick<Change, "account">, one: string, other: string): boolean {
   return tryGit(root, ...diffArgs(root, "--quiet", one, other, "--", ...pathsOf(change))).ok;

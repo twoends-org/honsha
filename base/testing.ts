@@ -3,6 +3,7 @@
 
 import assert from "node:assert/strict";
 import { randomInt } from "node:crypto";
+import { once } from "node:events";
 import {
   existsSync,
   chmodSync,
@@ -19,7 +20,7 @@ import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { mustGit } from "./git.ts";
 import { homeFolder } from "./paths.ts";
-import { spawnSync } from "./programs.ts";
+import { spawn, spawnSync } from "./programs.ts";
 import { type Tool, toolVersion } from "./tools.ts";
 import { slashes } from "./text.ts";
 
@@ -166,6 +167,32 @@ export function refusingNewFiles<T>(folder: string, act: () => T): T {
   } finally {
     if (process.platform === "win32") rights("/remove:d", user);
     else chmodSync(folder, 0o755);
+  }
+}
+
+/**
+ * On Windows, has another program hold `file` open, shared for reading alone, while `act` runs: it can be read and not
+ * moved or replaced. With `ms` the program lets it go by itself after that time.
+ */
+export async function holding(file: string, act: () => void, ms?: number): Promise<void> {
+  const until = ms === undefined ? "[Console]::In.ReadLine() | Out-Null" : `Start-Sleep -Milliseconds ${ms}`;
+  const holder = spawn(
+    "powershell.exe",
+    [
+      "-NoProfile",
+      "-Command",
+      `$f = [System.IO.File]::Open($env:HELD, 'Open', 'Read', 'Read'); 'held'; ${until}; $f.Close()`,
+    ],
+    { env: { ...process.env, HELD: file }, stdio: ["pipe", "pipe", "inherit"] },
+  );
+  try {
+    const [first] = (await once(holder.stdout, "data")) as [Buffer];
+    assert.match(first.toString(), /held/);
+    act();
+  } finally {
+    // One that lets the file go by itself reads nothing, and may have ended by now.
+    if (ms === undefined) holder.stdin.end("\n");
+    await once(holder, "exit");
   }
 }
 

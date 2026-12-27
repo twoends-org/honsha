@@ -24,9 +24,8 @@ function recordOf(reports: Round["reports"], anyoneReads = false): string[] {
   const held = {
     because: "anyone can read this repository (`public` in `honsha.json`)",
     agents: ["security-reviewer"],
-    kept: () => KEPT,
   };
-  return reviewRecord([round], [], anyoneReads ? held : null);
+  return reviewRecord("0007-add-login", [round], [], anyoneReads ? held : null);
 }
 
 const REPORTS: Round["reports"] = {
@@ -62,9 +61,21 @@ test("where the record says that a security reviewer's text is not written there
   assert.deepEqual(leftOpen(project, recordOf(REPORTS, true)).held, [kept.replaceAll("\\", "/")]);
 });
 
+test("where the record says that a reviewer saw something of the security, it names the kept report that is here", () => {
+  const project = bare();
+  const reports = { ...REPORTS, reviewer: "pass bbbbbbb\n\n## Security\n\n1. [low] a.ts:1 — anyone logs in\n" };
+  const { findings, held } = leftOpen(project, recordOf(reports));
+  assert.deepEqual(findings, ["security-reviewer, weak points: read.ts:3 — no bound on the input"]);
+  assert.deepEqual(held, []);
+  const kept = join(sharedStateFolder(project.root), "review/0007-add-login/reviewer-report.md");
+  mkdirSync(dirname(kept), { recursive: true });
+  writeFileSync(kept, "pass\n");
+  assert.deepEqual(leftOpen(project, recordOf(reports)).held, [kept.replaceAll("\\", "/")]);
+});
+
 test("a record that left nothing open has no finding, and neither has a change that nobody reviewed", () => {
   const clean = recordOf({ reviewer: "pass bbbbbbb\n", "security-reviewer": "pass bbbbbbb\n" });
-  for (const record of [clean, [], reviewRecord([]), ["None: the quick lane has no review."]])
+  for (const record of [clean, [], reviewRecord("0007-add-login", []), ["None: the quick lane has no review."]])
     assert.deepEqual(leftOpen(bare(), record), NONE);
 });
 

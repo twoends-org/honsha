@@ -21,8 +21,9 @@ meet elsewhere is closed here at once, in one session.
    published or skip a hook. A version that turns out wrong is corrected by publishing another.
 6. **Tell the person** what changed and that their open sessions take it with `/reload-plugins`.
 
-What you notice outside the change, and is no hole in the security, is one item (`- …`) in `docs/notes.md`, which the periodic
-review reads and empties. A hole in the security is told to the person at once, and goes in no file.
+What you notice outside the change, and has no bearing on the security, is one item (`- …`) in `docs/notes.md`, which the
+periodic review reads and empties. A hole in the security, and a weak point that stays as it is, are told to the person at
+once and go in no file and no commit's message: anyone can read this repository.
 
 The commands here run the installed version, which is the last one published: `node base/start.mjs cli <command>` runs the
 one that you are changing. A new key of the profile goes in this repository's own `honsha.json` once the version that

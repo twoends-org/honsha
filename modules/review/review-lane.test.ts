@@ -87,14 +87,27 @@ test("the quick lane sees a file that is moved out of a sensitive path, and a ch
   assert.match(said, /the change touches the project's profile/);
 });
 
-test("the work that makes a project join brings its profile, and closes in the quick lane", () => {
+function joiningWork(lane: string, modulesOff: string[]): string {
   const repository = temporaryRepository();
   commitFile(repository, "README.md", "A project.\n");
-  writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: ['node -e "process.exit(0)"'] })}\n`);
-  workNew(repository, { slug: "add-login", lane: "quick", now: NOW }, () => {});
+  const profile = { verify: ['node -e "process.exit(0)"'], modulesOff };
+  writeFileSync(join(repository, "honsha.json"), `${JSON.stringify(profile)}\n`);
+  workNew(repository, { slug: "add-login", lane, now: NOW }, () => {});
   fillWork(repository, NAME);
   assert.match(mustGit(repository, "diff", "--name-only", "main", "HEAD"), /^honsha\.json$/m);
-  workCheck(repository, () => {});
+  return repository;
+}
+
+test("the profile that a project joins with is read for security, whatever it turns off, so the quick lane does not close that work", () => {
+  for (const modulesOff of [[], ["review", "security"]]) {
+    const quick = joiningWork("quick", modulesOff);
+    const shown = capture((log) => assert.throws(() => workCheck(quick, log), /cannot be closed yet/));
+    assert.match(shown, /the quick lane has no review, and the change touches the project's profile, .*: honsha\.json/);
+    assert.match(
+      runReview(joiningWork("standard", modulesOff)),
+      /^Read for security too, because of the project's profile, .*: honsha\.json\.$/m,
+    );
+  }
 });
 
 test("the quick lane closes with no review, and says so", () => {

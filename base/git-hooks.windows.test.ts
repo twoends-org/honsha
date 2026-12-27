@@ -1,12 +1,10 @@
 import assert from "node:assert/strict";
 import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
-import { once } from "node:events";
 import { join } from "node:path";
 import { test } from "node:test";
 import { drafts, repositoryWithHooksPath, foundElsewhere, oldCopy, ownHook, TEMPLATE } from "./git-hooks-testing.ts";
 import { ensureHook } from "./git-hooks.ts";
-import { spawn } from "./programs.ts";
-import { isolateGit, noRefusal, refusingNewFiles, temporaryRepository } from "./testing.ts";
+import { holding, isolateGit, noRefusal, refusingNewFiles, temporaryRepository } from "./testing.ts";
 
 isolateGit();
 
@@ -33,27 +31,6 @@ test(
     assert.deepEqual(drafts(hooks), []);
   },
 );
-
-/** Has another program hold `file` open, shared for reading alone, while `act` runs: it can be read and not moved. */
-async function holding(file: string, act: () => void): Promise<void> {
-  const holder = spawn(
-    "powershell.exe",
-    [
-      "-NoProfile",
-      "-Command",
-      "$f = [System.IO.File]::Open($env:HELD, 'Open', 'Read', 'Read'); 'held'; [Console]::In.ReadLine() | Out-Null; $f.Close()",
-    ],
-    { env: { ...process.env, HELD: file }, stdio: ["pipe", "pipe", "inherit"] },
-  );
-  try {
-    const [first] = (await once(holder.stdout, "data")) as [Buffer];
-    assert.match(first.toString(), /held/);
-    act();
-  } finally {
-    holder.stdin.end("\n");
-    await once(holder, "exit");
-  }
-}
 
 test(
   "a hook that another program holds open is not moved, and nothing stops",

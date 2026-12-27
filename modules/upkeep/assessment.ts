@@ -3,7 +3,7 @@
 
 import { isDay } from "../../base/days.ts";
 import { countFindings, findingsLine, reportText, type Severity } from "../../base/findings.ts";
-import { fencesIn, laidOut } from "../../base/markdown.ts";
+import { laidOut, replaceEverySection, sectionsOf } from "../../base/markdown.ts";
 import type { Assessor } from "../../base/module.ts";
 import { asSection, opening, shownName, withoutFolders } from "../../base/text.ts";
 
@@ -100,19 +100,6 @@ export interface Assessment {
   body: string;
 }
 
-/** Cut at the `##` headings, given in small letters; what comes before the first has "" for one. */
-function partsOf(text: string): { heading: string; lines: string[] }[] {
-  const lines = text.split("\n");
-  const fences = fencesIn(lines);
-  const parts = [{ heading: "", lines: [] as string[] }];
-  for (const [at, line] of lines.entries()) {
-    if (fences[at] === null && line.startsWith("## "))
-      parts.push({ heading: line.slice("## ".length).trim().toLowerCase(), lines: [] });
-    parts.at(-1)?.lines.push(line);
-  }
-  return parts;
-}
-
 /**
  * Throws what is wrong with the answer and not what to do about it: the assessor reads it, as its agent ends. A block
  * that nothing closes hides the headings after it, so such an answer is refused: its section for this machine alone
@@ -132,7 +119,7 @@ export function parseAssessment(
   }
   // Laid out before anything is looked for, as the report is: each section has to end at the same line in both.
   const body = laidOut(rest.join("\n")).trim();
-  const there = new Set(partsOf(body).map(({ heading }) => heading));
+  const there = new Set(sectionsOf(body).map(({ heading }) => heading));
   const missing = headings.filter((heading) => !there.has(heading.toLowerCase()));
   if (missing.length > 0) {
     throw new Error(`the ${kind} assessment lacks ${missing.map((heading) => `"## ${heading}"`).join(", ")}`);
@@ -144,15 +131,9 @@ export function parseAssessment(
 
 /** False where the heading is not found, so that the reader is sent to look. */
 export function saysNone(report: string, heading: string): boolean {
-  const said = partsOf(report).filter((part) => part.heading === heading.toLowerCase());
+  const said = sectionsOf(report).filter((part) => part.heading === heading.toLowerCase());
   return said.length > 0 && said.every(({ lines }) => /^(?:none\.?)?$/i.test(lines.slice(1).join("\n").trim()));
 }
-
-const replaceEverySection = (text: string, heading: string, words: string): string =>
-  partsOf(text)
-    .flatMap((part) => (part.heading === heading.toLowerCase() ? [`## ${heading}`, "", words, ""] : part.lines))
-    .join("\n")
-    .trim();
 
 interface ReportInput {
   title: string;

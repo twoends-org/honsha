@@ -9,7 +9,7 @@ import { workCheck } from "./close.ts";
 import { workLane, workNew } from "./open.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
 import { momentOf, parseWork } from "./work-file.ts";
-import { capture, open, FAILS, NOW, PASSES } from "./work-testing.ts";
+import { capture, open, FAILS, NOW } from "./work-testing.ts";
 import { test } from "node:test";
 
 isolateGit();
@@ -284,12 +284,10 @@ test("a check of a complete work passes, makes no commit and leaves nothing unco
 });
 
 test("a document of the project that is still its template keeps no work from closing: nothing asks for one", () => {
-  const repository = temporaryRepository();
-  commitFile(repository, "README.md", "A project.\n");
+  const repository = joinedProject();
   init(repository, () => {});
-  writeFileSync(join(repository, "honsha.json"), `${JSON.stringify({ verify: [PASSES] })}\n`);
-  open(repository, "join-honsha");
-  fillWork(repository, "0001-join-honsha");
+  open(repository, "fill-documents");
+  fillWork(repository, "0001-fill-documents");
   assert.match(
     capture((log) => workCheck(repository, log)),
     /The work can be closed/,

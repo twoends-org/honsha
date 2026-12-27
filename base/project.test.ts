@@ -184,6 +184,17 @@ test("where the clone does not know origin's default branch, none is guessed amo
   assert.deepEqual(inForce(repository), ["master", ["review"]]);
 });
 
+test("the profile that a project joins with turns off no module that has a change read, until it is merged", () => {
+  const joining = temporaryRepository();
+  commitFile(joining, "a.txt", "a\n");
+  mustGit(joining, "switch", "--quiet", "--create", "join");
+  profiled(joining, { modulesOff: ["flow", "review", "security"] });
+  assert.deepEqual(inForce(joining), ["main", ["flow"]]);
+  mustGit(joining, "switch", "--quiet", "main");
+  mustGit(joining, "merge", "--quiet", "--ff-only", "join");
+  assert.deepEqual(inForce(joining), ["main", ["flow", "review", "security"]]);
+});
+
 test("the default branch is the one that the folder names where nothing merged names one that is here", () => {
   const joining = temporaryRepository();
   commitFile(joining, "a.txt", "a\n");

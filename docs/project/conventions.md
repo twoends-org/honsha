@@ -7,8 +7,9 @@
   tests of a module share is in `<name>-testing.ts` or `testing.ts`; imports name the `.ts` file itself.
 - **Boundaries**: `base/` imports nothing of `modules/`, and a module nothing of another; `dev/` is imported by nothing. A
   test holds them (`dev/shape.test.ts`), and these too:
-  - Git is started by `base/git.ts` alone, and any other program through `base/programs.ts`, by the host's name and never
-    by one that a project's folder holds.
+  - Git is started by `base/git.ts` alone, but where `honsha doctor` asks for its version (`base/tools.ts`) and inside the
+    container of the tests (`dev/linux.ts`). Any other program starts through `base/programs.ts`, by the host's name and
+    never by one that a project's folder holds.
   - A diff between commits takes its arguments from `diffArgs`, or its names from `mustDiffNames`, so that no attribute of
     the repository and no setting keeps a change out of it.
   - A `module.ts` declares, and loads the code only when it is called: a hook runs at every action of a session.

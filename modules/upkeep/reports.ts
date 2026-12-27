@@ -40,6 +40,18 @@ export interface Standing {
   last: (LastAssessment & { text: string }) | null;
 }
 
+/** Whether that commit holds the report of the same assessment, whatever was written in it since. */
+export function heldAt(root: string, commit: string, { assessor, last }: Standing): boolean {
+  const then = lastAssessment(git(root, "show", `${commit}:${assessor.report}`) ?? "");
+  return (
+    then !== null &&
+    last !== null &&
+    then.date === last.date &&
+    then.commit === last.commit &&
+    then.change === last.change
+  );
+}
+
 /**
  * Of the folder's report and the default branch's, the one of the later day. A branch cut before an assessment was
  * merged lacks its report, and a merge on the host reaches this machine's default branch only once that is brought up.

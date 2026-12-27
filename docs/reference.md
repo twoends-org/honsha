@@ -33,7 +33,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha assess [security] [quality]`   | `upkeep`       | Begins an assessment and builds the assessors' packs.                                                                                                                     |
 | `honsha assess record`                 | `upkeep`       | Writes the reports from the assessors' answers.                                                                                                                           |
 | `honsha upkeep [all] [--json]`         | `upkeep`       | Gathers what a review of the upkeep reads. Changes nothing.                                                                                                               |
-| `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done.                                                                                                                                            |
+| `honsha upkeep record <commit>`        | `upkeep`       | Keeps that the review is done, and closes the assessments that it read.                                                                                                   |
 | `honsha init [folder]`                 | `setup`        | Makes a repository join. Also `--without`, `--hooks`, `--branch`.                                                                                                         |
 | `honsha modules`                       | `setup`        | Names the modules, and which are off here.                                                                                                                                |
 | `honsha host`                          | `setup`        | Says where the repository's settings on its host differ from what the plugin wants. Changes nothing.                                                                      |
@@ -87,6 +87,8 @@ With `flow` on, every change is a work on a branch `work/<number>-<slug>` that y
 Conventional Commits.
 
 A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is held to it.
+The change by which a project joins goes without what it leaves out from the start, but for `review` and `security`, which go
+off once it is merged.
 Another `defaultBranch` counts from then on too: until it is merged a change is read against the one before. The one before
 is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says where none is found.
 Where you added the remote by hand, the clone may not know which one origin's is: the commands then stop, and say what to run.

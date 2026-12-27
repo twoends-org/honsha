@@ -48,7 +48,8 @@ changes nothing: it writes no file, no lesson, and opens nothing.
    - **What comes back**: one cause behind several lessons or findings. Say what would stop it, the simplest first: a check,
      then a line of the conventions, a lesson last.
 4. Run the `honsha upkeep record <commit>` that step 1 printed, once the proposal is ready and before you tell it, so that
-   the next review starts from here. One that was cut short is not recorded.
+   the next review starts from here. It closes the assessments that this one read, corrected or not: no line speaks of
+   them again, so each of their findings that still stands is in the proposal. A review that was cut short is not recorded.
 5. Put one proposal to the person, that one yes can answer, as a short numbered list with what matters most first: what it
    is, where you saw it, what you would do. Take the dependencies as one item, and the small things together as another.
    Name apart, and do not propose to do here, what belongs to the plugin or to a shared folder of lessons: they are

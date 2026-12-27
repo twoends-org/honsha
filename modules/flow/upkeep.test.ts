@@ -50,8 +50,8 @@ function reviewed(): string {
     reports: { reviewer: REPORT, "security-reviewer": REPORT },
     checks: { problem: null, said: [] },
   };
-  const held = { because: "anyone can read it", agents: ["security-reviewer"], kept: () => KEPT };
-  return `# 0007 Add login\n\n- Status: closed\n\n## Outcome\n\n### Review\n\n${reviewRecord([round], [], held).join("\n")}\n\n### Verification\n\n> not this\n`;
+  const held = { because: "anyone can read it", agents: ["security-reviewer"] };
+  return `# 0007 Add login\n\n- Status: closed\n\n## Outcome\n\n### Review\n\n${reviewRecord("0007-add-login", [round], [], held).join("\n")}\n\n### Verification\n\n> not this\n`;
 }
 
 const file = (name: string): string => `docs/work/${name}.md`;

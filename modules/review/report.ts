@@ -3,7 +3,7 @@
 
 import { countFindings, findingsLine, type Report, reportText } from "../../base/findings.ts";
 import { isObject } from "../../base/json.ts";
-import { fencesIn, laidOut } from "../../base/markdown.ts";
+import { fencesIn, laidOut, replaceEverySection, type Section, sectionsOf } from "../../base/markdown.ts";
 import type { Asked } from "../../base/module.ts";
 import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
 import { asSection, oneLine, shownName, withoutFolders } from "../../base/text.ts";
@@ -37,6 +37,12 @@ export function parseReport(answer: string): Report {
   if ((verdict !== "pass" && verdict !== "fail") || commit === undefined) {
     throw new Error(
       `a report opens with \`pass <commit>\` or \`fail <commit>\`, and this one opens with "${first.slice(0, 80)}"`,
+    );
+  }
+  const stray = strayHeading(text);
+  if (stray !== null) {
+    throw new Error(
+      `"${stray.trim().slice(0, 80)}" opens no section of the report: each heading is one of the form's, at the start of its line and outside every fenced block. Where the form has "## ${UNSAID}", what concerns the security is under it alone, since it is kept off every commit`,
     );
   }
   const { findings, hasGravePreExisting, failing } = countFindings(text);
@@ -288,7 +294,9 @@ function roundLine(round: Round, unverified: number): string {
       reviewer === "reviewer" && unverified > 0
         ? `, ${unverified} ${unverified === 1 ? "criterion" : "criteria"} not verified`
         : "";
-    return `${reviewer} ${report.verdict}${findingsLine(report.findings)}${criteria}`;
+    // The line is committed, so it does not count what is under the section that no commit holds.
+    const { findings } = countFindings(replaceEverySection(text, UNSAID, "none"));
+    return `${reviewer} ${report.verdict}${findingsLine(findings)}${criteria}`;
   });
   if (round.checks !== null && round.checks.problem !== null) verdicts.push("the checks failed");
   return `- Round ${round.round}, on ${round.head.slice(0, 7)}: ${verdicts.join("; ")}`;
@@ -296,14 +304,31 @@ function roundLine(round: Round, unverified: number): string {
 
 const LEFT_OPEN = ["Findings", "Weak points"];
 
-/** Null where the heading is not there. A line that is `quoted`, inside a fenced block, is no heading. */
-function under(lines: string[], heading: string, quoted: boolean[]): string[] | null {
-  const start = lines.findIndex(
-    (line, at) => quoted[at] !== true && line.trim().toLowerCase() === `## ${heading.toLowerCase()}`,
-  );
-  if (start < 0) return null;
-  const end = lines.findIndex((line, at) => at > start && quoted[at] !== true && line.startsWith("## "));
-  return lines.slice(start + 1, end < 0 ? undefined : end);
+/** What a reviewer that is not the security's saw of it: it goes in no commit, whoever reads the repository. */
+const UNSAID = "Security";
+
+/** A title of any other form that speaks of the security: what is under it would be taken for the section before it. */
+const LIKE_UNSAID = /^\s*(?:#.*\bsecurity\b.*|[*_]+[^*_]*\bsecurity\b[^*_]*[*_]+:?|security:?)\s*$/i;
+const INDENTED_HEADING = /^\s+##\s/;
+
+const isUnsaid = ({ heading }: Section): boolean => heading === UNSAID.toLowerCase();
+
+/** The first line that was meant for a heading of the form and opens no section, or null where there is none. */
+function strayHeading(report: string): string | null {
+  const sections = sectionsOf(report);
+  const outside = sections.flatMap((section) => {
+    const lines = isUnsaid(section) ? section.lines.slice(1) : section.lines;
+    const fences = fencesIn(lines);
+    return lines.filter((_, at) => fences[at] === null);
+  });
+  const hidden = sections.some(isUnsaid) ? undefined : sectionsOf(report, true).find(isUnsaid)?.lines.at(0);
+  return outside.find((line) => LIKE_UNSAID.test(line) || INDENTED_HEADING.test(line)) ?? hidden ?? null;
+}
+
+/** Null where the heading is not there. `inBlocks` takes one inside a fenced block too. */
+function under(report: string, heading: string, inBlocks: boolean): string | null {
+  const sections = sectionsOf(report, inBlocks).filter((section) => section.heading === heading.toLowerCase());
+  return sections.length === 0 ? null : sections.flatMap(({ lines }) => lines.slice(1)).join("\n");
 }
 
 /**
@@ -311,37 +336,40 @@ function under(lines: string[], heading: string, quoted: boolean[]): string[] | 
  * nowhere else, so that a block that the reviewer forgot to close hides none.
  */
 function partOf(report: string, heading: string): string[] {
-  const lines = report.replaceAll("\r\n", "\n").split("\n");
-  const quoted = fencesIn(lines).map((fence) => fence !== null);
-  const body = (under(lines, heading, quoted) ?? under(lines, heading, []) ?? []).join("\n").trim();
+  const body = (under(report, heading, false) ?? under(report, heading, true) ?? "").trim();
   return body === "" || /^none\.?$/i.test(body) ? [] : body.split("\n");
 }
 
-/**
- * Counts what was there before the change, one for each item of a list. Where the reviewer wrote it in another form,
- * the lines that hold something are counted.
- */
-export function thereBefore(report: string): number {
-  const lines = partOf(report, "There before").filter((line) => line.trim() !== "");
+/** Counts the items of a list. Where the reviewer wrote in another form, the lines that hold something are counted. */
+function countUnder(report: string, heading: string): number {
+  const lines = partOf(report, heading).filter((line) => line.trim() !== "");
   const items = lines.filter((line) => /^\s*(?:[-*+]|\d{1,9}[.)])\s+\S/.test(line));
   return items.length > 0 ? items.length : lines.length;
 }
+
+export const thereBefore = (report: string): number => countUnder(report, "There before");
+export const seenOfSecurity = (report: string): number => countUnder(report, UNSAID);
 
 /** From the plugin's folder in the folder of git that every worktree shares. */
 export function keptReview(name: string, reviewer: string): string {
   return `review/${name}/${reviewer}-report.md`;
 }
 
-/** The reviewers whose words are kept off what is committed, why, and where the report of each is kept. */
+/** The reviewers whose words are kept off what is committed, and why. */
 export interface Held {
   because: string;
   agents: string[];
-  kept(reviewer: string): string;
 }
 
 /** The lines of a record that `left-open.ts` passes over as it reads one back. */
 export const NOTHING_LEFT = "The last round left nothing open.";
 export const LEFT_HEAD = "What the last round left open, in the reviewers' words:";
+
+/** How the line goes on that says, after the reviewer's name, that something is not in the record. */
+export const NOT_WRITTEN = {
+  leftOpen: "what it left open is not written here",
+  ofSecurity: "what it saw of the security goes in no commit",
+};
 
 /**
  * Where anyone may read the repository, what a security reviewer left open is a way in: the record says that there is
@@ -349,6 +377,7 @@ export const LEFT_HEAD = "What the last round left open, in the reviewers' words
  * committed and a path of one machine has no place in it.
  */
 export function reviewRecord(
+  name: string,
   rounds: Round[],
   folders: string[] = [],
   held: Held | null = null,
@@ -359,14 +388,15 @@ export function reviewRecord(
   // Quoted, so that nothing in a report is a heading of the file that holds the record.
   const open = last.reviewers.flatMap((reviewer) => {
     const report = last.reports[reviewer] ?? "";
+    const notWritten = (what: string): string[] => [
+      "",
+      `**${reviewer}**: ${what}. Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: \`${keptReview(name, reviewer)}\`.`,
+    ];
     if (held !== null && held.agents.includes(reviewer)) {
-      if (LEFT_OPEN.every((heading) => partOf(report, heading).length === 0)) return [];
-      return [
-        "",
-        `**${reviewer}**: what it left open is not written here, since ${held.because}. Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: \`${held.kept(reviewer)}\`.`,
-      ];
+      if ([...LEFT_OPEN, UNSAID].every((heading) => partOf(report, heading).length === 0)) return [];
+      return notWritten(`${NOT_WRITTEN.leftOpen}, since ${held.because}`);
     }
-    return LEFT_OPEN.flatMap((heading) => {
+    const written = LEFT_OPEN.flatMap((heading) => {
       const part = partOf(report, heading);
       if (part.length === 0) return [];
       // Laid out before it is quoted, since the project's format check reads the file.
@@ -375,6 +405,7 @@ export function reviewRecord(
         .map((line) => `> ${withoutFolders(line, folders)}`.trimEnd());
       return ["", `**${reviewer}**, ${heading.toLowerCase()}:`, "", ...quoted];
     });
+    return seenOfSecurity(report) === 0 ? written : [...written, ...notWritten(NOT_WRITTEN.ofSecurity)];
   });
   return [
     ...rounds.map((round) => roundLine(round, round === last ? unverified : 0)),

@@ -7,6 +7,7 @@ import { dirname, join } from "node:path";
 import { git } from "../../base/git.ts";
 import { isObject, readRecord } from "../../base/json.ts";
 import { stateFolder } from "../../base/project.ts";
+import { PLATFORM } from "../../base/times.ts";
 
 interface Ran {
   /** The files, by git's tree of the commit. */
@@ -36,7 +37,7 @@ const fileOf = (root: string): string => join(stateFolder(root), "passed-verify.
 export function ranHere(root: string, commands: string[], reportAt: string): Ran | null {
   const tree = git(root, "rev-parse", "--verify", "--quiet", "HEAD^{tree}");
   if (tree === null || git(root, "status", "--porcelain") !== "") return null;
-  return { tree, commands, platform: `${process.platform} ${process.arch}`, reportAt };
+  return { tree, commands, platform: PLATFORM, reportAt };
 }
 
 const isSame = (one: Ran, other: Ran): boolean =>

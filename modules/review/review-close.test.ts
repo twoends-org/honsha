@@ -126,6 +126,23 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.ok(committed.includes(`\`review/${NAME}/security-reviewer-report.md\``), committed);
 });
 
+test("a close commits no word of what the general reviewer saw of the security, and the person is told where it is", () => {
+  const repository = workWithChange();
+  runReview(repository);
+  const seen = "none\n\n## Security\n\n1. [low] src.txt:1 — the token is compared loosely";
+  assert.match(
+    record(repository, "reviewer", "pass", seen),
+    /^Under "Security" it names what somebody could use \(1 line\)\. .* told to the person in the session alone: write of it in no file, lesson or commit's message\.$/m,
+  );
+  const checked = capture((log) => workCheck(repository, log));
+  assert.match(checked, /^The reviewer's last report holds 1 line under "Security", and no commit says what\.$/m);
+  closeOnYes(repository, NOW, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.doesNotMatch(committed, /compared loosely/);
+  assert.ok(committed.includes(`\`review/${NAME}/reviewer-report.md\``), committed);
+  assert.match(readFileSync(keptFile(repository, "reviewer"), "utf8"), /compared loosely/);
+});
+
 test("in a public project, the security reviewer's last report outlives the worktree that the work was done in", () => {
   const repository = joinedProject({ public: true, verify: ['node -e "process.exit(0)"'] });
   const tree = join(temporaryFolder(), "session");

@@ -18,7 +18,7 @@ import { countedIn } from "./assessment.ts";
 import { CHECKS_FILE } from "./checks.ts";
 import { filesNamed, notOfPlugin, type PluginNames, saidTwice } from "./gather.ts";
 import { lastUpkeepReview, recordUpkeepReview } from "./last-review.ts";
-import { standingsOf } from "./reports.ts";
+import { heldAt, standingsOf } from "./reports.ts";
 import { skillsOf } from "./skills.ts";
 
 const PROJECT_DOCUMENTS = "docs/project/";
@@ -90,13 +90,18 @@ function twiceText(texts: Text[], ofPlugin: Text[]): string[] {
     );
 }
 
-/** An assessment that is due, or missing, is the doctor's to say. */
-const openAssessments = (project: Project): string[] =>
-  standingsOf(project).flatMap(({ assessor, last }) =>
-    last === null || countedIn(last.text) === "none"
-      ? []
-      : [`the ${assessor.kind} assessment of ${last.date}: ${countedIn(last.text)} (${assessor.report})`],
-  );
+/**
+ * A review closes the assessments that it read, since it puts to the person what still stands of them. One that is due,
+ * or missing, is the doctor's to say.
+ */
+const openAssessments = (project: Project, since: string | null): string[] =>
+  standingsOf(project)
+    .filter((standing) => since === null || !heldAt(project.root, since, standing))
+    .flatMap(({ assessor, last }) =>
+      last === null || countedIn(last.text) === "none"
+        ? []
+        : [`the ${assessor.kind} assessment of ${last.date}: ${countedIn(last.text)} (${assessor.report})`],
+    );
 
 function notes(root: string): string[] {
   if (kindIn(root, NOTES_FILE) !== "file") return [];
@@ -153,7 +158,11 @@ function gather(project: Project, all: boolean, report: Report): void {
       [...goneFiles(root, tracked, texts, notYet), ...goneNames(texts, names)],
       "no text that a session reads names a file, in a folder that git tracks, or a part of the plugin that is gone",
     ),
-    ...linesOf("open", openAssessments(project), "no last assessment counts a finding"),
+    ...linesOf(
+      "open",
+      openAssessments(project, since),
+      "no last assessment counts a finding that no review of the upkeep has read",
+    ),
     ...linesOf("left", notes(root), `no note waits in ${NOTES_FILE}`),
     ...parts.flatMap((part) => part.project),
   ];
@@ -197,5 +206,7 @@ export function upkeepRecord({ root }: Project, named: string, today: string, lo
   if (commit === null)
     throw new Error("upkeep record takes the commit that the review read, as the line of `honsha upkeep` gives it");
   recordUpkeepReview(root, { date: today, commit });
-  log(`recorded  the review of the upkeep of ${today}: the next reads what comes after ${commit.slice(0, 7)}`);
+  log(
+    `recorded  the review of the upkeep of ${today}: the next reads what comes after ${commit.slice(0, 7)}, and no assessment that this commit holds is open any longer`,
+  );
 }

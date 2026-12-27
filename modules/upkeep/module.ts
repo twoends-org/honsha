@@ -47,7 +47,7 @@ const upkeep: Module = {
       name: "upkeep record",
       takes: "<commit>",
       summary:
-        "Keep that the review of the upkeep is done, of the project as it was at the commit that `honsha upkeep` printed: the next one reads what came after it.",
+        "Keep that the review of the upkeep is done, of the project as it was at the commit that `honsha upkeep` printed: the next one reads what came after it, and the assessments that this one read are open no longer.",
       run(args, folder, log) {
         upkeepOf().upkeepRecord(projectAt(folder), args.join(" "), dayOf(new Date()), log);
       },

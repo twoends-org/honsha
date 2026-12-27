@@ -9,6 +9,7 @@
   "coverageMinimum": 90,
   "sensitivePaths": [
     ".claude-plugin",
+    "CLAUDE.md",
     "base",
     "bin",
     "dev/linux.Dockerfile",
@@ -16,13 +17,7 @@
     "dev/scans.ts",
     "dev/site.ts",
     "hooks",
-    "modules/flow",
-    "modules/github",
-    "modules/guards",
-    "modules/quality",
-    "modules/review",
-    "modules/security",
-    "modules/setup"
+    "modules"
   ],
   "outdated": ["pnpm outdated"],
   "publish": ["claude plugin update honsha@honsha"]

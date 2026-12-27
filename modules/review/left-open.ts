@@ -5,12 +5,12 @@ import { isFile } from "../../base/files.ts";
 import type { LeftOpen } from "../../base/module.ts";
 import { type Project, sharedStateFolder } from "../../base/project.ts";
 import { itemsOf, slashes } from "../../base/text.ts";
-import { LEFT_HEAD, NOTHING_LEFT } from "./report.ts";
+import { LEFT_HEAD, NOT_WRITTEN, NOTHING_LEFT } from "./report.ts";
 
 /** No part of these patterns can take what the next one begins with, so that a long line is read once. */
 const OPEN_HEAD = /^\*\*([^*]+)\*\*, ([^:*]+):$/;
 
-const HELD = /^\*\*[^*]+\*\*: what it left open is not written here/;
+const HELD = new RegExp(`^\\*\\*[^*]+\\*\\*: (?:${Object.values(NOT_WRITTEN).join("|")})`);
 
 /** The line says how the rounds went, or that no one reviews the change. */
 const holdsNothingOpen = (line: string): boolean =>

@@ -18,7 +18,9 @@ documents, and you fill them in with the person.
    brings and what the project is like without it, with the ones that you would leave off and why. Say above all what
    `flow` and `guards` bring: every change is made in a work, on a branch that they merge, and a session never touches the
    default branch. Go on at their yes.
-3. Run `honsha init`, with `--without <module>,<module>` for the modules that they leave out, and do what it prints. Where it refuses the repository as it stands, stop and tell the person what
+3. Run `honsha init`, with `--without <module>,<module>` for the modules that they leave out, and do what it prints. Of
+   these, `review` and `security` stay on until the profile is merged, since what a project joins with is always read: say
+   so to whoever leaves one out. Where it refuses the repository as it stands, stop and tell the person what
    is in the way. Where it says that git looks for the hooks elsewhere (`core.hooksPath`) and git tracks that folder in
    this repository, make the copies that the person chooses as a part of this change; where the folder is outside the
    repository, or git does not track it, the copies are theirs to make by hand: name the files that `honsha init` gave.
@@ -37,9 +39,10 @@ documents, and you fill them in with the person.
    Say too that the project can have a model and an effort of its own to plan, to write the code and to review
    (`activities`), and show what `honsha levels` says: the defaults stand where they ask for nothing else.
 
-5. Begin the change as `honsha init` said. In it, write their answers in the profile, and fill `docs/project/` in from
-   the code, in the profile's language: what is so today. A goal or a decision that you do not know you ask for, or you
-   write that none is recorded: you invent none.
+5. Begin the change as `honsha init` said. With `flow` on it is a work of the standard lane at least, since the profile,
+   whose commands the checks run, is read for security: the quick lane has no review. In it, write their answers in the
+   profile, and fill `docs/project/` in from the code, in the profile's language: what is so today. A goal or a decision
+   that you do not know you ask for, or you write that none is recorded: you invent none.
 6. Where `provider` names a host that the plugin has a module for, as `github`, run `honsha host`. Show the person what
    differs, what each one changes for them, and the line that it prints: they run it in a terminal of theirs, now or
    later, and you never do. A setting is changed by whoever administers the repository, and some are shown to them
@@ -55,5 +58,4 @@ documents, and you fill them in with the person.
    write each that they give up, with their reason, under `pointsOff` in the profile. Leave these: a setting of the host that differs, which they saw
    already; an assessment or a review of the upkeep that is missing, since a project that has just joined has nothing to
    look back at yet.
-8. Finish as any change of the project. With `flow` on, that is the skill `honsha:work` from "Have it reviewed", or
-   from "Finish" where the work is quick. With it off and `review` on: commit, `honsha review ask`, `honsha review`, and then what each prints.
+8. Finish as any change of the project. With `flow` on, that is the skill `honsha:work` from "Have it reviewed". With it off: commit, `honsha review ask`, `honsha review`, and then what each prints.

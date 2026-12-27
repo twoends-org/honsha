@@ -8,6 +8,7 @@ import { kindIn } from "./files.ts";
 import { git, hasBranch } from "./git.ts";
 import { findProjectRoot, holderOf, noProfileAt, PROFILE_FILE } from "./paths.ts";
 import { guardedIn, offIn, type Profile, profileText, readProfile } from "./profile.ts";
+import { allModules } from "./registry.ts";
 
 export type Log = (line: string) => void;
 
@@ -101,12 +102,16 @@ function defaultFor(root: string, named: string): string {
 
 /**
  * A module is off only where the default branch turns it off too, so that a change that turns one off is held to it
- * until it is merged. Where that branch holds no profile, as when a project joins, the folder's says it.
+ * until it is merged. Where that branch holds no profile, as when a project joins, the folder's says it, but of those
+ * that have a change read: whoever proposes the profile would else choose that nobody reads it.
  */
 function offFor(root: string, defaultBranch: string, named: string[]): string[] {
   if (named.length === 0) return [];
   const merged = mergedProfile(root, defaultBranch);
-  if (merged === null) return named;
+  if (merged === null) {
+    const reading = allModules().filter(({ reviewers }) => reviewers !== undefined);
+    return named.filter((name) => reading.every((module) => module.name !== name));
+  }
   const off = offIn(merged);
   return named.filter((name) => off.includes(name));
 }

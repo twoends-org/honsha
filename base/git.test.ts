@@ -112,6 +112,39 @@ test("no script asks git for a diff in a way of its own: each takes the argument
   assert.deepEqual(own, ["base/git.ts"]);
 });
 
+const scriptsWith = (held: RegExp): string[] =>
+  scriptsOf(PLUGIN_ROOT)
+    .filter((file) => !/(?:\.test|testing)\.ts$/.test(file))
+    .filter((file) => held.test(readFileSync(join(PLUGIN_ROOT, file), "utf8")))
+    .toSorted();
+
+test("git is started by git.ts alone, but where the doctor asks for its version: no other script names it as a program", () => {
+  const naming = scriptsWith(/(["'`])git(?:\1|\.exe| -)/);
+  const startNone = [
+    // The guard's name for the program of the lines that it judges.
+    "modules/guards/module.ts",
+    "modules/guards/shell.ts",
+    // A command of gitleaks.
+    "modules/security/scan.ts",
+  ];
+  assert.deepEqual(naming, ["base/git.ts", "base/tools.ts", ...startNone]);
+});
+
+test("a shell, which could start git by a line, is started by these scripts alone", () => {
+  const starting = scriptsWith(
+    /\bshell: true\b|\brunInShell\(|\bspawn(?:Sync)?\(shell\b|"(?:ba)?sh"|"(?:cmd|powershell|pwsh)\b/,
+  );
+  const profileCommands = [
+    "base/commands.ts",
+    "base/supervise.ts",
+    "modules/dependencies/outdated.ts",
+    "modules/quality/run.ts",
+    "modules/review/publish.ts",
+  ];
+  // The doctor asks each tool for its version, and the tests run in a container.
+  assert.deepEqual(starting, [...profileCommands, "base/tools.ts", "dev/linux.ts"].toSorted());
+});
+
 test("a hook of the project's own that git starts for the plugin works in a bare repository as by hand", () => {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "one\n");
