@@ -142,8 +142,8 @@ test("it runs not the core.fsmonitor program that the configuration of the plugi
   const commit = mustGit(clone, "rev-parse", "--short=12", "HEAD");
   assert.equal(firstLine(clone), `ok       the plugin runs at commit ${commit}, from its clone ${slashed(clone)}`);
   assert.equal(existsSync(mark), false);
-  // The program leaves its mark where git runs it: the line above did not.
-  mustGit(clone, "status");
+  // The program leaves its mark where a git by hand runs it, so the test would see it.
+  spawnSync("git", ["status"], { cwd: clone });
   assert.equal(existsSync(mark), true);
 });
 

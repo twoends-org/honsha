@@ -87,29 +87,36 @@ What the plugin asks of a project, whatever its profile says:
 With `flow` on, every change is a work on a branch `work/<number>-<slug>` that you merge. With `guards` on, commits follow
 Conventional Commits.
 
-A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is held to it.
-The change by which a project joins goes without what it leaves out from the start, but for `review` and `security`, which go
-off once it is merged.
-Another `defaultBranch` counts from then on too: until it is merged a change is read against the one before. The one before
-is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says where none is found.
-Where you added the remote by hand, the clone may not know which one origin's is: the commands then stop, and say what to run.
-They stop too while origin's own holds no `honsha.json` and yours names another branch, as in a clone of a project that joined
-on `develop`: if that is where you merge, run `git config honsha.defaultBranch develop`, once in each clone. `honsha init --branch`
-does it in the one where the project joins. It is your word: while the commands stop, a session is refused that line even where
-`modulesOff` names `guards`.
-Once you said a branch so, its `honsha.json` is the merged one: it says the default branch whatever a change says in its own, and a
-module is off only where both turn it off. Until that branch holds one, the change's own says both, as in a project that joins,
-and has to name that branch. As soon as origin's own default branch holds one, that one is the merged one, and what you said
-counts no more.
-`setup` is always on, and the module of a host follows `provider`.
+A module that a project names in `modulesOff` goes off once the default branch holds the key: until then a change is
+held to it. The change by which a project joins goes without what it leaves out from the start, but for `review` and
+`security`, which go off once it is merged. `setup` is always on, and the module of a host follows `provider`.
+
+The model and the effort of `review`, in `activities`, count once they are merged too: until then the reviewers start as
+the merged profile says, and in a project that joins as the plugin does by itself. And anyone can read the repository,
+for what is committed of its security, where the merged profile or the change's own says so (`public`), and it is not
+known where either leaves the key out, or none was merged: a `false` counts once it is merged. Its host is asked where
+either names one. Of `verify` and the coverage the change's own count, and where they are not the merged ones, the
+reviewers and you are told.
+
+Another `defaultBranch` counts once it is merged too: until it is merged a change is read against the one before. The
+one before is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says
+where none is found. Where you added the remote by hand, the clone may not know which one origin's is: the commands then
+stop, and say what to run. They stop too while origin's own holds no `honsha.json` and yours names another branch, as in
+a clone of a project that joined on `develop`: if that is where you merge, run `git config honsha.defaultBranch
+develop`, once in each clone. `honsha init --branch` does it in the one where the project joins. It is your word: while
+the commands stop, a session is refused that line even where `modulesOff` names `guards`. Once you said a branch so, its
+`honsha.json` is the merged one: it says the default branch whatever a change says in its own, and a module is off only
+where both turn it off. Until that branch holds one, the change's own says both, as in a project that joins, and has to
+name that branch. As soon as origin's own default branch holds one, that one is the merged one, and what you said counts
+no more.
 
 **Checks of the host before a publication** (`publishChecks`): `honsha publish` sends the commit to a branch
 `publish/…`, waits there for the checks that you named, and moves the default branch only once all passed. So the
 project's pipeline has to run on a push to `publish/**` too. The command waits an hour at most, and stops once none of
 the named checks ran for five minutes and one of them did not begin: where a check waits for another, name both. A job
-that the pipeline skips has not begun. Where one fails, the default branch stays where it was, and the next publication
-takes that branch away. Where the changes are merged by pull requests the key does nothing: there, have the host ask for
-the checks.
+that the pipeline skips has not begun, and neither has one of GitHub Actions that something else than a push started.
+Where one fails, the default branch stays where it was, and the next publication takes that branch away. Where the
+changes are merged by pull requests the key does nothing: there, have the host ask for the checks.
 
 A change that takes a check out of the list waits for it still, and the rule that `honsha host apply` put on the host asks
 for it until you change that rule, which no command does. So take a check away in this order: publish the shorter list, take

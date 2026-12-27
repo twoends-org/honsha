@@ -513,22 +513,36 @@ test("a change that GitHub does not find is said to be another account's to make
   assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND.message });
 });
 
-const run = (status: string, conclusion: string | null = null) => ({ status, conclusion });
+const COMMIT = "a".repeat(40);
+const CHECKS_OF = `${REPOSITORY}/commits/${COMMIT}/check-runs`;
+const PUSHED = `${REPOSITORY}/actions/runs`;
+const all = (...list: unknown[]) => ({ total: list.length, list });
+/** Of GitHub Actions, in a suite that a push began, but where `more` says otherwise. */
+const run = (status: string, conclusion: string | null = null, more: object = {}) => ({
+  status,
+  conclusion,
+  app: "github-actions",
+  suite: 7,
+  ...more,
+});
+
+const standsBy = (runs: unknown, pushed: unknown) =>
+  checkBy(gitHub({ [CHECKS_OF]: runs, [PUSHED]: pushed }).ask, COMMIT, "check");
+
+const ofRuns = (...runs: unknown[]) => standsBy(all(...runs), all({ suite: 7 }));
 
 test("a check stands as its runs on the commit do, and one that failed counts beside one that passed", () => {
-  const commit = "a".repeat(40);
-  const stands = (runs: unknown) => checkBy(gitHub({ [REPOSITORY]: runs }).ask, commit, "check");
+  const stands = (runs: unknown) => (Array.isArray(runs) ? ofRuns(...runs) : standsBy(runs, all()));
   assert.equal(stands([]), "none");
   assert.equal(stands([run("queued")]), "running");
   assert.equal(stands([run("completed", "success"), run("in_progress")]), "running");
-  for (const conclusion of ["success", "neutral"]) assert.equal(stands([run("completed", conclusion)]), "passed");
-  for (const conclusion of ["failure", "timed_out", "action_required", "stale", null])
+  assert.equal(stands([run("completed", "success")]), "passed");
+  for (const conclusion of ["failure", "neutral", "timed_out", "action_required", "stale", null])
     assert.equal(
       stands([run("completed", "success"), run("completed", conclusion), run("queued")]),
       "failed",
       String(conclusion),
     );
-  // Whoever opens a pull request with that commit can have a run of theirs skipped, or cancelled.
   const skipped = run("completed", "skipped");
   assert.equal(stands([skipped]), "none");
   assert.equal(stands([skipped, run("queued")]), "running");
@@ -539,13 +553,46 @@ test("a check stands as its runs on the commit do, and one that failed counts be
   assert.equal(stands([run("in_progress"), cancelled]), "running");
   assert.deepEqual(stands(NOT_FOUND), { unknown: "gh: Not Found (HTTP 404)" });
   assert.ok(typeof stands({ message: "x" }) === "object");
+  assert.ok(typeof stands({ list: [] }) === "object");
   assert.ok(typeof stands([null]) === "object");
 
-  const { ask, asked } = gitHub({ [REPOSITORY]: [run("completed", "success")] });
-  checkBy(ask, commit, "build & test / linux");
+  const { ask, asked } = gitHub({ [CHECKS_OF]: all(run("completed", "success")), [PUSHED]: all({ suite: 7 }) });
+  checkBy(ask, COMMIT, "build & test / linux");
   assert.deepEqual(asked, [
-    `${REPOSITORY}/commits/${commit}/check-runs?check_name=build%20%26%20test%20%2F%20linux&per_page=100`,
+    `${CHECKS_OF}?check_name=build%20%26%20test%20%2F%20linux&per_page=100`,
+    `${PUSHED}?head_sha=${COMMIT}&event=push&per_page=100`,
   ]);
+});
+
+test("a run of GitHub Actions that no push began counts for nothing, whatever it says", () => {
+  const others = ["success", "failure", "cancelled", null].map((conclusion) =>
+    run(conclusion === null ? "queued" : "completed", conclusion, { suite: 8 }),
+  );
+  assert.equal(ofRuns(...others), "none");
+  assert.equal(ofRuns(...others, run("queued")), "running");
+  assert.equal(ofRuns(...others, run("completed", "success")), "passed");
+  assert.equal(ofRuns(...others, run("completed", "failure")), "failed");
+  // Of a run that a push began and that someone had cancelled, what is left is that it did not pass.
+  assert.equal(ofRuns(...others, run("completed", "cancelled")), "failed");
+});
+
+test("the check of an app that is not GitHub Actions counts whoever began it, and no workflow is asked for", () => {
+  const ofApp = (conclusion: string) => run("completed", conclusion, { app: "a-service", suite: 9 });
+  const alone = gitHub({ [CHECKS_OF]: all(ofApp("success")) });
+  assert.equal(checkBy(alone.ask, COMMIT, "check"), "passed");
+  assert.equal(alone.asked.length, 1);
+  const beside = { [CHECKS_OF]: all(ofApp("failure"), run("completed", "success")), [PUSHED]: all({ suite: 7 }) };
+  assert.equal(checkBy(gitHub(beside).ask, COMMIT, "check"), "failed");
+});
+
+test("how a check stands is not known where GitHub gives a part of its runs, or not which ones a push began", () => {
+  const well = run("completed", "success");
+  const more = {
+    unknown: "it holds more than 100 of them, and gives every one of a commit that is made anew and reviewed",
+  };
+  assert.deepEqual(standsBy({ total: 101, list: [well] }, all({ suite: 7 })), more);
+  assert.deepEqual(standsBy(all(well), { total: 101, list: [{ suite: 7 }] }), more);
+  assert.deepEqual(standsBy(all(well), NOT_FOUND), { unknown: "gh: Not Found (HTTP 404)" });
 });
 
 const STATUSES = "required_status_checks";

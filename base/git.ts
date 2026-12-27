@@ -25,7 +25,7 @@ function explained(status: number | null, output: string): string {
  * as a bare one, is not the plugin's to refuse. So they go without `GIT_OPTIONS`: each runs where git was asked
  * something before, under them.
  */
-const RUN_HOOKS = new Set(["commit", "merge", "push", "switch", "worktree"]);
+const RUN_HOOKS = new Set(["commit", "merge", "push", "switch"]);
 
 /** What git may answer at most, in MiB: what is longer is read by nobody. */
 const MOST_MIB = 64;

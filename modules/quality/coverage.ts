@@ -21,7 +21,7 @@ import {
 } from "./changed.ts";
 import { forgetPassed, keepPassed, ranHere, takePassed } from "./passed.ts";
 import { NO_COMMAND, runVerify } from "./run.ts";
-import { settingsOf } from "./settings.ts";
+import { checkedOtherwise, settingsOf } from "./settings.ts";
 import { keepChecks } from "./slow.ts";
 
 const SHOWN = 20;
@@ -62,7 +62,13 @@ export function verifyTook(milliseconds: number): string {
 export function checksGate(project: Project, log: Log): GateOutcome {
   const { root } = project;
   const { verify: commands, coverageReport: report } = settingsOf(project);
-  const proves = (took: number): string[] => [...commands.map((command) => `\`${command}\`: passed`), verifyTook(took)];
+  const otherwise = checkedOtherwise(project);
+  const proves = (took: number): string[] => [
+    ...commands.map((command) => `${asCode(command)}: passed`),
+    ...otherwise,
+    verifyTook(took),
+  ];
+  for (const each of otherwise) log(`warning  ${each}: tell the person`);
   const here = ranHere(root, commands, report);
   const before = takePassed(root, here);
   if (before !== null) {
@@ -93,7 +99,12 @@ export function checksGate(project: Project, log: Log): GateOutcome {
 export function checksTold(project: Project): string[] {
   const { verify } = settingsOf(project);
   if (verify.length === 0) throw new Error(NO_COMMAND);
-  return verify.map(asCode);
+  return [
+    ...verify.map(asCode),
+    ...checkedOtherwise(project).map(
+      (each) => `${each}: where nobody asked for that, or it checks less with no reason that you find, it is a finding`,
+    ),
+  ];
 }
 
 function readCoverage(root: string, path: string): Coverage | null {

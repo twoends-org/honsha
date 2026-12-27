@@ -134,6 +134,18 @@ test("a reviewer and an assessor start on the model and the effort that the proj
   assert.equal(startsIn(temporaryFolder(), "honsha:reviewer", prompt).answer, "", "no project: as its file asks");
 });
 
+test("a branch that asks for weaker reviewers in its own profile is read by those of the merged one", () => {
+  const review = { model: "strong", effort: "max" };
+  const { project, prompt } = withRound({ activities: { review } });
+  const weaker = { verify: [PASSES], activities: { review: { model: "weak", effort: "low" } } };
+  writeFileSync(join(project, "honsha.json"), `${JSON.stringify(weaker)}\n`);
+  assert.deepEqual(given(startsIn(project, "honsha:reviewer", prompt).answer), {
+    subagent_type: "honsha:reviewer",
+    prompt,
+    ...review,
+  });
+});
+
 /** The session asks for a model and an effort of its own; `more` is what the agent starts with in their place. */
 function startedWith({ project, prompt }: { project: string; prompt: string }, more: object): void {
   const asked = { subagent_type: "honsha:reviewer", prompt };

@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../base/git.ts";
@@ -26,6 +26,8 @@ test("the image holds what the pipeline holds: each scanner at its version and d
 function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>, folder = committed()) {
   const said: string[] = [];
   const ran: { program: string; args: string[]; input?: string; report?: string }[] = [];
+  /** The folder that the container was given, with what it held then. */
+  const given = { folder: "", files: [] as string[], heads: "" };
   const well: Record<string, Ended> = {
     info: { status: 0, stdout: "linux 32 1000\n" },
     image: { status: 0, stdout: "1f\n" },
@@ -37,12 +39,19 @@ function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>
     say: (line) => said.push(line),
     run(program, args, more = {}) {
       ran.push({ program, args, ...more });
+      const [, mounted] = /source=(.+),target=/.exec(args.find((each) => each.startsWith("--mount")) ?? "") ?? [];
+      if (mounted !== undefined) {
+        const files = readdirSync(mounted);
+        given.folder = mounted;
+        given.files = files;
+        given.heads = mustGit(folder, "bundle", "list-heads", join(mounted, files[0] ?? ""));
+      }
       const ended = { ...well, ...docker }[args[0] ?? ""];
       return program === "docker" && ended !== undefined ? ended : { status: 0, stdout: "" };
     },
   });
   const words = ran.map(({ program, args }) => (program === "docker" ? args[0] : "here"));
-  return { status, said: said.join("\n"), ran, words, folder };
+  return { status, said: said.join("\n"), ran, words, folder, given };
 }
 
 function committed(): string {
@@ -51,15 +60,18 @@ function committed(): string {
   return folder;
 }
 
-test("the commit is tested in the container, which reads git's folder alone and writes nothing of the machine", () => {
-  const { status, said, ran, words, folder } = runOn("win32", {});
+test("the commit is tested in the container, which is given nothing else of the machine and no network", () => {
+  const { status, said, ran, words, folder, given } = runOn("win32", {});
   assert.equal(status, 0);
   assert.deepEqual(words, ["info", "image", "run"]);
   const { args = [], report } = ran.at(-1) ?? {};
   const mounts = args.filter((each) => /^(--mount|--volume|-v)/.test(each));
-  const git = mustGit(folder, "rev-parse", "--path-format=absolute", "--git-common-dir");
-  assert.deepEqual(mounts, [`--mount=type=bind,source=${git},target=/repository,readonly`]);
-  assert.equal(args.at(-1), mustGit(folder, "rev-parse", "HEAD"));
+  const commit = mustGit(folder, "rev-parse", "HEAD");
+  assert.deepEqual(mounts, [`--mount=type=bind,source=${given.folder},target=/given,readonly`]);
+  assert.deepEqual([given.files, given.heads], [["commit.bundle"], `${commit} HEAD`]);
+  assert.equal(existsSync(given.folder), false);
+  assert.ok(args.includes("--network=none"));
+  assert.equal(args.at(-1), commit);
   // Two such containers fit in the memory, and the machine's others come first, at the 1024 shares that docker gives.
   for (const part of ["--cpus=24", "--cpu-shares=512", "--memory=300"]) assert.ok(args.includes(part), args.join(" "));
   assert.equal(report, join(folder, "coverage", "lcov.info"));

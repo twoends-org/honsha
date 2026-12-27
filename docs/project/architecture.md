@@ -14,14 +14,14 @@
   registry for the modules that are on, and has them do the step. It names no module.
 - **State**: files alone: in the repository, in git's own folder of its clone, and in `.honsha/` in the person's home.
   `data-model.md` says what each holds.
-- **Trust**: whoever runs a session in a repository that holds a `honsha.json`, and what was merged there. A change is not
-  trusted, whoever wrote it. It is held to a module, to the guard of a branch and to a check before the publication until
-  one that takes it away is merged; a vulnerability that its own profile accepts is said to be its author's word; and each
-  change of a profile is read for security. Elsewhere the plugin does nothing, but refuse an agent of its own that is
-  started with more than the line of its pack. Its guards stop a session's mistakes and are no boundary: that is the
-  host's protection of the default branch. The README declares what stays open, under "What it does not cover", as that
-  the checks run the code of a change before anyone read it, and that a branch without the profile has no plugin in the
-  repository's own folder.
+- **Trust**: whoever runs a session in a repository that holds a `honsha.json`, and what was merged there. A change is
+  not trusted, whoever wrote it. It is held to a module, to the guard of a branch and to a check before the publication
+  until one that takes it away is merged; its reviewers start as the merged profile says; a vulnerability that its own
+  profile accepts is said to be its author's word; and each change of a profile is read for security. Elsewhere the
+  plugin does nothing, but refuse an agent of its own that is started with more than the line of its pack. Its guards
+  stop a session's mistakes and are no boundary: that is the host's protection of the default branch. The README
+  declares what stays open, under "What it does not cover", as that the checks run the code of a change before anyone
+  read it, and that a branch without the profile has no plugin in the repository's own folder.
 
 ## Structure
 
@@ -62,6 +62,13 @@
    is the one branch that origin has there: the commands stop until `git remote set-head origin --auto`. While they stop every guard is on, git's hooks among them, and `honsha init` alone goes on, which writes only what is missing. A skill cannot be
    hidden for one project: each opens with the module that it belongs to, and stops where that one is off.
 
+8. What else a change could say of its own reading is held too (`readingFor` in `base/project.ts`): the model and the
+   effort of its reviewers are the merged profile's, or the plugin's own where none was merged, and what is found of the
+   security stays out of the commits where either profile gives a reason, or the host: the merged one's, else the
+   change's own. That not everyone can read the repository counts where both profiles say it, so a change that joins
+   does not say it alone. The checks are the change's own, since what it holds may need them: where they are not the
+   merged ones it is said to the reviewers and to the person (`checkedOtherwise` in `modules/quality/settings.ts`).
+
 `dev/shape.test.ts` holds the first two, and the fourth in the scripts alone; `dev/hosts.test.ts` and `dev/without.test.ts`
 hold the rest, but for what a skill says.
 
@@ -69,9 +76,9 @@ hold the rest, but for what a skill says.
 
 Each stops a mistake, and something gets past each.
 
-- **Edits** (`base/hook-edit.ts`; `flow`): an edit outside a work's branch, on a closed work or before the plan's approval;
-  whatever is on, one in git's folder. What a shell command writes gets past it, and on Windows a file named through a
-  share.
+- **Edits** (`base/hook-edit.ts`; `flow`): an edit outside a work's branch, on a closed work or before the plan's
+  approval; whatever is on, one in git's folder, which a worktree with a profile guards for the main folder too. What a
+  shell command writes gets past it, and on Windows a file named through a share.
 - **Shell lines** (`base/hook-shell.ts`). The base tells the commands of a line apart (`base/shell-line.ts`), and each module
   judges those of one program: `guards` those of git, a merge into the default branch, a push to it, a forced push, a hook
   skipped, the person's word on the branch that they merge into (`honsha.defaultBranch`) written for them; the module of the
@@ -111,12 +118,14 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   plan lacks, and the edits wait for its approval. The review follows, then `honsha work check` and `honsha work close`,
   which writes the review and the verification down, commits and pushes the branch. The person merges, and
   `honsha work clear` takes away what the work left.
-- **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does not
-  hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to the
-  default branch as one commit, only where the checks and the last round passed on that very commit, and then runs the
-  commands of `publish`. Where the profile names checks of the host (`publishChecks`), that one commit goes first on a
-  branch of its own, `publish/<commit>`, and the default branch moves to it once they passed there
-  (`modules/review/on-host.ts`). A check that the change takes out of the profile is asked for still. With `guards` on, the session pushes a branch and the person merges.
+- **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does
+  not hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to
+  the default branch as one commit, only where the checks and the last round passed on that very commit, and then runs
+  the commands of `publish`. Where the profile names checks of the host (`publishChecks`), that one commit goes first on
+  a branch of its own, `publish/<commit>`, and the default branch moves to it once they passed there
+  (`modules/review/on-host.ts`). Only what someone with the right to write began counts, where the host tells it. A
+  check that the change takes out of the profile is asked for still. With `guards` on, the session pushes a branch and
+  the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own. Secrets and known vulnerabilities come before anyone reads the
   change; the project's checks and the coverage run while the reviewers read; the end passes the change through all of
   them. What the project's commands passed counts for the same files, commands and system, so the end does not run it

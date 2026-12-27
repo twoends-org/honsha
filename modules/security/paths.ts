@@ -75,6 +75,7 @@ const SENSITIVE_NAMES: [RegExp, string][] = [
   // At the root alone: `src/hooks/` holds a framework's hooks, which are code like any other.
   [/^(hooks|\.husky|\.githooks)\//, "hooks, which run by themselves"],
   [/(^|\/)(\.claude\/|\.mcp\.json$)/, "the session's own settings, hooks, permissions and servers"],
+  [/(^|\/)((CLAUDE(\.local)?|AGENTS|SKILL)\.md$|\.claude-plugin\/)/, "what a session is told to follow"],
   [/^honsha\.json$/, "the project's profile, whose commands the checks run"],
 ];
 
@@ -89,15 +90,16 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
   const add = (reason: string, path: string): void => {
     byReason.set(reason, [...(byReason.get(reason) ?? []), path]);
   };
-  const inProfile = listed.map(folded);
+  const inProfile = listed.map((entry) => folded(entry).replace(/\/+$/, ""));
   for (const path of paths) {
     const plain = folded(path);
-    if (inProfile.some((entry) => plain === entry || plain.startsWith(entry.replace(/\/*$/, "/"))))
+    if (inProfile.some((entry) => plain === entry || plain.startsWith(`${entry}/`)))
       add("listed in the profile's `sensitivePaths`", path);
     const words = worded(path);
     const builtIn =
       (NAMED_ONLY.test(path) ? undefined : SENSITIVE_WORDS.find(([pattern]) => pattern.test(words))) ??
-      IN_ANY_CAPITALS.find(([pattern]) => pattern.test(plain));
+      // What bears a folder's name counts as the folder: git gives a link by its own name, with nothing after it.
+      IN_ANY_CAPITALS.find(([pattern]) => pattern.test(plain) || pattern.test(`${plain}/`));
     if (builtIn !== undefined) add(builtIn[1], path);
   }
   return [...byReason].map(

@@ -42,14 +42,15 @@ the module, and is left out where the change is of none.
   corrects those that it makes untrue.
 - A text that a session has to follow is a last resort. What can be a command, a check or a test is one: it costs a
   session nothing to read, and cannot be misread.
-- `node dev/linux.ts` runs the whole suite in a Linux container, on the commit that is there: on Windows the suite waits for
-  the start of git, and takes many times as long. Where Docker does not run, the suite runs on the machine, and the last
-  line says so. The container writes nothing of the machine.
+- `node dev/linux.ts` runs the whole suite in a Linux container, on the commit that is there: on Windows the suite waits
+  for the start of git, and takes many times as long. Where Docker does not run, the suite runs on the machine, and the
+  last line says so. The container is given the commit in a bundle and nothing else of the machine, writes nothing there
+  and has no network.
 - On Windows only the files named `*.windows.test.ts` run: what behaves otherwise there, as how a program is started and
-  ended, a path and its drive, the shell, a link and a right. The name is the whole mark, and `dev/shape.test.ts` refuses a
-  script that asks for `win32` with no such file beside it. The container fails where it skips a test of another file
-  (`dev/skipped.ts`). What fails on Windows and is in no such file is seen in use, and the test of its correction goes in
-  one.
+  ended, a path and its drive, the shell, a link and a right; and what asks the network, which the container has not.
+  The name is the whole mark, and `dev/shape.test.ts` refuses a script that asks for `win32` with no such file beside
+  it. The container fails where it skips a test of another file (`dev/skipped.ts`). What fails on Windows and is in no
+  such file is seen in use, and the test of its correction goes in one.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
   digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
   vulnerabilities.

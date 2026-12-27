@@ -23,6 +23,11 @@ test("a path shows a sensitive change by a whole word of it", () => {
     "packages/one/.claude/settings.json",
     ".mcp.json",
     "packages/one/.mcp.json",
+    "CLAUDE.md",
+    "CLAUDE.local.md",
+    "packages/one/AGENTS.md",
+    "skills/deploy/SKILL.md",
+    ".claude-plugin/plugin.json",
     "honsha.json",
     "CODEOWNERS",
     ".gitmodules",
@@ -32,6 +37,14 @@ test("a path shows a sensitive change by a whole word of it", () => {
     "tools/pip.conf",
   ];
   for (const path of sensitive) assert.equal(sensitiveReasons([path], []).length, 1, path);
+});
+
+test("a link or a file that bears the name of a sensitive folder is as sensitive, in any capitals", () => {
+  const folders = [".claude", ".claude-plugin", "hooks", ".husky", ".githooks", ".github", "deploy", "db/migrations"];
+  for (const path of [...folders, "packages/one/.claude", "Hooks"])
+    assert.equal(sensitiveReasons([path], []).length, 1, path);
+  for (const path of ["src/hooks", "src/a.claude", "hooks.md", "deployed"])
+    assert.deepEqual(sensitiveReasons([path], []), [], path);
 });
 
 test("a word is found however a language names its files, and the pipelines of any host are sensitive", () => {
@@ -72,6 +85,8 @@ test("a path that only resembles a sensitive word is not sensitive", () => {
     "docs/honsha.json.md",
     "docs/a.mcp.json",
     "src/a.claude/b.ts",
+    "docs/ABOUT-CLAUDE.md",
+    "docs/skill.md.txt",
   ]) {
     assert.deepEqual(sensitiveReasons([path], []), [], path);
   }
@@ -94,6 +109,9 @@ test("the profile's paths are sensitive, as files and as folders", () => {
   assert.equal(sensitiveReasons(["src/billing/invoice.ts"], ["src/billing"]).length, 1);
   assert.equal(sensitiveReasons(["src/billing/invoice.ts"], ["src/billing/"]).length, 1);
   assert.equal(sensitiveReasons(["src/pay.ts"], ["src/pay.ts"]).length, 1);
+  // A link in the place of the folder, however the profile writes that.
+  for (const entry of ["src/billing", "src/billing/"])
+    assert.equal(sensitiveReasons(["src/billing"], [entry]).length, 1, entry);
   assert.deepEqual(sensitiveReasons(["src/billing-old/invoice.ts"], ["src/billing"]), []);
 });
 

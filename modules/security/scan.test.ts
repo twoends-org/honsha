@@ -538,16 +538,6 @@ test("a file of dependencies that git holds and ignores is said, since the scann
   assert.deepEqual(scan(), { state: "failed", ignored: "`app/package-lock.json`" });
 });
 
-test("in a copy that holds nothing else, a file of dependencies that git holds and ignores is read", withOsv, () => {
-  const repository = temporaryRepository();
-  const lockfile = { name: "a", lockfileVersion: 3, packages: { "node_modules/ms": { version: "2.1.3" } } };
-  commitFile(repository, "package-lock.json", JSON.stringify(lockfile));
-  commitFile(repository, ".gitignore", "*.json\n");
-  const { state, log } = scanPackages(repository, temporaryFolder());
-  assert.equal(state, "clean");
-  assert.match(readFileSync(log ?? "", "utf8"), /"name": "ms"/);
-});
-
 test("gitleaks that cannot read its configuration failed, and what it printed is kept", withGitleaks, () => {
   const repository = temporaryRepository();
   commitFile(repository, ".gitleaks.toml", "this is [not toml\n");

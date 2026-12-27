@@ -8,7 +8,7 @@ import { runInShell } from "../../base/commands.ts";
 import { mustGitNames } from "../../base/git.ts";
 import { isDependencyFile } from "../../base/manifests.ts";
 import { type Log, projectAt, stateFolder } from "../../base/project.ts";
-import { slashes, cut, oneLine } from "../../base/text.ts";
+import { asCode, slashes, cut, oneLine } from "../../base/text.ts";
 import { stripVTControlCharacters } from "node:util";
 import { settingsOf } from "./settings.ts";
 
@@ -45,10 +45,11 @@ function whyNot(ended: ReturnType<typeof runInShell>): string | null {
 
 function endLine({ command, status, why, lines }: Listed): string {
   const printed = lines.length > 0;
-  if (status === null) return `wrong    \`${command}\`: ${why}${printed ? ". What it had printed:" : ""}`;
-  if (why !== null) return `wrong    \`${command}\`: ${why}${printed ? ":" : ""}`;
+  const ran = asCode(command);
+  if (status === null) return `wrong    ${ran}: ${why}${printed ? ". What it had printed:" : ""}`;
+  if (why !== null) return `wrong    ${ran}: ${why}${printed ? ":" : ""}`;
   // Such a command often ends with another status than 0 where it finds something: whoever reads the lines judges.
-  return `ran      \`${command}\`, which ended with status ${status}${printed ? ":" : " and printed nothing"}`;
+  return `ran      ${ran}, which ended with status ${status}${printed ? ":" : " and printed nothing"}`;
 }
 
 /**

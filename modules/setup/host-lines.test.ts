@@ -6,7 +6,7 @@ import type { SpawnSyncReturns } from "../../base/programs.ts";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { type Readers, readersFor } from "../../base/readers.ts";
-import { isolateGit, joinedProject } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
 import { test } from "node:test";
 import { lineOf } from "../../base/report.ts";
 
@@ -33,7 +33,10 @@ test("the readers that the host names are held against what the profile says of 
 test("of a host that the plugin does not know the lines say what the person sees to there", () => {
   const [protection = "", alerts = ""] = unknownHostLines("trunk", false).map(lineOf);
   const [readers = ""] = unknownHostLines("trunk", null).map(lineOf);
-  assert.match(readers, /^unknown {2}whether anyone can read the repository: .* The person says it in the profile/);
+  assert.match(
+    readers,
+    /^unknown {2}whether anyone can read the repository: .* the profile here and a merged one do not both say it, .* The person says it in the profile, .* and has that merged$/,
+  );
   assert.match(
     protection,
     /^unknown {2}whether the repository's host protects `trunk`: the plugin does not know it, .+ The person sees that the host has a rule for the branch$/,
@@ -204,6 +207,14 @@ test("a program that is asked reads what it is given, and is told what is said b
   assert.deepEqual(ask([], '{"a":true}'), { status: 0, stdout: 'told {"a":true}\n', stderr: "" });
 });
 
+test("a command that holds a backquote is shown whole as code", () => {
+  const command = "echo `date`";
+  assert.deepEqual(pipelineLine([command], [yaml(`- run: ${command}\n`)], []), [
+    "ok       a pipeline of the repository runs `` echo `date` ``",
+  ]);
+  assert.match(pipelineLine([command], [yaml("- run: other\n")], [])[0] ?? "", /none names `` echo `date` `` as the/);
+});
+
 const never = (): Readers => assert.fail("no host is asked");
 
 test("a profile that names no host settles nothing once the repository has an origin", () => {
@@ -221,4 +232,20 @@ test("a profile that names no host settles nothing once the repository has an or
     /^wrong {4}the host: the repository has an `origin`, and the profile names none\./m,
   );
   assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);
+});
+
+test("a branch that names another host, or none, has the merged one asked who reads the repository", () => {
+  const { root } = projectAt(joinedProject({ provider: "github", public: false }));
+  mustGit(root, "remote", "add", "origin", "https://example.invalid/team/project.git");
+  mustGit(root, "switch", "--quiet", "--create", "work/0001-move");
+  for (const provider of ["none", "other"]) {
+    commitFile(root, "honsha.json", `${JSON.stringify({ provider, public: false })}\n`);
+    assert.equal(
+      readersFor(projectAt(root), () => "anyone"),
+      "anyone",
+      provider,
+    );
+  }
+  mustGit(root, "branch", "--force", "main", "HEAD~1");
+  assert.equal(readersFor(projectAt(root), never), undefined);
 });

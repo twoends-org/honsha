@@ -2,7 +2,8 @@
 // many times as long to start. Where Docker cannot do it they run on this machine: they are never skipped.
 
 import { createHash } from "node:crypto";
-import { closeSync, mkdirSync, openSync, readFileSync } from "node:fs";
+import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
+import { tmpdir } from "node:os";
 import { dirname, join } from "node:path";
 import { mustGit } from "../base/git.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
@@ -26,13 +27,16 @@ const IN_CONTAINER = TESTS.map((each) => (each === "--test-reporter=dot" ? "--te
 /** As long as the pipeline gives them, many times what they need. */
 const LONGEST_SECONDS = 900;
 
+/** Git's bundle of the commit, and all of the machine that the container is given: git's own folder holds more. */
+const BUNDLE = "commit.bundle";
+
 /** `$1` is the commit. The clone is the container's own, and so is what the tests write. */
 const INSIDE = [
   "set -e",
   "git init --quiet work",
   "cd work",
-  'git fetch --quiet --no-tags /repository "$1"',
-  "git checkout --quiet --detach FETCH_HEAD",
+  `git fetch --quiet --no-tags /given/${BUNDLE} HEAD`,
+  'git checkout --quiet --detach "$1"',
   // A container goes on after the program that started it has ended, so a suite that hangs is stopped from inside.
   `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")}`,
 ].join("\n");
@@ -53,7 +57,9 @@ export interface Machine {
 /** `docker run` ends with this where docker itself failed, and else with the status of what it ran. */
 const DOCKER_FAILED = 125;
 
-function inContainer(root: string, machine: Machine): { why: string } | { status: number | null } {
+type InContainer = { why: string } | { status: number | null };
+
+function inContainer(root: string, machine: Machine): InContainer {
   const { run, say } = machine;
   const asked = run("docker", ["info", "--format", "{{.OSType}} {{.NCPU}} {{.MemTotal}}"]);
   const [system = "", cpus = "", memory = ""] = asked.stdout.trim().split(" ");
@@ -68,8 +74,21 @@ function inContainer(root: string, machine: Machine): { why: string } | { status
       return { why: `the image of dev/linux.Dockerfile could not be built` };
   }
 
+  const given = mkdtempSync(join(tmpdir(), "honsha-linux-"));
+  try {
+    mustGit(root, "bundle", "create", "--quiet", join(given, BUNDLE), "HEAD");
+    return started(root, machine, { image, given, cpus: Number(cpus), memory: Number(memory) });
+  } finally {
+    rmSync(given, { recursive: true, force: true });
+  }
+}
+
+function started(
+  root: string,
+  { run, say }: Machine,
+  { image, given, cpus, memory }: { image: string; given: string; cpus: number; memory: number },
+): InContainer {
   const commit = mustGit(root, "rev-parse", "HEAD");
-  const folder = mustGit(root, "rev-parse", "--path-format=absolute", "--git-common-dir");
   const { status } = run(
     "docker",
     [
@@ -78,12 +97,14 @@ function inContainer(root: string, machine: Machine): { why: string } | { status
       "--init",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
+      // What is tested may be anyone's: it finds nothing to send, and nowhere to send it.
+      "--network=none",
       // Two may run at once, for two sessions: the memory of both leaves room for the machine's other containers. Where
       // the processors are all taken, 512 shares weigh half of what another container has.
-      `--cpus=${Math.max(1, Math.floor(Number(cpus) * 0.75))}`,
+      `--cpus=${Math.max(1, Math.floor(cpus * 0.75))}`,
       "--cpu-shares=512",
-      `--memory=${Math.floor(Number(memory) * 0.3)}`,
-      `--mount=type=bind,source=${folder},target=/repository,readonly`,
+      `--memory=${Math.floor(memory * 0.3)}`,
+      `--mount=type=bind,source=${given},target=/given,readonly`,
       image,
       "sh",
       "-c",

@@ -18,8 +18,5 @@ RUN cd /tmp \
  && install --mode 755 osv-scanner /usr/local/bin/osv-scanner \
  && rm gitleaks.tar.gz osv-scanner
 
-# The repository of the machine is mounted here, and belongs to another user than the one that reads it.
-RUN git config --system --add safe.directory /repository
-
 USER node
 WORKDIR /home/node

@@ -277,6 +277,25 @@ export function offIn(text: string): string[] {
 }
 
 /**
+ * What a profile's text says of how a change is read and of who reads the repository, each key read alone: what is
+ * wrong or left out is the key's default.
+ */
+export function readingIn(text: string): Pick<Profile, "public"> & { review: Setting } {
+  let data: unknown;
+  try {
+    data = JSON.parse(text);
+  } catch {
+    data = null;
+  }
+  const { public: said, activities } = isObject(data) ? data : {};
+  const { review } = isActivities(activities) ? (activities as { review?: Partial<Setting> }) : {};
+  return {
+    public: typeof said === "boolean" ? said : null,
+    review: { ...DEFAULT_ACTIVITIES.review, ...review },
+  };
+}
+
+/**
  * The keys that the guards stand on, each read alone: a profile that another key makes invalid must not switch them
  * off. Null for a text that is no JSON; a null `provider` is a host that is not known, since what the profile names is
  * wrong, as `GitHub` for `github`.

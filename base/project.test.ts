@@ -111,6 +111,64 @@ test("a branch that names another default branch, its own or one that it made, i
   assert.deepEqual(inForce(repository), ["beside", ["review"]]);
 });
 
+/** The model and the effort of the reviewers, and whether anyone reads the repository. */
+const reading = (repository: string): [object, boolean | null] => {
+  const { activities, public: said } = projectAt(repository).profile;
+  return [activities.review, said];
+};
+
+test("a branch chooses neither the model nor the effort of its reviewers, and chooses those of a session as before", () => {
+  const repository = temporaryRepository();
+  const strong = { model: "strong", effort: "max" };
+  profiled(repository, { activities: { review: strong } });
+  assert.deepEqual(reading(repository)[0], strong);
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-weaker");
+  profiled(repository, { activities: { review: { model: "weak", effort: "low" }, code: { effort: "low" } } });
+  assert.deepEqual(reading(repository)[0], strong);
+  assert.deepEqual(projectAt(repository).profile.activities.code, { effort: "low" });
+  // What the merged one leaves unsaid, or says wrong, is the plugin's own, and not the branch's.
+  for (const merged of ['{"activities": {"review": {"model": "strong"}}}', '{"activities": {"review": 1}}', "{"]) {
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "honsha.json", `${merged}\n`);
+    mustGit(repository, "switch", "--quiet", "work/0001-weaker");
+    const model = merged.includes("strong") ? { model: "strong" } : {};
+    assert.deepEqual(reading(repository)[0], { effort: "xhigh", ...model }, merged);
+  }
+  mustGit(repository, "branch", "--quiet", "--force", "main", "HEAD");
+  assert.deepEqual(reading(repository)[0], { model: "weak", effort: "low" });
+});
+
+test("a project that is joining has its change read as the plugin asks, and calls its repository private once that is merged", () => {
+  const joining = temporaryRepository();
+  commitFile(joining, "a.txt", "a\n");
+  mustGit(joining, "switch", "--quiet", "--create", "join");
+  profiled(joining, { activities: { review: { model: "weak", effort: "low" } }, public: false });
+  assert.deepEqual(reading(joining), [{ effort: "xhigh" }, null]);
+  profiled(joining, { public: true });
+  assert.equal(reading(joining)[1], true);
+  profiled(joining, { public: false });
+  mustGit(joining, "branch", "--quiet", "--force", "main", "HEAD");
+  assert.equal(reading(joining)[1], false);
+});
+
+test("anyone reads the repository where the branch or the merged profile says so, and it is not said where either leaves it out", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  mustGit(repository, "branch", "work/0001-hide");
+  const said = [true, null, false];
+  for (const merged of said) {
+    mustGit(repository, "switch", "--quiet", "main");
+    profiled(repository, { public: merged });
+    mustGit(repository, "switch", "--quiet", "work/0001-hide");
+    for (const own of said) {
+      profiled(repository, { public: own });
+      const both = [merged, own];
+      const counts = both.includes(true) ? true : both.includes(null) ? null : false;
+      assert.equal(reading(repository)[1], counts, JSON.stringify(both));
+    }
+  }
+});
+
 test("a branch that names another host is held to the one that was merged too, until it is merged itself", () => {
   const repository = temporaryRepository();
   const on = (): string[] => ["github", "other"].filter((name) => guardedHost(repository, name));

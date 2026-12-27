@@ -64,6 +64,7 @@ updated, or `nothing` where there is none to update. `commands` holds what each 
 ## `honsha levels --json`
 
 `root`, and for each of `plan`, `code` and `review` its `model`, null where the profile names none, and its `effort`.
+Those of `review` are the merged profile's: what the folder's own says of them counts once it is merged.
 
 ## `honsha times`
 

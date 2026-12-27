@@ -12,8 +12,9 @@ the person's:
 - they open the pull request themselves, with the text that the plugin prepared;
 - they see to the host's settings: how a pull request is merged, the protection of the default branch, the warnings of
   vulnerable dependencies;
-- they say in the profile whether anyone can read the repository (`public`). While nobody says it, what a review finds of
-  the security is not committed, and a session waits for their yes before it pushes the branch of a work.
+- they say in the profile whether anyone can read the repository (`public`), and have that merged. Until then what a
+  review finds of the security is not committed, and a session waits for their yes before it pushes the branch of a
+  work.
 
 Nor is a command of the host's own program refused to a session there: the plugin holds the program of a host whose module is
 on, and looks at no other. Where it cannot tell which host the profile names, as where `provider` is written wrong, it holds the
@@ -72,10 +73,12 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    code, and says why it is not known where that scan never read the default branch too: an open one is told in the session alone. A host
    with no such scan answers `refused`.
 6. `check` says how the host's check of that name stands on one commit: `none` where none began, `failed` where any run
-   of it did, whichever is the last, and `passed` only where the host itself would let the commit in by a rule that asks
-   for it. A run that was cancelled counts only where there is no other, and one that was skipped never: it proved
-   nothing. A commit that the host does not hold is not known. `honsha publish` waits by it where the profile names such
-   checks (`publishChecks`), and the setting `checks` is that rule.
+   of it ended otherwise than well, whichever is the last, and `passed` only where each ended well. A run that someone
+   may begin who has no right to write in the repository, as by a pull request with the same commit, counts for nothing
+   wherever the host tells it apart. One that was cancelled counts only where there is no other, and one that was
+   skipped never: it proved nothing. A commit that the host does not hold is not known, and neither is a check of which
+   it gives a part of the runs. `honsha publish` waits by it where the profile names such checks (`publishChecks`), and
+   the setting `checks` is that rule.
 7. Name no secret and ask for none: the program has its own sign-in, which the person makes.
 8. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
 9. Add the module to the table of modules in `README.md`, and to the steps of the map where it acts (`site/path.json`). Run

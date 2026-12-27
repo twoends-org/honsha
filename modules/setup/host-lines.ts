@@ -28,7 +28,7 @@ export function unknownHostLines(branch: string, saidPublic: boolean | null): Li
   return [
     ...(saidPublic === null
       ? [
-          "unknown  whether anyone can read the repository: the plugin does not know its host, and the profile does not say it, so what is found of its security is committed as its count alone. The person says it in the profile: `public`, true or false",
+          "unknown  whether anyone can read the repository: the plugin does not know its host, and the profile here and a merged one do not both say it, so what is found of its security is committed as its count alone. The person says it in the profile, `public` true or false, and has that merged",
         ]
       : []),
     onPoint(

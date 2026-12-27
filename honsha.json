@@ -12,12 +12,15 @@
     "CLAUDE.md",
     "base",
     "bin",
+    "dev/evals.ts",
     "dev/linux.Dockerfile",
     "dev/linux.ts",
     "dev/scans.ts",
     "dev/site.ts",
+    "evals",
     "hooks",
-    "modules"
+    "modules",
+    "site"
   ],
   "outdated": ["pnpm outdated"],
   "publish": ["claude plugin update honsha@honsha"],

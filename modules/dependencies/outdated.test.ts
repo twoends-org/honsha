@@ -61,6 +61,12 @@ test("what a command printed is said as it ends, and not once all have ended", (
   assert.ok(existsSync(second));
 });
 
+test("a command that holds a backquote is shown whole as code, however it ended", () => {
+  const { lines } = printed(["echo `exit 3`", "`exit 127`"]);
+  assert.equal(lines[1], "ran      `` echo `exit 3` ``, which ended with status 0 and printed nothing");
+  assert.match(lines[2] ?? "", /^(?:ran|wrong) {4,6}`` `exit 127` ``[:,] /);
+});
+
 test("a command that prints nothing says so, which is not that nothing can be updated", () => {
   assert.equal(printed(["exit 0"]).lines[1], "ran      `exit 0`, which ended with status 0 and printed nothing");
 });

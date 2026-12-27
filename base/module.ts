@@ -266,7 +266,10 @@ export interface Asking {
   readers(): Said<"anyone" | "some">;
   /** `branch` is the default branch, by the profile, and `checks` the names that the modules give by `awaits`. */
   settings(branch: string, checks: string[]): Settings;
-  /** How the host's check of this name stands on a commit: `none` where it did not begin. */
+  /**
+   * How the host's check of this name stands on a commit: `none` where it did not begin. What someone began who may not
+   * write in the repository counts for nothing, wherever the host tells it apart.
+   */
   check(commit: string, name: string): Said<"passed" | "failed" | "running" | "none">;
   /**
    * What the host warns of on the default branch, but for what the person dismissed there: an empty list only where the

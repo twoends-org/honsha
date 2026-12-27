@@ -109,7 +109,7 @@ export function mustPassOnHost(
     const [failed, none] = [those("failed"), those("none")];
     if (failed.length > 0)
       throw new Error(
-        `${host.label} says that ${said(failed)} failed on ${short}. ${still}. Read there why, on \`${branch}\`: correct the change and have it reviewed again, or, where the cause is not in it, have the person run the check again there, and then run this again`,
+        `${host.label} says that ${said(failed)} did not pass on ${short}. ${still}. Read there why, on \`${branch}\`: correct the change and have it reviewed again, or, where the cause is not in it, have the person run the check again there, and then run this again`,
       );
     if (those("passed").length === names.length)
       return names.map((name) => `${asCode(name)} on ${host.label}: passed, on ${short}`);
@@ -117,7 +117,7 @@ export function mustPassOnHost(
     unknown = unsaid.length > 0 ? unknown + 1 : 0;
     if (unknown >= MOST_UNKNOWN)
       throw new Error(
-        `${host.label} does not say how its checks stand on ${short} (${unsaid[0]}). ${still}: run this again`,
+        `${host.label} does not say how its checks stand on ${short}. ${still}. Run this again once it does: ${unsaid[0]}`,
       );
     if (none.length > 0 && idle >= BEGINS_WITHIN)
       throw new Error(

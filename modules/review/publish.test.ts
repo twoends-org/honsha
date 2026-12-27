@@ -183,6 +183,14 @@ test("a commit that the branch took while the change was pushed is kept, and bec
   assert.throws(() => runPublish(repository), /nothing says it of this one/);
 });
 
+test("a command of the project that does not do its part is shown whole as code, a backquote in it too", () => {
+  const { repository } = reviewed({ publish: ["exit `echo 3`"] });
+  assert.throws(
+    () => runPublish(repository),
+    /is published, and `` exit `echo 3` `` did not do its part: .+ status 3\./,
+  );
+});
+
 /** `does` is a command of the shell that runs while the change is pushed. */
 function publishedDuring(does: string): string {
   const { repository, origin } = reviewed({ publish: ["node --version"] });

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
 import { Worker } from "node:worker_threads";
@@ -15,7 +15,7 @@ import {
   withoutCredentials,
 } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
-import { spawnSync } from "./programs.ts";
+import { gitStarterEnvironment, spawnSync } from "./programs.ts";
 import { commitFile, isolateGit, scriptsOf, startsOfGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { test } from "node:test";
 
@@ -143,6 +143,43 @@ test("a shell, which could start git by a line, is started by these scripts alon
   ];
   // The doctor asks each tool for its version, and the tests run in a container.
   assert.deepEqual(starting, [...profileCommands, "base/tools.ts", "dev/linux.ts"].toSorted());
+});
+
+test("a git that reads for the plugin, or that a program of its starts, does not run the program of `core.fsmonitor`", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  const mark = join(temporaryFolder(), "mark").replaceAll("\\", "/");
+  mustGit(repository, "config", "core.fsmonitor", `echo ran > "${mark}"`);
+  const runs = (act: () => unknown): boolean => {
+    rmSync(mark, { force: true });
+    act();
+    return existsSync(mark);
+  };
+  const tree = join(temporaryFolder(), "tree");
+  const byHand = (...args: string[]) => spawnSync("git", args, { cwd: repository, encoding: "utf8" });
+  const started = () => spawnSync("git", ["status"], { cwd: repository, env: gitStarterEnvironment() });
+  assert.equal(
+    runs(() => mustGit(repository, "status", "--porcelain")),
+    false,
+  );
+  assert.equal(
+    runs(() => mustGit(repository, "ls-files")),
+    false,
+  );
+  assert.equal(runs(started), false);
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", tree);
+  assert.equal(
+    runs(() => mustGit(repository, "worktree", "remove", tree)),
+    false,
+  );
+  // By hand each runs it, so the test would see it.
+  mustGit(repository, "worktree", "add", "--quiet", "--detach", tree);
+  for (const args of [["status"], ["ls-files"], ["worktree", "remove", tree]])
+    assert.equal(
+      runs(() => byHand(...args)),
+      true,
+      args.join(" "),
+    );
 });
 
 test("a hook of the project's own that git starts for the plugin works in a bare repository as by hand", () => {

@@ -21,7 +21,7 @@ import {
 } from "./report.ts";
 
 const HELD = {
-  because: "anyone can read this repository (`public` in `honsha.json`)",
+  because: "anyone can read this repository (`public` in `honsha.json`, or in the one merged before it)",
   agents: ["security-reviewer"],
 };
 
@@ -33,6 +33,7 @@ test("what a security reader found is held where the profile says public, and wh
     "anyone can read this repository on its host, which the profile does not say",
   );
   assert.match(heldBecause(false, "unknown") ?? "", /^the repository's host could not be asked who can read it/);
+  assert.match(heldBecause(null, "unsaid") ?? "", /^the profile here and a merged one do not both say whether/);
   // `undefined` is a host that was not asked, as off GitHub.
   assert.equal(heldBecause(false, undefined), null);
   assert.equal(heldBecause(false, "some"), null);
@@ -679,7 +680,10 @@ test("where anyone can read the repository, the work's file says that the securi
   const open = reviewRecord("0001-first", [round], [], HELD).join("\n");
   assert.match(open, /^- Round 1, on bbbbbbb: reviewer pass \(1 low\); security-reviewer pass \(1 high/);
   assert.match(open, /\*\*reviewer\*\*, findings:\n\n> 1\. \[low\] a\.ts:1 — a name/);
-  assert.match(open, /\*\*security-reviewer\*\*: .*anyone can read this repository \(`public` in `honsha\.json`\)/);
+  assert.match(
+    open,
+    /\*\*security-reviewer\*\*: .*anyone can read this repository \(`public` in `honsha\.json`, or in/,
+  );
   assert.match(
     open,
     /Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: `review\/0001-first\/security-reviewer-report\.md`\.$/m,

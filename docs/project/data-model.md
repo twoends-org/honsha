@@ -42,7 +42,7 @@ The version that writes another form brings the command that takes a project the
 `honsha init` writes a new profile with every key and its default, and reads `defaultBranch` from the repository and
 `provider` from the address of `origin`. The commands run in `sh` on every system, on Windows the one of Git for Windows,
 which rewrites an argument that begins with `/` as a path. A change of the profile is always read for security. What
-the change that brings the first one is held to is in `architecture.md`, under "The modules", 7.
+the change that brings the first one is held to is in `architecture.md`, under "The modules", 7 and 8.
 
 **Work** (`modules/flow/work-file.ts`): `docs/work/<number>-<slug>.md`, committed with its change, on the branch
 `work/<number>-<slug>`.

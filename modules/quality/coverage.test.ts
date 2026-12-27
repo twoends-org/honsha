@@ -2,11 +2,12 @@ import assert from "node:assert/strict";
 import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit } from "../../base/git.ts";
+import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
 import { workCheck } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
-import { verifyTook } from "./coverage.ts";
+import { checksGate, checksTold, verifyTook } from "./coverage.ts";
 import { readRounds } from "../review/state.ts";
 import { review } from "../review/rounds.ts";
 import { reviewAndCheck } from "../review/testing.ts";
@@ -131,6 +132,50 @@ test("the added lines are the same whatever form the person's git gives a diff",
   const near = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": changed }, {}, "quick", { "src/a.js": code(10) });
   mustGit(near, "config", "diff.interHunkContext", "3");
   assert.throws(() => workCheck(near, () => {}), /the tests run 50% of the 2 lines/);
+});
+
+test("a commit that is checked otherwise than the merged profile says has its reviewers and the person told of each difference", () => {
+  const repository = joinedProject({ verify: ["npm test", "npm run lint"], coverageReport: REPORT });
+  commitFile(repository, ".gitignore", "coverage/\n");
+  const said = () => {
+    const project = projectAt(repository);
+    const shown: string[] = [];
+    return { told: checksTold(project), proves: checksGate(project, (line) => shown.push(line)).proves, shown };
+  };
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-lighter");
+  assert.deepEqual(checksTold(projectAt(repository)), ["`npm test`", "`npm run lint`"]);
+  commitFile(repository, "honsha.json", '{"verify": ["true `true`"], "coverageMinimum": 50}\n');
+  const differences = [
+    "`verify` is `` true `true` `` in this commit's profile, and `npm test`, `npm run lint` in the merged one",
+    "`coverageReport` is nothing in this commit's profile, and `coverage/lcov.info` in the merged one",
+    "`coverageMinimum` is `50` in this commit's profile, and `90` in the merged one",
+  ];
+  const { told, proves, shown } = said();
+  assert.deepEqual(told, [
+    "`` true `true` ``",
+    ...differences.map(
+      (each) => `${each}: where nobody asked for that, or it checks less with no reason that you find, it is a finding`,
+    ),
+  ]);
+  assert.deepEqual(proves.slice(0, -1), ["`` true `true` ``: passed", ...differences]);
+  const warned = differences.map((each) => `warning  ${each}: tell the person`);
+  assert.deepEqual(
+    shown.filter((line) => line.startsWith("warning")),
+    warned,
+  );
+  // Said again where the checks passed before on the same files, and no more once it is merged.
+  assert.deepEqual(
+    said().shown.filter((line) => line.startsWith("warning")),
+    warned,
+  );
+  mustGit(repository, "branch", "--quiet", "--force", "main", "HEAD");
+  assert.deepEqual(said().told, ["`` true `true` ``"]);
+});
+
+test("the checks of the profile that a project joins with are compared with none", () => {
+  const joining = joinedProject({ verify: ["true"] });
+  mustGit(joining, "branch", "--move", "join");
+  assert.deepEqual(checksTold(projectAt(joining)), ["`true`"]);
 });
 
 test("the minimum is the profile's own", () => {

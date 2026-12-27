@@ -10,7 +10,7 @@ import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { shownBranch } from "../../base/text.ts";
+import { asCode, shownBranch } from "../../base/text.ts";
 import { keepTime } from "../../base/times.ts";
 import { dropPassing, mustPassOnHost, type Waiting } from "./on-host.ts";
 import { settingsOf } from "./settings.ts";
@@ -102,7 +102,7 @@ function runAfter(project: Project, out: string, log: Log): void {
     const printed =
       ended.status === null && !ended.started ? "" : `\n${readFileSync(logFile, "utf8").trimEnd().slice(-2000)}`;
     throw new Error(
-      `the change is published, and \`${command}\` did not do its part: ${why}. Tell the person${printed}`,
+      `the change is published, and ${asCode(command)} did not do its part: ${why}. Tell the person${printed}`,
     );
   }
 }

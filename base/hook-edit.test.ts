@@ -5,7 +5,7 @@ import { PLUGIN_ROOT } from "./paths.ts";
 import { spawnSync } from "./programs.ts";
 import { commitFile, isolateGit, startsOfGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 import { existsSync, mkdirSync, renameSync, symlinkSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { join, relative } from "node:path";
 import { test } from "node:test";
 
 isolateGit();
@@ -108,6 +108,45 @@ test("a worktree that holds its own profile is judged by its own branch and plan
   writeWork(worktree, 'One step.\n\nApproved: "ok" (2026-12-06)');
   assert.equal(edit(repository, { file_path: join(worktree, "src", "new.ts") }).status, 0);
   assert.equal(edit(repository, { file_path: join(repository, "src", "new.ts") }).status, 2);
+});
+
+test("git's own folder is guarded while a project joins in a worktree, before its main folder holds a profile", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "README.md", "# A project\n");
+  const inGit = { file_path: join(repository, ".git", "honsha", "review", "join", "meta.json") };
+  assert.deepEqual(edit(repository, inGit), { status: 0, errors: "" });
+  const worktree = join(temporaryFolder(), "join");
+  mustGit(repository, "worktree", "add", "--quiet", "-b", "join", worktree);
+  assert.equal(edit(worktree, inGit).status, 0);
+  commitFile(worktree, "honsha.json", "{}\n");
+  for (const folder of [worktree, repository]) {
+    const refused = edit(folder, inGit);
+    assert.equal(refused.status, 2);
+    assert.match(refused.errors, /Git's own folder is never yours to edit/);
+  }
+  assert.equal(edit(repository, { file_path: join(repository, "README.md") }).status, 0);
+
+  // One that git left half removed hides no other.
+  mkdirSync(join(repository, ".git", "worktrees", "a"));
+  assert.equal(edit(repository, inGit).status, 2);
+  // Git may keep where a worktree is as a path from its own folder.
+  const kept = join(repository, ".git", "worktrees", "join");
+  writeFileSync(join(kept, "gitdir"), `${relative(kept, join(worktree, ".git"))}\n`);
+  assert.equal(edit(repository, inGit).status, 2);
+});
+
+test("a folder that is laid out as a repository, and has no `.git`, is not asked for its worktrees", () => {
+  const repository = temporaryRepository();
+  const joined = project();
+  const inPlanted = join(repository, "x");
+  planted(inPlanted, "ran", {
+    "worktrees/a/gitdir": `${join(joined, ".git").replaceAll("\\", "/")}\n`,
+    "worktrees/a/HEAD": "ref: refs/heads/a\n",
+    "worktrees/a/commondir": "../..\n",
+  });
+  // Git itself does list the one that it names, so the test would see it.
+  assert.ok(spawnSync("git", ["worktree", "list"], { cwd: inPlanted, encoding: "utf8" }).stdout.includes("[a]"));
+  assert.deepEqual(edit(repository, { file_path: join(inPlanted, ".git", "config") }), { status: 0, errors: "" });
 });
 
 test("a tool input that names no file stops no edit", () => {

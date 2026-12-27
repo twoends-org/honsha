@@ -59,23 +59,29 @@ const HOST_SAYS = process.env[VARIABLE] === SET_BY_THE_LAUNCHER ? undefined : pr
 process.env[VARIABLE] = "1";
 
 /**
- * A repository can hold files that git takes for a repository of its own, with a configuration that names programs to
- * run: a git started in that folder would obey it. Told this, git takes no such folder unless it is named to it.
+ * These two stop two things alone, and what else a repository's configuration names still runs, as a filter. By the
+ * first git takes no folder that a repository holds for one of its own, unless it is named to it; by the second it asks
+ * no program which files changed.
  */
-const NO_PLANTED = ["safe.bareRepository", "explicit"] as const;
+const READS_ALONE = [
+  ["safe.bareRepository", "explicit"],
+  ["core.fsmonitor", "false"],
+] as const;
 
 /** For a git that the plugin starts itself: they go before the command. */
-export const GIT_OPTIONS = ["-c", NO_PLANTED.join("=")];
+export const GIT_OPTIONS = READS_ALONE.flatMap((each) => ["-c", each.join("=")]);
 
 /** The environment for a program that starts a git of its own in the project, as a scanner or a host's. */
 export function gitStarterEnvironment(more: NodeJS.ProcessEnv = {}): NodeJS.ProcessEnv {
   const held = Number(process.env.GIT_CONFIG_COUNT ?? 0) || 0;
-  const [key, value] = NO_PLANTED;
+  const added = READS_ALONE.flatMap(([key, value], at) => [
+    [`GIT_CONFIG_KEY_${held + at}`, key],
+    [`GIT_CONFIG_VALUE_${held + at}`, value],
+  ]);
   return {
     ...process.env,
-    GIT_CONFIG_COUNT: String(held + 1),
-    [`GIT_CONFIG_KEY_${held}`]: key,
-    [`GIT_CONFIG_VALUE_${held}`]: value,
+    GIT_CONFIG_COUNT: String(held + READS_ALONE.length),
+    ...Object.fromEntries(added),
     ...more,
   };
 }

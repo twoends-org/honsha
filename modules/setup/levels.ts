@@ -32,6 +32,6 @@ export function levels(folder: string, log: Log, json = false): void {
     "`plan` is the session of a work until its plan is approved, `code` the same session from there on and the whole of a quick work, `review` the plugin's reviewers and assessors.",
   );
   log(
-    `\`activities\` in ${PROFILE_FILE} gives one another model or effort, on the person's word; what it leaves unsaid is the plugin's default.`,
+    `\`activities\` in ${PROFILE_FILE} gives one another model or effort, on the person's word; what it leaves unsaid is the plugin's default. That of \`review\` counts once it is merged.`,
   );
 }

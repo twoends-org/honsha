@@ -8,7 +8,16 @@ import { kindIn } from "./files.ts";
 import { git, hasBranch } from "./git.ts";
 import { asObject } from "./json.ts";
 import { findProjectRoot, holderOf, noProfileAt, PROFILE_FILE } from "./paths.ts";
-import { guardedIn, isBranchName, type Key, offIn, type Profile, profileText, readProfile } from "./profile.ts";
+import {
+  guardedIn,
+  isBranchName,
+  type Key,
+  offIn,
+  type Profile,
+  profileText,
+  readingIn,
+  readProfile,
+} from "./profile.ts";
 import { allModules } from "./registry.ts";
 
 export type Log = (line: string) => void;
@@ -44,7 +53,8 @@ export function projectAt(folder: string): Project {
   const into = mergedInto(root);
   const defaultBranch = defaultFor(root, profile.defaultBranch, into);
   const modulesOff = offFor(root, defaultBranch, profile.modulesOff, into);
-  return { root, profile: { ...profile, defaultBranch, modulesOff } };
+  const reading = readingFor(profile, mergedProfile(root, defaultBranch, into));
+  return { root, profile: { ...profile, defaultBranch, modulesOff, ...reading } };
 }
 
 const OF_ORIGIN = "refs/remotes/origin/";
@@ -159,11 +169,25 @@ function offFor(root: string, defaultBranch: string, named: string[], into: Merg
 }
 
 /**
+ * How a change is read is the merged profile's to say until it is merged itself, and the plugin's own where none was
+ * merged. Anyone reads the repository where either of the two says so, and that not everyone does counts where both do.
+ */
+function readingFor(own: Profile, merged: string | null): Pick<Profile, "activities" | "public"> {
+  const held = readingIn(merged ?? "{}");
+  const isUnsaid = own.public === null || held.public === null;
+  return {
+    activities: { ...own.activities, review: held.review },
+    public: own.public === true || held.public === true || (isUnsaid ? null : false),
+  };
+}
+
+/**
  * The text of the profile that the person merged, and not what a branch alone holds: the default branch's or, where
  * that one holds none or is only what the folder names, the profile of the branch that they merge into. Null where
  * neither holds one.
  */
 export function mergedProfile(root: string, defaultBranch: string, into = mergedInto(root)): string | null {
+  if (into?.branch === defaultBranch) return into.profile;
   const merged = defaultIn(into?.profile ?? null);
   const held = merged === null || merged === defaultBranch ? profileOn(root, defaultBranch) : null;
   return held ?? into?.profile ?? null;

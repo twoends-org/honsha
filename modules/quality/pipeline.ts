@@ -1,6 +1,7 @@
 // Whether the pipelines of the repository run the project's checks, as `honsha doctor` says it.
 
 import { PROFILE_FILE } from "../../base/paths.ts";
+import { asCode } from "../../base/text.ts";
 
 export interface Pipeline {
   file: string;
@@ -49,15 +50,11 @@ export function pipelineLine(
       ...unknown,
     ];
   const run = verify.filter((command) => pipelines.some(({ text }) => text.includes(command)));
-  if (run.length > 0)
-    return [
-      `ok       a pipeline of the repository runs ${run.map((command) => `\`${command}\``).join(", ")}`,
-      ...unknown,
-    ];
+  if (run.length > 0) return [`ok       a pipeline of the repository runs ${run.map(asCode).join(", ")}`, ...unknown];
   if (unknown.length > 0) return unknown;
   if (pipelines.length > 0) {
     return [
-      `unknown  whether a pipeline of the repository runs the project's checks: none names ${verify.map((command) => `\`${command}\``).join(" or ")} as the profile writes them, and one may run them under another form`,
+      `unknown  whether a pipeline of the repository runs the project's checks: none names ${verify.map(asCode).join(" or ")} as the profile writes them, and one may run them under another form`,
     ];
   }
   return [

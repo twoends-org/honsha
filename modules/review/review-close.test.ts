@@ -272,6 +272,21 @@ test("where GitHub says that not everyone reads the repository, the close writes
   assert.equal(reviewedOnGitHub("anyone", { provider: "other" }).asked, 0);
 });
 
+test("a branch that calls the repository private, on a host that the plugin does not know, has nothing more written in its file", () => {
+  const verify = ['node -e "process.exit(0)"'];
+  const repository = workWithChange("auth.js", "standard", { provider: "github", public: true, verify });
+  mustGit(repository, "remote", "add", "origin", temporaryOrigin());
+  commitFile(repository, "honsha.json", `${JSON.stringify({ provider: "other", public: false, verify })}\n`);
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  assert.match(
+    record(repository, "security-reviewer", "pass", LOOSELY),
+    /^Anyone can read this repository \(`public`/m,
+  );
+  closeOnYes(repository, NOW, () => {});
+  assert.doesNotMatch(mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`), /compared loosely/);
+});
+
 test("in a repository that anyone can read, the pull request's text holds no word of what the security reviewer found", () => {
   const remote = temporaryOrigin();
   const profile = { public: true, provider: "other", verify: ['node -e "process.exit(0)"'] };

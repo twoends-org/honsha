@@ -93,7 +93,7 @@ test("where a check fails nothing is published, and once it passed there the nex
   const failed = run(["none", "failed"]);
   assert.match(
     failed.error,
-    /Example says that `check` failed on [0-9a-f]{7}\. Nothing was published, and main did not/,
+    /Example says that `check` did not pass on [0-9a-f]{7}\. Nothing was published, and main did not/,
   );
   const [main, passing = ""] = branches();
   assert.equal(main, before);
@@ -117,11 +117,17 @@ test("nothing is published where the host begins no check, ends none, or does no
   const { branches, run } = changed();
   const [before] = branches();
   const none = run(["none"]);
-  assert.match(none.error, /began no check named `check` on [0-9a-f]{7}\. .+ on a push to `publish\/\*\*`/);
+  assert.match(
+    none.error,
+    /began no check named `check` on [0-9a-f]{7}\. .+ on a push to `publish\/\*\*`, .+: a job that it skips has not begun$/,
+  );
   assert.equal(none.asked.length, 21);
   assert.match(run(["none", "running"], 10 * MINUTE).error, /did not end on Example within an hour/);
   const unknown = { unknown: "HTTP 500" };
-  assert.match(run([unknown]).error, /Example does not say how its checks stand on [0-9a-f]{7} \(HTTP 500\)/);
+  assert.match(
+    run([unknown]).error,
+    /Example does not say how its checks stand on [0-9a-f]{7}\. .+\. Run this again once it does: HTTP 500$/,
+  );
   // A host that fails once is asked again.
   assert.equal(branches()[0], before);
   assert.equal(run([unknown, unknown, "running", unknown, "passed"]).error, "");
@@ -135,7 +141,7 @@ test("each check that the profile names has to pass", () => {
     asked.map((each) => each.split(" ")[0]),
     ["build", "test", "build", "test"],
   );
-  assert.match(error, /says that `test` failed/);
+  assert.match(error, /says that `test` did not pass/);
   assert.equal(branches().length, 2);
 });
 

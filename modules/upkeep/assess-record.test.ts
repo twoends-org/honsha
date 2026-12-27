@@ -71,7 +71,10 @@ test("on GitHub, a repository that anyone can read and whose profile does not sa
   assert.equal(begun({ provider: "other", public: false }, ["security"], "anyone").asked, 0);
   const unsaid = begun({ provider: "other" }, ["security"], "anyone");
   assert.equal(unsaid.asked, 0);
-  assert.match(unsaid.shown, /^warning {2}the profile does not say whether anyone can read this repository/m);
+  assert.match(
+    unsaid.shown,
+    /^warning {2}the profile here and a merged one do not both say whether anyone can read this repository/m,
+  );
   assert.equal(begun({}, ["security"], "anyone").asked, 0);
 });
 
@@ -212,7 +215,7 @@ test("a public repository commits the count of the security findings and none of
   const shown = capture((log) => record(repository, "security", securityAnswer(head), log));
   assert.match(
     shown,
-    /^Anyone can read this repository \(`public` in `honsha\.json`\), so what is committed of its security counts the findings and holds none\. Read them in /m,
+    /^Anyone can read this repository \(`public` in `honsha\.json`, or in the one merged before it\), so what is committed of its security counts the findings and holds none\. Read them in /m,
   );
   assert.match(shown, /write of them in no committed file/);
   assert.doesNotMatch(readFileSync(join(repository, "docs", "work", `${WORK}.md`), "utf8"), /auth\.js/);

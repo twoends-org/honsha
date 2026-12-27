@@ -7,28 +7,48 @@ import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base
 /** gh itself writes in this address the repository that it is told of (`namedBy` in `github.ts`). */
 export const REPOSITORY = "repos/{owner}/{repo}";
 
+/** GitHub gives a hundred in one answer, and the whole count beside them. */
+const MOST = 100;
+
 /** The checks of a commit, an app's or a job's of GitHub Actions, that have this name. */
 const checkRuns = (commit: string, name: string): string =>
-  `${REPOSITORY}/commits/${commit}/check-runs?check_name=${encodeURIComponent(name)}&per_page=100`;
+  `${REPOSITORY}/commits/${commit}/check-runs?check_name=${encodeURIComponent(name)}&per_page=${MOST}`;
 
-/** The conclusions with which GitHub takes a required check as passed, but for `skipped`: such a one never ran. */
-const PASSED = new Set<unknown>(["success", "neutral"]);
+const pushedRuns = (commit: string): string =>
+  `${REPOSITORY}/actions/runs?head_sha=${commit}&event=push&per_page=${MOST}`;
+
+const isActions = ({ app }: Record<string, unknown>): boolean => app === "github-actions";
+
+/** What `question` lists, all of it: a part of it could leave out the one that failed. */
+function wholeList(ask: Ask, question: string, list: string): Record<string, unknown>[] | { unknown: string } {
+  const answer = ask([question, "--jq", `{total: .total_count, list: [${list}]}`]);
+  const held = parsed(answer);
+  if (!isObject(held) || !Array.isArray(held.list) || !held.list.every(isObject)) return unknownBy(answer);
+  if (typeof held.total !== "number") return unknownBy(answer);
+  return held.total > held.list.length
+    ? { unknown: `it holds more than ${MOST} of them, and gives every one of a commit that is made anew and reviewed` }
+    : held.list;
+}
 
 /**
- * GitHub may list more runs of one name on a commit, as of two events: one that failed counts, whichever is the last.
- * One that was cancelled or skipped says nothing where another did not: whoever opens a pull request with that very
- * commit can have theirs end so.
+ * Of GitHub Actions only what a push began counts: a pull request with that very commit, which anyone may open, begins
+ * runs of the same names. Who began the check of another app GitHub does not say, so each of those counts.
  */
 export function checkBy(ask: Ask, commit: string, name: string): Said<"passed" | "failed" | "running" | "none"> {
-  const answer = ask([checkRuns(commit, name), "--jq", "[.check_runs[] | {status, conclusion}]"]);
-  const runs = parsed(answer);
-  if (!Array.isArray(runs) || !runs.every(isObject)) return unknownBy(answer);
-  const begun = runs.filter(({ conclusion }) => conclusion !== "skipped");
+  const fields = "status, conclusion, app: .app.slug, suite: .check_suite.id";
+  const runs = wholeList(ask, checkRuns(commit, name), `.check_runs[] | {${fields}}`);
+  if (!Array.isArray(runs)) return runs;
+  const pushed = runs.some(isActions)
+    ? wholeList(ask, pushedRuns(commit), ".workflow_runs[] | {suite: .check_suite_id}")
+    : [];
+  if (!Array.isArray(pushed)) return pushed;
+  const suites = new Set(pushed.map(({ suite }) => suite));
+  const begun = runs.filter((run) => run.conclusion !== "skipped" && (!isActions(run) || suites.has(run.suite)));
   if (begun.length === 0) return "none";
   const whole = begun.filter(({ conclusion }) => conclusion !== "cancelled");
   if (whole.length === 0) return "failed";
   const ended = whole.filter(({ status }) => status === "completed");
-  if (ended.some(({ conclusion }) => !PASSED.has(conclusion))) return "failed";
+  if (ended.some(({ conclusion }) => conclusion !== "success")) return "failed";
   return ended.length < whole.length ? "running" : "passed";
 }
 
