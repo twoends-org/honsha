@@ -1,12 +1,13 @@
-# The plugin's own checks, on every change that is proposed and on every one that lands: the same commands as on a
-# developer's machine, on Linux, and the two scans that a machine's gates run, for a change that came through none of
-# them. The evals are no part of it: each of their runs is a call to a model. A branch `publish/…` holds a commit that
-# `honsha publish` moves `main` to once this passed, where `publishChecks` in `honsha.json` names it.
+# The plugin's own checks, on every change before it lands: the same commands as on a developer's machine, on Linux, and
+# the two scans that a machine's gates run, for a change that came through none of them. The evals are no part of it: each
+# of their runs is a call to a model. A branch `publish/…` holds a commit that `honsha publish` moves `main` to once this
+# passed, where `publishChecks` in `honsha.json` names it. A push to `main` begins none: the host's rule on it asks for
+# `check`, so what lands there has passed already.
 name: check
 
 on:
   push:
-    branches: [main, "publish/**"]
+    branches: ["publish/**"]
   pull_request:
 
 permissions:

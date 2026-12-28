@@ -62,9 +62,11 @@ revert. The mood, and a scope that is a module, are the writer's to keep.
   it. The container fails where it skips a test of another file (`dev/skipped.ts`). What fails on Windows and is in no
   such file is seen in use, and the test of its correction goes in one.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
-  digest of its file. It runs the tests in four parts at once, each on a machine of its own. The first part does the rest
-  too, before its tests: `dev/scans.ts` reads the whole history for secrets and the dependencies for known
-  vulnerabilities, and then `pnpm check` runs. The job `check`, which a publication waits for, passes where every part did.
+  digest of its file. It runs once for a publication, on its branch `publish/…`, and on a pull request; a push to `main`
+  begins none, since the host's rule takes there only what passed `check`. It runs the tests in four parts at once, each
+  on a machine of its own. The first part does the rest too, before its tests: `dev/scans.ts` reads the whole history for
+  secrets and the dependencies for known vulnerabilities, and then `pnpm check` runs. The job `check`, which a
+  publication waits for, passes where every part did.
 - What the host covers already is not done here too. Before a guard or a check is added or made finer, see whether a
   setting of the host stops the same thing: where one does, `honsha host` asks for that setting, and nothing is built
   beside it.

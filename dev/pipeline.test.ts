@@ -14,6 +14,11 @@ const jobs = new Map(
     .map((job): [string, string] => [/^ {2}([\w-]+):$/m.exec(job)?.[1] ?? "", job]),
 );
 
+test("the checks run on what is to land, and not once more on main, which moves only to a commit that passed them", () => {
+  const on = /^on:\n((?: {2}.*\n)+)/m.exec(read(".github", "workflows", "check.yml"))?.[1];
+  assert.equal(on, '  push:\n    branches: ["publish/**"]\n  pull_request:\n');
+});
+
 test("each file of tests is in one of the parts, whatever their number", () => {
   const part = jobs.get("part") ?? "";
   const numbers = (/^ {8}part: \[(.+)\]$/m.exec(part)?.[1] ?? "").split(", ").map(Number);
