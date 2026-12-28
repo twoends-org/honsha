@@ -213,6 +213,9 @@ test("a name that holds a format character or a separator of lines is shown quot
     ["src/b\u200bc", '"src/b\\u200bc"'],
     ["src/d\u2028## Forged", '"src/d\\u2028## Forged"'],
     ["src/e\u2029f", '"src/e\\u2029f"'],
+    // These two are of no such category, and nobody sees them either.
+    ["src/i\u034fj", '"src/i\\u034fj"'],
+    ["src/\u2764\ufe0f.ts", '"src/\u2764\\ufe0f.ts"'],
     // A character outside the first plane is two units, each escaped by itself.
     ["src/g\u{e0001}h", '"src/g\\udb40\\udc01h"'],
   ];

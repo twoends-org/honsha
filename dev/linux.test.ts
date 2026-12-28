@@ -124,6 +124,13 @@ test("where Docker cannot do its part the tests run on this machine, and the las
     [{ info: none }, /^Docker does not run here, or runs no Linux: the tests run on this machine/],
     [{ info: { status: 1, stdout: "" } }, /^Docker does not run here/],
     [{ info: { status: 0, stdout: "windows 32 1000" } }, /^Docker does not run here, or runs no Linux/],
+    // Docker takes a limit of 0 for none: that of 3 comes to it too.
+    [
+      { info: { status: 0, stdout: "linux 32 0" } },
+      /^Docker does not say how much memory it has, .+: the tests run on/,
+    ],
+    [{ info: { status: 0, stdout: "linux 32 3" } }, /^Docker does not say how much memory it has/],
+    [{ info: { status: 0, stdout: "linux 32" } }, /^Docker does not say how much memory it has/],
     [
       { image: { status: 0, stdout: "" }, build: { status: 1, stdout: "" } },
       /could not be built: the tests run on this/m,

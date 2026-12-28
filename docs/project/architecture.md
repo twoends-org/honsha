@@ -104,7 +104,8 @@ Each stops a mistake, and something gets past each.
 
 - A session reads what the plugin prints, and whoever makes a branch chooses its name, which may be a sentence: it is shown
   as code, on one line and cut (`shownBranch` in `base/text.ts`). The name of a file is shown on one line, with what is not
-  seen escaped (`shownName`).
+  seen escaped (`shownName`). What others wrote on the host or in a database, as the title of an alert or the name of a
+  package, is shown as code and cut (`asData`).
 
 What the host has to enforce, `honsha doctor` says as far as it can see, and `honsha host apply` puts right, from the
 person's terminal alone. A host's module reads and writes each setting (`Settings` in `base/module.ts`), and `modules/setup/`
@@ -163,7 +164,7 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   `base/programs.ts`).
 - What asks the network has a limit of time, and counts then as failed. The checks have none: the person decides.
 - A command of the profile ends, with what it started, where the `honsha` that waits for it is ended (`base/supervise.ts`).
-  What began a session of its own goes on. So does, on Windows, what a program of Windows left running as it ended, and on
-  macOS what began a group of its own, as `timeout` does.
+  What began a session of its own goes on, and what runs as another user, as by `sudo`. So does, on Windows, what a
+  program of Windows left running as it ended, and on macOS what began a group of its own, as `timeout` does.
   A command that has another one's checks end writes a file that these look for, and ends no process by its number, which
   may be another program's by then.

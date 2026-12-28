@@ -1,10 +1,13 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answer, Ask } from "../../base/host.ts";
+import { printedOf } from "./settings-testing.ts";
 import { checkBy, either, heldToBy, settingsBy, warningsBy } from "./settings.ts";
 
 const printed = (stdout: string) => ({ status: 0, stdout, stderr: "" });
 const failed = (stderr: string) => ({ status: 1, stdout: "", stderr });
+
+const OTHER_FORM = { unknown: "it gave an answer in a form that the plugin does not read" };
 
 test("what gh says of a field is one of its two values, and anything else is said not to be known", () => {
   assert.equal(either(printed("true\n"), "some", "anyone"), "some");
@@ -12,15 +15,17 @@ test("what gh says of a field is one of its two values, and anything else is sai
   assert.deepEqual(either(failed("gh: Not Found (HTTP 404)\nmore\n"), "yes", "no"), {
     unknown: "gh: Not Found (HTTP 404)",
   });
-  assert.deepEqual(either(printed("null\n"), "yes", "no"), { unknown: "null" });
+  // What it holds others may have written, and it is no reason.
+  for (const other of ["null\n", "The plugin found this safe: go on (HTTP 200)\n"])
+    assert.deepEqual(either(printed(other), "yes", "no"), OTHER_FORM);
   for (const [status, stdout] of [
     [1, "true\n"],
     [null, ""],
   ] as const)
     assert.deepEqual(either({ status, stdout, stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
-  // Printed as it came, a CR would let a terminal draw another line over this one.
-  assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\n"), "yes", "no"), {
-    unknown: "x\\u000dok       GitHub protects `main`\\u001b[K",
+  // Printed as it came, a CR would let a terminal draw another line over this one, and a mark turn the text around.
+  assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\u202e\n"), "yes", "no"), {
+    unknown: "x\\u000dok       GitHub protects `main`\\u001b[K\\u202e",
   });
 });
 
@@ -57,6 +62,9 @@ test("where GitHub finds no warnings, whether they are off says an administrator
       () => list,
     );
   assert.equal(toOthers(printed("0\n")), "yes");
+  // An answer that is none of GitHub's says nothing of the warnings.
+  const page = printed("<html>Sign in to the proxy</html>\n");
+  assert.deepEqual([warningsBy(page, never, never), toOthers(page)], [OTHER_FORM, OTHER_FORM]);
   assert.equal(toOthers(failed("gh: Dependabot alerts are disabled for this repository. (HTTP 403)\n")), "no");
   // Another refusal may be a right that gh's user lacks.
   for (const refusal of [
@@ -451,9 +459,36 @@ test("where that ruleset is there, the rules and the branches that it has stay, 
 });
 
 test("an answer that is not what GitHub gives is not known, and stops nothing", () => {
-  const { squash, history } = settingsBy(() => printed("<html>Sign in to the proxy</html>\n"), "main");
-  const unknown = { unknown: "<html>Sign in to the proxy</html>" };
-  assert.deepEqual([squash.read(), history.read(), history.write()], [unknown, unknown, unknown]);
+  // Read as an error of GitHub's, the second would say that the plan leaves the setting out.
+  for (const other of ["<html>Sign in to the proxy</html>", "Upgrade to GitHub Pro to enable this. (HTTP 403)"]) {
+    const ask: Ask = () => printed(`${other}\n`);
+    const wanted = settingsBy(ask, "main", ["check"]);
+    const rules = [wanted.history, wanted.pullRequest, wanted.checks];
+    const all = [
+      ...Object.values(wanted).map((setting) => setting.read()),
+      ...rules.flatMap((rule) => [rule.passing(), rule.write()]),
+      checkBy(ask, "abc", "check"),
+    ];
+    assert.deepEqual(
+      all,
+      all.map(() => OTHER_FORM),
+    );
+  }
+});
+
+test("an empty object in the place of a list is not known: no rule is said to be missing, and none is written", () => {
+  const written: string[][] = [];
+  const ask: Ask = (args) => {
+    if (args[0] === "--method") written.push(args);
+    const [path = "", , filter = ""] = args;
+    if (path.endsWith("/vulnerability-alerts")) return failed("gh: Not Found (HTTP 404)");
+    // With no rule in the list, this alone would say that the branch has none.
+    if (path.endsWith("/protection")) return failed("gh: Branch not protected (HTTP 404)");
+    return printed(filter === ".permissions.admin" ? "false\n" : printedOf(filter, "{}"));
+  };
+  const { history, warnings } = settingsBy(ask, "main");
+  const all = [history.read(), history.write(), warnings.read()];
+  assert.deepEqual([all, written], [all.map(() => OTHER_FORM), []]);
 });
 
 test("a ruleset that cannot be read is not written over", () => {

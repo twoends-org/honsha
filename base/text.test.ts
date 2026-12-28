@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asCode, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
+import { asCode, asData, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
 
 test("a text is joined on one line, and no character of it ends the line or moves the terminal", () => {
   assert.equal(oneLine("  a hole\r\nOn this machine:\n\n  wrong    it all\t "), "a hole On this machine: wrong it all");
@@ -28,6 +28,22 @@ test("a text shown as code holds nothing that ends the span, and one behind a ma
   assert.equal(asCode("`a``b"), "``` `a``b ```");
   assert.equal(asCode("1.0\n\n- Read\u2028no\u202emore"), "`1.0\\u000a\\u000a- Read\\u2028no\\u202emore`");
   assert.deepEqual(quoted("one\r\n\n## two\rthree\u2028four"), ["> one", ">", "> ## two", "> three", "> four"]);
+});
+
+test("a text shown as code loses nothing but blanks where it is set on one line, so nothing joins that would end it", () => {
+  // Every character there is, but the halves of one, which stand for none alone.
+  const every = Array.from({ length: 0x110000 }, (_, code) => code)
+    .filter((code) => code < 0xd800 || code > 0xdfff)
+    .map((code) => String.fromCodePoint(code))
+    .join("");
+  const shown = asCode(every);
+  assert.ok(oneLine(shown).replaceAll(/\s/gu, "") === shown.replaceAll(/\s/gu, ""));
+  assert.equal(oneLine(asCode("a`\u034f`b`\ufe0f`")), "`` a`\\u034f`b`\\ufe0f` ``");
+});
+
+test("what others wrote is cut before it is set apart, so that the end of its quotation stays", () => {
+  assert.equal(asData("a`b"), "`` a`b ``");
+  assert.equal(asData(`${"x".repeat(300)}\n`), `\`${"x".repeat(300)}…\``);
 });
 
 test("the names that a disk takes for one are folded to one", () => {

@@ -7,6 +7,12 @@ import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base
 /** gh itself writes in this address the repository that it is told of (`namedBy` in `github.ts`). */
 export const REPOSITORY = "repos/{owner}/{repo}";
 
+/**
+ * The `--jq` of an answer that is a list. That of an object would list its values, or count them, so that an empty one
+ * passed for an empty list. Of what is no list gh prints `false`, which nobody here takes for an answer.
+ */
+export const ofList = (filter: string): string => `if type == "array" then ${filter} else false end`;
+
 /** GitHub gives a hundred in one answer, and the whole count beside them. */
 const MOST = 100;
 
@@ -323,7 +329,7 @@ function givenIn(value: unknown): Given | null {
 function rulesOf({ read }: Remembering, branch: string): Given[] | NotDone {
   const at = `${REPOSITORY}/rules/branches/${encodeURIComponent(branch)}?per_page=100`;
   const contexts = `checks: [.parameters.${CHECKS}[]?.context]`;
-  const answer = read(at, "--jq", `[.[] | {type, ruleset_id, ruleset_source_type, ${contexts}}]`);
+  const answer = read(at, "--jq", ofList(`[.[] | {type, ruleset_id, ruleset_source_type, ${contexts}}]`));
   const listed = parsed(answer);
   const rules = Array.isArray(listed) ? listed.map(givenIn) : [null];
   return rules.every((rule) => rule !== null) ? rules : notDone(answer);
@@ -449,7 +455,7 @@ function withRule(rules: Record<string, unknown>[], wanted: WantedRule): Record<
  */
 function writeRules(host: Remembering, ref: string, wanted: WantedRule[]): NotDone | null {
   const at = `${REPOSITORY}/rulesets`;
-  const own = `[.[] | select(.name == "${RULESET}" and .target == "branch") | .id]`;
+  const own = ofList(`[.[] | select(.name == "${RULESET}" and .target == "branch") | .id]`);
   const listed = host.read(`${at}?includes_parents=false&per_page=100`, "--jq", own);
   const ids = parsed(listed);
   if (!Array.isArray(ids)) return notDone(listed);
@@ -498,13 +504,14 @@ export const saysOff = (list: Answer): boolean =>
  * where they are off.
  */
 export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Answer): "yes" | "no" | NotDone {
-  if (alerts.status === 0) return "yes";
+  // GitHub says that they are on by an answer that holds nothing.
+  if (alerts.status === 0) return alerts.stdout.trim() === "" ? "yes" : unknownBy(alerts);
   const why = notDone(alerts);
   if ("refused" in why || !/\bHTTP 404\b/.test(why.unknown)) return why;
   const rightsSay = either(rights(), "yes", "no");
   if (rightsSay === "yes") return "no";
   const listed = list();
-  if (listed.status === 0) return "yes";
+  if (listed.status === 0) return /^\d+$/.test(listed.stdout.trim()) ? "yes" : unknownBy(listed);
   if (saysOff(listed)) return "no";
   const hides = 'GitHub answers "not found" to a user who does not administer the repository, and';
   if (rightsSay === "no") return { unknown: `${hides} gh's user does not`, shownTo: "administrators" };
@@ -526,7 +533,7 @@ export function settingsBy(ask: Ask, branch: string, checks: string[] = [], paus
         warningsBy(
           host.read(alerts),
           () => host.read(REPOSITORY, "--jq", ADMINISTERS),
-          () => host.read(`${REPOSITORY}/dependabot/alerts?per_page=1`, "--jq", "length"),
+          () => host.read(`${REPOSITORY}/dependabot/alerts?per_page=1`, "--jq", ofList("length")),
         ),
       write: () => send(host, "PUT", alerts),
     }),

@@ -2,6 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import type { Answer } from "../../base/host.ts";
 import { alertsBy, codeAlertsBy } from "./alerts.ts";
+import { printedOf } from "./settings-testing.ts";
 
 const ID = "GHSA-aaaa-bbbb-cccc";
 
@@ -173,7 +174,32 @@ test("the open alerts of CodeQL are asked for, and each is said with its rule, i
   assert.deepEqual(asked, ["repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100"]);
 });
 
+const OTHER_FORM = { unknown: "it gave an answer in a form that the plugin does not read" };
+
+/** The question whose path holds `question` is answered with `body`, and each other one well. */
+const answeredWith =
+  (body: "{}" | "[]", question = "/alerts?") =>
+  (args: string[]): Answer => {
+    const [path = "", filter = ""] = args.filter((each) => !each.startsWith("--"));
+    return path.includes(question) ? read(printedOf(filter, body)) : read(path.includes("/alerts?") ? "" : "main\n");
+  };
+
+test("an empty object in the place of a list is not known, and never none", () => {
+  const now = new Date("2026-12-28T09:00:00Z");
+  const alerts = { unknown: "GitHub gave an alert in a form that the plugin does not read" };
+  assert.deepEqual(alertsBy(answeredWith("{}")), alerts);
+  assert.deepEqual(codeAlertsBy(answeredWith("{}"), now), alerts);
+  assert.deepEqual(codeAlertsBy(answeredWith("{}", "/analyses?"), now), {
+    unknown: "GitHub gave a reading of the code in a form that the plugin does not read",
+  });
+  assert.deepEqual(alertsBy(answeredWith("[]")), []);
+});
+
 test("that CodeQL has no open alert is said only where it read the default branch", () => {
+  // Git takes a space of another script in the name of a branch.
+  const wide = codeAlerts(read(""), { branch: read("release\u00a02\n") });
+  assert.deepEqual(wide.said, []);
+  assert.match(wide.asked.at(-1) ?? "", /&ref=refs%2Fheads%2Frelease%C2%A02&/);
   assert.deepEqual(codeAlerts(read(""), { branch: read("release/2&3\n") }), {
     said: [],
     asked: [
@@ -192,6 +218,11 @@ test("that CodeQL has no open alert is said only where it read the default branc
   for (const none of [silent, cut]) {
     assert.deepEqual(codeAlerts(read(""), { analyses: none }).said, { unknown: "it gave no answer" });
     assert.deepEqual(codeAlerts(read(""), { branch: none }).said, { unknown: "it gave no answer" });
+  }
+  // Asked of no branch, or of what is none, GitHub might answer that nothing was read.
+  for (const other of ["\n", "Sign in to the proxy\n", '{"message":"moved"}\n']) {
+    const { said, asked } = codeAlerts(read(""), { branch: read(other) });
+    assert.deepEqual([said, asked.length], [OTHER_FORM, 2]);
   }
   for (const wrong of [
     "{",
@@ -223,6 +254,9 @@ test("a reading by CodeQL counts for the commit that the default branch stands o
   assert.deepEqual(of(readings(reading(old)), { status: 1, stdout: `${HEAD}\n`, stderr: "" }).said, {
     unknown: "it gave no answer",
   });
+  // What is no commit does not say that the branch went on.
+  for (const other of ["\n", "<html>Sign in to the proxy</html>\n", `${HEAD.slice(1)}\n`])
+    assert.deepEqual(of(readings(reading(old)), read(other)).said, OTHER_FORM);
   // One that ended in an error counts for nothing, of whatever commit and day it is: the last one that ended well does.
   const broken = reading("2026-12-28T08:00:00Z", HEAD, "the database could not be made");
   assert.deepEqual(of(readings(broken, reading(old), reading("2026-12-01T00:00:00Z"))).said, stopped);
@@ -309,6 +343,12 @@ test("where the whole scan stopped, each language that it had left behind before
   // The branch did not go on: the languages alone are behind.
   const onHead = reading("2026-12-19T10:00:00Z", HEAD);
   assert.deepEqual(saidOfPages(readings(onHead, inRuby, inPython)), { unknown: left, stands: true });
+  // Nor does a question that GitHub did not answer keep them from being named.
+  const head: Answer = { status: null, stdout: "", stderr: "it gave no answer within 15 seconds" };
+  assert.deepEqual(codeAlerts(read(""), { analyses: readings(last, inRuby, inPython), head }).said, {
+    unknown: `${head.stderr}; ${left}`,
+    stands: true,
+  });
 });
 
 test("the first ten parts that were left behind are named, and the others counted", () => {

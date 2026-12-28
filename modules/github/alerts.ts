@@ -5,15 +5,16 @@ import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
 import type { Severity } from "../../base/findings.ts";
 import { asList, asObject } from "../../base/json.ts";
 import type { CodeAlert, Missed, NotOn, Warning } from "../../base/module.ts";
-import { asCode, cut } from "../../base/text.ts";
-import { readersBy, REPOSITORY, saysOff } from "./settings.ts";
+import { asData } from "../../base/text.ts";
+import { ofList, readersBy, REPOSITORY, saysOff } from "./settings.ts";
 
 /** What the person dismissed there, by hand or by a rule, is not open. */
 const OPEN = `${REPOSITORY}/dependabot/alerts?state=open&per_page=100`;
 /** One object a line, with only what is read here: a whole alert is long. */
-const FIELDS =
+const FIELDS = ofList(
   ".[] | {dependency: {package: .dependency.package}, security_vulnerability, " +
-  "security_advisory: (.security_advisory | {ghsa_id, cve_id, identifiers})}";
+    "security_advisory: (.security_advisory | {ghsa_id, cve_id, identifiers})}",
+);
 
 /** Another program may give GitHub alerts of its own there: only those of CodeQL are asked for. */
 const CODE = `${REPOSITORY}/code-scanning`;
@@ -23,10 +24,11 @@ const ON_A_PAGE = 100;
 /** The last ones first. Without a branch GitHub answers of every one, and of the pull requests. */
 const readOn = (branch: string, page: number): string =>
   `${CODE}/analyses?${BY_CODEQL}&ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=${ON_A_PAGE}&page=${page}`;
-const FIELDS_OF_READINGS = "[.[] | {commit_sha, created_at, error, category}]";
-const FIELDS_IN_CODE =
+const FIELDS_OF_READINGS = ofList("[.[] | {commit_sha, created_at, error, category}]");
+const FIELDS_IN_CODE = ofList(
   ".[] | {number, rule: (.rule | {id, description, security_severity_level}), " +
-  "location: (.most_recent_instance.location | {path, start_line})}";
+    "location: (.most_recent_instance.location | {path, start_line})}",
+);
 
 /** From GitHub's names to those of OSV. */
 const ECOSYSTEMS = new Map([
@@ -96,10 +98,13 @@ const OFF = "they are off there, and the person turns them on: `honsha host` say
  */
 const isRefused = ({ stderr }: Answer): boolean => /\(HTTP 40[134]\)/.test(stderr) && !/\brate limit\b/i.test(stderr);
 
-const NEVER_READ: Missed = { unknown: "it never read the code of the default branch", stands: true };
+/** Where GitHub does not offer the scan of the code it is `NotOn` that says so, and nothing here is a refusal. */
+type NotKnown = Extract<Missed, { unknown: string }>;
+
+const NEVER_READ: NotKnown = { unknown: "it never read the code of the default branch", stands: true };
 
 /** gh names a scope that its sign-in lacks on a line of its own, after the error. */
-function missed(answer: Answer): Missed {
+function missed(answer: Answer): NotKnown {
   if (saysOff(answer)) return { unknown: OFF, stands: true };
   // gh takes this answer too for a scope that is missing.
   if (/\bno analysis found\b.*\(HTTP 404\)/i.test(answer.stderr)) return NEVER_READ;
@@ -137,6 +142,10 @@ const NOT_ON =
   /\b(code scanning is not enabled for this repository|must be enabled for this repository to use code scanning)\b.*\(HTTP 403\)/i;
 
 const OTHER_FORM: Missed = { unknown: "GitHub gave a reading of the code in a form that the plugin does not read" };
+
+const COMMIT = /^[0-9a-f]{40,64}$/;
+/** Git takes no name of a branch that holds one of these signs. */
+const BRANCH = /^[^\n ~^:?*[\\]+$/;
 
 const DAY_MS = 86_400_000;
 /** For so long a reading counts where the default branch went on after it. */
@@ -191,9 +200,9 @@ function leftBehind(readings: Reading[], last: Reading): string[] {
   return [...Map.groupBy(readings, (reading) => reading.part)].flatMap(([part, ofPart]) => {
     if (newest - (ofPart[0]?.at ?? 0) > TAKEN_OUT_MS) return [];
     const lastOfPart = ofPart.find(({ endedWell }) => endedWell);
-    if (lastOfPart === undefined) return [`${asCode(cut(part))}, whose last readings each ended in an error`];
+    if (lastOfPart === undefined) return [`${asData(part)}, whose last readings each ended in an error`];
     const counts = last.at - lastOfPart.at <= READING_MS || last.commit === lastOfPart.commit;
-    return counts ? [] : [`${asCode(cut(part))}, last read on ${dayOf(lastOfPart.at)}`];
+    return counts ? [] : [`${asData(part)}, last read on ${dayOf(lastOfPart.at)}`];
   });
 }
 
@@ -227,15 +236,18 @@ function unread(ask: Ask, branch: string, now: Date): Missed | null {
   const last = readings.find(({ endedWell }) => endedWell);
   if (last === undefined)
     return { unknown: "each of its last readings of the default branch ended in an error", stands: true };
-  const why: string[] = [];
+  const ofParts = whyOfParts(readings, last);
+  const because = (...why: string[]): NotKnown => ({ unknown: [...why, ...ofParts].join("; "), stands: true });
   if (now.getTime() - last.at > READING_MS) {
     const head = ask([`${REPOSITORY}/branches/${encodeURIComponent(branch)}`, "--jq", ".commit.sha"]);
-    if (head.status !== 0) return missed(head);
-    if (head.stdout.trim() !== last.commit)
-      why.push(`it last read the default branch on ${dayOf(last.at)}, and not what came into it since`);
+    const commit = head.stdout.trim();
+    // The readings say what they say of the parts, whatever GitHub answers of the branch.
+    if (head.status !== 0 || !COMMIT.test(commit))
+      return ofParts.length === 0 ? missed(head) : because(missed(head).unknown);
+    if (commit !== last.commit)
+      return because(`it last read the default branch on ${dayOf(last.at)}, and not what came into it since`);
   }
-  why.push(...whyOfParts(readings, last));
-  return why.length === 0 ? null : { unknown: why.join("; "), stands: true };
+  return ofParts.length === 0 ? null : because();
 }
 
 /**
@@ -252,8 +264,9 @@ export function codeAlertsBy(ask: Ask, now: Date): CodeAlert[] | Missed | NotOn 
   const alerts = openIn(answer, codeAlertIn);
   if (!Array.isArray(alerts) || alerts.length > 0) return alerts;
   const named = ask([REPOSITORY, "--jq", ".default_branch"]);
-  if (named.status !== 0) return missed(named);
-  return unread(ask, named.stdout.trim(), now) ?? alerts;
+  const branch = named.stdout.trim();
+  if (named.status !== 0 || !BRANCH.test(branch)) return missed(named);
+  return unread(ask, branch, now) ?? alerts;
 }
 
 export function alertsBy(ask: Ask): Warning[] | Missed {

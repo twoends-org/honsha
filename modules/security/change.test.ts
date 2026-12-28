@@ -168,8 +168,8 @@ test("a vulnerability that a work brings in with a dependency keeps it from its 
     refused,
     /^the change brings in 2 known vulnerabilities with its dependencies, by osv-scanner \(`.+`\):$/m,
   );
-  assert.match(refused, /^ {2}`ip 2\.0\.1`, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it$/m);
-  assert.match(refused, /^ {2}`lodash 4\.17\.20`, GHSA-35jh-r3h4-6jhm \(high\): corrected in 4\.17\.21$/m);
+  assert.match(refused, /^ {2}`ip 2\.0\.1`, `GHSA-2p57-rm9w-gvfp` \(high\): no version corrects it$/m);
+  assert.match(refused, /^ {2}`lodash 4\.17\.20`, `GHSA-35jh-r3h4-6jhm` \(high\): corrected in `4\.17\.21`$/m);
   assert.match(refused, /^Take the smallest version that corrects each; /m);
   assert.match(refused, /is the person's alone to take: stop and give it to them/);
   assert.match(refused, /On their yes, and never before, add it to `acceptedVulnerabilities` in honsha\.json/);
@@ -208,7 +208,7 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const shown = scanningWith(scanHoles, () => capture((log) => reviewAndCheck(repository, log)));
   assert.match(
     shown,
-    /^passed {3}osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp\. The change itself adds what accepts `ip` GHSA-2p57-rm9w-gvfp, which counts only where the person said so$/m,
+    /^passed {3}osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` `GHSA-2p57-rm9w-gvfp`\. The change itself adds what accepts `ip` `GHSA-2p57-rm9w-gvfp`, which counts only where the person said so$/m,
   );
   const pack = readFileSync(join(stateFolder(repository), "review", NAME, "round-1", "pack.md"), "utf8");
   assert.match(pack, /^ {2}- dependencies, osv-scanner: some findings: `.+`$/m);
@@ -218,7 +218,7 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   );
   assert.match(
     pack,
-    /^ {2}- brought in by the change, and accepted by an entry that the change itself adds: `ip 2\.0\.1`, GHSA-2p57-rm9w-gvfp \(high\): no version corrects it\. The change gives the reason: `we keep it until a version corrects it`$/m,
+    /^ {2}- brought in by the change, and accepted by an entry that the change itself adds: `ip 2\.0\.1`, `GHSA-2p57-rm9w-gvfp` \(high\): no version corrects it\. The change gives the reason: `we keep it until a version corrects it`$/m,
   );
 
   const head = mustGit(repository, "rev-parse", "HEAD").slice(0, 10);
@@ -228,7 +228,16 @@ test("a vulnerability that the person took, in the profile, lets the work go on,
   const work = parseWork(readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8"));
   assert.match(
     work.sections.get("Outcome/Verification")?.join("\n") ?? "",
-    /^- osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp\. The change itself adds /m,
+    /^- osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` `GHSA-2p57-rm9w-gvfp`\. The change itself adds /m,
+  );
+});
+
+test("the line of the gate cuts a long name of a package, and of its vulnerability", () => {
+  const [name, id] = ["x".repeat(301), `GHSA-${"1".repeat(300)}`];
+  const accepted = [{ id, package: name, accepted: "it is never called" }];
+  assert.equal(
+    dependencies(withLockfile([], [[name, "1.0.0", id]], { acceptedVulnerabilities: accepted }))?.line,
+    `passed   osv-scanner: the change brings in what the profile accepts, and nothing else: \`${"x".repeat(300)}…\` \`GHSA-${"1".repeat(295)}…\``,
   );
 });
 
@@ -241,7 +250,7 @@ test("a vulnerability that the merged profile accepts already is the person's wo
   const found = dependencies(repository);
   assert.equal(
     found?.line,
-    "passed   osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` GHSA-2p57-rm9w-gvfp",
+    "passed   osv-scanner: the change brings in what the profile accepts, and nothing else: `ip` `GHSA-2p57-rm9w-gvfp`",
   );
   assert.match(
     found?.packed.at(-1) ?? "",

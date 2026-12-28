@@ -3,7 +3,7 @@
 
 import { asList, asObject, asText, type Json, parseObject } from "../../base/json.ts";
 import type { Warning } from "../../base/module.ts";
-import { asCode } from "../../base/text.ts";
+import { asCode, asData, cut } from "../../base/text.ts";
 import type { AcceptedVulnerability } from "./settings.ts";
 import { graver, gravityOf, type Gravity } from "./scan.ts";
 
@@ -139,9 +139,12 @@ export function acceptedStand(accepted: AcceptedVulnerability[], holes: Hole[] |
   });
 }
 
-export function holeSaid({ package: name, version, names, gravity, corrected, seen }: Hole): string {
-  const way = corrected.length > 0 ? `corrected in ${corrected.join(", ")}` : "no version corrects it";
-  return `${asCode(`${name} ${version}`)}, ${names[0]} (${gravity}): ${way}${seen === undefined ? "" : `. ${seen}`}`;
+export const nameSaid = ({ names }: Hole): string => asData(names[0] ?? "");
+
+export function holeSaid(hole: Hole): string {
+  const { package: name, version, gravity, corrected, seen } = hole;
+  const way = corrected.length > 0 ? `corrected in ${corrected.map(asData).join(", ")}` : "no version corrects it";
+  return `${asCode(`${cut(name)} ${cut(version)}`)}, ${nameSaid(hole)} (${gravity}): ${way}${seen === undefined ? "" : `. ${seen}`}`;
 }
 
 /** An empty `ecosystem` is one that is not known, and tells no two apart. */

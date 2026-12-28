@@ -114,9 +114,10 @@ export function isPipeline(path: string): boolean {
 }
 
 /**
- * What the program printed before it failed is no reason: it is a part of the answer, and may hold words that others
- * chose, or what is not to be told here, as an alert.
+ * Why an answer that failed, or that was not understood, says nothing. What the program printed is no reason: it is the
+ * answer or a part of it, and may hold words that others chose, or what is not to be told here, as an alert.
  */
-export const unknownBy = ({ status, stdout, stderr }: Answer): { unknown: string } => ({
-  unknown: firstOf(stderr.trim() || (status === 0 ? stdout.trim() : "")) || "it gave no answer",
-});
+export function unknownBy({ status, stderr }: Answer): { unknown: string } {
+  if (status === 0) return { unknown: "it gave an answer in a form that the plugin does not read" };
+  return { unknown: firstOf(stderr.trim()) || "it gave no answer" };
+}

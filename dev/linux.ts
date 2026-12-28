@@ -138,6 +138,11 @@ function inContainer(root: string, machine: Machine): InContainer {
   if ("why" in docker) return docker;
   const { system, cpus, memory } = docker;
   if (system !== "linux") return NO_LINUX;
+  // Two may run at once, for two sessions: the memory of both leaves room for the machine's other containers.
+  const mostMemory = Math.floor(memory * 0.3);
+  // Docker takes a limit of 0 for none.
+  if (!(mostMemory > 0))
+    return { why: "Docker does not say how much memory it has, so a container would run with no limit of it" };
 
   const file = readFileSync(join(PLUGIN_ROOT, "dev", "linux.Dockerfile"), "utf8").replaceAll("\r\n", "\n");
   const image = `honsha-tests:${createHash("sha256").update(file).digest("hex").slice(0, 16)}`;
@@ -148,7 +153,7 @@ function inContainer(root: string, machine: Machine): InContainer {
       return { why: `the image of dev/linux.Dockerfile could not be built` };
   }
 
-  return started(root, machine, { image, bundle: bundled(root), cpus, memory });
+  return started(root, machine, { image, bundle: bundled(root), cpus, mostMemory });
 }
 
 /**
@@ -169,7 +174,7 @@ function bundled(root: string): Buffer {
 function started(
   root: string,
   { run, say }: Machine,
-  { image, bundle, cpus, memory }: { image: string; bundle: Buffer; cpus: number; memory: number },
+  { image, bundle, cpus, mostMemory }: { image: string; bundle: Buffer; cpus: number; mostMemory: number },
 ): InContainer {
   const commit = mustGit(root, "rev-parse", "HEAD");
   const { status } = run(
@@ -183,11 +188,10 @@ function started(
       "--security-opt=no-new-privileges",
       // What is tested may be anyone's: it finds nothing to send, and nowhere to send it.
       "--network=none",
-      // Two may run at once, for two sessions: the memory of both leaves room for the machine's other containers. Where
-      // the processors are all taken, 512 shares weigh half of what another container has.
+      // Where the processors are all taken, 512 shares weigh half of what another container has.
       `--cpus=${Math.max(1, Math.floor(cpus * 0.75))}`,
       "--cpu-shares=512",
-      `--memory=${Math.floor(memory * 0.3)}`,
+      `--memory=${mostMemory}`,
       image,
       "sh",
       "-c",

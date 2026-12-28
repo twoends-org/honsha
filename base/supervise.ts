@@ -82,7 +82,7 @@ function end(pid: number): void {
   try {
     process.kill(pid, "SIGKILL");
   } catch {
-    // It ended meanwhile.
+    // It ended meanwhile, or is another user's and goes on.
   }
 }
 
@@ -103,7 +103,10 @@ function endElsewhere(pid: number): void {
   }
 }
 
-/** Ends the command with all that it started, but for what began a session of its own. */
+/**
+ * Ends the command with all that it started, but for what began a session of its own, or runs as another user. What a
+ * program of Windows left running as it ended goes on too, and on macOS what began a group of its own.
+ */
 const endTree = (shell: string, pid: number): void =>
   process.platform === "win32" ? endOnWindows(shell, pid) : endElsewhere(pid);
 

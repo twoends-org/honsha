@@ -26,12 +26,13 @@ export function inParts(words: string[]): string[][] {
 
 /**
  * Never shown as they are: a control character could end a line or move a terminal, a format character turn the text
- * around or hide in it, and a separator end a line.
+ * around or hide in it, another that nobody sees hide in it too, and a separator end a line. It holds each that
+ * `oneLine` takes out: one that went from inside a quotation would join what stood on its two sides.
  */
-const UNSEEN = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}]/gu;
+const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]/gu;
 
 /** Those of `UNSEEN`, and the two that the quoting itself escapes. */
-const QUOTED = /[\p{Cc}\p{Cf}\p{Zl}\p{Zp}"\\]/u;
+const QUOTED = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}"\\]/u;
 
 /** Each UTF-16 unit by itself, as JSON writes one, so that `JSON.parse` gives the text back. */
 const escaped = (text: string): string =>
@@ -43,8 +44,8 @@ const escaped = (text: string): string =>
   );
 
 /**
- * Quoted as git quotes a name, where it holds a character of `QUOTED`. A joiner and a soft hyphen are format characters
- * too, so a name that a script or an emoji writes with one is quoted.
+ * Quoted as git quotes a name, where it holds a character of `QUOTED`. A joiner, a soft hyphen and what gives an emoji
+ * its colours are among them, so a name that a script or an emoji writes with one is quoted.
  */
 export function shownName(name: string): string {
   if (!QUOTED.test(name)) return name;
@@ -122,19 +123,18 @@ export const oneLine = (text: string): string =>
 const CUT = 300;
 export const cut = (field: string): string => (field.length > CUT ? `${field.slice(0, CUT)}…` : field);
 
+/** What others wrote, as on the host or in a database, where a line of the plugin's names it: none of it passes for the plugin's. */
+export const asData = (text: string): string => asCode(cut(text));
+
 export function asSection(card: string, prefix: string): string {
   return card.trim().replace(/^# /, `# ${prefix}`).replace(/^#/gm, "##");
 }
 
 /**
- * Control characters are shown escaped: one could move a terminal, or end the line where a reader of lines would take
- * what follows for another, as the doctor's `ok`.
+ * What is not seen is shown escaped: a control character could move a terminal, or end the line where a reader of lines
+ * would take what follows for another, as the doctor's `ok`.
  */
-export const firstOf = (text: string): string =>
-  (text.split(/\r?\n/)[0] ?? "").replaceAll(
-    /\p{Cc}/gu,
-    (each) => `\\u${each.charCodeAt(0).toString(16).padStart(4, "0")}`,
-  );
+export const firstOf = (text: string): string => escaped(text.split(/\r?\n/)[0] ?? "");
 
 /** The mark that opens an item. `itemsOf` takes a bullet away and leaves a number, by which readers name the item. */
 export const ITEM = /^(?:[-*+]|\d{1,9}[.)])\s+\S/;

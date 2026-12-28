@@ -73,7 +73,7 @@ test("a secret, a scanner that is missing and one that did not run to its end ar
 
 test("a dependency with a known vulnerability is a problem until the profile takes it, by its package and a name of the hole", () => {
   assert.deepEqual(scanProblems([CLEAN, FOUND], [], reads(REPORT)), [
-    "dependencies, osv-scanner: `ip 2.0.1`, GHSA-1 (high): no version corrects it, and the profile's `acceptedVulnerabilities` does not take it",
+    "dependencies, osv-scanner: `ip 2.0.1`, `GHSA-1` (high): no version corrects it, and the profile's `acceptedVulnerabilities` does not take it",
   ]);
   const taken = { id: "CVE-1", package: "ip", accepted: "no version corrects it, and nothing reaches it" };
   assert.deepEqual(scanProblems([CLEAN, FOUND], [taken], reads(REPORT)), []);

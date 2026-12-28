@@ -53,7 +53,8 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    only where the line shows that it reads. Run `node --test dev/hosts.test.ts`, and go on until it passes.
 3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing: `unknownBy` takes the reason from what the program wrote as its
-   error, and never from what it printed before it failed. Where a variable of the environment has the program write there
+   error, and never from what it printed, which others may have written: of an answer in a form that the module does not
+   read it says that alone. In a reason of your own, what others wrote goes through `asData` (`base/text.ts`). Where a variable of the environment has the program write there
    what it asks and is answered, start it with that turned off. Ask of the repository of `origin`, whatever the program
    would choose by itself. `spawner` starts a program with no shell, and Windows starts no `.cmd` that way: a program that
    is one there, as many written in Python or Node.js are, is started by its interpreter, with its script as the first
@@ -76,10 +77,11 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    Where none is open, its last reading that ended well counts for the commit that the default branch stands on, and for
    any other for 7 days: after them it is not known, with `stands: true`, and the reason gives the day of that reading.
    Where the scan reads each language by itself, one that stayed behind the others by more than 7 days, and on another
-   commit, makes it not known too, and the reason names each such one, also beside a scan that stopped as a whole. One that
-   was not read for 30 days, while the others were, counts as taken out. The last thousand readings are looked at and no
-   more: one that they do not hold counts so too, and where they go back 7 days at most it is not known. `stands: true` goes
-   with each of these too. A host with no such scan answers `refused`. Where the host
+   commit, makes it not known too, and the reason names the first ten of these and counts the others, also beside a scan
+   that stopped as a whole and a question on the branch that had no answer. One that was not read for 30 days, while the
+   others were, counts as taken out. The last thousand readings are looked at and no more: one that they do not hold counts so
+   too, and where there are a thousand and they go back 7 days at most it is not known; fewer are all that there are.
+   `stands: true` goes with each of these too. A host with no such scan answers `refused`. Where the host
    sells that scan for a repository that not everybody reads, and itself answers that this is one and that the scan is not
    on, it gives `{ off: "private" }`: nobody is told to turn it on.
 6. `check` says how the host's check of that name stands on one commit: `none` where none began, `failed` where any run

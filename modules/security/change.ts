@@ -8,11 +8,11 @@ import { mustGitNames } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
 import type { Change, GateOutcome } from "../../base/module.ts";
 import { type Project, stateFolder } from "../../base/project.ts";
-import { asCode, shownName } from "../../base/text.ts";
+import { asCode, asData, shownName } from "../../base/text.ts";
 import { treeAt } from "../../base/worktrees.ts";
 import { LET_THROUGH, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
 import { acceptedBefore, settingsOf } from "./settings.ts";
-import { broughtIn, type Hole, holeSaid, readHoles, takenBy } from "./vulnerabilities.ts";
+import { broughtIn, type Hole, holeSaid, nameSaid, readHoles, takenBy } from "./vulnerabilities.ts";
 
 const scansFolder = (root: string, change: Change): string => join(stateFolder(root), "scans", change.name);
 
@@ -61,7 +61,7 @@ const HOW_TO_TAKE =
 const proves = (said: string): string[] => [`osv-scanner: ${said}`];
 
 const packagesOf = (holes: Hole[]): string =>
-  holes.map((hole) => `${asCode(hole.package)} ${hole.names[0]}`).join(", ");
+  holes.map((hole) => `${asData(hole.package)} ${nameSaid(hole)}`).join(", ");
 
 /** Null where the change touches no file of dependencies. */
 export function vulnerabilitiesGate(

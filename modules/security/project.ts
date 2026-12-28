@@ -8,7 +8,7 @@ import { hostOf } from "../../base/host.ts";
 import type { Asking, CodeAlert, Host, Measured, Missed, NotOn, Warning } from "../../base/module.ts";
 import type { Project } from "../../base/project.ts";
 import type { Fact, Line } from "../../base/report.ts";
-import { oneLine } from "../../base/text.ts";
+import { asData, oneLine, shownName } from "../../base/text.ts";
 import { sensitiveReasons } from "./paths.ts";
 import { missingScanner, runScans, scanDependencies, scanLine, type ScanResult } from "./scan.ts";
 import { settingsOf } from "./settings.ts";
@@ -124,7 +124,7 @@ export function upkeepOfDependencies(project: Project, scan = scanDependencies, 
 }
 
 const alertSaid = (by: string, { number, rule, title, gravity, file, line }: CodeAlert): Line => ({
-  line: `finding  ${oneLine(`${by}, alert ${number} (${gravity ?? "not of security"}): ${title} (${rule}), at ${file}:${line}`)}`,
+  line: `finding  ${oneLine(`${by}, alert ${number} (${gravity ?? "not of security"}): ${asData(title)} (${asData(rule)}), at ${asData(shownName(file))}:${line}`)}`,
   about: "alert",
   number: String(number),
   severity: gravity ?? "none",
