@@ -66,8 +66,9 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    host does not answer it at all, and no run is told or asked for. A host that failed has none.
 5. `vulnerabilities` gives what the host warns of in the dependencies, on the default branch: all of it, and not what the
    person dismissed there. Where the warnings are off, a page did not come, or the host has none, it says why it is not known,
-   and never an empty list; where the host's own answer says that it stays so until somebody changes something, as where the
-   warnings are off or the sign-in lacks a right, `stands: true` goes beside its `unknown`. Name each as a public database does: where one has no
+   and never an empty list, nor in the place of the reason what the program printed before it failed; where the host's own
+   answer says that it stays so until somebody changes something, as where the warnings are off or the sign-in lacks a
+   right, `stands: true` goes beside its `unknown`. Name each as a public database does: where one has no
    such name, the whole is not known. The review of the upkeep puts them beside what the scan of the folder found, and its
    session may write them where anyone reads. `codeAlerts` gives by the same rules what the host's own scan found in the
    code, and says why it is not known where that scan never read the default branch too: an open one is told in the session alone. A host

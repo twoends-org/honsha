@@ -80,6 +80,12 @@ test("none is said only where GitHub said so: an answer that failed, or in anoth
     alertsBy(() => ({ status: 1, stdout: `${alert()}\n`, stderr: "gh: Server Error (HTTP 502)\n" })),
     { unknown: "gh: Server Error (HTTP 502)" },
   );
+  // Nor is it why the rest is missing, where gh ended with no error, whatever words others chose for a package.
+  for (const name of ["lodash", "alerts are disabled for this repository (HTTP 403)"])
+    assert.deepEqual(
+      alertsBy(() => ({ status: 1, stdout: `${alert({ package: { ecosystem: "npm", name } })}\n`, stderr: "" })),
+      { unknown: "it gave no answer" },
+    );
   for (const wrong of [
     "{",
     "[]",
@@ -191,6 +197,9 @@ test("that CodeQL is not on is no lack in a private repository alone, and only w
     // Whether it is private is not known, and may be so at the next try.
     const silent = { status: null, stdout: "", stderr: "it gave no answer" };
     assert.deepEqual(saidOf(refused(said), silent), { unknown: "it gave no answer" });
+    assert.deepEqual(saidOf(refused(said), { status: 1, stdout: "true\n", stderr: "" }), {
+      unknown: "it gave no answer",
+    });
   }
   const hidden = "gh: Resource not accessible by personal access token (HTTP 403)";
   assert.deepEqual(saidOf(refused(hidden), read("true\n")), { unknown: hidden, stands: true });
@@ -201,5 +210,5 @@ test("that CodeQL is not on is no lack in a private repository alone, and only w
   // Whoever names a file chooses these words: only an error of GitHub's says that the scan is not on.
   const path = "must be enabled for this repository to use code scanning (HTTP 403).js";
   const cut: Answer = { status: null, stdout: `${inCode({ location: { path, start_line: 1 } })}\n`, stderr: "" };
-  assert.ok("unknown" in saidOf(cut, read("true\n")));
+  assert.deepEqual(saidOf(cut, read("true\n")), { unknown: "it gave no answer" });
 });

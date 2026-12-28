@@ -95,6 +95,17 @@ const isRefused = ({ stderr }: Answer): boolean => /\(HTTP 40[134]\)/.test(stder
 
 const NEVER_READ: Missed = { unknown: "it never read the code of the default branch", stands: true };
 
+/**
+ * What gh printed before it failed is left out of each answer: it may hold alerts, which are no reason, and words that
+ * others chose.
+ */
+const wholeOrError =
+  (ask: Ask): Ask =>
+  (args, input) => {
+    const answer = ask(args, input);
+    return answer.status === 0 ? answer : { ...answer, stdout: "" };
+  };
+
 /** gh names a scope that its sign-in lacks on a line of its own, after the error. */
 function missed(answer: Answer): Missed {
   if (saysOff(answer)) return { unknown: OFF, stands: true };
@@ -134,7 +145,8 @@ const NOT_ON =
   /\b(code scanning is not enabled for this repository|must be enabled for this repository to use code scanning)\b.*\(HTTP 403\)/i;
 
 /** GitHub answers with an empty list also where CodeQL never read the default branch, and another program did. */
-export function codeAlertsBy(ask: Ask): CodeAlert[] | Missed | NotOn {
+export function codeAlertsBy(asked: Ask): CodeAlert[] | Missed | NotOn {
+  const ask = wholeOrError(asked);
   const answer = openAt(ask, OPEN_IN_CODE, FIELDS_IN_CODE);
   if (answer.status !== 0 && NOT_ON.test(answer.stderr)) {
     const readers = readersBy(ask);
@@ -151,7 +163,7 @@ export function codeAlertsBy(ask: Ask): CodeAlert[] | Missed | NotOn {
 }
 
 export function alertsBy(ask: Ask): Warning[] | Missed {
-  const alerts = openIn(openAt(ask, OPEN, FIELDS), warningIn);
+  const alerts = openIn(openAt(wholeOrError(ask), OPEN, FIELDS), warningIn);
   if (!Array.isArray(alerts)) return alerts;
   // A package that several files name has an alert for each.
   const all = new Map<string, Warning>();
