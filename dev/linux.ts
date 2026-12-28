@@ -1,5 +1,6 @@
 // Runs the plugin's tests, with their coverage, on the last commit in a Linux container, since on Windows git takes
-// many times as long to start. Where Docker cannot do it they run on this machine: they are never skipped.
+// many times as long to start. A Docker Desktop that is off is started for it, which is said first. Where Docker cannot
+// do it they run on this machine: they are never skipped.
 
 import { createHash } from "node:crypto";
 import { closeSync, mkdirSync, mkdtempSync, openSync, readFileSync, rmSync } from "node:fs";
@@ -27,6 +28,13 @@ const IN_CONTAINER = TESTS.map((each) => (each === "--test-reporter=dot" ? "--te
 /** As long as the pipeline gives them, many times what they need. */
 const LONGEST_SECONDS = 900;
 
+/** A docker that is starting may hold a question, and give no answer to it. */
+const ANSWER_MS = 30_000;
+
+/** It takes some ten seconds, and longer while the machine itself is starting. */
+const DESKTOP_MINUTES = 3;
+const LOOK_EVERY_MS = 1000;
+
 /** Git's bundle of the commit, and all of the machine that the container is given: git's own folder holds more. */
 const BUNDLE = "commit.bundle";
 
@@ -41,17 +49,46 @@ const INSIDE = [
   `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")}`,
 ].join("\n");
 
-/** `status` is null where the program did not start, and `stdout` is empty where it went to a file. */
+/** `status` is null where the program did not start or was ended at its limit, and `stdout` empty where it went to a file. */
 export interface Ended {
   status: number | null;
   stdout: string;
 }
 
+/** `input` goes on the program's stdin, and `report` is the file that takes its stdout. `quiet` shows no stderr. */
+interface Running {
+  input?: string;
+  report?: string;
+  limitMs?: number;
+  quiet?: boolean;
+}
+
+export function runProgram(
+  program: string,
+  args: string[],
+  { input = "", report, limitMs, quiet = false }: Running = {},
+): Ended {
+  if (report !== undefined) mkdirSync(dirname(report), { recursive: true });
+  const out = report === undefined ? "pipe" : openSync(report, "w");
+  const { status, stdout } = spawnSync(program, args, {
+    cwd: PLUGIN_ROOT,
+    input,
+    encoding: "utf8",
+    stdio: ["pipe", out, quiet ? "ignore" : "inherit"],
+    env: hostEnvironment(),
+    timeout: limitMs,
+    killSignal: "SIGKILL",
+  });
+  if (typeof out === "number") closeSync(out);
+  return { status, stdout: stdout ?? "" };
+}
+
 export interface Machine {
   platform: NodeJS.Platform;
-  /** `input` goes on the program's stdin, and `report` is the file that takes its stdout. */
-  run(program: string, args: string[], more?: { input?: string; report?: string }): Ended;
+  run: typeof runProgram;
   say(line: string): void;
+  now(): number;
+  pause(ms: number): void;
 }
 
 /** `docker run` ends with this where docker itself failed, and else with the status of what it ran. */
@@ -59,11 +96,47 @@ const DOCKER_FAILED = 125;
 
 type InContainer = { why: string } | { status: number | null };
 
+interface Docker {
+  system: string;
+  cpus: number;
+  memory: number;
+}
+
+const NO_LINUX = { why: "Docker does not run here, or runs no Linux" };
+
+function answering({ run }: Machine, quiet: boolean): Docker | null {
+  const asking = ["info", "--format", "{{.OSType}} {{.NCPU}} {{.MemTotal}}"];
+  const { status, stdout } = run("docker", asking, { limitMs: ANSWER_MS, quiet });
+  if (status !== 0) return null;
+  const [system = "", cpus = "", memory = ""] = stdout.trim().split(" ");
+  return { system, cpus: Number(cpus), memory: Number(memory) };
+}
+
+function startedDesktop(machine: Machine): Docker | { why: string } {
+  const { run, say, now, pause } = machine;
+  // A docker with no Docker Desktop does not know the word, and fails.
+  if (run("docker", ["desktop", "version"], { limitMs: ANSWER_MS, quiet: true }).status !== 0) return NO_LINUX;
+  say(
+    `Docker does not answer: Docker Desktop is started now, and waited for about ${DESKTOP_MINUTES} minutes at most. ` +
+      "It is left running after the tests.",
+  );
+  const until = now() + DESKTOP_MINUTES * 60_000;
+  // How this ends tells nothing: another session may be starting it too. What counts is that docker answers.
+  run("docker", ["desktop", "start", "--detach"], { limitMs: ANSWER_MS });
+  while (now() < until) {
+    pause(LOOK_EVERY_MS);
+    const docker = answering(machine, true);
+    if (docker !== null) return docker;
+  }
+  return { why: `Docker Desktop was asked to start, and did not answer in about ${DESKTOP_MINUTES} minutes` };
+}
+
 function inContainer(root: string, machine: Machine): InContainer {
   const { run, say } = machine;
-  const asked = run("docker", ["info", "--format", "{{.OSType}} {{.NCPU}} {{.MemTotal}}"]);
-  const [system = "", cpus = "", memory = ""] = asked.stdout.trim().split(" ");
-  if (asked.status !== 0 || system !== "linux") return { why: "Docker does not run here, or runs no Linux" };
+  const docker = answering(machine, false) ?? startedDesktop(machine);
+  if ("why" in docker) return docker;
+  const { system, cpus, memory } = docker;
+  if (system !== "linux") return NO_LINUX;
 
   const file = readFileSync(join(PLUGIN_ROOT, "dev", "linux.Dockerfile"), "utf8").replaceAll("\r\n", "\n");
   const image = `honsha-tests:${createHash("sha256").update(file).digest("hex").slice(0, 16)}`;
@@ -77,7 +150,7 @@ function inContainer(root: string, machine: Machine): InContainer {
   const given = mkdtempSync(join(tmpdir(), "honsha-linux-"));
   try {
     mustGit(root, "bundle", "create", "--quiet", join(given, BUNDLE), "HEAD");
-    return started(root, machine, { image, given, cpus: Number(cpus), memory: Number(memory) });
+    return started(root, machine, { image, given, cpus, memory });
   } finally {
     rmSync(given, { recursive: true, force: true });
   }
@@ -139,18 +212,8 @@ if (import.meta.main) {
   process.exitCode = runTests(PLUGIN_ROOT, {
     platform: process.platform,
     say: (line) => console.error(line),
-    run(program, args, { input = "", report } = {}) {
-      if (report !== undefined) mkdirSync(dirname(report), { recursive: true });
-      const out = report === undefined ? "pipe" : openSync(report, "w");
-      const { status, stdout } = spawnSync(program, args, {
-        cwd: PLUGIN_ROOT,
-        input,
-        encoding: "utf8",
-        stdio: ["pipe", out, "inherit"],
-        env: hostEnvironment(),
-      });
-      if (typeof out === "number") closeSync(out);
-      return { status, stdout: stdout ?? "" };
-    },
+    now: Date.now,
+    pause: (ms) => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms),
+    run: runProgram,
   });
 }

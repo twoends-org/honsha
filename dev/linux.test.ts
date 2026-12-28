@@ -22,14 +22,28 @@ test("the image holds what the pipeline holds: each scanner at its version and d
   assert.match(image, new RegExp(`^FROM node:${major}-\\S+@sha256:[0-9a-f]{64}$`, "m"));
 });
 
-/** `docker` says how each command of docker ends, by the command's first word. */
-function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>, folder = committed()) {
+const WELL: Ended = { status: 0, stdout: "linux 32 1000\n" };
+/** As docker ends where nothing answers it: what it prints then looks like an answer, and its status tells it. */
+const OFF: Ended = { status: 1, stdout: " 0 0\n" };
+
+/** The words that tell the commands of docker apart: those of Docker Desktop have two. */
+const wordsOf = (args: string[]): string => args.slice(0, args[0] === "desktop" ? 2 : 1).join(" ");
+
+/**
+ * `docker` says how each command of docker ends, by its words: with a list, one after the other, and then as the last.
+ * There is no Docker Desktop unless it says so, and the clock moves by the pauses alone.
+ */
+function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended | Ended[]>>, folder = committed()) {
   const said: string[] = [];
-  const ran: { program: string; args: string[]; input?: string; report?: string }[] = [];
+  const ran: { program: string; args: string[]; input?: string; report?: string; limitMs?: number; after: number }[] =
+    [];
+  const clock = { ms: 0 };
   /** The folder that the container was given, with what it held then. */
   const given = { folder: "", files: [] as string[], heads: "" };
   const well: Record<string, Ended> = {
-    info: { status: 0, stdout: "linux 32 1000\n" },
+    info: WELL,
+    "desktop version": { status: 1, stdout: "" },
+    "desktop start": { status: 1, stdout: "" },
     image: { status: 0, stdout: "1f\n" },
     build: { status: 0, stdout: "" },
     run: { status: 0, stdout: "" },
@@ -37,8 +51,11 @@ function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>
   const status = runTests(folder, {
     platform,
     say: (line) => said.push(line),
+    now: () => clock.ms,
+    pause: (ms) => void (clock.ms += ms),
     run(program, args, more = {}) {
-      ran.push({ program, args, ...more });
+      const before = ran.filter((each) => wordsOf(each.args) === wordsOf(args)).length;
+      ran.push({ program, args, ...more, after: said.length });
       const [, mounted] = /source=(.+),target=/.exec(args.find((each) => each.startsWith("--mount")) ?? "") ?? [];
       if (mounted !== undefined) {
         const files = readdirSync(mounted);
@@ -46,12 +63,12 @@ function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended>>
         given.files = files;
         given.heads = mustGit(folder, "bundle", "list-heads", join(mounted, files[0] ?? ""));
       }
-      const ended = { ...well, ...docker }[args[0] ?? ""];
-      return program === "docker" && ended !== undefined ? ended : { status: 0, stdout: "" };
+      const ended = [{ ...well, ...docker }[wordsOf(args)] ?? []].flat();
+      return (program === "docker" && (ended[before] ?? ended.at(-1))) || { status: 0, stdout: "" };
     },
   });
-  const words = ran.map(({ program, args }) => (program === "docker" ? args[0] : "here"));
-  return { status, said: said.join("\n"), ran, words, folder, given };
+  const words = ran.map(({ program, args }) => (program === "docker" ? wordsOf(args) : "here"));
+  return { status, said: said.join("\n"), ran, words, folder, given, ms: clock.ms };
 }
 
 function committed(): string {
@@ -110,6 +127,49 @@ test("where Docker cannot do its part the tests run on this machine, and the las
     assert.ok(ran.at(-1)?.args.includes("--experimental-test-coverage"));
     assert.equal(status, 0);
   }
+});
+
+const DESKTOP: Ended = { status: 0, stdout: "" };
+
+test("a Docker Desktop that is off is started, which is said first, and the tests run in Linux once it answers", () => {
+  // Another session may be starting it too: how the start ends does not count.
+  for (const started of [DESKTOP, { status: 1, stdout: "" }, { status: null, stdout: "" }]) {
+    const { status, said, ran, words } = runOn("win32", {
+      info: [OFF, OFF, OFF, WELL],
+      "desktop version": DESKTOP,
+      "desktop start": started,
+    });
+    assert.equal(status, 0);
+    assert.deepEqual(words, ["info", "desktop version", "desktop start", "info", "info", "info", "image", "run"]);
+    assert.deepEqual([ran[1]?.after, ran[2]?.after], [0, 1]);
+    assert.match(
+      said,
+      /^Docker does not answer: Docker Desktop is started now, .+ about 3 minutes at most\. .+ left run/,
+    );
+    assert.match(said, /\nThe tests ran in Linux, in \S+, on [0-9a-f]{40}\.$/);
+    // A docker that is starting may hold a question for good.
+    assert.ok(ran.slice(0, 6).every(({ limitMs = 0 }) => limitMs > 0));
+  }
+});
+
+test("a Docker Desktop that does not answer in time is waited for no longer, and the tests run on this machine", () => {
+  const { status, said, words, ms } = runOn("win32", { info: OFF, "desktop version": DESKTOP });
+  assert.equal(status, 0);
+  assert.equal(ms, 180_000);
+  assert.equal(words.at(-1), "here");
+  assert.equal(words.filter((each) => each === "desktop start").length, 1);
+  assert.match(
+    said,
+    /\nThe tests ran on this machine, and not in Linux: Docker Desktop was asked to start, .+ 3 minutes\.$/,
+  );
+});
+
+test("nothing is started where there is no Docker Desktop, or where Docker answers and runs no Linux", () => {
+  const off = runOn("win32", { info: OFF });
+  assert.deepEqual(off.words, ["info", "desktop version", "here"]);
+  const windows = runOn("win32", { info: { status: 0, stdout: "windows 32 1000" }, "desktop version": DESKTOP });
+  assert.deepEqual(windows.words, ["info", "here"]);
+  for (const { said } of [off, windows]) assert.doesNotMatch(said, /Docker Desktop/);
 });
 
 test("tests that fail in the container fail, and are not tried again on this machine", () => {

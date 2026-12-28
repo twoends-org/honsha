@@ -43,9 +43,10 @@ the module, and is left out where the change is of none.
 - A text that a session has to follow is a last resort. What can be a command, a check or a test is one: it costs a
   session nothing to read, and cannot be misread.
 - `node dev/linux.ts` runs the whole suite in a Linux container, on the commit that is there: on Windows the suite waits
-  for the start of git, and takes many times as long. Where Docker does not run, the suite runs on the machine, and the
-  last line says so. The container is given the commit in a bundle and nothing else of the machine, writes nothing there
-  and has no network.
+  for the start of git, and takes many times as long. A Docker Desktop that is there and off is started, on the machine of
+  whoever runs the script, which says so first, and is left running. Where Docker does not answer, in about three minutes
+  from that start, the suite runs on the machine, and the last line says so. The container is given the commit in a bundle
+  and nothing else of the machine, writes nothing there and has no network.
 - On Windows only the files named `*.windows.test.ts` run: what behaves otherwise there, as how a program is started and
   ended, a path and its drive, the shell, a link and a right; and what asks the network, which the container has not.
   The name is the whole mark, and `dev/shape.test.ts` refuses a script that asks for `win32` with no such file beside
