@@ -43,9 +43,20 @@ The words of the doctor are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`
 | `scan`     | The scan of the dependencies: `hole` where it read nothing, `ok` where it found none                                                              | –                                                                                                                                                                                                                         |
 | `host`     | Why it is not known what the project's host warns of in its dependencies                                                                          | `stands`: true where the host's answer says that it stays so until somebody changes something, as where they are off, and where the plugin does not know the host. False does not say that it passes: the `text` says why |
 | `alert`    | An open alert of the host's own scan of the code, as CodeQL's on GitHub: a `finding`                                                              | `number`, by which the host names it, as a text; `severity`: `critical`, `high`, `medium`, `low`, or `none` where the rule is not of security                                                                             |
-| `code`     | That scan: `ok` where the project names no host, or it has no open alert or is not on in a private repository; `unknown` where that is not known  | `stands`, as of `host`, and false where it is `ok`; `scanned`, true where that scan read the code and has no open alert there, and false where nothing reads the code, or where what the scan finds is not known          |
+| `code`     | That scan, where it has no open alert, each of which has a line of its own: one line, `ok` or `unknown`                                           | `scanned` and `stands`, as said below                                                                                                                                                                                     |
 | `lesson`   | A lesson that the project learnt                                                                                                                  | `topic`, `lesson`                                                                                                                                                                                                         |
 | `standard` | A point of [the standard](standard.md), of the doctor alone: where it is `missing`, nothing asks for it; where it is `off`, the person gave it up | `name`; `title`, the point in a few words, which is not always how the `text` begins                                                                                                                                      |
+
+The line of `code` is one of these:
+
+- `ok`, with `scanned` true: nothing is open, and the last reading that ended well is of the last commit of the default
+  branch, or 7 days old at most.
+- `ok`, with `scanned` false: nothing is there to read the code, and that is no lack. The project names no host, or its
+  repository is private and the scan is not on there.
+- `unknown`, with `scanned` false: what the scan finds is not known, and the `text` says why. `stands` is as of `host`, and
+  is true also where no reading counts, though the next one may end that.
+
+Where the word is `ok`, `stands` is false.
 
 ## `honsha outdated --json`
 

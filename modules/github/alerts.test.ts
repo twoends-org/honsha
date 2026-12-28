@@ -121,21 +121,33 @@ const NEVER_READ: Answer = {
 };
 const read = (stdout: string): Answer => ({ status: 0, stdout, stderr: "" });
 
-/** `analyses` is what GitHub answers of the times that CodeQL read the default branch. */
+const HEAD = "a".repeat(40);
+const reading = (at: string | null, commit: string | null = "b".repeat(40), error: string | null = "") => ({
+  commit_sha: commit,
+  created_at: at,
+  error,
+});
+const readings = (...all: ReturnType<typeof reading>[]): Answer => read(`${JSON.stringify(all)}\n`);
+
+/** `analyses` is what GitHub answers of the times that CodeQL read the default branch, which stands on `head`. */
 function codeAlerts(
   alerts: Answer,
-  analyses = read("1\n"),
-  branch = read("main\n"),
-  isPrivate = read("false\n"),
+  {
+    analyses = readings(reading("2026-12-27T10:00:00Z")),
+    branch = read("main\n"),
+    isPrivate = read("false\n"),
+    head = read(`${HEAD}\n`),
+  } = {},
 ): { said: ReturnType<typeof codeAlertsBy>; asked: string[] } {
   const asked: string[] = [];
   const said = codeAlertsBy((args) => {
     const path = args.find((each) => each.startsWith("repos/")) ?? "";
     asked.push(path);
     if (path.includes("/analyses?")) return analyses;
+    if (path.includes("/branches/")) return head;
     if (args.includes(".private")) return isPrivate;
     return path.includes("/alerts?") ? alerts : branch;
-  });
+  }, new Date("2026-12-28T09:00:00Z"));
   return { said, asked };
 }
 
@@ -154,21 +166,25 @@ test("the open alerts of CodeQL are asked for, and each is said with its rule, i
 });
 
 test("that CodeQL has no open alert is said only where it read the default branch", () => {
-  assert.deepEqual(codeAlerts(read(""), read("1\n"), read("release/2&3\n")), {
+  assert.deepEqual(codeAlerts(read(""), { branch: read("release/2&3\n") }), {
     said: [],
     asked: [
       "repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100",
       "repos/{owner}/{repo}",
-      "repos/{owner}/{repo}/code-scanning/analyses?tool_name=CodeQL&ref=refs%2Fheads%2Frelease%2F2%263&per_page=1",
+      "repos/{owner}/{repo}/code-scanning/analyses?tool_name=CodeQL&ref=refs%2Fheads%2Frelease%2F2%263&per_page=100",
     ],
   });
   const never = { unknown: "it never read the code of the default branch", stands: true };
-  assert.deepEqual(codeAlerts(read(""), read("0\n")).said, never);
-  assert.deepEqual(codeAlerts(read(""), NEVER_READ).said, never);
+  assert.deepEqual(codeAlerts(read(""), { analyses: readings() }).said, never);
+  assert.deepEqual(codeAlerts(read(""), { analyses: NEVER_READ }).said, never);
   assert.deepEqual(codeAlerts(NEVER_READ).said, never);
   const silent = { status: null, stdout: "", stderr: "it gave no answer" };
-  assert.deepEqual(codeAlerts(read(""), silent).said, { unknown: "it gave no answer" });
-  assert.deepEqual(codeAlerts(read(""), read("1\n"), silent).said, { unknown: "it gave no answer" });
+  // What gh printed before it failed is not said.
+  const cut = { status: null, stdout: "main\n", stderr: "" };
+  for (const none of [silent, cut]) {
+    assert.deepEqual(codeAlerts(read(""), { analyses: none }).said, { unknown: "it gave no answer" });
+    assert.deepEqual(codeAlerts(read(""), { branch: none }).said, { unknown: "it gave no answer" });
+  }
   for (const wrong of [
     "{",
     inCode({ number: "12" }),
@@ -183,8 +199,45 @@ test("that CodeQL has no open alert is said only where it read the default branc
     });
 });
 
+test("a reading by CodeQL counts for the commit that the default branch stands on, and for any other for seven days", () => {
+  const of = (analyses: Answer, head?: Answer) =>
+    codeAlerts(read(""), { analyses, branch: read("release/2&3\n"), ...(head === undefined ? {} : { head }) });
+  const old = "2026-12-21T08:59:59Z";
+  const stopped = {
+    unknown: "it last read the default branch on 2026-12-21, and not what came into it since",
+    stands: true,
+  };
+  assert.deepEqual(of(readings(reading("2026-12-21T09:00:00Z"))).said, []);
+  const { said, asked } = of(readings(reading(old)));
+  assert.deepEqual(said, stopped);
+  assert.equal(asked.at(-1), "repos/{owner}/{repo}/branches/release%2F2%263");
+  assert.deepEqual(of(readings(reading("2020-01-01T00:00:00Z", HEAD))).said, []);
+  assert.deepEqual(of(readings(reading(old)), { status: 1, stdout: `${HEAD}\n`, stderr: "" }).said, {
+    unknown: "it gave no answer",
+  });
+  // One that ended in an error counts for nothing, of whatever commit and day it is: the last one that ended well does.
+  const broken = reading("2026-12-28T08:00:00Z", HEAD, "the database could not be made");
+  assert.deepEqual(of(readings(broken, reading(old), reading("2026-12-01T00:00:00Z"))).said, stopped);
+  assert.deepEqual(of(readings(broken, reading("2026-12-27T00:00:00Z"))).said, []);
+  assert.deepEqual(of(readings(broken, broken)).said, {
+    unknown: "each of its last readings of the default branch ended in an error",
+    stands: true,
+  });
+  const inOtherForms = [reading(null), reading("yesterday"), reading(old, ""), reading(old, null)].map((each) =>
+    readings(each),
+  );
+  // Without the error of one, it is not known whether that one ended well.
+  inOtherForms.push(readings(reading("2026-12-27T00:00:00Z"), reading(old, HEAD, null)));
+  for (const wrong of [read("{"), read("{}"), read("[1]"), ...inOtherForms])
+    assert.deepEqual(of(wrong).said, {
+      unknown: "GitHub gave a reading of the code in a form that the plugin does not read",
+    });
+  // What is open is said, however long ago it was read.
+  assert.equal((codeAlerts(read(`${inCode()}\n`), { analyses: readings(reading(old)) }).said as unknown[]).length, 1);
+});
+
 const refused = (said: string): Answer => ({ status: 1, stdout: "", stderr: `${said}\n` });
-const saidOf = (alerts: Answer, isPrivate: Answer) => codeAlerts(alerts, undefined, undefined, isPrivate).said;
+const saidOf = (alerts: Answer, isPrivate: Answer) => codeAlerts(alerts, { isPrivate }).said;
 
 test("that CodeQL is not on is no lack in a private repository alone, and only where GitHub says both", () => {
   const off = [

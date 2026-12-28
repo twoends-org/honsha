@@ -31,7 +31,7 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
   return scan.state === "findings" && scan.log !== null ? readHoles(readFileSync(scan.log, "utf8"), scan.log) : [];
 }
 
-/** `found` is null where it is not known: `why` says it, and `stands` where it stays so until somebody changes something. */
+/** `found` is null where it is not known: `why` says it, and `stands` is as of `Missed`. */
 type Heard<Found> = { by: string } & ({ found: Found } | { found: null; why: string; stands: boolean });
 
 const isMissed = (said: object): said is Missed => "refused" in said || "unknown" in said;

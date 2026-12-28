@@ -78,7 +78,7 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
     settings: (branch, checks) => settingsBy(ask, branch, checks),
     check: (commit, name) => checkBy(ask, commit, name),
     vulnerabilities: () => alertsBy(ask),
-    codeAlerts: () => codeAlertsBy(ask),
+    codeAlerts: () => codeAlertsBy(ask, new Date()),
   };
 }
 

@@ -18,9 +18,10 @@ const FIELDS =
 const CODE = `${REPOSITORY}/code-scanning`;
 const BY_CODEQL = "tool_name=CodeQL";
 const OPEN_IN_CODE = `${CODE}/alerts?state=open&${BY_CODEQL}&per_page=100`;
-/** Without a branch GitHub answers of every one, and of the pull requests. */
+/** The last ones first. Without a branch GitHub answers of every one, and of the pull requests. */
 const readOn = (branch: string): string =>
-  `${CODE}/analyses?${BY_CODEQL}&ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=1`;
+  `${CODE}/analyses?${BY_CODEQL}&ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100`;
+const FIELDS_OF_READINGS = "[.[] | {commit_sha, created_at, error}]";
 const FIELDS_IN_CODE =
   ".[] | {number, rule: (.rule | {id, description, security_severity_level}), " +
   "location: (.most_recent_instance.location | {path, start_line})}";
@@ -144,8 +145,39 @@ function openIn<Alert>(answer: Answer, read: (value: unknown) => Alert | undefin
 const NOT_ON =
   /\b(code scanning is not enabled for this repository|must be enabled for this repository to use code scanning)\b.*\(HTTP 403\)/i;
 
-/** GitHub answers with an empty list also where CodeQL never read the default branch, and another program did. */
-export function codeAlertsBy(asked: Ask): CodeAlert[] | Missed | NotOn {
+const OTHER_FORM: Missed = { unknown: "GitHub gave a reading of the code in a form that the plugin does not read" };
+
+/** Seven days: for so long a reading counts where the default branch went on after it. */
+const READING_MS = 7 * 86_400_000;
+
+/** Null where what CodeQL read of the default branch still counts, and else why it does not. */
+function unread(ask: Ask, branch: string, now: Date): Missed | null {
+  const answer = ask([readOn(branch), "--jq", FIELDS_OF_READINGS]);
+  if (answer.status !== 0) return missed(answer);
+  const listed = parsed(answer.stdout);
+  const readings = asList(listed).map(asObject);
+  if (!Array.isArray(listed) || readings.some(({ error }) => typeof error !== "string")) return OTHER_FORM;
+  if (readings.length === 0) return NEVER_READ;
+  // GitHub gives why with a reading that ended badly, and an empty text with any other.
+  const last = readings.find(({ error }) => error === "");
+  if (last === undefined)
+    return { unknown: "each of its last readings of the default branch ended in an error", stands: true };
+  const { commit_sha: commit, created_at: at } = last;
+  const ended = isName(at) ? Date.parse(at) : Number.NaN;
+  if (!isName(commit) || Number.isNaN(ended)) return OTHER_FORM;
+  if (now.getTime() - ended <= READING_MS) return null;
+  const head = ask([`${REPOSITORY}/branches/${encodeURIComponent(branch)}`, "--jq", ".commit.sha"]);
+  if (head.status !== 0) return missed(head);
+  if (head.stdout.trim() === commit) return null;
+  const day = new Date(ended).toISOString().slice(0, 10);
+  return { unknown: `it last read the default branch on ${day}, and not what came into it since`, stands: true };
+}
+
+/**
+ * GitHub answers with an empty list also where CodeQL never read the default branch, and another program did, or where
+ * it read it once and stopped.
+ */
+export function codeAlertsBy(asked: Ask, now: Date): CodeAlert[] | Missed | NotOn {
   const ask = wholeOrError(asked);
   const answer = openAt(ask, OPEN_IN_CODE, FIELDS_IN_CODE);
   if (answer.status !== 0 && NOT_ON.test(answer.stderr)) {
@@ -157,9 +189,7 @@ export function codeAlertsBy(asked: Ask): CodeAlert[] | Missed | NotOn {
   if (!Array.isArray(alerts) || alerts.length > 0) return alerts;
   const named = ask([REPOSITORY, "--jq", ".default_branch"]);
   if (named.status !== 0) return missed(named);
-  const readings = ask([readOn(named.stdout.trim()), "--jq", "length"]);
-  if (readings.status !== 0) return missed(readings);
-  return Number(readings.stdout) > 0 ? alerts : NEVER_READ;
+  return unread(ask, named.stdout.trim(), now) ?? alerts;
 }
 
 export function alertsBy(ask: Ask): Warning[] | Missed {
