@@ -398,14 +398,20 @@ pre + button,
   border-color: #fff;
 }
 
+/* As many columns as fit, up to `--most`: in 200px the longest name of a module stands beside its switch. */
 .tiles {
+  --most: 5;
+  --gap: 12px;
   display: grid;
-  grid-template-columns: repeat(5, minmax(0, 1fr));
-  gap: 12px;
+  grid-template-columns: repeat(
+    auto-fill,
+    minmax(max(200px, (100% - (var(--most) - 1) * var(--gap)) / var(--most)), 1fr)
+  );
+  gap: var(--gap);
 }
 
 .field.red .tiles {
-  grid-template-columns: repeat(4, minmax(0, 1fr));
+  --most: 4;
 }
 
 .tiles li {
@@ -686,13 +692,6 @@ footer {
   font-size: 15px;
 }
 
-@media (max-width: 1000px) {
-  .tiles,
-  .field.red .tiles {
-    grid-template-columns: repeat(3, minmax(0, 1fr));
-  }
-}
-
 @media (max-width: 860px) {
   .wide {
     display: none;
@@ -754,11 +753,6 @@ footer {
 }
 
 @media (max-width: 640px) {
-  .tiles,
-  .field.red .tiles {
-    grid-template-columns: repeat(2, minmax(0, 1fr));
-  }
-
   /* At a stop the modules that act there are enough: the others would be a long way to scroll. */
   .tiles .idle {
     display: none;
@@ -770,18 +764,16 @@ footer {
   }
 }
 
+/* Up to here two tiles of 200px do not fit side by side. */
+@media (max-width: 447px) {
+  .tiles a {
+    min-height: 0;
+  }
+}
+
 @media (max-width: 400px) {
   nav {
     column-gap: 13px;
-  }
-
-  .tiles,
-  .field.red .tiles {
-    grid-template-columns: minmax(0, 1fr);
-  }
-
-  .tiles a {
-    min-height: 0;
   }
 }
 

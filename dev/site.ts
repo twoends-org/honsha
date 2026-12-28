@@ -1,7 +1,7 @@
 // Builds the page on GitHub Pages from the folder `site/` and from the README and `docs/reference.md` of the two
-// plugins, and stops where these have no words for a module, a command, a skill or an agent. No test says how the page
-// looks: whoever changes that looks at it, on a small screen and in both themes, from a local server, since a browser
-// runs no module of a page opened from the disk.
+// plugins, and stops where these have no words for a module, a command, a skill or an agent. But for the columns of the
+// tiles, no test says how the page looks: whoever changes that looks at it, on a small screen and in both themes, from a
+// local server, since a browser runs no module of a page opened from the disk.
 // `node dev/site.ts <the hub plugin's folder> <the folder to write>` writes the page.
 // `node dev/site.ts --declared <the hub plugin's folder>` prints what a pipeline gives it in HUB_DECLARED.
 

@@ -1,5 +1,6 @@
-// What the script of the page does (`site/page.js`), in the browser that the machine has, on the page that
-// `dev/site.ts` writes. Where there is no browser it is skipped, but never in a pipeline, which has one.
+// What the script of the page does (`site/page.js`), and how its style lays out the tiles of the modules
+// (`site/style.css`), in the browser that the machine has, on the page that `dev/site.ts` writes. Where there is no
+// browser it is skipped, but never in a pipeline, which has one.
 
 import assert from "node:assert/strict";
 import { once } from "node:events";
@@ -133,6 +134,35 @@ const said = { before, address: location.hash, inSight: inSight(), other: flow.c
 location.assign("/said?" + encodeURIComponent(JSON.stringify(said)));
 `;
 
+/** The page lets no frame in, so that an empty one holds it in a frame, which takes each width as a window does. */
+const EMPTY = "<!doctype html><body></body>";
+const EVERY_WIDTH = `
+const frame = document.createElement("iframe");
+frame.src = "index.html";
+document.body.append(frame);
+await new Promise((done) => (frame.onload = done));
+const page = frame.contentDocument;
+await page.fonts.ready;
+const tiles = [...page.querySelectorAll("#modules li")].filter((tile) => tile.querySelector("[data-turn]"));
+const grids = [...page.querySelectorAll(".tiles")];
+const most = grids.map(() => 0);
+const covered = {};
+for (let width = 320; width <= 1400; width += 1) {
+  frame.style.width = width + "px";
+  for (const [index, grid] of grids.entries())
+    most[index] = Math.max(most[index], getComputedStyle(grid).gridTemplateColumns.split(" ").length);
+  for (const tile of tiles) {
+    const name = page.createRange();
+    name.selectNodeContents(tile.querySelector("b"));
+    const turn = tile.querySelector("[data-turn]").getBoundingClientRect();
+    const { module } = tile.dataset;
+    if (name.getBoundingClientRect().right > turn.left) covered[module] = [covered[module]?.[0] ?? width, width];
+  }
+}
+const said = { switches: tiles.length > 0, most, covered };
+location.assign("/said?" + encodeURIComponent(JSON.stringify(said)));
+`;
+
 function filesOf(folder: string): Map<string, { type: string; body: Buffer | string }> {
   return new Map(
     readdirSync(folder, { recursive: true, withFileTypes: true })
@@ -145,10 +175,16 @@ function filesOf(folder: string): Map<string, { type: string; body: Buffer | str
   );
 }
 
-/** Gives what `script`, which runs in the page of the folder, sends to `/said`. */
-async function visit(browser: string, folder: string, script: string, width: number): Promise<Record<string, unknown>> {
+/** Gives what `script`, which runs in the page of the folder or in `other` beside it, sends to `/said`. */
+async function visit(
+  browser: string,
+  folder: string,
+  script: string,
+  width: number,
+  other?: string,
+): Promise<Record<string, unknown>> {
   const files = filesOf(folder);
-  const page = files.get("/index.html")?.body.toString() ?? assert.fail("there is no page");
+  const page = other ?? files.get("/index.html")?.body.toString() ?? assert.fail("there is no page");
   // The visit begins after the page's own script, as modules run in the order in which the page names them.
   const visited = page.replace("</body>", '<script type="module" src="visit.js"></script></body>');
   files.set("/", { type: "text/html; charset=utf-8", body: visited });
@@ -254,6 +290,20 @@ test("on a small screen, a tile of the map leads to what is said of its module",
     other: false,
   });
 });
+
+test(
+  "the tiles stand in as many columns as leave each name clear of its switch, at every width",
+  { skip },
+  async () => {
+    assert.deepEqual(await visit(browser(), site(), EVERY_WIDTH, 1280, EMPTY), {
+      switches: true,
+      // Those of a change, and those of the hub.
+      most: [5, 4],
+      // By module, the first and the last width at which the switch comes over the name.
+      covered: {},
+    });
+  },
+);
 
 test("a browser that does not start is an error, and leaves nothing open", async () => {
   const none = join(temporaryFolder(), "none");
