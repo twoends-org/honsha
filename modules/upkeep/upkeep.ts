@@ -13,7 +13,7 @@ import { PLUGIN_ROOT } from "../../base/paths.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { allModules, modulesOffIn, modulesOn } from "../../base/registry.ts";
 import { type Line, lineOf, type Report, reported } from "../../base/report.ts";
-import { slashes, cut, itemsOf, linesOf, oneLine } from "../../base/text.ts";
+import { asPath, slashes, cut, itemsOf, linesOf, oneLine } from "../../base/text.ts";
 import { countedIn } from "./assessment.ts";
 import { CHECKS_FILE } from "./checks.ts";
 import { filesNamed, notOfPlugin, type PluginNames, saidTwice } from "./gather.ts";
@@ -59,9 +59,12 @@ function goneFiles(root: string, tracked: string[], texts: Text[], notYet: strin
     filesNamed(text, folders)
       .filter((file) => !notYet.includes(file))
       .filter((file) => kindIn(root, file) === null && kindIn(root, join(dirname(path), file)) === null)
-      .map((file) => `${path} names ${file}, which is not there`),
+      .map((file) => `${asPath(path)} names ${asPath(file)}, which is not there`),
   );
 }
+
+/** For the lines that say where a text is: the texts of the machine and of the plugin come with words in its place. */
+const withPathShown = ({ path, text }: Text): Text => ({ path: asPath(path), text });
 
 const goneNames = (texts: Text[], names: PluginNames): string[] =>
   texts.flatMap(({ path, text }) =>
@@ -153,12 +156,12 @@ function gather(project: Project, all: boolean, report: Report): void {
   const ofProject: Line[] = [
     ...linesOf(
       "double",
-      twiceText(documents, pluginTexts(on)),
+      twiceText(documents.map(withPathShown), pluginTexts(on)),
       "the project's instructions and documents say no sentence twice, or after the plugin",
     ),
     ...linesOf(
       "old",
-      [...goneFiles(root, tracked, texts, notYet), ...goneNames(texts, names)],
+      [...goneFiles(root, tracked, texts, notYet), ...goneNames(texts.map(withPathShown), names)],
       "no text that a session reads names a file, in a folder that git tracks, or a part of the plugin that is gone",
     ),
     ...linesOf(

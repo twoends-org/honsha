@@ -7,7 +7,7 @@ import { kindIn } from "../../base/files.ts";
 import { mustGitNames } from "../../base/git.ts";
 import { isPipeline } from "../../base/host.ts";
 import type { Project } from "../../base/project.ts";
-import { shownName } from "../../base/text.ts";
+import { asPath } from "../../base/text.ts";
 import { pipelineLine } from "./pipeline.ts";
 import { type QualitySettings, settingsOf } from "./settings.ts";
 import { type Line, onPoint, point } from "../../base/report.ts";
@@ -27,7 +27,7 @@ function coverageLine({ coverageReport, coverageMinimum }: QualitySettings): Lin
     : onPoint(
         "coverageReport",
         title,
-        `ok       the tests must run ${coverageMinimum}% of the lines that a change adds, by ${coverageReport}`,
+        `ok       the tests must run ${coverageMinimum}% of the lines that a change adds, by ${asPath(coverageReport)}`,
       );
 }
 
@@ -43,8 +43,8 @@ function pipelineLines(root: string, verify: string[]): string[] {
   const read = tracked
     .filter(({ kind }) => kind === "file")
     .map(({ file }) => ({ file, text: readFileSync(join(root, file), "utf8") }));
-  const unread = tracked.filter(({ kind }) => kind !== "file" && kind !== "link").map(({ file }) => shownName(file));
-  const linked = tracked.filter(({ kind }) => kind === "link").map(({ file }) => shownName(file));
+  const unread = tracked.filter(({ kind }) => kind !== "file" && kind !== "link").map(({ file }) => file);
+  const linked = tracked.filter(({ kind }) => kind === "link").map(({ file }) => file);
   return pipelineLine(verify, read, unread, linked);
 }
 

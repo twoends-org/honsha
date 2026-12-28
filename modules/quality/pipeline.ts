@@ -1,7 +1,7 @@
 // Whether the pipelines of the repository name the project's checks, as `honsha doctor` says it.
 
 import { PROFILE_FILE } from "../../base/paths.ts";
-import { asCode } from "../../base/text.ts";
+import { asCode, asPath } from "../../base/text.ts";
 
 export interface Pipeline {
   file: string;
@@ -40,11 +40,11 @@ export function pipelineLine(
   const unknown = [
     ...unread.map(
       (name) =>
-        `unknown  whether ${asCode(name)} runs the project's checks: git tracks it, and the working folder does not hold it`,
+        `unknown  whether ${asPath(name)} runs the project's checks: git tracks it, and the working folder does not hold it`,
     ),
     ...linked.map(
       (name) =>
-        `unknown  whether ${asCode(name)} runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`,
+        `unknown  whether ${asPath(name)} runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`,
     ),
   ];
   if (pipelines.some(takesFromProfile))

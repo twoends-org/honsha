@@ -106,10 +106,10 @@ Each stops a mistake, and something gets past each.
   chooses, by `honsha init --hooks`. Where git looks for the hooks elsewhere (`core.hooksPath`), the plugin writes nothing.
 
 - A session reads what the plugin prints, and whoever makes a branch chooses its name, which may be a sentence: it is shown
-  as code, on one line and cut (`shownBranch` in `base/text.ts`). The name of a file is shown on one line, with what is not
-  seen escaped (`shownName`), and as code too beside what is shown so. What others wrote on the host, in a database or in
-  what a package manager reads, as the title of an alert, the name of a package or a line of the list of what can be
-  updated, is shown as code and cut (`asData`), and so is the error of the host's program.
+  as code, on one line and cut (`shownBranch` in `base/text.ts`). A path from the repository's root, which a commit names
+  as it likes, is code too, and quoted where git would quote it (`asPath`). What others wrote on the host, in a database
+  or in what a package manager reads, as the title of an alert, the name of a package or a line of the list of what can
+  be updated, is shown as code and cut (`asData`), and so is the error of the host's program.
 
 What the host has to enforce, `honsha doctor` says as far as it can see, and `honsha host apply` puts right, from the
 person's terminal alone. A host's module reads and writes each setting (`Settings` in `base/module.ts`), and `modules/setup/`

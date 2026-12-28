@@ -8,7 +8,7 @@ import type { ConflictMender } from "../../base/module.ts";
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { shownName } from "../../base/text.ts";
+import { asPath } from "../../base/text.ts";
 import { currentWork } from "./current.ts";
 import { catchUp, clearMerged } from "./merged.ts";
 import { isClosed } from "./work-file.ts";
@@ -53,7 +53,7 @@ function unmergedFiles(root: string): Map<string, Map<number, Stage>> {
 function mendConflicts(root: string, merges: ConflictMender[], log: Log): string[] {
   const left: string[] = [];
   for (const [path, stages] of unmergedFiles(root)) {
-    const shown = shownName(path);
+    const shown = asPath(path);
     // Only a plain file is read, never a link, so that what is written in its place stays in the repository.
     const read = (number: number): string | null => {
       const stage = stages.get(number);

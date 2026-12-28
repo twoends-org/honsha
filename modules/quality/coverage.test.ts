@@ -8,6 +8,7 @@ import { workCheck } from "../flow/close.ts";
 import { workNew } from "../flow/open.ts";
 import { closeOnYes, fillWork } from "../flow/testing.ts";
 import { checksGate, checksTold, verifyTook } from "./coverage.ts";
+import { checkedOtherwise } from "./settings.ts";
 import { readRounds } from "../review/state.ts";
 import { review } from "../review/rounds.ts";
 import { reviewAndCheck } from "../review/testing.ts";
@@ -77,7 +78,7 @@ test("a file that the report does not name is named by the check and in the work
   const repository = measured(lcov(["src/a.js"], 10, 11), added);
   const said =
     "the tests run 100% of the 10 lines that the change adds and the coverage report counts, and the profile asks " +
-    'for 90%; not in the coverage report, which names other files of their kind: src/new.js, "src/odd\\u007f.js"';
+    'for 90%; not in the coverage report, which names other files of their kind: `src/new.js`, `"src/odd\\u007f.js"`';
   assert.ok(capture((log) => workCheck(repository, log)).includes(`\npassed   coverage: ${said}\n`));
   closeOnYes(repository, NOW, () => {});
   const file = readFileSync(join(repository, "docs", "work", `${NAME}.md`), "utf8");
@@ -86,7 +87,7 @@ test("a file that the report does not name is named by the check and in the work
   const none = measured(lcov(["src/a.js"], 10, 11), { "src/new.js": code(6) }, {}, "quick", { "src/a.js": code(10) });
   assert.match(
     capture((log) => workCheck(none, log)),
-    /^passed {3}coverage: the change adds no line that the coverage report counts; not in the coverage report, which names other files of their kind: src\/new\.js$/m,
+    /^passed {3}coverage: the change adds no line that the coverage report counts; not in the coverage report, which names other files of their kind: `src\/new\.js`$/m,
   );
 });
 
@@ -94,7 +95,7 @@ test("under the profile's minimum the work does not close, in the quick lane too
   const repository = measured(lcov(["src/a.js", "src/b.js"], 10, 9), { "src/a.js": code(10), "src/b.js": code(3) });
   assert.throws(
     () => workCheck(repository, () => {}),
-    /cannot be closed yet: the tests run 84% of the 13 lines that the change adds and the coverage report counts, and the profile asks for 90% \(`coverageMinimum`\)\. Run by no test: src\/a\.js 9-10\. Add the tests first$/,
+    /cannot be closed yet: the tests run 84% of the 13 lines that the change adds and the coverage report counts, and the profile asks for 90% \(`coverageMinimum`\)\. Run by no test: `src\/a\.js` 9-10\. Add the tests first$/,
   );
 });
 
@@ -102,7 +103,7 @@ test("the lines that a change adds under the works' folder are measured as any o
   const repository = measured(lcov(["docs/work/a.js"], 10, 5), { "docs/work/a.js": code(10) });
   assert.throws(
     () => workCheck(repository, () => {}),
-    /cannot be closed yet: the tests run 40% of the 10 lines .*Run by no test: docs\/work\/a\.js 5-10\. Add the tests first$/,
+    /cannot be closed yet: the tests run 40% of the 10 lines .*Run by no test: `docs\/work\/a\.js` 5-10\. Add the tests first$/,
   );
 });
 
@@ -110,7 +111,7 @@ test("a file whose name git would quote is measured all the same, and named quot
   const repository = measured(lcov(["src/odd\u007f.js"], 10, 9), { "src/odd\u007f.js": code(10) });
   assert.throws(
     () => workCheck(repository, () => {}),
-    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: "src\/odd\\u007f\.js" 9-10\. Add the tests first$/,
+    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: `"src\/odd\\u007f\.js"` 9-10\. Add the tests first$/,
   );
 });
 
@@ -119,7 +120,7 @@ test("a file whose name starts with a space is measured by that name, which the 
   const repository = measured(lcov([" lead.js"], 10, 9), { " lead.js": code(10) });
   assert.throws(
     () => workCheck(repository, () => {}),
-    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: {2}lead\.js 9-10\. Add the tests first$/,
+    /the tests run 80% of the 10 lines .*\(`coverageMinimum`\)\. Run by no test: ` lead\.js` 9-10\. Add the tests first$/,
   );
 });
 
@@ -132,6 +133,15 @@ test("the added lines are the same whatever form the person's git gives a diff",
   const near = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": changed }, {}, "quick", { "src/a.js": code(10) });
   mustGit(near, "config", "diff.interHunkContext", "3");
   assert.throws(() => workCheck(near, () => {}), /the tests run 50% of the 2 lines/);
+});
+
+test("a commit's coverage report that the merged profile does not name is said by its path, quoted as git would", () => {
+  const repository = joinedProject({ verify: [], coverageReport: REPORT });
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-odd");
+  commitFile(repository, "honsha.json", `${JSON.stringify({ verify: [], coverageReport: 'coverage/a"b.info' })}\n`);
+  assert.deepEqual(checkedOtherwise(projectAt(repository)), [
+    '`coverageReport` is `"coverage/a\\"b.info"` in this commit\'s profile, and `coverage/lcov.info` in the merged one',
+  ]);
 });
 
 test("a commit that is checked otherwise than the merged profile says has its reviewers and the person told of each difference", () => {
@@ -200,7 +210,7 @@ test("a report that holds no record of LCOV, as one in another format or an empt
     '        <class name="a.js" filename="src/a.js" line-rate="1">\n          <lines>\n            <line number="1" hits="1"/>\n' +
     "          </lines>\n        </class>\n      </classes>\n    </package>\n  </packages>\n</coverage>\n";
   const said =
-    "coverage/lcov.info, which the profile names as the coverage report (`coverageReport`), holds no record of LCOV, whose line `SF:` names a file and whose lines `DA:` count its lines: a report in another format counts nothing here. Have the command that runs the tests write it in LCOV";
+    "`coverage/lcov.info`, which the profile names as the coverage report (`coverageReport`), holds no record of LCOV, whose line `SF:` names a file and whose lines `DA:` count its lines: a report in another format counts nothing here. Have the command that runs the tests write it in LCOV";
   for (const report of [cobertura, ""]) {
     const quick = measured(report, { "src/a.js": code(10) });
     assert.throws(() => workCheck(quick, () => {}), { message: `the work cannot be closed yet: ${said}` });
@@ -216,15 +226,15 @@ test("only the report that the checks just wrote counts: one of an earlier run i
   writeFileSync(join(repository, REPORT), lcov(["src/a.js"], 10, 11));
   assert.throws(
     () => workCheck(repository, () => {}),
-    /cannot be closed yet: no command of `verify` wrote coverage\/lcov\.info, which the profile names as the coverage report/,
+    /cannot be closed yet: no command of `verify` wrote `coverage\/lcov\.info`, which the profile names as the coverage report/,
   );
 });
 
 test("a report that git does not ignore is refused before anything is removed", () => {
   const repository = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" });
-  assert.throws(() => workCheck(repository, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
+  assert.throws(() => workCheck(repository, () => {}), /`coverage\/lcov\.info`, .* is not ignored by git/);
   const read = measured(lcov(["src/a.js"], 10, 11), { "src/a.js": code(10), ".gitignore": "other/\n" }, {}, "standard");
-  assert.throws(() => review(read, () => {}), /coverage\/lcov\.info, .* is not ignored by git/);
+  assert.throws(() => review(read, () => {}), /`coverage\/lcov\.info`, .* is not ignored by git/);
   assert.deepEqual(readRounds(read, NAME), []);
 });
 
@@ -232,7 +242,7 @@ test("a round does not pass under the minimum, and what no test runs is said to 
   const short = measured(lcov(["src/a.js"], 10, 5), { "src/a.js": code(10) }, {}, "standard");
   assert.throws(
     () => reviewAndCheck(short, () => {}),
-    /round 1 does not pass: the tests run 40% of the 10 lines .*Run by no test: src\/a\.js 5-10\. Add the tests first$/,
+    /round 1 does not pass: the tests run 40% of the 10 lines .*Run by no test: `src\/a\.js` 5-10\. Add the tests first$/,
   );
 
   const added = { "src/a.js": code(10), "src/b.js": code(6), "README.md": "Read me.\n" };
@@ -240,7 +250,7 @@ test("a round does not pass under the minimum, and what no test runs is said to 
   const shown = capture((log) => reviewAndCheck(repository, log));
   assert.match(
     shown,
-    /^passed {3}coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: src\/b\.js\nrun by no test: src\/a\.js 10$/m,
+    /^passed {3}coverage: the tests run 90% of the 10 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: `src\/b\.js`\nrun by no test: `src\/a\.js` 10$/m,
   );
   const pack = readFileSync(join(repository, ".git", "honsha", "review", NAME, "round-1", "pack.md"), "utf8");
   assert.match(
@@ -253,8 +263,8 @@ test("a file whose name holds a control character is named quoted, run by no tes
   const added = { "src/odd\u007f.js": code(10), "src/new\u007f.js": code(6) };
   const repository = measured(lcov(["src/odd\u007f.js"], 10, 10), added, {}, "standard");
   const shown = capture((log) => reviewAndCheck(repository, log));
-  assert.match(shown, /^run by no test: "src\/odd\\u007f\.js" 10$/m);
-  assert.match(shown, /; not in the coverage report, which names other files of their kind: "src\/new\\u007f\.js"$/m);
+  assert.match(shown, /^run by no test: `"src\/odd\\u007f\.js"` 10$/m);
+  assert.match(shown, /; not in the coverage report, which names other files of their kind: `"src\/new\\u007f\.js"`$/m);
 });
 
 test("a profile that names no coverage report has nothing measured", () => {

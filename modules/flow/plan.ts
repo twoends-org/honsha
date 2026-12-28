@@ -7,6 +7,7 @@ import { join } from "node:path";
 import { kindIn } from "../../base/files.ts";
 import { git } from "../../base/git.ts";
 import { type Log, projectAt } from "../../base/project.ts";
+import { asPath } from "../../base/text.ts";
 import { worktrees } from "../../base/worktrees.ts";
 import { currentWork } from "./current.ts";
 import { WORK_REFS } from "./merged.ts";
@@ -68,7 +69,9 @@ export function workPlan(folder: string, log: Log): void {
     const both = pathsInCommon(ours, theirs);
     if (both.length === 0) continue;
     met += 1;
-    log(`warning  ${name}, a work that is not merged yet, writes in the same paths as this one: ${both.join(", ")}`);
+    log(
+      `warning  ${name}, a work that is not merged yet, writes in the same paths as this one: ${both.map(asPath).join(", ")}`,
+    );
   }
   if (met + unsaid === 0) log("ok       no other open work writes the paths that this one names");
   log("");

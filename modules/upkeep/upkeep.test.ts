@@ -131,8 +131,8 @@ test("a file that a lesson or a document of the project names and that is not th
   // It is there only while a check is put off.
   commitFile(repository, "docs/project/vision.md", "`docs/checks.md`\n");
   assert.deepEqual(of(printed(repository).project, "old"), [
-    "docs/lessons/build.md names src/gone.ts, which is not there",
-    "docs/project/architecture.md names src/lost.ts, which is not there",
+    "`docs/lessons/build.md` names `src/gone.ts`, which is not there",
+    "`docs/project/architecture.md` names `src/lost.ts`, which is not there",
   ]);
 });
 
@@ -149,11 +149,11 @@ test("the project's instructions are read as its documents are: what they name t
   machineLessons("shell", topic("shell", lesson("2026-12-07", "`honsha work drop` waits, honsha:reviewer not.")));
   const { project, machine } = printed(repository);
   assert.deepEqual(of(project, "old").toSorted(), [
-    ".claude/rules/one.md names `honsha:deploy`, which the plugin does not have",
-    "CLAUDE.md names `honsha kit`, which the plugin does not have",
-    "CLAUDE.md names src/lost.ts, which is not there",
-    "docs/lessons/build.md names `honsha drop`, which the plugin does not have",
-    "pack/AGENTS.md names src/none.ts, which is not there",
+    "`.claude/rules/one.md` names `honsha:deploy`, which the plugin does not have",
+    "`CLAUDE.md` names `honsha kit`, which the plugin does not have",
+    "`CLAUDE.md` names `src/lost.ts`, which is not there",
+    "`docs/lessons/build.md` names `honsha drop`, which the plugin does not have",
+    "`pack/AGENTS.md` names `src/none.ts`, which is not there",
   ]);
   assert.deepEqual(of(machine, "old"), [
     "the machine's lessons of shell names `honsha work drop`, which the plugin does not have",
@@ -176,8 +176,8 @@ test("a sentence that the project's instructions and documents say twice, or aft
   );
   commitFile(repository, "docs/guide.md", `A line that stands here alone today. ${rule}\n`);
   assert.deepEqual(of(printed(repository).project, "double"), [
-    `CLAUDE.md and docs/project/conventions.md say the same: "${rule}"`,
-    `CLAUDE.md and the plugin's modules/flow/skills/work/SKILL.md say the same: "One request is one piece of work:"`,
+    `\`CLAUDE.md\` and \`docs/project/conventions.md\` say the same: "${rule}"`,
+    `\`CLAUDE.md\` and the plugin's modules/flow/skills/work/SKILL.md say the same: "One request is one piece of work:"`,
   ]);
 });
 
@@ -338,7 +338,7 @@ test("the command takes `all` or nothing, and ends with an error outside a proje
   // Every command that answers is one that a text may name, `help` among them.
   commitFile(repository, "CLAUDE.md", "`honsha help`, `honsha verify`, `honsha work close` and `honsha nothing`\n");
   assert.deepEqual(run(repository).stdout.match(/^old .*$/gm), [
-    "old      CLAUDE.md names `honsha nothing`, which the plugin does not have",
+    "old      `CLAUDE.md` names `honsha nothing`, which the plugin does not have",
   ]);
   for (const args of [["0010"], ["All"], [""], ["all", "all"], ["--from=2"]]) {
     const refused = run(repository, ...args);
@@ -367,7 +367,7 @@ test("a stray file among the plugin's own parts stops nothing, and is none of th
   });
   assert.equal(ran.stderr, "");
   assert.deepEqual(ran.stdout.match(/^old .*$/gm), [
-    "old      CLAUDE.md names `honsha:stray`, which the plugin does not have",
+    "old      `CLAUDE.md` names `honsha:stray`, which the plugin does not have",
   ]);
 });
 

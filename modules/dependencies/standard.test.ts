@@ -31,8 +31,8 @@ test("nothing is read through a symbolic link: whether the point is met is then 
   mustGit(project, "add", "--all");
   const follows = "the plugin follows no symbolic link, as";
   assert.deepEqual(standardLines(projectAt(project)).slice(1).map(lineOf), [
-    `unknown  the exact version of each dependency: ${follows} package.json, pnpm-workspace.yaml`,
-    `unknown  a wait before a new version is taken: ${follows} pnpm-workspace.yaml`,
+    `unknown  the exact version of each dependency: ${follows} \`package.json\`, \`pnpm-workspace.yaml\``,
+    `unknown  a wait before a new version is taken: ${follows} \`pnpm-workspace.yaml\``,
   ]);
   // A file that is read and holds the wait is enough.
   commitFile(project, "uv.toml", 'exclude-newer = "7 days"\n');

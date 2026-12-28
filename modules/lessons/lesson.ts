@@ -9,7 +9,7 @@ import type { Text } from "../../base/module.ts";
 import { homeFolder } from "../../base/paths.ts";
 import { type Log, projectAt } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { slashes, cut, oneLine } from "../../base/text.ts";
+import { asPath, slashes, cut, oneLine } from "../../base/text.ts";
 import {
   addLesson,
   checkTopic,
@@ -155,7 +155,7 @@ function writtenIn(root: string, store: Store, from: string): string {
   const chosen = all.filter((each) => at.startsWith(each)).toSorted((one, other) => other.length - one.length)[0];
   if (chosen !== undefined) return join(root, chosen);
   throw new Error(
-    `this repository holds more than one shared folder, ${all.map((each) => each || "its own").join(", ")}: run it in the one that is to hold the lesson`,
+    `this repository holds more than one shared folder, ${all.map((each) => (each === "" ? "its own" : asPath(each))).join(", ")}: run it in the one that is to hold the lesson`,
   );
 }
 
@@ -206,7 +206,7 @@ export function lessonAdd(folder: string, store: string, topic: string, fields: 
   const shown: Record<Store, string> = {
     project: `${LESSONS_FOLDER}/${topic}.md`,
     machine: `${topic}.md, in the machine's lessons`,
-    shared: slashes(relative(root, file)),
+    shared: asPath(slashes(relative(root, file))),
   };
   log(`added    ${shown[store]} (${parseTopic(text).length} of ${TOPIC_CAP})`);
   if (!others.includes(topic) && others.length > 0) {

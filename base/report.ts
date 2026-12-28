@@ -4,7 +4,7 @@
 import { kindIn } from "./files.ts";
 import { noProfileAt } from "./paths.ts";
 import type { Log } from "./project.ts";
-import { shownName, slashes } from "./text.ts";
+import { asPath, slashes } from "./text.ts";
 
 /** A line with what a program is to know of it without reading its text: `about` says what it is of. */
 export interface Fact {
@@ -26,7 +26,7 @@ export const point = (name: string, title: string, lacks: string | null): Fact =
  * point is met is not known.
  */
 export function pointIn(root: string, files: string[], name: string, title: string, lacks: string | null): Fact {
-  const linked = files.filter((file) => kindIn(root, file) === "link").map(shownName);
+  const linked = files.filter((file) => kindIn(root, file) === "link").map(asPath);
   if (lacks !== null || linked.length === 0) return point(name, title, lacks);
   return onPoint(name, title, `unknown  ${title}: the plugin follows no symbolic link, as ${linked.join(", ")}`);
 }

@@ -2,7 +2,7 @@
 
 import { HOST_FOLDER, PIPELINE_FILE } from "../../base/host.ts";
 import { DEPENDENCY_FILE } from "../../base/manifests.ts";
-import { asCode, folded, shownName } from "../../base/text.ts";
+import { asPath, folded } from "../../base/text.ts";
 
 /**
  * No path of git holds it, so a hyphen of the path's own parts no word but where the list has one: `cost-per-mission`
@@ -106,7 +106,7 @@ export function sensitiveReasons(paths: string[], listed: string[], shown = 3): 
     ([reason, files]) =>
       `${reason}: ${files
         .slice(0, shown)
-        .map((file) => asCode(shownName(file)))
+        .map(asPath)
         .join(", ")}${files.length > shown ? `, and ${files.length - shown} more` : ""}`,
   );
 }

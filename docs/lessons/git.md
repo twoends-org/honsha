@@ -4,7 +4,7 @@
 
 - Symptom: a name that holds a double quote, a backslash or a control character came from git in quotes and escapes: it matched no pattern of the dependency files, and the coverage gate counted no line of such a file, whose +++ header it could not read.
 - Cause: core.quotepath=false, which base/git.ts sets, leaves raw only the letters beyond ASCII; -z leaves unquoted the names that ls-files, --name-only and --name-status list, and never those in the headers of a patch, which is text.
-- Do: take a list of names from mustGitNames, or a diff's from mustDiffNames; read a +++ header in both forms, undoing git's escapes on UTF-8 bytes, as addedLines in modules/quality/changed.ts does; quote a name where a reader is shown it, as shownName in base/text.ts does.
+- Do: take a list of names from mustGitNames, or a diff's from mustDiffNames; read a +++ header in both forms, undoing git's escapes on UTF-8 bytes, as addedLines in modules/quality/changed.ts does; show a reader a name through asPath of base/text.ts, which quotes it and sets it as code.
 
 ## 2026-12-24
 

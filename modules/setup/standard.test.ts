@@ -57,9 +57,12 @@ test("a folder of documents that is not one of the plugin's is named, and a file
     commitFile(project, file, "text\n");
   assert.match(said(project, "folders"), /^ok /);
   commitFile(project, "docs/00-vision/deep/vision.md", "text\n");
-  assert.match(said(project, "folders"), /^missing .+: 00-vision holds documents\. What a session has to know /);
+  assert.match(said(project, "folders"), /^missing .+: `00-vision` holds documents\. What a session has to know /);
   for (const at of [1, 2, 3, 4, 5]) commitFile(project, `docs/0${at}-more/a.md`, "text\n");
-  assert.match(said(project, "folders"), /: 00-vision, 01-more, 02-more, 03-more, 04-more and 1 more hold documents\./);
+  assert.match(
+    said(project, "folders"),
+    /: `00-vision`, `01-more`, `02-more`, `03-more`, `04-more` and 1 more hold documents\./,
+  );
 });
 
 test("the folders that a module declares are the plugin's, those of a module that is off too", () => {
@@ -114,8 +117,8 @@ test("what is behind a symbolic link is not read: such a file is said to be ther
     return;
   }
   const follows = "the plugin follows no symbolic link, as";
-  assert.equal(said(project, "readme"), `unknown  README.md: ${follows} README.md`);
-  assert.equal(said(project, "instructions"), `unknown  CLAUDE.md, short: ${follows} CLAUDE.md`);
+  assert.equal(said(project, "readme"), `unknown  README.md: ${follows} \`README.md\``);
+  assert.equal(said(project, "instructions"), `unknown  CLAUDE.md, short: ${follows} \`CLAUDE.md\``);
   // Of the documents, what is not there comes first.
   assert.match(
     said(project, "documents"),
@@ -125,7 +128,7 @@ test("what is behind a symbolic link is not read: such a file is said to be ther
     commitFile(project, `docs/project/${name}.md`, "# Written\n");
   assert.equal(
     said(project, "documents"),
-    `unknown  the four documents of \`docs/project/\`: ${follows} docs/project/vision.md`,
+    `unknown  the four documents of \`docs/project/\`: ${follows} \`docs/project/vision.md\``,
   );
 });
 

@@ -50,13 +50,13 @@ test("the folder of the state is asked of git once for a root, and again once th
 
 test("a profile in a folder inside its repository is refused, in a worktree too, and one that no repository holds is not", () => {
   const repository = temporaryRepository();
-  commitFile(repository, "app/honsha.json", "{}\n");
+  commitFile(repository, "packs/a`b/honsha.json", "{}\n");
   mustGit(repository, "worktree", "add", "--quiet", "--detach", ".side");
   for (const top of [repository, join(repository, ".side")])
     assert.throws(
-      () => projectAt(join(top, "app")),
+      () => projectAt(join(top, "packs", "a`b")),
       ({ message }: Error) =>
-        message.startsWith(`honsha.json is in ${join(top, "app")}, a folder inside the repository ${top}: `),
+        message.startsWith(`honsha.json is in \`\` packs/a\`b \`\`, a folder inside the repository ${top}: `),
     );
   commitFile(repository, "honsha.json", "{}\n");
   assert.equal(projectAt(repository).root, repository);

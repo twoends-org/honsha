@@ -3,7 +3,7 @@
 
 import { readFileSync, statSync } from "node:fs";
 import { homedir } from "node:os";
-import { dirname, join, resolve } from "node:path";
+import { dirname, join, relative, resolve, sep } from "node:path";
 import { kindIn } from "./files.ts";
 import { git, hasBranch } from "./git.ts";
 import { asObject } from "./json.ts";
@@ -19,6 +19,7 @@ import {
   readProfile,
 } from "./profile.ts";
 import { allModules } from "./registry.ts";
+import { asPath } from "./text.ts";
 
 export type Log = (line: string) => void;
 
@@ -35,8 +36,9 @@ export interface Project {
 export function refuseInside(root: string): void {
   const top = holderOf(root);
   if (top === null) return;
+  const inside = relative(top, root).replaceAll(sep, "/");
   throw new Error(
-    `${PROFILE_FILE} is in ${root}, a folder inside the repository ${top}: the plugin works on a whole repository, by a profile at its top. Stop and tell the person, who has it moved there with the documents that go with it`,
+    `${PROFILE_FILE} is in ${asPath(inside)}, a folder inside the repository ${top}: the plugin works on a whole repository, by a profile at its top. Stop and tell the person, who has it moved there with the documents that go with it`,
   );
 }
 

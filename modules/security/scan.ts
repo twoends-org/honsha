@@ -6,7 +6,7 @@ import { join } from "node:path";
 import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
 import { spawnSync, gitStarterEnvironment } from "../../base/programs.ts";
-import { asCode, slashes, shownName } from "../../base/text.ts";
+import { asCode, asPath, slashes, shownName } from "../../base/text.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
@@ -289,7 +289,7 @@ export function scanDependencies(
   const ignored = ignoredBy(root, "--cached").filter((path) => isDependencyFile(path) && !isPassedOver(path));
   const whole = ignored.length > 0 && ignoredBy(root, "--others").length === 0;
   if (ignored.length > 0 && !whole) {
-    const detail = `git holds and ignores ${ignored.map((path) => asCode(shownName(path))).join(", ")}, and ${OSV.name} passes over what git ignores: have .gitignore leave it, or take it out of git`;
+    const detail = `git holds and ignores ${ignored.map(asPath).join(", ")}, and ${OSV.name} passes over what git ignores: have .gitignore leave it, or take it out of git`;
     writeFileSync(said, `${detail}\n`);
     return { ...base, state: "failed", detail, log: slashes(said) };
   }

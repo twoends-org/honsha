@@ -87,7 +87,7 @@ test("bringing the default branch in mends the lessons that two works added to o
   const { shown, error } = updating(repository);
   assert.equal(error, "");
   assert.deepEqual(symptomsIn(repository, file), ["one", "brought in", "the work's"]);
-  assert.match(shown, /^mended {3}docs\/lessons\/git\.md: the lessons of both sides$/m);
+  assert.match(shown, /^mended {3}`docs\/lessons\/git\.md`: the lessons of both sides$/m);
   assert.match(shown, /^merged {3}origin\/main into work\/0001-add-login: 2 commits brought in$/m);
   // Git's lines of the conflicts are no part of the message.
   assert.equal(
@@ -104,7 +104,7 @@ test("in the repository that holds a shared folder its lessons are mended too, a
 
   // Where the machine does not share it, a folder named lessons is no store of lessons.
   const elsewhere = updating(repository);
-  assert.match(elsewhere.shown, /^conflict lessons\/git\.md$/m);
+  assert.match(elsewhere.shown, /^conflict `lessons\/git\.md`$/m);
   assert.match(elsewhere.error, /stops at 1 conflict/);
   mustGit(repository, "merge", "--abort");
 
@@ -113,7 +113,7 @@ test("in the repository that holds a shared folder its lessons are mended too, a
     const { shown, error } = updating(repository);
     assert.equal(error, "");
     assert.deepEqual(symptomsIn(repository, file), ["one", "brought in", "the work's"]);
-    assert.match(shown, /^mended {3}lessons\/git\.md: the lessons of both sides$/m);
+    assert.match(shown, /^mended {3}`lessons\/git\.md`: the lessons of both sides$/m);
     assert.match(shown, /the work's base moved.*`honsha work check` runs again/s);
     assert.doesNotMatch(shown, /honsha review/);
   } finally {
@@ -127,8 +127,8 @@ test("at any other conflict the merge stops in progress, with the lessons mended
   landOnHost(host, { [file]: topicOf("one", "brought in"), "README.md": "brought in\n" });
 
   const { shown, error } = updating(repository);
-  assert.match(shown, /^mended {3}docs\/lessons\/git\.md: the lessons of both sides$/m);
-  assert.match(shown, /^conflict README\.md$/m);
+  assert.match(shown, /^mended {3}`docs\/lessons\/git\.md`: the lessons of both sides$/m);
+  assert.match(shown, /^conflict `README\.md`$/m);
   assert.match(
     error,
     /^the merge of origin\/main stops at 1 conflict: resolve each file named above so that it holds what both sides mean, `git add` it, then `git commit --no-edit --cleanup=strip`; or go back with `git merge --abort`\. Then `honsha work check` runs again, and says what else the change needs$/,
@@ -151,7 +151,7 @@ test("a mended topic over the limit of lessons holds the lessons of both and sta
   const { shown, error } = updating(repository);
   assert.match(
     shown,
-    /^conflict docs\/lessons\/git\.md: it would hold 11 lessons, and 10 is the most: show the person the topic/m,
+    /^conflict `docs\/lessons\/git\.md`: it would hold 11 lessons, and 10 is the most: show the person the topic/m,
   );
   assert.match(error, /stops at 1 conflict/);
   assert.equal(unmerged(repository), file);
@@ -219,7 +219,7 @@ test("where a hook of the repository refuses the merge's commit, the merge stays
   mustGit(repository, "reset", "--quiet", "--hard", "HEAD");
   landOnHost(host, { [file]: topicOf("one", "brought in") });
   const mended = updating(repository);
-  assert.match(mended.shown, /^mended {3}docs\/lessons\/git\.md: the lessons of both sides$/m);
+  assert.match(mended.shown, /^mended {3}`docs\/lessons\/git\.md`: the lessons of both sides$/m);
   assert.match(
     mended.error,
     /^the conflicts are mended, and git did not commit the merge, which is in progress: go back with `git merge --abort`\n/,
@@ -258,7 +258,7 @@ test("a topic's file that a side made a link is not mended, and nothing is writt
 
   const { shown, error } = updating(repository);
   assert.doesNotMatch(shown, /mended/);
-  assert.match(shown, /^conflict docs\/lessons\/git\.md$/m);
+  assert.match(shown, /^conflict `docs\/lessons\/git\.md`$/m);
   assert.match(error, /stops at 1 conflict/);
   assert.equal(unmerged(repository), file);
 });
@@ -275,5 +275,5 @@ test("a file in conflict whose name holds a control character is named as the pl
   commitFile(tree, odd, "brought in\n");
 
   const { shown } = updating(repository);
-  assert.ok(shown.split("\n").includes('conflict "odd\\u007fname.txt"'), shown);
+  assert.ok(shown.split("\n").includes('conflict `"odd\\u007fname.txt"`'), shown);
 });

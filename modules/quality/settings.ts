@@ -2,7 +2,7 @@
 
 import { assessmentDaysKey, COMMANDS, isInside, isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
 import { mergedValue, type Project } from "../../base/project.ts";
-import { asCode } from "../../base/text.ts";
+import { asCode, asPath } from "../../base/text.ts";
 
 const COVERAGE_REPORT: Key<string> = {
   default: "",
@@ -28,9 +28,9 @@ export type QualitySettings = ReturnType<typeof settingsOf>;
 
 export const settingsOf = ({ profile }: Pick<Project, "profile">) => settingsIn(profile, KEYS);
 
-const shown = (value: string | number | string[]): string => {
+const shown = (value: string | number | string[], as: (text: string) => string): string => {
   const each = [value].flat().filter((one) => one !== "");
-  return each.length === 0 ? "nothing" : each.map((one) => asCode(String(one))).join(", ");
+  return each.length === 0 ? "nothing" : each.map((one) => as(String(one))).join(", ");
 };
 
 /**
@@ -42,6 +42,9 @@ export function checkedOtherwise(project: Project): string[] {
   return (["verify", "coverageReport", "coverageMinimum"] as const).flatMap((name) => {
     const merged = mergedValue<string | number | string[]>(project, name, KEYS[name]);
     if (merged === null || JSON.stringify(merged) === JSON.stringify(here[name])) return [];
-    return [`\`${name}\` is ${shown(here[name])} in this commit's profile, and ${shown(merged)} in the merged one`];
+    const as = name === "coverageReport" ? asPath : asCode;
+    return [
+      `\`${name}\` is ${shown(here[name], as)} in this commit's profile, and ${shown(merged, as)} in the merged one`,
+    ];
   });
 }

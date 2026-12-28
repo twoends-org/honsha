@@ -8,7 +8,7 @@ import { mustGitNames } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
 import type { Change, GateOutcome } from "../../base/module.ts";
 import { type Project, stateFolder } from "../../base/project.ts";
-import { asCode, asData, shownName } from "../../base/text.ts";
+import { asCode, asData, asPath } from "../../base/text.ts";
 import { treeAt } from "../../base/worktrees.ts";
 import { LET_THROUGH, logSaid, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
 import { acceptedBefore, settingsOf } from "./settings.ts";
@@ -75,7 +75,7 @@ export function vulnerabilitiesGate(
   const there = new Set(mustGitNames(project.root, "ls-files"));
   const passedOver = changed.filter((path) => isPassedOver(path) && there.has(path));
   if (found.problem !== null || passedOver.length === 0) return found;
-  const said = `osv-scanner passes over ${passedOver.map((path) => asCode(shownName(path))).join(", ")}, whose name is not written as the usual one: nothing is known of the packages there`;
+  const said = `osv-scanner passes over ${passedOver.map(asPath).join(", ")}, whose name is not written as the usual one: nothing is known of the packages there`;
   return {
     line: `${found.line}\nunread   ${said}`,
     problem: null,

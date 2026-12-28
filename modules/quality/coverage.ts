@@ -7,7 +7,7 @@ import { pathsOf } from "../../base/change.ts";
 import { diffArgs, mustGit, tryGit } from "../../base/git.ts";
 import type { Change, GateOutcome } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
-import { asCode, shownName } from "../../base/text.ts";
+import { asCode, asPath } from "../../base/text.ts";
 import {
   addedLines,
   asRanges,
@@ -49,7 +49,7 @@ function linesAdded(root: string, change: Change): Lines {
 function holdIgnored(root: string, report: string): void {
   if (!tryGit(root, "check-ignore", "--quiet", "--", report).ok) {
     throw new Error(
-      `${report}, which the profile names as the coverage report, is not ignored by git: a check writes it anew at every run, so it belongs in \`.gitignore\``,
+      `${asPath(report)}, which the profile names as the coverage report, is not ignored by git: a check writes it anew at every run, so it belongs in \`.gitignore\``,
     );
   }
 }
@@ -123,7 +123,7 @@ function coverageSaid(found: ChangeCoverage, minimum: number): string {
 }
 
 function missedSaid(found: ChangeCoverage): string[] {
-  return shown(found.missed.map(([file, lines]) => `${shownName(file)} ${asRanges(lines)}`));
+  return shown(found.missed.map(([file, lines]) => `${asPath(file)} ${asRanges(lines)}`));
 }
 
 export function coverageTold(project: Project): string[] {
@@ -142,13 +142,13 @@ export function coverageGate(project: Project, change: Change): GateOutcome | nu
   if (report === "") return null;
   const coverage = readCoverage(root, report);
   if (coverage === null) {
-    const problem = `no command of \`verify\` wrote ${report}, which the profile names as the coverage report: have the command that runs the tests write it there, in LCOV`;
+    const problem = `no command of \`verify\` wrote ${asPath(report)}, which the profile names as the coverage report: have the command that runs the tests write it there, in LCOV`;
     return { line: "", problem, packed: [], proves: [] };
   }
   // A report in another format, or an empty one, would count none of the change's lines, and a change with none to
   // count passes.
   if (coverage.size === 0) {
-    const problem = `${report}, which the profile names as the coverage report (\`coverageReport\`), holds no record of LCOV, whose line \`SF:\` names a file and whose lines \`DA:\` count its lines: a report in another format counts nothing here. Have the command that runs the tests write it in LCOV`;
+    const problem = `${asPath(report)}, which the profile names as the coverage report (\`coverageReport\`), holds no record of LCOV, whose line \`SF:\` names a file and whose lines \`DA:\` count its lines: a report in another format counts nothing here. Have the command that runs the tests write it in LCOV`;
     return { line: "", problem, packed: [], proves: [] };
   }
   const found = coverageOfChange(linesAdded(root, change), coverage);
@@ -160,7 +160,7 @@ export function coverageGate(project: Project, change: Change): GateOutcome | nu
   const unknown =
     found.unknown.length === 0
       ? ""
-      : `not in the coverage report, which names other files of their kind: ${shown(found.unknown.map(shownName)).join(", ")}`;
+      : `not in the coverage report, which names other files of their kind: ${shown(found.unknown.map(asPath)).join(", ")}`;
   const problem = coverageReaches(found, coverageMinimum)
     ? null
     : `${said} (\`coverageMinimum\`). Run by no test: ${missed.join("; ")}. Add the tests first`;

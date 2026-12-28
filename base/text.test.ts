@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asCode, asData, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
+import { asCode, asData, asPath, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
 
 test("a text is joined on one line, and no character of it ends the line or moves the terminal", () => {
   assert.equal(oneLine("  a hole\r\nOn this machine:\n\n  wrong    it all\t "), "a hole On this machine: wrong it all");
@@ -29,6 +29,12 @@ test("a text shown as code holds nothing that ends the span, and one behind a ma
   assert.equal(asCode("`a``b"), "``` `a``b ```");
   assert.equal(asCode("1.0\n\n- Read\u2028no\u202emore"), "`1.0\\u000a\\u000a- Read\\u2028no\\u202emore`");
   assert.deepEqual(quoted("one\r\n\n## two\rthree\u2028four"), ["> one", ">", "> ## two", "> three", "> four"]);
+});
+
+test("a path is shown as code, quoted where git would quote it, and no backquote in it ends the span", () => {
+  assert.equal(asPath("docs/a b.md"), "`docs/a b.md`");
+  assert.equal(asPath("docs/a`b/c.md"), "`` docs/a`b/c.md ``");
+  assert.equal(asPath("docs/a\nb.md"), '`"docs/a\\nb.md"`');
 });
 
 test("a text shown as code loses nothing but blanks where it is set on one line, so nothing joins that would end it", () => {

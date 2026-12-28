@@ -149,7 +149,7 @@ test("a shared lesson is written in the repository that holds the folder alone, 
   assert.throws(() => lessonAdd(own, "shared", "build", LOCKFILE, TODAY, () => {}), /no change is open here/);
   workNew(own, { slug: "gather-lessons", lane: "quick", now: NOW }, () => {});
   const shown = capture((log) => lessonAdd(own, "shared", "build", LOCKFILE, TODAY, log));
-  assert.match(shown, /^added {4}lessons\/build\.md \(1 of 10\)\nCommit it with the change\.$/);
+  assert.match(shown, /^added {4}`lessons\/build\.md` \(1 of 10\)\nCommit it with the change\.$/);
   assert.match(
     readFileSync(join(own, "lessons", "build.md"), "utf8"),
     /^# Lessons: build\n\n## 2026-12-06, 0001-gather-lessons\n\n- Symptom: The build passes/,
@@ -176,7 +176,7 @@ test("a shared lesson is written from every worktree of the repository that hold
   const name = mustGit(tree, "branch", "--show-current").replace("work/", "");
 
   const shown = capture((log) => lessonAdd(tree, "shared", "build", LOCKFILE, TODAY, log));
-  assert.match(shown, /^added {4}lessons\/build\.md \(1 of 10\)\nCommit it with the change\.$/);
+  assert.match(shown, /^added {4}`lessons\/build\.md` \(1 of 10\)\nCommit it with the change\.$/);
   assert.match(
     readFileSync(join(tree, "lessons", "build.md"), "utf8"),
     new RegExp(`^# Lessons: build\\n\\n## 2026-12-06, ${name}\\n\\n- Symptom: The build passes`),
@@ -353,7 +353,7 @@ test("of two shared folders of one repository a lesson goes in the one that the 
   }
   assert.throws(
     () => lessonAdd(own, "shared", "build", LOCKFILE, TODAY, () => {}),
-    /holds more than one shared folder, alpha\/, beta\/: run it in the one that is to hold the lesson$/,
+    /holds more than one shared folder, `alpha\/`, `beta\/`: run it in the one that is to hold the lesson$/,
   );
   lessonAdd(join(own, "beta"), "shared", "build", LOCKFILE, TODAY, () => {});
   assert.ok(existsSync(join(own, "beta", "build.md")) && !existsSync(join(own, "alpha", "build.md")));
@@ -366,7 +366,7 @@ test("a repository that is itself the shared folder writes its lessons at its to
   shareLessons(own);
   workNew(own, { slug: "gather-lessons", lane: "quick", now: NOW }, () => {});
   const shown = capture((log) => lessonAdd(own, "shared", "build", LOCKFILE, TODAY, log));
-  assert.match(shown, /^added {4}build\.md \(1 of 10\)\n/);
+  assert.match(shown, /^added {4}`build\.md` \(1 of 10\)\n/);
   assert.deepEqual(lessonTopics(own).shared, ["build"]);
   assert.deepEqual([isLessonsTopic(own, "build.md"), isLessonsTopic(own, "docs/build.md")], [true, false]);
 });

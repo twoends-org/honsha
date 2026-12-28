@@ -2,16 +2,14 @@
 // another version, the indirect ones too. One that comes from another place at the same version is no difference here.
 
 import type { Package } from "../../base/module.ts";
-import { asCode, asData, shownName } from "../../base/text.ts";
+import { asData, asPath } from "../../base/text.ts";
 
 /** Whoever makes a branch chooses how long the names of its files are. */
 const MOST_SIGNS = 200;
 
 /** Cut in the middle, since the end of a path names the file. */
 export const shownFile = (path: string): string =>
-  asCode(
-    shownName(path.length > MOST_SIGNS ? `${path.slice(0, MOST_SIGNS / 2)}…${path.slice(-MOST_SIGNS / 2)}` : path),
-  );
+  asPath(path.length > MOST_SIGNS ? `${path.slice(0, MOST_SIGNS / 2)}…${path.slice(-MOST_SIGNS / 2)}` : path);
 
 function versionsOf(packages: Package[]): Map<string, { of: Package; versions: Set<string> }> {
   const held = new Map<string, { of: Package; versions: Set<string> }>();

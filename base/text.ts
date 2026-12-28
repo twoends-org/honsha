@@ -71,6 +71,9 @@ export function asCode(given: string): string {
   return `${mark} ${text} ${mark}`;
 }
 
+/** For a path from the repository's root, which a commit names as it likes. */
+export const asPath = (path: string): string => asCode(shownName(path));
+
 /** Every sign that a reader may take for the end of a line ends one here, so that no line of the text is left unquoted. */
 export const quoted = (text: string): string[] =>
   text.split(/\r\n|[\n\v\f\r\u0085\u2028\u2029]/).map((line) => `> ${line}`.trimEnd());

@@ -10,7 +10,7 @@ import { mustGitNames } from "../../base/git.ts";
 import type { Project } from "../../base/project.ts";
 import { allModules } from "../../base/registry.ts";
 import { type Line, lineOf, point, pointIn } from "../../base/report.ts";
-import { asCode, shownName, slashes } from "../../base/text.ts";
+import { asCode, asPath, slashes } from "../../base/text.ts";
 import { worktrees } from "../../base/worktrees.ts";
 import { DOCUMENTS, isTemplate, PROJECT_DOCS } from "./init.ts";
 import { givenUp, unmergedLines } from "./settings.ts";
@@ -58,7 +58,7 @@ function folders(root: string): string | null {
       own.add(folder);
   }
   if (own.size === 0) return null;
-  const named = [...own].slice(0, 5).map(shownName).join(", ");
+  const named = [...own].slice(0, 5).map(asPath).join(", ");
   return `${named}${own.size > 5 ? ` and ${own.size - 5} more` : ""} ${own.size === 1 ? "holds" : "hold"} documents. What a session has to know is in \`${PROJECT_DOCS}/\`, and any other document is a file straight in \`docs/\`; of a research stays the decision with its reason, and git keeps the text`;
 }
 

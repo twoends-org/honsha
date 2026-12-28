@@ -86,8 +86,8 @@ test("the plan names each open work that writes the same paths, wherever its fil
   fillWork(repository, "0004-fourth");
   writes(repository, "0004-fourth", "src/auth/login.ts, src/pay.ts, README.md");
   const shown = plan(repository);
-  assert.match(shown, /^warning {2}0001-first, .*: src\/auth\/login\.ts$/m);
-  assert.match(shown, /^warning {2}0002-second, .*: src\/pay\.ts$/m);
+  assert.match(shown, /^warning {2}0001-first, .*: `src\/auth\/login\.ts`$/m);
+  assert.match(shown, /^warning {2}0002-second, .*: `src\/pay\.ts`$/m);
   assert.doesNotMatch(shown, /0003-third|^ok/m);
   assert.match(shown, /propose which of the works comes first/);
   assert.ok(existsSync(tree));
@@ -109,7 +109,7 @@ test("a work whose branch holds no commit yet is met, and one that names no path
   open(repository, "second", "standard");
   fillWork(repository, "0002-second");
   writes(repository, "0002-second", "src/auth/login.ts");
-  assert.match(plan(repository), /^warning {2}0001-first, .*: src\/auth\/login\.ts$/m);
+  assert.match(plan(repository), /^warning {2}0001-first, .*: `src\/auth\/login\.ts`$/m);
   writes(tree, "0001-first", "", false);
   const shown = plan(repository);
   assert.match(shown, /^unknown {2}0001-first, .* does not say which paths it writes$/m);

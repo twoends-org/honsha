@@ -18,10 +18,11 @@
 - **Validation**: at the edge, once. The profile in `base/profile.ts`, each key by the module that owns it; what the
   platform gives a hook through `readInput`; the plugin's own records through `readRecord`; an agent's answer and a
   lesson's form in the module that reads them; a command's arguments in its `module.ts`. A text of a file that a command
-  prints goes through `oneLine` or `shownName` of `base/text.ts`: it opens no line of the plugin's own. One that the host
-  or a database gives goes through `asData` there, and so do the name and the version of a package and a line that a
-  package manager prints, but in a key that other programs read; and the error of the host's program, by `unknownBy` of
-  `base/host.ts`.
+  prints goes through `oneLine` of `base/text.ts`: it opens no line of the plugin's own. A path from the repository's
+  root, which a commit names as it likes, goes through `asPath` there wherever a line of the plugin's own names it, one
+  that the profile or a document gives too, so that it stands as code. A text that the host or a database gives goes
+  through `asData` there, and so do the name and the version of a package and a line that a package manager prints, but
+  in a key that other programs read; and the error of the host's program, by `unknownBy` of `base/host.ts`.
 
 ## Commits
 

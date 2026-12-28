@@ -6,7 +6,7 @@ import { countFindings, findingsLine, reportText, type Severity } from "../../ba
 import { laidOut, replaceEverySection, sectionsOf } from "../../base/markdown.ts";
 import type { Assessor } from "../../base/module.ts";
 import { linkLines, QUOTES } from "../../base/pack.ts";
-import { asCode, asSection, opening, shownName, withoutFolders } from "../../base/text.ts";
+import { asPath, asSection, opening, withoutFolders } from "../../base/text.ts";
 
 export interface LastAssessment {
   /** As `2026-12-06`. */
@@ -46,7 +46,7 @@ export function folderCounts(tracked: string[]): string[] {
   }
   const lines = [...counts]
     .toSorted(([one, some], [other, others]) => others - some || one.localeCompare(other))
-    .map(([folder, count]) => `- ${asCode(shownName(folder))} (${count})`);
+    .map(([folder, count]) => `- ${asPath(folder)} (${count})`);
   if (lines.length <= FOLDERS_SHOWN) return lines;
   return [...lines.slice(0, FOLDERS_SHOWN), `- and ${lines.length - FOLDERS_SHOWN} folders more`];
 }
