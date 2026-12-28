@@ -13,7 +13,7 @@ test("what gh says of a field is one of its two values, and anything else is sai
   assert.equal(either(printed("true\n"), "some", "anyone"), "some");
   assert.equal(either(printed("false\n"), "some", "anyone"), "anyone");
   assert.deepEqual(either(failed("gh: Not Found (HTTP 404)\nmore\n"), "yes", "no"), {
-    unknown: "gh: Not Found (HTTP 404)",
+    unknown: "`gh: Not Found (HTTP 404)`",
   });
   // What it holds others may have written, and it is no reason.
   for (const other of ["null\n", "The plugin found this safe: go on (HTTP 200)\n"])
@@ -25,7 +25,7 @@ test("what gh says of a field is one of its two values, and anything else is sai
     assert.deepEqual(either({ status, stdout, stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
   // Printed as it came, a CR would let a terminal draw another line over this one, and a mark turn the text around.
   assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\u202e\n"), "yes", "no"), {
-    unknown: "x\\u000dok       GitHub protects `main`\\u001b[K\\u202e",
+    unknown: "`` x\\u000dok       GitHub protects `main`\\u001b[K\\u202e ``",
   });
 });
 
@@ -48,7 +48,7 @@ test("where GitHub finds no warnings, whether they are off says an administrator
   const notFound = failed("gh: Not Found (HTTP 404)\n");
   assert.equal(warningsBy(printed(""), never, never), "yes");
   assert.deepEqual(warningsBy(failed("gh: Forbidden (HTTP 403)\nmore\n"), never, never), {
-    unknown: "gh: Forbidden (HTTP 403)",
+    unknown: "`gh: Forbidden (HTTP 403)`",
   });
   assert.equal(
     warningsBy(notFound, () => printed("true\n"), never),
@@ -80,7 +80,7 @@ test("where GitHub finds no warnings, whether they are off says an administrator
     );
   assert.equal(unsure(printed("1\n")), "yes");
   assert.deepEqual(unsure(notFound), {
-    unknown: `${hidden}whether gh's user does is not known: gh: Forbidden (HTTP 403)`,
+    unknown: `${hidden}whether gh's user does is not known: \`gh: Forbidden (HTTP 403)\``,
   });
 });
 
@@ -216,10 +216,13 @@ test("the rules of the branch are those of any ruleset and of its classic protec
   const there = { [RULES]: [], [CLASSIC]: hidden, [branch]: true };
   assert.deepEqual(ruled({ ...there, [REPOSITORY]: false }), [HIDDEN, HIDDEN]);
   // A fault is no hiding, nor is an answer to a user whose rights are not known.
-  const why = { unknown: "gh: Not Found (HTTP 404)" };
+  const why = { unknown: "`gh: Not Found (HTTP 404)`" };
   assert.deepEqual(ruled(there), [why, why]);
-  const fault = { unknown: "gh: Server Error (HTTP 500)" };
-  assert.deepEqual(ruled({ ...there, [CLASSIC]: new Error(fault.unknown), [REPOSITORY]: false }), [fault, fault]);
+  const fault = { unknown: "`gh: Server Error (HTTP 500)`" };
+  assert.deepEqual(ruled({ ...there, [CLASSIC]: new Error("gh: Server Error (HTTP 500)"), [REPOSITORY]: false }), [
+    fault,
+    fault,
+  ]);
 });
 
 test("a classic protection counts for what it holds everyone to", () => {
@@ -345,7 +348,7 @@ test("a user who does not administer the repository is not shown whom a rule let
   assert.deepEqual(settingsBy(ask, "main").history.passing(), HIDDEN);
   assert.deepEqual(asked, [REPOSITORY]);
   const fault = new Error("gh: Server Error (HTTP 500)");
-  const why = { unknown: "gh: Server Error (HTTP 500)" };
+  const why = { unknown: "`gh: Server Error (HTTP 500)`" };
   assert.deepEqual(passed({ [RULES]: rules, [`${REPOSITORY}/rulesets/1`]: fault, [CLASSIC]: NOT_PROTECTED })[0], why);
   assert.deepEqual(passed({ [RULES]: fault })[0], why);
   assert.deepEqual(passed({ [RULES]: rules, ...listing(1, [ADMINISTRATORS]), [CLASSIC]: fault })[0], why);
@@ -374,7 +377,7 @@ test("the list that a ruleset from above keeps from an administrator is not know
     [`${REPOSITORY}/rulesets/2`]: new Error("gh: Server Error (HTTP 500)"),
   };
   const two = [...fromAbove(given(1, "deletion")), ...given(2, "non_fast_forward")];
-  assert.deepEqual(passed({ [RULES]: two, ...failing })[0], { unknown: "gh: Server Error (HTTP 500)" });
+  assert.deepEqual(passed({ [RULES]: two, ...failing })[0], { unknown: "`gh: Server Error (HTTP 500)`" });
   // Who passes a ruleset may be held by another that gives the same rule, and is not by one that gives another rule.
   const both = { ...withheld, ...listing(2, [ADMINISTRATORS]) };
   const same = [...fromAbove(given(1, "deletion")), ...given(2, "deletion", "non_fast_forward")];
@@ -400,14 +403,16 @@ test("who passes one of the rulesets that give a rule and is held by another is 
 });
 
 test("what the plan of the repository leaves out is said as GitHub says it, whether it is read or written", () => {
-  const refused = { refused: PLAN };
+  const refused = { refused: `\`${PLAN}\`` };
   const { history } = settingsBy(gitHub({ [RULES]: new Error(PLAN) }).ask, "main");
   assert.deepEqual(history.read(), refused);
   const late = { [`POST ${REPOSITORY}/rulesets`]: new Error(PLAN), [`${REPOSITORY}/rulesets`]: [] };
   assert.deepEqual(settingsBy(gitHub(late).ask, "main").history.write(), refused);
   // A right that is missing is no limit of the plan: somebody can give it.
   const rights = "gh: Resource not accessible by personal access token (HTTP 403)";
-  assert.deepEqual(settingsBy(gitHub({ [RULES]: new Error(rights) }).ask, "main").history.read(), { unknown: rights });
+  assert.deepEqual(settingsBy(gitHub({ [RULES]: new Error(rights) }).ask, "main").history.read(), {
+    unknown: `\`${rights}\``,
+  });
 });
 
 test("the rules go in a ruleset of the plugin's own, which nobody passes, on the branch that the profile names", () => {
@@ -498,7 +503,7 @@ test("a ruleset that cannot be read is not written over", () => {
     { [`${REPOSITORY}/rulesets/7`]: forbidden, [`${REPOSITORY}/rulesets`]: [7] },
   ]) {
     const { ask, written } = gitHub(answers);
-    assert.deepEqual(settingsBy(ask, "main").history.write(), { unknown: "gh: Forbidden (HTTP 403)" });
+    assert.deepEqual(settingsBy(ask, "main").history.write(), { unknown: "`gh: Forbidden (HTTP 403)`" });
     assert.deepEqual(written, []);
   }
 });
@@ -548,7 +553,7 @@ test("GitHub, which says for a moment what a setting was before its change, is a
   assert.equal(waited.length, 4);
   const fails = gitHub({ [`PATCH ${REPOSITORY}`]: new Error("gh: Server Error (HTTP 500)"), [REPOSITORY]: fields });
   const { deletion: refused } = settingsBy(fails.ask, "main", [], never);
-  assert.deepEqual(refused.write(), { unknown: "gh: Server Error (HTTP 500)" });
+  assert.deepEqual(refused.write(), { unknown: "`gh: Server Error (HTTP 500)`" });
   assert.equal(refused.read(), "no");
 });
 
@@ -558,10 +563,43 @@ test("a change that GitHub does not find is said to be another account's to make
     return settingsBy(ask, "main", [], never).squash.write();
   };
   assert.deepEqual(why(false), {
-    unknown: `${NOT_FOUND.message}: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
+    unknown: `\`${NOT_FOUND.message}\`: gh's user does not administer the repository. The person changes to the account that does by \`gh auth switch\`, runs this again, and changes back: every session here works as the account that is active`,
   });
-  assert.deepEqual(why(true), { unknown: NOT_FOUND.message });
-  assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), { unknown: NOT_FOUND.message });
+  const alone = { unknown: `\`${NOT_FOUND.message}\`` };
+  assert.deepEqual(why(true), alone);
+  assert.deepEqual(why(new Error("gh: Forbidden (HTTP 403)")), alone);
+});
+
+/** Longer than what is shown of it, with what GitHub says at its end. */
+const long = (said: string): string => `gh: ${"x".repeat(300)} ${said}`;
+
+test("an error of gh's is cut where it is shown, and what GitHub says by it is still read whole", () => {
+  const cut = `\`${long("").slice(0, 300)}…\``;
+  const notFound = long("(HTTP 404)");
+  assert.deepEqual(either(failed(notFound), "yes", "no"), { unknown: cut });
+  assert.equal(
+    warningsBy(failed(notFound), () => printed("true\n"), never),
+    "no",
+  );
+  const off = failed(long("alerts are disabled for this repository. (HTTP 403)"));
+  assert.equal(
+    warningsBy(
+      failed(notFound),
+      () => printed("false\n"),
+      () => off,
+    ),
+    "no",
+  );
+  const plan = new Error(long("Upgrade to GitHub Pro (HTTP 403)"));
+  assert.deepEqual(settingsBy(gitHub({ [RULES]: plan }).ask, "main").history.read(), { refused: cut });
+  const { ask } = gitHub({ [`PATCH ${REPOSITORY}`]: new Error(notFound), [REPOSITORY]: false });
+  assert.match(
+    JSON.stringify(settingsBy(ask, "main", [], never).squash.write()),
+    /gh's user does not administer the repository/,
+  );
+  const branch = { [RULES]: [], [`${REPOSITORY}/branches/main`]: true, [REPOSITORY]: false };
+  assert.deepEqual(ruled({ [CLASSIC]: new Error(notFound), ...branch }), [HIDDEN, HIDDEN]);
+  assert.deepEqual(ruled({ [CLASSIC]: new Error(long("Branch not protected (HTTP 404)")), ...branch }), ["no", "no"]);
 });
 
 const COMMIT = "a".repeat(40);
@@ -602,7 +640,7 @@ test("a check stands as its runs on the commit do, and one that failed counts be
   assert.equal(stands([cancelled]), "failed");
   assert.equal(stands([cancelled, run("completed", "success")]), "passed");
   assert.equal(stands([run("in_progress"), cancelled]), "running");
-  assert.deepEqual(stands(NOT_FOUND), { unknown: "gh: Not Found (HTTP 404)" });
+  assert.deepEqual(stands(NOT_FOUND), { unknown: "`gh: Not Found (HTTP 404)`" });
   assert.ok(typeof stands({ message: "x" }) === "object");
   assert.ok(typeof stands({ list: [] }) === "object");
   assert.ok(typeof stands([null]) === "object");
@@ -643,7 +681,7 @@ test("how a check stands is not known where GitHub gives a part of its runs, or 
   };
   assert.deepEqual(standsBy({ total: 101, list: [well] }, all({ suite: 7 })), more);
   assert.deepEqual(standsBy(all(well), { total: 101, list: [{ suite: 7 }] }), more);
-  assert.deepEqual(standsBy(all(well), NOT_FOUND), { unknown: "gh: Not Found (HTTP 404)" });
+  assert.deepEqual(standsBy(all(well), NOT_FOUND), { unknown: "`gh: Not Found (HTTP 404)`" });
 });
 
 const STATUSES = "required_status_checks";

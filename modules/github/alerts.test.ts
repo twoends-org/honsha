@@ -63,7 +63,7 @@ test("none is said only where GitHub said so: an answer that failed, or in anoth
     failed(
       'gh: Not Found (HTTP 404)\ngh: This API operation needs the "security_events" scope. To request it, run: …\n',
     ),
-    { unknown: "gh: Not Found (HTTP 404): the sign-in of gh lacks the scope `security_events`", stands: true },
+    { unknown: "`gh: Not Found (HTTP 404)`: the sign-in of gh lacks the scope `security_events`", stands: true },
   );
   // A right that is missing stays so, also where gh names no scope. A limit of the requests passes.
   for (const [said, isLasting] of [
@@ -75,11 +75,11 @@ test("none is said only where GitHub said so: an answer that failed, or in anoth
     ["gh: You have exceeded a secondary rate limit. (HTTP 403)", false],
     ["error connecting to api.github.com", false],
   ] as const)
-    assert.deepEqual(failed(`${said}\n`), { unknown: said, ...(isLasting ? { stands: true } : {}) }, said);
+    assert.deepEqual(failed(`${said}\n`), { unknown: `\`${said}\``, ...(isLasting ? { stands: true } : {}) }, said);
   // What came before the page that failed is not all of it.
   assert.deepEqual(
     alertsBy(() => ({ status: 1, stdout: `${alert()}\n`, stderr: "gh: Server Error (HTTP 502)\n" })),
-    { unknown: "gh: Server Error (HTTP 502)" },
+    { unknown: "`gh: Server Error (HTTP 502)`" },
   );
   // Nor is it why the rest is missing, where gh ended with no error, whatever words others chose for a package.
   for (const name of ["lodash", "alerts are disabled for this repository (HTTP 403)"])
@@ -212,7 +212,7 @@ test("that CodeQL has no open alert is said only where it read the default branc
   assert.deepEqual(codeAlerts(read(""), { analyses: readings() }).said, never);
   assert.deepEqual(codeAlerts(read(""), { analyses: NEVER_READ }).said, never);
   assert.deepEqual(codeAlerts(NEVER_READ).said, never);
-  const silent = { status: null, stdout: "", stderr: "it gave no answer" };
+  const silent = { status: null, stdout: "", stderr: "" };
   // What gh printed before it failed is not said.
   const cut = { status: null, stdout: "main\n", stderr: "" };
   for (const none of [silent, cut]) {
@@ -344,9 +344,10 @@ test("where the whole scan stopped, each language that it had left behind before
   const onHead = reading("2026-12-19T10:00:00Z", HEAD);
   assert.deepEqual(saidOfPages(readings(onHead, inRuby, inPython)), { unknown: left, stands: true });
   // Nor does a question that GitHub did not answer keep them from being named.
-  const head: Answer = { status: null, stdout: "", stderr: "it gave no answer within 15 seconds" };
+  const why = "it gave no answer within 15 seconds";
+  const head: Answer = { status: null, stdout: "", stderr: "", why };
   assert.deepEqual(codeAlerts(read(""), { analyses: readings(last, inRuby, inPython), head }).said, {
-    unknown: `${head.stderr}; ${left}`,
+    unknown: `${why}; ${left}`,
     stands: true,
   });
 });
@@ -400,7 +401,7 @@ test("the readings by CodeQL are asked for page after page, for thirty days and 
   assert.deepEqual(saidOfPages(...full.slice(1), inError), { unknown: `${why}; ${short.unknown}`, stands: true });
   // A page that did not come may hold a language that the others do not.
   const cut = { status: 1, stdout: "[]", stderr: "gh: Server Error (HTTP 502)\n" };
-  assert.deepEqual(saidOfPages(recent, cut), { unknown: "gh: Server Error (HTTP 502)" });
+  assert.deepEqual(saidOfPages(recent, cut), { unknown: "`gh: Server Error (HTTP 502)`" });
 });
 
 const refused = (said: string): Answer => ({ status: 1, stdout: "", stderr: `${said}\n` });
@@ -413,16 +414,16 @@ test("that CodeQL is not on is no lack in a private repository alone, and only w
   ];
   for (const said of off) {
     assert.deepEqual(saidOf(refused(said), read("true\n")), { off: "private" });
-    assert.deepEqual(saidOf(refused(said), read("false\n")), { unknown: said, stands: true });
+    assert.deepEqual(saidOf(refused(said), read("false\n")), { unknown: `\`${said}\``, stands: true });
     // Whether it is private is not known, and may be so at the next try.
-    const silent = { status: null, stdout: "", stderr: "it gave no answer" };
+    const silent = { status: null, stdout: "", stderr: "" };
     assert.deepEqual(saidOf(refused(said), silent), { unknown: "it gave no answer" });
     assert.deepEqual(saidOf(refused(said), { status: 1, stdout: "true\n", stderr: "" }), {
       unknown: "it gave no answer",
     });
   }
   const hidden = "gh: Resource not accessible by personal access token (HTTP 403)";
-  assert.deepEqual(saidOf(refused(hidden), read("true\n")), { unknown: hidden, stands: true });
+  assert.deepEqual(saidOf(refused(hidden), read("true\n")), { unknown: `\`${hidden}\``, stands: true });
   assert.deepEqual(saidOf(NEVER_READ, read("true\n")), {
     unknown: "it never read the code of the default branch",
     stands: true,

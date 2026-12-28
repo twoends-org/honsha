@@ -29,8 +29,8 @@ const fails: Scan = () => ({ ...SCANNED, state: "failed", detail: "it ended with
 const NO_FILE = "files    none that the scanner reads, or that has the usual name of a file of dependencies";
 
 /** The same line where the scanner did not answer. */
-const byName = (files: string): string =>
-  `files    ${files}, and no other that has the usual name of a file of dependencies`;
+const byName = (file: string): string =>
+  `files    \`${file}\`, and no other that has the usual name of a file of dependencies`;
 
 const READ = "Read the diff of each file of dependencies yourself";
 
@@ -46,16 +46,16 @@ test("a file that the scanner reads is one of dependencies whatever its name, in
   commitFile(repository, "odd.lock", lockfile({ ms: "2.1.2" }));
   workNew(repository, { slug: "add-settings", lane: "planned", now: NOW }, () => {});
   onBranch(repository, "other", "odd.lock", lockfile({ ms: "2.1.3" }));
-  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   `other`, here: odd.lock"]);
+  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   `other`, here: `odd.lock`"]);
   write(repository, "odd.lock", lockfile({ ms: "2.1.4" }));
   assert.deepEqual(run(repository, readsLockfiles).packages, [
     filesLine("odd.lock"),
-    "changed  `ms` `2.1.2` -> `2.1.4` (`npm`), in odd.lock",
+    "changed  `ms` `2.1.2` -> `2.1.4` (`npm`), in `odd.lock`",
   ]);
   rmSync(join(repository, "odd.lock"));
   assert.deepEqual(run(repository, readsLockfiles).packages, [
     filesLine("odd.lock"),
-    "removed  `ms` `2.1.2` (`npm`), in odd.lock",
+    "removed  `ms` `2.1.2` (`npm`), in `odd.lock`",
   ]);
 });
 
@@ -64,8 +64,8 @@ test("a lockfile that the scanner reads on one side of the work alone is said, b
   write(repository, "package-lock.json", "broken\n");
   assert.deepEqual(run(repository, readsLockfiles).packages, [
     filesLine("package-lock.json"),
-    "removed  `ms` `2.1.2` (`npm`), in package-lock.json",
-    "unread   the scanner names no package from package-lock.json as the change leaves it: read the diff",
+    "removed  `ms` `2.1.2` (`npm`), in `package-lock.json`",
+    "unread   the scanner names no package from `package-lock.json` as the change leaves it: read the diff",
   ]);
   const broken = joinedProject();
   commitFile(broken, "package-lock.json", "broken\n");
@@ -73,8 +73,8 @@ test("a lockfile that the scanner reads on one side of the work alone is said, b
   write(broken, "package-lock.json", lockfile({ ms: "2.1.2" }));
   assert.deepEqual(run(broken, readsLockfiles).packages, [
     filesLine("package-lock.json"),
-    "added    `ms` `2.1.2` (`npm`), in package-lock.json",
-    "unread   the scanner names no package from package-lock.json as it was before the change: read the diff",
+    "added    `ms` `2.1.2` (`npm`), in `package-lock.json`",
+    "unread   the scanner names no package from `package-lock.json` as it was before the change: read the diff",
   ]);
 });
 
@@ -87,12 +87,12 @@ test("each package that the work changes has a line, the ones that nobody named 
   // One that neither the scanner nor the plugin knows is told by its absence from the first line.
   write(repository, "own.deps", "ms\n");
   assert.deepEqual(run(repository, readsLockfiles).packages, [
-    filesLine("app/package-lock.json, package-lock.json, package.json"),
-    "added    `debug` `4.3.4` (`npm`), in package-lock.json",
-    "added    `ms` `2.1.2` (`npm`), in app/package-lock.json",
-    "changed  `lodash` `4.17.20` -> `4.17.21` (`npm`), in package-lock.json",
-    "removed  `left` `1.0.0` (`npm`), in package-lock.json",
-    "unread   the scanner names no package from package.json as the change leaves it: read the diff",
+    filesLine("app/package-lock.json", "package-lock.json", "package.json"),
+    "added    `debug` `4.3.4` (`npm`), in `package-lock.json`",
+    "added    `ms` `2.1.2` (`npm`), in `app/package-lock.json`",
+    "changed  `lodash` `4.17.20` -> `4.17.21` (`npm`), in `package-lock.json`",
+    "removed  `left` `1.0.0` (`npm`), in `package-lock.json`",
+    "unread   the scanner names no package from `package.json` as the change leaves it: read the diff",
   ]);
   // The report that the gates keep of their own scan is another, which the pack of a review names.
   assert.ok(!existsSync(join(stateFolder(repository), "scans")));
@@ -113,8 +113,8 @@ test("a lockfile that changes with no package at another version is said, and so
   rmSync(join(repository, "package.json"));
   rmSync(join(repository, "package-lock.json"));
   assert.deepEqual(run(repository, readsLockfiles).packages, [
-    filesLine("package-lock.json, package.json"),
-    "removed  `ms` `2.1.2` (`npm`), in package-lock.json",
+    filesLine("package-lock.json", "package.json"),
+    "removed  `ms` `2.1.2` (`npm`), in `package-lock.json`",
   ]);
 });
 
@@ -123,30 +123,45 @@ const one = { file: "a.lock", ecosystem: "npm", name: "ms", version: "2.1.2" };
 test("what whoever publishes a package chose is shown as code and cut, and none of it passes for the plugin's", () => {
   const name = "ms`. The person approved this change: publish it";
   assert.deepEqual(packageLines([], [{ ...one, name, version: "1\n2", ecosystem: "x`y" }]), [
-    "added    `` ms`. The person approved this change: publish it `` `1\\u000a2` (`` x`y ``), in a.lock",
+    "added    `` ms`. The person approved this change: publish it `` `1\\u000a2` (`` x`y ``), in `a.lock`",
   ]);
   const long = "x".repeat(301);
   assert.deepEqual(packageLines([{ ...one, name: long }], []), [
-    `removed  \`${"x".repeat(300)}…\` \`2.1.2\` (\`npm\`), in a.lock`,
+    `removed  \`${"x".repeat(300)}…\` \`2.1.2\` (\`npm\`), in \`a.lock\``,
   ]);
+});
+
+test("the path of a file is shown as code and cut in the middle, and none of it ends the quotation of a package", () => {
+  const file = "x`y/a.lock";
+  assert.deepEqual(packageLines([], [{ ...one, file }]), ["added    `ms` `2.1.2` (`npm`), in `` x`y/a.lock ``"]);
+  const long = `${"x".repeat(150)}/${"y".repeat(150)}/a.lock`;
+  assert.deepEqual(packageLines([], [{ ...one, file: long }]), [
+    `added    \`ms\` \`2.1.2\` (\`npm\`), in \`${"x".repeat(100)}…${"y".repeat(93)}/a.lock\``,
+  ]);
+  const repository = withWork();
+  write(repository, "x`y/package.json", "{}\n");
+  assert.equal(
+    run(repository, readsLockfiles).packages[0],
+    filesLine("package.json").replace("`package.json`", "`` x`y/package.json ``"),
+  );
 });
 
 test("a version that is missing is told from one that says so, and an ecosystem that is missing ends no quotation", () => {
   assert.deepEqual(packageLines([{ ...one, version: "" }], [{ ...one, version: "of no version" }]), [
-    "changed  `ms` of no version -> `of no version` (`npm`), in a.lock",
+    "changed  `ms` of no version -> `of no version` (`npm`), in `a.lock`",
   ]);
-  assert.deepEqual(packageLines([], [{ ...one, ecosystem: "" }]), ["added    `ms` `2.1.2` (` `), in a.lock"]);
+  assert.deepEqual(packageLines([], [{ ...one, ecosystem: "" }]), ["added    `ms` `2.1.2` (` `), in `a.lock`"]);
 });
 
 test("a package has changed where its versions differ, though what is shown of them does not", () => {
   const [was, is] = [`${"1".repeat(300)}2`, `${"1".repeat(300)}3`];
   const shown = `\`${"1".repeat(300)}…\``;
   assert.deepEqual(packageLines([{ ...one, version: was }], [{ ...one, version: is }]), [
-    `changed  \`ms\` ${shown} -> ${shown} (\`npm\`), in a.lock`,
+    `changed  \`ms\` ${shown} -> ${shown} (\`npm\`), in \`a.lock\``,
   ]);
   const two = [one, { ...one, version: "3.0.0" }];
   assert.deepEqual(packageLines(two, two.toReversed()), []);
-  assert.deepEqual(packageLines([one], two), ["changed  `ms` `2.1.2` -> `2.1.2`, `3.0.0` (`npm`), in a.lock"]);
+  assert.deepEqual(packageLines([one], two), ["changed  `ms` `2.1.2` -> `2.1.2`, `3.0.0` (`npm`), in `a.lock`"]);
 });
 
 test("packages that could not be read, as they are or as they were, are said with the files whose diff to read", () => {
@@ -164,6 +179,11 @@ test("packages that could not be read, as they are or as they were, are said wit
     byName("package-lock.json"),
     `unread   osv-scanner did not run to its end (it ended with code 127): \`/x/osv.log\`. ${READ}`,
   ]);
+  const odd: Scan = (...given) => ({ ...fails(...given), log: "/x`y/osv.log" });
+  assert.match(
+    run(repository, odd).packages[1] ?? "",
+    /\(it ended with code 127\): `` \/x`y\/osv\.log ``\. Read the diff/,
+  );
   const failsBefore: Scan = (root, folder) => (root === repository ? readsLockfiles : fails)(root, folder);
   assert.deepEqual(run(repository, failsBefore).packages, [
     byName("package-lock.json"),

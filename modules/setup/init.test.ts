@@ -222,6 +222,56 @@ test("a GitHub Enterprise server is GitHub, and a host that is not GitHub is ano
   assert.equal(providerOf("git@example.invalid:team/project.git"), "other");
 });
 
+const asksWhoReads = (repository: string): string[] =>
+  runInit(repository).filter((line) => line.startsWith("waiting  `public` in honsha.json: "));
+
+test("where the plugin knows no host to ask, it has the person asked who can read the repository until the profile says it", () => {
+  const known = startedRepository();
+  mustGit(known, "remote", "add", "origin", "https://github.com/example/example.git");
+  assert.deepEqual(asksWhoReads(known), []);
+  const other = startedRepository();
+  mustGit(other, "remote", "add", "origin", "https://example.invalid/team/project.git");
+  for (const repository of [startedRepository(), other]) {
+    const [asked = "", ...more] = asksWhoReads(repository);
+    assert.match(asked, /the plugin knows no host to ask .+\. Ask the person, .+ write true or false there\./);
+    assert.deepEqual(more, []);
+    assert.equal(asksWhoReads(repository).length, 1);
+    const file = join(repository, "honsha.json");
+    const profile = JSON.parse(readFileSync(file, "utf8"));
+    for (const said of [true, false]) {
+      writeFileSync(file, JSON.stringify({ ...profile, public: said }));
+      assert.deepEqual(asksWhoReads(repository), []);
+    }
+  }
+});
+
+const movedToUnknownHost = (merged: object): string => {
+  const repository = startedRepository();
+  commitFile(repository, "honsha.json", `${JSON.stringify(merged)}\n`);
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-move");
+  commitFile(repository, "honsha.json", '{"provider": "other"}\n');
+  return repository;
+};
+
+test("a branch whose profile names no host that is known has the person asked nothing while the merged one names one, or says that anyone can read it", () => {
+  assert.deepEqual(asksWhoReads(movedToUnknownHost({ provider: "github" })), []);
+  assert.deepEqual(asksWhoReads(movedToUnknownHost({ provider: "other", public: true })), []);
+  assert.equal(asksWhoReads(movedToUnknownHost({ provider: "other", public: false })).length, 1);
+});
+
+test("where the clone does not know origin's default branch, the folder's own profile says whether a host is known", () => {
+  for (const [provider, asked] of [
+    ["github", 0],
+    ["other", 1],
+  ] as const) {
+    const repository = startedRepository();
+    commitFile(repository, "honsha.json", `${JSON.stringify({ provider })}\n`);
+    for (const branch of ["trunk", "bot"]) mustGit(repository, "update-ref", `refs/remotes/origin/${branch}`, "main");
+    assert.throws(() => projectAt(repository), /does not know which branch of origin is its default one/);
+    assert.equal(asksWhoReads(repository).length, asked, provider);
+  }
+});
+
 test("from a folder inside the repository it joins the whole repository", () => {
   const repository = startedRepository();
   const inside = join(repository, "src");

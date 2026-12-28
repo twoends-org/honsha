@@ -89,7 +89,7 @@ function capture(run: (log: (line: string) => void) => void): string {
 }
 
 function inReview(file = "src.txt"): { repository: string; head: string; round: string } {
-  const repository = joinedProject();
+  const repository = joinedProject({ verify: ["true"], public: false });
   workNew(repository, { slug: "add-login", lane: "standard", now: NOW }, () => {});
   fillWork(repository, "0001-add-login");
   commitFile(repository, file, "one\n");

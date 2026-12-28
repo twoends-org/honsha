@@ -36,7 +36,7 @@ test("the files that the work changes itself are all named", () => {
   const repository = withWork();
   const files = Array.from({ length: 12 }, (_, index) => `p${index + 10}/package.json`);
   for (const file of files) write(repository, file, "{}\n");
-  assert.equal(run(repository, readsLockfiles).packages[0], filesLine(files.join(", ")));
+  assert.equal(run(repository, readsLockfiles).packages[0], filesLine(...files));
 });
 
 test("a branch that shares no commit with the default one is left out", () => {
@@ -55,7 +55,7 @@ test("origin is asked which branches it has now, and none that it lacks is named
   // A branch that the host deleted after it was fetched here.
   mustGit(repository, "fetch", "--quiet", "origin", "elsewhere:refs/remotes/origin/gone");
   const { before, branches } = run(repository, readsLockfiles);
-  assert.deepEqual([before, branches], [[], ["branch   `elsewhere`, on origin: Cargo.lock"]]);
+  assert.deepEqual([before, branches], [[], ["branch   `elsewhere`, on origin: `Cargo.lock`"]]);
   mustGit(repository, "update-ref", "-d", "refs/remotes/origin/gone");
   mustGit(repository, "update-ref", "-d", "refs/remotes/origin/elsewhere");
   // Its new commit comes here, and no ref for it.
@@ -86,9 +86,9 @@ test("many branches with long names stop nothing, and each is named: first the o
   write(repository, "Cargo.lock", "version = 3\n");
   const { before, branches } = run(repository, readsLockfiles);
   assert.deepEqual(before, []);
-  assert.equal(branches[0], "branch   `z`, on origin: Cargo.lock. This change touches Cargo.lock too");
-  assert.equal(branches[1], "branch   `y`, on origin: poetry.lock");
-  assert.equal(branches[2], `branch   \`b100${"x".repeat(56)}…\`, on origin: Cargo.toml`);
+  assert.equal(branches[0], "branch   `z`, on origin: `Cargo.lock`. This change touches `Cargo.lock` too");
+  assert.equal(branches[1], "branch   `y`, on origin: `poetry.lock`");
+  assert.equal(branches[2], `branch   \`b100${"x".repeat(56)}…\`, on origin: \`Cargo.toml\``);
   // The 210, `other`, `y` and `z`.
   assert.equal(branches.length, 213);
 });
@@ -112,7 +112,7 @@ test("a branch that was just merged on the host is held by origin's default bran
   const { repository, origin } = withOrigin();
   mustGit(origin, "switch", "--create", "bot");
   commitFile(origin, "package-lock.json", lockfile({ ms: "2.1.3" }));
-  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   `bot`, on origin: package-lock.json"]);
+  assert.deepEqual(run(repository, readsLockfiles).branches, ["branch   `bot`, on origin: `package-lock.json`"]);
   mustGit(origin, "switch", "main");
   mustGit(origin, "merge", "--quiet", "--no-ff", "--message", "Merge bot", "bot");
   const { before, branches } = run(repository, readsLockfiles);
@@ -128,7 +128,7 @@ test("where origin does not answer its branches are those of the last fetch, wit
   mustGit(repository, "remote", "set-url", "origin", join(origin, "gone"));
   const { before, branches } = run(repository, readsLockfiles);
   assert.match(before.join("\n"), /^warning {2}origin did not answer: /);
-  assert.deepEqual(branches, ["branch   `elsewhere`, on origin: Cargo.lock"]);
+  assert.deepEqual(branches, ["branch   `elsewhere`, on origin: `Cargo.lock`"]);
 });
 
 test("in a project that keeps no work, what is committed on the default branch and not on origin's is the change", () => {
@@ -137,7 +137,7 @@ test("in a project that keeps no work, what is committed on the default branch a
   mustGit(repository, "update-ref", "refs/remotes/origin/main", "main");
   commitFile(repository, "package-lock.json", lockfile({ one: "1.0.0", two: "2.0.0" }));
   const { packages } = run(repository, readsLockfiles);
-  assert.match(packages.join("\n"), /^added +`two` `2\.0\.0` \(`npm`\), in package-lock\.json$/m);
+  assert.match(packages.join("\n"), /^added +`two` `2\.0\.0` \(`npm`\), in `package-lock\.json`$/m);
 });
 
 test("where the module that reads the packages is off, the files are named and the diff is to be read", () => {

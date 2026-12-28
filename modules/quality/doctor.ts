@@ -1,5 +1,5 @@
 // What `honsha doctor` says of a project's checks: which are set, what they hold a change to, and whether a pipeline
-// on the host runs them too.
+// of the host names them too.
 
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -58,7 +58,7 @@ export function qualityLines(project: Project): Line[] {
     ...(project.profile.provider === "none"
       ? []
       : pipelineLines(project.root, settings.verify).map((line) =>
-          onPoint("pipeline", "a pipeline on the host that runs the checks", line),
+          onPoint("pipeline", "a pipeline on the host that names the checks", line),
         )),
   ];
 }

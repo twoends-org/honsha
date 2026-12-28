@@ -123,7 +123,7 @@ test("the questions are of the repository of `origin`, whatever other remotes th
 
   mustGit(repository, "remote", "set-url", "origin", "git@broken:me/hello.git");
   assert.deepEqual(asked(repository, 60, start).readers(), {
-    unknown: "ssh does not say which host `broken` is: config: line 1: Bad configuration option",
+    unknown: "ssh does not say which host `broken` is: `config: line 1: Bad configuration option`",
   });
   assert.deepEqual(told.splice(0), [["ssh -G broken", undefined]]);
 

@@ -77,7 +77,7 @@ export function asked(root: string, seconds?: number, start = spawner): Asking {
   const origin = named(root, start);
   const ask: Ask =
     "why" in origin
-      ? (): Answer => ({ status: null, stdout: "", stderr: origin.why })
+      ? (): Answer => ({ status: null, stdout: "", stderr: "", why: origin.why })
       : asker(start(["gh", "api"], root, { ...origin, ...QUIET }), seconds);
   return {
     readers: () => readersBy(ask),

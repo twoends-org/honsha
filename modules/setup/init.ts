@@ -13,7 +13,7 @@ import {
   ownHookName,
 } from "../../base/git-hooks.ts";
 import { git, hasBranch, mustGit } from "../../base/git.ts";
-import { hosts } from "../../base/host.ts";
+import { hostOf, hosts } from "../../base/host.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { findProjectRoot, holdsProfile, PROFILE_FILE } from "../../base/paths.ts";
 import {
@@ -25,7 +25,16 @@ import {
   type Profile,
   readProfile,
 } from "../../base/profile.ts";
-import { defaultOfOrigin, guardedProject, type Log, refuseInside, SAID_DEFAULT } from "../../base/project.ts";
+import {
+  defaultOfOrigin,
+  guardedProject,
+  type Log,
+  projectAt,
+  refuseInside,
+  SAID_DEFAULT,
+  UnknownDefault,
+} from "../../base/project.ts";
+import { isUnsaid } from "../../base/readers.ts";
 import { modulesOn } from "../../base/registry.ts";
 import { shownBranch, shownName, slashes } from "../../base/text.ts";
 import { elsewhereWords, OLD_HELD, unmoved, UNPLACED } from "./hook-words.ts";
@@ -133,6 +142,23 @@ function hookLine(name: string, title: string, state: HookState, hooksAt: string
   return lines[state];
 }
 
+/**
+ * Asked for at each run, as a hook that waits is, until the folder's own profile says it, or a merged one says `true`:
+ * what is said in the folder and not merged yet waits for the merge, and the person has answered.
+ */
+function waitsForPublic(root: string, profile: Profile): boolean {
+  if (profile.public !== null) return false;
+  try {
+    return isUnsaid(projectAt(root));
+  } catch (error) {
+    // This command alone goes on where the clone does not know which profile was merged: the folder's names the host.
+    if (error instanceof UnknownDefault) return hostOf(profile) === null;
+    throw error;
+  }
+}
+
+const PUBLIC_LINE = `waiting  \`public\` in ${PROFILE_FILE}: the plugin knows no host to ask whether anyone can read the repository. Ask the person, with what else the profile needs of them, and write true or false there. Until that is merged, what is found of the security is committed as its count alone`;
+
 /** In the note that opens each template: a document that still holds it was not written. */
 const TEMPLATE_NOTE = "delete this note once the file holds real content";
 
@@ -214,9 +240,11 @@ export function init(
   const on = modulesOn({ modulesOff: guardedProject(root).modulesOff });
   for (const { name, title } of on.flatMap(({ gitHooks }) => gitHooks ?? []))
     log(hookLine(name, title, ensureHook(root, name, hooks, hooksHere), hooksAt));
+  const profile = readProfile(root);
+  if (waitsForPublic(root, profile)) log(PUBLIC_LINE);
   if (!joined && added === 0) return;
   log("");
-  const { begins } = keeperOf({ root, profile: readProfile(root) });
+  const { begins } = keeperOf({ root, profile });
   log(
     `Next, in ${relative(process.cwd(), root) || "this folder"}: what was created is a change like any other. ${begins}.`,
   );

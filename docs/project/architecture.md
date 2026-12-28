@@ -65,8 +65,9 @@
 8. What else a change could say of its own reading is held too (`readingFor` in `base/project.ts`): the model and the
    effort of its reviewers are the merged profile's, or the plugin's own where none was merged, and what is found of the
    security stays out of the commits where either profile gives a reason, or the host: the merged one's, else the
-   change's own. That not everyone can read the repository counts where both profiles say it, so a change that joins
-   does not say it alone. The checks are the change's own, since what it holds may need them: where they are not the
+   change's own. Where there is no host to ask and the two do not both say who can read the repository, it counts as one
+   that anyone can, also where git knows no remote. That not everyone can read it counts where both profiles say it, so a
+   change that joins does not say it alone. The checks are the change's own, since what it holds may need them: where they are not the
    merged ones it is said to the reviewers and to the person (`checkedOtherwise` in `modules/quality/settings.ts`).
 
 `dev/shape.test.ts` holds the first two, and the fourth in the scripts alone; `dev/hosts.test.ts` and `dev/without.test.ts`
@@ -106,8 +107,9 @@ Each stops a mistake, and something gets past each.
 
 - A session reads what the plugin prints, and whoever makes a branch chooses its name, which may be a sentence: it is shown
   as code, on one line and cut (`shownBranch` in `base/text.ts`). The name of a file is shown on one line, with what is not
-  seen escaped (`shownName`). What others wrote on the host, in a database or in what a package manager reads, as the title
-  of an alert, the name of a package or a line of the list of what can be updated, is shown as code and cut (`asData`).
+  seen escaped (`shownName`), and as code too beside what is shown so. What others wrote on the host, in a database or in
+  what a package manager reads, as the title of an alert, the name of a package or a line of the list of what can be
+  updated, is shown as code and cut (`asData`), and so is the error of the host's program.
 
 What the host has to enforce, `honsha doctor` says as far as it can see, and `honsha host apply` puts right, from the
 person's terminal alone. A host's module reads and writes each setting (`Settings` in `base/module.ts`), and `modules/setup/`

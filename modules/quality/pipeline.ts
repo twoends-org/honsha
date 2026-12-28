@@ -1,4 +1,4 @@
-// Whether the pipelines of the repository run the project's checks, as `honsha doctor` says it.
+// Whether the pipelines of the repository name the project's checks, as `honsha doctor` says it.
 
 import { PROFILE_FILE } from "../../base/paths.ts";
 import { asCode } from "../../base/text.ts";
@@ -21,6 +21,9 @@ function takesFromProfile({ file, text }: Pipeline): boolean {
       .some((code) => code.includes(PROFILE_FILE) && /\.verify\b/.test(code))
   );
 }
+
+/** A step may be turned off, and stand in the text all the same. */
+const BY_TEXT = "by its text alone: what it runs is seen on the host";
 
 /**
  * The pipelines are read as text, so one that runs a check under another form is not seen, but for YAML that takes the
@@ -45,12 +48,10 @@ export function pipelineLine(
     ),
   ];
   if (pipelines.some(takesFromProfile))
-    return [
-      `ok       a pipeline of the repository runs the commands of \`verify\`, which it reads from \`${PROFILE_FILE}\``,
-      ...unknown,
-    ];
-  const run = verify.filter((command) => pipelines.some(({ text }) => text.includes(command)));
-  if (run.length > 0) return [`ok       a pipeline of the repository runs ${run.map(asCode).join(", ")}`, ...unknown];
+    return [`ok       a pipeline of the repository names \`verify\` of \`${PROFILE_FILE}\`, ${BY_TEXT}`, ...unknown];
+  const named = verify.filter((command) => pipelines.some(({ text }) => text.includes(command)));
+  if (named.length > 0)
+    return [`ok       a pipeline of the repository names ${named.map(asCode).join(", ")}, ${BY_TEXT}`, ...unknown];
   if (unknown.length > 0) return unknown;
   if (pipelines.length > 0) {
     return [

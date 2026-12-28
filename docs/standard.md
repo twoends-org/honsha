@@ -20,7 +20,7 @@ A setting of the host is given up once the default branch says so.
 | `folders`        | Any other document straight in `docs/`, in no folder of its own. Of a research stays the decision with its reason                                                                                       | A document in a folder of its own is not found, and grows old there      |
 | `knowledge`      | What the sessions learnt, in `docs/project/` or in a lesson, and nothing in the notes that Claude Code keeps on one machine                                                                             | Another machine, and another person, do not have those notes             |
 | `coverageReport` | A coverage report in LCOV, written by a command of `verify`                                                                                                                                             | The tests are held to the lines that a change adds                       |
-| `pipeline`       | A pipeline on the host that runs the project's checks                                                                                                                                                   | A change made without the plugin passes them too                         |
+| `pipeline`       | A pipeline on the host that runs the project's checks: the doctor looks whether its text names them, and not what it runs                                                                               | A change made without the plugin passes them too                         |
 | `sensitivePaths` | The paths whose changes are always read for security: sign-in, permissions, money, personal data                                                                                                        | The names of the files alone do not tell them                            |
 | `outdated`       | The command of the package manager that lists what can be updated                                                                                                                                       | The review of the upkeep proposes the updates                            |
 | `exactVersions`  | Each dependency at one version, and at no range, also where the package is of the repository itself                                                                                                     | No version comes in that nobody chose                                    |
@@ -42,4 +42,5 @@ A setting of the host is given up once the default branch says so.
   language has them.
 - **The reviews** come every 30 days for the security and the upkeep, and every 90 for the quality: `securityAssessmentDays`,
   `upkeepReviewDays` and `qualityAssessmentDays` change that, and 0 asks for no assessment.
-- **Who can read the repository** is said in the profile (`public`).
+- **Who can read the repository** is said in the profile (`public`). `honsha init` and `honsha doctor` ask for it where the
+  plugin knows no host that could say it, also where there is no remote.

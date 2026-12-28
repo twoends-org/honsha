@@ -130,12 +130,6 @@ export function asSection(card: string, prefix: string): string {
   return card.trim().replace(/^# /, `# ${prefix}`).replace(/^#/gm, "##");
 }
 
-/**
- * What is not seen is shown escaped: a control character could move a terminal, or end the line where a reader of lines
- * would take what follows for another, as the doctor's `ok`.
- */
-export const firstOf = (text: string): string => escaped(text.split(/\r?\n/)[0] ?? "");
-
 /** The mark that opens an item. `itemsOf` takes a bullet away and leaves a number, by which readers name the item. */
 export const ITEM = /^(?:[-*+]|\d{1,9}[.)])\s+\S/;
 

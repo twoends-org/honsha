@@ -5,13 +5,14 @@ import { relative } from "node:path";
 import { asList, asObject, asText, parseObject } from "../../base/json.ts";
 import type { Package } from "../../base/module.ts";
 import { scanPackages } from "./scan.ts";
-import { slashes } from "../../base/text.ts";
+import { asCode, slashes } from "../../base/text.ts";
 
 /** `keep` is the folder that keeps what the scanner printed. */
 export function packagesIn(tree: string, keep: string, scan = scanPackages): Package[] | { why: string } {
   const { state, detail, log } = scan(tree, keep);
   if (state === "nothing") return [];
-  if (state === "failed") return { why: `osv-scanner did not run to its end (${detail}): \`${log}\`` };
+  if (state === "failed")
+    return { why: `osv-scanner did not run to its end (${detail})${log === null ? "" : `: ${asCode(log)}`}` };
   if (log === null) return { why: detail };
   // The scanner names a file by its whole path, and a temporary folder is often reached through a link, or written in a
   // short form: both paths are resolved.

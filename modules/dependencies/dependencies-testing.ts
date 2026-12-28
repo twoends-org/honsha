@@ -83,7 +83,9 @@ export function run(repository: string, scan: Scan): { before: string[]; branche
 
 export const NO_BRANCH = "none     no other branch changes one";
 
-export const filesLine = (files: string): string =>
-  `files    ${files}, and no other that the scanner reads or that has the usual name of a file of dependencies`;
+export const asFiles = (...files: string[]): string => files.map((file) => `\`${file}\``).join(", ");
+
+export const filesLine = (...files: string[]): string =>
+  `files    ${asFiles(...files)}, and no other that the scanner reads or that has the usual name of a file of dependencies`;
 
 export const branchesOf = (repository: string): string[] => run(repository, readsLockfiles).branches;

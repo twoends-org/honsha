@@ -1,14 +1,13 @@
 // Who can read the repository, as its host or the profile says it, and what follows for what is written in it.
 
-import { git } from "./git.ts";
 import { hostOf } from "./host.ts";
 import type { Host, Said } from "./module.ts";
 import { guardedIn } from "./profile.ts";
 import { mergedProfile, type Project } from "./project.ts";
 
 /**
- * What a round and an assessment keep of the host's answer. `unknown`: it could not be asked. `unsaid`: the plugin does
- * not know the host, and the profile does not say it either.
+ * What a round and an assessment keep of the host's answer. `unknown`: it could not be asked. `unsaid`: the plugin
+ * knows no host to ask, and the profile does not say it either.
  */
 export type ReadersKept = "anyone" | "some" | "unknown" | "unsaid";
 
@@ -18,7 +17,7 @@ export const isReadersKept = (value: unknown): value is ReadersKept =>
 /**
  * Why what a security reviewer or assessor found is committed as its count alone, in words that follow `since`, or null
  * where it is committed whole. What is not known is taken as if anyone could read the repository; `readers` is
- * undefined where `readersFor` gives it so.
+ * undefined where nobody was to be asked, which says nothing where the profile does not say it either.
  */
 export function heldBecause(saidPublic: boolean | null, readers: ReadersKept | undefined): string | null {
   if (saidPublic) return "anyone can read this repository (`public` in `honsha.json`, or in the one merged before it)";
@@ -26,7 +25,7 @@ export function heldBecause(saidPublic: boolean | null, readers: ReadersKept | u
   if (readers === "unknown") {
     return "the repository's host could not be asked who can read it, and what is not known is taken as if anyone could";
   }
-  if (readers === "unsaid") {
+  if (readers === "unsaid" || (readers === undefined && saidPublic === null)) {
     return "the profile here and a merged one do not both say whether anyone can read this repository (`public`), and what is not known is taken as if anyone could";
   }
   return null;
@@ -44,35 +43,24 @@ function hostToAsk({ root, profile }: Project): Host | null {
 export const askReaders = (project: Project): Readers | undefined => hostToAsk(project)?.asked(project.root).readers();
 
 /**
- * Whether git answers for a remote called `origin`. It does for one that only its old files describe too, and for one of
- * which the repository sets a key and no address.
+ * Whether the person has to say who can read the repository: a `true` of either profile says it, and a `false` only
+ * where both hold it. A profile that names no host is no word on it, also where git knows no remote: one can be written
+ * where the plugin does not see it, or be added later.
  */
-export const hasOrigin = (root: string): boolean => git(root, "remote", "get-url", "origin") !== null;
+export const isUnsaid = (project: Project): boolean => project.profile.public === null && hostToAsk(project) === null;
 
 /**
- * Whether any configuration that git reads here gives a remote an address, by whatever name: `git remote` alone also
- * names one that has none. Where git does not say, there is one: `git config` ends with an error where it finds nothing
- * too, so `git remote` tells the two apart.
- */
-export const hasRemoteAddress = (root: string): boolean =>
-  git(root, "remote") === null ||
-  git(root, "config", "--name-only", "--get-regexp", "^remote\\..*\\.(push)?url$") !== null;
-
-/**
- * Undefined where the profile says that anyone can read the repository, or where the plugin knows no host to ask and the
- * repository counts as private. It counts so where both profiles say that not everyone can read it, or where the profile
- * names no host and there is neither an `origin` nor the address of another remote: a profile may be older than these.
+ * Undefined where nothing is to be asked: the profile says that anyone can read the repository, or the plugin knows no
+ * host to ask and both profiles say that not everyone can.
  */
 export function readersFor(project: Project, ask = askReaders): Readers | "unsaid" | undefined {
-  const { root, profile } = project;
-  if (profile.public === true) return undefined;
-  if (hostToAsk(project) !== null) return ask(project);
-  const elsewhere = profile.provider !== "none" || hasOrigin(root) || hasRemoteAddress(root);
-  return elsewhere && profile.public === null ? "unsaid" : undefined;
+  if (project.profile.public === true) return undefined;
+  if (isUnsaid(project)) return "unsaid";
+  return hostToAsk(project) === null ? undefined : ask(project);
 }
 
 export const UNSAID =
-  "warning  the profile here and a merged one do not both say whether anyone can read this repository, and the plugin does not know its host. The person says it, `public` true or false, and has that merged";
+  "warning  the profile here and a merged one do not both say whether anyone can read this repository, and the plugin knows no host of it to ask. The person says it, `public` true or false, and has that merged";
 
 export const keptReaders = (readers: Readers | "unsaid"): ReadersKept =>
   typeof readers === "string" ? readers : "unknown";

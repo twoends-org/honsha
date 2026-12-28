@@ -82,7 +82,7 @@ export function qualityAnswer(commit: string, seen = "none"): string {
 
 /** The project holds a file that its path marks as sensitive. */
 export function assessed(kinds: string[] = [], more: object = {}): { repository: string; head: string; shown: string } {
-  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], ...more });
+  const repository = joinedProject({ verify: ['node -e "process.exit(0)"'], public: false, ...more });
   commitFile(repository, "auth.js", "export const ok = true;\n");
   const head = mustGit(repository, "rev-parse", "HEAD");
   const shown = capture((log) => assess(repository, kinds, NOW, log));

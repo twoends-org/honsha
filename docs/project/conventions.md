@@ -20,7 +20,8 @@
   lesson's form in the module that reads them; a command's arguments in its `module.ts`. A text of a file that a command
   prints goes through `oneLine` or `shownName` of `base/text.ts`: it opens no line of the plugin's own. One that the host
   or a database gives goes through `asData` there, and so do the name and the version of a package and a line that a
-  package manager prints, but in a key that other programs read; and the error of the host's program through `firstOf`.
+  package manager prints, but in a key that other programs read; and the error of the host's program, by `unknownBy` of
+  `base/host.ts`.
 
 ## Commits
 

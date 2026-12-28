@@ -2,7 +2,7 @@
 // asks before it changes a file that two works cannot change at once.
 
 import { askingOrigin, attributesPassedOver, gitValue, mustDiffNames, mustGit, tryGit } from "../../base/git.ts";
-import { inParts } from "../../base/text.ts";
+import { asData, inParts } from "../../base/text.ts";
 
 export interface OtherBranch {
   /** Where it is: `here`, `on origin`, or both. */
@@ -11,7 +11,7 @@ export interface OtherBranch {
   files: Set<string>;
   /** Those of them that git could not join by itself. */
   conflicts: Set<string>;
-  /** Why git could not say what the merge changes, or null where it could. */
+  /** Why git could not say what the merge changes, as it is shown: git's words as data. Null where it could. */
   unknown: string | null;
 }
 
@@ -74,6 +74,8 @@ export function keptOfOrigin(root: string): Tip[] {
   return tipsUnder(root, ORIGIN).filter(({ name }) => name !== "HEAD");
 }
 
+const SHALLOW = "this clone is shallow, and does not hold where the branch parted: `git fetch --unshallow`";
+
 /** What git says of a merge that it made or that has conflicts: the tree that comes of it, then the files in conflict. */
 const MERGED = /^[0-9a-f]{40,}\0/;
 
@@ -90,7 +92,7 @@ function mergeOf(root: string, attributes: string, held: string, commit: string)
     // Git ends with an error and says nothing where there is none.
     if (shared.ok || shared.output !== "") throw new Error(output);
     if (mustGit(root, "rev-parse", "--is-shallow-repository") === "false") return null;
-    throw new Error("this clone is shallow, and does not hold where the branch parted: `git fetch --unshallow`");
+    return { files: new Set(), conflicts: new Set(), unknown: SHALLOW };
   }
   // Each name ends with NUL, and what follows the last one is a warning of git's.
   const [tree = "", ...conflicts] = output.split("\0").slice(0, -1);
@@ -121,7 +123,7 @@ export function branchesThatChange(
     } catch (error) {
       // Whoever pushes a branch chooses what is in it: one that git cannot merge is named, and stops no other.
       const [why = ""] = (error instanceof Error ? error.message : String(error)).split("\n");
-      return { files: new Set(), conflicts: new Set(), unknown: why };
+      return { files: new Set(), conflicts: new Set(), unknown: asData(why) };
     }
   };
   const here = tipsUnder(root, "refs/heads/");

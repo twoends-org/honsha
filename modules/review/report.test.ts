@@ -33,7 +33,8 @@ test("what a security reader found is held where the profile says public, and wh
     "anyone can read this repository on its host, which the profile does not say",
   );
   assert.match(heldBecause(false, "unknown") ?? "", /^the repository's host could not be asked who can read it/);
-  assert.match(heldBecause(null, "unsaid") ?? "", /^the profile here and a merged one do not both say whether/);
+  for (const none of ["unsaid", undefined] as const)
+    assert.match(heldBecause(null, none) ?? "", /^the profile here and a merged one do not both say whether/);
   // `undefined` is a host that was not asked, as off GitHub.
   assert.equal(heldBecause(false, undefined), null);
   assert.equal(heldBecause(false, "some"), null);

@@ -5,7 +5,7 @@ import type { Host, HostProgram } from "./module.ts";
 import { spawnSync, type SpawnSyncReturns, gitStarterEnvironment } from "./programs.ts";
 import { allModules } from "./registry.ts";
 import { withoutSubstituted, runs, type ShellCommand, SUBSTITUTED } from "./shell-line.ts";
-import { firstOf } from "./text.ts";
+import { asData, oneLine } from "./text.ts";
 
 export const hosts = (): (Host & { name: string })[] =>
   allModules().flatMap(({ name, host }) => (host === undefined ? [] : [{ name, ...host }]));
@@ -53,6 +53,11 @@ export interface Answer {
   status: number | null;
   stdout: string;
   stderr: string;
+  /**
+   * Why it was not asked, or was not waited for any longer, in the plugin's own words: absent where neither is so. It is
+   * shown as plain text, on one line, so what others wrote stands in it by `asData` alone.
+   */
+  why?: string;
 }
 
 export type Ask = (args: string[], input?: string) => Answer;
@@ -82,7 +87,7 @@ export function asker(
   seconds = HOST_SECONDS,
 ): Ask {
   const deadline = Date.now() + seconds * 1000;
-  const silent: Answer = { status: null, stdout: "", stderr: `it gave no answer within ${seconds} seconds` };
+  const silent: Answer = { status: null, stdout: "", stderr: "", why: `it gave no answer within ${seconds} seconds` };
   let gaveUp = false;
   return (args, input) => {
     const left = deadline - Date.now();
@@ -113,11 +118,17 @@ export function isPipeline(path: string): boolean {
   return PIPELINE_FILE.test(path) || (HOST_FOLDER.test(path) && /\.ya?ml$/.test(path));
 }
 
+/** The first line of the error that the program ended with, as it wrote it: to look into, and never to show. */
+export const errorOf = ({ status, stderr }: Answer): string =>
+  status === 0 ? "" : (stderr.trim().split(/\r?\n/)[0] ?? "");
+
 /**
- * Why an answer that failed, or that was not understood, says nothing. What the program printed is no reason: it is the
- * answer or a part of it, and may hold words that others chose, or what is not to be told here, as an alert.
+ * Why an answer that failed, or that was not understood, says nothing: the program's error, shown as data. What it
+ * printed is no reason: it is the answer or a part of it, and may hold what is not to be told here, as an alert.
  */
-export function unknownBy({ status, stderr }: Answer): { unknown: string } {
-  if (status === 0) return { unknown: "it gave an answer in a form that the plugin does not read" };
-  return { unknown: firstOf(stderr.trim()) || "it gave no answer" };
+export function unknownBy(answer: Answer): { unknown: string } {
+  if (answer.why !== undefined) return { unknown: oneLine(answer.why) };
+  if (answer.status === 0) return { unknown: "it gave an answer in a form that the plugin does not read" };
+  const error = errorOf(answer);
+  return { unknown: error === "" ? "it gave no answer" : asData(error) };
 }

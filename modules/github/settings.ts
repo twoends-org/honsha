@@ -1,6 +1,6 @@
 // The settings of a repository on GitHub that the plugin wants: how each is read, and how it is put right.
 
-import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
+import { type Answer, type Ask, errorOf, unknownBy } from "../../base/host.ts";
 import { isObject } from "../../base/json.ts";
 import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base/module.ts";
 
@@ -73,7 +73,7 @@ export const readersBy = (ask: Ask): Said<"anyone" | "some"> =>
 /** `refused` where the repository's plan leaves it out, which GitHub says in these words. */
 function notDone(answer: Answer): NotDone {
   const why = unknownBy(answer);
-  return /\bupgrade to github\b.*\bHTTP 403\b/i.test(why.unknown) ? { refused: why.unknown } : why;
+  return /\bupgrade to github\b.*\bHTTP 403\b/i.test(errorOf(answer)) ? { refused: why.unknown } : why;
 }
 
 const known = (why: NotDone): Unknown => ("refused" in why ? { unknown: why.refused } : why);
@@ -133,7 +133,7 @@ function send(host: Remembering, method: string, path: string, body?: object): N
   const answer = body === undefined ? host.write(args) : host.write([...args, "--input", "-"], JSON.stringify(body));
   if (answer.status === 0) return null;
   const why = notDone(answer);
-  if ("refused" in why || !/\bHTTP 40[34]\b/.test(why.unknown) || administers(host) !== "no") return why;
+  if ("refused" in why || !/\bHTTP 40[34]\b/.test(errorOf(answer)) || administers(host) !== "no") return why;
   return {
     unknown: `${why.unknown}: ${CHANGES_ACCOUNT}`,
   };
@@ -304,10 +304,10 @@ function classicOf(host: Remembering, branch: string): { protection: Record<stri
   const held = parsed(answer);
   if (isObject(held)) return { protection: held };
   const why = notDone(answer);
-  if (/\bBranch not protected\b/i.test("unknown" in why ? why.unknown : "")) return { protection: null };
+  if (/\bBranch not protected\b/i.test(errorOf(answer))) return { protection: null };
   // Only an administrator reads the protection; whether there is any, everyone who reads the repository does.
   if (either(read(at, "--jq", ".protected"), "yes", "no") === "no") return { protection: null };
-  return "unknown" in why && /\bHTTP 404\b/.test(why.unknown) && administers(host) === "no" ? HIDDEN : why;
+  return "unknown" in why && /\bHTTP 404\b/.test(errorOf(answer)) && administers(host) === "no" ? HIDDEN : why;
 }
 
 interface Given {
@@ -496,7 +496,7 @@ function writeRules(host: Remembering, ref: string, wanted: WantedRule[]): NotDo
 
 /** GitHub says so to a user who does not administer the repository too. */
 export const saysOff = (list: Answer): boolean =>
-  list.status !== 0 && /\balerts are disabled for this repository\b.*\bHTTP 403\b/i.test(unknownBy(list).unknown);
+  /\balerts are disabled for this repository\b.*\bHTTP 403\b/i.test(errorOf(list));
 
 /**
  * GitHub answers "not found" both where the alerts are off and to a user who does not administer the repository, and
@@ -507,7 +507,7 @@ export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Ans
   // GitHub says that they are on by an answer that holds nothing.
   if (alerts.status === 0) return alerts.stdout.trim() === "" ? "yes" : unknownBy(alerts);
   const why = notDone(alerts);
-  if ("refused" in why || !/\bHTTP 404\b/.test(why.unknown)) return why;
+  if ("refused" in why || !/\bHTTP 404\b/.test(errorOf(alerts))) return why;
   const rightsSay = either(rights(), "yes", "no");
   if (rightsSay === "yes") return "no";
   const listed = list();

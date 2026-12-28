@@ -2,7 +2,16 @@
 // another version, the indirect ones too. One that comes from another place at the same version is no difference here.
 
 import type { Package } from "../../base/module.ts";
-import { asData, shownName } from "../../base/text.ts";
+import { asCode, asData, shownName } from "../../base/text.ts";
+
+/** Whoever makes a branch chooses how long the names of its files are. */
+const MOST_SIGNS = 200;
+
+/** Cut in the middle, since the end of a path names the file. */
+export const shownFile = (path: string): string =>
+  asCode(
+    shownName(path.length > MOST_SIGNS ? `${path.slice(0, MOST_SIGNS / 2)}…${path.slice(-MOST_SIGNS / 2)}` : path),
+  );
 
 function versionsOf(packages: Package[]): Map<string, { of: Package; versions: Set<string> }> {
   const held = new Map<string, { of: Package; versions: Set<string> }>();
@@ -22,7 +31,7 @@ const versionsShown = (versions: Set<string>): string =>
     .join(", ");
 
 const line = (word: string, { file, ecosystem, name }: Package, versions: string): string =>
-  `${word.padEnd(9)}${asData(name)} ${versions} (${asData(ecosystem)}), in ${shownName(file)}`;
+  `${word.padEnd(9)}${asData(name)} ${versions} (${asData(ecosystem)}), in ${shownFile(file)}`;
 
 /** A file is the unit: a package that one lockfile held already and another now holds too is added to that one. */
 export function packageLines(before: Package[], after: Package[]): string[] {

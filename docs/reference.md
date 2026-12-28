@@ -95,8 +95,9 @@ The model and the effort of `review`, in `activities`, count once they are merge
 the merged profile says, and in a project that joins as the plugin does by itself. And anyone can read the repository,
 for what is committed of its security, where the merged profile or the change's own says so (`public`), and it is not
 known where either leaves the key out, or none was merged: a `false` counts once it is merged. Its host is asked where
-either names one. Of `verify` and the coverage the change's own count, and where they are not the merged ones, the
-reviewers and you are told.
+either names one. Where neither does, what is not known counts as if anyone could read it, also in a repository with no
+remote. Of `verify` and the coverage the change's own count, and where they are not the merged ones, the reviewers and
+you are told.
 
 Another `defaultBranch` counts once it is merged too: until it is merged a change is read against the one before. The
 one before is looked for on origin's own default branch, or with no origin on `main` or `master`: `honsha doctor` says

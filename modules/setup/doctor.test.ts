@@ -611,11 +611,17 @@ test("of a project on GitHub it says whether the host protects the default branc
   assert.match(text, /^missing {2}a pipeline on the host that runs the project's checks: the repository holds none/m);
 
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: pnpm test\n");
-  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `pnpm test`$/m);
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository names `pnpm test`, by its text alone: what it runs is seen on the host$/m,
+  );
   commitFile(project, ".github/workflows/check.yml", "steps:\n  - run: jq -r '.verify[]' honsha.json | sh -e\n");
-  assert.match(shown(project), /^ok {7}a pipeline of the repository runs the commands of `verify`, which it reads/m);
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository names `verify` of `honsha\.json`, by its text alone/m,
+  );
   // The path of a temporary folder may hold any letters, so it is taken out before the words are looked for.
-  const hostless = joinedProject({ verify: ["pnpm test"] });
+  const hostless = joinedProject({ verify: ["pnpm test"], public: false });
   const told = shown(hostless).replace(hostless.replaceAll("\\", "/"), "<the project>");
   assert.match(told, /^In this project, <the project>:$/m);
   assert.doesNotMatch(told, /GitHub|\bgh\b|pipeline|host/);
@@ -624,7 +630,10 @@ test("of a project on GitHub it says whether the host protects the default branc
 test("it finds a pipeline whose name git would quote, by the name that git holds", () => {
   const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
   commitFile(project, ".github/workflows/check\u007f.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
-  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository names `mvn verify`, by its text alone: what it runs is seen on the host$/m,
+  );
 });
 
 const unread = (name: string): RegExp =>
@@ -644,7 +653,7 @@ test("a pipeline that git tracks and the working folder lacks is said as a line,
   commitFile(project, ".gitlab-ci.yml", "check:\n  script:\n    - mvn verify\n");
   assert.match(
     shown(project),
-    /^ok {7}a pipeline of the repository runs `mvn verify`\nunknown {2}whether \.github\/workflows\/check\.yml runs/m,
+    /^ok {7}a pipeline of the repository names `mvn verify`, .+\nunknown {2}whether \.github\/workflows\/check\.yml runs/m,
   );
 
   const quoted = joinedProject({ provider: "other", verify: ["mvn verify"] });
@@ -658,10 +667,25 @@ test("a pipeline that git tracks and the working folder lacks is said as a line,
   assert.doesNotMatch(shown(unchecked), /pipeline|whether \.github/);
 });
 
+test("the point of a pipeline that the person gave up is called by what the doctor looks for", () => {
+  const project = joinedProject({
+    provider: "other",
+    verify: ["mvn verify"],
+    pointsOff: { pipeline: "The host runs none." },
+  });
+  assert.match(
+    shown(project),
+    /^off {6}a pipeline on the host that names the checks: the person gave it up \(`pipeline`\): `The host runs none\.`$/m,
+  );
+});
+
 test("a pipeline behind a link is read through none: it is named, and whether it runs the checks is not known", () => {
   const project = joinedProject({ provider: "other", verify: ["mvn verify"] });
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
-  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository names `mvn verify`, by its text alone: what it runs is seen on the host$/m,
+  );
   // A junction, which Windows lets anyone make; elsewhere a link to a folder.
   const outside = join(temporaryFolder(), "workflows");
   renameSync(join(project, ".github", "workflows"), outside);
@@ -671,7 +695,7 @@ test("a pipeline behind a link is read through none: it is named, and whether it
     text,
     /\nunknown {2}whether \.github\/workflows\/check\.yml runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none$/m,
   );
-  assert.doesNotMatch(text, /a pipeline of the repository runs|^missing {2}a pipeline on the host/m);
+  assert.doesNotMatch(text, /a pipeline of the repository names|^missing {2}a pipeline on the host/m);
 });
 
 test("of a project on another host it says what it cannot ask, and reads the pipelines that the repository holds", () => {
@@ -686,7 +710,10 @@ test("of a project on another host it says what it cannot ask, and reads the pip
   assert.doesNotMatch(text, /gh: |GitHub protects/);
 
   commitFile(project, ".gitlab-ci.yml", "check:\n  script:\n    - mvn verify\n");
-  assert.match(shown(project), /^ok {7}a pipeline of the repository runs `mvn verify`$/m);
+  assert.match(
+    shown(project),
+    /^ok {7}a pipeline of the repository names `mvn verify`, by its text alone: what it runs is seen on the host$/m,
+  );
 });
 
 test("what it says in a project has its two headings, and a line in another form is refused by the tests", () => {

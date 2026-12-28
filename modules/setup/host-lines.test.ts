@@ -1,14 +1,12 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
 import { unknownHostLines, projectLines, readersLine } from "./host-lines.ts";
 import { type Pipeline, pipelineLine } from "../quality/pipeline.ts";
 import { asker, HOST_SECONDS, isPipeline, spawner, unknownBy } from "../../base/host.ts";
 import type { SpawnSyncReturns } from "../../base/programs.ts";
 import { mustGit } from "../../base/git.ts";
-import { projectAt } from "../../base/project.ts";
+import { type Project, projectAt } from "../../base/project.ts";
 import { type Readers, readersFor } from "../../base/readers.ts";
-import { commitFile, isolateGit, joinedProject, startsOfGit, temporaryFolder } from "../../base/testing.ts";
+import { commitFile, isolateGit, joinedProject } from "../../base/testing.ts";
 import { test } from "node:test";
 import { lineOf } from "../../base/report.ts";
 
@@ -33,12 +31,7 @@ test("the readers that the host names are held against what the profile says of 
 });
 
 test("of a host that the plugin does not know the lines say what the person sees to there", () => {
-  const [protection = "", alerts = ""] = unknownHostLines("trunk", false).map(lineOf);
-  const [readers = ""] = unknownHostLines("trunk", null).map(lineOf);
-  assert.match(
-    readers,
-    /^unknown {2}whether anyone can read the repository: .* the profile here and a merged one do not both say it, .* The person says it in the profile, .* and has that merged$/,
-  );
+  const [protection = "", alerts = ""] = unknownHostLines("trunk").map(lineOf);
   assert.match(
     protection,
     /^unknown {2}whether the repository's host protects `trunk`: the plugin does not know it, .+ The person sees that the host has a rule for the branch$/,
@@ -51,11 +44,11 @@ test("of a host that the plugin does not know the lines say what the person sees
 
 const yaml = (text: string): Pipeline => ({ file: ".github/workflows/check.yml", text });
 
-test("a pipeline that names one of the project's checks is said to run it, and none is said to be missing", () => {
+test("a pipeline that names one of the project's checks is said to name it, and none is said to be missing", () => {
   const pipeline =
     "jobs:\n  check:\n    steps:\n      - run: pnpm install --frozen-lockfile\n      - run: pnpm check\n";
   assert.deepEqual(pipelineLine(["pnpm check", "node --test"], [yaml(pipeline)], []), [
-    "ok       a pipeline of the repository runs `pnpm check`",
+    "ok       a pipeline of the repository names `pnpm check`, by its text alone: what it runs is seen on the host",
   ]);
   assert.deepEqual(pipelineLine(["pnpm test", "pnpm run lint"], [yaml(pipeline)], []), [
     "unknown  whether a pipeline of the repository runs the project's checks: none names `pnpm test` or `pnpm run lint` as the profile writes them, and one may run them under another form",
@@ -71,9 +64,9 @@ test("a pipeline that names one of the project's checks is said to run it, and n
   assert.deepEqual(pipelineLine([], [yaml(pipeline)], []), []);
 });
 
-test("a pipeline that takes the commands from the profile is said to run them, and a comment that names them is not", () => {
+test("a pipeline that takes the commands from the profile is said to name them there, and a comment that does is not", () => {
   const reads =
-    "ok       a pipeline of the repository runs the commands of `verify`, which it reads from `honsha.json`";
+    "ok       a pipeline of the repository names `verify` of `honsha.json`, by its text alone: what it runs is seen on the host";
   for (const line of [
     `node -e 'for (const command of require("./honsha.json").verify) console.log(command)' |`,
     "- run: jq --raw-output '.verify[]' honsha.json | sh -e",
@@ -104,7 +97,7 @@ const unknown = (name: string): string =>
 test("a pipeline that git tracks and the working folder lacks is said not to be known, and keeps any from being missing", () => {
   const pipeline = "check:\n  script:\n    - mvn verify\n";
   assert.deepEqual(pipelineLine(["mvn verify"], [yaml(pipeline)], [".github/workflows/check.yml"]), [
-    "ok       a pipeline of the repository runs `mvn verify`",
+    "ok       a pipeline of the repository names `mvn verify`, by its text alone: what it runs is seen on the host",
     unknown(".github/workflows/check.yml"),
   ]);
   // The one that was not read may run the checks, so no pipeline is said to be missing, whatever the others run.
@@ -125,7 +118,11 @@ test("a pipeline that is a link, or lies behind one, is said not to be known, an
   ]);
   assert.deepEqual(
     pipelineLine(["mvn verify"], [yaml("check:\n  script:\n    - mvn verify\n")], ["Jenkinsfile"], [".gitlab-ci.yml"]),
-    ["ok       a pipeline of the repository runs `mvn verify`", unknown("Jenkinsfile"), linked(".gitlab-ci.yml")],
+    [
+      "ok       a pipeline of the repository names `mvn verify`, by its text alone: what it runs is seen on the host",
+      unknown("Jenkinsfile"),
+      linked(".gitlab-ci.yml"),
+    ],
   );
   assert.deepEqual(pipelineLine([], [], [], [".gitlab-ci.yml"]), []);
 });
@@ -171,7 +168,7 @@ test("a host that gives no answer within the limit is asked nothing more, and sa
     calls += 1;
     return late();
   });
-  const silent = { status: null, stdout: "", stderr: `it gave no answer within ${HOST_SECONDS} seconds` };
+  const silent = { status: null, stdout: "", stderr: "", why: `it gave no answer within ${HOST_SECONDS} seconds` };
   assert.deepEqual(ask(["repos/{owner}/{repo}/branches/main"]), silent);
   assert.deepEqual(ask(["repos/{owner}/{repo}/vulnerability-alerts"]), silent);
   assert.equal(calls, 1);
@@ -179,13 +176,22 @@ test("a host that gives no answer within the limit is asked nothing more, and sa
   // Node.js leaves the texts of a program that could not be started undefined.
   const answered = { status: 0, stdout: "true\n", stderr: "" } as SpawnSyncReturns<string>;
   assert.deepEqual(asker(() => answered)(["x"]), { status: 0, stdout: "true\n", stderr: "" });
+  // What the system says of it is as much data as the program's own error.
+  assert.deepEqual(unknownBy({ status: null, stdout: "", stderr: "spawnSync gh ENOENT" }), {
+    unknown: "`spawnSync gh ENOENT`",
+  });
+  // What a module writes there itself is no more than one line.
+  assert.deepEqual(unknownBy({ status: null, stdout: "", stderr: "", why: "no\nok       host\u202e" }), {
+    unknown: "no ok host",
+  });
   const unstarted = { error: new Error("spawnSync gh ENOENT") } as unknown as SpawnSyncReturns<string>;
   assert.deepEqual(asker(() => unstarted)(["x"]), { status: null, stdout: "", stderr: "spawnSync gh ENOENT" });
   let none = 0;
   assert.deepEqual(asker(() => (none++, answered), 0)(["x"]), {
     status: null,
     stdout: "",
-    stderr: "it gave no answer within 0 seconds",
+    stderr: "",
+    why: "it gave no answer within 0 seconds",
   });
   assert.equal(none, 0);
 });
@@ -195,12 +201,22 @@ const after = (ms: number) =>
 
 test("the questions to a host share one limit, which stops the program that is asked", () => {
   const began = Date.now();
-  assert.deepEqual(after(5000)(["x"]), { status: null, stdout: "", stderr: "it gave no answer within 1 seconds" });
+  assert.deepEqual(after(5000)(["x"]), {
+    status: null,
+    stdout: "",
+    stderr: "",
+    why: "it gave no answer within 1 seconds",
+  });
   assert.ok(Date.now() - began < 3000, `${Date.now() - began} ms`);
   // Each answer would come within the limit on its own: the second does not within what the first left.
   const ask = after(600);
   ask(["first"]);
-  assert.deepEqual(ask(["second"]), { status: null, stdout: "", stderr: "it gave no answer within 1 seconds" });
+  assert.deepEqual(ask(["second"]), {
+    status: null,
+    stdout: "",
+    stderr: "",
+    why: "it gave no answer within 1 seconds",
+  });
 });
 
 test("a program that is asked reads what it is given, and is told what is said beside the environment", () => {
@@ -212,88 +228,84 @@ test("a program that is asked reads what it is given, and is told what is said b
 test("a command that holds a backquote is shown whole as code", () => {
   const command = "echo `date`";
   assert.deepEqual(pipelineLine([command], [yaml(`- run: ${command}\n`)], []), [
-    "ok       a pipeline of the repository runs `` echo `date` ``",
+    "ok       a pipeline of the repository names `` echo `date` ``, by its text alone: what it runs is seen on the host",
   ]);
   assert.match(pipelineLine([command], [yaml("- run: other\n")], [])[0] ?? "", /none names `` echo `date` `` as the/);
 });
 
 const never = (): Readers => assert.fail("no host is asked");
-const countsIn = (root: string): boolean => readersFor(projectAt(root), never) === "unsaid";
 
-test("a profile that names no host settles nothing once the repository has an origin", () => {
-  const project = projectAt(joinedProject());
-  assert.equal(readersFor(project, never), undefined);
-  assert.ok(
-    projectLines(project)
-      .map(lineOf)
-      .every((line) => !line.includes("the host")),
-  );
-  mustGit(project.root, "remote", "add", "origin", "https://example.invalid/team/project.git");
-  assert.equal(readersFor(project, never), "unsaid");
-  assert.match(
-    projectLines(project).map(lineOf).join("\n"),
-    /^wrong {4}the host: the repository has an `origin`, and the profile names none\./m,
-  );
-  assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);
-});
+const doctorSays = (project: Project): string => projectLines(project).map(lineOf).join("\n");
+const ASKS =
+  /^unknown {2}whether anyone can read the repository: the plugin knows no host of it to ask, and the profile here and a merged one do not both say it, .+ committed as its count alone\. The person says it in the profile, `public` true or false, and has that merged$/m;
+const NAMES_NONE = /^wrong {4}the host: the repository has an `origin`, and the profile names none\./m;
 
-test("a remote by any name keeps a repository from counting as private, until the profile says who can read it", () => {
-  const project = projectAt(joinedProject());
-  const doctorSays = (saidPublic: boolean | null): string =>
-    projectLines({ ...project, profile: { ...project.profile, public: saidPublic } })
-      .map(lineOf)
-      .join("\n");
-  const unsaid = /^unknown {2}whether anyone can read the repository: .+ committed as its count alone\./m;
-  assert.doesNotMatch(doctorSays(null), unsaid);
-  mustGit(project.root, "remote", "add", "elsewhere", "https://example.invalid/team/project.git");
-  assert.equal(readersFor(project, never), "unsaid");
-  assert.match(doctorSays(null), unsaid);
-  assert.doesNotMatch(doctorSays(null), /^wrong {4}the host/m);
-  assert.equal(readersFor({ ...project, profile: { ...project.profile, public: false } }, never), undefined);
-  assert.doesNotMatch(doctorSays(false), unsaid);
-  // Where git gives no answer, as in a folder that is no repository, a remote is taken to be there.
-  assert.equal(readersFor({ ...project, root: temporaryFolder() }, never), "unsaid");
-});
+const onBranch = (merged: object, own: object): string => {
+  const repository = joinedProject(merged);
+  mustGit(repository, "switch", "--quiet", "--create", "work/0001-say");
+  commitFile(repository, "honsha.json", `${JSON.stringify(own)}\n`);
+  return repository;
+};
 
-test("a remote counts where git has an address for it, wherever that is written, and not for another key of its", (context) => {
-  const root = joinedProject();
-  const address = "https://example.invalid/team/project.git";
-  const configure = (...args: string[]): string => mustGit(root, "config", ...args);
-  const counts = (): boolean => countsIn(root);
-  context.after(() => configure("--global", "--remove-section", "remote.origin"));
-  configure("--global", "remote.origin.prune", "true");
-  configure("remote.elsewhere.prune", "true");
-  assert.equal(mustGit(root, "remote"), "elsewhere\norigin");
-  assert.equal(counts(), false);
-
-  for (const key of ["url", "pushurl"]) {
-    configure(`remote.elsewhere.${key}`, address);
-    assert.equal(counts(), true, key);
-    configure("--unset", `remote.elsewhere.${key}`);
-    assert.equal(counts(), false, key);
+test("where the plugin knows no host to ask, who can read the repository is asked for until the profile says it", () => {
+  for (const provider of ["none", "other"]) {
+    const unsaid = projectAt(joinedProject({ provider }));
+    assert.equal(readersFor(unsaid, never), "unsaid", provider);
+    assert.match(doctorSays(unsaid), ASKS, provider);
+    for (const saidPublic of [true, false]) {
+      const said = projectAt(joinedProject({ provider, public: saidPublic }));
+      assert.equal(readersFor(said, never), undefined, `${provider}, ${saidPublic}`);
+      assert.doesNotMatch(doctorSays(said), ASKS, `${provider}, ${saidPublic}`);
+    }
   }
-  configure("--global", "remote.shared.url", address);
-  assert.equal(counts(), true);
-  configure("--global", "--remove-section", "remote.shared");
+  const known = projectAt(joinedProject({ provider: "github" }));
+  assert.equal(
+    readersFor(known, () => "some"),
+    "some",
+  );
+  assert.doesNotMatch(doctorSays(known), ASKS);
 });
 
-test("an `origin` counts wherever git answers for it, and the doctor asks for it once", () => {
-  const described = joinedProject();
-  assert.equal(countsIn(described), false);
-  // Git's old files describe it, and neither a configuration nor `git remote` names it.
-  const old = join(described, ".git", "remotes");
-  mkdirSync(old, { recursive: true });
-  writeFileSync(join(old, "origin"), "URL: https://example.invalid/team/project.git\n");
-  assert.equal(mustGit(described, "remote"), "");
-  assert.equal(countsIn(described), true);
+test("with no host to ask, a `true` of one profile alone says who can read the repository, and a `false` does not", () => {
+  for (const [merged, own] of [
+    [{}, { public: true }],
+    [{ public: true }, {}],
+  ]) {
+    const said = projectAt(onBranch({ provider: "other", ...merged }, { provider: "other", ...own }));
+    assert.equal(readersFor(said, never), undefined);
+    assert.doesNotMatch(doctorSays(said), ASKS);
+  }
+  for (const [merged, own] of [
+    [{}, { public: false }],
+    [{ public: false }, {}],
+  ]) {
+    const unsaid = projectAt(onBranch({ provider: "other", ...merged }, { provider: "other", ...own }));
+    assert.equal(readersFor(unsaid, never), "unsaid");
+    assert.match(doctorSays(unsaid), ASKS);
+  }
+});
 
-  const unaddressed = joinedProject();
-  mustGit(unaddressed, "config", "remote.origin.prune", "true");
-  assert.equal(countsIn(unaddressed), true);
-
+test("a remote changes nothing of what is asked, and an `origin` has the host asked for too", () => {
+  const address = "https://example.invalid/team/project.git";
   const project = projectAt(joinedProject());
-  const starts = startsOfGit(() => projectLines(project));
-  assert.equal(starts.filter((words) => /\bremote get-url\b/.test(words)).length, 1, starts.join("\n"));
+  mustGit(project.root, "remote", "add", "elsewhere", address);
+  assert.match(doctorSays(project), ASKS);
+  assert.doesNotMatch(doctorSays(project), NAMES_NONE);
+  mustGit(project.root, "remote", "add", "origin", address);
+  assert.equal(readersFor(project, never), "unsaid");
+  assert.match(doctorSays(project), ASKS);
+  assert.match(doctorSays(project), NAMES_NONE);
+});
+
+test("the doctor asks nobody who reads the repository while the merged profile names a host that it can ask", () => {
+  const { root } = projectAt(joinedProject({ provider: "github" }));
+  mustGit(root, "switch", "--quiet", "--create", "work/0001-move");
+  for (const provider of ["none", "other"]) {
+    commitFile(root, "honsha.json", `${JSON.stringify({ provider })}\n`);
+    assert.doesNotMatch(doctorSays(projectAt(root)), ASKS, provider);
+  }
+  mustGit(root, "branch", "--force", "main", "HEAD");
+  assert.match(doctorSays(projectAt(root)), ASKS);
 });
 
 test("a branch that names another host, or none, has the merged one asked who reads the repository", () => {

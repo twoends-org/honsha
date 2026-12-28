@@ -69,13 +69,14 @@ test("on GitHub, a repository that anyone can read and whose profile does not sa
   assert.equal(begun({ provider: "github" }, ["quality"], "anyone").asked, 0);
   assert.equal(begun({ provider: "github", public: true }, ["security"], "anyone").asked, 0);
   assert.equal(begun({ provider: "other", public: false }, ["security"], "anyone").asked, 0);
-  const unsaid = begun({ provider: "other" }, ["security"], "anyone");
-  assert.equal(unsaid.asked, 0);
-  assert.match(
-    unsaid.shown,
-    /^warning {2}the profile here and a merged one do not both say whether anyone can read this repository/m,
-  );
-  assert.equal(begun({}, ["security"], "anyone").asked, 0);
+  for (const profile of [{ provider: "other" }, { provider: "none" }]) {
+    const unsaid = begun(profile, ["security"], "anyone");
+    assert.equal(unsaid.asked, 0);
+    assert.match(
+      unsaid.shown,
+      /^warning {2}the profile here and a merged one do not both say whether anyone can read this repository/m,
+    );
+  }
 });
 
 test("it refuses to begin on changes that are not committed, and on another work's branch", () => {

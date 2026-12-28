@@ -53,9 +53,11 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    only where the line shows that it reads. Run `node --test dev/hosts.test.ts`, and go on until it passes.
 3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing: `unknownBy` takes the reason from what the program wrote as its
-   error, and never from what it printed, which others may have written: of an answer in a form that the module does not
-   read it says that alone. In a reason of your own, what others wrote goes through `asData` (`base/text.ts`). Where a variable of the environment has the program write there
-   what it asks and is answered, start it with that turned off. Ask of the repository of `origin`, whatever the program
+   error, shown as data, and never from what it printed, which others may have written: of an answer in a form that the
+   module does not read it says that alone. To tell one error from another, read `errorOf`, which is not cut. In a reason
+   of your own, as the `why` of an answer that the program was not asked for, what others wrote goes through `asData`
+   (`base/text.ts`). Where a variable of the environment has the program write there what it asks and is answered, start
+   it with that turned off. Ask of the repository of `origin`, whatever the program
    would choose by itself. `spawner` starts a program with no shell, and Windows starts no `.cmd` that way: a program that
    is one there, as many written in Python or Node.js are, is started by its interpreter, with its script as the first
    argument.
