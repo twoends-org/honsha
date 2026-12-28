@@ -275,6 +275,28 @@ test("a scan of the dependencies that did not end, with the work or before it, l
     dependencies(repository, before)?.problem ?? "",
     /dependencies as they were before the change, so nothing is known/,
   );
+  const gone: Scan = (root, folder) => (root === repository ? scanHoles : missing)(root, folder);
+  assert.match(
+    dependencies(repository, gone)?.problem ?? "",
+    /as they were before the change, so nothing is known \(osv-scanner is not installed\)$/,
+  );
+});
+
+test("what blocks a work names the scanner's report as code, whatever the folder that holds it is called", () => {
+  const repository = withLockfile([], [IP]);
+  const failed = { ...SCANNED, state: "failed", detail: "it ended with code 127", log: "/x`y/scan.log" } as const;
+  const named = /\(it ended with code 127\): `` \/x`y\/scan\.log ``/;
+  assert.match(dependencies(repository, () => failed)?.problem ?? "", named);
+  for (const state of ["failed", "findings"] as const)
+    assert.match(
+      secretsGate(repository, changeOf(repository), () => ({ ...failed, state })).problem ?? "",
+      named,
+      state,
+    );
+  assert.match(
+    dependencies(repository, (root, folder) => scanHoles(root, join(folder, "x`y")))?.problem ?? "",
+    /by osv-scanner \(`` .+\/x`y\/osv-scanner\.json ``\):$/m,
+  );
 });
 
 test("the scan of a work's commits says that it passed, or that the scanner is missing, and blocks in neither case", () => {

@@ -226,9 +226,20 @@ test("a scan's line names its log where there is something to read, and never wh
     scanLine({ ...base, state: "clean", detail: "no dependency with a known vulnerability" }),
     "dependencies, osv-scanner: no dependency with a known vulnerability",
   );
+  const failed = { ...base, state: "failed", detail: "it ended with code 127" } as const;
+  assert.equal(
+    scanLine(failed),
+    "dependencies, osv-scanner: it did not run to its end, so nothing is known (it ended with code 127): `C:/x/osv-scanner.json`",
+  );
+  assert.match(scanLine({ ...failed, log: null }), /\(it ended with code 127\)$/);
+});
+
+test("a scan's line shows the path of its log by `asCode`: no backquote ends it, and a sign that nobody sees is written out", () => {
+  const failed = { what: "dependencies", scanner: "osv-scanner", state: "failed", detail: "code 127" } as const;
+  assert.match(scanLine({ ...failed, log: "C:/x`y/osv.json" }), /: `` C:\/x`y\/osv\.json ``$/);
   assert.match(
-    scanLine({ ...base, state: "failed", detail: "it ended with code 127" }),
-    /did not run to its end, so nothing is known/,
+    scanLine({ ...failed, log: "C:/\u2699\ufe0f tools/osv.json" }),
+    /: `C:\/\u2699\\ufe0f tools\/osv\.json`$/,
   );
 });
 

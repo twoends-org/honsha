@@ -117,8 +117,10 @@ function plural(count: number, noun: string): string {
   return `${count} ${noun}${count === 1 ? "" : "s"}`;
 }
 
+export const logSaid = (log: string | null): string => (log === null ? "" : `: ${asCode(log)}`);
+
 export function scanLine({ what, scanner, state, detail, log }: ScanResult): string {
-  const where = log === null || state === "clean" ? "" : `: \`${log}\``;
+  const where = state === "clean" ? "" : logSaid(log);
   if (state === "missing" || state === "nothing") return `${what}: ${detail}`;
   if (state === "failed")
     return `${what}, ${scanner}: it did not run to its end, so nothing is known (${detail})${where}`;

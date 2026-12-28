@@ -647,24 +647,29 @@ test("a pipeline that git tracks and the working folder lacks is said as a line,
   commitFile(project, ".github/workflows/check.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
   rmSync(join(project, ".github", "workflows", "check.yml"));
   const text = shown(project);
-  assert.match(text, unread("\\.github/workflows/check\\.yml"));
+  assert.match(text, unread("`\\.github/workflows/check\\.yml`"));
   assert.doesNotMatch(text, /^missing {2}a pipeline on the host/m);
 
   commitFile(project, ".gitlab-ci.yml", "check:\n  script:\n    - mvn verify\n");
   assert.match(
     shown(project),
-    /^ok {7}a pipeline of the repository names `mvn verify`, .+\nunknown {2}whether \.github\/workflows\/check\.yml runs/m,
+    /^ok {7}a pipeline of the repository names `mvn verify`, .+\nunknown {2}whether `\.github\/workflows\/check\.yml` runs/m,
   );
 
   const quoted = joinedProject({ provider: "other", verify: ["mvn verify"] });
   commitFile(quoted, ".github/workflows/check\u007f.yml", "jobs:\n  check:\n    steps:\n      - run: mvn verify\n");
   rmSync(join(quoted, ".github", "workflows", "check\u007f.yml"));
-  assert.match(shown(quoted), unread('"\\.github/workflows/check\\\\u007f\\.yml"'));
+  assert.match(shown(quoted), unread('`"\\.github/workflows/check\\\\u007f\\.yml"`'));
+
+  const ticked = joinedProject({ provider: "other", verify: ["mvn verify"] });
+  commitFile(ticked, ".github/workflows/a`b.yml", "jobs: {}\n");
+  rmSync(join(ticked, ".github", "workflows", "a`b.yml"));
+  assert.match(shown(ticked), unread("`` \\.github/workflows/a`b\\.yml ``"));
 
   const unchecked = joinedProject({ provider: "other" });
   commitFile(unchecked, ".github/workflows/check.yml", "jobs: {}\n");
   rmSync(join(unchecked, ".github", "workflows", "check.yml"));
-  assert.doesNotMatch(shown(unchecked), /pipeline|whether \.github/);
+  assert.doesNotMatch(shown(unchecked), /pipeline|whether `\.github/);
 });
 
 test("the point of a pipeline that the person gave up is called by what the doctor looks for", () => {
@@ -693,7 +698,7 @@ test("a pipeline behind a link is read through none: it is named, and whether it
   const text = shown(project);
   assert.match(
     text,
-    /\nunknown {2}whether \.github\/workflows\/check\.yml runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none$/m,
+    /\nunknown {2}whether `\.github\/workflows\/check\.yml` runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none$/m,
   );
   assert.doesNotMatch(text, /a pipeline of the repository names|^missing {2}a pipeline on the host/m);
 });

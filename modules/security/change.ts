@@ -10,7 +10,7 @@ import type { Change, GateOutcome } from "../../base/module.ts";
 import { type Project, stateFolder } from "../../base/project.ts";
 import { asCode, asData, shownName } from "../../base/text.ts";
 import { treeAt } from "../../base/worktrees.ts";
-import { LET_THROUGH, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
+import { LET_THROUGH, logSaid, scanDependencies, scanLine, type ScanResult, scanSecrets } from "./scan.ts";
 import { acceptedBefore, settingsOf } from "./settings.ts";
 import { broughtIn, type Hole, holeSaid, nameSaid, readHoles, takenBy } from "./vulnerabilities.ts";
 
@@ -36,11 +36,11 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): G
   }
   if (result.state === "failed") {
     return stopped(
-      `gitleaks did not run to its end on the change's commits, so nothing is known (${result.detail}): \`${result.log}\``,
+      `gitleaks did not run to its end on the change's commits, so nothing is known (${result.detail})${logSaid(result.log)}`,
     );
   }
   return stopped(
-    `gitleaks found a secret in the change's commits (${result.detail}): \`${result.log}\`. A secret that was committed is ` +
+    `gitleaks found a secret in the change's commits (${result.detail})${logSaid(result.log)}. A secret that was committed is ` +
       "compromised, and a later commit does not take it out of the branch: stop and tell the person, who has it changed " +
       "where it is used and decides how its commit leaves the branch. Where it is no secret, the person alone decides to " +
       `let it through: by ${LET_THROUGH}`,
@@ -50,7 +50,7 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): G
 export type Scan = (root: string, folder: string) => ScanResult;
 
 const unknown = (when: string, { detail, log }: ScanResult): string =>
-  `osv-scanner did not run to its end on the project's dependencies ${when}, so nothing is known (${detail}): \`${log}\``;
+  `osv-scanner did not run to its end on the project's dependencies ${when}, so nothing is known (${detail})${logSaid(log)}`;
 
 const HOW_TO_TAKE =
   "Take the smallest version that corrects each; for one that another package brings in, that package's first. One that no version corrects, or whose " +
@@ -125,7 +125,7 @@ function scannedChange(project: Project, change: Change, scan: Scan): GateOutcom
   if (open.length > 0) {
     const count = `${open.length} known vulnerabilit${open.length === 1 ? "y" : "ies"}`;
     return stopped(
-      `the change brings in ${count} with its dependencies, by osv-scanner (\`${result.log}\`):\n` +
+      `the change brings in ${count} with its dependencies, by osv-scanner (${asCode(result.log)}):\n` +
         `${open.map((hole) => `  ${holeSaid(hole)}`).join("\n")}\n${HOW_TO_TAKE}`,
     );
   }

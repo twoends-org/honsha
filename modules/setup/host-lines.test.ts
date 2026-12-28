@@ -92,7 +92,7 @@ test("a pipeline that takes the commands from the profile is said to name them t
 });
 
 const unknown = (name: string): string =>
-  `unknown  whether ${name} runs the project's checks: git tracks it, and the working folder does not hold it`;
+  `unknown  whether \`${name}\` runs the project's checks: git tracks it, and the working folder does not hold it`;
 
 test("a pipeline that git tracks and the working folder lacks is said not to be known, and keeps any from being missing", () => {
   const pipeline = "check:\n  script:\n    - mvn verify\n";
@@ -110,7 +110,7 @@ test("a pipeline that git tracks and the working folder lacks is said not to be 
 });
 
 const linked = (name: string): string =>
-  `unknown  whether ${name} runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`;
+  `unknown  whether \`${name}\` runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`;
 
 test("a pipeline that is a link, or lies behind one, is said not to be known, and why, after those that are not held", () => {
   assert.deepEqual(pipelineLine(["mvn verify"], [], [], [".github/workflows/check.yml"]), [
@@ -125,6 +125,10 @@ test("a pipeline that is a link, or lies behind one, is said not to be known, an
     ],
   );
   assert.deepEqual(pipelineLine([], [], [], [".gitlab-ci.yml"]), []);
+  assert.match(
+    pipelineLine(["mvn verify"], [], [], [".github/workflows/a`b.yml"])[0] ?? "",
+    /^unknown {2}whether `` \.github\/workflows\/a`b\.yml `` runs the project's checks: it is a symbolic link, /,
+  );
 });
 
 test("a pipeline that takes the commands from the profile hides none that could not be read", () => {

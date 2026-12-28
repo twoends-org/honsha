@@ -2,7 +2,7 @@ import assert from "node:assert/strict";
 import { test } from "node:test";
 import { reportText } from "../../base/findings.ts";
 import { heldBecause } from "../../base/readers.ts";
-import { withoutFolders } from "../../base/text.ts";
+import { asCode, withoutFolders } from "../../base/text.ts";
 import { parseWork } from "../flow/work-file.ts";
 import {
   filesShown,
@@ -255,6 +255,20 @@ test("a folder is taken off only where a path begins", () => {
   assert.equal(withoutFolders("file:///C:/me/a.ts, C:\\me\\b.ts", ["C:\\me"]), "file:///a.ts, b.ts");
   // A folder's name is no pattern, and an empty one or the root of the disk takes nothing off.
   assert.equal(withoutFolders("/a.b/x /aXb/x", ["/a.b", "", "/"]), "x /aXb/x");
+});
+
+test("a folder whose name holds a sign that nobody sees is taken off as it is, and as code shows it", () => {
+  const folder = "me \u2699\ufe0f";
+  for (const [path, folders] of [
+    [`C:/${folder}/a.ts`, [`C:\\${folder}`]],
+    [`C:\\${folder}\\a.ts`, [`C:\\${folder}`]],
+    [`/home/${folder}/a.ts`, [`/home/${folder}`]],
+  ] as const)
+    assert.equal(withoutFolders(`${path}, ${asCode(path)}`, [...folders]), "a.ts, `a.ts`", path);
+  assert.equal(
+    withoutFolders(asCode(`src/home/${folder}/a.ts`), [`/home/${folder}`]),
+    asCode(`src/home/${folder}/a.ts`),
+  );
 });
 
 test("the criteria are read in a time that does not grow with the square of a line's length", () => {

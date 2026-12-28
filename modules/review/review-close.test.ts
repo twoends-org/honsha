@@ -278,7 +278,27 @@ test("where GitHub says that not everyone reads the repository, the close writes
   closeOnYes(repository, NOW, () => {});
   assert.match(mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`), /compared loosely/);
   assert.equal(reviewedOnGitHub("anyone", { public: true }).asked, 0);
-  assert.equal(reviewedOnGitHub("anyone", { provider: "other" }).asked, 0);
+});
+
+test("where there is no host to ask and nobody said who reads the repository, the review warns and the close commits the count alone", () => {
+  const { repository, shown, asked } = reviewedOnGitHub("some", { provider: "other" });
+  assert.equal(asked, 0);
+  assert.match(
+    shown,
+    /^warning {2}the profile here and a merged one do not both say whether anyone can read this repository, and the plugin knows no host of it to ask\. .+: what the security-reviewer leaves open is committed as its count alone, and kept whole on this machine$/m,
+  );
+  assert.equal(readRounds(repository, NAME).at(-1)?.readers, "unsaid");
+  const told = record(repository, "security-reviewer", "pass", LOOSELY);
+  assert.match(
+    told,
+    /^The profile here and a merged one do not both say whether anyone can read this repository .+ is told to the person in the session alone:$/m,
+  );
+  closeOnYes(repository, NOW, () => {});
+  const committed = mustGit(repository, "show", `HEAD:docs/work/${NAME}.md`);
+  assert.match(committed, /security-reviewer pass \(1 low\)/);
+  assert.match(committed, /not written here, since the profile here and a merged one do not both say/);
+  assert.doesNotMatch(committed, /compared loosely/);
+  assert.match(readFileSync(keptFile(repository, "security-reviewer"), "utf8"), /compared loosely/);
 });
 
 test("a branch that calls the repository private, on a host that the plugin does not know, has nothing more written in its file", () => {

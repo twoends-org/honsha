@@ -98,8 +98,8 @@ export const opening = (clause: string): string => clause.charAt(0).toUpperCase(
 const PATH_BEGINS = String.raw`(?:(?<![\p{L}\p{N}_.~)\]}@+$%/\\\-])|(?<=:\/\/)|(?<=(?:^|[\s(*])_{1,2}))`;
 
 /**
- * What is committed holds no path of one machine. Of two folders one inside the other, the inner one has to come first,
- * as `machineFolders` gives them.
+ * What is committed holds no path of one machine, neither as it is nor as `asCode` shows it. Of two folders one inside
+ * the other, the inner one has to come first, as `machineFolders` gives them.
  */
 export function withoutFolders(text: string, folders: string[]): string {
   return folders.reduce((left, folder) => {
@@ -107,8 +107,11 @@ export function withoutFolders(text: string, folders: string[]): string {
     if (forward === "") return left;
     // A drive's letter, or a share's two slashes, stands nowhere else in a path.
     if (!/^\/(?!\/)/.test(forward))
-      return left.replaceAll(`${forward}/`, "").replaceAll(`${forward.replaceAll("/", "\\")}\\`, "");
-    return left.replaceAll(new RegExp(PATH_BEGINS + RegExp.escape(`${forward}/`), "gu"), "");
+      return [`${forward}/`, `${forward.replaceAll("/", "\\")}\\`]
+        .flatMap((path) => [path, escaped(path)])
+        .reduce((rest, path) => rest.replaceAll(path, ""), left);
+    const written = [`${forward}/`, escaped(`${forward}/`)].map((path) => RegExp.escape(path)).join("|");
+    return left.replaceAll(new RegExp(`${PATH_BEGINS}(?:${written})`, "gu"), "");
   }, text);
 }
 

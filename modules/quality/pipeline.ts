@@ -40,11 +40,11 @@ export function pipelineLine(
   const unknown = [
     ...unread.map(
       (name) =>
-        `unknown  whether ${name} runs the project's checks: git tracks it, and the working folder does not hold it`,
+        `unknown  whether ${asCode(name)} runs the project's checks: git tracks it, and the working folder does not hold it`,
     ),
     ...linked.map(
       (name) =>
-        `unknown  whether ${name} runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`,
+        `unknown  whether ${asCode(name)} runs the project's checks: it is a symbolic link, or lies behind one, and a file of the repository is read through none`,
     ),
   ];
   if (pipelines.some(takesFromProfile))
