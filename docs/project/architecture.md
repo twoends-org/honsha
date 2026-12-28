@@ -6,7 +6,9 @@
   a small base and nine modules, eight of which a project can turn off, and one for each host that it knows.
 - **Stack**: TypeScript that Node.js 26 or later runs directly, with no build and no package at run time; one file of
   plain JavaScript, `base/start.mjs`; shell for the git hooks and the launchers; Markdown for what a session reads; HTML,
-  CSS and JavaScript for the page. pnpm 12 installs the development tools alone.
+  CSS and JavaScript for the page. pnpm 12 installs the development tools alone. The oldest Claude Code that the README
+  names is, by its changelog, the first whose tool that starts an agent takes an `effort`: what else the plugin uses of it
+  is older.
 - **Entry points**: the events of `hooks/hooks.json`, the skills and the agents that `.claude-plugin/plugin.json` names,
   `honsha <command>` by the launchers of `bin/`, and the git hooks that the plugin places in a clone.
 - **Main path**: every start goes through `base/start.mjs`, which checks the version of Node.js and imports `base/cli.ts`
@@ -120,11 +122,12 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does
   not hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to
   the default branch as one commit, only where the checks and the last round passed on that very commit, and then runs
-  the commands of `publish`. Where the profile names checks of the host (`publishChecks`), that one commit goes first on
-  a branch of its own, `publish/<commit>`, and the default branch moves to it once they passed there
-  (`modules/review/on-host.ts`). Only what someone with the right to write began counts, where the host tells it. A
-  check that the change takes out of the profile is asked for still. With `guards` on, the session pushes a branch and
-  the person merges.
+  the commands of `publish`. It stops where a commit of the change has another author than git gives here, by the
+  address: what others wrote goes out by a branch that the person merges. Where the profile names checks of the host
+  (`publishChecks`), that one commit goes first on a branch of its own, `publish/<commit>`, and the default branch moves
+  to it once they passed there (`modules/review/on-host.ts`). Only what someone with the right to write began counts,
+  where the host tells it. A check that the change takes out of the profile is asked for still. With `guards` on, the
+  session pushes a branch and the person merges.
 - **The gates** (`base/gates.ts`): each module gives its own. Secrets and known vulnerabilities come before anyone reads the
   change; the project's checks and the coverage run while the reviewers read; the end passes the change through all of
   them. What the project's commands passed counts for the same files, commands and system, so the end does not run it

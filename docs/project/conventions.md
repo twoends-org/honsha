@@ -6,12 +6,14 @@
   `<name>.windows.test.ts` where it is to run on Windows, and what the
   tests of a module share is in `<name>-testing.ts` or `testing.ts`; imports name the `.ts` file itself.
 - **Boundaries**: `base/` imports nothing of `modules/`, and a module nothing of another; `dev/` is imported by nothing. A
-  test holds them (`dev/shape.test.ts`), and these too:
+  test holds them (`dev/shape.test.ts`), and tests hold these too, there, in `base/git.test.ts` and in
+  `base/programs.windows.test.ts`:
   - Git is started by `base/git.ts` alone, but where `honsha doctor` asks for its version (`base/tools.ts`) and inside the
     container of the tests (`dev/linux.ts`). Any other program starts through `base/programs.ts`, by the host's name and
     never by one that a project's folder holds.
   - A diff between commits takes its arguments from `diffArgs`, or its names from `mustDiffNames`, so that no attribute of
-    the repository and no setting keeps a change out of it.
+    the repository and no setting keeps a change out of it. One log alone names files by arguments of its own, that of
+    the commits of a merged work (`modules/flow/merged.ts`).
   - A `module.ts` declares, and loads the code only when it is called: a hook runs at every action of a session.
 - **Validation**: at the edge, once. The profile in `base/profile.ts`, each key by the module that owns it; what the
   platform gives a hook through `readInput`; the plugin's own records through `readRecord`; an agent's answer and a
@@ -23,7 +25,10 @@
 ## Commits
 
 Conventional Commits: `<type>(<scope>): <subject>`, the subject imperative, lower case, with no full stop; the scope is
-the module, and is left out where the change is of none.
+the module, and is left out where the change is of none. `dev/shape.test.ts` holds the last commit, which on a branch
+`publish/…` is the one to be published, to what the hook of `guards` asks: a type that it knows, a scope with no space, a
+subject that starts in lower case, no full stop, and nothing of a title that git writes itself, as for a merge or a
+revert. The mood, and a scope that is a module, are the writer's to keep.
 
 ## Rules
 
@@ -55,8 +60,9 @@ the module, and is left out where the change is of none.
   it. The container fails where it skips a test of another file (`dev/skipped.ts`). What fails on Windows and is in no
   such file is seen in use, and the test of its correction goes in one.
 - The pipeline (`.github/workflows/check.yml`) runs on Linux: each action is held to a commit and each scanner to the
-  digest of its file. Before the checks, `dev/scans.ts` reads the whole history for secrets and the dependencies for known
-  vulnerabilities.
+  digest of its file. It runs the tests in four parts at once, each on a machine of its own. The first part does the rest
+  too, before its tests: `dev/scans.ts` reads the whole history for secrets and the dependencies for known
+  vulnerabilities, and then `pnpm check` runs. The job `check`, which a publication waits for, passes where every part did.
 - What the host covers already is not done here too. Before a guard or a check is added or made finer, see whether a
   setting of the host stops the same thing: where one does, `honsha host` asks for that setting, and nothing is built
   beside it.

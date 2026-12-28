@@ -244,5 +244,5 @@ test("the change is read against what was asked and approved: a work that lacks 
   );
   assert.throws(() => runReview(unapproved), /lacks it:\n"Plan" is not approved: [^\n]+$/);
   editWork(unapproved, (text) => text.replace(/^Approved:$/m, 'Approved: "ok" (2026-12-06)'));
-  assert.match(runReview(unapproved), /Start this agent, with this prompt and nothing more:/);
+  assert.match(runReview(unapproved), /Start this agent at the effort `xhigh`, with this prompt and nothing more:/);
 });

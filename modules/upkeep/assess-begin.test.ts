@@ -124,7 +124,7 @@ test("it runs the scans, builds a pack for each kind in git's folder and names t
   assert.match(shown, /^dependencies: (osv-scanner is not installed|the repository holds no file of dependencies)/m);
   assert.match(
     shown,
-    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Pack: .+\/quality-pack\.md\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
+    /Start these agents together at the effort `xhigh`, each with this prompt and nothing more:\n {2}honsha:security-assessor {3}Pack: .+\/assessment\/0001-assessment\/security-pack\.md\n {2}honsha:quality-assessor {3}Pack: .+\/quality-pack\.md\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.equal(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), `?? docs/work/${WORK}.md`);
 });
@@ -162,7 +162,7 @@ test("one kind is assessed alone where it is named, and runs no scan where it is
   assert.doesNotMatch(shown, /secrets|dependencies|security/);
   assert.match(
     shown,
-    /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
+    /Start this agent at the effort `xhigh`, with this prompt and nothing more:\n {2}honsha:quality-assessor .+\n\nAn answer is kept as its agent ends: you carry none\. When they have ended, run `honsha assess record`\.$/,
   );
   assert.ok(!existsSync(join(folderOf(repository), "security-pack.md")));
   assert.equal(assessKeep(projectAt(repository), "security-assessor", securityAnswer("0000000")), null);
@@ -212,7 +212,7 @@ test("run again on its branch, it names the same packs and builds nothing anew",
   const before = statSync(meta).mtimeMs;
   const again = capture((log) => assess(repository, [], NOW, log));
   assert.equal(statSync(meta).mtimeMs, before);
-  assert.match(again, /^\nStart these agents together, each with this prompt and nothing more:/);
+  assert.match(again, /^\nStart these agents together at the effort `xhigh`, each with this prompt and nothing more:/);
 });
 
 test("an assessment's record is read where every field is as the plugin writes it, and refused where one is not", () => {
@@ -278,7 +278,10 @@ test("an assessment whose record cannot be read stops, by the file's path and th
   rmSync(file);
   const again = capture((log) => assess(repository, [], NOW, log));
   assert.ok(existsSync(file));
-  assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
+  assert.match(
+    again,
+    /Start this agent at the effort `xhigh`, with this prompt and nothing more:\n {2}honsha:quality-assessor /,
+  );
   assert.doesNotMatch(again, /security-assessor/);
   assert.match(
     capture((log) => record(repository, "quality", qualityAnswer(head), log)),

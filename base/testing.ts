@@ -274,5 +274,5 @@ export const scriptsOf = (plugin: string): string[] =>
   ["base", "modules", "dev"].flatMap((folder) =>
     readdirSync(join(plugin, folder), { recursive: true, encoding: "utf8" })
       .map((file) => `${folder}/${slashes(file)}`)
-      .filter((file) => /\.(ts|mjs)$/.test(file)),
+      .filter((file) => /\.[cm]?[jt]s$/.test(file)),
   );

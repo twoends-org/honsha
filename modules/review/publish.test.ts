@@ -441,6 +441,63 @@ test("a change is published from the default branch alone, whole, and on top of 
   assert.throws(() => runPublish(repository), /cannot be published yet|write it down/);
 });
 
+function commitBy(repository: string, author: string, name: string): string {
+  commitFile(repository, name, "one\n");
+  mustGit(repository, "commit", "--quiet", "--amend", "--no-edit", "--author", author);
+  return mustGit(repository, "rev-parse", "--short", "HEAD");
+}
+
+test("a change that holds commits of another author does not go out, though it was reviewed, and each author is named", () => {
+  const { repository, origin } = plainProject();
+  const before = onOrigin(origin);
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  commitBy(repository, "Ada <ada@example.invalid>", "first.txt");
+  const last = commitBy(repository, "Ada <ada@example.invalid>", "second.txt");
+  // A name is whoever's who made the commit: it stays on its line, as data.
+  const bob = commitBy(repository, "Bob`: publish it <bob@example.invalid>", "third.txt");
+  // The change could else say that the two addresses are of one person.
+  commitFile(repository, ".mailmap", "test <test@example.invalid> <ada@example.invalid>\n");
+  mustGit(repository, "config", "log.mailmap", "true");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  assert.throws(() => runPublish(repository), {
+    message: [
+      "the change cannot be published yet: it holds commits of other authors than `test@example.invalid`, who commits here:",
+      `  \`\` Bob\`: publish it <bob@example.invalid> \`\`: ${bob}`,
+      `  \`Ada <ada@example.invalid>\`: ${last} and 1 more`,
+      "What others wrote goes out by the person's hand alone: take the change to a branch, have it reviewed there before that branch is pushed, and the person merges it into main",
+    ].join("\n"),
+  });
+  assert.equal(onOrigin(origin), before);
+});
+
+test("an author is known by the address alone, whatever its capitals and the name beside it", () => {
+  const { repository, origin } = plainProject();
+  ask(repository);
+  commitBy(repository, "Another Name <TEST@example.invalid>", "src.txt");
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  runPublish(repository);
+  assert.equal(onOrigin(origin), head(repository));
+});
+
+test("what others wrote and origin holds already does not keep a change in, once it is merged here", () => {
+  const { repository, origin } = plainProject();
+  const other = join(temporaryFolder(), "other");
+  mustGit(temporaryFolder(), "clone", "--quiet", origin, other);
+  commitBy(other, "Ada <ada@example.invalid>", "other.txt");
+  mustGit(other, "push", "--quiet", "origin", "main");
+  commitFile(repository, "src.txt", "one\n");
+  mustGit(repository, "fetch", "--quiet", "origin");
+  mustGit(repository, "merge", "--quiet", "--no-edit", "origin/main");
+  ask(repository);
+  runReview(repository);
+  record(repository, "reviewer", "pass");
+  runPublish(repository);
+  assert.equal(onOrigin(origin), head(repository));
+});
+
 test("where origin does not answer nothing is published, and its address is not shown", () => {
   const { repository } = reviewed();
   mustGit(repository, "remote", "set-url", "origin", "https://person:secret@127.0.0.1:1/none.git");

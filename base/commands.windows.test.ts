@@ -66,7 +66,9 @@ test("so does what a script started, and a script of a program that a script sta
   writeFileSync(join(folder, "outer"), `exec node "${folder}/between.mjs"\n`);
   const script = `sh "${folder}/outer"; exit 0`;
   assert.throws(() => runInShell(joinedProject(), script, join(folder, "log"), { stopAt: file }), Stopped);
-  assert.ok(!isThere(Number(readFileSync(file, "utf8"))), "the command goes on alone");
+  // A program that was ended may be there for some hundredths of a second more.
+  const pid = Number(readFileSync(file, "utf8"));
+  await until(() => !isThere(pid), "the command goes on alone");
 });
 
 /** `started` is the script that starts the command that hangs, by the name `COMMAND`. */

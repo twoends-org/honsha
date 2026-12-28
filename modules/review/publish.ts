@@ -10,7 +10,7 @@ import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { asCode, shownBranch } from "../../base/text.ts";
+import { asCode, asData, shownBranch } from "../../base/text.ts";
 import { keepTime } from "../../base/times.ts";
 import { dropPassing, mustPassOnHost, type Waiting } from "./on-host.ts";
 import { settingsOf } from "./settings.ts";
@@ -62,6 +62,32 @@ function followOut(root: string, branch: string): string | null {
   return `the change is out as ${out.slice(0, 7)}, and ${branch} here is not on it: \`git rebase --onto ${out} ${judged}\` brings it there, with what was committed since on top, as a change of its own`;
 }
 
+/**
+ * What keeps in a change that others wrote, even in part: joined into one commit it would go out under the name of who
+ * publishes, and it is the person's to let out. An author is known by the address that the commit itself holds, since
+ * a `.mailmap` of the change could give one for another.
+ */
+function byOthers(root: string, defaultBranch: string): string | null {
+  const own = /<([^<>]*)> \d+ [+-]\d+$/.exec(mustGit(root, "var", "GIT_AUTHOR_IDENT"))?.[1] ?? "";
+  const range = `refs/remotes/origin/${defaultBranch}..HEAD`;
+  const commits = mustGit(root, "log", "--no-show-signature", "--format=%h%x00%ae%x00%an <%ae>", range).split("\n");
+  const others = new Map<string, string[]>();
+  for (const commit of commits) {
+    const [hash = "", address = "", author = ""] = commit.split("\0");
+    if (hash === "" || address.toLowerCase() === own.toLowerCase()) continue;
+    others.set(author, [...(others.get(author) ?? []), hash]);
+  }
+  if (others.size === 0) return null;
+  const listed = [...others].map(([author, [last = "", ...more]]) => {
+    const beside = more.length === 0 ? "" : ` and ${more.length} more`;
+    return `  ${asData(author)}: ${last}${beside}`;
+  });
+  return (
+    `it holds commits of other authors than ${asData(own)}, who commits here:\n${listed.join("\n")}\n` +
+    `What others wrote goes out by the person's hand alone: take the change to a branch, have it reviewed there before that branch is pushed, and the person merges it into ${defaultBranch}`
+  );
+}
+
 function notReady({ root, profile }: Project): string | null {
   const { defaultBranch } = profile;
   const branch = git(root, "branch", "--show-current") ?? "";
@@ -76,7 +102,7 @@ function notReady({ root, profile }: Project): string | null {
   if (behind !== null) return behind;
   if (!tryGit(root, "merge-base", "--is-ancestor", `refs/remotes/origin/${defaultBranch}`, "HEAD").ok)
     return `origin/${defaultBranch} holds commits that are not here: bring them in with a merge, and have the change reviewed again`;
-  return null;
+  return byOthers(root, defaultBranch);
 }
 
 /** The commands run in this folder, and so only where it holds the published commit, `out`, and nothing else. */

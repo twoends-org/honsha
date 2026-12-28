@@ -104,7 +104,10 @@ test("each answer becomes its report, and the last one writes the work's outcome
   );
   assert.match(mustGit(repository, "status", "--porcelain", "--untracked-files=all"), /docs\/security\/assessment\.md/);
   const again = capture((log) => assess(repository, [], NOW, log));
-  assert.match(again, /Start this agent, with this prompt and nothing more:\n {2}honsha:quality-assessor /);
+  assert.match(
+    again,
+    /Start this agent at the effort `xhigh`, with this prompt and nothing more:\n {2}honsha:quality-assessor /,
+  );
   assert.doesNotMatch(again, /security-assessor/);
 
   const shown = capture((log) => record(repository, "quality", qualityAnswer(head), log));

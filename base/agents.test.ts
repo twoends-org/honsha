@@ -2,7 +2,8 @@ import assert from "node:assert/strict";
 import { existsSync, readdirSync, readFileSync } from "node:fs";
 import { join } from "node:path";
 import { PLUGIN_ROOT } from "./paths.ts";
-import { defaultProfile } from "./profile.ts";
+import { startLines } from "./agents.ts";
+import { defaultProfile, parseProfile } from "./profile.ts";
 import { allModules } from "./registry.ts";
 import { test } from "node:test";
 
@@ -26,6 +27,28 @@ test("the file of each agent asks for the effort that `review` has by default, a
     assert.match(header, new RegExp(`^effort: ${review.effort}$`, "m"), file);
     assert.doesNotMatch(header, /^model:/m, file);
   }
+});
+
+test("the lines that start the agents ask for what the hook would give them: the effort of `review`, and its model where it has one", () => {
+  const onModel = parseProfile('{"activities": {"review": {"model": "modelx"}}}');
+  assert.equal(
+    startLines(onModel, [{ agent: "reviewer", pack: "/one/pack.md" }])[0],
+    "Start this agent at the effort `xhigh` on the model `modelx`, with this prompt and nothing more:",
+  );
+  const profile = parseProfile('{"activities": {"code": {"effort": "low"}, "review": {"effort": "max"}}}');
+  const agents = [
+    { agent: "reviewer", pack: "/one/pack.md" },
+    { agent: "security-reviewer", pack: "/one/pack.md" },
+  ];
+  assert.deepEqual(startLines(profile, agents.slice(0, 1)), [
+    "Start this agent at the effort `max`, with this prompt and nothing more:",
+    "  honsha:reviewer   Pack: /one/pack.md",
+  ]);
+  assert.deepEqual(startLines(profile, agents), [
+    "Start these agents together at the effort `max`, each with this prompt and nothing more:",
+    "  honsha:reviewer   Pack: /one/pack.md",
+    "  honsha:security-reviewer   Pack: /one/pack.md",
+  ]);
 });
 
 test("each agent that reviews or assesses is one of its own module's", () => {

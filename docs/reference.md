@@ -110,6 +110,10 @@ where both turn it off. Until that branch holds one, the change's own says both,
 name that branch. As soon as origin's own default branch holds one, that one is the merged one, and what you said counts
 no more.
 
+**What others wrote**: `honsha publish` makes one commit of a change, under the name that git gives in that clone. So it
+stops where a commit of the change has an author with another address, and names them. Such a change goes out by a
+branch, reviewed there before it is pushed, that you merge.
+
 **Checks of the host before a publication** (`publishChecks`): `honsha publish` sends the commit to a branch
 `publish/…`, waits there for the checks that you named, and moves the default branch only once all passed. So the
 project's pipeline has to run on a push to `publish/**` too. The command waits an hour at most, and stops once none of

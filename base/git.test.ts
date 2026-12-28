@@ -112,6 +112,13 @@ test("no script asks git for a diff in a way of its own: each takes the argument
   assert.deepEqual(own, ["base/git.ts"]);
 });
 
+test("a log that says what commits changed is asked for in git.ts, and where a merged work is looked for", () => {
+  // A `show` of no file, as `<commit>:<path>` names one, prints a diff with no option at all.
+  const shows =
+    /"show",(?!\s*`[^`]*:)|"(?:log|show)",[^;]*"(?:-[puc]|-U\d+|--cc|--patch|--raw|--name-only|--name-status|--(?:num|short)?stat)"/;
+  assert.deepEqual(scriptsWith(shows), ["base/git.ts", "modules/flow/merged.ts"]);
+});
+
 const scriptsWith = (held: RegExp): string[] =>
   scriptsOf(PLUGIN_ROOT)
     .filter((file) => !/(?:\.test|testing)\.ts$/.test(file))

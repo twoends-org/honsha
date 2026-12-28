@@ -103,7 +103,7 @@ test("with two reviewers the round waits for both reports", () => {
   const repository = workWithChange("auth.js");
   assert.match(
     runReview(repository),
-    /Start these agents together, each with this prompt and nothing more:\n {2}honsha:reviewer /,
+    /Start these agents together at the effort `xhigh`, each with this prompt and nothing more:\n {2}honsha:reviewer /,
   );
   assert.match(
     record(repository, "reviewer", "pass"),
@@ -111,7 +111,7 @@ test("with two reviewers the round waits for both reports", () => {
   );
   assert.match(
     runReview(repository),
-    /Start this agent, with this prompt and nothing more:\n {2}honsha:security-reviewer /,
+    /Start this agent at the effort `xhigh`, with this prompt and nothing more:\n {2}honsha:security-reviewer /,
   );
   assert.match(record(repository, "security-reviewer", "pass"), /Round 1 passed/);
   assert.match(runReview(repository), /The review passed already on this change, in round 1/);

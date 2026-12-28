@@ -17,7 +17,13 @@ concurrency:
   cancel-in-progress: true
 
 jobs:
-  check:
+  # The tests wait for the programs that they start, so each part of their files runs on a machine of its own.
+  part:
+    strategy:
+      # Every test that fails is said at once, and not those of the first part that ends.
+      fail-fast: false
+      matrix:
+        part: [1, 2, 3, 4]
     runs-on: ubuntu-latest
     timeout-minutes: 15
     steps:
@@ -27,8 +33,9 @@ jobs:
           persist-credentials: false
           # The whole history: the scan for secrets reads every commit, those of the change among them.
           fetch-depth: 0
-      # It installs the pnpm that `packageManager` names.
+      # It installs the pnpm that `packageManager` names. What is no test runs in the first part alone.
       - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
+        if: matrix.part == 1
       - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
         with:
           node-version: 26
@@ -49,7 +56,23 @@ jobs:
           echo "$RUNNER_TEMP/scanners" >> "$GITHUB_PATH"
       # It installs nothing and runs no script of a package: a change is read before any of its packages is installed.
       - name: Scan the history for secrets and the dependencies for known vulnerabilities
+        if: matrix.part == 1
         run: node dev/scans.ts
-      - run: pnpm install --frozen-lockfile
-      - run: pnpm check
-      - run: node --test
+      - if: matrix.part == 1
+        run: pnpm install --frozen-lockfile
+      - if: matrix.part == 1
+        run: pnpm check
+      - run: node --test --test-shard=${{ matrix.part }}/${{ strategy.job-total }}
+
+  # The one name that `publishChecks` and the host's rule on `main` ask for. GitHub takes a required job that was skipped
+  # for one that passed, so this one runs however the parts ended. `honsha publish` waits five minutes for it to begin:
+  # where the parts come near to that, `publishChecks` names them too.
+  check:
+    needs: part
+    if: always()
+    runs-on: ubuntu-latest
+    timeout-minutes: 5
+    steps:
+      - run: test "$PARTS" = success
+        env:
+          PARTS: ${{ needs.part.result }}

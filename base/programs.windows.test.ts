@@ -71,10 +71,11 @@ test("the plugin starts programs with the variable set, and a command of the pro
   assert.equal(inFolder(folder, "honsha", asked), "unset");
 });
 
-test("no script but this file's own takes the module that starts programs: each starts them through it", () => {
-  const takes = /(from|import\()\s*["'](node:)?child_process["']/;
-  const others = scriptsOf(PLUGIN_ROOT).filter((file) => takes.test(readFileSync(join(PLUGIN_ROOT, file), "utf8")));
-  assert.deepEqual(others, ["base/programs.ts"]);
+test("no script but this file's own names the module that starts programs, in any way to load it: each starts them through it", () => {
+  const names = /["'`](?:node:)?child_process["'`]/;
+  const naming = scriptsOf(PLUGIN_ROOT).filter((file) => names.test(readFileSync(join(PLUGIN_ROOT, file), "utf8")));
+  // The second is in the text of a program that a test runs.
+  assert.deepEqual(naming.toSorted(), ["base/programs.ts", "dev/linux.windows.test.ts"]);
 });
 
 test("nothing is kept of what was read once a program goes on beside the plugin", () => {

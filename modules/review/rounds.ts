@@ -75,6 +75,9 @@ export function reviewAsk(project: Project, log: Log, text = piped("what the per
       "Its first line goes out with the change, as the message of the commit: whoever reads the repository reads it.",
     );
     log(OTHERS_FIRST);
+    log(
+      "A commit of another author goes out by a branch that the person merges, and never by `honsha publish`: such a change is reviewed there, before that branch is pushed.",
+    );
   }
   log(BEFORE_ROUNDS);
 }
@@ -95,7 +98,7 @@ export function reviewPack(project: Project, reviewer: string): string | null {
   return waiting === null ? null : packFile(project.root, waiting.name, waiting.round.round);
 }
 
-function instructions(root: string, name: string, round: Round, reasons: string[], log: Log): void {
+function instructions({ root, profile }: Project, name: string, round: Round, reasons: string[], log: Log): void {
   const pack = packFile(root, name, round.round);
   log("");
   log(`Round ${round.round}, on commit ${round.head.slice(0, 7)}.`);
@@ -113,7 +116,8 @@ function instructions(root: string, name: string, round: Round, reasons: string[
   const missing = missingReports(round);
   if (missing.length === 0)
     return log("Every reviewer has answered: once the checks have ended they say what comes next.");
-  for (const line of startLines(missing.map((agent) => ({ agent, pack })))) log(line);
+  const agents = missing.map((agent) => ({ agent, pack }));
+  for (const line of startLines(profile, agents)) log(line);
   log("");
   const checks =
     round.checks === null
@@ -301,7 +305,7 @@ function standsFor(
           : ""
       }`,
     );
-  instructions(project.root, change.name, last, reasons, log);
+  instructions(project, change.name, last, reasons, log);
   return true;
 }
 
@@ -427,7 +431,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   // Where no module checks a change, nothing is to be waited for.
   const checks = meanwhile.length === 0 ? { problem: null, said: [] } : null;
   if (checks !== null) writeChecks(root, change.name, number, checks);
-  instructions(root, change.name, { ...record, reports: {}, checks }, reasons, log);
+  instructions(project, change.name, { ...record, reports: {}, checks }, reasons, log);
 }
 
 const RETHINK =

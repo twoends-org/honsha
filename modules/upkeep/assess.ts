@@ -250,7 +250,7 @@ export function assess(folder: string, named: string[], now: Date, log: Log, rea
   if (missing.length === 0) return log(`Every answer of this assessment is recorded: ${change.next}.`);
   const waiting = assessorsOn(project).filter(({ kind }) => missing.includes(kind));
   const agents = waiting.map(({ agent, kind }) => ({ agent, pack: packPath(root, change.name, kind) }));
-  for (const line of startLines(agents)) log(line);
+  for (const line of startLines(project.profile, agents)) log(line);
   log("");
   log("An answer is kept as its agent ends: you carry none. When they have ended, run `honsha assess record`.");
 }

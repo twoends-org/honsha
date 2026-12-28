@@ -2,6 +2,7 @@
 
 import { relative, resolve } from "node:path";
 import type { Module } from "./module.ts";
+import type { Profile } from "./profile.ts";
 import { allModules } from "./registry.ts";
 
 const OURS = "honsha:";
@@ -15,10 +16,17 @@ export function ownAgent(named: string): { agent: string; module: Module } | nul
 
 const promptOf = (pack: string): string => `Pack: ${pack}`;
 
-export function startLines(agents: { agent: string; pack: string }[]): string[] {
-  const one = agents.length === 1;
+/**
+ * The hook gives an agent the effort and the model of `review`, whatever the session asks. They are said all the same:
+ * the platform's auto mode may refuse a start that a hook changed after it was judged.
+ */
+export function startLines({ activities }: Profile, agents: { agent: string; pack: string }[]): string[] {
+  const { effort, model } = activities.review;
+  const at = `at the effort \`${effort}\`${model === undefined ? "" : ` on the model \`${model}\``}`;
   return [
-    `Start ${one ? "this agent, with" : "these agents together, each with"} this prompt and nothing more:`,
+    agents.length === 1
+      ? `Start this agent ${at}, with this prompt and nothing more:`
+      : `Start these agents together ${at}, each with this prompt and nothing more:`,
     ...agents.map(({ agent, pack }) => `  ${OURS}${agent}   ${promptOf(pack)}`),
   ];
 }

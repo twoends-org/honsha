@@ -34,9 +34,10 @@ The two yellow steps are yours. Only a change of a few obvious lines skips the p
 
 ## Start
 
-You need [Claude Code](https://claude.com/claude-code), **Node.js 26 or later** and **git 2.41 or later**. Three more
-programs are worth having: `gitleaks` looks for secrets, `osv-scanner` for known vulnerabilities, and `gh` opens the
-pull requests on GitHub. Without one of them that step is skipped, or left to you.
+You need [Claude Code](https://claude.com/claude-code) **2.1.292 or later**, as `claude --version` says, **Node.js 26 or
+later** and **git 2.41 or later**. Three more programs are worth having: `gitleaks` looks for secrets, `osv-scanner` for
+known vulnerabilities, and `gh` opens the pull requests on GitHub. Without one of them that step is skipped, or left to
+you.
 
 **1. Install the plugin.** In a session of Claude Code:
 
