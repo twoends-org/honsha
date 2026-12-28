@@ -50,11 +50,14 @@ The words of the doctor are `ok`, `missing`, `old`, `off`, `wrong` and `unknown`
 The line of `code` is one of these:
 
 - `ok`, with `scanned` true: nothing is open, and the last reading that ended well is of the last commit of the default
-  branch, or 7 days old at most.
+  branch, or 7 days old at most. So is that of each language that the host reads by itself, beside the last of them all: of
+  the same commit, or 7 days older at most. One that was not read for 30 days while the others were, or that the last
+  thousand readings do not hold, is passed over; those go back more than 7 days, or are all that there are.
 - `ok`, with `scanned` false: nothing is there to read the code, and that is no lack. The project names no host, or its
   repository is private and the scan is not on there.
 - `unknown`, with `scanned` false: what the scan finds is not known, and the `text` says why. `stands` is as of `host`, and
-  is true also where no reading counts, though the next one may end that.
+  is true also where no reading counts, where that of one language does not, or where the last thousand readings go back 7
+  days at most and cannot tell, though the next one may end that.
 
 Where the word is `ok`, `stands` is false.
 

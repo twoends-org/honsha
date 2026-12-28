@@ -122,18 +122,23 @@ const NEVER_READ: Answer = {
 const read = (stdout: string): Answer => ({ status: 0, stdout, stderr: "" });
 
 const HEAD = "a".repeat(40);
-const reading = (at: string | null, commit: string | null = "b".repeat(40), error: string | null = "") => ({
-  commit_sha: commit,
-  created_at: at,
-  error,
-});
+const OTHER = "b".repeat(40);
+const reading = (
+  at: string | null,
+  commit: string | null = OTHER,
+  error: string | null = "",
+  category: unknown = "/language:actions",
+) => ({ commit_sha: commit, created_at: at, error, category });
 const readings = (...all: ReturnType<typeof reading>[]): Answer => read(`${JSON.stringify(all)}\n`);
 
-/** `analyses` is what GitHub answers of the times that CodeQL read the default branch, which stands on `head`. */
+/**
+ * `analyses` is what GitHub answers of the times that CodeQL read the default branch, which stands on `head`: a list
+ * holds a page each.
+ */
 function codeAlerts(
   alerts: Answer,
   {
-    analyses = readings(reading("2026-12-27T10:00:00Z")),
+    analyses = readings(reading("2026-12-27T10:00:00Z")) as Answer | Answer[],
     branch = read("main\n"),
     isPrivate = read("false\n"),
     head = read(`${HEAD}\n`),
@@ -143,7 +148,10 @@ function codeAlerts(
   const said = codeAlertsBy((args) => {
     const path = args.find((each) => each.startsWith("repos/")) ?? "";
     asked.push(path);
-    if (path.includes("/analyses?")) return analyses;
+    if (path.includes("/analyses?")) {
+      const page = Number(/&page=(\d+)$/.exec(path)?.[1]);
+      return [analyses].flat()[page - 1] ?? assert.fail(`page ${page} was asked for`);
+    }
     if (path.includes("/branches/")) return head;
     if (args.includes(".private")) return isPrivate;
     return path.includes("/alerts?") ? alerts : branch;
@@ -171,7 +179,7 @@ test("that CodeQL has no open alert is said only where it read the default branc
     asked: [
       "repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100",
       "repos/{owner}/{repo}",
-      "repos/{owner}/{repo}/code-scanning/analyses?tool_name=CodeQL&ref=refs%2Fheads%2Frelease%2F2%263&per_page=100",
+      "repos/{owner}/{repo}/code-scanning/analyses?tool_name=CodeQL&ref=refs%2Fheads%2Frelease%2F2%263&per_page=100&page=1",
     ],
   });
   const never = { unknown: "it never read the code of the default branch", stands: true };
@@ -223,9 +231,13 @@ test("a reading by CodeQL counts for the commit that the default branch stands o
     unknown: "each of its last readings of the default branch ended in an error",
     stands: true,
   });
-  const inOtherForms = [reading(null), reading("yesterday"), reading(old, ""), reading(old, null)].map((each) =>
-    readings(each),
-  );
+  const inOtherForms = [
+    reading(null),
+    reading("yesterday"),
+    reading(old, ""),
+    reading(old, null),
+    reading("2026-12-27T00:00:00Z", HEAD, "", 7),
+  ].map((each) => readings(each));
   // Without the error of one, it is not known whether that one ended well.
   inOtherForms.push(readings(reading("2026-12-27T00:00:00Z"), reading(old, HEAD, null)));
   for (const wrong of [read("{"), read("{}"), read("[1]"), ...inOtherForms])
@@ -234,6 +246,121 @@ test("a reading by CodeQL counts for the commit that the default branch stands o
     });
   // What is open is said, however long ago it was read.
   assert.equal((codeAlerts(read(`${inCode()}\n`), { analyses: readings(reading(old)) }).said as unknown[]).length, 1);
+});
+
+const OLDER = "c".repeat(40);
+const saidOfPages = (...analyses: Answer[]) => codeAlerts(read(""), { analyses }).said;
+const whyLeft = (last: string, ...parts: string[]) =>
+  `of the parts in which it reads the code, the last one read on ${last}, it left behind ${parts.join("; ")}. One that was taken out of the scan is passed over after 30 days`;
+const leftBehind = (...parts: string[]) => ({ unknown: whyLeft("2026-12-27", ...parts), stands: true });
+const behind = (day: string, part = "`/language:python`") => leftBehind(`${part}, last read on ${day}`);
+
+test("a language that CodeQL stopped to read is not known after seven days, and is passed over after thirty", () => {
+  const last = reading("2026-12-27T10:00:00Z");
+  const inPython = (at: string, { commit = OTHER, error = "" } = {}) => reading(at, commit, error, "/language:python");
+  const late = "2026-12-20T09:59:59Z";
+  assert.deepEqual(saidOfPages(readings(last, inPython("2026-12-20T10:00:00Z", { commit: OLDER }))), []);
+  assert.deepEqual(saidOfPages(readings(last, inPython(late, { commit: OLDER }))), behind("2026-12-20"));
+  // It read what the others read.
+  assert.deepEqual(saidOfPages(readings(last, inPython(late))), []);
+  assert.deepEqual(
+    saidOfPages(readings(last, inPython("2026-11-27T10:00:00Z", { commit: OLDER }))),
+    behind("2026-11-27"),
+  );
+  assert.deepEqual(saidOfPages(readings(last, inPython("2026-11-27T09:59:59Z", { commit: OLDER }))), []);
+
+  // A reading that ended in an error is none, and says that the language was not taken out.
+  const error = "no code was found";
+  const broken = inPython("2026-12-27T09:00:00Z", { error });
+  assert.deepEqual(
+    saidOfPages(readings(last, broken, inPython("2026-11-01T00:00:00Z", { commit: OLDER }))),
+    behind("2026-11-01"),
+  );
+  const inError = "`/language:python`, whose last readings each ended in an error";
+  assert.deepEqual(saidOfPages(readings(last, broken)), leftBehind(inError));
+  assert.deepEqual(saidOfPages(readings(last, inPython("2026-11-20T09:00:00Z", { error }))), []);
+
+  // Each is named: whoever took one out on purpose would not hear of the other.
+  const go = reading("2026-12-15T10:00:00Z", OLDER, "", "/language:go");
+  assert.deepEqual(
+    saidOfPages(readings(last, broken, inPython(late, { error }), go, reading(late, OLDER, "", "/language:ruby"))),
+    leftBehind(inError, "`/language:go`, last read on 2026-12-15", "`/language:ruby`, last read on 2026-12-20"),
+  );
+
+  // Whoever writes the pipeline chooses the category, and GitHub does not promise one.
+  const named = (category: unknown) => saidOfPages(readings(last, reading(late, OLDER, "", category)));
+  assert.deepEqual(named("x".repeat(301)), behind("2026-12-20", `\`${"x".repeat(300)}…\``));
+  assert.deepEqual(named("a\n`b`"), behind("2026-12-20", "`` a\\u000a`b` ``"));
+  assert.deepEqual(named(null), behind("2026-12-20", "`with no category`"));
+});
+
+test("where the whole scan stopped, each language that it had left behind before is named too", () => {
+  const last = reading("2026-12-19T10:00:00Z");
+  const error = "no code was found";
+  const inRuby = reading("2026-12-19T09:00:00Z", OTHER, error, "/language:ruby");
+  const inPython = reading("2026-12-05T10:00:00Z", OLDER, "", "/language:python");
+  const stopped = "it last read the default branch on 2026-12-19, and not what came into it since";
+  const left = whyLeft(
+    "2026-12-19",
+    "`/language:ruby`, whose last readings each ended in an error",
+    "`/language:python`, last read on 2026-12-05",
+  );
+  assert.deepEqual(saidOfPages(readings(last, inRuby, inPython)), { unknown: `${stopped}; ${left}`, stands: true });
+  // The branch did not go on: the languages alone are behind.
+  const onHead = reading("2026-12-19T10:00:00Z", HEAD);
+  assert.deepEqual(saidOfPages(readings(onHead, inRuby, inPython)), { unknown: left, stands: true });
+});
+
+test("the first ten parts that were left behind are named, and the others counted", () => {
+  const parts = Array.from({ length: 12 }, (_, at) => `part-${at}`);
+  const said = (many: number) =>
+    saidOfPages(
+      readings(
+        reading("2026-12-27T10:00:00Z"),
+        ...parts.slice(0, many).map((part) => reading("2026-12-15T10:00:00Z", OLDER, "", part)),
+      ),
+    );
+  const named = parts.slice(0, 10).map((part) => `\`${part}\`, last read on 2026-12-15`);
+  assert.deepEqual(said(10), leftBehind(...named));
+  assert.deepEqual(said(12), leftBehind(...named, "and 2 more"));
+});
+
+const pagesAsked = (...analyses: Answer[]): number =>
+  codeAlerts(read(""), { analyses }).asked.filter((path) => path.includes("/analyses?")).length;
+const page = (at: string): Answer => readings(...Array.from({ length: 100 }, () => reading(at)));
+
+test("the readings by CodeQL are asked for page after page, for thirty days and ten pages at most", () => {
+  const python = reading("2026-12-01T00:00:00Z", OLDER, "", "/language:python");
+  const recent = page("2026-12-27T10:00:00Z");
+  const three = [recent, page("2026-12-10T00:00:00Z"), readings(python)];
+  assert.deepEqual(saidOfPages(...three), behind("2026-12-01"));
+  assert.equal(pagesAsked(...three), 3);
+  // One that is full may be the last.
+  for (const all of [
+    [recent, readings()],
+    [recent, page("2026-11-27T09:59:59Z")],
+    [...Array.from({ length: 9 }, () => recent), page("2026-12-20T09:59:59Z")],
+  ]) {
+    assert.deepEqual(saidOfPages(...all), []);
+    assert.equal(pagesAsked(...all), all.length);
+  }
+  const full = Array.from({ length: 10 }, () => recent);
+  const short = {
+    unknown:
+      "its last 1000 readings go back 7 days at most, so they would not show a part of the code that it left behind",
+    stands: true,
+  };
+  assert.deepEqual(saidOfPages(...full), short);
+  assert.deepEqual(saidOfPages(...full.slice(1), page("2026-12-20T10:00:00Z")), short);
+  // One whose readings each ended in an error shows in a few days too, and the others do not.
+  const inError = readings(
+    ...Array.from({ length: 100 }, () => reading("2026-12-26T00:00:00Z", OTHER, "no code was found", "/language:go")),
+  );
+  const why = whyLeft("2026-12-27", "`/language:go`, whose last readings each ended in an error");
+  assert.deepEqual(saidOfPages(...full.slice(1), inError), { unknown: `${why}; ${short.unknown}`, stands: true });
+  // A page that did not come may hold a language that the others do not.
+  const cut = { status: 1, stdout: "[]", stderr: "gh: Server Error (HTTP 502)\n" };
+  assert.deepEqual(saidOfPages(recent, cut), { unknown: "gh: Server Error (HTTP 502)" });
 });
 
 const refused = (said: string): Answer => ({ status: 1, stdout: "", stderr: `${said}\n` });

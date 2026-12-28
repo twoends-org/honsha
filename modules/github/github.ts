@@ -67,12 +67,18 @@ function named(root: string, start: typeof spawner): Named {
   return namedBy(git(root, "remote", "get-url", "origin") ?? "", process.env.GH_HOST ?? "", hostnameOf);
 }
 
+/**
+ * By `GH_DEBUG`, or the older `DEBUG` where that one is not set, gh writes its requests and their answers before the
+ * reason of an error. This turns off both.
+ */
+const QUIET = { GH_DEBUG: "0" };
+
 export function asked(root: string, seconds?: number, start = spawner): Asking {
   const origin = named(root, start);
   const ask: Ask =
     "why" in origin
       ? (): Answer => ({ status: null, stdout: "", stderr: origin.why })
-      : asker(start(["gh", "api"], root, origin), seconds);
+      : asker(start(["gh", "api"], root, { ...origin, ...QUIET }), seconds);
   return {
     readers: () => readersBy(ask),
     settings: (branch, checks) => settingsBy(ask, branch, checks),

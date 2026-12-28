@@ -196,8 +196,8 @@ export type Unknown = { unknown: string; shownTo?: "administrators" | "others" |
 
 /**
  * Why what a host warns of is not known. `stands` marks an answer that stays so until somebody changes something: the
- * warnings are off, or the sign-in lacks a right. It marks too that no reading of the code counts, though the next one
- * may end that.
+ * warnings are off, or the sign-in lacks a right. It marks too that no reading of the code counts, or none of a part of
+ * it, or that the readings do not go back far enough to tell, though the next one may end that.
  */
 export type Missed = NotDone & { stands?: true };
 
@@ -286,8 +286,8 @@ export interface Asking {
    */
   vulnerabilities(): Warning[] | Missed;
   /**
-   * As `vulnerabilities`, of the code itself: where no scan of the host's read it, or none still counts, that is why it is
-   * not known, but where `NotOn` says that it is no lack.
+   * As `vulnerabilities`, of the code itself: where no scan of the host's read it, or none still counts for a part of it,
+   * that is why it is not known, but where `NotOn` says that it is no lack.
    */
   codeAlerts(): CodeAlert[] | Missed | NotOn;
 }

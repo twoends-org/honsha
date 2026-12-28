@@ -5,6 +5,7 @@ import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
 import type { Severity } from "../../base/findings.ts";
 import { asList, asObject } from "../../base/json.ts";
 import type { CodeAlert, Missed, NotOn, Warning } from "../../base/module.ts";
+import { asCode, cut } from "../../base/text.ts";
 import { readersBy, REPOSITORY, saysOff } from "./settings.ts";
 
 /** What the person dismissed there, by hand or by a rule, is not open. */
@@ -18,10 +19,11 @@ const FIELDS =
 const CODE = `${REPOSITORY}/code-scanning`;
 const BY_CODEQL = "tool_name=CodeQL";
 const OPEN_IN_CODE = `${CODE}/alerts?state=open&${BY_CODEQL}&per_page=100`;
+const ON_A_PAGE = 100;
 /** The last ones first. Without a branch GitHub answers of every one, and of the pull requests. */
-const readOn = (branch: string): string =>
-  `${CODE}/analyses?${BY_CODEQL}&ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=100`;
-const FIELDS_OF_READINGS = "[.[] | {commit_sha, created_at, error}]";
+const readOn = (branch: string, page: number): string =>
+  `${CODE}/analyses?${BY_CODEQL}&ref=${encodeURIComponent(`refs/heads/${branch}`)}&per_page=${ON_A_PAGE}&page=${page}`;
+const FIELDS_OF_READINGS = "[.[] | {commit_sha, created_at, error, category}]";
 const FIELDS_IN_CODE =
   ".[] | {number, rule: (.rule | {id, description, security_severity_level}), " +
   "location: (.most_recent_instance.location | {path, start_line})}";
@@ -96,17 +98,6 @@ const isRefused = ({ stderr }: Answer): boolean => /\(HTTP 40[134]\)/.test(stder
 
 const NEVER_READ: Missed = { unknown: "it never read the code of the default branch", stands: true };
 
-/**
- * What gh printed before it failed is left out of each answer: it may hold alerts, which are no reason, and words that
- * others chose.
- */
-const wholeOrError =
-  (ask: Ask): Ask =>
-  (args, input) => {
-    const answer = ask(args, input);
-    return answer.status === 0 ? answer : { ...answer, stdout: "" };
-  };
-
 /** gh names a scope that its sign-in lacks on a line of its own, after the error. */
 function missed(answer: Answer): Missed {
   if (saysOff(answer)) return { unknown: OFF, stands: true };
@@ -147,38 +138,111 @@ const NOT_ON =
 
 const OTHER_FORM: Missed = { unknown: "GitHub gave a reading of the code in a form that the plugin does not read" };
 
-/** Seven days: for so long a reading counts where the default branch went on after it. */
-const READING_MS = 7 * 86_400_000;
+const DAY_MS = 86_400_000;
+/** For so long a reading counts where the default branch went on after it. */
+const READING_MS = 7 * DAY_MS;
+/** A part of the code that was not read for so long, while the others were, was taken out of the scan. */
+const TAKEN_OUT_MS = 30 * DAY_MS;
+/** Each takes its part of the time that all the questions share. */
+const MOST_PAGES = 10;
+/** As many languages as CodeQL reads. Whoever writes the pipeline can make any number of parts. */
+const MOST_NAMED = 10;
 
-/** Null where what CodeQL read of the default branch still counts, and else why it does not. */
-function unread(ask: Ask, branch: string, now: Date): Missed | null {
-  const answer = ask([readOn(branch), "--jq", FIELDS_OF_READINGS]);
-  if (answer.status !== 0) return missed(answer);
-  const listed = parsed(answer.stdout);
-  const readings = asList(listed).map(asObject);
-  if (!Array.isArray(listed) || readings.some(({ error }) => typeof error !== "string")) return OTHER_FORM;
-  if (readings.length === 0) return NEVER_READ;
+interface Reading {
+  commit: string;
+  at: number;
+  endedWell: boolean;
+  /** CodeQL reads each language by itself, and the category of the reading says which: "/language:python". */
+  part: string;
+}
+
+function readingIn(value: unknown): Reading | undefined {
+  const { commit_sha: commit, created_at: created, error, category } = asObject(value);
+  const at = isName(created) ? Date.parse(created) : Number.NaN;
+  if (!isName(commit) || Number.isNaN(at) || typeof error !== "string") return undefined;
+  // GitHub does not promise a category: the readings without one count as of one part.
+  if (category !== null && typeof category !== "string") return undefined;
   // GitHub gives why with a reading that ended badly, and an empty text with any other.
-  const last = readings.find(({ error }) => error === "");
+  return { commit, at, endedWell: error === "", part: category ?? "with no category" };
+}
+
+/** The last ones first, as far back as a part of the code may have been read last. */
+function readingsOf(ask: Ask, branch: string): Reading[] | Missed {
+  const all: Reading[] = [];
+  for (let page = 1; page <= MOST_PAGES; page += 1) {
+    const answer = ask([readOn(branch, page), "--jq", FIELDS_OF_READINGS]);
+    if (answer.status !== 0) return missed(answer);
+    const listed = parsed(answer.stdout);
+    const readings = asList(listed).map(readingIn);
+    if (!Array.isArray(listed) || !readings.every((each) => each !== undefined)) return OTHER_FORM;
+    all.push(...readings);
+    const [newest, oldest] = [all[0], all.at(-1)];
+    if (newest === undefined || oldest === undefined) break;
+    if (readings.length < ON_A_PAGE || newest.at - oldest.at > TAKEN_OUT_MS) break;
+  }
+  return all;
+}
+
+const dayOf = (at: number): string => new Date(at).toISOString().slice(0, 10);
+
+/** Each part of the code that stayed behind the others. `last` is the last reading of all that ended well. */
+function leftBehind(readings: Reading[], last: Reading): string[] {
+  const newest = readings[0]?.at ?? 0;
+  return [...Map.groupBy(readings, (reading) => reading.part)].flatMap(([part, ofPart]) => {
+    if (newest - (ofPart[0]?.at ?? 0) > TAKEN_OUT_MS) return [];
+    const lastOfPart = ofPart.find(({ endedWell }) => endedWell);
+    if (lastOfPart === undefined) return [`${asCode(cut(part))}, whose last readings each ended in an error`];
+    const counts = last.at - lastOfPart.at <= READING_MS || last.commit === lastOfPart.commit;
+    return counts ? [] : [`${asCode(cut(part))}, last read on ${dayOf(lastOfPart.at)}`];
+  });
+}
+
+/** Why the parts of the code do not all count, or why the readings are too few to tell. None where they do. */
+function whyOfParts(readings: Reading[], last: Reading): string[] {
+  const why: string[] = [];
+  const left = leftBehind(readings, last);
+  if (left.length > 0) {
+    const more = left.length > MOST_NAMED ? [`and ${left.length - MOST_NAMED} more`] : [];
+    const named = [...left.slice(0, MOST_NAMED), ...more].join("; ");
+    why.push(
+      `of the parts in which it reads the code, the last one read on ${dayOf(last.at)}, it left behind ${named}. One that was taken out of the scan is passed over after 30 days`,
+    );
+  }
+  const span = (readings[0]?.at ?? 0) - (readings.at(-1)?.at ?? 0);
+  if (readings.length >= MOST_PAGES * ON_A_PAGE && span <= READING_MS)
+    why.push(
+      `its last ${readings.length} readings go back 7 days at most, so they would not show a part of the code that it left behind`,
+    );
+  return why;
+}
+
+/**
+ * Null where what CodeQL read of the default branch still counts, and else each reason why it does not: whoever put
+ * one right would not hear of the others in time, as of a language that is then passed over.
+ */
+function unread(ask: Ask, branch: string, now: Date): Missed | null {
+  const readings = readingsOf(ask, branch);
+  if (!Array.isArray(readings)) return readings;
+  if (readings.length === 0) return NEVER_READ;
+  const last = readings.find(({ endedWell }) => endedWell);
   if (last === undefined)
     return { unknown: "each of its last readings of the default branch ended in an error", stands: true };
-  const { commit_sha: commit, created_at: at } = last;
-  const ended = isName(at) ? Date.parse(at) : Number.NaN;
-  if (!isName(commit) || Number.isNaN(ended)) return OTHER_FORM;
-  if (now.getTime() - ended <= READING_MS) return null;
-  const head = ask([`${REPOSITORY}/branches/${encodeURIComponent(branch)}`, "--jq", ".commit.sha"]);
-  if (head.status !== 0) return missed(head);
-  if (head.stdout.trim() === commit) return null;
-  const day = new Date(ended).toISOString().slice(0, 10);
-  return { unknown: `it last read the default branch on ${day}, and not what came into it since`, stands: true };
+  const why: string[] = [];
+  if (now.getTime() - last.at > READING_MS) {
+    const head = ask([`${REPOSITORY}/branches/${encodeURIComponent(branch)}`, "--jq", ".commit.sha"]);
+    if (head.status !== 0) return missed(head);
+    if (head.stdout.trim() !== last.commit)
+      why.push(`it last read the default branch on ${dayOf(last.at)}, and not what came into it since`);
+  }
+  why.push(...whyOfParts(readings, last));
+  return why.length === 0 ? null : { unknown: why.join("; "), stands: true };
 }
 
 /**
  * GitHub answers with an empty list also where CodeQL never read the default branch, and another program did, or where
  * it read it once and stopped.
  */
-export function codeAlertsBy(asked: Ask, now: Date): CodeAlert[] | Missed | NotOn {
-  const ask = wholeOrError(asked);
+export function codeAlertsBy(ask: Ask, now: Date): CodeAlert[] | Missed | NotOn {
   const answer = openAt(ask, OPEN_IN_CODE, FIELDS_IN_CODE);
   if (answer.status !== 0 && NOT_ON.test(answer.stderr)) {
     const readers = readersBy(ask);
@@ -193,7 +257,7 @@ export function codeAlertsBy(asked: Ask, now: Date): CodeAlert[] | Missed | NotO
 }
 
 export function alertsBy(ask: Ask): Warning[] | Missed {
-  const alerts = openIn(openAt(wholeOrError(ask), OPEN, FIELDS), warningIn);
+  const alerts = openIn(openAt(ask, OPEN, FIELDS), warningIn);
   if (!Array.isArray(alerts)) return alerts;
   // A package that several files name has an alert for each.
   const all = new Map<string, Warning>();

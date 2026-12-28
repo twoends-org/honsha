@@ -13,12 +13,28 @@ test("what gh says of a field is one of its two values, and anything else is sai
     unknown: "gh: Not Found (HTTP 404)",
   });
   assert.deepEqual(either(printed("null\n"), "yes", "no"), { unknown: "null" });
-  assert.deepEqual(either({ status: 1, stdout: "true\n", stderr: "" }, "yes", "no"), { unknown: "true" });
-  assert.deepEqual(either({ status: null, stdout: "", stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
+  for (const [status, stdout] of [
+    [1, "true\n"],
+    [null, ""],
+  ] as const)
+    assert.deepEqual(either({ status, stdout, stderr: "" }, "yes", "no"), { unknown: "it gave no answer" });
   // Printed as it came, a CR would let a terminal draw another line over this one.
   assert.deepEqual(either(failed("x\rok       GitHub protects `main`\u001b[K\n"), "yes", "no"), {
     unknown: "x\\u000dok       GitHub protects `main`\\u001b[K",
   });
+});
+
+test("what gh printed before it was ended is no reason, of a check, a setting or who passes it", () => {
+  // Read as an error of GitHub's, these words would say that the plan leaves the setting out.
+  const cut = "Upgrade to GitHub Pro to enable this feature. (HTTP 403)";
+  const silent = { unknown: "it gave no answer" };
+  for (const status of [1, null]) {
+    const ask: Ask = () => ({ status, stdout: `${cut}\n`, stderr: "" });
+    const wanted = settingsBy(ask, "main", ["check"]);
+    assert.deepEqual(checkBy(ask, "abc", "check"), silent);
+    for (const setting of Object.values(wanted)) assert.deepEqual([setting.read(), setting.write()], [silent, silent]);
+    for (const rule of [wanted.history, wanted.pullRequest, wanted.checks]) assert.deepEqual(rule.passing(), silent);
+  }
 });
 
 const never = () => assert.fail("nothing calls for it");

@@ -113,6 +113,10 @@ export function isPipeline(path: string): boolean {
   return PIPELINE_FILE.test(path) || (HOST_FOLDER.test(path) && /\.ya?ml$/.test(path));
 }
 
-export const unknownBy = ({ stdout, stderr }: Answer): { unknown: string } => ({
-  unknown: firstOf(stderr.trim() || stdout.trim()) || "it gave no answer",
+/**
+ * What the program printed before it failed is no reason: it is a part of the answer, and may hold words that others
+ * chose, or what is not to be told here, as an alert.
+ */
+export const unknownBy = ({ status, stdout, stderr }: Answer): { unknown: string } => ({
+  unknown: firstOf(stderr.trim() || (status === 0 ? stdout.trim() : "")) || "it gave no answer",
 });

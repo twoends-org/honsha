@@ -96,7 +96,7 @@ const ssh = (name: string): SpawnSyncReturns<string> =>
 
 const question = (host: string): [string, NodeJS.ProcessEnv] => [
   "gh api repos/{owner}/{repo}",
-  { GH_HOST: host, GH_REPO: "me/hello" },
+  { GH_HOST: host, GH_REPO: "me/hello", GH_DEBUG: "0" },
 ];
 
 test("the questions are of the repository of `origin`, whatever other remotes there are, within the limit given", (t) => {
