@@ -59,7 +59,8 @@ export function verifyTook(milliseconds: number): string {
   return `\`verify\` took ${Math.floor(seconds / 60)}m ${seconds % 60}s, on the machine that ran it`;
 }
 
-export function checksGate(project: Project, log: Log): GateOutcome {
+/** A run that is stopped at `stopAt` is kept nowhere: it says nothing of the files, nor how long the checks take. */
+export function checksGate(project: Project, log: Log, stopAt?: string): GateOutcome {
   const { root } = project;
   const { verify: commands, coverageReport: report } = settingsOf(project);
   const otherwise = checkedOtherwise(project);
@@ -83,7 +84,7 @@ export function checksGate(project: Project, log: Log): GateOutcome {
     rmSync(join(root, report), { force: true });
   }
   const started = Date.now();
-  const run = runVerify(root, commands, log);
+  const run = runVerify(root, commands, log, { stopAt });
   const took = Date.now() - started;
   keepChecks(root, { key: "verify", commands, took, passed: run.passed, reused: false }, log);
   // Each command said how it ended as it ran.

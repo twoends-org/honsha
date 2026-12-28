@@ -15,7 +15,7 @@ const review: Module = {
   title: "the review of a change by agents with a fresh context",
   competences: [
     "The pack that the reviewers start from: the change, what the person asked, what the gates found, and never the author's account",
-    "The project's checks, run while the reviewers read: a round passes only where they pass on its commit too",
+    "The project's checks, run while the reviewers read: a round passes only where they pass on its commit too, and one that a reviewer fails stops them",
     "Rounds with no limit, until none finds a real problem; after three that fail in a row, the approach is looked at again",
     "The answers of the reviewers, kept as their agents end, so that the author carries no verdict",
     "What the last round left open and did not verify, for the person to hear",
@@ -57,7 +57,8 @@ const review: Module = {
     {
       name: "review record",
       takes: "",
-      summary: "Record the answers kept as the reviewers ended, and say what comes next.",
+      summary:
+        "Record the answers kept as the reviewers ended, stop the checks of a round that these failed, and say what comes next.",
       run: (_, folder, log) => rounds().reviewRecord(folder, log),
     },
     {

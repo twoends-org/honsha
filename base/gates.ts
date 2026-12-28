@@ -32,21 +32,33 @@ export const heldMeanwhile = (project: Project): string[] =>
 
 /**
  * Stops at the first gate that fails, whose finding is the `problem`. What was read of git is forgotten after, even
- * where no gate started a program, since the caller looks again at what the gates ran on.
+ * where no gate started a program, since the caller looks again at what the gates ran on. `stopAt` is as of `Gate.run`.
  */
-export function runGates(project: Project, change: Change, step: Step, log: Log): Gates & { problem: string | null } {
+export function runGates(
+  project: Project,
+  change: Change,
+  step: Step,
+  log: Log,
+  stopAt?: string,
+): Gates & { problem: string | null } {
   try {
-    return runEach(project, change, step, log);
+    return runEach(project, change, step, log, stopAt);
   } finally {
     forgetRead();
   }
 }
 
-function runEach(project: Project, change: Change, step: Step, log: Log): Gates & { problem: string | null } {
+function runEach(
+  project: Project,
+  change: Change,
+  step: Step,
+  log: Log,
+  stopAt?: string,
+): Gates & { problem: string | null } {
   const changed = changedFiles(project.root, change);
   const passed: Gates = { packed: [], proves: [] };
   for (const gate of gatesOf(project, step)) {
-    const found = gate.run(project, change, changed, log);
+    const found = gate.run(project, change, changed, log, stopAt);
     if (found === null) continue;
     if (found.problem !== null) return { ...passed, problem: found.problem };
     if (found.line !== "") log(found.line);

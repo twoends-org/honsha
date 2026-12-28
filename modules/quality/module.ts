@@ -48,7 +48,7 @@ const quality: Module = {
       name: "checks",
       order: 30,
       meanwhile: (project) => checks().checksTold(project),
-      run: (project, _, __, log) => checks().checksGate(project, log),
+      run: (project, _, __, log, stopAt) => checks().checksGate(project, log, stopAt),
     },
     {
       name: "coverage",

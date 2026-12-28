@@ -155,7 +155,7 @@ function problemOf(project: Project, asked: Asked, last: Round | undefined, want
   const missing = missingReports(last);
   if (missing.length > 0)
     return `round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`;
-  if (last.checks === null) return `the checks of round ${last.round} did not end: run \`honsha review checks\``;
+  if (!isComplete(last)) return `the checks of round ${last.round} did not end: run \`honsha review checks\``;
   if (!roundPassed(last)) return `round ${last.round} of the review failed: ${CORRECT}, then ${again}`;
   return null;
 }

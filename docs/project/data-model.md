@@ -102,6 +102,7 @@ reads.
 | ---------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------- |
 | `request/<change>.md`                          | what the person asked, where no work holds it                                                                           |
 | `review/<change>/round-<n>/`                   | a round: its record `meta.json`, the pack, the patches, each answer and report, and how its checks ended, `checks.json` |
+| `review/<change>/round-<n>/checks-stop`        | nothing: where it is there the reviewers failed the round, and its checks end                                           |
 | `review/<change>/<reviewer>-report.md`, shared | the last round's report of each reviewer, kept at the end of the change                                                 |
 | `assessment/<change>/`                         | the record `meta.json` of an assessment, each kind's pack and answer                                                    |
 | `assessment/<change>/<kind>-report.md`, shared | the whole report of an assessment                                                                                       |
@@ -133,7 +134,8 @@ reads the repository, it holds the answer too (`readers`).
   for now.
 - How the checks of a round ended (`checks.json`) is `{ "problem": "<what stops the change>" or null, "said": [<lines>] }`. A
   round is complete once every reviewer answered and its checks ended, and passes where both passed; the checks may run
-  again on it.
+  again on it. Where a reviewer failed it, it is complete without its checks, which may have been stopped: then no
+  `checks.json` is there, and none is run for it any more.
 - An answer is kept as its agent ends, the first for a round, and is never erased. A round with no answer gives its number
   to the next.
 - What a reviewer that is not the security's saw of it stands under a heading of its own and goes in no commit, whoever can

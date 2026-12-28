@@ -1,13 +1,20 @@
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../base/git.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
-import { commitFile, isolateGit, temporaryRepository } from "../base/testing.ts";
+import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../base/testing.ts";
 import { type Ended, runTests } from "./linux.ts";
 
 isolateGit();
+
+// For these tests alone, as another session may run its own in a container meanwhile.
+const TEMPORARY = temporaryFolder();
+// The first is for Windows, and the other for each other system.
+Object.assign(process.env, { TEMP: TEMPORARY, TMPDIR: TEMPORARY });
+/** The folders that hold a commit for the container. */
+const holding = (): string[] => readdirSync(TEMPORARY).filter((each) => each.startsWith("honsha-linux-"));
 
 const read = (...path: string[]): string => readFileSync(join(PLUGIN_ROOT, ...path), "utf8");
 
@@ -36,11 +43,16 @@ const wordsOf = (args: string[]): string => args.slice(0, args[0] === "desktop" 
  */
 function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended | Ended[]>>, folder = committed()) {
   const said: string[] = [];
-  const ran: { program: string; args: string[]; input?: string; report?: string; limitMs?: number; after: number }[] =
-    [];
+  const ran: {
+    program: string;
+    args: string[];
+    input?: string | Buffer;
+    report?: string;
+    limitMs?: number;
+    after: number;
+    held: string[];
+  }[] = [];
   const clock = { ms: 0 };
-  /** The folder that the container was given, with what it held then. */
-  const given = { folder: "", files: [] as string[], heads: "" };
   const well: Record<string, Ended> = {
     info: WELL,
     "desktop version": { status: 1, stdout: "" },
@@ -56,20 +68,13 @@ function runOn(platform: NodeJS.Platform, docker: Partial<Record<string, Ended |
     pause: (ms) => void (clock.ms += ms),
     run(program, args, more = {}) {
       const before = ran.filter((each) => wordsOf(each.args) === wordsOf(args)).length;
-      ran.push({ program, args, ...more, after: said.length });
-      const [, mounted] = /source=(.+),target=/.exec(args.find((each) => each.startsWith("--mount")) ?? "") ?? [];
-      if (mounted !== undefined) {
-        const files = readdirSync(mounted);
-        given.folder = mounted;
-        given.files = files;
-        given.heads = mustGit(folder, "bundle", "list-heads", join(mounted, files[0] ?? ""));
-      }
+      ran.push({ program, args, ...more, after: said.length, held: holding() });
       const ended = [{ ...well, ...docker }[wordsOf(args)] ?? []].flat();
       return (program === "docker" && (ended[before] ?? ended.at(-1))) || { status: 0, stdout: "" };
     },
   });
   const words = ran.map(({ program, args }) => (program === "docker" ? wordsOf(args) : "here"));
-  return { status, said: said.join("\n"), ran, words, folder, given, ms: clock.ms };
+  return { status, said: said.join("\n"), ran, words, folder, ms: clock.ms };
 }
 
 function committed(): string {
@@ -79,15 +84,21 @@ function committed(): string {
 }
 
 test("the commit is tested in the container, which is given nothing else of the machine and no network", () => {
-  const { status, said, ran, words, folder, given } = runOn("win32", {});
+  const { status, said, ran, words, folder } = runOn("win32", {});
   assert.equal(status, 0);
   assert.deepEqual(words, ["info", "image", "run"]);
-  const { args = [], report } = ran.at(-1) ?? {};
-  const mounts = args.filter((each) => /^(--mount|--volume|-v)/.test(each));
+  const { args = [], input = "", report, held } = ran.at(-1) ?? {};
+  // A run that is stopped while the container runs has nothing left to take away.
+  assert.deepEqual([held, holding()], [[], []]);
+  assert.ok(args.includes("--interactive"));
   const commit = mustGit(folder, "rev-parse", "HEAD");
-  assert.deepEqual(mounts, [`--mount=type=bind,source=${given.folder},target=/given,readonly`]);
-  assert.deepEqual([given.files, given.heads], [["commit.bundle"], `${commit} HEAD`]);
-  assert.equal(existsSync(given.folder), false);
+  assert.deepEqual(
+    args.filter((each) => /^(--mount|--volume|-v)/.test(each)),
+    [],
+  );
+  const bundle = join(folder, "given.bundle");
+  writeFileSync(bundle, input);
+  assert.equal(mustGit(folder, "bundle", "list-heads", bundle), `${commit} HEAD`);
   assert.ok(args.includes("--network=none"));
   assert.equal(args.at(-1), commit);
   // Two such containers fit in the memory, and the machine's others come first, at the 1024 shares that docker gives.

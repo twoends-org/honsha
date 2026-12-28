@@ -87,7 +87,7 @@ says of what, and a program passes over one that it does not know. Each has `at`
 milliseconds, and `platform`, the system and the processor.
 
 - `checks`, a run of the project's checks: `key`, which is `verify`, `commands`, `passed`, and `reused`, true where what
-  an earlier run passed was taken, whose `took` it then gives.
+  an earlier run passed was taken, whose `took` it then gives. A run that was stopped with its round is not among them.
 - `review`, the reviewers of a round, from its pack to the last of their answers: `change`, `round`, `passed`, whether
   each of them passed it, whatever its checks did, and `findings`, how many by severity (`critical`, `high`, `medium`,
   `low`).

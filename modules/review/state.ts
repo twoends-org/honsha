@@ -65,7 +65,7 @@ export function checksRunning(root: string, name: string): boolean {
 }
 
 /** Two runs at once would write one log and one coverage report, and each could fail for what the other did. */
-export function runAlone(root: string, name: string, run: () => void): void {
+export function runAlone<T>(root: string, name: string, run: () => T): T {
   const file = runningFile(root, name);
   if (checksRunning(root, name))
     throw new Error(
@@ -73,10 +73,35 @@ export function runAlone(root: string, name: string, run: () => void): void {
     );
   writeFileSync(file, String(process.pid));
   try {
-    run();
+    return run();
   } finally {
     rmSync(file, { force: true });
   }
+}
+
+/** Gives how many milliseconds went by. */
+export function pause(ms: number): number {
+  const from = Date.now();
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  return Date.now() - from;
+}
+
+/** Where it is there, the round failed and nobody waits for its checks. */
+export const stopFile = (root: string, name: string, round: number): string =>
+  join(roundFolder(root, name, round), "checks-stop");
+
+/** Ending a command with all that it started takes a second or two, and longer where the machine is busy. */
+const STOPPING_MS = 20_000;
+
+/**
+ * Waits for the end of the checks, which read the folder that is changed next. The file is written where none run too: a
+ * run that is just beginning finds it. Gives whether they ended.
+ */
+export function stopChecks(root: string, name: string, round: number, wait = pause): boolean {
+  writeFileSync(stopFile(root, name, round), "");
+  let left = STOPPING_MS;
+  while (left > 0 && checksRunning(root, name)) left -= wait(100);
+  return !checksRunning(root, name);
 }
 
 /** `at` is when the last reviewer answered, and `took` how long after the round was built, in milliseconds. */

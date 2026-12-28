@@ -394,6 +394,18 @@ test("nothing goes out where the checks of the round did not end, though its rev
   assert.equal(onOrigin(origin), before);
 });
 
+test("a change that its reviewers failed is to be corrected first, though the checks of the round did not end", () => {
+  const { repository } = plainProject();
+  ask(repository);
+  commitFile(repository, "src.txt", "one\n");
+  capture((log) => review(repository, log));
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  assert.throws(
+    () => runPublish(repository),
+    /cannot be published yet:\nround 1 of the review failed: correct in one go/,
+  );
+});
+
 test("nothing goes out where the checks of the round failed, though its reviewers passed the change", () => {
   const { repository, origin } = plainProject({ verify: ['node -e "process.exit(1)"'] });
   const before = onOrigin(origin);

@@ -65,6 +65,15 @@ test("a work is not closed where the checks of its round did not end or failed, 
   assert.match(check(), /missing {2}round 1 of the review failed/);
 });
 
+test("a work whose reviewer failed the round is to be corrected, though the checks of the round did not end", () => {
+  const repository = workWithChange();
+  capture((log) => review(repository, log));
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  const shown = capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/));
+  assert.match(shown, /missing {2}round 1 of the review failed: correct in one go/);
+  assert.doesNotMatch(shown, /honsha review checks/);
+});
+
 test("a passed review closes the work, also after a commit of the work's file alone, and is written in it", () => {
   const repository = workWithChange();
   failRound(repository, "fix.txt");

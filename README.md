@@ -73,7 +73,8 @@ session: you ask for them, and the session runs them.
 3. **It writes the change and its tests**, on a branch of its own.
 4. **The reviewers read it.** They start from a fresh context, with what you asked and the change, and cannot modify
    anything. What is wrong is corrected and read again, for as many rounds as it takes. Small things that stay open, the
-   session tells you. The project's tests run meanwhile, and a round passes only where they pass too.
+   session tells you. The project's tests run meanwhile, and a round passes only where they pass too. They are stopped
+   where the reviewers find something to correct, and run again on what is corrected.
 5. **The last checks run**: the search for secrets and for known vulnerabilities, and the project's tests where something
    changed since they passed.
 6. **The branch is pushed to GitHub, or to the host that you use, and a pull request is opened.** Where anyone can read

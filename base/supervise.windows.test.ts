@@ -16,7 +16,7 @@ test("what sees to the end of a command has no parent to be ended with, and what
   const folder = temporaryFolder();
   const [begun, go] = [join(folder, "begun"), join(folder, "go")].map((path) => path.replaceAll("\\", "/"));
   const script = `touch "${begun}"; until [ -e "${go}" ]; do sleep 0.1; done; exit 3`;
-  const words = [shellOn(folder) ?? assert.fail("no sh"), script, "0", String(process.pid), "0"];
+  const words = [shellOn(folder) ?? assert.fail("no sh"), script, "0", String(process.pid), "0", ""];
   const first = spawn(process.execPath, [join(PLUGIN_ROOT, "base", "supervise.ts"), ...words], {
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -30,12 +30,12 @@ test("what sees to the end of a command has no parent to be ended with, and what
     writeFileSync(go ?? "", "");
   }
   await all;
-  assert.deepEqual(JSON.parse(said), { status: 3, late: false, error: null });
+  assert.deepEqual(JSON.parse(said), { status: 3, late: false, stopped: false, error: null });
 });
 
 test("a command ends where nobody reads how it ended, though the number of who asked is still taken", async () => {
   const { command, file } = hanging();
-  const words = [shellOn(temporaryFolder()) ?? assert.fail("no sh"), command, "0", String(process.pid), "0"];
+  const words = [shellOn(temporaryFolder()) ?? assert.fail("no sh"), command, "0", String(process.pid), "0", ""];
   const first = spawn(process.execPath, [join(PLUGIN_ROOT, "base", "supervise.ts"), ...words], {
     stdio: ["ignore", "pipe", "ignore"],
   });
@@ -49,6 +49,6 @@ test("what sees to the end of a command opens no window: it has no console for a
   const starts = readFileSync(join(PLUGIN_ROOT, "base", "supervise.ts"), "utf8")
     .split(/\bspawn(?:Sync)?\(/)
     .slice(1);
-  assert.equal(starts.length, 3);
+  assert.equal(starts.length, 4);
   for (const start of starts) assert.match(start.split(");")[0] ?? "", /windowsHide: true/);
 });

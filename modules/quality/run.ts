@@ -27,8 +27,13 @@ export const NO_COMMAND =
   "which commands check the project, a build or a lint where it has no tests, and add them to `verify` in " +
   "honsha.json, as a change like any other";
 
-/** `shell` is another than the host's in the tests alone. */
-export function runVerify(root: string, commands: string[], log: Log, shell?: string | null): VerifyRun {
+/** `shell` is another than the host's in the tests alone. `stopAt` is as of `runInShell`. */
+export function runVerify(
+  root: string,
+  commands: string[],
+  log: Log,
+  { shell, stopAt }: { shell?: string | null; stopAt?: string } = {},
+): VerifyRun {
   if (commands.length === 0) throw new Error(NO_COMMAND);
   const folder = stateFolder(root);
   mkdirSync(folder, { recursive: true });
@@ -48,7 +53,7 @@ export function runVerify(root: string, commands: string[], log: Log, shell?: st
   for (const command of commands) {
     const before = statSync(logFile).size;
     const started = Date.now();
-    const ended = runInShell(root, command, logFile, { shell: program });
+    const ended = runInShell(root, command, logFile, { shell: program, stopAt });
     // A shell that did not start wrote nothing: the reason goes in the log, whose lines are shown below.
     if (ended.status === null && !ended.started) appendFileSync(logFile, `${ended.why}\n`);
     const passed = ended.status === 0;

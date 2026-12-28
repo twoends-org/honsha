@@ -126,8 +126,11 @@ export interface Gate {
    * from running.
    */
   meanwhile?(project: Project): string[];
-  /** Null where it has nothing to look at in this change. `changed` are the files as git names them. */
-  run(project: Project, change: Change, changed: string[], log: Log): GateOutcome | null;
+  /**
+   * Null where it has nothing to look at in this change. `changed` are the files as git names them. Where there is a file
+   * at `stopAt`, nobody waits for a gate with a `meanwhile` any more: it ends what it runs, and `Stopped` is thrown.
+   */
+  run(project: Project, change: Change, changed: string[], log: Log, stopAt?: string): GateOutcome | null;
 }
 
 export interface Reviewer {

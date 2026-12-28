@@ -130,8 +130,10 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   again; the scans run each time, since what a database knows changes with no commit.
 - **A review**: `honsha review` builds a pack and prints the one line that each reviewer starts from, and
   `honsha review checks` runs the checks on the same commit meanwhile. The hook of the agent's end keeps the answer,
-  `honsha review record` reads it, and the round passes where every reviewer and the checks did. There is no limit of
-  rounds: after three that fail in a row, the command has the session look at the approach again.
+  `honsha review record` reads it, and the round passes where every reviewer and the checks did. Once all have answered and
+  one of them failed the change, it stops the checks that still run and waits for their end: the next round runs its own,
+  so a check that would have failed too is seen a round later. There is no limit of rounds: after three that fail in a
+  row, the command has the session look at the approach again.
 - **An assessment** goes as a review does, on the whole project, in a change that holds its reports: `honsha assess`, then
   `honsha assess record`. **A review of the upkeep** has the session judge the lines of `honsha upkeep`, which each module
   gives. Only the person starts one.
@@ -161,3 +163,7 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   `base/programs.ts`).
 - What asks the network has a limit of time, and counts then as failed. The checks have none: the person decides.
 - A command of the profile ends, with what it started, where the `honsha` that waits for it is ended (`base/supervise.ts`).
+  What began a session of its own goes on. So does, on Windows, what a program of Windows left running as it ended, and on
+  macOS what began a group of its own, as `timeout` does.
+  A command that has another one's checks end writes a file that these look for, and ends no process by its number, which
+  may be another program's by then.

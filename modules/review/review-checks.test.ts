@@ -3,13 +3,16 @@ import { existsSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../../base/git.ts";
+import { keeperOf } from "../../base/keeper.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { spawnSync } from "../../base/programs.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit, temporaryFolder } from "../../base/testing.ts";
 import { plainProject } from "./plain-testing.ts";
+import { times } from "../../base/times.ts";
 import { capture, head, keep, record, runReview, timedRounds } from "./review-testing.ts";
 import { review, reviewAsk, reviewChecks, reviewRecord } from "./rounds.ts";
+import { checksRunning, readRounds, writeChecks } from "./state.ts";
 
 isolateGit();
 
@@ -39,6 +42,10 @@ function checks(repository: string): { shown: string; stopped: string } {
 }
 
 const recorded = (repository: string): string => capture((log) => reviewRecord(repository, log));
+
+const start = join(PLUGIN_ROOT, "base", "start.mjs").replaceAll("\\", "/");
+const projectName = (repository: string): string =>
+  keeperOf(projectAt(repository)).open(projectAt(repository))?.name ?? "";
 
 test("a round whose reviewers pass the change fails where its checks fail, and shows what they printed", () => {
   const { repository, fails } = built();
@@ -108,14 +115,117 @@ test("a round is kept with its time as its reviewers answered, though its checks
 });
 
 test("a reviewer's answer that is recorded while the checks run is counted as they end", () => {
-  const start = join(PLUGIN_ROOT, "base", "start.mjs").replaceAll("\\", "/");
   const { repository } = built({ verify: [`node "${start}" cli review record`] });
   keep(repository, "reviewer", "pass");
   assert.match(checks(repository).shown, /^Round 1 passed\./m);
 });
 
+test("a round that its reviewers failed waits for no check, starts none, and leaves them to the next", () => {
+  // Long enough for a stop to end them, as the one of the round before must not.
+  const { repository } = built({ verify: ["sleep 2"] });
+  keep(repository, "reviewer", "fail");
+  const shown = recorded(repository);
+  assert.doesNotMatch(shown, /waits for its checks/);
+  assert.match(
+    shown,
+    /^Its checks did not end, and nobody waits for them: the next round runs its own\.\nRound 1 failed\. Correct/m,
+  );
+  assert.match(
+    checks(repository).stopped,
+    /^round 1 failed by what its reviewers found, .+, then run `honsha review` again, whose round has its own$/,
+  );
+  assert.throws(
+    () => review(repository, () => {}),
+    /^Error: round 1 failed, and neither the change nor what is asked of it is different: .+, then run this again$/,
+  );
+  assert.throws(() => reviewRecord(repository, () => {}), /round 1 is recorded already/);
+  commitFile(repository, "src.txt", "two\n");
+  assert.match(
+    capture((log) => review(repository, log)),
+    /^Round 2, .+\n\nStart the checks in the background first/m,
+  );
+  assert.match(checks(repository).shown, /The checks of round 2 passed/);
+});
+
+test("checks that failed before their round did are said with what the reviewers found, and are not run again", () => {
+  const { repository, fails } = built();
+  fails();
+  checks(repository);
+  keep(repository, "reviewer", "fail");
+  assert.match(recorded(repository), /^The checks failed on the commit that the round read:\n {2}failed {3}node/m);
+  assert.throws(() => review(repository, () => {}), /then run this again$/);
+  assert.match(checks(repository).stopped, /^round 1 failed by what its reviewers found/);
+});
+
+test("checks that run while the reviewers fail their round are stopped, and are kept as no run", () => {
+  // The first command records the answer, as the session does beside the checks.
+  const { repository } = built({ verify: [`node "${start}" cli review record; sleep 60`, PASSES] });
+  keep(repository, "reviewer", "fail");
+  const began = Date.now();
+  const { shown, stopped } = checks(repository);
+  assert.ok(Date.now() - began < 40_000);
+  assert.equal(stopped, "");
+  assert.equal(
+    shown,
+    "Round 1 failed by what its reviewers found, so its checks were stopped: `honsha review record` said what comes next.",
+  );
+  const [round] = readRounds(repository, projectName(repository));
+  assert.deepEqual([round?.checks, Object.keys(round?.reports ?? {})], [null, ["reviewer"]]);
+  assert.doesNotMatch(
+    capture((log) => times(repository, log)),
+    /"what":"checks"/,
+  );
+  assert.ok(!existsSync(join(repository, ".git", "honsha", "passed-verify.json")));
+});
+
+test("checks go on while a reviewer is still to answer, whatever another one found", () => {
+  const { repository } = built({
+    verify: [`node "${start}" cli review record; sleep 3`],
+    sensitivePaths: ["src.txt"],
+  });
+  keep(repository, "reviewer", "fail");
+  assert.match(checks(repository).shown, /The checks of round 1 passed\. Once the security-reviewer ended/);
+});
+
+test("checks that fail while they are waited for are said with what the reviewers found", () => {
+  const { repository } = built();
+  keep(repository, "reviewer", "fail");
+  const name = projectName(repository);
+  const running = join(repository, ".git", "honsha", "review", name, "checks-running");
+  writeFileSync(running, String(process.pid));
+  const wait = (ms: number): number => {
+    writeChecks(repository, name, 1, { problem: "a check failed", said: ["failed   it"] });
+    rmSync(running);
+    return ms;
+  };
+  const shown = capture((log) => reviewRecord(repository, log, wait));
+  assert.match(shown, /^The checks failed on the commit that the round read:\n {2}failed {3}it\n {2}a check failed$/m);
+  assert.doesNotMatch(shown, /still running/);
+});
+
+test("checks that do not end in time are said to be running still, so that no file is changed under them", () => {
+  const { repository } = built();
+  keep(repository, "reviewer", "fail");
+  const name = projectName(repository);
+  // This process stands for the one that runs them.
+  writeFileSync(join(repository, ".git", "honsha", "review", name, "checks-running"), String(process.pid));
+  let waited = 0;
+  const wait = (ms: number): number => {
+    waited += ms;
+    return ms;
+  };
+  const shown = capture((log) => reviewRecord(repository, log, wait));
+  assert.equal(waited, 20_000);
+  assert.ok(checksRunning(repository, name));
+  assert.match(
+    shown,
+    /^warning {2}the checks of this round are still running: change no file until `honsha review checks` has ended$/m,
+  );
+  assert.match(shown, /^Round 1 failed\. Once `honsha review checks` has ended, and no sooner, correct in one go/m);
+  assert.doesNotMatch(shown, /nobody waits for them/);
+});
+
 test("checks that run already are not started beside themselves, and those that were ended do not stand in the way", () => {
-  const start = join(PLUGIN_ROOT, "base", "start.mjs").replaceAll("\\", "/");
   const said = join(temporaryFolder(), "said").replaceAll("\\", "/");
   const other = (words: string): string => `{ node "${start}" cli ${words} >> "${said}" 2>&1 || true; }`;
   const { repository } = built({ verify: [`${other("review checks")}; ${other("review")}`] });

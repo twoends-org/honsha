@@ -35,15 +35,15 @@ const ANSWER_MS = 30_000;
 const DESKTOP_MINUTES = 3;
 const LOOK_EVERY_MS = 1000;
 
-/** Git's bundle of the commit, and all of the machine that the container is given: git's own folder holds more. */
 const BUNDLE = "commit.bundle";
 
-/** `$1` is the commit. The clone is the container's own, and so is what the tests write. */
+/** `$1` is the commit, and stdin its bundle. The clone is the container's own, and so is what the tests write. */
 const INSIDE = [
   "set -e",
+  `cat > ${BUNDLE}`,
   "git init --quiet work",
   "cd work",
-  `git fetch --quiet --no-tags /given/${BUNDLE} HEAD`,
+  `git fetch --quiet --no-tags ../${BUNDLE} HEAD`,
   'git checkout --quiet --detach "$1"',
   // A container goes on after the program that started it has ended, so a suite that hangs is stopped from inside.
   `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")}`,
@@ -57,7 +57,7 @@ export interface Ended {
 
 /** `input` goes on the program's stdin, and `report` is the file that takes its stdout. `quiet` shows no stderr. */
 interface Running {
-  input?: string;
+  input?: string | Buffer;
   report?: string;
   limitMs?: number;
   quiet?: boolean;
@@ -148,19 +148,28 @@ function inContainer(root: string, machine: Machine): InContainer {
       return { why: `the image of dev/linux.Dockerfile could not be built` };
   }
 
-  const given = mkdtempSync(join(tmpdir(), "honsha-linux-"));
+  return started(root, machine, { image, bundle: bundled(root), cpus, memory });
+}
+
+/**
+ * Git's bundle of the commit, which is all of the machine that the container is given: git's own folder holds more. Its
+ * file is gone before the tests begin, since a run that is ended meanwhile would leave it.
+ */
+function bundled(root: string): Buffer {
+  const folder = mkdtempSync(join(tmpdir(), "honsha-linux-"));
   try {
-    mustGit(root, "bundle", "create", "--quiet", join(given, BUNDLE), "HEAD");
-    return started(root, machine, { image, given, cpus, memory });
+    const file = join(folder, BUNDLE);
+    mustGit(root, "bundle", "create", "--quiet", file, "HEAD");
+    return readFileSync(file);
   } finally {
-    rmSync(given, { recursive: true, force: true });
+    rmSync(folder, { recursive: true, force: true });
   }
 }
 
 function started(
   root: string,
   { run, say }: Machine,
-  { image, given, cpus, memory }: { image: string; given: string; cpus: number; memory: number },
+  { image, bundle, cpus, memory }: { image: string; bundle: Buffer; cpus: number; memory: number },
 ): InContainer {
   const commit = mustGit(root, "rev-parse", "HEAD");
   const { status } = run(
@@ -169,6 +178,7 @@ function started(
       "run",
       "--rm",
       "--init",
+      "--interactive",
       "--cap-drop=ALL",
       "--security-opt=no-new-privileges",
       // What is tested may be anyone's: it finds nothing to send, and nowhere to send it.
@@ -178,7 +188,6 @@ function started(
       `--cpus=${Math.max(1, Math.floor(cpus * 0.75))}`,
       "--cpu-shares=512",
       `--memory=${Math.floor(memory * 0.3)}`,
-      `--mount=type=bind,source=${given},target=/given,readonly`,
       image,
       "sh",
       "-c",
@@ -186,7 +195,7 @@ function started(
       "sh",
       commit,
     ],
-    { report: join(root, REPORT) },
+    { input: bundle, report: join(root, REPORT) },
   );
   if (status === null || status === DOCKER_FAILED) return { why: "Docker did not start the container" };
   say(`The tests ran in Linux, in ${image}, on ${commit}.`);

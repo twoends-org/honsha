@@ -22,7 +22,10 @@ test("a review builds the pack of the change, without the work's file, and names
     shown,
     /^Start the checks in the background first, and do not wait for them: `honsha review checks`\.$/m,
   );
-  assert.match(shown, /you carry none\. When they and the checks have ended, run `honsha review record`\.$/m);
+  assert.match(
+    shown,
+    /you carry none\. When they have ended, run `honsha review record`\. Wait for no check before that: /,
+  );
 
   const diff = readFileSync(roundFile(repository, 1, "diff.patch"), "utf8");
   assert.match(diff, /\+\+\+ b\/src\.txt/);

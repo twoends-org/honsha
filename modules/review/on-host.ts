@@ -7,6 +7,7 @@ import type { Host } from "../../base/module.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { asCode } from "../../base/text.ts";
 import { checksToPass, settingsOf } from "./settings.ts";
+import { pause } from "./state.ts";
 
 /** The commit that this clone has on such a branch of origin's. */
 const PASSING = "refs/honsha/passing";
@@ -25,12 +26,6 @@ export interface Waiting {
   host: Host | null;
   /** Waits, and gives how many milliseconds went by. */
   pause(ms: number): number;
-}
-
-function pause(ms: number): number {
-  const from = Date.now();
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  return Date.now() - from;
 }
 
 /** Asked of origin, since what git says of a branch that it does not find is in the person's language. */

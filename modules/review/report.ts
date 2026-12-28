@@ -246,7 +246,7 @@ export interface Round {
   readers?: ReadersKept;
   /** The reports recorded so far, by reviewer. */
   reports: Record<string, string>;
-  /** Null until they ended. */
+  /** Null until they ended, and for good where the reviewers failed the round before that. */
   checks: Checks | null;
 }
 
@@ -277,13 +277,18 @@ export function isRoundRecord(value: unknown, round: number): value is RoundReco
 export const missingReports = (round: Round): string[] =>
   round.reviewers.filter((reviewer) => round.reports[reviewer] === undefined);
 
-export const isComplete = (round: Round): boolean => missingReports(round).length === 0 && round.checks !== null;
-
 export const reviewersPassed = (round: Round): boolean =>
   round.reviewers.every((reviewer) => {
     const report = round.reports[reviewer];
     return report !== undefined && parseReport(report).verdict === "pass";
   });
+
+/** Where every reviewer answered and one of them failed the round, which no check can change. */
+export const reviewersFailed = (round: Round): boolean => missingReports(round).length === 0 && !reviewersPassed(round);
+
+/** Nothing more is waited for. */
+export const isComplete = (round: Round): boolean =>
+  reviewersFailed(round) || (missingReports(round).length === 0 && round.checks !== null);
 
 export const roundPassed = (round: Round): boolean => round.checks?.problem === null && reviewersPassed(round);
 

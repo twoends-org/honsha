@@ -45,19 +45,26 @@ export const NO_SHELL = "none was found beside git. Tell the person, who install
 
 export type Ended = { status: number } | { status: null; started: boolean; why: string };
 
+/** Thrown where a command was ended, or not started, because the file that it is to stop at is there. */
+export class Stopped extends Error {}
+
 /**
  * The command is the project's own, so it runs with the host's environment. Past `limitMs`, `sh` is stopped with what it
- * started, and so it is where this process, or on Windows the one that launched it, is ended meanwhile.
+ * started, and so it is where this process, or on Windows the one that launched it, is ended meanwhile. So it is too once
+ * there is a file at `stopAt`: another process asks for it so, since the number by which it knows this one may be another
+ * program's by then.
  */
 export function runInShell(
   root: string,
   command: string,
   logFile: string,
-  { shell = shellOn(root), limitMs }: { shell?: string | null; limitMs?: number } = {},
+  { shell = shellOn(root), limitMs, stopAt = "" }: { shell?: string | null; limitMs?: number; stopAt?: string } = {},
 ): Ended {
   if (shell === null) return { status: null, started: false, why: `there is no \`sh\` for it: ${NO_SHELL}` };
+  // It is looked for once a second while the command runs, and most commands that take less follow others.
+  if (stopAt !== "" && existsSync(stopAt)) throw new Stopped(`${command} was not started`);
   const launcher = process.platform === "win32" ? process.ppid : 0;
-  const words = [shell, SCRIPT, String(limitMs ?? 0), String(process.pid), String(launcher)];
+  const words = [shell, SCRIPT, String(limitMs ?? 0), String(process.pid), String(launcher), stopAt];
   const { stdout, error } = spawnSync(process.execPath, [join(import.meta.dirname, "supervise.ts"), ...words], {
     cwd: root,
     encoding: "utf8",
@@ -69,6 +76,7 @@ export function runInShell(
   // A supervisor that was ended itself says nothing.
   if (stdout.trim() === "") return { status: null, started: true, why: "what runs it was ended" };
   const ended = JSON.parse(stdout) as Supervised;
+  if (ended.stopped) throw new Stopped(`${command} was stopped before its end`);
   if (ended.late)
     return {
       status: null,

@@ -34,7 +34,7 @@ test("the first command that fails shows its output and stops the rest", () => {
 
 test("where there is no sh the checks stop, and say where it comes from", () => {
   assert.throws(
-    () => runVerify(temporaryRepository(), [PASSES], () => {}, null),
+    () => runVerify(temporaryRepository(), [PASSES], () => {}, { shell: null }),
     /^Error: the commands of `verify` run in `sh` on every machine, .* Git for Windows: none was found beside git\. Tell the person, who installs it$/,
   );
 });
