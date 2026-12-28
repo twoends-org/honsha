@@ -8,7 +8,7 @@ import { runInShell } from "../../base/commands.ts";
 import { mustGitNames } from "../../base/git.ts";
 import { isDependencyFile } from "../../base/manifests.ts";
 import { type Log, projectAt, stateFolder } from "../../base/project.ts";
-import { asCode, slashes, cut, oneLine } from "../../base/text.ts";
+import { asCode, asData, slashes, cut, oneLine } from "../../base/text.ts";
 import { stripVTControlCharacters } from "node:util";
 import { settingsOf } from "./settings.ts";
 
@@ -83,8 +83,8 @@ interface Listed {
 
 function sayOne(each: Listed, log: Log): void {
   log(endLine(each));
-  // Indented, so that none can begin a line of this command's.
-  for (const line of each.lines) log(`  ${line}`);
+  // Indented and as code, so that none passes for a line of this command's.
+  for (const line of each.lines) log(`  ${asData(line)}`);
   if (each.more > 0) log(`  and ${each.more} more, in the file that the last line gives`);
 }
 

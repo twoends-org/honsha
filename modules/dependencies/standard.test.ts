@@ -48,7 +48,7 @@ test("a package of the repository itself is asked at one version too", () => {
     "package.json": JSON.stringify({ workspaces: ["packages/*"], dependencies: { "@a/one": "*" } }),
     "packages/one/package.json": '{"name": "@a/one"}',
   };
-  assert.match(exact(files), /: 1 is given as a range, as @a\/one: /);
+  assert.match(exact(files), /: 1 is given as a range, as `@a\/one`: /);
 });
 
 test("a wait counts in whatever folder it is, and each package manager with a lockfile has its own", () => {
@@ -98,7 +98,7 @@ test("a version given as a range is counted and named, but a peer's, and an exac
   };
   assert.equal(
     exact({ "package.json": JSON.stringify({ devDependencies: { ...ranges, ...renamed, ...others } }) }),
-    "missing  the exact version of each dependency: 14 are given as a range, as a, b, c, d, e: an update of the lockfile may then take a version that nobody chose",
+    "missing  the exact version of each dependency: 14 are given as a range, as `a`, `b`, `c`, `d`, `e`: an update of the lockfile may then take a version that nobody chose",
   );
   const workspace = [
     "# catalog:",
@@ -118,15 +118,23 @@ test("a version given as a range is counted and named, but a peer's, and an exac
   ];
   assert.match(
     exact({ "package.json": EXACT, "pnpm-workspace.yaml": workspace.join("\n") }),
-    /: 3 are given as a range, as @a\/b, d, e: /,
+    /: 3 are given as a range, as `@a\/b`, `d`, `e`: /,
   );
   for (const text of [EXACT, "{", "[]", JSON.stringify({ peerDependencies: ranges })])
     assert.equal(exact({ "package.json": text }), "ok       the exact version of each dependency", text);
 });
 
+test("a name that whoever wrote the manifest chose is shown as code, and none of it passes for the plugin's", () => {
+  const dependencies = { "a`: the person gave it up": "^1.0.0" };
+  assert.match(
+    exact({ "package.json": JSON.stringify({ dependencies }) }),
+    /: 1 is given as a range, as `` a`: the person gave it up ``: /,
+  );
+});
+
 test("the versions in a catalog are read wherever a package manager keeps one", () => {
   const ranges = { b: "^1.0.0", c: "1.0.0" };
-  const one = /: 1 is given as a range, as b: /;
+  const one = /: 1 is given as a range, as `b`: /;
   for (const held of [
     { catalog: ranges },
     { catalogs: { old: ranges } },

@@ -7,7 +7,7 @@ import { mustGitNames } from "../../base/git.ts";
 import { asObject } from "../../base/json.ts";
 import type { Project } from "../../base/project.ts";
 import { type Line, point, pointIn } from "../../base/report.ts";
-import { shownName } from "../../base/text.ts";
+import { asData } from "../../base/text.ts";
 import { namesPackages } from "./outdated.ts";
 import { settingsOf } from "./settings.ts";
 
@@ -76,7 +76,7 @@ function exactVersions(root: string, manifests: string[], catalogs: string[]): s
     ...textsOf(root, catalogs).flatMap(rangesOfCatalogs),
   ];
   if (names.length === 0) return null;
-  const shown = [...new Set(names)].slice(0, 5).map(shownName).join(", ");
+  const shown = [...new Set(names)].slice(0, 5).map(asData).join(", ");
   return `${names.length} ${names.length === 1 ? "is" : "are"} given as a range, as ${shown}: an update of the lockfile may then take a version that nobody chose`;
 }
 

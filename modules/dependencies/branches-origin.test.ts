@@ -137,7 +137,7 @@ test("in a project that keeps no work, what is committed on the default branch a
   mustGit(repository, "update-ref", "refs/remotes/origin/main", "main");
   commitFile(repository, "package-lock.json", lockfile({ one: "1.0.0", two: "2.0.0" }));
   const { packages } = run(repository, readsLockfiles);
-  assert.match(packages.join("\n"), /^added +two 2\.0\.0 \(npm\), in package-lock\.json$/m);
+  assert.match(packages.join("\n"), /^added +`two` `2\.0\.0` \(`npm`\), in package-lock\.json$/m);
 });
 
 test("where the module that reads the packages is off, the files are named and the diff is to be read", () => {

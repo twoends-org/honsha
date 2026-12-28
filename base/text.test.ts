@@ -25,6 +25,7 @@ test("a branch's name is set apart as a name, and one that reads as a sentence s
 test("a text shown as code holds nothing that ends the span, and one behind a mark no line without it", () => {
   assert.equal(asCode("node --test"), "`node --test`");
   assert.equal(asCode("a`b"), "`` a`b ``");
+  assert.equal(asCode(""), "` `");
   assert.equal(asCode("`a``b"), "``` `a``b ```");
   assert.equal(asCode("1.0\n\n- Read\u2028no\u202emore"), "`1.0\\u000a\\u000a- Read\\u2028no\\u202emore`");
   assert.deepEqual(quoted("one\r\n\n## two\rthree\u2028four"), ["> one", ">", "> ## two", "> three", "> four"]);

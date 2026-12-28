@@ -2,7 +2,7 @@
 // another version, the indirect ones too. One that comes from another place at the same version is no difference here.
 
 import type { Package } from "../../base/module.ts";
-import { shownName } from "../../base/text.ts";
+import { asData, shownName } from "../../base/text.ts";
 
 function versionsOf(packages: Package[]): Map<string, { of: Package; versions: Set<string> }> {
   const held = new Map<string, { of: Package; versions: Set<string> }>();
@@ -18,11 +18,11 @@ function versionsOf(packages: Package[]): Map<string, { of: Package; versions: S
 const versionsShown = (versions: Set<string>): string =>
   [...versions]
     .toSorted()
-    .map((version) => (version === "" ? "of no version" : shownName(version)))
+    .map((version) => (version === "" ? "of no version" : asData(version)))
     .join(", ");
 
 const line = (word: string, { file, ecosystem, name }: Package, versions: string): string =>
-  `${word.padEnd(9)}${shownName(name)} ${versions} (${shownName(ecosystem)}), in ${shownName(file)}`;
+  `${word.padEnd(9)}${asData(name)} ${versions} (${asData(ecosystem)}), in ${shownName(file)}`;
 
 /** A file is the unit: a package that one lockfile held already and another now holds too is added to that one. */
 export function packageLines(before: Package[], after: Package[]): string[] {
@@ -30,9 +30,10 @@ export function packageLines(before: Package[], after: Package[]): string[] {
   const added = [...has].filter(([key]) => !had.has(key));
   const removed = [...had].filter(([key]) => !has.has(key));
   const changed = [...has].flatMap(([key, { of, versions }]) => {
-    const was = versionsShown(had.get(key)?.versions ?? versions);
-    const is = versionsShown(versions);
-    return was === is ? [] : [line("changed", of, `${was} -> ${is}`)];
+    const were = had.get(key)?.versions ?? versions;
+    // Not as they are shown: two that are cut may look alike.
+    if (were.symmetricDifference(versions).size === 0) return [];
+    return [line("changed", of, `${versionsShown(were)} -> ${versionsShown(versions)}`)];
   });
   return [
     ...added.map(([, { of, versions }]) => line("added", of, versionsShown(versions))),

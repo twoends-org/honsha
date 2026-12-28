@@ -61,10 +61,10 @@ export const folded = (name: string): string => name.toLowerCase().toUpperCase()
 
 /**
  * As code in Markdown, behind more backquotes than the text itself has in a row and on one line, so that nothing in it
- * ends the span.
+ * ends the span. A text that is empty is shown as a blank: two marks with nothing between them would open a span.
  */
 export function asCode(given: string): string {
-  const text = escaped(given);
+  const text = escaped(given) || " ";
   const longest = Math.max(0, ...(text.match(/`+/g) ?? []).map((run) => run.length));
   if (longest === 0) return `\`${text}\``;
   const mark = "`".repeat(longest + 1);
