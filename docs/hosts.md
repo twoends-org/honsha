@@ -71,7 +71,9 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    such name, the whole is not known. The review of the upkeep puts them beside what the scan of the folder found, and its
    session may write them where anyone reads. `codeAlerts` gives by the same rules what the host's own scan found in the
    code, and says why it is not known where that scan never read the default branch too: an open one is told in the session alone. A host
-   with no such scan answers `refused`.
+   with no such scan answers `refused`. Where the host sells that scan for a repository that not everybody
+   reads, and itself answers that this is one and that the scan is not on, it gives `{ off: "private" }`: nobody is told to
+   turn it on.
 6. `check` says how the host's check of that name stands on one commit: `none` where none began, `failed` where any run
    of it ended otherwise than well, whichever is the last, and `passed` only where each ended well. A run that someone
    may begin who has no right to write in the repository, as by a pull request with the same commit, counts for nothing

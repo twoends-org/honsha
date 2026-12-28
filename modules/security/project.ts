@@ -5,7 +5,7 @@ import { mkdtempSync, readFileSync, rmSync } from "node:fs";
 import { tmpdir } from "node:os";
 import { join } from "node:path";
 import { hostOf } from "../../base/host.ts";
-import type { Asking, CodeAlert, Host, Measured, Missed } from "../../base/module.ts";
+import type { Asking, CodeAlert, Host, Measured, Missed, NotOn, Warning } from "../../base/module.ts";
 import type { Project } from "../../base/project.ts";
 import type { Fact, Line } from "../../base/report.ts";
 import { oneLine } from "../../base/text.ts";
@@ -32,22 +32,24 @@ function holesOf(scans: ScanResult[]): Hole[] | null {
 }
 
 /** `found` is null where it is not known: `why` says it, and `stands` where it stays so until somebody changes something. */
-type Heard<Each> = { by: string } & ({ found: Each[] } | { found: null; why: string; stands: boolean });
+type Heard<Found> = { by: string } & ({ found: Found } | { found: null; why: string; stands: boolean });
+
+const isMissed = (said: object): said is Missed => "refused" in said || "unknown" in said;
 
 /** Null where the project has no host. */
-function heardOf<Each>(
+function heardOf<Found extends Warning[] | CodeAlert[] | NotOn>(
   { root, profile }: Project,
   hostFor: typeof hostOf,
   nameOf: (host: Host) => string,
-  ask: (asking: Asking) => Each[] | Missed,
-): Heard<Each> | null {
+  ask: (asking: Asking) => Found | Missed,
+): Heard<Found> | null {
   const host = hostFor(profile);
   if (host === null && profile.provider === "none") return null;
   if (host === null)
     return { by: "the repository's host", found: null, why: "the plugin does not know it", stands: true };
   const by = `${host.label} (${nameOf(host)})`;
   const said = ask(host.asked(root));
-  if (Array.isArray(said)) return { by, found: said };
+  if (!isMissed(said)) return { by, found: said };
   if ("refused" in said) return { by, found: null, why: said.refused, stands: true };
   return { by, found: null, why: said.unknown, stands: said.stands === true || said.shownTo !== undefined };
 }
@@ -128,7 +130,12 @@ const alertSaid = (by: string, { number, rule, title, gravity, file, line }: Cod
   severity: gravity ?? "none",
 });
 
-const cleanCode = (text: string): Line => ({ line: `ok       ${text}`, about: "code", stands: false });
+/** Other programs read these keys: `docs/programs.md` names them. */
+const codeSaid = (line: string, facts: { stands: boolean; scanned: boolean }): Line => ({
+  line,
+  about: "code",
+  ...facts,
+});
 
 /**
  * The open alerts of the host's scan of the code. Each is a `finding` and no `hole`: nobody but who works on the
@@ -141,13 +148,22 @@ export function upkeepOfCode(project: Project, hostFor = hostOf): Line[] {
     ({ scan }) => scan,
     (asking) => asking.codeAlerts(),
   );
-  if (heard === null) return [cleanCode("the project names no host, whose scan would read its code")];
+  const unscanned = { stands: false, scanned: false };
+  if (heard === null)
+    return [codeSaid("ok       the project names no host, whose scan would read its code", unscanned)];
   const { by, found } = heard;
   if (found === null) {
     const why = oneLine(`what ${by} finds in the code: ${heard.why}`);
-    return [{ line: `unknown  ${why}`, about: "code", stands: heard.stands }];
+    return [codeSaid(`unknown  ${why}`, { stands: heard.stands, scanned: false })];
   }
-  if (found.length === 0) return [cleanCode(`${by} has no open alert on the code of the default branch`)];
+  if ("off" in found) {
+    const why = "the host sells it there, so nothing asks for it";
+    return [codeSaid(`ok       ${by} is not on in this repository, which is private: ${why}`, unscanned)];
+  }
+  if (found.length === 0) {
+    const none = `ok       ${by} has no open alert on the code of the default branch`;
+    return [codeSaid(none, { stands: false, scanned: true })];
+  }
   return found.map((alert) => alertSaid(by, alert));
 }
 

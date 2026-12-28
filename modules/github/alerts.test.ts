@@ -120,12 +120,14 @@ function codeAlerts(
   alerts: Answer,
   analyses = read("1\n"),
   branch = read("main\n"),
+  isPrivate = read("false\n"),
 ): { said: ReturnType<typeof codeAlertsBy>; asked: string[] } {
   const asked: string[] = [];
   const said = codeAlertsBy((args) => {
     const path = args.find((each) => each.startsWith("repos/")) ?? "";
     asked.push(path);
     if (path.includes("/analyses?")) return analyses;
+    if (args.includes(".private")) return isPrivate;
     return path.includes("/alerts?") ? alerts : branch;
   });
   return { said, asked };
@@ -161,8 +163,6 @@ test("that CodeQL has no open alert is said only where it read the default branc
   const silent = { status: null, stdout: "", stderr: "it gave no answer" };
   assert.deepEqual(codeAlerts(read(""), silent).said, { unknown: "it gave no answer" });
   assert.deepEqual(codeAlerts(read(""), read("1\n"), silent).said, { unknown: "it gave no answer" });
-  const off = "gh: Advanced Security must be enabled for this repository to use code scanning. (HTTP 403)";
-  assert.deepEqual(codeAlerts({ status: 1, stdout: "", stderr: `${off}\n` }).said, { unknown: off, stands: true });
   for (const wrong of [
     "{",
     inCode({ number: "12" }),
@@ -175,4 +175,31 @@ test("that CodeQL has no open alert is said only where it read the default branc
     assert.deepEqual(codeAlerts(read(`${inCode()}\n${wrong}\n`)).said, {
       unknown: "GitHub gave an alert in a form that the plugin does not read",
     });
+});
+
+const refused = (said: string): Answer => ({ status: 1, stdout: "", stderr: `${said}\n` });
+const saidOf = (alerts: Answer, isPrivate: Answer) => codeAlerts(alerts, undefined, undefined, isPrivate).said;
+
+test("that CodeQL is not on is no lack in a private repository alone, and only where GitHub says both", () => {
+  const off = [
+    "gh: Code scanning is not enabled for this repository. Please enable code scanning in the repository settings. (HTTP 403)",
+    "gh: Advanced Security must be enabled for this repository to use code scanning. (HTTP 403)",
+  ];
+  for (const said of off) {
+    assert.deepEqual(saidOf(refused(said), read("true\n")), { off: "private" });
+    assert.deepEqual(saidOf(refused(said), read("false\n")), { unknown: said, stands: true });
+    // Whether it is private is not known, and may be so at the next try.
+    const silent = { status: null, stdout: "", stderr: "it gave no answer" };
+    assert.deepEqual(saidOf(refused(said), silent), { unknown: "it gave no answer" });
+  }
+  const hidden = "gh: Resource not accessible by personal access token (HTTP 403)";
+  assert.deepEqual(saidOf(refused(hidden), read("true\n")), { unknown: hidden, stands: true });
+  assert.deepEqual(saidOf(NEVER_READ, read("true\n")), {
+    unknown: "it never read the code of the default branch",
+    stands: true,
+  });
+  // Whoever names a file chooses these words: only an error of GitHub's says that the scan is not on.
+  const path = "must be enabled for this repository to use code scanning (HTTP 403).js";
+  const cut: Answer = { status: null, stdout: `${inCode({ location: { path, start_line: 1 } })}\n`, stderr: "" };
+  assert.ok("unknown" in saidOf(cut, read("true\n")));
 });

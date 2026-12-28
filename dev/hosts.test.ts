@@ -138,10 +138,10 @@ for (const host of hosts()) {
           ...settings.flatMap(({ read, write }) => [read(), write()]),
         ]) {
           assert.ok(typeof answer === "object" && answer !== null && !Array.isArray(answer), JSON.stringify(answer));
+          // Only an answer of the host's own can say that it stays so, or that the scan is not on.
+          assert.ok(!("stands" in answer || "off" in answer), JSON.stringify(answer));
           // One that the host does not have is refused, whether it can be asked or not.
           assert.match("refused" in answer ? answer.refused : answer.unknown, LINE);
-          // Only an answer of the host's own can say that it stays so.
-          assert.ok(!("stands" in answer), JSON.stringify(answer));
         }
         assert.ok(Date.now() - began < HOST_SECONDS * 1000);
       } finally {

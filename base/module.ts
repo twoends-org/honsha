@@ -200,6 +200,14 @@ export type Unknown = { unknown: string; shownTo?: "administrators" | "others" |
  */
 export type Missed = NotDone & { stands?: true };
 
+/**
+ * That the host's scan of the code is not on in a repository that not everybody reads, where the host sells it for such
+ * a one: this is no lack, and nobody is told to turn it on.
+ */
+export interface NotOn {
+  off: "private";
+}
+
 /** A setting of one repository on its host, which is as the plugin wants it or is not. */
 export interface Setting {
   /** Whether it is so, by this rule or by a stricter one. */
@@ -276,8 +284,11 @@ export interface Asking {
    * host said so, and why it is not known where it gave not all of them.
    */
   vulnerabilities(): Warning[] | Missed;
-  /** As `vulnerabilities`, of the code itself: where no scan of the host's read it, that is why it is not known. */
-  codeAlerts(): CodeAlert[] | Missed;
+  /**
+   * As `vulnerabilities`, of the code itself: where no scan of the host's read it, that is why it is not known, but where
+   * `NotOn` says that it is no lack.
+   */
+  codeAlerts(): CodeAlert[] | Missed | NotOn;
 }
 
 /** A change to propose on the host. `title` and `file`, which holds its text, are quoted for a shell already. */

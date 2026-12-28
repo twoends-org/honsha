@@ -4,8 +4,8 @@
 import { type Answer, type Ask, unknownBy } from "../../base/host.ts";
 import type { Severity } from "../../base/findings.ts";
 import { asList, asObject } from "../../base/json.ts";
-import type { CodeAlert, Missed, Warning } from "../../base/module.ts";
-import { REPOSITORY, saysOff } from "./settings.ts";
+import type { CodeAlert, Missed, NotOn, Warning } from "../../base/module.ts";
+import { readersBy, REPOSITORY, saysOff } from "./settings.ts";
 
 /** What the person dismissed there, by hand or by a rule, is not open. */
 const OPEN = `${REPOSITORY}/dependabot/alerts?state=open&per_page=100`;
@@ -114,9 +114,10 @@ function parsed(line: string): unknown {
   }
 }
 
+const openAt = (ask: Ask, path: string, fields: string): Answer => ask(["--paginate", path, "--jq", fields]);
+
 /** An empty list only where GitHub answered that there is none. */
-function openAt<Alert>(ask: Ask, path: string, fields: string, read: (value: unknown) => Alert | undefined) {
-  const answer = ask(["--paginate", path, "--jq", fields]);
+function openIn<Alert>(answer: Answer, read: (value: unknown) => Alert | undefined) {
   if (answer.status !== 0) return missed(answer);
   const lines = answer.stdout.split("\n").filter((line) => line.trim() !== "");
   const alerts = lines.map((line) => read(parsed(line)));
@@ -125,9 +126,22 @@ function openAt<Alert>(ask: Ask, path: string, fields: string, read: (value: unk
     : { unknown: "GitHub gave an alert in a form that the plugin does not read" };
 }
 
+/**
+ * As GitHub answered in December 2026 of a private repository of a person, and of one of an organisation, where it names
+ * the product to buy.
+ */
+const NOT_ON =
+  /\b(code scanning is not enabled for this repository|must be enabled for this repository to use code scanning)\b.*\(HTTP 403\)/i;
+
 /** GitHub answers with an empty list also where CodeQL never read the default branch, and another program did. */
-export function codeAlertsBy(ask: Ask): CodeAlert[] | Missed {
-  const alerts = openAt(ask, OPEN_IN_CODE, FIELDS_IN_CODE, codeAlertIn);
+export function codeAlertsBy(ask: Ask): CodeAlert[] | Missed | NotOn {
+  const answer = openAt(ask, OPEN_IN_CODE, FIELDS_IN_CODE);
+  if (answer.status !== 0 && NOT_ON.test(answer.stderr)) {
+    const readers = readersBy(ask);
+    if (readers === "some") return { off: "private" };
+    return readers === "anyone" ? missed(answer) : readers;
+  }
+  const alerts = openIn(answer, codeAlertIn);
   if (!Array.isArray(alerts) || alerts.length > 0) return alerts;
   const named = ask([REPOSITORY, "--jq", ".default_branch"]);
   if (named.status !== 0) return missed(named);
@@ -137,7 +151,7 @@ export function codeAlertsBy(ask: Ask): CodeAlert[] | Missed {
 }
 
 export function alertsBy(ask: Ask): Warning[] | Missed {
-  const alerts = openAt(ask, OPEN, FIELDS, warningIn);
+  const alerts = openIn(openAt(ask, OPEN, FIELDS), warningIn);
   if (!Array.isArray(alerts)) return alerts;
   // A package that several files name has an alert for each.
   const all = new Map<string, Warning>();

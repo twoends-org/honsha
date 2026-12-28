@@ -61,6 +61,9 @@ export function either<Yes extends string, No extends string>(answer: Answer, ye
   return said === "true" ? yes : said === "false" ? no : unknownBy(answer);
 }
 
+export const readersBy = (ask: Ask): Said<"anyone" | "some"> =>
+  either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone");
+
 /** `refused` where the repository's plan leaves it out, which GitHub says in these words. */
 function notDone(answer: Answer): NotDone {
   const why = unknownBy(answer);

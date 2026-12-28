@@ -214,19 +214,30 @@ test("each open alert of the host's scan of the code is a finding, with its numb
   ]);
 });
 
-const noAlert = (text: string): Line => ({ line: `ok       ${text}`, about: "code", stands: false });
+const noAlert = (text: string, scanned = false): Line => ({
+  line: `ok       ${text}`,
+  about: "code",
+  stands: false,
+  scanned,
+});
 
 const alertsUnknown = (stands: boolean): Line => ({
   line: "unknown  what Example (Scan) finds in the code: it is off",
   about: "code",
   stands,
+  scanned: false,
 });
 
 // Other programs read these facts too.
-test("no alert on the code is said only where the host said so, or where there is none to ask", () => {
-  assert.deepEqual(inCode([]), [noAlert("Example (Scan) has no open alert on the code of the default branch")]);
+test("no alert on the code is said only where the host said so, where there is none to ask, or where it sells the scan", () => {
+  assert.deepEqual(inCode([]), [noAlert("Example (Scan) has no open alert on the code of the default branch", true)]);
   const without = projectAt(joinedProject({ provider: "none" }));
   assert.deepEqual(upkeepOfCode(without), [noAlert("the project names no host, whose scan would read its code")]);
+  assert.deepEqual(inCode({ off: "private" }), [
+    noAlert(
+      "Example (Scan) is not on in this repository, which is private: the host sells it there, so nothing asks for it",
+    ),
+  ]);
   assert.deepEqual(inCode({ unknown: "it is\noff" }), [alertsUnknown(false)]);
   for (const standing of [
     { unknown: "it is off", stands: true },
@@ -239,6 +250,7 @@ test("no alert on the code is said only where the host said so, or where there i
       line: "unknown  what the repository's host finds in the code: the plugin does not know it",
       about: "code",
       stands: true,
+      scanned: false,
     },
   ]);
 });
