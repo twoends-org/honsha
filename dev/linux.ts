@@ -107,8 +107,9 @@ const NO_LINUX = { why: "Docker does not run here, or runs no Linux" };
 function answering({ run }: Machine, quiet: boolean): Docker | null {
   const asking = ["info", "--format", "{{.OSType}} {{.NCPU}} {{.MemTotal}}"];
   const { status, stdout } = run("docker", asking, { limitMs: ANSWER_MS, quiet });
-  if (status !== 0) return null;
-  const [system = "", cpus = "", memory = ""] = stdout.trim().split(" ");
+  const [system = "", cpus = "", memory = ""] = stdout.trimEnd().split(" ");
+  // Where an engine that is starting answers with an error, docker ends with 0 all the same, and names no system.
+  if (status !== 0 || system === "") return null;
   return { system, cpus: Number(cpus), memory: Number(memory) };
 }
 

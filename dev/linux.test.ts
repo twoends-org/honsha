@@ -23,8 +23,9 @@ test("the image holds what the pipeline holds: each scanner at its version and d
 });
 
 const WELL: Ended = { status: 0, stdout: "linux 32 1000\n" };
-/** As docker ends where nothing answers it: what it prints then looks like an answer, and its status tells it. */
+/** As docker ends where there is no engine, and where one that is starting answers with an error. */
 const OFF: Ended = { status: 1, stdout: " 0 0\n" };
+const STARTING: Ended = { status: 0, stdout: " 0 0\n" };
 
 /** The words that tell the commands of docker apart: those of Docker Desktop have two. */
 const wordsOf = (args: string[]): string => args.slice(0, args[0] === "desktop" ? 2 : 1).join(" ");
@@ -135,7 +136,7 @@ test("a Docker Desktop that is off is started, which is said first, and the test
   // Another session may be starting it too: how the start ends does not count.
   for (const started of [DESKTOP, { status: 1, stdout: "" }, { status: null, stdout: "" }]) {
     const { status, said, ran, words } = runOn("win32", {
-      info: [OFF, OFF, OFF, WELL],
+      info: [OFF, OFF, STARTING, WELL],
       "desktop version": DESKTOP,
       "desktop start": started,
     });
@@ -150,6 +151,14 @@ test("a Docker Desktop that is off is started, which is said first, and the test
     // A docker that is starting may hold a question for good.
     assert.ok(ran.slice(0, 6).every(({ limitMs = 0 }) => limitMs > 0));
   }
+});
+
+test("an engine that answers with an error, as one that another session is starting, is waited for", () => {
+  const starting = runOn("win32", { info: [STARTING, STARTING, WELL], "desktop version": DESKTOP });
+  assert.deepEqual(starting.words, ["info", "desktop version", "desktop start", "info", "info", "image", "run"]);
+  assert.match(starting.said, /\nThe tests ran in Linux, /);
+  const stuck = runOn("win32", { info: STARTING, "desktop version": DESKTOP });
+  assert.deepEqual([stuck.ms, stuck.words.at(-1)], [180_000, "here"]);
 });
 
 test("a Docker Desktop that does not answer in time is waited for no longer, and the tests run on this machine", () => {
