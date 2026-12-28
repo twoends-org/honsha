@@ -165,8 +165,9 @@
             The session pushes a branch, and <b>you merge it</b>. There was no plan to approve.
           </p>
           <p data-ending="review">
-            There is no branch to merge: <code>honsha publish</code> pushes the change to the default branch as one
-            commit, once the checks and the review passed on it.
+            <code>honsha publish</code> pushes the change to the default branch as one commit, once the checks and the
+            review passed on it. Only a change that others wrote, even in part, goes out by a branch: the session pushes
+            it once it was reviewed, and <b>you merge it</b>.
           </p>
           <p data-ending="none">
             Nobody but its author has read the change, and only what the host protects can stop the session from pushing
