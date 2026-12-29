@@ -176,13 +176,13 @@ the host's own command-line program there: what a session runs of it is between 
 A skill is what a session follows to do one kind of thing. The first two start by themselves. The others start when you
 ask in words, or type their name after a slash, as `/honsha:upkeep`.
 
-| Skill                 | When it starts                                                                              | What it does                                                                              |
-| --------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------- |
-| `honsha:work`         | Before any change                                                                           | Carries the change out, from the plan to the pull request                                 |
-| `honsha:dependencies` | When a change touches the packages                                                          | Changes the versions that the plan names, and no other                                    |
-| `honsha:join`         | When you ask, in a repository that has not joined                                           | Sets the plugin up there                                                                  |
-| `honsha:assessment`   | When you ask. The first one is offered after your first merge, and starts unless you say no | Reads the whole project for security or quality, and writes a report. It corrects nothing |
-| `honsha:upkeep`       | When you ask                                                                                | Looks for what is old, duplicated or left open, and makes you one proposal                |
+| Skill                 | When it starts                                                                              | What it does                                                                                                                                    |
+| --------------------- | ------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------- |
+| `honsha:work`         | Before any change                                                                           | Carries the change out, from the plan to the pull request                                                                                       |
+| `honsha:dependencies` | When a change touches the packages                                                          | Changes the versions that the plan names, and no other                                                                                          |
+| `honsha:join`         | When you ask, in a repository that has not joined                                           | Sets the plugin up there                                                                                                                        |
+| `honsha:assessment`   | When you ask. The first one is offered after your first merge, and starts unless you say no | Reads the whole project for security or quality, and writes a report. It corrects nothing                                                       |
+| `honsha:upkeep`       | When you ask                                                                                | Looks for what is old, duplicated or left open, and proposes three corrections at most, each of which stops at its third failed round of review |
 
 [docs/reference.md](docs/reference.md) lists every command, every setting of `honsha.json` and the agents.
 

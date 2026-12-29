@@ -71,8 +71,8 @@ most. A topic is a file of ten at most, `docs/lessons/<topic>.md`; a shared fold
 
 **Check put off** (`modules/upkeep/checks.ts`): an item of `docs/checks.md`,
 `- <YYYY-MM-DD>, <who answers for it>: <what to look at>`. The change that settles it takes it out, with the file where it
-was the last. **Note**: an item of `docs/notes.md`, what a session noticed outside its change, until a review of the upkeep
-takes it out.
+was the last. **Note**: an item of `docs/notes.md`, what a session noticed outside its change, or a review of the upkeep
+left for the next, until one takes it out.
 
 **Assessment report** (`modules/upkeep/assessment.ts`): `docs/security/assessment.md` and `docs/quality/assessment.md`. Its
 first lines say when it was made, of which commit, by which change, and the count of findings by severity. It is open until

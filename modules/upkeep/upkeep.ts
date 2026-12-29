@@ -23,7 +23,7 @@ import { skillsOf } from "./skills.ts";
 
 const PROJECT_DOCUMENTS = "docs/project/";
 
-/** What sessions noticed outside their change, one item each: a review reads the list and empties it. */
+/** What sessions noticed outside their change, or a review left for the next, one item each: a review reads the list. */
 const NOTES_FILE = "docs/notes.md";
 
 const INSTRUCTIONS = /(?:^|\/)(?:CLAUDE|AGENTS)\.md$|^\.claude\/.+\.md$/;

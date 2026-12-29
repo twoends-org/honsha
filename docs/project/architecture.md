@@ -150,7 +150,8 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   again at its own corrections before the next, and after three in a row at the approach too.
 - **An assessment** goes as a review does, on the whole project, in a change that holds its reports: `honsha assess`, then
   `honsha assess record`. **A review of the upkeep** has the session judge the lines of `honsha upkeep`, which each module
-  gives. Only the person starts one.
+  gives. Only the person starts one. Its skill, and no command, has it end: three corrections at most, each of which stops
+  at its third round that fails, and what remains waits for the next one.
 
 ## Decisions
 
