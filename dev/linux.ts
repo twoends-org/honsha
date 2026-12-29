@@ -37,6 +37,9 @@ const LOOK_EVERY_MS = 1000;
 
 const BUNDLE = "commit.bundle";
 
+/** `docker run` ends with this where docker itself failed, and else with the status of what it ran. */
+const DOCKER_FAILED = 125;
+
 /** `$1` is the commit, and stdin its bundle. The clone is the container's own, and so is what the tests write. */
 const INSIDE = [
   "set -e",
@@ -45,8 +48,14 @@ const INSIDE = [
   "cd work",
   `git fetch --quiet --no-tags ../${BUNDLE} HEAD`,
   'git checkout --quiet --detach "$1"',
+  "status=0",
   // A container goes on after the program that started it has ended, so a suite that hangs is stopped from inside.
-  `exec timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")}`,
+  `timeout --kill-after=10 ${LONGEST_SECONDS} node ${IN_CONTAINER.join(" ")} &`,
+  // Interrupted, sh ends at once, and the container with it: a command that is not behind `&` it would wait for.
+  'wait "$!" || status=$?',
+  // Tests that end with docker's own status failed: taken for a docker that did, they would run again on the machine.
+  `[ "$status" != ${DOCKER_FAILED} ] || exit 1`,
+  'exit "$status"',
 ].join("\n");
 
 /** `status` is null where the program did not start or was ended at its limit, and `stdout` empty where it went to a file. */
@@ -90,9 +99,6 @@ export interface Machine {
   now(): number;
   pause(ms: number): void;
 }
-
-/** `docker run` ends with this where docker itself failed, and else with the status of what it ran. */
-const DOCKER_FAILED = 125;
 
 type InContainer = { why: string } | { status: number | null };
 

@@ -1,6 +1,6 @@
 import assert from "node:assert/strict";
 import { test } from "node:test";
-import { asCode, asData, asPath, folded, linesOf, oneLine, quoted, shownBranch } from "./text.ts";
+import { asCode, asData, asPath, folded, linesOf, oneLine, printed, quoted, shownBranch } from "./text.ts";
 
 test("a text is joined on one line, and no character of it ends the line or moves the terminal", () => {
   assert.equal(oneLine("  a hole\r\nOn this machine:\n\n  wrong    it all\t "), "a hole On this machine: wrong it all");
@@ -51,6 +51,23 @@ test("a text shown as code loses nothing but blanks where it is set on one line,
 test("what others wrote is cut before it is set apart, so that the end of its quotation stays", () => {
   assert.equal(asData("a`b"), "`` a`b ``");
   assert.equal(asData(`${"x".repeat(300)}\n`), `\`${"x".repeat(300)}…\``);
+});
+
+test("what is printed keeps its lines and its tabs, and has what moves a terminal or turns the text around escaped once", () => {
+  assert.equal(printed("\tok\r\nold\n"), "\tok\r\nold\n");
+  assert.equal(
+    printed("a\rb\u001b[2K\u0085c\u007fd\u202ee\u2066f"),
+    String.raw`a\u000db\u001b[2K\u0085c\u007fd\u202ee\u2066f`,
+  );
+  assert.equal(printed(asCode("a\u202e")), asCode("a\u202e"));
+  const given = { text: "a\u001b\u007f\\\u202e\n\tb" };
+  assert.deepEqual(JSON.parse(printed(JSON.stringify(given))), given);
+});
+
+test("a path or a title that an emoji or a script writes with a sign that nobody sees is printed as it is, to be copied", () => {
+  const line =
+    "gh pr create --title='0001 \u2699\ufe0f citt\u00e0 \u0645\u06cc\u200c\u062e\u0648\u0627\u0647\u0645 \u{1f469}\u200d\u{1f4bb}'";
+  assert.equal(printed(line), line);
 });
 
 test("the names that a disk takes for one are folded to one", () => {

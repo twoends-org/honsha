@@ -35,13 +35,25 @@ const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]/gu;
 const QUOTED = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}"\\]/u;
 
 /** Each UTF-16 unit by itself, as JSON writes one, so that `JSON.parse` gives the text back. */
-const escaped = (text: string): string =>
-  text.replaceAll(UNSEEN, (each) =>
+const escaped = (text: string, signs = UNSEEN): string =>
+  text.replaceAll(signs, (each) =>
     each
       .split("")
       .map((unit) => `\\u${unit.charCodeAt(0).toString(16).padStart(4, "0")}`)
       .join(""),
   );
+
+/**
+ * What moves a terminal or turns the text around, but a tab and the end of a line. The rest of `UNSEEN` is not here: an
+ * emoji and some scripts are written with it, and a line may be there to be copied, with a path or a title in it.
+ */
+const UNPRINTED = /(?![\t\n]|\r\n)[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
+
+/**
+ * All that a command prints goes through this, whoever wrote the words in it. It leaves the ends of the lines: a text
+ * that is to stay on one goes through `oneLine` or `asCode` before.
+ */
+export const printed = (text: string): string => escaped(text, UNPRINTED);
 
 /**
  * Quoted as git quotes a name, where it holds a character of `QUOTED`. A joiner, a soft hyphen and what gives an emoji

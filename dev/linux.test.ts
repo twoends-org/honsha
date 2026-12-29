@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { readdirSync, readFileSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "../base/git.ts";
+import { until } from "../base/commands-testing.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
+import { spawn, spawnSync } from "../base/programs.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../base/testing.ts";
 import { type Ended, runTests } from "./linux.ts";
 
@@ -105,7 +107,7 @@ test("the commit is tested in the container, which is given nothing else of the 
   for (const part of ["--cpus=24", "--cpu-shares=512", "--memory=300"]) assert.ok(args.includes(part), args.join(" "));
   assert.equal(report, join(folder, "coverage", "lcov.info"));
   assert.match(said, /^The tests ran in Linux, in honsha-tests:[0-9a-f]{16}, on [0-9a-f]{40}\.$/);
-  assert.match(args.at(-3) ?? "", /^exec timeout --kill-after=10 900 node --test /m);
+  assert.match(args.at(-3) ?? "", /^timeout --kill-after=10 900 node --test /m);
   assert.match(args.at(-3) ?? "", / --test-reporter=\.\/dev\/skipped\.ts --test-reporter-destination=stderr /);
 });
 
@@ -205,6 +207,49 @@ test("tests that fail in the container fail, and are not tried again on this mac
     assert.match(said, /^The tests ran in Linux/);
     assert.equal(status, failed);
     assert.equal(words.at(-1), "run");
+  }
+});
+
+/** What the container runs, for a commit whose own reporter is `script`: it runs in the process whose status counts. */
+function inside(script: string) {
+  const folder = temporaryRepository();
+  commitFile(folder, "dev/skipped.ts", `export default async function* () {}\n${script}\n`);
+  const { args = [], input = "" } = runOn("win32", {}, folder).ran.at(-1) ?? {};
+  const [program = "", ...rest] = args.slice(args.indexOf("sh"));
+  // Node.js runs no tests inside a test but where the variable of the outer run is away.
+  const { NODE_TEST_CONTEXT: _outer, ...env } = process.env;
+  return { program, args: rest, input, options: { cwd: temporaryFolder(), env } };
+}
+
+test("tests that end with docker's own status are tests that failed, and any other status is theirs", () => {
+  for (const [ended, status] of [
+    [125, 1],
+    [3, 3],
+    [0, 0],
+  ] as const) {
+    const { program, args, input, options } = inside(`process.exit(${ended});`);
+    assert.equal(spawnSync(program, args, { ...options, input }).status, status);
+  }
+});
+
+test("a container that is interrupted ends at once, and waits for no test", async () => {
+  const began = join(temporaryFolder(), "pid");
+  const { program, args, input, options } = inside(
+    `import { renameSync, writeFileSync } from "node:fs";
+const began = ${JSON.stringify(began)};
+writeFileSync(began + ".new", String(process.pid));
+renameSync(began + ".new", began);
+await new Promise((ended) => setTimeout(ended, 60_000));`,
+  );
+  const sh = spawn(program, args, { ...options, stdio: ["pipe", "ignore", "ignore"] });
+  sh.stdin.end(input);
+  await until(() => existsSync(began), "the tests did not begin");
+  sh.kill("SIGINT");
+  try {
+    await until(() => sh.exitCode !== null || sh.signalCode !== null, "it waits for the tests");
+  } finally {
+    // In a container it ends with its first process.
+    process.kill(Number(readFileSync(began, "utf8")));
   }
 });
 

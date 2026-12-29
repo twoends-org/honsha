@@ -22,7 +22,10 @@
   root, which a commit names as it likes, goes through `asPath` there wherever a line of the plugin's own names it, one
   that the profile or a document gives too, so that it stands as code. A text that the host or a database gives goes
   through `asData` there, and so do the name and the version of a package and a line that a package manager prints, but
-  in a key that other programs read; and the error of the host's program, by `unknownBy` of `base/host.ts`.
+  in a key that other programs read; and the error of the host's program, by `unknownBy` of `base/host.ts`. All that a
+  command prints leaves by `base/cli.ts`, where `printed` of `base/text.ts` escapes what moves a terminal or turns the
+  text around, but a tab and the end of a line. So a text that has to stay on one line, or to hide nothing from its
+  reader, goes through the functions above all the same.
 
 ## Commits
 

@@ -4,8 +4,10 @@ import type { Command, Module } from "./module.ts";
 import { findProjectRoot } from "./paths.ts";
 import { projectAt } from "./project.ts";
 import { allModules, modulesOffIn, offHere } from "./registry.ts";
+import { printed } from "./text.ts";
 
-const log = (line: string): void => console.log(line);
+const log = (line: string): void => console.log(printed(line));
+const logError = (line: string): void => console.error(printed(line));
 
 function usage(): string {
   const commands = allModules().flatMap((module) =>
@@ -35,12 +37,12 @@ function refuseOff(module: Module, folder: string): void {
 
 function main(args: string[]): number {
   if (args.length === 0 || args[0] === "help" || args[0] === "--help") {
-    console.log(usage());
+    log(usage());
     return 0;
   }
   const found = find(args);
   if (found === null) {
-    console.error(`honsha: "${args.join(" ")}" is not a command.\n${usage()}`);
+    logError(`honsha: "${args.join(" ")}" is not a command.\n${usage()}`);
     return 1;
   }
   const { module, command, rest } = found;
@@ -58,7 +60,7 @@ function main(args: string[]): number {
     command.run(rest, process.cwd(), log);
     return 0;
   } catch (error) {
-    console.error(`honsha: ${error instanceof Error ? error.message : String(error)}`);
+    logError(`honsha: ${error instanceof Error ? error.message : String(error)}`);
     return 1;
   }
 }
