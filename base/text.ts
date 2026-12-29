@@ -25,9 +25,10 @@ export function inParts(words: string[]): string[][] {
 }
 
 /**
- * Never shown as they are: a control character could end a line or move a terminal, a format character turn the text
- * around or hide in it, another that nobody sees hide in it too, and a separator end a line. It holds each that
- * `oneLine` takes out: one that went from inside a quotation would join what stood on its two sides.
+ * Never shown as they are in a name that is quoted or a text set as code: a control character could end a line or move a
+ * terminal, a format character turn the text around or hide in it, another that nobody sees hide in it too, and a
+ * separator end a line. It holds each that `oneLine` takes out: one that went from inside a quotation would join what
+ * stood on its two sides.
  */
 const UNSEEN = /[\p{Cc}\p{Cf}\p{Default_Ignorable_Code_Point}\p{Zl}\p{Zp}]/gu;
 
@@ -50,8 +51,8 @@ const escaped = (text: string, signs = UNSEEN): string =>
 const UNPRINTED = /(?![\t\n]|\r\n)[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 
 /**
- * All that a command prints goes through this, whoever wrote the words in it. It leaves the ends of the lines: a text
- * that is to stay on one goes through `oneLine` or `asCode` before.
+ * All that a command or a hook prints goes through this, whoever wrote the words in it. It leaves the ends of the lines:
+ * a text that is to stay on one goes through `oneLine` or `asCode` before.
  */
 export const printed = (text: string): string => escaped(text, UNPRINTED);
 

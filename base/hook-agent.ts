@@ -3,7 +3,7 @@
 // its own ends it with code 1, and stops no start.
 import { existsSync } from "node:fs";
 import { agentRefusal, ownAgent } from "./agents.ts";
-import { readInput, unreadRefusal } from "./hook.ts";
+import { readInput, tell, tellError, unreadRefusal } from "./hook.ts";
 import { findProjectRoot, onAnotherHost } from "./paths.ts";
 import { type Project, projectAt } from "./project.ts";
 import { modulesOn, offHere } from "./registry.ts";
@@ -61,18 +61,16 @@ try {
   else if (named !== null && own !== null)
     reason = ownRefusal(project, named, own, typeof asked?.prompt === "string" ? asked.prompt : "", folder);
   if (reason !== null) {
-    process.stderr.write(`honsha: ${reason}\n`);
+    tellError(reason);
     process.exitCode = 2;
   } else if (project !== null && !("why" in project)) {
     // No permission is decided here: the start is allowed or asked as it would be without the hook. A model that the
     // session asked for goes even where the project names none: the agent then runs on the session's own.
     const { model: _, ...kept } = asked as Record<string, unknown>;
     const updatedInput = { ...kept, ...project.profile.activities.review };
-    process.stdout.write(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput } }));
+    tell(JSON.stringify({ hookSpecificOutput: { hookEventName: "PreToolUse", updatedInput } }));
   }
 } catch (error) {
-  process.stderr.write(
-    `honsha: the agent hook failed, and the agent starts: ${error instanceof Error ? error.message : String(error)}\n`,
-  );
+  tellError(`the agent hook failed, and the agent starts: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 }

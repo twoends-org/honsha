@@ -68,6 +68,16 @@ test("no line that the code prints names a command of a module that may be off, 
   }
 });
 
+/** Each way to print that a script has: a program that it starts may print in its place. */
+const PRINTS = /\bconsole\.|\bprocess\.std(?:out|err)\b|"(?:node:)?process"|"inherit"|\bwriteSync\([12]\b/;
+
+test("nothing prints by itself: a command by `base/cli.ts`, and a hook by `base/hook.ts`, which escape what a terminal obeys", () => {
+  // What `base/supervise.ts` writes is read by the `honsha` that started it, and by nobody else.
+  const byThemselves = ["base/cli.ts", "base/hook.ts", "base/supervise.ts"];
+  const files = ["base", ...allModules().map(({ name }) => `modules/${name}`)].flatMap(sourcesOf);
+  assert.deepEqual(files.filter((file) => PRINTS.test(codeOf(file))).toSorted(), byThemselves);
+});
+
 test("a module declares each folder of documents that its code names, and no other file names one or keeps a list of them", () => {
   // Whoever needs the folders asks the registry. Those of the module that is always on are there in every project.
   const everywhere = allModules().flatMap(({ always, documents }) => (always === true ? (documents ?? []) : []));

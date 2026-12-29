@@ -1,5 +1,5 @@
 import assert from "node:assert/strict";
-import { mkdirSync, writeFileSync } from "node:fs";
+import { mkdirSync, renameSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { NOW, PASSES, lineIn, packFile, starts, startsIn, withRound } from "./hook-agent-testing.ts";
 import { assess } from "../modules/upkeep/assess.ts";
@@ -50,6 +50,16 @@ test("in a project a reviewer starts with the pack of the round that waits for i
   mkdirSync(join(project, "deep"));
   assert.equal(startsIn(join(project, "deep"), "honsha:reviewer", prompt).status, 0);
   assert.equal(startsIn(join(project, "deep"), "honsha:reviewer", `Pack: ${packFile("pack.md")}`).status, 2);
+});
+
+test("a refusal that names the pack in a folder whose name holds a control character shows it escaped", () => {
+  // Windows, Linux and macOS all take the two in a name.
+  const odd = join(temporaryFolder(), "one\u007f\u202etwo");
+  renameSync(withRound().project, odd);
+  const { status, errors } = startsIn(odd, "honsha:reviewer", `Pack: ${packFile("pack.md")}`);
+  assert.equal(status, 2);
+  assert.ok(errors.includes(String.raw`/one\u007f\u202etwo/`), errors);
+  assert.doesNotMatch(errors, /[\u007f\u202e]/);
 });
 
 test("in a project an assessor starts with the pack of the assessment that waits for it there, and with no other", () => {

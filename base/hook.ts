@@ -1,10 +1,16 @@
-// What the hooks share: how one reads its input, which project it guards, and how one that can refuse ends.
+// What the hooks share: how one reads its input, by where it prints, which project it guards, and how one that can
+// refuse ends.
 
 import { existsSync, readFileSync } from "node:fs";
 import { basename, dirname, join, resolve } from "node:path";
 import { git } from "./git.ts";
 import { isObject } from "./json.ts";
 import { holderOf, holdsProfile, judgedRoot } from "./paths.ts";
+import { printed } from "./text.ts";
+
+/** All that a hook prints leaves by these two, whoever wrote the words in it. */
+export const tell = (text: string): void => void process.stdout.write(printed(text));
+export const tellError = (words: string): void => void process.stderr.write(printed(`honsha: ${words}\n`));
 
 /**
  * Null for anything but one JSON object, a read that fails included. The parser's error is never given: it quotes a
@@ -56,11 +62,11 @@ export function endHook(failed: string, refusal: () => string | null): void {
   try {
     const reason = refusal();
     if (reason !== null) {
-      process.stderr.write(`honsha: ${reason}\n`);
+      tellError(reason);
       process.exitCode = 2;
     }
   } catch (error) {
-    process.stderr.write(`honsha: ${failed}: ${error instanceof Error ? error.message : String(error)}\n`);
+    tellError(`${failed}: ${error instanceof Error ? error.message : String(error)}`);
     process.exitCode = 1;
   }
 }

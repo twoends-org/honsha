@@ -4,7 +4,7 @@ import { startContext } from "./context.ts";
 import { dayOf } from "./days.ts";
 import { dropHooksOff, ensureHook, hooksOf, type HooksPlace, hooksPlace } from "./git-hooks.ts";
 import { git } from "./git.ts";
-import { readInput } from "./hook.ts";
+import { readInput, tell, tellError } from "./hook.ts";
 import type { Module } from "./module.ts";
 import { newerAtStart } from "./newer.ts";
 import { findProjectRoot } from "./paths.ts";
@@ -54,8 +54,8 @@ function start(): string {
 }
 
 try {
-  process.stdout.write(start());
+  tell(start());
 } catch (error) {
-  process.stderr.write(`honsha: the start hook failed: ${error instanceof Error ? error.message : String(error)}\n`);
+  tellError(`the start hook failed: ${error instanceof Error ? error.message : String(error)}`);
   process.exitCode = 1;
 }

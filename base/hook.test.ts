@@ -1,9 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
+import { cpSync, mkdirSync, realpathSync, symlinkSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { test } from "node:test";
 import { mustGit } from "./git.ts";
 import { guardedRoot } from "./hook.ts";
+import { PLUGIN_ROOT } from "./paths.ts";
+import { spawnSync } from "./programs.ts";
 import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "./testing.ts";
 
 isolateGit();
@@ -64,6 +66,57 @@ test("a worktree of a bare repository is not guarded by a profile beside the rep
   const worktree = join(temporaryFolder(), "main");
   mustGit(bare, "--git-dir=.", "worktree", "add", worktree, "main");
   assert.equal(guardedRoot(worktree), null);
+});
+
+/** `code` runs in a process of its own, as a hook does, with a text that a terminal would obey as `odd`. */
+function ends(code: string) {
+  const script = `import { endHook, tell } from "./base/hook.ts"; const odd = "one\\u001b[2K\\u202etwo\\n"; ${code}`;
+  const { status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
+    cwd: PLUGIN_ROOT,
+    encoding: "utf8",
+  });
+  return { status, stdout, stderr };
+}
+
+test("no control character of what a hook says reaches a terminal or the session, be it a refusal, an error or an answer", () => {
+  const shown = String.raw`one\u001b[2K\u202etwo` + "\n";
+  assert.deepEqual(ends('endHook("it failed", () => odd);'), { status: 2, stdout: "", stderr: `honsha: ${shown}\n` });
+  assert.deepEqual(ends('endHook("it failed", () => { throw new Error(odd); });'), {
+    status: 1,
+    stdout: "",
+    stderr: `honsha: it failed: ${shown}\n`,
+  });
+  assert.deepEqual(ends("tell(odd);"), { status: 0, stdout: shown, stderr: "" });
+});
+
+/** Runs a hook of a copy of the plugin whose one module is `module`, in a project. */
+function endsWith(module: string, hook: string, input: object) {
+  const plugin = temporaryFolder();
+  for (const name of ["base", "package.json"]) cpSync(join(PLUGIN_ROOT, name), join(plugin, name), { recursive: true });
+  mkdirSync(join(plugin, "modules", "odd"), { recursive: true });
+  writeFileSync(join(plugin, "modules", "odd", "module.ts"), module);
+  const project = temporaryRepository();
+  writeFileSync(join(project, "honsha.json"), "{}\n");
+  const { status, stdout, stderr } = spawnSync(process.execPath, [join(plugin, "base", hook)], {
+    input: JSON.stringify({ cwd: project, ...input }),
+    encoding: "utf8",
+  });
+  return { status, stdout, stderr };
+}
+
+test("an error of the hook of a session's start, or of an agent's, is said with no control character, and stops neither", () => {
+  const fails = 'throw new Error("one\\u001b[2K\\u202etwo");';
+  const shown = String.raw`one\u001b[2K\u202etwo`;
+  assert.deepEqual(
+    endsWith(`export default { name: "odd", always: true, start: () => { ${fails} } };`, "hook-start.ts", {}),
+    { status: 1, stdout: "", stderr: `honsha: the start hook failed: ${shown}\n` },
+  );
+  const agent = { tool_input: { subagent_type: "honsha:reviewer", prompt: "Pack: a.md" } };
+  assert.deepEqual(endsWith(fails, "hook-agent.ts", agent), {
+    status: 1,
+    stdout: "",
+    stderr: `honsha: the agent hook failed, and the agent starts: ${shown}\n`,
+  });
 });
 
 function withWorktree(): { repository: string; worktree: string } {

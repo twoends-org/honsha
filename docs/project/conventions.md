@@ -23,9 +23,12 @@
   that the profile or a document gives too, so that it stands as code. A text that the host or a database gives goes
   through `asData` there, and so do the name and the version of a package and a line that a package manager prints, but
   in a key that other programs read; and the error of the host's program, by `unknownBy` of `base/host.ts`. All that a
-  command prints leaves by `base/cli.ts`, where `printed` of `base/text.ts` escapes what moves a terminal or turns the
-  text around, but a tab and the end of a line. So a text that has to stay on one line, or to hide nothing from its
-  reader, goes through the functions above all the same.
+  command prints leaves by `base/cli.ts`, and all that a hook of the session prints by `base/hook.ts`: both have
+  `printed` of `base/text.ts` escape what moves a terminal or turns the text around, but a tab and the end of a line.
+  `dev/shape.test.ts` holds that no other script in TypeScript of `base/` and `modules/` prints by itself, but
+  `base/supervise.ts`, whose output the `honsha` that started it reads. `base/start.mjs`, which can import neither, says
+  words of the plugin's own alone. So a text that has to stay on one line, or to hide nothing from its reader, goes
+  through the functions above all the same.
 
 ## Commits
 
