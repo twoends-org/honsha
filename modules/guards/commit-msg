@@ -22,6 +22,13 @@ in_commit() {
 }
 in_folder || in_commit || pass "$@"
 
+# Whoever wrote the text, a session or a terminal reads it: a `?` stands for each sign that moves a terminal or turns the
+# text around, in UTF-8. A tab and the end of a line stay.
+visible() {
+  LC_ALL=C tr '\001-\010\013-\037\177' '?' |
+    LC_ALL=C sed "$(printf 's/\302[\200-\237]/?/g;s/\342\200[\252-\256]/?/g;s/\342\201[\246-\251]/?/g')"
+}
+
 subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')
 case "$subject" in
   "" | "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) pass "$@" ;;
@@ -37,7 +44,7 @@ fi
 
 {
   echo "honsha: the commit is refused. Its first line is not in the form of Conventional Commits:"
-  printf '  %s\n' "$subject"
+  printf '  %s\n' "$subject" | visible
   echo "Write \`<type>(<scope>): <subject>\`, or \`<type>: <subject>\` where no scope helps. The type is one of feat, fix,"
   echo "docs, style, refactor, perf, test, build, ci, chore, revert. The subject starts in lower case and ends with no"
   echo "full stop."

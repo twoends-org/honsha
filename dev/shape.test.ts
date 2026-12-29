@@ -68,7 +68,7 @@ test("no line that the code prints names a command of a module that may be off, 
   }
 });
 
-/** Each way to print that a script has: a program that it starts may print in its place. */
+/** The usual ways to print: a program that a script starts may do it in its place. */
 const PRINTS = /\bconsole\.|\bprocess\.std(?:out|err)\b|"(?:node:)?process"|"inherit"|\bwriteSync\([12]\b/;
 
 test("nothing prints by itself: a command by `base/cli.ts`, and a hook by `base/hook.ts`, which escape what a terminal obeys", () => {

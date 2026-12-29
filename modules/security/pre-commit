@@ -26,6 +26,13 @@ in_folder || in_commit || pass "$@"
 
 command -v gitleaks >/dev/null 2>&1 || pass "$@"
 
+# Whoever wrote the text, a session or a terminal reads it: a `?` stands for each sign that moves a terminal or turns the
+# text around, in UTF-8. A tab and the end of a line stay.
+visible() {
+  LC_ALL=C tr '\001-\010\013-\037\177' '?' |
+    LC_ALL=C sed "$(printf 's/\302[\200-\237]/?/g;s/\342\200[\252-\256]/?/g;s/\342\201[\246-\251]/?/g')"
+}
+
 # Gitleaks ends with 1 for a leak and for an error alike, so a leak gets a code of its own. Its output is kept and
 # printed after it ended, and SIGPIPE is ignored: with a reader that has gone, as in `git commit | head`, gitleaks or
 # this hook would stop early and the secret would pass. A comment on the secret's own line would silence gitleaks too,
@@ -38,7 +45,7 @@ git --attr-source="$nothing" version >/dev/null 2>&1 ||
   echo "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets." >&2
 found=$(GIT_ATTR_SOURCE="$nothing" gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --verbose --log-level warn --exit-code 3 . 2>&1)
 code=$?
-[ -z "$found" ] || printf '%s\n' "$found" >&2
+[ -z "$found" ] || printf '%s\n' "$found" | visible >&2
 case "$code" in
   0) pass "$@" ;;
   3)

@@ -27,8 +27,8 @@
   `printed` of `base/text.ts` escape what moves a terminal or turns the text around, but a tab and the end of a line.
   `dev/shape.test.ts` holds that no other script in TypeScript of `base/` and `modules/` prints by itself, but
   `base/supervise.ts`, whose output the `honsha` that started it reads. `base/start.mjs`, which can import neither, says
-  words of the plugin's own alone. So a text that has to stay on one line, or to hide nothing from its reader, goes
-  through the functions above all the same.
+  words of the plugin's own alone. Git's hooks, each a script of `sh` by itself, write a `?` for such a sign. So a text
+  that has to stay on one line, or to hide nothing from its reader, goes through the functions above all the same.
 
 ## Commits
 

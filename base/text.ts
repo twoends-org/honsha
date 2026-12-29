@@ -51,8 +51,8 @@ const escaped = (text: string, signs = UNSEEN): string =>
 const UNPRINTED = /(?![\t\n]|\r\n)[\p{Cc}\u202a-\u202e\u2066-\u2069]/gu;
 
 /**
- * All that a command or a hook prints goes through this, whoever wrote the words in it. It leaves the ends of the lines:
- * a text that is to stay on one goes through `oneLine` or `asCode` before.
+ * All that a command or a hook of the session prints goes through this, whoever wrote the words in it. It leaves the ends
+ * of the lines: a text that is to stay on one goes through `oneLine` or `asCode` before.
  */
 export const printed = (text: string): string => escaped(text, UNPRINTED);
 

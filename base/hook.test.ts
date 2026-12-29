@@ -69,7 +69,7 @@ test("a worktree of a bare repository is not guarded by a profile beside the rep
 });
 
 /** `code` runs in a process of its own, as a hook does, with a text that a terminal would obey as `odd`. */
-function ends(code: string) {
+function endOfCode(code: string) {
   const script = `import { endHook, tell } from "./base/hook.ts"; const odd = "one\\u001b[2K\\u202etwo\\n"; ${code}`;
   const { status, stdout, stderr } = spawnSync(process.execPath, ["--input-type=module", "-e", script], {
     cwd: PLUGIN_ROOT,
@@ -80,17 +80,21 @@ function ends(code: string) {
 
 test("no control character of what a hook says reaches a terminal or the session, be it a refusal, an error or an answer", () => {
   const shown = String.raw`one\u001b[2K\u202etwo` + "\n";
-  assert.deepEqual(ends('endHook("it failed", () => odd);'), { status: 2, stdout: "", stderr: `honsha: ${shown}\n` });
-  assert.deepEqual(ends('endHook("it failed", () => { throw new Error(odd); });'), {
+  assert.deepEqual(endOfCode('endHook("it failed", () => odd);'), {
+    status: 2,
+    stdout: "",
+    stderr: `honsha: ${shown}\n`,
+  });
+  assert.deepEqual(endOfCode('endHook("it failed", () => { throw new Error(odd); });'), {
     status: 1,
     stdout: "",
     stderr: `honsha: it failed: ${shown}\n`,
   });
-  assert.deepEqual(ends("tell(odd);"), { status: 0, stdout: shown, stderr: "" });
+  assert.deepEqual(endOfCode("tell(odd);"), { status: 0, stdout: shown, stderr: "" });
 });
 
 /** Runs a hook of a copy of the plugin whose one module is `module`, in a project. */
-function endsWith(module: string, hook: string, input: object) {
+function endOfHook(module: string, hook: string, input: object) {
   const plugin = temporaryFolder();
   for (const name of ["base", "package.json"]) cpSync(join(PLUGIN_ROOT, name), join(plugin, name), { recursive: true });
   mkdirSync(join(plugin, "modules", "odd"), { recursive: true });
@@ -108,11 +112,11 @@ test("an error of the hook of a session's start, or of an agent's, is said with 
   const fails = 'throw new Error("one\\u001b[2K\\u202etwo");';
   const shown = String.raw`one\u001b[2K\u202etwo`;
   assert.deepEqual(
-    endsWith(`export default { name: "odd", always: true, start: () => { ${fails} } };`, "hook-start.ts", {}),
+    endOfHook(`export default { name: "odd", always: true, start: () => { ${fails} } };`, "hook-start.ts", {}),
     { status: 1, stdout: "", stderr: `honsha: the start hook failed: ${shown}\n` },
   );
   const agent = { tool_input: { subagent_type: "honsha:reviewer", prompt: "Pack: a.md" } };
-  assert.deepEqual(endsWith(fails, "hook-agent.ts", agent), {
+  assert.deepEqual(endOfHook(fails, "hook-agent.ts", agent), {
     status: 1,
     stdout: "",
     stderr: `honsha: the agent hook failed, and the agent starts: ${shown}\n`,

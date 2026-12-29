@@ -41,6 +41,18 @@ test("a commit that would bring a secret in is refused, and its value is not pri
   assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
 });
 
+test("a name that gitleaks writes in the refusal moves no terminal and turns no text around", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  // Windows, Linux and macOS all take these in a name.
+  const name = "citt\u00e0\u007f\u202e\u0085\u2066\u2699\ufe0f.js";
+  writeFileSync(join(repository, name), `export const token = "${token}";\n`);
+  mustGit(repository, "add", name);
+  const refused = tryGit(repository, "commit", "--message", "feat: add the settings");
+  assert.equal(refused.ok, false);
+  assert.match(refused.output, /^File: +citt\u00e0\?{4}\u2699\ufe0f\.js$/m);
+  assert.doesNotMatch(refused.output, /[\u007f\u202e\u0085\u2066]/);
+});
+
 test("the secret is refused also where nobody reads what the check says to its end", withGitleaks, async () => {
   const { repository } = scannedRepository();
   mustGit(repository, "add", "settings.js");

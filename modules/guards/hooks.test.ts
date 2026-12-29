@@ -70,6 +70,15 @@ test("in a clone of one branch alone, which knows no other of origin's, the usua
   assert.match(tryGit(clone, "push", "origin", "HEAD:main").output, /a push to `main` is refused/);
 });
 
+test("the first line of a commit that is refused is shown with nothing that moves a terminal or turns the text around", () => {
+  const repository = joinedRepository();
+  assert.equal(ensureHook(repository, "commit-msg"), "placed");
+  const line = "Citt\u00e0\u001b[2K\u007f\u0085\u009b\u202a\u202e\u2066\u2069\tone\u200d\u2699\ufe0f";
+  const refused = tryGit(repository, "commit", "--allow-empty", "--message", line);
+  assert.equal(refused.ok, false);
+  assert.ok(refused.output.includes("\n  Citt\u00e0?[2K???????\tone\u200d\u2699\ufe0f\n"), refused.output);
+});
+
 test("a branch called by a sentence is shown as a name, short and on one line", () => {
   const clone = guardedClone();
   const name = `work/0001-a\u00a0\`now\`-${"x".repeat(80)}`;
