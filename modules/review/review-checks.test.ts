@@ -61,7 +61,10 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   const shown = recorded(repository);
   assert.match(shown, /^recorded reviewer: pass$/m);
   assert.match(shown, /^The checks failed on the commit that the round read:\n {2}failed {3}node -e .+\n {4}seven$/m);
-  assert.match(shown, /^Round 1 failed\. Correct in one go/m);
+  assert.match(
+    shown,
+    /^Round 1 failed\. Correct in one go .+\nBefore anyone reads the next round, look again at your corrections alone: /m,
+  );
   assert.doesNotMatch(shown, /passed\. /);
   assert.throws(() => review(repository, () => {}), /round 1 failed, .+`honsha review checks` runs them again$/);
 });

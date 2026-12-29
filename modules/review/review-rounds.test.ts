@@ -169,7 +169,9 @@ test("on the same change, a review after the agents answered names none to start
     () => review(failing, (line) => lines.push(line)),
     /round 1 failed, and neither the change nor what is asked of it is different: correct in one go .*, each behaviour with a test that fails without its correction, commit, then run this again/,
   );
-  assert.deepEqual(lines, ["recorded reviewer: fail (1 medium)"]);
+  assert.equal(lines.length, 2);
+  assert.equal(lines[0], "recorded reviewer: fail (1 medium)");
+  assert.match(lines[1] ?? "", /^Before anyone reads the next round, look again at your corrections alone: /);
 });
 
 test("a reviewer's first answer for a round is the one kept: a second does not replace it", () => {
@@ -235,6 +237,17 @@ test("rounds have no limit: from the third that fails in a row the author is tol
   commitFile(repository, "more.txt", "more\n");
   runReview(repository);
   assert.doesNotMatch(fails(), /rounds in a row have failed/);
+});
+
+test("after a round that failed, and no other, the author is told to look at the corrections before the next", () => {
+  const repository = workWithChange();
+  const asked =
+    /^Before anyone reads the next round, look again at your corrections alone: .*see a test fail; .*worked before; .*needed\.$/m;
+  runReview(repository);
+  assert.match(record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong"), asked);
+  commitFile(repository, "fix.txt", "fix\n");
+  runReview(repository);
+  assert.doesNotMatch(record(repository, "reviewer", "pass"), asked);
 });
 
 test("the commands take no option", () => {

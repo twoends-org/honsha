@@ -86,6 +86,10 @@ const BEFORE_ROUNDS =
   "Before the first round, look for what most of them fail for: a behaviour that changed, a refusal and a failure too, " +
   "with no test that fails without the change; and a comment, a document or a message that the change made untrue.";
 
+const BEFORE_NEXT =
+  "Before anyone reads the next round, look again at your corrections alone: take away each one of a behaviour and see a " +
+  "test fail; see that none breaks what worked before; and that every comment and document is still true, and needed.";
+
 function waitingRound(project: Project, reviewer: string): { name: string; round: Round } | null {
   const name = keeperOf(project).open(project)?.name;
   const round = name === undefined ? undefined : readRounds(project.root, name).at(-1);
@@ -393,7 +397,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const rounds = readRounds(root, change.name);
   const last = rounds.at(-1);
   // Recorded first, since an answer left kept would not count in what is decided from the rounds.
-  if (last !== undefined && recordKept(project, change.name, last, log)) sayRethink(project, change.name, log);
+  if (last !== undefined && recordKept(project, change.name, last, log)) sayBeforeNext(project, change.name, log);
   const wanted = wantedFor(project, asked, changedFiles(root, change, head));
   for (const { agent, what } of reviewersOn(project)) {
     // Once a reviewer has read a round, it reads those that follow: it sees what became of what it found.
@@ -439,11 +443,12 @@ const RETHINK =
   "grow fewer, the approach is what is wrong. Make it simpler, or take another, in place of one more patch; where that " +
   "changes what the person approved, put it to them first. At the end tell them what made the change take so many rounds.";
 
-function sayRethink({ root }: Project, name: string, log: Log): void {
+function sayBeforeNext({ root }: Project, name: string, log: Log): void {
   const rounds = readRounds(root, name);
   const complete = rounds.filter(isComplete);
   if (complete.length === 0 || complete.at(-1) !== rounds.at(-1)) return;
   const failed = complete.length - (complete.findLastIndex(roundPassed) + 1);
+  if (failed > 0) log(BEFORE_NEXT);
   if (failed >= RETHINK_AFTER) log(`${failed} rounds in a row have failed. ${RETHINK}`);
 }
 
@@ -548,7 +553,7 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
   }
   const first = running ? `Once \`honsha review checks\` has ended, and no sooner, ${CORRECT}` : opening(CORRECT);
   log(`Round ${round.round} failed. ${first}, then run \`honsha review\` again.`);
-  sayRethink(project, asked.change.name, log);
+  sayBeforeNext(project, asked.change.name, log);
   log(
     "Where you hold a finding to be wrong, answer it in the change: a test that proves the behaviour, or a comment where",
   );

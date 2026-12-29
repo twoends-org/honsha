@@ -143,8 +143,8 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   `honsha review checks` runs the checks on the same commit meanwhile. The hook of the agent's end keeps the answer,
   `honsha review record` reads it, and the round passes where every reviewer and the checks did. Once all have answered and
   one of them failed the change, it stops the checks that still run and waits for their end: the next round runs its own,
-  so a check that would have failed too is seen a round later. After three that fail in a row, the command has the
-  session look at the approach again.
+  so a check that would have failed too is seen a round later. After each that fails, the command has the session look
+  again at its own corrections before the next, and after three in a row at the approach too.
 - **An assessment** goes as a review does, on the whole project, in a change that holds its reports: `honsha assess`, then
   `honsha assess record`. **A review of the upkeep** has the session judge the lines of `honsha upkeep`, which each module
   gives. Only the person starts one.
