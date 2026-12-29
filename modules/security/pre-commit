@@ -27,33 +27,65 @@ in_folder || in_commit || pass "$@"
 command -v gitleaks >/dev/null 2>&1 || pass "$@"
 
 # Whoever wrote the text, a session or a terminal reads it: a `?` stands for each sign that moves a terminal or turns the
-# text around, in UTF-8. A tab and the end of a line stay.
+# text around and, on a line that is not UTF-8 from end to end, for each byte outside ASCII. A tab and the end of a line
+# stay.
 visible() {
   LC_ALL=C tr '\001-\010\013-\037\177' '?' |
-    LC_ALL=C sed "$(printf 's/\302[\200-\237]/?/g;s/\342\200[\252-\256]/?/g;s/\342\201[\246-\251]/?/g')"
+    LC_ALL=C sed -E "$(printf 's/\302[\200-\237]/?/g
+s/\342\200[\252-\256]/?/g
+s/\342\201[\246-\251]/?/g
+/^([\001-\177]|[\302-\337][\200-\277]|\340[\240-\277][\200-\277]|[\341-\354\356\357][\200-\277]{2}|\355[\200-\237][\200-\277]|\360[\220-\277][\200-\277]{2}|[\361-\363][\200-\277]{3}|\364[\200-\217][\200-\277]{2})*$/!s/[\200-\377]/?/g')"
 }
+
+# The report is JSON, so a file's name, or a match, that holds the end of a line opens none here.
+told() {
+  LC_ALL=C sed -n -E -e 's/^  "(RuleID|StartLine|Match|File)": (.*[^,]),?$/gitleaks: \1: \2/p' -e t \
+    -e '/^([][ ]|$)/d' -e 's/^/gitleaks: /p'
+}
+
+# Gitleaks reads the `.gitleaksignore` of the folder that it scans, whatever it is told, and an entry there lets through
+# whatever comes to stand on a line. So it scans from git's own folder, where no commit writes.
+folder=$(git rev-parse --absolute-git-dir)
+# Git may name it from the repository's top.
+index=${GIT_INDEX_FILE:-$folder/index}
+case "$index" in
+  /* | ?:*) ;;
+  *) index=$root/$index ;;
+esac
+config=
+[ -n "$GITLEAKS_CONFIG$GITLEAKS_CONFIG_TOML" ] || [ ! -f .gitleaks.toml ] || config=.gitleaks.toml
+# From there some settings would mislead git: a `diff.orderFile` that is not there ends it, and a `core.fsmonitor` is not
+# there either, or has a file of git's own folder read for the staged one of the same name. Those that `git -c` gave are
+# read last, so these two stand after them.
+settings="${GIT_CONFIG_PARAMETERS:+$GIT_CONFIG_PARAMETERS }'core.fsmonitor=false' 'diff.orderFile=/dev/null'"
 
 # Gitleaks ends with 1 for a leak and for an error alike, so a leak gets a code of its own. Its output is kept and
 # printed after it ended, and SIGPIPE is ignored: with a reader that has gone, as in `git commit | head`, gitleaks or
 # this hook would stop early and the secret would pass. A comment on the secret's own line would silence gitleaks too,
 # but for `--ignore-gitleaks-allow`. Gitleaks reads a patch from git, where a file that the repository's attributes call
 # binary has no lines: the attributes are read from an empty tree instead. A git older than 2.41 ignores the variable in
-# silence, but refuses the option.
+# silence, but refuses the option. An error in the configuration is written in colours but for `NO_COLOR`.
 trap '' PIPE
 nothing=$(git hash-object -t tree --stdin </dev/null)
 git --attr-source="$nothing" version >/dev/null 2>&1 ||
   echo "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets." >&2
-found=$(GIT_ATTR_SOURCE="$nothing" gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --verbose --log-level warn --exit-code 3 . 2>&1)
+found=$(
+  env GIT_DIR="$folder" GIT_WORK_TREE="$folder" GIT_INDEX_FILE="$index" GIT_ATTR_SOURCE="$nothing" \
+    GIT_CONFIG_PARAMETERS="$settings" NO_COLOR=1 \
+    gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --log-level error \
+    --exit-code 3 --report-format json --report-path - ${config:+--config "$config"} --gitleaks-ignore-path "$folder" \
+    "$folder" 2>&1
+)
 code=$?
-[ -z "$found" ] || printf '%s\n' "$found" | visible >&2
-case "$code" in
-  0) pass "$@" ;;
-  3)
-    echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". Not by the Fingerprint above: it lets through whatever comes to stand on that line.' >&2
-    exit 1
-    ;;
-  *)
-    echo "honsha: gitleaks did not run to its end, so nothing read this commit for secrets." >&2
-    pass "$@"
-    ;;
-esac
+said=$(printf '%s\n' "$found" | told | visible)
+[ -z "$said" ] || printf '%s\n' "$said" >&2
+if [ "$code" = 3 ]; then
+  echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". No .gitleaksignore is read.' >&2
+  exit 1
+fi
+# Where git fails under it, or warns of something, gitleaks may drop what it found and end with 0 all the same: it says
+# errors alone here, so whatever it said is one.
+if [ "$code" != 0 ] || [ -n "$said" ]; then
+  echo "honsha: gitleaks did not run to its end, so nothing read this commit for secrets." >&2
+fi
+pass "$@"

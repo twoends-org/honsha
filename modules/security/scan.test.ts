@@ -359,6 +359,43 @@ test("a comment on the secret's line that tells gitleaks to look away silences n
   assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
 });
 
+test("an entry of a .gitleaksignore silences nothing", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+  const commit = mustGit(repository, "rev-parse", "HEAD");
+  // The two forms of a Fingerprint: the one that gitleaks gives for a commit, and the one that holds for any.
+  const entries = `${commit}:settings.js:github-pat:1\nsettings.js:github-pat:1\n`;
+  writeFileSync(join(repository, ".gitleaksignore"), entries);
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
+  commitFile(repository, ".gitleaksignore", entries);
+  assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~2..HEAD" }).state, "findings");
+});
+
+test("an address of the remote that gitleaks cannot read makes no scan fail", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  mustGit(repository, "remote", "add", "origin", "git@github.com_work:octo/hello.js.git");
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "clean");
+});
+
+test("a setting of git's that names the project's folder, or a file from there, hides no secret", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+  mustGit(repository, "config", "core.worktree", repository);
+  mustGit(repository, "config", "diff.orderFile", "settings.js");
+  mustGit(repository, "config", "diff.relative", "true");
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
+});
+
+test("where git fails under gitleaks, which ends as if it had found nothing, the scan failed", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  const { state, log } = scanSecrets(repository, temporaryFolder(), { commits: "no-such-branch..HEAD" });
+  assert.equal(state, "failed");
+  assert.match(readFileSync(log ?? "", "utf8"), /no-such-branch/);
+});
+
 test(
   "a secret in a file that the attributes keep out of a diff is found, in the history and in a work's commits",
   withGitleaks,
@@ -522,9 +559,23 @@ test(
   },
 );
 
+test("a configuration that the environment names goes before the repository's", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+  writeFileSync(join(repository, ".gitleaks.toml"), "[extend]\nuseDefault = true\n");
+  const named = join(temporaryFolder(), "own.toml");
+  writeFileSync(named, "[[rules]]\nid = \"own\"\nregex = 'const'\n");
+  process.env.GITLEAKS_CONFIG = named;
+  try {
+    assert.equal(scanSecrets(repository, temporaryFolder()).detail, "1 finding, by the rule `own`");
+  } finally {
+    delete process.env.GITLEAKS_CONFIG;
+  }
+});
+
 test("the hook of the commits says how a value is let through in the words of the scan", () => {
   const hook = readFileSync(join(import.meta.dirname, "pre-commit"), "utf8");
-  assert.ok(hook.includes(`by ${LET_THROUGH}. `));
+  assert.ok(hook.includes(`by ${LET_THROUGH}.'`));
 });
 
 test("a file of dependencies that git holds and ignores is said, since the scanner passes over it", () => {

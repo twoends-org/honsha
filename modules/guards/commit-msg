@@ -23,10 +23,14 @@ in_commit() {
 in_folder || in_commit || pass "$@"
 
 # Whoever wrote the text, a session or a terminal reads it: a `?` stands for each sign that moves a terminal or turns the
-# text around, in UTF-8. A tab and the end of a line stay.
+# text around and, on a line that is not UTF-8 from end to end, for each byte outside ASCII. A tab and the end of a line
+# stay.
 visible() {
   LC_ALL=C tr '\001-\010\013-\037\177' '?' |
-    LC_ALL=C sed "$(printf 's/\302[\200-\237]/?/g;s/\342\200[\252-\256]/?/g;s/\342\201[\246-\251]/?/g')"
+    LC_ALL=C sed -E "$(printf 's/\302[\200-\237]/?/g
+s/\342\200[\252-\256]/?/g
+s/\342\201[\246-\251]/?/g
+/^([\001-\177]|[\302-\337][\200-\277]|\340[\240-\277][\200-\277]|[\341-\354\356\357][\200-\277]{2}|\355[\200-\237][\200-\277]|\360[\220-\277][\200-\277]{2}|[\361-\363][\200-\277]{3}|\364[\200-\217][\200-\277]{2})*$/!s/[\200-\377]/?/g')"
 }
 
 subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')

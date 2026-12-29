@@ -188,6 +188,14 @@ test("the last commit has a title in the form that the module `guards`, which is
   assert.ok(isTaken(title), title);
 });
 
+test("the two hooks of git that show a text of others show it by the same function, as each is a script by itself", () => {
+  const [first, second] = ["guards/commit-msg", "security/pre-commit"].map(
+    (hook) => /^visible\(\) \{\n[\s\S]+?\n\}$/m.exec(readFileSync(join(PLUGIN_ROOT, "modules", hook), "utf8"))?.[0],
+  );
+  assert.ok(first);
+  assert.equal(second, first);
+});
+
 function inModules(kind: "skills" | "agents"): { folder: string; entries: string[] }[] {
   return allModules()
     .map(({ name }) => `modules/${name}/${kind}`)

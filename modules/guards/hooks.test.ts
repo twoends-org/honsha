@@ -4,6 +4,7 @@ import { join } from "node:path";
 import { guardedClone, joinedRepository, ownHook, givenToOwnHooks } from "../../base/git-hooks-testing.ts";
 import { ensureHook } from "../../base/git-hooks.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
+import { spawnSync } from "../../base/programs.ts";
 import { temporaryOrigin, commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
 import { test } from "node:test";
 
@@ -77,6 +78,31 @@ test("the first line of a commit that is refused is shown with nothing that move
   const refused = tryGit(repository, "commit", "--allow-empty", "--message", line);
   assert.equal(refused.ok, false);
   assert.ok(refused.output.includes("\n  Citt\u00e0?[2K???????\tone\u200d\u2699\ufe0f\n"), refused.output);
+});
+
+test("on a first line that is not UTF-8 from end to end each byte outside ASCII is shown as a sign of its own", () => {
+  const repository = joinedRepository();
+  assert.equal(ensureHook(repository, "commit-msg"), "placed");
+  const shown = (line: Buffer): string | undefined => {
+    const message = join(temporaryFolder(), "message");
+    writeFileSync(message, Buffer.concat([Buffer.from("Citt\u00e0 "), line, Buffer.from("\n")]));
+    const hook = join(repository, ".git", "hooks", "commit-msg");
+    const { status, stderr } = spawnSync("sh", [hook, message], { cwd: repository, encoding: "utf8" });
+    assert.equal(status, 1);
+    return stderr.split("\n")[1];
+  };
+  // The first and the last sign of each length in UTF-8, and those beside the halves of a pair, which are none.
+  for (const sign of ["\u00a0", "\u07ff", "\u0800", "\ud7ff", "\ue000", "\uffff", "\u{10000}", "\u{10ffff}"])
+    assert.equal(shown(Buffer.from(sign)), `  Citt\u00e0 ${sign}`);
+  // A byte alone, a sign cut short, one written longer than it is, half of a pair, and one past the last.
+  for (const bytes of [[0x9b], [0xc3], [0xe2, 0x82], [0xc1, 0x9b], [0xe0, 0x82, 0x9b], [0xf0, 0x80, 0x82, 0x9b]])
+    assert.equal(shown(Buffer.from(bytes)), `  Citt?? ${"?".repeat(bytes.length)}`);
+  for (const bytes of [
+    [0xed, 0xa0, 0x80],
+    [0xf4, 0x90, 0x80, 0x80],
+    [0xf5, 0x80, 0x80, 0x80],
+  ])
+    assert.equal(shown(Buffer.from(bytes)), `  Citt?? ${"?".repeat(bytes.length)}`);
 });
 
 test("a branch called by a sentence is shown as a name, short and on one line", () => {

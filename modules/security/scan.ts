@@ -1,7 +1,7 @@
 // The scans of a whole repository by tools that the plugin does not carry: gitleaks for secrets, OSV-Scanner for
 // dependencies with a known vulnerability. A tool that is not installed is said, never passed over in silence, and what
 // one printed stays out of the project's files, so that no secret is committed.
-import { mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
@@ -162,12 +162,22 @@ const MERGES = "--diff-merges=remerge";
 const HISTORY = "--full-history --all";
 
 /**
- * Not by the scanner's Fingerprint: the one of a commit is no more once the change goes out as another commit, and the
- * one of a staged line silences whatever comes to stand there. The entry names no rule, since what one lets through
- * another takes for its own. `pre-commit` says the same words.
+ * Not by the scanner's Fingerprint in a `.gitleaksignore`, which neither scan reads: the one of a commit is no more once
+ * the change goes out as another commit, and the one of a staged line silences whatever comes to stand there. The entry
+ * names no rule, since what one lets through another takes for its own. `pre-commit` says the same words.
  */
 export const LET_THROUGH =
-  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND"';
+  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". No .gitleaksignore is read';
+
+/** The person's `diff.orderFile` may name a file from the project's folder, where git does not run. */
+const ANY_ORDER = "-O/dev/null";
+
+/** Told to gitleaks, which looks for it where it scans, but where the environment names one: that one goes first. */
+function configuration(root: string): string[] {
+  const file = join(root, ".gitleaks.toml");
+  const { GITLEAKS_CONFIG: named, GITLEAKS_CONFIG_TOML: given } = process.env;
+  return named || given || !existsSync(file) ? [] : ["--config", file];
+}
 
 /** A stash that holds untracked files is a merge of more than two branches too, and no part of the history. */
 function manyMerged(root: string, commits: string | undefined): string[] {
@@ -197,25 +207,39 @@ export function scanSecrets(
     "--no-color",
     "--redact",
     "--ignore-gitleaks-allow",
+    "--log-level",
+    "error",
+    // Else it reads the address of the remote, for links, and says as an error that it cannot read one of some forms.
+    "--platform",
+    "none",
     "--report-format",
     "json",
     "--report-path",
     report,
-    `--log-opts=${MERGES} ${commits ?? HISTORY}`,
+    `--log-opts=${MERGES} ${ANY_ORDER} ${commits ?? HISTORY}`,
+    ...configuration(root),
   ];
   // An attribute of the repository that calls a file binary would leave its lines out of the patches that gitleaks
   // reads, and a secret there would not be found.
   let attributes: string | null = null;
+  let gitFolder: string | null = null;
   try {
     attributes = passedOver(root);
+    gitFolder = gitValue(root, "rev-parse", "--absolute-git-dir");
   } catch {
     // Git does not start: neither does gitleaks's own, and the run below says so.
   }
-  const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), root], {
+  // Gitleaks reads the `.gitleaksignore` of the folder that it scans, whatever it is told: it scans from git's own, where
+  // no commit writes, and `GIT_WORK_TREE` keeps a `core.worktree` from leading git back to the project's.
+  const from = gitFolder ?? root;
+  const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), "--gitleaks-ignore-path", from, from], {
     cwd: root,
     encoding: "utf8",
     timeout: limitMs,
-    env: gitStarterEnvironment(attributes === null ? {} : { GIT_ATTR_SOURCE: attributes }),
+    env: gitStarterEnvironment({
+      ...(attributes === null ? {} : { GIT_ATTR_SOURCE: attributes }),
+      ...(gitFolder === null ? {} : { GIT_DIR: gitFolder, GIT_WORK_TREE: gitFolder }),
+    }),
   });
   // Only a command that is not there is "not installed": one that is there and does not start has failed.
   if (result.error && (result.error as NodeJS.ErrnoException).code === "ENOENT") {
@@ -244,6 +268,13 @@ export function scanSecrets(
   } catch {
     written = null;
     writeFileSync(said, `${result.stdout}${result.stderr}`);
+  }
+  // Where git fails under it, or warns of something, gitleaks may drop what it found and end with 0 all the same: it says
+  // errors alone here, so whatever it said is one.
+  if (result.status === 0 && result.stderr.trim() !== "") {
+    writeFileSync(said, result.stderr);
+    const detail = "git failed under it, or warned of something, and it may have dropped what it found";
+    return { what: "secrets", scanner: GITLEAKS.name, state: "failed", detail, log: slashes(said) };
   }
   const log = slashes(written === null ? said : report);
   const read = commits === undefined ? "the history" : "the change's commits";
