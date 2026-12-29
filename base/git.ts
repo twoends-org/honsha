@@ -240,6 +240,8 @@ const WHOLE = ["--full-history", "--diff-merges=remerge"];
  * settings and the attributes say, be they the clone's, the person's or the repository's. One that a run cut short left
  * there goes. Of the attributes, a git from 2.43 on may read there those of the last commit, but for `GIT_ATTR_SOURCE`,
  * which it knows; an older one reads none. Nothing is taken out there, so it may hold a name that some disk does not take.
+ * A file under a new name is shown whole, since nobody may have read it under the old one; but git still joins the two
+ * branches of a merge by the files' new names, or it would show as the merge's own what a branch holds.
  */
 export function gitApart(root: string, folder: string, limitMs: number, commits?: string): GitApart {
   // All in one question, since on Windows git takes long to start.
@@ -260,7 +262,7 @@ export function gitApart(root: string, folder: string, limitMs: number, commits?
   writeFileSync(join(folder, "HEAD"), "ref: refs/heads/none\n");
   writeFileSync(
     join(folder, "config"),
-    `[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n[color]\n\tdiff = false\n[extensions]\n\tobjectFormat = ${format}\n`,
+    `[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n[color]\n\tdiff = false\n[diff]\n\trenames = false\n[merge]\n\trenames = true\n[extensions]\n\tobjectFormat = ${format}\n`,
   );
   writeFileSync(join(folder, "objects/info/alternates"), `${objects}\n`);
   if (existsSync(shallow)) copyFileSync(shallow, join(folder, "shallow"));
@@ -286,23 +288,25 @@ export function gitApart(root: string, folder: string, limitMs: number, commits?
 function mustApart(
   { folder, environment, limitMs }: GitApart,
   args: string[],
-  ...files: ["ignore" | number, "pipe" | number]
-) {
-  const { status, stderr, error } = spawnSync("git", [...GIT_OPTIONS, ...args], {
+  { from = "ignore", to = "pipe", input }: { from?: "ignore" | number; to?: "pipe" | number; input?: string },
+): Buffer {
+  const { status, stdout, stderr, error } = spawnSync("git", [...GIT_OPTIONS, ...args], {
     cwd: folder,
-    encoding: "utf8",
-    stdio: [...files, "pipe"],
+    stdio: [input === undefined ? from : "pipe", to, "pipe"],
+    input,
+    maxBuffer: Infinity,
     timeout: limitMs,
     env: { ...hostEnvironment(), ...environment },
   });
-  if (status !== 0) throw new Error(`git ${args[0]} failed: ${error?.message ?? stderr.trim()}`);
+  if (status !== 0) throw new Error(`git ${args[0]} failed: ${error?.message ?? stderr.toString().trim()}`);
+  return stdout;
 }
 
 /** Writes in a file what each of the commits changes, since it may be more than a process can hold. */
 export function writePatches(apart: GitApart, file: string, ...args: string[]): void {
   const out = openSync(file, "w");
   try {
-    mustApart(apart, ["log", "--patch", ...args, ...apart.log], "ignore", out);
+    mustApart(apart, ["log", "--patch", ...args, ...apart.log], { to: out });
   } finally {
     closeSync(out);
   }
@@ -312,9 +316,47 @@ export function writePatches(apart: GitApart, file: string, ...args: string[]): 
 export function importInto(apart: GitApart, file: string): void {
   const stream = openSync(file, "r");
   try {
-    mustApart(apart, ["fast-import", "--quiet"], stream, "pipe");
+    mustApart(apart, ["fast-import", "--quiet"], { from: stream });
   } finally {
     closeSync(stream);
+  }
+}
+
+/** So much of the repository's files is held at once, but for one that is larger by itself. */
+const HELD_BYTES = 64 * 1024 * 1024;
+
+/** GitHub takes no larger file, and one that packs into little can be made to fill the memory. */
+export const LARGEST_BYTES = 100 * 1024 * 1024;
+
+/** What each of these hashes of a file stands for, in their order, or null where it is too large. */
+export function* contentsOf(
+  apart: GitApart,
+  hashes: string[],
+  { heldBytes = HELD_BYTES, largestBytes = LARGEST_BYTES } = {},
+): Generator<Buffer | null> {
+  if (hashes.length === 0) return;
+  const asking = (option: string, asked: string[]): Buffer =>
+    mustApart(apart, ["cat-file", option], { input: asked.map((hash) => `${hash}\n`).join("") });
+  const sizes = asking("--batch-check=%(objectsize)", hashes).toString().trim().split("\n").map(Number);
+  if (sizes.some(Number.isNaN)) throw new Error("the repository lacks a file that a commit names");
+  let first = 0;
+  while (first < hashes.length) {
+    let [end, held] = [first + 1, sizes[first] ?? 0];
+    if (held > largestBytes) {
+      yield null;
+      first = end;
+      continue;
+    }
+    const most = Math.min(heldBytes, largestBytes);
+    while (end < hashes.length && held + (sizes[end] ?? 0) <= most) held += sizes[end++] ?? 0;
+    // By this form git writes the end of a line before each file, and one after it.
+    const answer = asking("--batch=", hashes.slice(first, end));
+    let at = 1;
+    for (const size of sizes.slice(first, end)) {
+      yield answer.subarray(at, at + size);
+      at += size + 2;
+    }
+    first = end;
   }
 }
 

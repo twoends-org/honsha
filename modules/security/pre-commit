@@ -42,9 +42,13 @@ s/\342\201[\246-\251]/?/g
 /^([\001-\177]|[\302-\337][\200-\277]|\340[\240-\277][\200-\277]|[\341-\354\356\357][\200-\277]{2}|\355[\200-\237][\200-\277]|\360[\220-\277][\200-\277]{2}|[\361-\363][\200-\277]{3}|\364[\200-\217][\200-\277]{2})*$/!s/[\200-\377]/?/g')"
 }
 
-# The report is JSON, so a file's name, or a match, that holds the end of a line opens none here.
+# The report is JSON, so a file's name, or a match, that holds the end of a line opens none here. Of a match only the name
+# of the value is told: gitleaks hides there the one value that it took, and another may stand beside it.
 told() {
-  LC_ALL=C sed -n -E -e 's/^  "(RuleID|StartLine|Match|File)": (.*[^,]),?$/gitleaks: \1: \2/p' -e t \
+  LC_ALL=C sed -n -E \
+    -e 's/^(  "Match": ")(.*(\\[nrt]|[^A-Za-z0-9_.\-]))?([A-Za-z_.-]+(\\"|[^A-Za-z0-9 \\])? *[:=]+ *(\\"|[^A-Za-z0-9 \\])?)REDACTED.*/\1\4REDACTED"/' \
+    -e 't named' -e 's/^(  "Match": ").*/\1REDACTED"/' -e ':named' \
+    -e 's/^  "(RuleID|StartLine|Match|File)": (.*[^,]),?$/gitleaks: \1: \2/p' -e t \
     -e '/^([][ ]|$)/d' -e 's/^/gitleaks: /p'
 }
 
@@ -71,47 +75,122 @@ ask() {
 by_name='[.](bmp|gif|jpe?g|png|svg|tiff?|eot|[ot]tf|woff2?|docx?|xlsx?|pdf|bin|socket|vsidx|v2|suo|wsuo|.dll|pdb|exe|gltf|zip|gem)$|gitleaks[.]toml|go[.](mod|sum|work([.]sum)?)$|(^|/)vendor/(modules[.]txt$|(github[.]com|golang[.]org/x|google[.]golang[.]org|gopkg[.]in|istio[.]io|(sigs[.])?k8s[.]io|bundle|ruby)(/|$))|(^|/)(gradlew([.]bat)?|gradle[.]lockfile|mvnw([.]cmd)?|[.]mvn/wrapper/mavenwrapperdownloader[.]java|javascript[.]json|[.]git|deno[.]lock|npm-shrinkwrap[.]json|package-lock[.]json|pnpm-lock[.]yaml|yarn[.]lock|pipfile[.]lock|poetry[.]lock)$|(^|/)(node_modules|bower_components|(v?env|virtualenv)/lib(64)?|lib(64)?/python[23]([.][0-9][0-9]?)+|python/[23]([.][0-9][0-9]?)+/lib(64)?|[a-z0-9_.]+-[0-9.]+[.]dist-info)(/|$)|(^|/)(angular|bootstrap|jquery(-?ui)?|plotly|swagger-?ui)[a-z0-9.-]*[.]js([.]map)?$|verification-metadata[.]xml|database.refactorlog'
 left_out='(^|/)([.]?gitleaks[.]toml|go([.]work)?[.]sum)$'
 
-# Of a patch, puts the lines that it adds to those files in the folder made for the scan, and the names in `names`, in the
-# order of their numbers. A number names each there, with the last part of its name behind it, since some of gitleaks's
-# rules hold for some names alone, as the one for a Secret of Kubernetes for `.yaml`; that goes where gitleaks passes over
-# the name all the same. The hash of all that is staged ends each: nothing staged can hold it. In any capitals, gitleaks
-# takes U+017F for an s and U+212A for a k too, and for one sign what stands here in more bytes or as an escape.
-import() {
-  names="$aside/names" LC_ALL=C awk -v by_name="$by_name" -v left_out="$left_out" -v end="$tree" '
-    function ended() {
-      if (taken) print end | into
-      taken = 0
-    }
-    function passed_over(name) {
+# Of a patch, writes in `stream` for `git fast-import` what gitleaks does not see by itself, and the names of its files in
+# `names`, in the order of their numbers. What it takes and how it reads a line is as modules/security/passed-over.ts says.
+# For a NUL stands \001, since an awk may end a line there. The hash of all that is staged ends each file: nothing staged
+# can hold it.
+# A number names each, with the last part of its name behind it, since some of gitleaks's rules hold for some names alone,
+# as the one for a Secret of Kubernetes for `.yaml`; that goes where gitleaks passes over the name all the same. In any
+# capitals, gitleaks takes U+017F for an s and U+212A for a k too, and for one sign what stands here in more bytes or as an
+# escape.
+added() {
+  stream="$aside/stream" names="$aside/names" blobs="$aside/blobs" failed="$aside/failed" LC_ALL=C awk -v by_name="$by_name" -v left_out="$left_out" -v end="$tree" '
+    function lowered(name) {
       name = tolower(name)
       gsub(/\305\277/, "s", name)
       gsub(/\342\204\252/, "k", name)
       gsub(/\\[0-7][0-7][0-7]|\\.|[\300-\377][\200-\277]*/, "!", name)
-      return name ~ by_name && name !~ left_out
+      return name
     }
-    BEGIN { into = "git fast-import --quiet" }
-    /^diff --git / { ended(); header = 1; next }
-    header && /^\+\+\+ / {
-      header = 0
-      name = substr($0, 5)
+    function plain(name) {
       sub(/\t$/, "", name)
       if (sub(/^"/, "", name)) sub(/"$/, "", name)
       sub(/^b\//, "", name)
-      taken = passed_over(name)
-      if (!taken) next
-      if (!count++) print "commit refs/heads/added\ncommitter honsha <> 0 +0000\ndata 0" | into
-      last = name
+      return name
+    }
+    function opened(last) {
+      count++
+      print "\"" file "\"" > ENVIRON["names"]
+      last = file
       sub(/^.*\//, "", last)
       gsub(/[^A-Za-z0-9_.-]/, "_", last)
       last = "-" last
-      print "M 100644 inline " count (passed_over(count last) ? "" : last) "\ndata <<" end | into
-      print "\"" name "\"" > ENVIRON["names"]
+      number = count (lowered(count last) ~ by_name ? "" : last)
+    }
+    function put(reading, line, stream) {
+      stream = ENVIRON["stream"] "." reading
+      if (!open[reading]) {
+        if (reading == 0) opened()
+        if (!begun[reading]++)
+          print "commit refs/heads/added/" reading "\ncommitter honsha <> 0 +0000\ndata 0" > stream
+        print "M 100644 inline " number "\ndata <<" end > stream
+        open[reading] = 1
+      }
+      print line > stream
+    }
+    function ended(reading) {
+      for (reading = 0; reading < 3; reading++) {
+        if (open[reading]) print end > (ENVIRON["stream"] "." reading)
+        open[reading] = 0
+      }
+    }
+    # Two NULs and more mark where a part in this order meets another.
+    function read_in(line, pairs) {
+      gsub(pairs, "\001\001&\001\001", line)
+      sub(/^\001+/, "", line)
+      sub(/\001+$/, "", line)
+      gsub(/\001\001+/, " ", line)
+      gsub(/\001/, "", line)
+      return line
+    }
+    function given(line, low, high) {
+      if (!whole && line !~ (contents ? "[\t -~]\001[\t -~]\001[\t -~]\001[\t -~]\001" : "\001")) return
+      if (!index(line, "\001")) {
+        put(0, line)
+        return
+      }
+      low = read_in(line, "([^\001]\001)+")
+      high = read_in(line, "(\001[^\001])+")
+      put(0, low)
+      if (low == high) return
+      put(1, high)
+      gsub(/\001/, " ", line)
+      put(2, line)
+    }
+    function judged(lines, last, at) {
+      whole = !index(substr(head, 1, 8000), "\001\001\001")
+      last = split(head, lines, "\n")
+      for (at = 1; at <= last; at++) given(lines[at])
+      judging = 0
+    }
+    /^diff --git / { ended(); header = 1; both = substr($0, 12); next }
+    header && /^index / { blob = $2; sub(/^.*[.]/, "", blob); next }
+    header && /^Binary files / {
+      file = plain(substr(both, (length(both) + 1) / 2 + 1))
+      if (blob ~ /^0+$/ || lowered(file) ~ left_out) next
+      binary[++binaries] = file
+      print blob > ENVIRON["blobs"]
       next
     }
-    taken && /^\+/ { print substr($0, 2) | into }
+    header && /^\+\+\+ / {
+      header = 0
+      file = plain(substr($0, 5))
+      read = lowered(file) !~ left_out
+      whole = lowered(file) ~ by_name
+      next
+    }
+    read && !header && /^\+/ { given(substr($0, 2)) }
     END {
       ended()
-      close(into)
+      if (!binaries) exit
+      close(ENVIRON["blobs"])
+      contents = "{ git cat-file --batch=" end " <\"$blobs\" || : >\"$failed\"; } |" \
+        " tr \"\\000\\001\" \"\\001\\002\" || : >\"$failed\""
+      while ((contents | getline line) > 0) {
+        if (line == end) {
+          if (judging) judged()
+          ended()
+          file = binary[++reached]
+          head = ""
+          judging = 1
+        } else if (judging) {
+          head = head line "\n"
+          if (length(head) >= 8000) judged()
+        } else given(line)
+      }
+      if (judging) judged()
+      ended()
+      exit reached != binaries
     }'
 }
 
@@ -122,21 +201,22 @@ named() {
     /^gitleaks: StartLine: / { next }
     /^gitleaks: File: / {
       gsub(/"/, "", $3)
-      $0 = "gitleaks: File, passed over by its name: " name[$3 + 0]
+      $0 = "gitleaks: File, read under another name: " name[$3 + 0]
     }
     { print }' "$aside/names" -
 }
 
-# Reads what the commit adds to the files that gitleaks passes over by their names. For a NUL stands a space: an awk may
-# end a line there, and git takes a text that holds one for binary.
-again() {
+ask_of_unseen() {
   {
     { git diff --cached --unified=0 --no-ext-diff || : >"$aside/failed"; } |
-      LC_ALL=C tr '\000' ' ' || : >"$aside/failed"
-  } | import || return 1
+      LC_ALL=C tr '\000\001' '\001\002' || : >"$aside/failed"
+  } | added || return 1
   [ ! -e "$aside/failed" ] || return 1
   [ -s "$aside/names" ] || return 0
-  lines=$(ask --platform none --log-opts=refs/heads/added)
+  for stream in "$aside"/stream.*; do
+    git fast-import --quiet <"$stream" || return 1
+  done
+  lines=$(ask --platform none --log-opts=--branches=added)
   code=$?
   [ -z "$lines" ] || printf '%s\n' "$lines" | named
   return "$code"
@@ -153,11 +233,11 @@ scan() {
   mkdir -p "$aside/refs" "$aside/objects/info" &&
     printf '%s\n' "$objects" >"$aside/objects/info/alternates" &&
     printf '%s\n' "${head:-ref: refs/heads/none}" >"$aside/HEAD" &&
-    printf '[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n\tprotectHFS = false\n\tbigFileThreshold = 512m\n[color]\n\tdiff = false\n[extensions]\n\tobjectFormat = %s\n' "$format" >"$aside/config" &&
+    printf '[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n\tprotectHFS = false\n\tbigFileThreshold = 512m\n[color]\n\tdiff = false\n[diff]\n\trenames = false\n[extensions]\n\tobjectFormat = %s\n' "$format" >"$aside/config" &&
     git read-tree "$tree" || return 1
   ask --pre-commit --staged
   first=$?
-  again
+  ask_of_unseen
   second=$?
   [ "$first" != 3 ] && [ "$second" != 3 ] || return 3
   [ "$first" = 0 ] && [ "$second" = 0 ]
@@ -201,7 +281,7 @@ code=$?
 [ -z "$said" ] || printf '%s\n' "$said" | visible >&2
 if [ "$code" = 3 ]; then
   tidy
-  echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, the entry holds the value alone, since the file is read under another name. No .gitleaksignore is read.' >&2
+  echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, and for one that holds a NUL, as a text in UTF-16, or takes the place of such a one, the entry holds the value alone, since it is read under another name; one that holds UTF-16 beside another encoding is first saved in one. No .gitleaksignore is read.' >&2
   exit 1
 fi
 [ "$code" = 0 ] ||

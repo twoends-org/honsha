@@ -8,6 +8,7 @@ import { Worker } from "node:worker_threads";
 import {
   askingOrigin,
   attributesPassedOver,
+  contentsOf,
   diffArgs,
   git,
   gitApart,
@@ -119,7 +120,11 @@ test("a git folder apart shows every commit that the repository holds, whatever 
   assert.deepEqual(shownApart(origin, "HEAD~1..HEAD"), ["two"]);
   // The one commit of a shallow clone adds all that it holds.
   assert.deepEqual(shownApart(cloned("--depth=1")), ["one", "two"]);
-  assert.deepEqual(shownApart(cloned("--filter=blob:none", "--no-checkout")), ["one", "two"]);
+  const partial = ["--filter=blob:none", "--no-checkout"];
+  assert.deepEqual(shownApart(cloned(...partial)), ["one", "two"]);
+  mustGit(origin, "mv", "one.txt", "moved.txt");
+  mustGit(origin, "commit", "--message", "Move it");
+  assert.deepEqual(shownApart(cloned(...partial), "HEAD~1..HEAD"), ["one"]);
 
   const other = temporaryFolder();
   mustGit(other, "init", "--quiet", "--object-format=sha256");
@@ -157,6 +162,20 @@ test("a git that takes longer in a folder apart than it may is stopped", () => {
   commitFile(repository, "long.txt", "one\n".repeat(2_000_000));
   const apart = gitApart(repository, join(temporaryFolder(), "apart"), 1);
   assert.throws(() => writePatches(apart, join(temporaryFolder(), "patches")), /^Error: git log failed: .*ETIMEDOUT/);
+});
+
+test("what hashes of files stand for is given in their order, however much is held at once, and one that lacks is said", () => {
+  const repository = temporaryRepository();
+  const texts = ["four", "", "\0\n\n", "no end", "\u00e0\n"];
+  for (const [at, text] of texts.entries()) commitFile(repository, `${at}.txt`, text);
+  const hashes = texts.map((_, at) => mustGit(repository, "rev-parse", `HEAD:${at}.txt`));
+  const apart = gitApart(repository, join(temporaryFolder(), "apart"), LIMIT_MS);
+  const given = (asked: string[], limits = {}) => [...contentsOf(apart, asked, limits)].map((each) => each?.toString());
+  for (const limits of [{ heldBytes: 1 }, { heldBytes: 5 }, {}])
+    assert.deepEqual(given([...hashes, ...hashes], limits), [...texts, ...texts]);
+  assert.deepEqual(given(hashes, { largestBytes: 3 }), [undefined, "", "\0\n\n", undefined, "\u00e0\n"]);
+  assert.deepEqual(given([]), []);
+  assert.throws(() => given([...hashes, "1".repeat(40)]), /the repository lacks a file that a commit names/);
 });
 
 test("the remote of a partial clone that never answers is waited for no longer than the limit", async () => {

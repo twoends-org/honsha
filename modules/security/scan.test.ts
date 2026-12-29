@@ -1,9 +1,10 @@
 import assert from "node:assert/strict";
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { mustGit, tryGit } from "../../base/git.ts";
+import { LARGEST_BYTES, mustGit, tryGit } from "../../base/git.ts";
 import { isDependencyFile, isLockfile, isPassedOver } from "../../base/manifests.ts";
 import { commitFile, isolateGit, madeUpToken, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
+import { asPath } from "../../base/text.ts";
 import { GIT, installHint, isTooOld } from "../../base/tools.ts";
 import { LEFT_OUT, PASSED_OVER } from "./passed-over.ts";
 import {
@@ -19,10 +20,14 @@ import {
 import {
   hideFromDiffs,
   LEFT_OUT_NAMES,
+  leftUnread,
+  NAMED_VALUES,
+  pairedValues,
   PASSED_OVER_NAMES,
   READ_NAMES,
   secretOfKubernetes,
   stage,
+  hiddenTexts,
   withGitleaks,
   withOsv,
 } from "./testing.ts";
@@ -408,6 +413,7 @@ test("no setting of git's, and no attribute of the clone's or of the person's, h
 interface Found {
   File: string;
   Commit: string;
+  Match: string;
 }
 
 function foundIn(repository: string, commits?: string): Found[] {
@@ -538,7 +544,7 @@ test("where the files that gitleaks passes over by their names cannot be read, t
   commitFile(repository, "yarn.lock", "one\n");
   // Gitleaks's first word is `git`: with Node.js as the command, a file of that name stands for it.
   const passing = 'require("node:fs").writeFileSync(process.argv[process.argv.indexOf("--report-path") + 1], "[]");';
-  const failing = 'if (process.argv.some((word) => word.includes("refs/heads/added"))) process.exit(1);';
+  const failing = 'if (process.argv.some((word) => word.includes("--branches="))) process.exit(1);';
   const scan = (text: string): string[] => {
     writeFileSync(join(repository, "git"), text);
     const { state, detail } = scanSecrets(repository, temporaryFolder(), { command: process.execPath });
@@ -563,6 +569,109 @@ test("what a scan that was cut short left behind stands in the way of none, and 
   assert.deepEqual(readdirSync(folder), ["gitleaks.json"]);
   assert.deepEqual(readdirSync(state), [`apart-${process.ppid}`]);
 });
+
+test(
+  "a secret in UTF-16, or in the place of a binary file, is found, and the report names the file and the commit",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const token = madeUpToken();
+    const [read, unread] = [hiddenTexts(token), leftUnread(token)];
+    for (const { name, before } of [...read, ...unread]) if (before !== undefined) stage(repository, name, before);
+    mustGit(repository, "commit", "--message", "Add what stood there before");
+    for (const { name, now } of [...read, ...unread])
+      if (now === null) mustGit(repository, "rm", "--cached", "--quiet", name);
+      else stage(repository, name, now);
+    mustGit(repository, "commit", "--message", "Add the files");
+    const commit = mustGit(repository, "rev-parse", "HEAD");
+    const found = foundIn(repository, "HEAD~1..HEAD");
+    assert.ok(found.every(({ Commit: from }) => from === commit));
+    assert.ok(
+      !JSON.stringify(found).replaceAll(" ", "").includes(token.slice(4)),
+      "the report holds the secret's value",
+    );
+    const times = (file: string): number => found.filter(({ File: name }) => name === file).length;
+    assert.equal(times("unmarked high.env"), times("short.env"), "one that reads alike in each way is found for each");
+    // Another may be: in a line of more than one kind, or in the first one of a file with the low byte first.
+    const files = new Set(found.map(({ File: file }) => file));
+    assert.deepEqual([...files].toSorted(), read.map(({ name }) => name).toSorted());
+  },
+);
+
+test(
+  "what gitleaks leaves in view in a match beside the value that it hides is not in the report",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const [one, other] = [madeUpToken().slice(4), madeUpToken().slice(4)];
+    for (const { name, now } of pairedValues(one, other)) stage(repository, name, now);
+    mustGit(repository, "commit", "--message", "Add the files");
+    const found = foundIn(repository);
+    const files = new Set(found.map(({ File: file }) => file));
+    assert.deepEqual([...files].toSorted(), ["paired.sh", "paired.yaml"]);
+    assert.ok(
+      ![one, other].some((value) => JSON.stringify(found).includes(value)),
+      "the report holds a secret's value",
+    );
+  },
+);
+
+test("of a match the report holds the name of the value", withGitleaks, () => {
+  const repository = temporaryRepository();
+  writeFileSync(join(repository, ".gitleaks.toml"), NAMED_VALUES.rule);
+  stage(repository, "keys.txt", NAMED_VALUES.text);
+  mustGit(repository, "commit", "--message", "Add the keys");
+  const matches = foundIn(repository).map(({ Match: match }) => match);
+  assert.deepEqual(matches, ['key = "REDACTED', 'key = "REDACTED']);
+});
+
+test("a file that git takes for binary and is too large to be read is said not to be", withGitleaks, () => {
+  const repository = temporaryRepository();
+  stage(repository, 'a "large".bin', Buffer.alloc(LARGEST_BYTES + 1));
+  mustGit(repository, "commit", "--message", "Add a file");
+  const commit = mustGit(repository, "rev-parse", "HEAD").slice(0, 12);
+  const isSaid = (): void => {
+    const { state, detail } = scanSecrets(repository, temporaryFolder());
+    assert.equal(state, "partial");
+    assert.ok(
+      detail.includes(`but 1 binary file of more than 100 MB not read, as ${asPath('a "large".bin')} of ${commit}`),
+      detail,
+    );
+  };
+  isSaid();
+  commitFile(repository, "yarn.lock", "one\n");
+  isSaid();
+});
+
+test("a secret that no scan read is found once its file takes another name", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "go.sum", `token = "${madeUpToken()}"\n`);
+  assert.equal(scanSecrets(repository, temporaryFolder()).state, "clean");
+  mustGit(repository, "mv", "go.sum", "sums.txt");
+  mustGit(repository, "commit", "--message", "Move the sums");
+  assert.deepEqual(
+    foundIn(repository, "HEAD~1..HEAD").map(({ File: file }) => file),
+    ["sums.txt"],
+  );
+});
+
+test(
+  "what one branch of a merge adds is not the merge's own where the other gave the file a new name",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const text = "a line of the settings\n".repeat(50);
+    commitFile(repository, "settings.js", text);
+    mustGit(repository, "switch", "--quiet", "--create", "side");
+    mustGit(repository, "mv", "settings.js", "own.js");
+    mustGit(repository, "commit", "--message", "Move the settings");
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "settings.js", `${text}export const token = "${madeUpToken()}";\n`);
+    mustGit(repository, "switch", "--quiet", "side");
+    mustGit(repository, "merge", "--quiet", "--message", "Merge main", "main");
+    assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "main..HEAD" }).state, "clean");
+  },
+);
 
 test("a rule of gitleaks for some names alone holds in a file that it passes over by its folder", withGitleaks, () => {
   const repository = temporaryRepository();

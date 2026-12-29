@@ -4,12 +4,16 @@ import { delimiter, join } from "node:path";
 import { pathToFileURL } from "node:url";
 import {
   hideFromDiffs,
+  leftUnread,
   LEFT_OUT_NAMES,
+  NAMED_VALUES,
+  pairedValues,
   PASSED_OVER_NAMES,
   READ_NAMES,
   secretOfKubernetes,
   scannedRepository,
   stage,
+  hiddenTexts,
   withGitleaks,
 } from "./testing.ts";
 import { ensureHook } from "../../base/git-hooks.ts";
@@ -76,19 +80,30 @@ test("a configuration that the environment names goes before the repository's", 
   assert.deepEqual(refused.stderr.match(/RuleID: .+/g), ['RuleID: "own"']);
 });
 
-test("a match that spans lines ended by CRLF is shown on one line, with no sign of its own", withGitleaks, () => {
+test("what gitleaks leaves in view in a match beside the value that it hides is not shown", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  const [one, other] = [token.slice(4), madeUpToken().slice(4)];
+  for (const { name, now } of pairedValues(one, other)) stage(repository, name, now);
+  const { ok, output } = tryGit(repository, "commit", "--message", "feat: add the files");
+  assert.equal(ok, false);
+  for (const name of ["paired.yaml", "paired.sh"]) assert.ok(output.includes(`File: "${name}"`), output);
+  assert.ok(![one, other].some((value) => output.includes(value)), "the refusal holds a secret's value");
+});
+
+test("of a match the name of the value is shown, in one line", withGitleaks, () => {
   const { repository } = scannedRepository();
-  writeFileSync(join(repository, ".gitleaks.toml"), `[[rules]]\nid = "two-lines"\nregex = 'key =\\s+"([a-z]+)"'\n`);
-  stage(repository, "keys.txt", 'key =\r\n"letters"\r\nmore\r\n');
+  writeFileSync(join(repository, ".gitleaks.toml"), NAMED_VALUES.rule);
+  stage(repository, "keys.txt", NAMED_VALUES.text);
   const refused = tryGit(repository, "commit", "--message", "feat: add the keys");
   assert.equal(refused.ok, false);
   const lines = refused.output.split("\n").filter((line) => line.startsWith("gitleaks: "));
-  assert.deepEqual(lines, [
-    'gitleaks: RuleID: "two-lines"',
-    "gitleaks: StartLine: 1",
-    String.raw`gitleaks: Match: "key =\r\n\"REDACTED\""`,
+  const told = [1, 3].flatMap((at) => [
+    'gitleaks: RuleID: "named"',
+    `gitleaks: StartLine: ${at}`,
+    String.raw`gitleaks: Match: "key = \"REDACTED"`,
     'gitleaks: File: "keys.txt"',
   ]);
+  assert.deepEqual(lines, told);
 });
 
 test("the secret is refused also where nobody reads what the check says to its end", withGitleaks, async () => {
@@ -143,7 +158,7 @@ test("no setting of git's, and no attribute of the clone's or of the person's, h
     const args = [...given, "commit", "--message", "feat: add the settings"];
     const { stderr } = spawnSync("git", args, { cwd: repository, encoding: "utf8", env });
     assert.match(stderr, /^gitleaks: File: "settings\.js"$/m);
-    assert.match(stderr, /^gitleaks: File, passed over by its name: "yarn\.lock"$/m);
+    assert.match(stderr, /^gitleaks: File, read under another name: "yarn\.lock"$/m);
     assert.match(stderr, /^honsha: gitleaks found a secret in what this commit would add/m);
   }
 });
@@ -160,7 +175,7 @@ test(
     assert.equal(refused.ok, false);
     const named = (pattern: RegExp) => [...refused.output.matchAll(pattern)].map(([, name]) => name).toSorted();
     const again = [...PASSED_OVER_NAMES, String.raw`a.\tdll`];
-    assert.deepEqual(named(/^gitleaks: File, passed over by its name: "(.+)"$/gm), again.toSorted());
+    assert.deepEqual(named(/^gitleaks: File, read under another name: "(.+)"$/gm), again.toSorted());
     assert.deepEqual(named(/^gitleaks: File: "(.+)"$/gm), READ_NAMES.toSorted());
     assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
 
@@ -191,6 +206,48 @@ test(
     assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
   },
 );
+
+test("a text that holds the byte by which the hook knows a NUL is not read twice", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  stage(repository, "messages.log", `8=1\u0001token = "${token}"\u0001\n`);
+  const { output } = tryGit(repository, "commit", "--message", "feat: add the messages");
+  assert.match(output, /^gitleaks: File: "messages.log"$/m);
+  assert.doesNotMatch(output, /another name: /);
+});
+
+test(
+  "a secret in UTF-16, or in the place of a binary file, is refused, and the refusal names each",
+  withGitleaks,
+  () => {
+    const { repository, token } = scannedRepository();
+    const [read, unread] = [hiddenTexts(token), leftUnread(token)];
+    for (const { name, before } of [...read, ...unread]) if (before !== undefined) stage(repository, name, before);
+    mustGit(repository, "-c", "core.hooksPath=/dev/null", "commit", "--message", "chore: add what stood there before");
+    for (const { name, now } of [...read, ...unread])
+      if (now === null) mustGit(repository, "rm", "--cached", "--quiet", name);
+      else stage(repository, name, now);
+    const { ok, output } = tryGit(repository, "commit", "--message", "feat: add the files");
+    assert.equal(ok, false);
+    const said = [...output.matchAll(/^gitleaks: File, read under another name: "(.+)"$/gm)].map(([, name]) => name);
+    const times = (file: string): number => said.filter((name) => name === file).length;
+    assert.equal(times("unmarked high.env"), times("short.env"), "one that reads alike in each way is named for each");
+    // Another may be: in a line of more than one kind, or in the first one of a file with the low byte first.
+    const named = [...new Set(said)];
+    assert.deepEqual(named.toSorted(), read.map(({ name }) => name.replaceAll('"', String.raw`\"`)).toSorted());
+    assert.doesNotMatch(output, /^gitleaks: File: /m);
+    assert.ok(!output.replaceAll(" ", "").includes(token.slice(4)), "the refusal holds the secret's value");
+  },
+);
+
+test("a secret that no scan read is refused once its file takes another name", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  stage(repository, "go.sum", `token = "${token}"\n`);
+  assert.ok(tryGit(repository, "commit", "--message", "feat: add the sums").ok);
+  mustGit(repository, "rm", "--cached", "--quiet", "go.sum");
+  stage(repository, "sums.txt", `token = "${token}"\n`);
+  const refused = tryGit(repository, "commit", "--message", "refactor: move the sums");
+  assert.match(refused.output, /^gitleaks: File: "sums\.txt"$/m);
+});
 
 test(
   "the first commit of a repository is read too, and no commit leaves a file of the check behind",
@@ -271,11 +328,17 @@ test(
   () => {
     const { repository } = scannedRepository();
     stage(repository, "yarn.lock", "one\n");
+    stage(repository, "a.env", Buffer.from("one\n", "utf16le"));
     const failing = [
       ["awk", "exit 1"],
       ["tr", "exit 1"],
       ["git", '[ "$1" != diff ] || exit 1\nPATH="$REAL" exec git "$@"'],
       ["git", '[ "$1" != fast-import ] || exit 1\nPATH="$REAL" exec git "$@"'],
+      ["git", '[ "$1" != cat-file ] || { echo "1 missing"; exit 0; }\nPATH="$REAL" exec git "$@"'],
+      ["git", 'PATH="$REAL" git "$@" && [ "$1" != cat-file ]'],
+      // The one that awk starts has what awk was given.
+      ["tr", 'PATH="$REAL" tr "$@" && [ -z "$blobs" ]'],
+      ["tr", 'PATH="$REAL" tr "$@" && [ -n "$blobs" ]'],
       ["gitleaks", 'case "$*" in *--staged*) ;; *) exit 1 ;; esac\nPATH="$REAL" exec gitleaks "$@"'],
     ] as const;
     for (const [name, text] of failing) {
@@ -375,6 +438,7 @@ test("the folder of a hook that still runs stays", withGitleaks, () => {
 
 test("in a partial clone what a commit is compared with is asked of the remote", withGitleaks, () => {
   const origin = scannedRepository().repository;
+  commitFile(origin, "go.sum", `token = "${madeUpToken()}"\n`);
   mustGit(origin, "config", "uploadpack.allowFilter", "true");
   const clone = join(temporaryFolder(), "clone");
   const address = pathToFileURL(origin).href;
@@ -385,6 +449,17 @@ test("in a partial clone what a commit is compared with is asked of the remote",
   stage(clone, "first.txt", `one\ntoken = "${madeUpToken()}"\n`);
   const refused = tryGit(clone, "commit", "--message", "feat: change the text");
   assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
+
+  mustGit(clone, "read-tree", "HEAD");
+  mustGit(
+    clone,
+    "update-index",
+    "--add",
+    "--cacheinfo",
+    `100644,${mustGit(clone, "rev-parse", "HEAD:go.sum")},sums.txt`,
+  );
+  mustGit(clone, "update-index", "--force-remove", "go.sum");
+  assert.match(tryGit(clone, "commit", "--message", "feat: move it").output, /^gitleaks: File: "sums\.txt"$/m);
 });
 
 test("a secret in a file that the attributes keep out of a diff is refused", withGitleaks, () => {

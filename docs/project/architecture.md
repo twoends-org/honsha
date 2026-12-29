@@ -95,9 +95,12 @@ Each stops a mistake, and something gets past each.
   commit that adds what gitleaks takes for a secret, unless gitleaks is missing or fails. It and the scan of the commits
   read alike: no `.gitleaksignore`; no setting and no attribute, since git shows the change in a folder made for it, which
   holds the objects and nothing else (`gitApart` in `base/git.ts`); and, as files that a number names, what is added to
-  those that gitleaks passes over by their names, as a lockfile, an image or an installed package
-  (`modules/security/passed-over.ts`), but the sums of Go and gitleaks's own configuration. What git takes for binary is
-  not read. `--no-verify` gets past the three.
+  those that gitleaks passes over by their names, as a lockfile, an image or an installed package, the lines
+  that hold a NUL, as those in UTF-16, and each text that git takes for binary (`modules/security/passed-over.ts`). A file
+  under a new name is read whole. Of what is no text only the lines in UTF-16 are read, and nothing of the sums of Go and
+  of gitleaks's own configuration. Where git takes a file of more than 100 MB for binary, the scan says that it was not
+  read. Of what they find, both show the name of the value alone. `--no-verify` gets past the
+  three.
 
 - The shell guard and `pre-push` stand on the default branch that the folder's profile names, and on each that a change to
   it cannot move: the one that a remote names as its default, or `main` and `master` where the clone does not know it, be they here or not, the

@@ -3,12 +3,12 @@
 // one printed stays out of the project's files, so that no secret is committed.
 import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { git, type GitApart, gitApart, gitValue, importInto, writePatches } from "../../base/git.ts";
+import { contentsOf, git, type GitApart, gitApart, gitValue, importInto, writePatches } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
 import { spawnSync, gitStarterEnvironment, isThere } from "../../base/programs.ts";
 import { stateFolder } from "../../base/project.ts";
 import { asCode, asPath, slashes, shownName } from "../../base/text.ts";
-import { ADDED, placed, writeAdded } from "./passed-over.ts";
+import { ADDED, type Added, placed, writeAdded } from "./passed-over.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
@@ -156,7 +156,7 @@ interface SecretScan {
  * names no rule, since what one lets through another takes for its own. `pre-commit` says the same words.
  */
 export const LET_THROUGH =
-  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, the entry holds the value alone, since the file is read under another name. No .gitleaksignore is read';
+  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, and for one that holds a NUL, as a text in UTF-16, or takes the place of such a one, the entry holds the value alone, since it is read under another name; one that holds UTF-16 beside another encoding is first saved in one. No .gitleaksignore is read';
 
 /** Told to gitleaks, which looks for it where it scans, but where the environment names one: that one goes first. */
 function configuration(root: string): string[] {
@@ -175,6 +175,13 @@ function manyMerged(root: string, commits: string | undefined): string[] {
   ];
 }
 
+/** Gitleaks hides in a match the one value that it took, and another may stand beside it: so only its name stays. */
+function withNameAlone(leak: unknown): unknown {
+  const { Match: match, ...said } = leak as Record<string, unknown>;
+  const name = /(?<![\w.-])[A-Za-z_.-]+["'`]? *[:=]+ *["'`]?(?=REDACTED)/.exec(String(match))?.[0] ?? "";
+  return { ...said, Match: `${name}REDACTED` };
+}
+
 interface Asking {
   root: string;
   command: string;
@@ -189,7 +196,7 @@ type Answer =
   | { status: "missing" | "failed"; detail: string; printed: string };
 
 /**
- * Runs gitleaks on what `git log` shows in the folder apart. Its report holds no value. Without `--ignore-gitleaks-allow`
+ * Runs gitleaks on what `git log` shows in the folder apart. Without `--ignore-gitleaks-allow`
  * a comment on the secret's own line would silence it, in a file that nobody reads for security. `LET_THROUGH` goes in a
  * file that the security reviewer always reads.
  */
@@ -249,20 +256,29 @@ function askGitleaks(log: string[], { root, command, apart, limitMs }: Asking): 
   }
 }
 
-function answersOf(asking: Asking): Answer[] {
+function tooLarge([first, ...others]: Added[]): string[] {
+  if (first === undefined) return [];
+  const count = plural(others.length + 1, "binary file");
+  return [
+    `but ${count} of more than 100 MB not read, as ${asPath(first.file)} of ${first.commit.slice(0, 12)}: such a file is kept outside git, as by Git LFS`,
+  ];
+}
+
+function answersOf(asking: Asking): { answers: Answer[]; large: string[] } {
   const { folder, log } = asking.apart;
   const first = askGitleaks(log, asking);
-  if (typeof first.status === "string") return [first];
-  const [patches, stream] = [join(folder, "patches"), join(folder, "stream")];
+  if (typeof first.status === "string") return { answers: [first], large: [] };
+  const patches = join(folder, "patches");
   writePatches(asking.apart, patches, "--unified=0", "--format=commit %H");
-  const files = writeAdded(patches, stream);
-  if (files.length === 0) return [first];
-  importInto(asking.apart, stream);
+  const added = writeAdded(patches, folder, (hashes) => contentsOf(asking.apart, hashes));
+  const large = tooLarge(added.unread);
+  if (added.files.length === 0) return { answers: [first], large };
+  for (const stream of added.streams) importInto(asking.apart, stream);
   // What git showed as text it is to show again, whatever stands in the lines taken by themselves.
   writeFileSync(join(folder, "info", "attributes"), "* diff\n");
-  const second = askGitleaks([ADDED], asking);
-  if (typeof second.status === "string" || second.leaks === null) return [first, second];
-  return [first, { ...second, leaks: placed(second.leaks, files) }];
+  const second = askGitleaks([`--branches=${ADDED}`], asking);
+  if (typeof second.status === "string" || second.leaks === null) return { answers: [first, second], large };
+  return { answers: [first, { ...second, leaks: placed(second.leaks, added.files) }], large };
 }
 
 /**
@@ -292,9 +308,10 @@ export function scanSecrets(
   const base = { what: "secrets", scanner: GITLEAKS.name };
   let apart: string | null = null;
   let answers: Answer[];
+  let large: string[] = [];
   try {
     apart = folderApart(root);
-    answers = answersOf({ root, command, apart: gitApart(root, apart, limitMs, commits), limitMs });
+    ({ answers, large } = answersOf({ root, command, apart: gitApart(root, apart, limitMs, commits), limitMs }));
   } catch (error) {
     const printed = error instanceof Error ? error.message : String(error);
     answers = [{ status: "failed", detail: "git did not give it all that it had to read", printed }];
@@ -311,7 +328,7 @@ export function scanSecrets(
       return { ...base, state: "failed", detail: answer.detail, log: slashes(said) };
     }
   }
-  const written = leaks.includes(null) ? null : JSON.stringify(leaks.flat(), null, 1);
+  const written = leaks.includes(null) ? null : JSON.stringify(leaks.flat().map(withNameAlone), null, 1);
   if (written !== null) writeFileSync(report, `${written}\n`);
   const status = answers.some((answer) => answer.status === LEAKS) ? LEAKS : 0;
   const { state, detail } = readGitleaks(
@@ -320,7 +337,7 @@ export function scanSecrets(
     commits === undefined ? "the history" : "the change's commits",
   );
   const log = written === null ? null : slashes(report);
-  const unread = manyMerged(root, commits);
+  const unread = [...manyMerged(root, commits), ...large];
   if (unread.length === 0) return { ...base, state, detail, log };
   const more = [detail, ...unread].join(", ");
   return state === "clean"

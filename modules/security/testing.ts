@@ -2,6 +2,7 @@
 // run a scanner itself, and a repository that the hook of the commits reads.
 
 import assert from "node:assert/strict";
+import { randomInt } from "node:crypto";
 import { mkdirSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { joinedRepository } from "../../base/git-hooks-testing.ts";
@@ -30,7 +31,7 @@ export function scannedRepository(): { repository: string; token: string } {
 }
 
 /** Puts a text under a name in git's index alone, in bytes: no disk has to take the name. */
-export function stage(repository: string, name: string | Buffer, text: string): void {
+export function stage(repository: string, name: string | Buffer, text: string | Buffer): void {
   writeFileSync(join(repository, "text"), text);
   const blob = mustGit(repository, "hash-object", "-w", "--no-filters", "text");
   rmSync(join(repository, "text"));
@@ -94,6 +95,89 @@ export function secretOfKubernetes(): string {
 
 /** Beside those, but gitleaks reads them by itself. */
 export const READ_NAMES = ["a/Database/Sales.refactorlog", "a/Some.Name.dll", "a.svg.txt", "vendor/a.go"];
+
+/** Gitleaks knows it only as a word by itself, and where few of its letters come back: so none does. */
+function madeUpKey(): string {
+  const letters = [..."ABCDEFGHIJKLMNOPQRSTUVWXYZ234567"];
+  return ["AK", "IA", ...Array.from({ length: 16 }, () => letters.splice(randomInt(letters.length), 1)[0])].join("");
+}
+
+const utf16le = (text: string): Buffer => Buffer.from(text, "utf16le");
+const utf16be = (text: string): Buffer => utf16le(text).swap16();
+
+const file = (...parts: (string | Buffer)[]): Buffer => Buffer.concat(parts.map((part) => Buffer.from(part)));
+
+const textWith = (token: string): string => `token = "${token}"\r\nlast = 1\r\n`;
+
+/** Files where one match holds two values, of which gitleaks hides one. */
+export const pairedValues = (one: string, other: string): { name: string; now: string }[] => [
+  { name: "paired.yaml", now: `data:\n  one: ${one}\n  two: ${other}\nkind: Secret\n` },
+  { name: "paired.sh", now: `curl -u "a:${one}" -H "Authorization: Bearer ${other}" https://example.com\n` },
+];
+
+/** A rule that takes more than the value and its name, and a text where it does so twice: over two lines, and in one. */
+export const NAMED_VALUES = {
+  rule: String.raw`[[rules]]
+id = "named"
+regex = '(?:more\s+|1; )key = "([a-z]+)"'
+`,
+  text: 'more\r\nkey = "letters"\r\nx = 1; key = "others"\r\n',
+};
+
+/** Files whose text gitleaks does not see by itself: each holds a secret, the token or a key. */
+export function hiddenTexts(token: string): { name: string; before?: Buffer; now: Buffer }[] {
+  const text = textWith(token);
+  const long = "a line\n".repeat(2000);
+  const binary = Buffer.from("MZ\0\0\0\u0001\u0002\n");
+  return [
+    { name: "low.env", now: file(Buffer.of(0xff, 0xfe), utf16le(text)) },
+    { name: "a b/b/high.env", now: file(Buffer.of(0xfe, 0xff), utf16be(text)) },
+    { name: "unmarked low.env", now: utf16le(text) },
+    { name: "unmarked high.env", now: utf16be(text) },
+    { name: "unended low.env", now: utf16le(`${text}}`) },
+    { name: "changed.env", before: utf16le("a = 1\n"), now: utf16le(text) },
+    { name: "a/yarn.lock", now: utf16le(text) },
+    // Gitleaks knows a value there by two other lines, with no more than 200 signs between them.
+    { name: "near.yaml", now: utf16le(`data:\r\n  a: ${token.slice(4)}\r\nkind: Secret\r\n`) },
+    { name: "far.yaml", now: utf16le(`kind: Secret\r\n${"a:\r\n".repeat(48)}data:\r\n  a: ${token.slice(4)}\r\n`) },
+    { name: "program", now: file("MZ\0\0\0\n", utf16le(text)) },
+    // As the PowerShell of Windows adds a line, by `>>`, to a file that another program writes.
+    { name: "added.env", now: file("a = 1\n", utf16le(text)) },
+    { name: "beside.env", now: file(text, utf16le("a=1\r\n")) },
+    { name: "after.env", now: file("a = 1\n", utf16le("\u043a\r\n"), text) },
+    { name: "drawn.env", now: file(utf16le("a\u2500\r\n"), text) },
+    { name: "long low.env", now: file(long, utf16le(text)) },
+    { name: "long high.env", now: file(long, utf16be(text)) },
+    // Where a line of one kind has no end, one of another begins there.
+    { name: "to low.env", now: file(`id = ${madeUpKey()}`, utf16le("NAME=1\r\n")) },
+    { name: "to high.env", now: file(`id = ${madeUpKey()}`, utf16be("NAME=1\r\n")) },
+    { name: "long to low.env", now: file(long, `id = ${madeUpKey()}`, utf16le("NAME=1\r\n")) },
+    { name: "long to few.env", now: file(long, `id = ${madeUpKey()}`, utf16le("a=1\r\n")) },
+    { name: "from low.env", now: file("a=1", utf16le(`${madeUpKey()}\r\n`)) },
+    { name: "from high.env", now: file("a=1", utf16be(`${madeUpKey()}\r\n`)) },
+    { name: "from one to high.env", now: file("1", utf16be(`${madeUpKey()}\r\n`)) },
+    { name: "low then.env", now: file(utf16le(`id = ${madeUpKey()}`), "NAME=1\n") },
+    { name: "high then.env", now: file(utf16be(`id = ${madeUpKey()}`), "NAME=1\n") },
+    { name: "then after low.env", now: file(utf16le("a=1"), `${madeUpKey()}\n`) },
+    { name: "then after high.env", now: file(utf16be("a=1"), `${madeUpKey()}\n`) },
+    // The low byte of the sign beside the key is a NUL.
+    { name: "low to wide.env", now: utf16le(`id = ${madeUpKey()}\u4e00`) },
+    { name: "wide to high.env", now: utf16be(`\u4e00${madeUpKey()}`) },
+    { name: "parted by one.env", now: file(`a=1\0${madeUpKey()}\0b=1\n`) },
+    { name: 'a "b" b/converted.env', before: utf16le(text), now: file(text) },
+    { name: "replaced.js", before: binary, now: file(`\u0001${"x".repeat(9000)}\0\0\0\n${text}`) },
+    { name: "short.env", before: binary, now: file(text.split("\r\n", 1).join("")) },
+  ];
+}
+
+/** What is no text, and what no scan reads. */
+export const leftUnread = (token: string): { name: string; before?: Buffer; now: Buffer | null }[] => [
+  { name: "a.exe", now: file(`MZ\0\0\0\n\u0001\0${textWith(token)}`) },
+  { name: "late.dat", now: file("a line\n".repeat(1000), `\0\0\0\n${textWith(token)}`) },
+  { name: "go.sum", now: utf16le(textWith(token)) },
+  { name: "long/go.sum", now: file("a line\n".repeat(2000), utf16le(textWith(token))) },
+  { name: "gone.env", before: utf16le(textWith(token)), now: null },
+];
 
 /** Those that no scan reads. */
 export const LEFT_OUT_NAMES = [".gitleaks.toml", "a/gitleaks.toml", "go.sum", "a/node_modules/a/go.sum", "go.work.sum"];
