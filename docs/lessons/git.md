@@ -4,7 +4,7 @@
 
 - Symptom: a name that holds a double quote, a backslash or a control character came from git in quotes and escapes: it matched no pattern of the dependency files, and the coverage gate counted no line of such a file, whose +++ header it could not read.
 - Cause: core.quotepath=false, which base/git.ts sets, leaves raw only the letters beyond ASCII; -z leaves unquoted the names that ls-files, --name-only and --name-status list, and never those in the headers of a patch, which is text.
-- Do: take a list of names from mustGitNames, or a diff's from mustDiffNames; read a +++ header in both forms, undoing git's escapes on UTF-8 bytes, as addedLines in modules/quality/changed.ts does; show a reader a name through asPath of base/text.ts, which quotes it and sets it as code.
+- Do: take a list of names from mustGitNames, or a diff's from mustDiffNames; read a +++ header in both forms, undoing git's escapes on UTF-8 bytes, by addedTo of base/text.ts; show a reader a name through asPath of base/text.ts, which quotes it and sets it as code.
 
 ## 2026-12-24
 
@@ -45,8 +45,8 @@
 ## 2026-12-24
 
 - Symptom: a change was missing from a round's patch, from its list of files or from the scan for secrets, though the commits held it, and nothing said so.
-- Cause: git shows a diff as the repository's attributes, its .gitmodules and the configuration say, and so does the git that gitleaks starts; one older than 2.41 takes no notice of GIT_ATTR_SOURCE and does not say it.
-- Do: ask for a diff with diffArgs or mustDiffNames in base/git.ts; give a program that starts git by itself what attributesPassedOver there gives, in its environment, and say what was not read where that is null.
+- Cause: git shows a diff as the repository's attributes, its .gitmodules and the configuration say, and so does the git that gitleaks starts.
+- Do: ask for a diff with diffArgs or mustDiffNames in base/git.ts; have a program that starts git by itself read the folder that gitApart there makes, which holds no setting, in place of turning the settings off one by one.
 
 ## 2026-12-24
 

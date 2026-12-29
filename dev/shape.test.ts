@@ -196,6 +196,24 @@ test("the two hooks of git that show a text of others show it by the same functi
   assert.equal(second, first);
 });
 
+test("the lists of what gitleaks passes over by its name are those of the version that the pipeline and the container run", () => {
+  // Where a version is raised, its config/gitleaks.toml is compared with the lists, which then name it.
+  const versions = [join(".github", "workflows", "check.yml"), join("dev", "linux.Dockerfile")].map(
+    (file) => /gitleaks\/releases\/download\/v([\d.]+)\//.exec(readFileSync(join(PLUGIN_ROOT, file), "utf8"))?.[1],
+  );
+  const lists = ["passed-over.ts", "pre-commit"].map(
+    (file) =>
+      /config\/gitleaks\.toml had them[\s#*]+at ([\d.]+),/.exec(
+        readFileSync(join(PLUGIN_ROOT, "modules", "security", file), "utf8"),
+      )?.[1],
+  );
+  assert.ok(versions[0] !== undefined);
+  assert.deepEqual(
+    [...versions, ...lists],
+    Array.from({ length: 4 }, () => versions[0]),
+  );
+});
+
 function inModules(kind: "skills" | "agents"): { folder: string; entries: string[] }[] {
   return allModules()
     .map(({ name }) => `modules/${name}/${kind}`)

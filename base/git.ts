@@ -1,5 +1,7 @@
 // The one place that starts git.
 
+import { closeSync, copyFileSync, existsSync, mkdirSync, openSync, readdirSync, rmSync, writeFileSync } from "node:fs";
+import { join } from "node:path";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { GIT_OPTIONS, hostEnvironment, reading, spawnSync } from "./programs.ts";
 
@@ -205,9 +207,8 @@ export function mustDiffNames(folder: string, ...args: string[]): string[] {
 }
 
 /**
- * For a program that starts git by itself: the value of `GIT_ATTR_SOURCE` that has it read no attribute of the
- * repository, or null where git is older than 2.41. Such a git ignores the variable and says nothing, so it is asked
- * for the option, which it refuses.
+ * What git takes for the source of the attributes, so that it reads none of the repository's, or null where it is older
+ * than 2.41. Such a git ignores `GIT_ATTR_SOURCE` and says nothing, so it is asked for the option, which it refuses.
  */
 export function attributesPassedOver(folder: string, ask?: typeof tryGit): string | null {
   const tree = emptyTree(folder);
@@ -216,6 +217,105 @@ export function attributesPassedOver(folder: string, ask?: typeof tryGit): strin
   // The git of the machine is one, whatever the folder.
   knowsAttributes ??= passesOver(tryGit);
   return knowsAttributes ? tree : null;
+}
+
+export interface GitApart {
+  folder: string;
+  /** For whatever starts a git there: it also takes away what the process's own says of the repository. */
+  environment: NodeJS.ProcessEnv;
+  /** What `git log` takes there to show the commits asked for. */
+  log: string[];
+  /** Each git that a function of this file starts there is stopped after it. */
+  limitMs: number;
+}
+
+/**
+ * By itself `git log` shows nothing of a merge. With the second it shows what a merge of two branches holds beside what
+ * git joins by itself, and still nothing of a merge of more.
+ */
+const WHOLE = ["--full-history", "--diff-merges=remerge"];
+
+/**
+ * Makes a git folder that shows the commits of a repository that are asked for, `<base>..HEAD`, or else all, whatever the
+ * settings and the attributes say, be they the clone's, the person's or the repository's. One that a run cut short left
+ * there goes. Of the attributes, a git from 2.43 on may read there those of the last commit, but for `GIT_ATTR_SOURCE`,
+ * which it knows; an older one reads none. Nothing is taken out there, so it may hold a name that some disk does not take.
+ */
+export function gitApart(root: string, folder: string, limitMs: number, commits?: string): GitApart {
+  // All in one question, since on Windows git takes long to start.
+  const named = ["--git-path", "objects", "--git-path", "shallow", "--show-object-format", "--local-env-vars"];
+  const range = commits === undefined ? [] : [commits];
+  const answer = mustGit(root, "rev-parse", "--path-format=absolute", ...named, ...range).split("\n");
+  const [objects = "", shallow = "", format = "", ...more] = answer;
+  const own = more.filter((line) => line.startsWith("GIT_") && !line.includes("ALTERNATE"));
+  const listed = commits === undefined ? mustGit(root, "rev-list", "--no-walk", "--all").split("\n") : more;
+  const tips = listed.filter((line) => /^\^?[0-9a-f]+$/.test(line));
+  // A partial clone, which marks what its remote gave it, asks there for what it lacks: this folder knows no remote.
+  const packs = join(objects, "pack");
+  if (existsSync(packs) && readdirSync(packs).some((name) => name.endsWith(".promisor")))
+    run(root, ["log", ...WHOLE, "--shortstat", "--format=", commits ?? "--all"], ASKS_NOBODY, limitMs);
+
+  rmSync(folder, { recursive: true, force: true, maxRetries: 10 });
+  for (const each of ["refs", "info", "objects/info"]) mkdirSync(join(folder, each), { recursive: true });
+  writeFileSync(join(folder, "HEAD"), "ref: refs/heads/none\n");
+  writeFileSync(
+    join(folder, "config"),
+    `[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n[color]\n\tdiff = false\n[extensions]\n\tobjectFormat = ${format}\n`,
+  );
+  writeFileSync(join(folder, "objects/info/alternates"), `${objects}\n`);
+  if (existsSync(shallow)) copyFileSync(shallow, join(folder, "shallow"));
+  if (commits === undefined) {
+    const refs = tips.map((tip, at) => `${tip} refs/heads/${at}\n`);
+    writeFileSync(join(folder, "packed-refs"), refs.join(""));
+  }
+  return {
+    folder,
+    limitMs,
+    environment: {
+      ...Object.fromEntries(own.map((name) => [name, undefined])),
+      GIT_DIR: folder,
+      GIT_ATTR_SOURCE: emptyTree(root),
+      GIT_CONFIG_GLOBAL: "/dev/null",
+      GIT_CONFIG_NOSYSTEM: "1",
+      GIT_ATTR_NOSYSTEM: "1",
+    },
+    log: [...WHOLE, ...(commits === undefined ? ["--all"] : tips)],
+  };
+}
+
+function mustApart(
+  { folder, environment, limitMs }: GitApart,
+  args: string[],
+  ...files: ["ignore" | number, "pipe" | number]
+) {
+  const { status, stderr, error } = spawnSync("git", [...GIT_OPTIONS, ...args], {
+    cwd: folder,
+    encoding: "utf8",
+    stdio: [...files, "pipe"],
+    timeout: limitMs,
+    env: { ...hostEnvironment(), ...environment },
+  });
+  if (status !== 0) throw new Error(`git ${args[0]} failed: ${error?.message ?? stderr.trim()}`);
+}
+
+/** Writes in a file what each of the commits changes, since it may be more than a process can hold. */
+export function writePatches(apart: GitApart, file: string, ...args: string[]): void {
+  const out = openSync(file, "w");
+  try {
+    mustApart(apart, ["log", "--patch", ...args, ...apart.log], "ignore", out);
+  } finally {
+    closeSync(out);
+  }
+}
+
+/** Puts in the folder, and not in the repository, what a file says as `git fast-import` reads it. */
+export function importInto(apart: GitApart, file: string): void {
+  const stream = openSync(file, "r");
+  try {
+    mustApart(apart, ["fast-import", "--quiet"], stream, "pipe");
+  } finally {
+    closeSync(stream);
+  }
 }
 
 export function tryGit(folder: string, ...args: string[]): GitOutcome {

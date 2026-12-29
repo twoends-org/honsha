@@ -5,8 +5,13 @@
 # the commit goes on. A repository without a profile is left alone, and its own earlier hook, kept as `pre-commit.own`,
 # runs after this one.
 
+aside=
+tidy() {
+  [ -z "$aside" ] || rm -rf "$aside"
+}
 pass() {
-  trap - PIPE
+  tidy
+  trap - PIPE HUP INT TERM
   [ -x "$0.own" ] || exit 0
   exec "$0.own" "$@"
 }
@@ -43,49 +48,162 @@ told() {
     -e '/^([][ ]|$)/d' -e 's/^/gitleaks: /p'
 }
 
-# Gitleaks reads the `.gitleaksignore` of the folder that it scans, whatever it is told, and an entry there lets through
-# whatever comes to stand on a line. So it scans from git's own folder, where no commit writes.
-folder=$(git rev-parse --absolute-git-dir)
-# Git may name it from the repository's top.
-index=${GIT_INDEX_FILE:-$folder/index}
-case "$index" in
-  /* | ?:*) ;;
-  *) index=$root/$index ;;
-esac
+# Prints what gitleaks says of what git shows in the folder made for it, and ends as it does: with 3 for a leak, since by
+# itself it gives 1 for a leak and for an error alike. Where git fails under it, or warns of something, it may drop what it
+# found and end with 0 all the same: it says errors alone here, so whatever it says beside a finding is one. A comment on
+# the secret's own line would silence it, but for `--ignore-gitleaks-allow`. It reads the `.gitleaksignore` of the folder
+# that it scans, whatever it is told. An error in the configuration is written in colours but for `NO_COLOR`.
+ask() {
+  found=$(NO_COLOR=1 gitleaks git "$@" --redact --ignore-gitleaks-allow --no-banner --no-color --log-level error \
+    --exit-code 3 --report-format json --report-path - ${config:+--config "$config"} --gitleaks-ignore-path "$aside" \
+    "$aside" 2>&1)
+  code=$?
+  lines=$(printf '%s\n' "$found" | told)
+  [ -z "$lines" ] || printf '%s\n' "$lines"
+  [ "$code" != 0 ] || [ -z "$lines" ] || code=1
+  return "$code"
+}
+
+# The files that gitleaks passes over by their names, where its own list is in force, as its config/gitleaks.toml had them
+# at 8.30.1, and with `zip`: modules/security/passed-over.ts says why, and why in any capitals. Of those, what is not read
+# here either: its own configuration, whose entries hold the values that they let through, and the sums of Go, which its
+# rules take for secrets by the dozen.
+by_name='[.](bmp|gif|jpe?g|png|svg|tiff?|eot|[ot]tf|woff2?|docx?|xlsx?|pdf|bin|socket|vsidx|v2|suo|wsuo|.dll|pdb|exe|gltf|zip|gem)$|gitleaks[.]toml|go[.](mod|sum|work([.]sum)?)$|(^|/)vendor/(modules[.]txt$|(github[.]com|golang[.]org/x|google[.]golang[.]org|gopkg[.]in|istio[.]io|(sigs[.])?k8s[.]io|bundle|ruby)(/|$))|(^|/)(gradlew([.]bat)?|gradle[.]lockfile|mvnw([.]cmd)?|[.]mvn/wrapper/mavenwrapperdownloader[.]java|javascript[.]json|[.]git|deno[.]lock|npm-shrinkwrap[.]json|package-lock[.]json|pnpm-lock[.]yaml|yarn[.]lock|pipfile[.]lock|poetry[.]lock)$|(^|/)(node_modules|bower_components|(v?env|virtualenv)/lib(64)?|lib(64)?/python[23]([.][0-9][0-9]?)+|python/[23]([.][0-9][0-9]?)+/lib(64)?|[a-z0-9_.]+-[0-9.]+[.]dist-info)(/|$)|(^|/)(angular|bootstrap|jquery(-?ui)?|plotly|swagger-?ui)[a-z0-9.-]*[.]js([.]map)?$|verification-metadata[.]xml|database.refactorlog'
+left_out='(^|/)([.]?gitleaks[.]toml|go([.]work)?[.]sum)$'
+
+# Of a patch, puts the lines that it adds to those files in the folder made for the scan, and the names in `names`, in the
+# order of their numbers. A number names each there, with the last part of its name behind it, since some of gitleaks's
+# rules hold for some names alone, as the one for a Secret of Kubernetes for `.yaml`; that goes where gitleaks passes over
+# the name all the same. The hash of all that is staged ends each: nothing staged can hold it. In any capitals, gitleaks
+# takes U+017F for an s and U+212A for a k too, and for one sign what stands here in more bytes or as an escape.
+import() {
+  names="$aside/names" LC_ALL=C awk -v by_name="$by_name" -v left_out="$left_out" -v end="$tree" '
+    function ended() {
+      if (taken) print end | into
+      taken = 0
+    }
+    function passed_over(name) {
+      name = tolower(name)
+      gsub(/\305\277/, "s", name)
+      gsub(/\342\204\252/, "k", name)
+      gsub(/\\[0-7][0-7][0-7]|\\.|[\300-\377][\200-\277]*/, "!", name)
+      return name ~ by_name && name !~ left_out
+    }
+    BEGIN { into = "git fast-import --quiet" }
+    /^diff --git / { ended(); header = 1; next }
+    header && /^\+\+\+ / {
+      header = 0
+      name = substr($0, 5)
+      sub(/\t$/, "", name)
+      if (sub(/^"/, "", name)) sub(/"$/, "", name)
+      sub(/^b\//, "", name)
+      taken = passed_over(name)
+      if (!taken) next
+      if (!count++) print "commit refs/heads/added\ncommitter honsha <> 0 +0000\ndata 0" | into
+      last = name
+      sub(/^.*\//, "", last)
+      gsub(/[^A-Za-z0-9_.-]/, "_", last)
+      last = "-" last
+      print "M 100644 inline " count (passed_over(count last) ? "" : last) "\ndata <<" end | into
+      print "\"" name "\"" > ENVIRON["names"]
+      next
+    }
+    taken && /^\+/ { print substr($0, 2) | into }
+    END {
+      ended()
+      close(into)
+    }'
+}
+
+# Of what gitleaks says of those files: the name of each, in the place of the number.
+named() {
+  LC_ALL=C awk '
+    FNR == NR { name[NR] = $0; next }
+    /^gitleaks: StartLine: / { next }
+    /^gitleaks: File: / {
+      gsub(/"/, "", $3)
+      $0 = "gitleaks: File, passed over by its name: " name[$3 + 0]
+    }
+    { print }' "$aside/names" -
+}
+
+# Reads what the commit adds to the files that gitleaks passes over by their names. For a NUL stands a space: an awk may
+# end a line there, and git takes a text that holds one for binary.
+again() {
+  {
+    { git diff --cached --unified=0 --no-ext-diff || : >"$aside/failed"; } |
+      LC_ALL=C tr '\000' ' ' || : >"$aside/failed"
+  } | import || return 1
+  [ ! -e "$aside/failed" ] || return 1
+  [ -s "$aside/names" ] || return 0
+  lines=$(ask --platform none --log-opts=refs/heads/added)
+  code=$?
+  [ -z "$lines" ] || printf '%s\n' "$lines" | named
+  return "$code"
+}
+
+# Git shows the change in a folder made for it, which no setting and no attribute reaches, as `gitApart` in base/git.ts
+# does for the scan of the commits. Nothing is taken out there, so it may hold a name that some disk does not take.
+scan() {
+  [ -n "$aside" ] && [ -n "$tree" ] || return 1
+  unset $own
+  export GIT_DIR="$aside" GIT_ATTR_SOURCE="$nothing"
+  export GIT_CONFIG_GLOBAL=/dev/null GIT_CONFIG_NOSYSTEM=1 GIT_ATTR_NOSYSTEM=1
+  # A git older than 2.32 reads the person's configuration all the same, and this one goes before it.
+  mkdir -p "$aside/refs" "$aside/objects/info" &&
+    printf '%s\n' "$objects" >"$aside/objects/info/alternates" &&
+    printf '%s\n' "${head:-ref: refs/heads/none}" >"$aside/HEAD" &&
+    printf '[core]\n\trepositoryformatversion = 1\n\tbare = true\n\tattributesFile = /dev/null\n\tquotePath = false\n\tprotectNTFS = false\n\tprotectHFS = false\n\tbigFileThreshold = 512m\n[color]\n\tdiff = false\n[extensions]\n\tobjectFormat = %s\n' "$format" >"$aside/config" &&
+    git read-tree "$tree" || return 1
+  ask --pre-commit --staged
+  first=$?
+  again
+  second=$?
+  [ "$first" != 3 ] && [ "$second" != 3 ] || return 3
+  [ "$first" = 0 ] && [ "$second" = 0 ]
+}
+
+# With a reader that has gone, as in `git commit | head`, gitleaks or this hook would stop early and the secret would
+# pass: SIGPIPE is ignored, and what is said is kept and printed at the end.
+trap '' PIPE
+trap 'tidy; exit 1' HUP INT TERM
+nothing=$(git hash-object -t tree --stdin </dev/null)
 config=
 [ -n "$GITLEAKS_CONFIG$GITLEAKS_CONFIG_TOML" ] || [ ! -f .gitleaks.toml ] || config=.gitleaks.toml
-# From there some settings would mislead git: a `diff.orderFile` that is not there ends it, and a `core.fsmonitor` is not
-# there either, or has a file of git's own folder read for the staged one of the same name. Those that `git -c` gave are
-# read last, so these two stand after them.
-settings="${GIT_CONFIG_PARAMETERS:+$GIT_CONFIG_PARAMETERS }'core.fsmonitor=false' 'diff.orderFile=/dev/null'"
-
-# Gitleaks ends with 1 for a leak and for an error alike, so a leak gets a code of its own. Its output is kept and
-# printed after it ended, and SIGPIPE is ignored: with a reader that has gone, as in `git commit | head`, gitleaks or
-# this hook would stop early and the secret would pass. A comment on the secret's own line would silence gitleaks too,
-# but for `--ignore-gitleaks-allow`. Gitleaks reads a patch from git, where a file that the repository's attributes call
-# binary has no lines: the attributes are read from an empty tree instead. A git older than 2.41 ignores the variable in
-# silence, but refuses the option. An error in the configuration is written in colours but for `NO_COLOR`.
-trap '' PIPE
-nothing=$(git hash-object -t tree --stdin </dev/null)
-git --attr-source="$nothing" version >/dev/null 2>&1 ||
-  echo "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets." >&2
-found=$(
-  env GIT_DIR="$folder" GIT_WORK_TREE="$folder" GIT_INDEX_FILE="$index" GIT_ATTR_SOURCE="$nothing" \
-    GIT_CONFIG_PARAMETERS="$settings" NO_COLOR=1 \
-    gitleaks git --pre-commit --staged --redact --ignore-gitleaks-allow --no-banner --no-color --log-level error \
-    --exit-code 3 --report-format json --report-path - ${config:+--config "$config"} --gitleaks-ignore-path "$folder" \
-    "$folder" 2>&1
+{
+  IFS= read -r folder
+  IFS= read -r objects
+  IFS= read -r format
+  own=$(sed /ALTERNATE/d)
+} <<EOF
+$(git rev-parse --path-format=absolute --git-dir --git-path objects --show-object-format --local-env-vars)
+EOF
+head=$(git rev-parse --verify --quiet HEAD)
+# A partial clone, which marks what its remote gave it, asks there for what it lacks: the folder made here knows no remote.
+for pack in "$objects"/pack/*.promisor; do
+  [ ! -e "$pack" ] || git diff --cached --shortstat >/dev/null 2>&1
+  break
+done
+# One that a hook left there, killed outright, goes: its name ends with the number of the process.
+for left in "$folder"/honsha-scan.*; do
+  [ ! -d "$left" ] || { [ "${left##*.}" != $$ ] && kill -0 "${left##*.}" 2>/dev/null; } || rm -rf "$left"
+done
+aside=$folder/honsha-scan.$$
+(umask 077 && mkdir "$aside") 2>/dev/null || aside=
+# Git writes a tree only where it can lock the index, which an editor may hold at that moment: so that of a copy.
+index=${GIT_INDEX_FILE:-$folder/index}
+tree=$(
+  [ -n "$aside" ] && { [ ! -e "$index" ] || cp "$index" "$aside/staged"; } 2>/dev/null &&
+    GIT_INDEX_FILE="$aside/staged" git write-tree 2>/dev/null
 )
+said=$(scan 2>/dev/null)
 code=$?
-said=$(printf '%s\n' "$found" | told | visible)
-[ -z "$said" ] || printf '%s\n' "$said" >&2
+[ -z "$said" ] || printf '%s\n' "$said" | visible >&2
 if [ "$code" = 3 ]; then
-  echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". No .gitleaksignore is read.' >&2
+  tidy
+  echo 'honsha: gitleaks found a secret in what this commit would add. Take it out of the file and keep it where git does not read. Where it is no secret, the person alone decides to let it through: by an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, the entry holds the value alone, since the file is read under another name. No .gitleaksignore is read.' >&2
   exit 1
 fi
-# Where git fails under it, or warns of something, gitleaks may drop what it found and end with 0 all the same: it says
-# errors alone here, so whatever it said is one.
-if [ "$code" != 0 ] || [ -n "$said" ]; then
+[ "$code" = 0 ] ||
   echo "honsha: gitleaks did not run to its end, so nothing read this commit for secrets." >&2
-fi
 pass "$@"

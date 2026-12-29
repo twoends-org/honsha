@@ -105,6 +105,26 @@ test("on a first line that is not UTF-8 from end to end each byte outside ASCII 
     assert.equal(shown(Buffer.from(bytes)), `  Citt?? ${"?".repeat(bytes.length)}`);
 });
 
+test("a first line that is not UTF-8 is refused also where `sed` and `tr` stop at such a byte but in the locale C", () => {
+  const repository = joinedRepository();
+  assert.equal(ensureHook(repository, "commit-msg"), "placed");
+  // As those of macOS do. For a hook git puts its own programs first, so `sh` starts it here.
+  const programs = temporaryFolder();
+  for (const name of ["sed", "tr"]) {
+    const stopping = `#!/bin/sh\n[ "$LC_ALL" = C ] || { echo "${name}: illegal byte sequence" >&2; exit 1; }\nPATH="$REAL" exec ${name} "$@"\n`;
+    writeFileSync(join(programs, name), stopping, { mode: 0o755 });
+  }
+  const message = join(temporaryFolder(), "message");
+  writeFileSync(message, Buffer.concat([Buffer.from("Citt"), Buffer.from([0xe0]), Buffer.from("\n")]));
+  const hook = join(repository, ".git", "hooks", "commit-msg");
+  const start = 'export REAL="$PATH"; PATH="$(cd "$1" && pwd):$PATH" exec sh "$2" "$3"';
+  const env = { ...process.env, LC_ALL: "en_US.UTF-8" };
+  const args = ["-c", start, "sh", programs, hook, message];
+  const { status, stderr } = spawnSync("sh", args, { cwd: repository, encoding: "utf8", env });
+  assert.equal(status, 1, stderr);
+  assert.match(stderr, /^ {2}Citt\?$/m);
+});
+
 test("a branch called by a sentence is shown as a name, short and on one line", () => {
   const clone = guardedClone();
   const name = `work/0001-a\u00a0\`now\`-${"x".repeat(80)}`;

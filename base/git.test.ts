@@ -1,18 +1,21 @@
 import assert from "node:assert/strict";
 import { once } from "node:events";
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { createServer } from "node:net";
 import { join } from "node:path";
+import { pathToFileURL } from "node:url";
 import { Worker } from "node:worker_threads";
 import {
   askingOrigin,
   attributesPassedOver,
   diffArgs,
   git,
+  gitApart,
   mustDiffNames,
   mustGit,
   tryGit,
   withoutCredentials,
+  writePatches,
 } from "./git.ts";
 import { PLUGIN_ROOT } from "./paths.ts";
 import { gitStarterEnvironment, spawnSync } from "./programs.ts";
@@ -92,6 +95,86 @@ test("what passes over the attributes is the empty tree, in the hashes of the re
     attributesPassedOver(repository, () => ({ ok: false, output: "unknown option: --attr-source" })),
     null,
   );
+});
+
+const LIMIT_MS = 60_000;
+
+function shownApart(repository: string, commits?: string): string[] {
+  const file = join(temporaryFolder(), "patches");
+  writePatches(gitApart(repository, join(temporaryFolder(), "apart"), LIMIT_MS, commits), file, "--format=");
+  return [...readFileSync(file, "utf8").matchAll(/^\+(\w+)$/gm)].map(([, line = ""]) => line).toSorted();
+}
+
+test("a git folder apart shows every commit that the repository holds, whatever clone it is and whichever hash it takes", () => {
+  const origin = temporaryRepository();
+  commitFile(origin, "one.txt", "one\n");
+  commitFile(origin, "two.txt", "two\n");
+  mustGit(origin, "config", "uploadpack.allowFilter", "true");
+  const cloned = (...options: string[]): string => {
+    const clone = join(temporaryFolder(), "clone");
+    mustGit(origin, "clone", "--quiet", ...options, pathToFileURL(origin).href, clone);
+    return clone;
+  };
+  assert.deepEqual(shownApart(origin), ["one", "two"]);
+  assert.deepEqual(shownApart(origin, "HEAD~1..HEAD"), ["two"]);
+  // The one commit of a shallow clone adds all that it holds.
+  assert.deepEqual(shownApart(cloned("--depth=1")), ["one", "two"]);
+  assert.deepEqual(shownApart(cloned("--filter=blob:none", "--no-checkout")), ["one", "two"]);
+
+  const other = temporaryFolder();
+  mustGit(other, "init", "--quiet", "--object-format=sha256");
+  assert.deepEqual(shownApart(other), []);
+  commitFile(other, "one.txt", "one\n");
+  const beside = join(temporaryFolder(), "beside");
+  mustGit(other, "worktree", "add", "--quiet", "--detach", beside);
+  commitFile(beside, "two.txt", "two\n");
+  assert.deepEqual(shownApart(other), ["one", "two"]);
+});
+
+test("where git cannot show the commits of a folder apart, whoever asks is told why", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "one.txt", "one\n");
+  const apart = gitApart(repository, join(temporaryFolder(), "apart"), LIMIT_MS);
+  const blob = mustGit(repository, "rev-parse", "HEAD:one.txt");
+  const elsewhere = temporaryFolder();
+  cpSync(join(repository, ".git", "objects"), elsewhere, { recursive: true });
+  rmSync(join(repository, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+  assert.throws(
+    () => writePatches(apart, join(temporaryFolder(), "patches")),
+    new RegExp(`^Error: git log failed: .*${blob}`),
+  );
+  // What the process's own says of other places for the objects still holds.
+  process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES = elsewhere;
+  try {
+    assert.deepEqual(shownApart(repository), ["one"]);
+  } finally {
+    delete process.env.GIT_ALTERNATE_OBJECT_DIRECTORIES;
+  }
+});
+
+test("a git that takes longer in a folder apart than it may is stopped", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "long.txt", "one\n".repeat(2_000_000));
+  const apart = gitApart(repository, join(temporaryFolder(), "apart"), 1);
+  assert.throws(() => writePatches(apart, join(temporaryFolder(), "patches")), /^Error: git log failed: .*ETIMEDOUT/);
+});
+
+test("the remote of a partial clone that never answers is waited for no longer than the limit", async () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "one.txt", "one\n");
+  mustGit(repository, "config", "uploadpack.allowFilter", "true");
+  const clone = join(temporaryFolder(), "clone");
+  mustGit(repository, "clone", "--quiet", "--no-checkout", "--filter=blob:none", pathToFileURL(repository).href, clone);
+  // The system takes the call, and the server hangs up only once this process no longer waits for git.
+  const server = createServer((socket) => socket.destroy()).listen(0, "127.0.0.1");
+  await once(server, "listening");
+  const address = server.address();
+  assert.ok(address !== null && typeof address === "object");
+  mustGit(clone, "remote", "set-url", "origin", `git://127.0.0.1:${address.port}/none.git`);
+  const started = Date.now();
+  gitApart(clone, join(temporaryFolder(), "apart"), 1000);
+  assert.ok(Date.now() - started < 20_000);
+  server.close();
 });
 
 test("where git is too old to compare commits by what they hold, the command stops and says which git it needs", () => {

@@ -1,7 +1,17 @@
 import assert from "node:assert/strict";
-import { existsSync, rmSync, writeFileSync } from "node:fs";
+import { cpSync, existsSync, mkdirSync, readdirSync, rmSync, writeFileSync } from "node:fs";
 import { delimiter, join } from "node:path";
-import { scannedRepository, withGitleaks } from "./testing.ts";
+import { pathToFileURL } from "node:url";
+import {
+  hideFromDiffs,
+  LEFT_OUT_NAMES,
+  PASSED_OVER_NAMES,
+  READ_NAMES,
+  secretOfKubernetes,
+  scannedRepository,
+  stage,
+  withGitleaks,
+} from "./testing.ts";
 import { ensureHook } from "../../base/git-hooks.ts";
 import { mustGit, tryGit } from "../../base/git.ts";
 import { spawn, spawnSync } from "../../base/programs.ts";
@@ -29,16 +39,6 @@ test("a commit that would bring a secret in is refused, and its value is not pri
   assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
   assert.equal(mustGit(repository, "rev-list", "--count", "HEAD"), "1");
 });
-
-/** Puts a text under a name in git's index alone, in bytes: no disk has to take the name. */
-function stage(repository: string, name: Buffer, text: string): void {
-  writeFileSync(join(repository, "text"), text);
-  const blob = mustGit(repository, "hash-object", "-w", "--no-filters", "text");
-  rmSync(join(repository, "text"));
-  const input = Buffer.concat([Buffer.from(`100644 ${blob}\t`), name, Buffer.from("\0")]);
-  const args = ["-c", "core.protectNTFS=false", "update-index", "-z", "--index-info"];
-  assert.equal(spawnSync("git", args, { cwd: repository, input }).status, 0);
-}
 
 test(
   "a name that gitleaks writes in the refusal opens no line, moves no terminal and turns no text around",
@@ -79,7 +79,7 @@ test("a configuration that the environment names goes before the repository's", 
 test("a match that spans lines ended by CRLF is shown on one line, with no sign of its own", withGitleaks, () => {
   const { repository } = scannedRepository();
   writeFileSync(join(repository, ".gitleaks.toml"), `[[rules]]\nid = "two-lines"\nregex = 'key =\\s+"([a-z]+)"'\n`);
-  stage(repository, Buffer.from("keys.txt"), 'key =\r\n"letters"\r\nmore\r\n');
+  stage(repository, "keys.txt", 'key =\r\n"letters"\r\nmore\r\n');
   const refused = tryGit(repository, "commit", "--message", "feat: add the keys");
   assert.equal(refused.ok, false);
   const lines = refused.output.split("\n").filter((line) => line.startsWith("gitleaks: "));
@@ -134,18 +134,84 @@ test(
   },
 );
 
-test("a setting of git's that names the project's folder, or a file from there, hides no secret", withGitleaks, () => {
-  const { repository } = scannedRepository();
+test("no setting of git's, and no attribute of the clone's or of the person's, hides a secret", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
   mustGit(repository, "add", "settings.js");
-  mustGit(repository, "config", "core.worktree", repository);
-  mustGit(repository, "config", "diff.relative", "true");
-  mustGit(repository, "config", "diff.orderFile", "first.txt");
-  for (const given of [[], ["-c", "diff.orderFile=first.txt"]]) {
+  stage(repository, "yarn.lock", `token = "${token}"\n`);
+  const env = { ...process.env, ...hideFromDiffs(repository) };
+  for (const given of [[], ["-c", "diff.orderFile=first.txt", "-c", "color.diff=always"]]) {
     const args = [...given, "commit", "--message", "feat: add the settings"];
-    const { stderr } = spawnSync("git", args, { cwd: repository, encoding: "utf8" });
+    const { stderr } = spawnSync("git", args, { cwd: repository, encoding: "utf8", env });
+    assert.match(stderr, /^gitleaks: File: "settings\.js"$/m);
+    assert.match(stderr, /^gitleaks: File, passed over by its name: "yarn\.lock"$/m);
     assert.match(stderr, /^honsha: gitleaks found a secret in what this commit would add/m);
   }
 });
+
+test(
+  "a secret in a file that gitleaks passes over by its name is refused, and the refusal names each",
+  withGitleaks,
+  () => {
+    const { repository, token } = scannedRepository();
+    for (const name of [...PASSED_OVER_NAMES, "a.\tdll", ...READ_NAMES, ...LEFT_OUT_NAMES])
+      // The first lines would have gitleaks take the text for a PDF, and the next three for those that git writes itself.
+      stage(repository, name, `%PDF-1.4\n++ b/plain.txt\n@@ -1 +1 @@\ndiff --git a/a b/a\n token = "${token}"\n`);
+    const refused = tryGit(repository, "commit", "--message", "feat: add the files");
+    assert.equal(refused.ok, false);
+    const named = (pattern: RegExp) => [...refused.output.matchAll(pattern)].map(([, name]) => name).toSorted();
+    const again = [...PASSED_OVER_NAMES, String.raw`a.\tdll`];
+    assert.deepEqual(named(/^gitleaks: File, passed over by its name: "(.+)"$/gm), again.toSorted());
+    assert.deepEqual(named(/^gitleaks: File: "(.+)"$/gm), READ_NAMES.toSorted());
+    assert.ok(!refused.output.includes(token), "the refusal holds the secret's value");
+
+    const lettingThrough = (value: string): boolean => {
+      const entry = `[[allowlists]]\nregexes = ['''^${value}$''']\n`;
+      writeFileSync(join(repository, ".gitleaks.toml"), `[extend]\nuseDefault = true\n\n${entry}`);
+      return tryGit(repository, "commit", "--message", "feat: add the files").ok;
+    };
+    assert.equal(lettingThrough(token.slice(0, -1)), false);
+    assert.equal(lettingThrough(token), true);
+  },
+);
+
+test(
+  "what a commit takes out of a file that gitleaks passes over by its name stops nothing, and all that it adds is read",
+  withGitleaks,
+  () => {
+    const { repository, token } = scannedRepository();
+    const kept = "a line of a lockfile\n".repeat(1000);
+    stage(repository, "yarn.lock", `${kept}token = "${token}"\n`);
+    mustGit(repository, "-c", "core.hooksPath=/dev/null", "commit", "--message", "chore: add the lockfile");
+    stage(repository, "yarn.lock", kept);
+    const made = tryGit(repository, "commit", "--message", "fix: take the token out");
+    assert.ok(made.ok, made.output);
+    // Git takes for text what holds no NUL near its beginning, and what is added to it may be a NUL and little more.
+    stage(repository, "yarn.lock", `${kept}\0\ntoken = "${token}"\n`);
+    const refused = tryGit(repository, "commit", "--message", "fix: put it back");
+    assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
+  },
+);
+
+test(
+  "the first commit of a repository is read too, and no commit leaves a file of the check behind",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    assert.equal(ensureHook(repository, "pre-commit"), "placed");
+    stage(repository, "honsha.json", "{}\n");
+    writeFileSync(join(repository, "honsha.json"), "{}\n");
+    // As a hook that was killed outright leaves it: no process has this number.
+    mkdirSync(join(repository, ".git", "honsha-scan.999999999"));
+    const left = (): string[] => readdirSync(join(repository, ".git")).filter((name) => name.includes("honsha"));
+    stage(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+    const refused = tryGit(repository, "commit", "--message", "feat: begin");
+    assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
+    assert.deepEqual(left(), []);
+    mustGit(repository, "rm", "--quiet", "--cached", "settings.js");
+    assert.ok(tryGit(repository, "commit", "--message", "feat: begin").ok);
+    assert.deepEqual(left(), []);
+  },
+);
 
 test("where a monitor tells git which files changed, none of git's own is read for a staged one", withGitleaks, () => {
   const { repository, token } = scannedRepository();
@@ -159,16 +225,166 @@ test("where a monitor tells git which files changed, none of git's own is read f
   assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
 });
 
-test("where git fails under gitleaks, which ends as if it had found nothing, the check says so", withGitleaks, () => {
+const UNREAD = /^honsha: gitleaks did not run to its end, so nothing read this commit for secrets\.$/m;
+
+/** Runs the hook itself, with these programs before those of the machine: for a hook git puts its own first. */
+function hookWith(repository: string, programs: Record<string, string>, more: NodeJS.ProcessEnv = {}) {
+  const folder = temporaryFolder();
+  for (const [name, text] of Object.entries(programs))
+    writeFileSync(join(folder, name), `#!/bin/sh\n${text}\n`, { mode: 0o755 });
+  const start = 'export REAL="$PATH"; PATH="$(cd "$1" && pwd):$PATH" exec sh "$2"';
+  const args = ["-c", start, "sh", folder, join(repository, ".git", "hooks", "pre-commit")];
+  return spawnSync("sh", args, { cwd: repository, encoding: "utf8", env: { ...process.env, ...more } });
+}
+
+test(
+  "where git has not all that is staged, the check says that nothing read it, and reads what is in another place",
+  withGitleaks,
+  () => {
+    const { repository } = scannedRepository();
+    mustGit(repository, "add", "settings.js");
+    const blob = mustGit(repository, "rev-parse", ":settings.js");
+    const elsewhere = temporaryFolder();
+    cpSync(join(repository, ".git", "objects"), elsewhere, { recursive: true });
+    rmSync(join(repository, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
+    // Git itself would refuse this commit after the hook.
+    const { status, stderr } = hookWith(repository, {});
+    assert.equal(status, 0, stderr);
+    assert.match(stderr, UNREAD);
+    assert.equal(hookWith(repository, {}, { GIT_ALTERNATE_OBJECT_DIRECTORIES: elsewhere }).status, 1);
+  },
+);
+
+test(
+  "where git warns of something under gitleaks, which may then drop what it found, the check says so",
+  withGitleaks,
+  () => {
+    const { repository } = scannedRepository();
+    stage(repository, "second.txt", "two\n");
+    assert.match(hookWith(repository, {}, { GIT_TRACE: "1" }).stderr, UNREAD);
+  },
+);
+
+test(
+  "where what comes after the first reading fails, the check says so, and lets no secret through",
+  withGitleaks,
+  () => {
+    const { repository } = scannedRepository();
+    stage(repository, "yarn.lock", "one\n");
+    const failing = [
+      ["awk", "exit 1"],
+      ["tr", "exit 1"],
+      ["git", '[ "$1" != diff ] || exit 1\nPATH="$REAL" exec git "$@"'],
+      ["git", '[ "$1" != fast-import ] || exit 1\nPATH="$REAL" exec git "$@"'],
+      ["gitleaks", 'case "$*" in *--staged*) ;; *) exit 1 ;; esac\nPATH="$REAL" exec gitleaks "$@"'],
+    ] as const;
+    for (const [name, text] of failing) {
+      const { status, stderr } = hookWith(repository, { [name]: text });
+      assert.equal(status, 0, text);
+      assert.match(stderr, UNREAD, text);
+    }
+    mustGit(repository, "add", "settings.js");
+    for (const [name, text] of failing) {
+      const { status, stderr } = hookWith(repository, { [name]: text });
+      assert.equal(status, 1, text);
+      assert.match(stderr, /^honsha: gitleaks found a secret in what this commit would add/m, text);
+    }
+  },
+);
+
+test("a rule of gitleaks for some names alone holds in a file that it passes over by its folder", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  // Git refuses the second, but for a setting, and quotes some of the others.
+  const names = [
+    "deploy.yaml",
+    "git~1/a.yaml",
+    "pnpm-lock.yaml",
+    'a "b".yaml',
+    "a\tb.yaml",
+    "a\\b.yaml",
+    Buffer.from("61ff2e79616d6c", "hex"),
+  ];
+  for (const name of names)
+    stage(repository, Buffer.concat([Buffer.from("node_modules/a b/"), Buffer.from(name)]), secretOfKubernetes());
+  const { ok, output } = tryGit(repository, "-c", "core.protectNTFS=false", "commit", "--message", "feat: add them");
+  assert.equal(ok, false);
+  const found = output.matchAll(/^gitleaks: RuleID: "kubernetes-secret-yaml"\n(?:.+\n)*?gitleaks: File, .+: (.+)$/gm);
+  const shown = ["deploy", "git~1/a", "pnpm-lock", String.raw`a \"b\"`, String.raw`a\tb`, String.raw`a\\b`, "a?"];
+  assert.deepEqual(
+    [...new Set([...found].map(([, name]) => name))].toSorted(),
+    shown.map((name) => `"node_modules/a b/${name}.yaml"`).toSorted(),
+  );
+});
+
+test("where awk ends a line at a NUL, what stands after it is read all the same", withGitleaks, () => {
+  const { repository, token } = scannedRepository();
+  // Git takes for text what holds no NUL near its beginning.
+  stage(repository, "yarn.lock", `${"a line of a lockfile\n".repeat(1000)}\0 token = "${token}"\n`);
+  const awk = 'LC_ALL=C sed "s/\\x00.*//" | PATH="$REAL" awk "$@"';
+  assert.equal(hookWith(repository, { awk }).status, 1);
+});
+
+test("where another git holds the lock of the index, what is staged is read all the same", withGitleaks, () => {
   const { repository } = scannedRepository();
   mustGit(repository, "add", "settings.js");
-  const blob = mustGit(repository, "rev-parse", ":settings.js");
-  rmSync(join(repository, ".git", "objects", blob.slice(0, 2), blob.slice(2)));
-  // Git itself would refuse this commit after the hook.
-  const hook = join(repository, ".git", "hooks", "pre-commit");
-  const { status, stderr } = spawnSync("sh", [hook], { cwd: repository, encoding: "utf8" });
-  assert.equal(status, 0, stderr);
-  assert.match(stderr, /^honsha: gitleaks did not run to its end, so nothing read this commit for secrets\.$/m);
+  writeFileSync(join(repository, ".git", "index.lock"), "");
+  assert.equal(hookWith(repository, {}).status, 1);
+});
+
+test(
+  "a git that knows no variable for the person's configuration is told all the same how to show a change",
+  withGitleaks,
+  () => {
+    const { repository } = scannedRepository();
+    mustGit(repository, "add", "settings.js");
+    // On macOS git refuses this name by default.
+    stage(repository, ".g\u200cit/a.txt", "a\n");
+    const home = temporaryFolder();
+    const settings = "[color]\n\tdiff = always\n[core]\n\tbigFileThreshold = 1\n\tprotectHFS = true\n";
+    writeFileSync(join(home, ".gitconfig"), settings);
+    const git = 'unset GIT_CONFIG_GLOBAL; PATH="$REAL" exec git "$@"';
+    assert.equal(hookWith(repository, { git }, { HOME: home }).status, 1);
+  },
+);
+
+test("a gitleaks that a manager of versions starts finds its files in the person's home", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  mustGit(repository, "add", "settings.js");
+  const home = temporaryFolder();
+  writeFileSync(join(home, ".versions"), "");
+  const gitleaks = '[ -f "$HOME/.versions" ] || exit 1\nPATH="$REAL" exec gitleaks "$@"';
+  assert.equal(hookWith(repository, { gitleaks }, { HOME: home }).status, 1);
+});
+
+test("a hook that is stopped as it reads leaves nothing behind", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  const gitleaks = 'kill -TERM "${GIT_DIR##*.}"';
+  assert.equal(hookWith(repository, { gitleaks }).status, 1);
+  assert.deepEqual(
+    readdirSync(join(repository, ".git")).filter((name) => name.includes("honsha")),
+    [],
+  );
+});
+
+test("the folder of a hook that still runs stays", withGitleaks, () => {
+  const { repository } = scannedRepository();
+  const start = 'mkdir ".git/honsha-scan.$$" && sh .git/hooks/pre-commit && ls .git && rm -r ".git/honsha-scan.$$"';
+  const { stdout } = spawnSync("sh", ["-c", start], { cwd: repository, encoding: "utf8" });
+  assert.match(stdout, /^honsha-scan\.\d+$/m);
+});
+
+test("in a partial clone what a commit is compared with is asked of the remote", withGitleaks, () => {
+  const origin = scannedRepository().repository;
+  mustGit(origin, "config", "uploadpack.allowFilter", "true");
+  const clone = join(temporaryFolder(), "clone");
+  const address = pathToFileURL(origin).href;
+  mustGit(origin, "clone", "--quiet", "--filter=blob:none", "--no-checkout", address, clone);
+  assert.equal(ensureHook(clone, "pre-commit"), "placed");
+  writeFileSync(join(clone, "honsha.json"), "{}\n");
+  mustGit(clone, "read-tree", "HEAD");
+  stage(clone, "first.txt", `one\ntoken = "${madeUpToken()}"\n`);
+  const refused = tryGit(clone, "commit", "--message", "feat: change the text");
+  assert.match(refused.output, /^honsha: gitleaks found a secret in what this commit would add/m);
 });
 
 test("a secret in a file that the attributes keep out of a diff is refused", withGitleaks, () => {
@@ -225,29 +441,3 @@ test("a commit that holds no secret passes, and the secret check says nothing", 
   assert.equal(made.status, 0, made.stderr);
   assert.equal(made.stderr, "");
 });
-
-test(
-  "where git is too old to pass over the attributes, the secret check says so and lets the commit through",
-  withGitleaks,
-  () => {
-    const { repository } = scannedRepository();
-    writeFileSync(join(repository, "second.txt"), "two\n");
-    mustGit(repository, "add", "second.txt");
-    // For a hook git puts its own programs before the PATH's, so `sh` starts the hook here, with this git before them.
-    // It knows no option of a later version.
-    const programs = temporaryFolder();
-    const real = mustGit(repository, "--exec-path").replaceAll("\\", "/");
-    const old = `#!/bin/sh\ncase "$1" in --attr-source*) echo "unknown option: $1" >&2; exit 129 ;; esac\nexec "${real}/git" "$@"\n`;
-    writeFileSync(join(programs, "git"), old, { mode: 0o755 });
-    const hook = join(repository, ".git", "hooks", "pre-commit");
-    const made = spawnSync("sh", ["-c", 'PATH="$(cd "$1" && pwd):$PATH" sh "$2"', "sh", programs, hook], {
-      cwd: repository,
-      encoding: "utf8",
-    });
-    assert.equal(made.status, 0, made.stderr);
-    assert.equal(
-      made.stderr,
-      "honsha: git is older than 2.41, so a file that the repository's attributes keep out of a diff was not read for secrets.\n",
-    );
-  },
-);

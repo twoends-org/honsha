@@ -2,27 +2,10 @@
 // here knows a language: the project's own tools write the report.
 
 import { isAbsolute, relative, resolve } from "node:path";
-import { slashes } from "../../base/text.ts";
+import { addedTo, slashes } from "../../base/text.ts";
 
 /** Line numbers by file, whose path is from the repository's root with forward slashes. */
 export type Lines = Map<string, Set<number>>;
-
-/**
- * Git quotes a name that holds a double quote, a backslash or a control character, as `+++ "b/<name>"` with C escapes
- * and octal ones, even with `-z`. A name that holds a space is followed by a tab.
- */
-const ADDED_TO = /^\+\+\+ (?:"b\/((?:[^"\\]|\\(?:[abtnvfr"\\]|[0-3][0-7]{2}))*)"|b\/(.+?))\t?\r?$/;
-
-const ESCAPED: Record<string, number> = { a: 7, b: 8, t: 9, n: 10, v: 11, f: 12, r: 13, '"': 34, "\\": 92 };
-
-/** Each escape stands for a byte and not for a character: `\303\251` is `é`, in UTF-8. */
-function unquoted(quoted: string): string {
-  const parts = quoted.split(/(\\[0-3][0-7]{2}|\\.)/).map((part, index) => {
-    if (index % 2 === 0) return Buffer.from(part, "utf8");
-    return Buffer.of(part.length === 4 ? Number.parseInt(part.slice(1), 8) : (ESCAPED[part.slice(1)] ?? 0));
-  });
-  return Buffer.concat(parts).toString("utf8");
-}
 
 /** The diff has to be made with `--unified=0`: a line of context would count as added. */
 export function addedLines(diff: string): Lines {
@@ -36,10 +19,7 @@ export function addedLines(diff: string): Lines {
       continue;
     }
     if (line.startsWith("diff --git ")) file = null;
-    else if (line.startsWith("+++ ")) {
-      const [, quoted, plain] = ADDED_TO.exec(line) ?? [];
-      file = quoted === undefined ? (plain ?? null) : unquoted(quoted);
-    }
+    else if (line.startsWith("+++ ")) file = addedTo(line);
     const hunk = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/.exec(line);
     if (hunk === null) continue;
     const came = Number(hunk[3] ?? 1);

@@ -87,15 +87,15 @@ test("findings whose report cannot be read are a problem, and none of the report
 });
 
 test("as the pipeline runs it, the script says each scan and ends with an error's status where one cannot scan", () => {
-  // With a PATH that holds no program neither scanner starts, so nothing reaches the network.
+  // With a PATH that holds no program neither git nor a scanner starts, so nothing reaches the network.
   const nowhere = temporaryFolder();
   const kept = temporaryFolder();
   const env: NodeJS.ProcessEnv = { ...process.env, TEMP: kept, TMP: kept, TMPDIR: kept };
   for (const key of Object.keys(env)) if (key.toLowerCase() === "path") env[key] = nowhere;
   const ran = spawnSync(process.execPath, [join(PLUGIN_ROOT, "dev", "scans.ts")], { env, encoding: "utf8" });
   assert.equal(ran.status, 1, ran.stderr);
-  assert.match(ran.stdout, /^secrets: gitleaks is not installed/m);
+  assert.match(ran.stdout, /^secrets, gitleaks: it did not run to its end, so nothing is known/m);
   assert.match(ran.stdout, /^dependencies: osv-scanner is not installed/m);
-  assert.match(ran.stderr, /^failed {3}secrets: gitleaks is not installed/m);
+  assert.match(ran.stderr, /^failed {3}secrets, gitleaks: it did not run to its end, so nothing is known/m);
   assert.match(ran.stderr, /^failed {3}dependencies: osv-scanner is not installed/m);
 });

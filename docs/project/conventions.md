@@ -13,7 +13,8 @@
     never by one that a project's folder holds.
   - A diff between commits takes its arguments from `diffArgs`, or its names from `mustDiffNames`, so that no attribute of
     the repository and no setting keeps a change out of it. One log alone names files by arguments of its own, that of
-    the commits of a merged work (`modules/flow/merged.ts`).
+    the commits of a merged work (`modules/flow/merged.ts`), and what the scan for secrets reads is shown in a git folder
+    apart, with no setting and no attribute (`gitApart`).
   - A `module.ts` declares, and loads the code only when it is called: a hook runs at every action of a session.
 - **Validation**: at the edge, once. The profile in `base/profile.ts`, each key by the module that owns it; what the
   platform gives a hook through `readInput`; the plugin's own records through `readRecord`; an agent's answer and a

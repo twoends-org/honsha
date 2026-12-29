@@ -1,13 +1,14 @@
-// The tests of a scan that asks the network: the container of the tests has none (`dev/linux.ts`), so they run on the
-// machine, and in the pipeline.
+// What a scan meets on Windows alone, and the tests of one that asks the network: the container of the tests has none
+// (`dev/linux.ts`), so they run on the machine, and in the pipeline.
 
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { networkInterfaces } from "node:os";
 import { test } from "node:test";
-import { commitFile, isolateGit, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
-import { scanPackages } from "./scan.ts";
-import { withOsv } from "./testing.ts";
+import { mustGit } from "../../base/git.ts";
+import { commitFile, isolateGit, madeUpToken, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
+import { scanPackages, scanSecrets } from "./scan.ts";
+import { stage, withGitleaks, withOsv } from "./testing.ts";
 
 isolateGit();
 
@@ -27,3 +28,14 @@ test("in a copy that holds nothing else, a file of dependencies that git holds a
   assert.equal(state, "clean");
   assert.match(readFileSync(log ?? "", "utf8"), /"name": "ms"/);
 });
+
+test(
+  "a file that gitleaks passes over is read also under a name that git refuses here, but for a setting",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    stage(repository, "node_modules/a.", `token = "${madeUpToken()}"\n`);
+    mustGit(repository, "-c", "core.protectNTFS=false", "commit", "--message", "Add it");
+    assert.equal(scanSecrets(repository, temporaryFolder()).detail, "1 finding, by the rule `github-pat`");
+  },
+);

@@ -109,6 +109,7 @@ reads.
 | `own-<slug>`                                   | the name of a change that a command makes, until it is committed                                                        |
 | `review/<change>/checks-running`               | the number of the process that runs the checks of a change                                                              |
 | `scans/`, `packages/`                          | what the scanners and the commands of `outdated` printed                                                                |
+| `apart-<process>/`                             | what git shows gitleaks of the commits while that process scans them; the next scan clears what a killed one left       |
 | `verify.log`, `publish.log`                    | the output of the last run of `verify`, and of the commands of `publish`                                                |
 | `passed-verify.json`                           | the last run of `verify` that passed, on which files, with the coverage report that it wrote                            |
 | `times.jsonl`, shared                          | how long the last 500 checks, rounds and publications took, one a line: the form is in `docs/programs.md`               |
@@ -118,6 +119,8 @@ reads.
 | `sent-back`                                    | the agents whose answer the hook sent back, each once                                                                   |
 | `host-seen.json`, shared                       | what the person's last runs of `honsha host apply` saw of the host's settings                                           |
 | `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }`                                       |
+
+Beside that folder, `honsha-scan.<process>/` is the same for the hook `pre-commit`, while a commit is made.
 
 **Seen settings** (`modules/setup/host-seen.ts`): `{ "of": "<mark>", "seen": { "<setting>": { "day", "passing" } } }`, the settings
 that were as the plugin wants them, each with its day and, of a rule, whom it let pass, where the host showed that. The mark is of the address of `origin`,

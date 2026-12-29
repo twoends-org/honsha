@@ -33,7 +33,8 @@ s/\342\201[\246-\251]/?/g
 /^([\001-\177]|[\302-\337][\200-\277]|\340[\240-\277][\200-\277]|[\341-\354\356\357][\200-\277]{2}|\355[\200-\237][\200-\277]|\360[\220-\277][\200-\277]{2}|[\361-\363][\200-\277]{3}|\364[\200-\217][\200-\277]{2})*$/!s/[\200-\377]/?/g')"
 }
 
-subject=$(sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | tr -d '\r')
+# In a locale of UTF-8 the `sed` of macOS stops at a byte that is not, and an empty subject passes.
+subject=$(LC_ALL=C sed -e '/^[[:space:]]*$/d' -e '/^#/d' -e q "$1" | LC_ALL=C tr -d '\r')
 case "$subject" in
   "" | "Merge "* | "Revert "* | "fixup! "* | "squash! "* | "amend! "*) pass "$@" ;;
 esac

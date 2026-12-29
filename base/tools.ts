@@ -37,7 +37,7 @@ export const GIT: Tool = {
     ["brew", "brew install git"],
   ],
   page: "https://git-scm.com/downloads",
-  // `--attr-source`, by which every diff and the scan for secrets pass over a repository's attributes, came with 2.41.
+  // `--attr-source`, by which every diff passes over a repository's attributes, came with 2.41.
   oldest: [2, 41],
 };
 

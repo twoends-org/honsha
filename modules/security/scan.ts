@@ -1,12 +1,14 @@
 // The scans of a whole repository by tools that the plugin does not carry: gitleaks for secrets, OSV-Scanner for
 // dependencies with a known vulnerability. A tool that is not installed is said, never passed over in silence, and what
 // one printed stays out of the project's files, so that no secret is committed.
-import { existsSync, mkdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
+import { existsSync, mkdirSync, readdirSync, readFileSync, rmSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
-import { attributesPassedOver, git, gitValue } from "../../base/git.ts";
+import { git, type GitApart, gitApart, gitValue, importInto, writePatches } from "../../base/git.ts";
 import { isDependencyFile, isPassedOver } from "../../base/manifests.ts";
-import { spawnSync, gitStarterEnvironment } from "../../base/programs.ts";
+import { spawnSync, gitStarterEnvironment, isThere } from "../../base/programs.ts";
+import { stateFolder } from "../../base/project.ts";
 import { asCode, asPath, slashes, shownName } from "../../base/text.ts";
+import { ADDED, placed, writeAdded } from "./passed-over.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 
 type ScanState =
@@ -145,21 +147,8 @@ interface SecretScan {
   /** As `git log` takes them, `<base>..HEAD`. Without it, the history of every branch. */
   commits?: string;
   command?: string;
-  passedOver?: typeof attributesPassedOver;
   limitMs?: number;
 }
-
-const NOT_READ =
-  "but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)";
-
-/**
- * By itself `git log` shows nothing of a merge. With this it shows what a merge of two branches holds beside what git
- * joins by itself, and still nothing of a merge of more.
- */
-const MERGES = "--diff-merges=remerge";
-
-/** What gitleaks asks `git log` for where it is given nothing. */
-const HISTORY = "--full-history --all";
 
 /**
  * Not by the scanner's Fingerprint in a `.gitleaksignore`, which neither scan reads: the one of a commit is no more once
@@ -167,10 +156,7 @@ const HISTORY = "--full-history --all";
  * names no rule, since what one lets through another takes for its own. `pre-commit` says the same words.
  */
 export const LET_THROUGH =
-  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". No .gitleaksignore is read';
-
-/** The person's `diff.orderFile` may name a file from the project's folder, where git does not run. */
-const ANY_ORDER = "-O/dev/null";
+  'an entry [[allowlists]] of .gitleaks.toml, under [extend] with useDefault = true, that names the file in paths, with (b/)? before it where the finding writes b/ there, and the value in regexes, both whole, from ^ to $, with condition = "AND". For a file that gitleaks passes over by its name, as a lockfile or an image, the entry holds the value alone, since the file is read under another name. No .gitleaksignore is read';
 
 /** Told to gitleaks, which looks for it where it scans, but where the environment names one: that one goes first. */
 function configuration(root: string): string[] {
@@ -189,103 +175,157 @@ function manyMerged(root: string, commits: string | undefined): string[] {
   ];
 }
 
-export function scanSecrets(
-  root: string,
-  folder: string,
-  { commits, command = GITLEAKS.name, passedOver = attributesPassedOver, limitMs = SCAN_MS }: SecretScan = {},
-): ScanResult {
-  mkdirSync(folder, { recursive: true });
-  const report = join(folder, "gitleaks.json");
+interface Asking {
+  root: string;
+  command: string;
+  apart: GitApart;
+  limitMs: number;
+}
+
+type Answer =
+  /** The report is null where it cannot be read, and names each finding's file and commit. */
+  | { status: 0 | typeof LEAKS; leaks: unknown[] | null }
+  /** `printed` is what says why. */
+  | { status: "missing" | "failed"; detail: string; printed: string };
+
+/**
+ * Runs gitleaks on what `git log` shows in the folder apart. Its report holds no value. Without `--ignore-gitleaks-allow`
+ * a comment on the secret's own line would silence it, in a file that nobody reads for security. `LET_THROUGH` goes in a
+ * file that the security reviewer always reads.
+ */
+function askGitleaks(log: string[], { root, command, apart, limitMs }: Asking): Answer {
+  const report = join(apart.folder, "report.json");
   rmSync(report, { force: true });
-  const said = join(folder, "gitleaks.log");
-  rmSync(said, { force: true });
-  // Without `--ignore-gitleaks-allow` a comment on the secret's own line would silence gitleaks, in a file that nobody
-  // reads for security. `LET_THROUGH` goes in a file that the security reviewer always reads.
   const args = [
     "git",
+    `--log-opts=${log.join(" ")}`,
+    // Else it reads the address of the remote, for links, and says as an error that it cannot read one of some forms.
+    "--platform",
+    "none",
+    ...configuration(root),
     "--no-banner",
     "--no-color",
     "--redact",
     "--ignore-gitleaks-allow",
     "--log-level",
     "error",
-    // Else it reads the address of the remote, for links, and says as an error that it cannot read one of some forms.
-    "--platform",
-    "none",
+    "--exit-code",
+    String(LEAKS),
     "--report-format",
     "json",
     "--report-path",
     report,
-    `--log-opts=${MERGES} ${ANY_ORDER} ${commits ?? HISTORY}`,
-    ...configuration(root),
+    // It reads the `.gitleaksignore` of the folder that it scans, whatever it is told.
+    "--gitleaks-ignore-path",
+    apart.folder,
+    apart.folder,
   ];
-  // An attribute of the repository that calls a file binary would leave its lines out of the patches that gitleaks
-  // reads, and a secret there would not be found.
-  let attributes: string | null = null;
-  let gitFolder: string | null = null;
-  try {
-    attributes = passedOver(root);
-    gitFolder = gitValue(root, "rev-parse", "--absolute-git-dir");
-  } catch {
-    // Git does not start: neither does gitleaks's own, and the run below says so.
-  }
-  // Gitleaks reads the `.gitleaksignore` of the folder that it scans, whatever it is told: it scans from git's own, where
-  // no commit writes, and `GIT_WORK_TREE` keeps a `core.worktree` from leading git back to the project's.
-  const from = gitFolder ?? root;
-  const result = spawnSync(command, [...args, "--exit-code", String(LEAKS), "--gitleaks-ignore-path", from, from], {
+  const { error, status, stdout, stderr } = spawnSync(command, args, {
     cwd: root,
     encoding: "utf8",
     timeout: limitMs,
-    env: gitStarterEnvironment({
-      ...(attributes === null ? {} : { GIT_ATTR_SOURCE: attributes }),
-      ...(gitFolder === null ? {} : { GIT_DIR: gitFolder, GIT_WORK_TREE: gitFolder }),
-    }),
+    env: { ...process.env, ...apart.environment },
   });
   // Only a command that is not there is "not installed": one that is there and does not start has failed.
-  if (result.error && (result.error as NodeJS.ErrnoException).code === "ENOENT") {
-    return {
-      what: "secrets",
-      scanner: GITLEAKS.name,
-      state: "missing",
-      detail: `${GITLEAKS.name} is not installed, so ${GITLEAKS.without} (\`honsha doctor\` says how to install it)`,
-      log: null,
-    };
+  if (error && (error as NodeJS.ErrnoException).code === "ENOENT") {
+    const detail = `${GITLEAKS.name} is not installed, so ${GITLEAKS.without} (\`honsha doctor\` says how to install it)`;
+    return { status: "missing", detail, printed: "" };
   }
-  if (result.error) {
-    writeFileSync(said, `${result.error.message}\n`);
-    return {
-      what: "secrets",
-      scanner: GITLEAKS.name,
-      state: "failed",
-      detail: whyNoAnswer(GITLEAKS.name, result.error, limitMs),
-      log: slashes(said),
-    };
-  }
-  // A run that ends before its scan writes no report: what it printed says why.
-  let written: string | null;
-  try {
-    written = readFileSync(report, "utf8");
-  } catch {
-    written = null;
-    writeFileSync(said, `${result.stdout}${result.stderr}`);
+  if (error) return { status: "failed", detail: whyNoAnswer(GITLEAKS.name, error, limitMs), printed: error.message };
+  const printed = `${stdout}${stderr}`;
+  if (status !== 0 && status !== LEAKS) {
+    return { status: "failed", detail: `it ended with code ${status ?? "none"}`, printed };
   }
   // Where git fails under it, or warns of something, gitleaks may drop what it found and end with 0 all the same: it says
   // errors alone here, so whatever it said is one.
-  if (result.status === 0 && result.stderr.trim() !== "") {
-    writeFileSync(said, result.stderr);
+  if (status === 0 && stderr.trim() !== "") {
     const detail = "git failed under it, or warned of something, and it may have dropped what it found";
-    return { what: "secrets", scanner: GITLEAKS.name, state: "failed", detail, log: slashes(said) };
+    return { status: "failed", detail, printed };
   }
-  const log = slashes(written === null ? said : report);
-  const read = commits === undefined ? "the history" : "the change's commits";
-  const outcome = readGitleaks(result.status, written, read);
-  if (outcome.state === "failed") return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
-  const unread = [...(attributes === null ? [NOT_READ] : []), ...manyMerged(root, commits)];
-  if (unread.length === 0) return { what: "secrets", scanner: GITLEAKS.name, ...outcome, log };
-  const detail = [outcome.detail, ...unread].join(", ");
-  return outcome.state === "clean"
-    ? { what: "secrets", scanner: GITLEAKS.name, state: "partial", detail, log: null }
-    : { what: "secrets", scanner: GITLEAKS.name, state: outcome.state, detail, log };
+  try {
+    return { status, leaks: JSON.parse(readFileSync(report, "utf8")) };
+  } catch {
+    return { status, leaks: null };
+  }
+}
+
+function answersOf(asking: Asking): Answer[] {
+  const { folder, log } = asking.apart;
+  const first = askGitleaks(log, asking);
+  if (typeof first.status === "string") return [first];
+  const [patches, stream] = [join(folder, "patches"), join(folder, "stream")];
+  writePatches(asking.apart, patches, "--unified=0", "--format=commit %H");
+  const files = writeAdded(patches, stream);
+  if (files.length === 0) return [first];
+  importInto(asking.apart, stream);
+  // What git showed as text it is to show again, whatever stands in the lines taken by themselves.
+  writeFileSync(join(folder, "info", "attributes"), "* diff\n");
+  const second = askGitleaks([ADDED], asking);
+  if (typeof second.status === "string" || second.leaks === null) return [first, second];
+  return [first, { ...second, leaks: placed(second.leaks, files) }];
+}
+
+/**
+ * The folder of git's own that this process makes for a scan. It may come to hold a secret of the commits, so that of a
+ * process that was killed goes at the next scan, whatever that reads.
+ */
+function folderApart(root: string): string {
+  const state = stateFolder(root);
+  for (const name of existsSync(state) ? readdirSync(state) : []) {
+    const pid = /^apart-(\d+)$/.exec(name)?.[1];
+    if (pid !== undefined && !isThere(Number(pid)))
+      rmSync(join(state, name), { recursive: true, force: true, maxRetries: 10 });
+  }
+  return join(state, `apart-${process.pid}`);
+}
+
+export function scanSecrets(
+  root: string,
+  folder: string,
+  { commits, command = GITLEAKS.name, limitMs = SCAN_MS }: SecretScan = {},
+): ScanResult {
+  mkdirSync(folder, { recursive: true });
+  const report = join(folder, "gitleaks.json");
+  rmSync(report, { force: true });
+  const said = join(folder, "gitleaks.log");
+  rmSync(said, { force: true });
+  const base = { what: "secrets", scanner: GITLEAKS.name };
+  let apart: string | null = null;
+  let answers: Answer[];
+  try {
+    apart = folderApart(root);
+    answers = answersOf({ root, command, apart: gitApart(root, apart, limitMs, commits), limitMs });
+  } catch (error) {
+    const printed = error instanceof Error ? error.message : String(error);
+    answers = [{ status: "failed", detail: "git did not give it all that it had to read", printed }];
+  } finally {
+    // A gitleaks that was stopped may leave behind a git, which ends soon after it.
+    if (apart !== null) rmSync(apart, { recursive: true, force: true, maxRetries: 10 });
+  }
+  const leaks: (unknown[] | null)[] = [];
+  for (const answer of answers) {
+    if (typeof answer.status !== "string") leaks.push(answer.leaks);
+    else if (answer.status === "missing") return { ...base, state: "missing", detail: answer.detail, log: null };
+    else {
+      writeFileSync(said, `${answer.printed.trimEnd()}\n`);
+      return { ...base, state: "failed", detail: answer.detail, log: slashes(said) };
+    }
+  }
+  const written = leaks.includes(null) ? null : JSON.stringify(leaks.flat(), null, 1);
+  if (written !== null) writeFileSync(report, `${written}\n`);
+  const status = answers.some((answer) => answer.status === LEAKS) ? LEAKS : 0;
+  const { state, detail } = readGitleaks(
+    status,
+    written,
+    commits === undefined ? "the history" : "the change's commits",
+  );
+  const log = written === null ? null : slashes(report);
+  const unread = manyMerged(root, commits);
+  if (unread.length === 0) return { ...base, state, detail, log };
+  const more = [detail, ...unread].join(", ");
+  return state === "clean"
+    ? { ...base, state: "partial", detail: more, log: null }
+    : { ...base, state, detail: more, log };
 }
 
 /**

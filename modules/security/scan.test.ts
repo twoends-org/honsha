@@ -1,10 +1,11 @@
 import assert from "node:assert/strict";
-import { mkdirSync, readFileSync, writeFileSync } from "node:fs";
+import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { mustGit, tryGit } from "../../base/git.ts";
 import { isDependencyFile, isLockfile, isPassedOver } from "../../base/manifests.ts";
 import { commitFile, isolateGit, madeUpToken, temporaryFolder, temporaryRepository } from "../../base/testing.ts";
 import { GIT, installHint, isTooOld } from "../../base/tools.ts";
+import { LEFT_OUT, PASSED_OVER } from "./passed-over.ts";
 import {
   LET_THROUGH,
   missingScanner,
@@ -15,7 +16,16 @@ import {
   scanPackages,
   scanSecrets,
 } from "./scan.ts";
-import { withGitleaks, withOsv } from "./testing.ts";
+import {
+  hideFromDiffs,
+  LEFT_OUT_NAMES,
+  PASSED_OVER_NAMES,
+  READ_NAMES,
+  secretOfKubernetes,
+  stage,
+  withGitleaks,
+  withOsv,
+} from "./testing.ts";
 import { GITLEAKS, OSV } from "./tools.ts";
 import { test } from "node:test";
 
@@ -379,21 +389,190 @@ test("an address of the remote that gitleaks cannot read makes no scan fail", wi
   assert.equal(scanSecrets(repository, temporaryFolder()).state, "clean");
 });
 
-test("a setting of git's that names the project's folder, or a file from there, hides no secret", withGitleaks, () => {
+test("no setting of git's, and no attribute of the clone's or of the person's, hides a secret", withGitleaks, () => {
   const repository = temporaryRepository();
   commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
-  mustGit(repository, "config", "core.worktree", repository);
-  mustGit(repository, "config", "diff.orderFile", "settings.js");
-  mustGit(repository, "config", "diff.relative", "true");
-  assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
+  commitFile(repository, "yarn.lock", `token = "${madeUpToken()}"\n`);
+  const given = hideFromDiffs(repository);
+  const before = Object.keys(given).map((name) => [name, process.env[name]] as const);
+  Object.assign(process.env, given);
+  try {
+    assert.equal(scanSecrets(repository, temporaryFolder()).detail, "2 findings, by the rule `github-pat`");
+  } finally {
+    for (const [name, value] of before)
+      if (value === undefined) delete process.env[name];
+      else process.env[name] = value;
+  }
 });
 
-test("where git fails under gitleaks, which ends as if it had found nothing, the scan failed", withGitleaks, () => {
+interface Found {
+  File: string;
+  Commit: string;
+}
+
+function foundIn(repository: string, commits?: string): Found[] {
+  const { state, log } = scanSecrets(repository, temporaryFolder(), commits === undefined ? {} : { commits });
+  assert.equal(state, "findings");
+  return JSON.parse(readFileSync(log ?? "", "utf8"));
+}
+
+test(
+  "a secret in a file that gitleaks passes over by its name is found, and the report names the file and the commit",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "a.txt", "a\n");
+    const token = madeUpToken();
+    for (const name of [...PASSED_OVER_NAMES, ...READ_NAMES, ...LEFT_OUT_NAMES])
+      // The first lines would have gitleaks take the text for a PDF, and the next for those that git writes itself.
+      stage(
+        repository,
+        name,
+        `%PDF-1.4\n++ b/plain.txt\n@@ -1 +1 @@\ncommit 1\ndiff --git a/a b/a\n token = "${token}"\n`,
+      );
+    mustGit(repository, "commit", "--message", "Add the files");
+    const commit = mustGit(repository, "rev-parse", "HEAD");
+    stage(repository, "yarn.lock", `one\ntoken = "${token}"\n`);
+    mustGit(repository, "commit", "--message", "Change one");
+    const folder = temporaryFolder();
+    const { log } = scanSecrets(repository, folder, { commits: "HEAD~2..HEAD" });
+    const report = readFileSync(log ?? "", "utf8");
+    const found = (JSON.parse(report) as Found[]).map(({ File: file, Commit: from }) => `${file} ${from}`);
+    assert.deepEqual(
+      found.toSorted(),
+      [
+        ...[...PASSED_OVER_NAMES, ...READ_NAMES].map((name) => `${name} ${commit}`),
+        `yarn.lock ${mustGit(repository, "rev-parse", "HEAD")}`,
+      ].toSorted(),
+    );
+    assert.ok(!report.includes(token), "the report holds the secret's value");
+    assert.deepEqual(readdirSync(folder), ["gitleaks.json"]);
+    assert.equal(foundIn(repository).length, found.length);
+
+    stage(repository, "yarn.lock", "one\n");
+    mustGit(repository, "commit", "--message", "Take it out");
+    assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).state, "clean");
+  },
+);
+
+test(
+  "in a long file that gitleaks passes over by its name each secret is found, wherever it stands",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    // Far more than gitleaks reads at once of a text that is no patch, where it may miss what stands across two pieces. By
+    // its own list it passes over a value that holds `false` or ends with `null`, as one of so many may.
+    const tokens = Array.from({ length: 6000 }, madeUpToken).filter((token) => !/false|null$/i.test(token));
+    stage(repository, "yarn.lock", `${tokens.join("\n")}\n`);
+    mustGit(repository, "commit", "--message", "Add the lockfile");
+    assert.equal(foundIn(repository).length, tokens.length);
+    // Git takes for text what holds no NUL near its beginning, and what is added to it may be a NUL and little more.
+    stage(repository, "yarn.lock", `${tokens.join("\n")}\n\0\n${madeUpToken()}\n`);
+    mustGit(repository, "commit", "--message", "Add to it");
+    assert.equal(foundIn(repository, "HEAD~1..HEAD").length, 1);
+  },
+);
+
+test(
+  "what a merge adds to a file that gitleaks passes over by its name, as its conflict is solved, is found",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "yarn.lock", "one\n");
+    mustGit(repository, "switch", "--quiet", "--create", "side");
+    commitFile(repository, "yarn.lock", "two\n");
+    mustGit(repository, "switch", "--quiet", "main");
+    commitFile(repository, "yarn.lock", "three\n");
+    mergeAdding(repository, ["side"], "yarn.lock", `token = "${madeUpToken()}"\n`);
+    const [found, ...others] = foundIn(repository, "HEAD~1..HEAD");
+    assert.deepEqual([found?.File, found?.Commit], ["yarn.lock", mustGit(repository, "rev-parse", "HEAD")]);
+    assert.deepEqual(others, []);
+  },
+);
+
+test(
+  "in a file that gitleaks passes over by its name, an entry with the value alone lets it through",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    const token = madeUpToken();
+    commitFile(repository, "yarn.lock", `token = "${token}"\n`);
+    const lettingThrough = (entry: string): string => {
+      const text = `[extend]\nuseDefault = true\n\n[[allowlists]]\n${entry}\n`;
+      writeFileSync(join(repository, ".gitleaks.toml"), text);
+      return scanSecrets(repository, temporaryFolder()).state;
+    };
+    assert.equal(lettingThrough(`regexes = ['''^${token}$''']`), "clean");
+    assert.equal(lettingThrough(`regexes = ['''^${token.slice(0, -1)}$''']`), "findings");
+    const both = `condition = "AND"\npaths = ['''^yarn\\.lock$''']\nregexes = ['''^${token}$''']`;
+    assert.equal(lettingThrough(both), "findings");
+  },
+);
+
+test("where git does not know the commits that are asked for, the scan failed", () => {
   const repository = temporaryRepository();
   commitFile(repository, "a.txt", "a\n");
   const { state, log } = scanSecrets(repository, temporaryFolder(), { commits: "no-such-branch..HEAD" });
   assert.equal(state, "failed");
   assert.match(readFileSync(log ?? "", "utf8"), /no-such-branch/);
+});
+
+test(
+  "where git warns of something under gitleaks, which may then drop what it found, the scan failed",
+  withGitleaks,
+  () => {
+    const repository = temporaryRepository();
+    commitFile(repository, "a.txt", "a\n");
+    process.env.GIT_TRACE = "1";
+    try {
+      const { state, detail } = scanSecrets(repository, temporaryFolder());
+      assert.deepEqual([state, detail.slice(0, 26)], ["failed", "git failed under it, or wa"]);
+    } finally {
+      delete process.env.GIT_TRACE;
+    }
+  },
+);
+
+test("where the files that gitleaks passes over by their names cannot be read, the scan failed", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "yarn.lock", "one\n");
+  // Gitleaks's first word is `git`: with Node.js as the command, a file of that name stands for it.
+  const passing = 'require("node:fs").writeFileSync(process.argv[process.argv.indexOf("--report-path") + 1], "[]");';
+  const failing = 'if (process.argv.some((word) => word.includes("refs/heads/added"))) process.exit(1);';
+  const scan = (text: string): string[] => {
+    writeFileSync(join(repository, "git"), text);
+    const { state, detail } = scanSecrets(repository, temporaryFolder(), { command: process.execPath });
+    return [state, detail];
+  };
+  assert.deepEqual(scan(passing), ["clean", "no secret in the history"]);
+  assert.deepEqual(scan(`${failing}\n${passing}`), ["failed", "it ended with code 1"]);
+});
+
+test("what a scan that was cut short left behind stands in the way of none, and goes at the next", withGitleaks, () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "a.txt", "a\n");
+  const state = join(repository, ".git", "honsha");
+  // No process has the first number.
+  const [gone, own, running] = [999_999_999, process.pid, process.ppid].map((pid) => join(state, `apart-${pid}`));
+  for (const each of [gone, own, running]) {
+    mkdirSync(each ?? "", { recursive: true });
+    writeFileSync(join(each ?? "", "shallow"), "left\n");
+  }
+  const folder = temporaryFolder();
+  assert.equal(scanSecrets(repository, folder).state, "clean");
+  assert.deepEqual(readdirSync(folder), ["gitleaks.json"]);
+  assert.deepEqual(readdirSync(state), [`apart-${process.ppid}`]);
+});
+
+test("a rule of gitleaks for some names alone holds in a file that it passes over by its folder", withGitleaks, () => {
+  const repository = temporaryRepository();
+  const names = ["node_modules/a b/deploy.yaml", "node_modules/pnpm-lock.yaml"];
+  for (const name of names) stage(repository, name, secretOfKubernetes());
+  mustGit(repository, "commit", "--message", "Add them");
+  const found = (foundIn(repository) as (Found & { RuleID: string })[]).filter(
+    ({ RuleID }) => RuleID === "kubernetes-secret-yaml",
+  );
+  assert.deepEqual([...new Set(found.map(({ File: file }) => file))].toSorted(), names.toSorted());
 });
 
 test(
@@ -405,26 +584,6 @@ test(
     commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
     assert.equal(scanSecrets(repository, temporaryFolder()).state, "findings");
     assert.equal(scanSecrets(repository, temporaryFolder(), { commits: "HEAD~1..HEAD" }).state, "findings");
-  },
-);
-
-test(
-  "where git is too old to pass over the attributes, a scan that found nothing says what it did not read",
-  withGitleaks,
-  () => {
-    const old = { passedOver: () => null };
-    const repository = temporaryRepository();
-    commitFile(repository, "a.txt", "a\n");
-    const result = scanSecrets(repository, temporaryFolder(), old);
-    assert.equal(result.state, "partial");
-    assert.equal(
-      scanLine(result),
-      "secrets, gitleaks: no secret in the history, but git is older than 2.41: a file that the repository's attributes keep out of a diff was not read (`honsha doctor` says how to update git)",
-    );
-    commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
-    const found = scanSecrets(repository, temporaryFolder(), old);
-    assert.equal(found.state, "findings");
-    assert.ok(found.detail.includes("git is older than 2.41"), found.detail);
   },
 );
 
@@ -562,20 +721,26 @@ test(
 test("a configuration that the environment names goes before the repository's", withGitleaks, () => {
   const repository = temporaryRepository();
   commitFile(repository, "settings.js", `export const token = "${madeUpToken()}";\n`);
+  commitFile(repository, "yarn.lock", "const\n");
   writeFileSync(join(repository, ".gitleaks.toml"), "[extend]\nuseDefault = true\n");
-  const named = join(temporaryFolder(), "own.toml");
-  writeFileSync(named, "[[rules]]\nid = \"own\"\nregex = 'const'\n");
-  process.env.GITLEAKS_CONFIG = named;
+  // Named from the repository's top, also for the files that gitleaks passes over by their names in its own list.
+  writeFileSync(join(repository, ".gitleaksignore"), "");
+  writeFileSync(
+    join(repository, "own.toml"),
+    "[[rules]]\nid = \"own\"\nregex = 'const'\n[[allowlists]]\npaths = ['^yarn[.]lock$']\n",
+  );
+  process.env.GITLEAKS_CONFIG = "own.toml";
   try {
-    assert.equal(scanSecrets(repository, temporaryFolder()).detail, "1 finding, by the rule `own`");
+    assert.equal(scanSecrets(repository, temporaryFolder()).detail, "2 findings, by the rule `own`");
   } finally {
     delete process.env.GITLEAKS_CONFIG;
   }
 });
 
-test("the hook of the commits says how a value is let through in the words of the scan", () => {
+test("the hook of the commits reads the same files as the scan, and says in its words how a value is let through", () => {
   const hook = readFileSync(join(import.meta.dirname, "pre-commit"), "utf8");
   assert.ok(hook.includes(`by ${LET_THROUGH}.'`));
+  assert.ok(hook.includes(`\nby_name='${PASSED_OVER}'\nleft_out='${LEFT_OUT}'\n`));
 });
 
 test("a file of dependencies that git holds and ignores is said, since the scanner passes over it", () => {

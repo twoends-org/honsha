@@ -92,8 +92,12 @@ Each stops a mistake, and something gets past each.
   it, or with more than its line.
 - **`pre-push`** (`guards`): a push to the default branch, once the remote has it, and one that is no fast-forward.
   **`commit-msg`** (`guards`): a first line that is not in the form of Conventional Commits. **`pre-commit`** (`security`): a
-  commit that adds what gitleaks takes for a secret, unless gitleaks is missing or fails; neither it nor the scan of the
-  commits reads a `.gitleaksignore`. `--no-verify` gets past the three.
+  commit that adds what gitleaks takes for a secret, unless gitleaks is missing or fails. It and the scan of the commits
+  read alike: no `.gitleaksignore`; no setting and no attribute, since git shows the change in a folder made for it, which
+  holds the objects and nothing else (`gitApart` in `base/git.ts`); and, as files that a number names, what is added to
+  those that gitleaks passes over by their names, as a lockfile, an image or an installed package
+  (`modules/security/passed-over.ts`), but the sums of Go and gitleaks's own configuration. What git takes for binary is
+  not read. `--no-verify` gets past the three.
 
 - The shell guard and `pre-push` stand on the default branch that the folder's profile names, and on each that a change to
   it cannot move: the one that a remote names as its default, or `main` and `master` where the clone does not know it, be they here or not, the
