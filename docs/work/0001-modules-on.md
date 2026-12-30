@@ -1,0 +1,98 @@
+# 0001 chore: work on this plugin with every module on
+
+- Lane: planned
+- Status: open
+- Branch: work/0001-modules-on
+- Reference: entry 0014 of the hub
+- Opened: 2026-12-30T12:45+01:00
+
+## Intent
+
+This plugin is worked on with every module of its own on, `flow` and `guards` included: each change has a plan that the
+person approves, a work on a branch, and a pull request that they merge. The person asks too that no trace remains, in the
+code or in the documents, of how this repository was managed before.
+
+- `honsha.json` turns no module off, and names no `publishChecks`. It keeps `publish`, whose commands `honsha work clear`
+  runs once a work is merged.
+- `.claude/rules/plugin.md` becomes the text that the plugin `honsha-hub` holds on its default branch, but that
+  `honsha work clear` brings the installed copy to the merged version, and open sessions take it with `/reload-plugins`.
+- The pipeline loses the branch `publish/…`, and its test what it holds of that branch and of `publishChecks`.
+- The documents and the comments that say how this repository is published are corrected. The command `honsha publish`
+  stays, with its keys and its documents, for the projects that have `flow` and `guards` off.
+- What bears on a weakness of the security goes in no work here, since anyone reads them.
+- Once this is merged, the person is told what `honsha host` says is left to set, with the line that they run.
+
+## Scope
+
+In:
+
+- the profile, the instructions, the pipeline and its test, and the texts of this repository that say how it is changed and
+  published
+
+Out:
+
+- the command `honsha publish`, its two keys, and the documents and the page that describe them to other projects
+- the same text of `plugin.md` in `honsha-hub` and in the copy that the two are compared with, and the key `publish` of
+  `honsha-hub`: each is changed in its own repository
+- the settings of the host, which the person changes
+
+## Acceptance criteria
+
+1. `honsha.json` has neither `modulesOff` nor `publishChecks`, and keeps `publish`.
+2. `.claude/rules/plugin.md` is the text of `honsha-hub`, and differs from it only in the paragraph on the installed copy,
+   which says that `honsha work clear` updates it and that open sessions take it with `/reload-plugins`.
+3. `check.yml` runs on a pull request alone, and `dev/pipeline.test.ts` holds it to that.
+4. No file here says that this repository has a module off, is published by `honsha publish`, sends a branch `publish/…` or
+   waits for `publishChecks`. What describes the command to other projects says the same as before.
+
+## Plan
+
+1. `honsha.json`: take out `modulesOff` and `publishChecks`. This is done in the folder already, since the work could not
+   be opened without it.
+2. `dev/pipeline.test.ts`: hold the pipeline to a pull request alone, see it fail, and then correct `check.yml`: its
+   trigger and its comments. The job `check` stays, since the host asks for it by that name, and the test no longer reads
+   `publishChecks`.
+3. `.claude/rules/plugin.md`: the text of `honsha-hub`, with the paragraph on the installed copy as the criteria say.
+4. Correct `CLAUDE.md`, `docs/project/architecture.md`, `docs/project/conventions.md`, `docs/lessons/installed-plugin.md`,
+   `SECURITY.md`, `README.md` and the comments of `dev/shape.test.ts`, each where it tells the earlier way as this
+   repository's own.
+5. Take `docs/notes.md` away: it is empty, and what a session notices goes under "Left over" in its work.
+6. Search the whole repository for the earlier way. What is found is corrected, or describes the command to others.
+
+Assumed: the host asks for `check` on `main` already, and `honsha host apply` takes no rule away. So a pull request cannot
+be merged before the pipeline passed, and the person's run of that line adds the rule that asks for a pull request.
+
+What could go wrong: until that rule is there, only the guards on this machine stop a push to `main`; and until
+`honsha-hub` takes the same paragraph, the comparison of the two texts says that they differ.
+
+Set aside: the text of `honsha-hub` word for word, since its paragraph has the person run by hand the update that
+`honsha work clear` now runs; and a tidier `honsha publish`, which is no part of this.
+
+Trials: the pipeline itself, on the pull request; and, once merged, `honsha work clear`, which has to update the installed
+plugin. The session makes both.
+
+Writes: honsha.json, .claude/rules/plugin.md, .github/workflows/check.yml, dev/pipeline.test.ts, dev/shape.test.ts, CLAUDE.md, README.md, SECURITY.md, docs/project/, docs/lessons/, docs/notes.md
+
+Approved: the person approved this plan as it is, the removal of `docs/notes.md` and the paragraph that differs included (2026-12-30)
+
+## Outcome
+
+### What changed
+
+<what is true now, in a few lines>
+
+### Deviations
+
+none
+
+### Left over
+
+nothing
+
+### Review
+
+<written by `honsha work close`>
+
+### Verification
+
+<written by `honsha work close`>
