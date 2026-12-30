@@ -11,7 +11,11 @@ const NOT_FOUND: Answer = { status: 1, stdout: "", stderr: "gh: Not Found (HTTP 
 const printed = (value: unknown): Answer => ({ status: 0, stdout: `${JSON.stringify(value)}\n`, stderr: "" });
 
 const pull = (fields: object) =>
-  pullRequestBy(() => printed([{ branch: BRANCH, base: "main", commit: COMMIT, ...fields }]), BRANCH, "main");
+  pullRequestBy(
+    () => printed([{ branch: BRANCH, base: "main", commit: COMMIT, own: true, ...fields }]),
+    BRANCH,
+    "main",
+  );
 
 test("the last pull request of the branch is open, merged or closed, with its last commit", () => {
   assert.deepEqual(pull({ state: "open", merged: false }), { state: "open", commit: COMMIT });
@@ -26,9 +30,22 @@ test("the last pull request of the branch is open, merged or closed, with its la
   assert.deepEqual(
     asked.map(([question]) => question),
     [
-      "repos/{owner}/{repo}/pulls?state=all&sort=created&direction=desc&per_page=1&base=main&head={owner}:work%2F0007-add-login",
+      "repos/{owner}/{repo}/pulls?state=all&sort=created&direction=desc&per_page=100&base=main&head={owner}:work%2F0007-add-login",
     ],
   );
+});
+
+test("a pull request whose branch is in a copy of the repository is passed over", () => {
+  const each = { branch: BRANCH, base: "main", state: "closed", merged: false, commit: "f".repeat(40), own: false };
+  const of = (list: object[]) => pullRequestBy(() => printed(list), BRANCH, "main");
+  assert.deepEqual(of([each, { ...each, own: true, state: "open", commit: COMMIT }, { ...each, own: true }]), {
+    state: "open",
+    commit: COMMIT,
+  });
+  assert.equal(of([each]), "none");
+  assert.deepEqual(of(Array.from({ length: 100 }, () => each)), {
+    unknown: "the last 100 pull requests of a branch of this name are of copies of the repository",
+  });
 });
 
 test("a pull request of another branch, an answer of another form and one that failed say nothing of it", () => {

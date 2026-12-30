@@ -13,7 +13,7 @@ import { heldMeanwhile, mustPassGates, runGates } from "../../base/gates.ts";
 import { commitsArgs, diffArgs, git, linksIn, mustDiffNames, mustGit } from "../../base/git.ts";
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
-import type { Asked } from "../../base/module.ts";
+import type { Asked, Change } from "../../base/module.ts";
 import { pause } from "../../base/programs.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import {
@@ -29,12 +29,13 @@ import {
 import { slashes, opening } from "../../base/text.ts";
 import { keepTime } from "../../base/times.ts";
 import {
+  failedInARow,
   filesShown,
   isComplete,
+  isStop,
   missingReports,
   parseReport,
   renderPack,
-  RETHINK_AFTER,
   type Round,
   type RoundRecord,
   reviewersFailed,
@@ -43,7 +44,17 @@ import {
   seenOfSecurity,
   thereBefore,
 } from "./report.ts";
-import { afterPass, askedOf, CORRECT, criteriaIn, markOf, readAsItIs, sameAsked, unverifiedLines } from "./standing.ts";
+import {
+  afterPass,
+  askedOf,
+  CORRECT,
+  correctOnceAnswered,
+  criteriaIn,
+  markOf,
+  readAsItIs,
+  sameAsked,
+  unverifiedLines,
+} from "./standing.ts";
 import {
   answeredIn,
   answerFile,
@@ -139,7 +150,8 @@ export function reviewChecks(folder: string, log: Log): void {
   const asked = askedOf(project, log);
   const { change } = asked;
   const { name } = change;
-  const round = readRounds(root, name).at(-1);
+  const rounds = readRounds(root, name);
+  const round = rounds.at(-1);
   if (round === undefined) throw new Error("no round is open: `honsha review` builds the pack first");
   const read = `round ${round.round} read ${round.head.slice(0, 7)}`;
   const at = mustGit(root, "rev-parse", "HEAD");
@@ -148,7 +160,7 @@ export function reviewChecks(folder: string, log: Log): void {
     throw new Error(`${read}, and this folder holds something else: commit it and run \`honsha review\` again`);
   if (reviewersFailed(round))
     throw new Error(
-      `round ${round.round} failed by what its reviewers found, whatever its checks say: ${CORRECT}, then run \`honsha review\` again, whose round has its own`,
+      `round ${round.round} failed by what its reviewers found, whatever its checks say: ${correctOnceAnswered(rounds)}, then run \`honsha review\` again, whose round has its own`,
     );
 
   let problem: string | null = null;
@@ -184,7 +196,7 @@ export function reviewChecks(folder: string, log: Log): void {
     log(
       problem === null
         ? `The checks of round ${round.round} passed. ${stillToCome(missing)}`
-        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} Then ${CORRECT}, and run \`honsha review\` again.`,
+        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} It says what comes next.`,
     );
   }
   if (problem !== null) throw new Error(`round ${round.round} does not pass: ${problem}`);
@@ -284,9 +296,11 @@ function readersOfRound(
 function standsFor(
   project: Project,
   { asked, head, reviewers, reasons }: { asked: Asked; head: string; reviewers: string[]; reasons: string[] },
-  last: Round,
+  rounds: Round[],
   log: Log,
 ): boolean {
+  const last = rounds.at(-1);
+  if (last === undefined) return false;
   const { change, sections } = asked;
   const stands =
     readAsItIs(project, change, last, head) &&
@@ -303,7 +317,7 @@ function standsFor(
   if (last.asked !== markOf(sections)) return false;
   if (complete)
     throw new Error(
-      `round ${last.round} failed, and neither the change nor what is asked of it is different: ${CORRECT}, then run this again${
+      `round ${last.round} failed, and neither the change nor what is asked of it is different: ${correctOnceAnswered(rounds)}, then run this again${
         reviewersPassed(last)
           ? ". Where its checks failed for a cause that is not in the change, `honsha review checks` runs them again"
           : ""
@@ -397,7 +411,11 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const rounds = readRounds(root, change.name);
   const last = rounds.at(-1);
   // Recorded first, since an answer left kept would not count in what is decided from the rounds.
-  if (last !== undefined && recordKept(project, change.name, last, log)) sayBeforeNext(project, change.name, log);
+  if (last !== undefined && recordKept(project, change.name, last, log)) {
+    const failed = failedInARow(readRounds(root, change.name));
+    if (isStop(failed)) return sayStop(project, change, failed, log);
+    if (failed.length > 0) log(BEFORE_NEXT);
+  }
   const wanted = wantedFor(project, asked, changedFiles(root, change, head));
   for (const { agent, what } of reviewersOn(project)) {
     // Once a reviewer has read a round, it reads those that follow: it sees what became of what it found.
@@ -408,7 +426,7 @@ export function review(folder: string, log: Log, readers = askReaders): void {
     .filter((each) => each.reasons.length > 0)
     .map((each) => `Read for ${each.what} too, because of ${each.reasons.join("; ")}`);
   const reviewers = wanted.map(({ agent }) => agent);
-  if (last !== undefined && standsFor(project, { asked, head, reviewers, reasons }, last, log)) return;
+  if (standsFor(project, { asked, head, reviewers, reasons }, rounds, log)) return;
 
   // A round that holds no report was never read: the new one takes its place and its number. What changed is read from
   // the last round that every reviewer answered.
@@ -438,18 +456,25 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   instructions(project, change.name, { ...record, reports: {}, checks }, reasons, log);
 }
 
-const RETHINK =
-  "Before you correct anything more, compare the findings of these rounds: where they come back in the same place, or do not " +
-  "grow fewer, the approach is what is wrong. Make it simpler, or take another, in place of one more patch; where that " +
-  "changes what the person approved, put it to them first. At the end tell them what made the change take so many rounds.";
+function sizeIn({ root }: Project, change: Change, { round, base, head }: Round): string {
+  // Git may have dropped the commit of a round, where the branch was made anew since.
+  const size = git(root, ...diffArgs(root, "--shortstat", base, head, "--", ...pathsOf(change)));
+  return `${size?.trim() ?? "a size not known"} in round ${round}`;
+}
 
-function sayBeforeNext({ root }: Project, name: string, log: Log): void {
-  const rounds = readRounds(root, name);
-  const complete = rounds.filter(isComplete);
-  if (complete.length === 0 || complete.at(-1) !== rounds.at(-1)) return;
-  const failed = complete.length - (complete.findLastIndex(roundPassed) + 1);
-  if (failed > 0) log(BEFORE_NEXT);
-  if (failed >= RETHINK_AFTER) log(`${failed} rounds in a row have failed. ${RETHINK}`);
+function sayStop(project: Project, change: Change, failed: Round[], log: Log): void {
+  const sizes = [...failed.slice(0, 1), ...failed.slice(-1)].map((round) => sizeIn(project, change, round));
+  for (const line of [
+    `${failed.length} rounds in a row have failed. Stop here, and ask the person how the change goes on, unless they said already what comes at such a stop. Until they answer correct nothing more and send nothing out: what is committed stays as it is.`,
+    `The change against its base: ${sizes.join("; ")}.`,
+    "Tell them how many rounds failed, what still fails, and how much the change grew beside what they approved. Then put three ways to them, with the one that you recommend:",
+    "- a smaller change: say what goes out of it;",
+    "- going on as it is;",
+    "- giving it up.",
+    "To recommend one, compare the findings of these rounds: where they come back in the same place, or do not grow fewer, the approach is what is wrong, and one more patch does not put it right.",
+    "Where they answer that it goes on, correct what fails, commit and run `honsha review`: the count of the failed rounds begins anew.",
+  ])
+    log(line);
 }
 
 function sayUnverified(project: Project, asked: Asked, round: Round, log: Log): void {
@@ -551,9 +576,11 @@ function whatNext(project: Project, asked: Asked, round: Round, log: Log): void 
     for (const line of checks.said) log(`  ${line}`);
     log(`  ${checks.problem}`);
   }
+  const failed = failedInARow(readRounds(project.root, asked.change.name));
+  if (isStop(failed)) return sayStop(project, asked.change, failed, log);
   const first = running ? `Once \`honsha review checks\` has ended, and no sooner, ${CORRECT}` : opening(CORRECT);
   log(`Round ${round.round} failed. ${first}, then run \`honsha review\` again.`);
-  sayBeforeNext(project, asked.change.name, log);
+  log(BEFORE_NEXT);
   log(
     "Where you hold a finding to be wrong, answer it in the change: a test that proves the behaviour, or a comment where",
   );

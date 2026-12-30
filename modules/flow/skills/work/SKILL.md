@@ -95,7 +95,18 @@ wait for nobody.
 
 Fill **Outcome** in as far as you know it, as point 1 of "Finish" says, and commit everything: where no file changes after
 the round that passes, `honsha work check` does not run the project's checks again. Then run `honsha review`. The rounds are
-yours to run, without the person, until one passes, however many they are.
+yours to run, without the person, until one passes or the command says to stop, as it does at each third one in a row that
+fails.
+
+At that stop correct nothing more and push nothing. Tell the person how many rounds failed, what still fails, and how much
+the work grew: its size, which the command gives, the paths that it writes beyond `Writes:`, and what it does beyond the
+plan. Put the three ways to them, with the one that you recommend, and stop:
+
+- **A smaller work**: say what goes out of it. On their yes write the Scope, the criteria and the plan again, with what they
+  decided and its day after `Approved:`, and take out of the change what no longer belongs to it. What goes out is written
+  under "Left over", unless it is of the security.
+- **Going on as it is**: correct, commit and run `honsha review`.
+- **Giving it up**: the branch and its commits stay as they are, and are never pushed.
 
 Where a rule of the project says which findings are corrected, the round's verdict answers it: one that fails a round
 is corrected, or goes to the person. Go to the person only when a correction needs something outside the scope, when a

@@ -54,7 +54,7 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   assert.match(ran.shown, /^failed {3}node -e .+\n {2}seven$/m);
   assert.match(
     ran.shown,
-    /The checks failed, and so does round 1, whatever its reviewers answer\. Once the reviewer ended, .+ Then correct in one go everything that fails it, each behaviour with a test that fails without its correction, commit, and run `honsha review` again\.$/,
+    /The checks failed, and so does round 1, whatever its reviewers answer\. Once the reviewer ended, .+ It says what comes next\.$/,
   );
   assert.match(ran.stopped, /^round 1 does not pass: the project's checks fail on this commit/);
   keep(repository, "reviewer", "pass");
@@ -67,6 +67,20 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   );
   assert.doesNotMatch(shown, /passed\. /);
   assert.throws(() => review(repository, () => {}), /round 1 failed, .+`honsha review checks` runs them again$/);
+});
+
+test("the checks that make the third round in a row fail stop the author too", () => {
+  const { repository, fails } = built();
+  for (const file of ["a.txt", "b.txt"]) {
+    keep(repository, "reviewer", "fail");
+    recorded(repository);
+    commitFile(repository, file, "fix\n");
+    capture((log) => review(repository, log));
+  }
+  keep(repository, "reviewer", "pass");
+  recorded(repository);
+  fails();
+  assert.match(checks(repository).shown, /^3 rounds in a row have failed\. Stop here/m);
 });
 
 test("the round passes only once both ended, whichever is the last, and that one says so", () => {

@@ -9,8 +9,8 @@ import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
 import { linkLines, QUOTES } from "../../base/pack.ts";
 import { asSection, oneLine, quoted, shownName, withoutFolders } from "../../base/text.ts";
 
-/** How many rounds fail in a row before the author is told to look at the approach, and not at the findings alone. */
-export const RETHINK_AFTER = 3;
+/** At each so many rounds that fail in a row the author stops, and the person says how the change goes on. */
+const STOPS_EACH = 3;
 
 /**
  * Takes the fields of `git diff -z --name-status`, each name as git holds it. Git gives two names to `R` and `C` alone,
@@ -291,6 +291,15 @@ export const isComplete = (round: Round): boolean =>
   reviewersFailed(round) || (missingReports(round).length === 0 && round.checks !== null);
 
 export const roundPassed = (round: Round): boolean => round.checks?.problem === null && reviewersPassed(round);
+
+/** The last rounds, where no other passed after the first of them. None while the last one still waits for something. */
+export function failedInARow(rounds: Round[]): Round[] {
+  const complete = rounds.filter(isComplete);
+  return complete.at(-1) === rounds.at(-1) ? complete.slice(complete.findLastIndex(roundPassed) + 1) : [];
+}
+
+/** Nothing keeps the person's answer: the round that follows a stop is the sign of it, and the count goes on from there. */
+export const isStop = (failed: Round[]): boolean => failed.length > 0 && failed.length % STOPS_EACH === 0;
 
 function roundLine(round: Round, unverified: number): string {
   const verdicts = round.reviewers.map((reviewer) => {

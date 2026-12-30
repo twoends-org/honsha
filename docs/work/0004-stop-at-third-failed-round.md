@@ -92,7 +92,19 @@ Approved: the plan as it is written, on 2026-12-30
 
 ### What changed
 
-<what is true now, in a few lines>
+At each third round of a review that fails in a row, the command that completes it says to stop and to ask the person, with
+how many rounds failed, how big the change was in the first of them and is in the last, and the three ways to put to them.
+`honsha review`, where it is the one that records that round, builds no other in the same run. Run again after the answer it
+reads the next one, and the next stop is three failed rounds later. Until then the other commands of the review, and the
+check before the close, say that the person answers first.
+
+The skill `honsha:work` says what each of the three ways is for a work, and `honsha:upkeep` that nobody is asked at the stop
+of one of its corrections.
+
+`honsha work wait` follows the last pull request whose branch is in this repository, and passes over those of copies. It was
+run on GitHub, reading alone, on the branch of work 0003 and on one that has none.
+
+How a session follows the stop was not tried with a model.
 
 ### Deviations
 

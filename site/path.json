@@ -55,7 +55,7 @@
     "id": "review",
     "name": "Review and tests",
     "modules": {
-      "review": "Has an agent with a fresh context read it, for as many rounds as it takes",
+      "review": "Has an agent with a fresh context read it, round after round, and asks you where three in a row fail",
       "quality": {
         "what": "Runs the project's checks meanwhile, and counts the new lines that are tested",
         "through": ["review", "flow"]
