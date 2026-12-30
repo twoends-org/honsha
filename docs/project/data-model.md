@@ -117,8 +117,8 @@ reads.
 | `checked-commit.json`                          | the commit that passed the last check, what its gates proved, when it was ready                                         |
 | `closed-work.mark`                             | the close that a command made, from which one that was cut short goes on                                                |
 | `awaits-merge/<work>`, shared                  | when a work was closed in this clone, until its merge had the commands of `publish` run                                 |
-| `wait-running`                                 | the number of the process of `honsha work wait` that follows the pull request of the work                               |
-| `told-failure`                                 | the commit whose failed checks `honsha work wait` told last                                                             |
+| `wait/<work>.running`                          | the number of the process of `honsha work wait` that follows the pull request of the work                               |
+| `wait/<work>.failed`                           | the commit of the work whose failed checks `honsha work wait` told last                                                 |
 | `publish-running`, shared                      | the number of the process of `honsha work clear` that runs the commands of `publish`                                    |
 | `sent-back`                                    | the agents whose answer the hook sent back, each once                                                                   |
 | `host-seen.json`, shared                       | what the person's last runs of `honsha host apply` saw of the host's settings                                           |

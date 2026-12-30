@@ -84,7 +84,8 @@ session: you ask for them, and the session runs them.
    default branch, what a review found of the security, or a commit that nothing read for secrets. Where the text of the
    work changed since you approved its plan, it shows you what changed with the pull request.
 7. **You merge**, or ask for something more. On GitHub the session sees by itself that you did, and clears what the change
-   left behind; you need not tell it. Where a check of the pull request fails, it corrects the change without asking, as
+   left behind. Tell it yourself where you merge more than a day after the pull request was opened, or closed Claude Code or
+   turned the machine off meanwhile. Where a check of the pull request fails, it corrects the change without asking, as
    long as it stays inside the plan that you approved, has it reviewed again, and tells you what failed and what changed.
 
 | Lane       | For                                                                                                                 | Plan        | Review                                                     |

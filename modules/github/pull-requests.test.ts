@@ -10,7 +10,8 @@ const NOT_FOUND: Answer = { status: 1, stdout: "", stderr: "gh: Not Found (HTTP 
 
 const printed = (value: unknown): Answer => ({ status: 0, stdout: `${JSON.stringify(value)}\n`, stderr: "" });
 
-const pull = (fields: object) => pullRequestBy(() => printed([{ branch: BRANCH, commit: COMMIT, ...fields }]), BRANCH);
+const pull = (fields: object) =>
+  pullRequestBy(() => printed([{ branch: BRANCH, base: "main", commit: COMMIT, ...fields }]), BRANCH, "main");
 
 test("the last pull request of the branch is open, merged or closed, with its last commit", () => {
   assert.deepEqual(pull({ state: "open", merged: false }), { state: "open", commit: COMMIT });
@@ -21,35 +22,40 @@ test("the last pull request of the branch is open, merged or closed, with its la
     asked.push(args);
     return printed([]);
   };
-  assert.equal(pullRequestBy(ask, BRANCH), "none");
+  assert.equal(pullRequestBy(ask, BRANCH, "main"), "none");
   assert.deepEqual(
     asked.map(([question]) => question),
-    ["repos/{owner}/{repo}/pulls?state=all&sort=created&direction=desc&per_page=1&head={owner}:work%2F0007-add-login"],
+    [
+      "repos/{owner}/{repo}/pulls?state=all&sort=created&direction=desc&per_page=1&base=main&head={owner}:work%2F0007-add-login",
+    ],
   );
 });
 
 test("a pull request of another branch, an answer of another form and one that failed say nothing of it", () => {
   assert.deepEqual(pull({ state: "closed", merged: true, branch: "other" }), OTHER_FORM);
+  assert.deepEqual(pull({ state: "closed", merged: false, base: "other" }), OTHER_FORM);
   assert.deepEqual(pull({ state: "asleep", merged: false }), OTHER_FORM);
   assert.deepEqual(pull({ state: "open", merged: false, commit: null }), OTHER_FORM);
   for (const other of [{}, false, null, [null]])
     assert.deepEqual(
-      pullRequestBy(() => printed(other), BRANCH),
+      pullRequestBy(() => printed(other), BRANCH, "main"),
       OTHER_FORM,
     );
   assert.deepEqual(
-    pullRequestBy(() => NOT_FOUND, BRANCH),
+    pullRequestBy(() => NOT_FOUND, BRANCH, "main"),
     { unknown: "`gh: Not Found (HTTP 404)`" },
   );
 });
 
-function checks(runs: object[], statuses: object[] = [], total = runs.length) {
+function checks(runs: object[], statuses: object[] = [], total = runs.length, begun: object[] = []) {
   const ask: Ask = ([question = ""]) =>
     question === `repos/{owner}/{repo}/commits/${COMMIT}/check-runs?per_page=100`
       ? printed({ total, list: runs })
       : question === `repos/{owner}/{repo}/commits/${COMMIT}/status?per_page=100`
         ? printed({ total: statuses.length, list: statuses })
-        : assert.fail(question);
+        : question === `repos/{owner}/{repo}/actions/runs?head_sha=${COMMIT}&per_page=100`
+          ? printed({ total: begun.length, list: begun })
+          : assert.fail(question);
   return failedChecksBy(ask, COMMIT);
 }
 
@@ -64,6 +70,22 @@ test("the checks that failed are named once none runs, each once, and a commit w
   );
   assert.equal(checks([run("a", "failure"), run("b", null, "in_progress")]), "running");
   assert.equal(checks([run("a", "failure"), run("b", null, "queued")]), "running");
+});
+
+const ofActions = (suite: number, name: string, status = "completed") => ({
+  ...run(name, "failure", status),
+  app: "github-actions",
+  suite,
+});
+
+test("of GitHub Actions only what the repository's own branches began counts, whether it failed or still runs", () => {
+  const begun = [
+    { suite: 1, own: true },
+    { suite: 2, own: false },
+  ];
+  assert.deepEqual(checks([ofActions(1, "a"), ofActions(2, "b"), ofActions(3, "c")], [], 3, begun), ["a"]);
+  assert.deepEqual(checks([ofActions(1, "a"), ofActions(2, "b", "queued")], [], 2, begun), ["a"]);
+  assert.equal(checks([ofActions(1, "a", "queued")], [], 1, begun), "running");
 });
 
 test("a check that somebody stopped, or that waits for a person, did not fail", () => {

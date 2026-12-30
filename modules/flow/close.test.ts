@@ -113,7 +113,7 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.doesNotMatch(shown, /gh pr|merge request/);
   assert.match(
     shown,
-    /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: once\nthe change is merged, and unless they say no, switch to main, or to its commit where another folder has it\n\(`git switch --detach main`\), and follow the skill `honsha:assessment`\.$/,
+    /The project was never assessed for the security and for the quality of the code\. Tell the person that this comes next: when\nthey say that the change is merged, and unless they say no, switch to main, or to its commit where another folder has it\n\(`git switch --detach main`\), and follow the skill `honsha:assessment`\.$/,
   );
 });
 

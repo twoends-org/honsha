@@ -23,7 +23,7 @@ const checkRuns = (commit: string, name: string): string =>
 const pushedRuns = (commit: string): string =>
   `${REPOSITORY}/actions/runs?head_sha=${commit}&event=push&per_page=${MOST}`;
 
-const isActions = ({ app }: Record<string, unknown>): boolean => app === "github-actions";
+export const isActions = ({ app }: Record<string, unknown>): boolean => app === "github-actions";
 
 /** What `question` lists, all of it: a part of it could leave out the one that failed. */
 export function wholeList(ask: Ask, question: string, list: string): Record<string, unknown>[] | { unknown: string } {

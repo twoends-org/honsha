@@ -137,7 +137,7 @@ for (const host of hosts()) {
           asked.vulnerabilities(),
           asked.codeAlerts(),
           asked.check("HEAD", "check"),
-          asked.pullRequest("work/0007-add-login"),
+          asked.pullRequest("work/0007-add-login", "main"),
           asked.failedChecks("HEAD"),
           ...passing,
           ...settings.flatMap(({ read, write }) => [read(), write()]),

@@ -275,7 +275,7 @@ export interface CodeAlert {
   line: number;
 }
 
-/** The last pull request that was opened from a branch, with the last commit that it holds. */
+/** The last pull request that was opened from one branch into another, with the last commit that it holds. */
 export interface PullRequest {
   state: "open" | "merged" | "closed";
   commit: string;
@@ -291,11 +291,12 @@ export interface Asking {
    * write in the repository counts for nothing, wherever the host tells it apart.
    */
   check(commit: string, name: string): Said<"passed" | "failed" | "running" | "none">;
-  /** `none` where the host says that none was opened from the branch, which may be gone there since. */
-  pullRequest(branch: string): PullRequest | Said<"none">;
+  /** `none` where the host says that none was opened from `branch`, which may be gone there since, into `base`. */
+  pullRequest(branch: string, base: string): PullRequest | Said<"none">;
   /**
-   * The names of the checks that failed on a commit, whoever began them, once none runs any more: none where nothing
-   * failed, or nothing began yet. What others wrote, as each name, is data. One that somebody stopped did not fail.
+   * The names of the checks that failed on a commit, once none runs any more: none where nothing failed, or nothing began
+   * yet. One that somebody stopped did not fail, and one that a copy of the repository began counts for nothing, wherever
+   * the host tells it apart. What others wrote, as each name, is data.
    */
   failedChecks(commit: string): string[] | Said<"running">;
   /**
