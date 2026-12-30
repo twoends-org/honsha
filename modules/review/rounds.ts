@@ -476,7 +476,7 @@ function sayStop(project: Project, change: Change, failed: Round[], log: Log): v
     "- going on as it is;",
     "- giving it up.",
     "To recommend one, compare the findings of these rounds: where they come back in the same place, or do not grow fewer, the approach is what is wrong, and one more patch does not put it right.",
-    "Where they answer that it goes on, correct what fails, commit and run `honsha review`: the next stop is three more failed rounds away.",
+    "Where they answer that it goes on, smaller or as it is, have what is asked of it say what they decided, correct what fails, commit and run `honsha review`: the next stop is three more failed rounds away.",
   ])
     log(line);
 }

@@ -268,7 +268,10 @@ test("the stop says how much the change grew, what to tell the person and the th
   );
   assert.match(told, /^- a smaller change: say what goes out of it;\n- going on as it is;\n- giving it up\.$/m);
   assert.match(told, /the approach is what is wrong/);
-  assert.match(told, /run `honsha review`: the next stop is three more failed rounds away\.$/m);
+  assert.match(
+    told,
+    /smaller or as it is, have what is asked of it say what they decided, .+ run `honsha review`: the next stop is three more failed rounds away\.$/m,
+  );
 });
 
 test("after a round that failed, and no other, the author is told to look at the corrections before the next", () => {

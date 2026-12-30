@@ -103,7 +103,7 @@ test("a round that failed is followed by another once the change is corrected, a
   const { repository } = plainProject();
   ask(repository, "Greet.\n\n1. It greets.");
   const rules = module.rules?.(projectAt(repository)) ?? [];
-  assert.match(rules.join("\n"), /round after round until one passes or a command says to stop\.$/m);
+  assert.match(rules.join("\n"), /until a round passes or says stop\.$/m);
   commitFile(repository, "src.txt", "one\n");
   for (const round of [1, 2, 3, 4]) {
     assert.match(runReview(repository), new RegExp(`Round ${round}, on commit`));
