@@ -192,11 +192,14 @@ export function reviewChecks(folder: string, log: Log): void {
   const missing = missingReports(ended);
   if (missing.length === 0) whatNext(project, asked, ended, log);
   else {
+    const then = isStop([...failedInARow(rounds.slice(0, -1)), ended])
+      ? "It says what comes next."
+      : `Then ${CORRECT}, and run \`honsha review\` again.`;
     log("");
     log(
       problem === null
         ? `The checks of round ${round.round} passed. ${stillToCome(missing)}`
-        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} It says what comes next.`,
+        : `The checks failed, and so does round ${round.round}, whatever its reviewers answer. ${stillToCome(missing)} ${then}`,
     );
   }
   if (problem !== null) throw new Error(`round ${round.round} does not pass: ${problem}`);
@@ -412,7 +415,8 @@ export function review(folder: string, log: Log, readers = askReaders): void {
   const last = rounds.at(-1);
   // Recorded first, since an answer left kept would not count in what is decided from the rounds.
   if (last !== undefined && recordKept(project, change.name, last, log)) {
-    const failed = failedInARow(readRounds(root, change.name));
+    const now = readRounds(root, change.name);
+    const failed = now.slice(-1).every(isComplete) ? failedInARow(now) : [];
     if (isStop(failed)) return sayStop(project, change, failed, log);
     if (failed.length > 0) log(BEFORE_NEXT);
   }
@@ -472,7 +476,7 @@ function sayStop(project: Project, change: Change, failed: Round[], log: Log): v
     "- going on as it is;",
     "- giving it up.",
     "To recommend one, compare the findings of these rounds: where they come back in the same place, or do not grow fewer, the approach is what is wrong, and one more patch does not put it right.",
-    "Where they answer that it goes on, correct what fails, commit and run `honsha review`: the count of the failed rounds begins anew.",
+    "Where they answer that it goes on, correct what fails, commit and run `honsha review`: the next stop is three more failed rounds away.",
   ])
     log(line);
 }

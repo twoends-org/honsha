@@ -268,6 +268,7 @@ test("the stop says how much the change grew, what to tell the person and the th
   );
   assert.match(told, /^- a smaller change: say what goes out of it;\n- going on as it is;\n- giving it up\.$/m);
   assert.match(told, /the approach is what is wrong/);
+  assert.match(told, /run `honsha review`: the next stop is three more failed rounds away\.$/m);
 });
 
 test("after a round that failed, and no other, the author is told to look at the corrections before the next", () => {
@@ -312,6 +313,18 @@ test("a round is timed to the last answer of its reviewers, however late and by 
   assert.equal(round?.round, 1);
   assert.ok(Math.abs(Number(round.took) - 90_000) <= 1000, String(round.took));
   assert.equal(round.at, new Date((packed + 90) * 1000).toISOString());
+});
+
+test("the stop is said also where git no longer holds the commit of a round", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
+  runReview(repository);
+  const kept = roundFile(repository, 1, "meta.json");
+  const meta = JSON.parse(readFileSync(kept, "utf8")) as object;
+  writeFileSync(kept, JSON.stringify({ ...meta, head: "f".repeat(40) }));
+  const told = record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  assert.match(told, /^3 rounds in a row have failed\. Stop here/m);
+  assert.match(told, /^The change against its base: a size not known in round 1; 3 files changed, .+ in round 3\.$/m);
 });
 
 test("a review that records the third round that failed stops there, and builds the next one when it is run again", () => {

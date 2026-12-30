@@ -8,6 +8,7 @@ import { test } from "node:test";
 import { mustGit } from "../../base/git.ts";
 import { projectAt } from "../../base/project.ts";
 import { commitFile, isolateGit } from "../../base/testing.ts";
+import module from "./module.ts";
 import { plainProject } from "./plain-testing.ts";
 import { capture, head, record, runReview } from "./review-testing.ts";
 import { reviewAsk } from "./rounds.ts";
@@ -98,13 +99,16 @@ test("the patch of each commit is given where the commits go out, and not where 
   }
 });
 
-test("a round that failed is followed by another once the change is corrected, however many there are", () => {
+test("a round that failed is followed by another once the change is corrected, also past the stop at the third", () => {
   const { repository } = plainProject();
   ask(repository, "Greet.\n\n1. It greets.");
+  const rules = module.rules?.(projectAt(repository)) ?? [];
+  assert.match(rules.join("\n"), /round after round until one passes or a command says to stop\.$/m);
   commitFile(repository, "src.txt", "one\n");
   for (const round of [1, 2, 3, 4]) {
     assert.match(runReview(repository), new RegExp(`Round ${round}, on commit`));
-    record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+    const told = record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+    assert.equal(/^3 rounds in a row have failed\. Stop here/m.test(told), round === 3);
     assert.throws(() => runReview(repository), /failed, and neither the change nor what is asked of it is different/);
     commitFile(repository, "src.txt", `${round} corrected\n`);
   }

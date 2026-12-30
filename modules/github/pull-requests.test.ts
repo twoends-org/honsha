@@ -33,6 +33,7 @@ test("the last pull request of the branch is open, merged or closed, with its la
       "repos/{owner}/{repo}/pulls?state=all&sort=created&direction=desc&per_page=100&base=main&head={owner}:work%2F0007-add-login",
     ],
   );
+  assert.match(asked[0]?.[2] ?? "", /own: \(\.head\.repo\.id == \.base\.repo\.id\)/);
 });
 
 test("a pull request whose branch is in a copy of the repository is passed over", () => {

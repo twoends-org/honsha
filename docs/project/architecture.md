@@ -156,7 +156,7 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   so a check that would have failed too is seen a round later. After each that fails, the command has the session look
   again at its own corrections before the next. At each third one in a row it has the session stop and ask the person
   whether the change is made smaller, goes on or is given up. Nothing keeps their answer: a round that follows is the sign
-  of it, and the count goes on from there.
+  of it, and the next stop comes three failed rounds later.
 - **An assessment** goes as a review does, on the whole project, in a change that holds its reports: `honsha assess`, then
   `honsha assess record`. **A review of the upkeep** has the session judge the lines of `honsha upkeep`, which each module
   gives. Only the person starts one. Its skill, and no command, has it end: three corrections at most, each of which stops

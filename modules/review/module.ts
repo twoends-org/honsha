@@ -29,7 +29,7 @@ const review: Module = {
     ...(isKept(project)
       ? []
       : [
-          "End no change that was not reviewed: `honsha review ask`, then `honsha review`, round after round until one passes.",
+          "End no change that was not reviewed: `honsha review ask`, then `honsha review`, round after round until one passes or a command says to stop.",
         ]),
     ...(publishes(project) ? [OTHERS_FIRST] : []),
   ],

@@ -102,9 +102,11 @@ At that stop correct nothing more and push nothing. Tell the person how many rou
 the work grew: its size, which the command gives, the paths that it writes beyond `Writes:`, and what it does beyond the
 plan. Put the three ways to them, with the one that you recommend, and stop:
 
-- **A smaller work**: say what goes out of it. On their yes write the Scope, the criteria and the plan again, with what they
-  decided and its day after `Approved:`, and take out of the change what no longer belongs to it. What goes out is written
-  under "Left over", unless it is of the security.
+- **A smaller work**: say what goes out of it. Where they choose it, write the Scope, the criteria and the plan again, and
+  show them as section 4 says: only their yes to that text goes after `Approved:`. Then take out of the change what no longer
+  belongs to it, and write it under "Left over". Where what goes out corrects anything of the security, do none of this, since the
+  commits of this branch would show it: leave the branch as it is, never pushed, and make what stays as a new work from the
+  default branch, with nothing of the rest in its commits or in its file. Tell the person of the rest in the session alone.
 - **Going on as it is**: correct, commit and run `honsha review`.
 - **Giving it up**: the branch and its commits stay as they are, and are never pushed.
 
