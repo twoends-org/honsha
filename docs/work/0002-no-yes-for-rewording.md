@@ -1,10 +1,12 @@
 # 0002 Ask no yes before the push for a reworded plan or a weak point
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0002-no-yes-for-rewording
 - Reference: entry 0017
 - Opened: 2026-12-30T14:02+01:00
+- Closed: 2026-12-30T14:40+01:00
+- Development: 0h 36m
 
 ## Intent
 
@@ -119,8 +121,22 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 72592ba: reviewer pass (3 low); security-reviewer pass; the checks failed
+- Round 2, on 3aefc6e: reviewer fail (1 medium, 2 low); security-reviewer pass
+- Round 3, on 4973a1b: reviewer pass; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`, or in the one merged before it). Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: `review/0002-no-yes-for-rewording/security-reviewer-report.md`.
 
 ### Verification
 
-<written by `honsha work close`>
+- gitleaks: no secret in the change's commits
+- `pnpm check`: passed
+- `node dev/linux.ts`: passed
+- `node --test --test-reporter=dot "**/*.windows.test.ts"`: passed
+- `verify` took 1m 52s, on the machine that ran it
+- coverage: the tests run 100% of the 14 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: `modules/flow/close.test.ts`, `modules/review/review-record.test.ts`
+- changed since the plan was approved, in commit a33c930: Acceptance criteria
+
+Verified on commit 4973a1b by `honsha work check`, and closed on 2026-12-30 by `honsha work close`.
