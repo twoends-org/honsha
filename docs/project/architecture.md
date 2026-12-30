@@ -193,6 +193,12 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 - A start of a program costs about a tenth of a second on Windows, and a session waits for each: what git answers on the
   commits and the refs is asked once in a process, until it starts a program that may change them (`reading` in
   `base/programs.ts`).
+- A command asks the host each thing once, and two things at the same moment at most: GitHub takes a hundred at once from
+  one account, whatever it runs, so twenty projects can be read side by side by two commands each. Where it refuses for a
+  limit, nothing more is asked until it can be, since GitHub may ban who goes on. No answer is kept for another command: it
+  would say who may do what, and a setting as it was before it was changed.
+- The code waits for each program that it starts, and is written so. Where two are to run at the same time, a thread starts
+  them and the command waits for it (`base/beside.ts`).
 - What asks the network has a limit of time, and counts then as failed. The checks have none: the person decides. The wait
   for the person's merge has its own.
 - A command of the profile ends, with what it started, where the `honsha` that waits for it is ended (`base/supervise.ts`).

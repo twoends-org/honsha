@@ -3,7 +3,7 @@
 
 import * as processes from "node:child_process";
 
-export type { SpawnSyncReturns } from "node:child_process";
+export type { ExecFileException, SpawnSyncReturns } from "node:child_process";
 
 const kept = new Map<string, unknown>();
 let isReading = false;

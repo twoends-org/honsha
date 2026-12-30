@@ -77,7 +77,7 @@ const security: Module = {
       confidential: true,
     },
   ],
-  upkeep: (at) => ({ project: [...project().upkeepOfDependencies(at), ...project().upkeepOfCode(at)], machine: [] }),
+  upkeep: (at) => ({ project: project().upkeepOfSecurity(at), machine: [] }),
   packages: (tree, keep) => (load("./packages.ts") as typeof import("./packages.ts")).packagesIn(tree, keep),
 };
 

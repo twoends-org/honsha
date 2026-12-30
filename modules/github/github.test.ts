@@ -95,7 +95,7 @@ const ssh = (name: string): SpawnSyncReturns<string> =>
       }) as SpawnSyncReturns<string>;
 
 const question = (host: string): [string, NodeJS.ProcessEnv] => [
-  "gh api repos/{owner}/{repo}",
+  "gh api --include repos/{owner}/{repo}",
   { GH_HOST: host, GH_REPO: "me/hello", GH_DEBUG: "0" },
 ];
 
@@ -107,7 +107,7 @@ test("the questions are of the repository of `origin`, whatever other remotes th
     told.push([[...command, args[0]].join(" "), environment]);
     if (command[0] === "ssh") return ssh(args[0] ?? "");
     limitsMs.push(limitMs);
-    return { status: 0, stdout: "true\n", stderr: "" } as SpawnSyncReturns<string>;
+    return { status: 0, stdout: '{"private":true}\n', stderr: "" } as SpawnSyncReturns<string>;
   };
   const repository = temporaryRepository();
   mustGit(repository, "remote", "add", "upstream", "https://github.com/octo/hello.git");

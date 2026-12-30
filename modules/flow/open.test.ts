@@ -8,7 +8,8 @@ import { reviewAndCheck } from "../review/testing.ts";
 import { workCheck } from "./close.ts";
 import { workLane, workNew } from "./open.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
-import { momentOf, parseWork } from "./work-file.ts";
+import { momentOf } from "../../base/days.ts";
+import { parseWork } from "./work-file.ts";
 import { capture, open, FAILS, NOW } from "./work-testing.ts";
 import { test } from "node:test";
 

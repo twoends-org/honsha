@@ -4,7 +4,7 @@
 import { mkdirSync, writeFileSync } from "node:fs";
 import { dirname, join } from "node:path";
 import { checkedOn, forgetChecked, markChecked } from "./checked.ts";
-import { dayOf } from "../../base/days.ts";
+import { dayOf, momentOf } from "../../base/days.ts";
 import { mustPassGates } from "../../base/gates.ts";
 import { askingOrigin, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
@@ -20,7 +20,6 @@ import { awaitMerge } from "./published.ts";
 import {
   closeWork,
   isClosed,
-  momentOf,
   parseWork,
   pullRequestText,
   reopenWork,

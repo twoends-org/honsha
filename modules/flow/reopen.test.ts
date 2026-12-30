@@ -15,7 +15,8 @@ import { NOT_READY, workCheck, workClose, workReopen } from "./close.ts";
 import { recordClose } from "./closed.ts";
 import { workLane } from "./open.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
-import { momentOf, parseWork } from "./work-file.ts";
+import { momentOf } from "../../base/days.ts";
+import { parseWork } from "./work-file.ts";
 import { capture, open, LATER, NOW, PASSES } from "./work-testing.ts";
 import { test } from "node:test";
 

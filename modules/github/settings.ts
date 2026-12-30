@@ -3,15 +3,7 @@
 import { type Answer, type Ask, errorOf, unknownBy } from "../../base/host.ts";
 import { isObject } from "../../base/json.ts";
 import type { NotDone, Rule, Said, Setting, Settings, Unknown } from "../../base/module.ts";
-
-/** gh itself writes in this address the repository that it is told of (`namedBy` in `github.ts`). */
-export const REPOSITORY = "repos/{owner}/{repo}";
-
-/**
- * The `--jq` of an answer that is a list. That of an object would list its values, or count them, so that an empty one
- * passed for an empty list. Of what is no list gh prints `false`, which nobody here takes for an answer.
- */
-export const ofList = (filter: string): string => `if type == "array" then ${filter} else false end`;
+import { eitherOf, OF_REPOSITORY, ofList, parsed, type Remembering, remembering, REPOSITORY } from "./questions.ts";
 
 /** GitHub gives a hundred in one answer, and the whole count beside them. */
 export const MOST = 100;
@@ -68,7 +60,7 @@ export function either<Yes extends string, No extends string>(answer: Answer, ye
 }
 
 export const readersBy = (ask: Ask): Said<"anyone" | "some"> =>
-  either(ask([REPOSITORY, "--jq", ".private"]), "some", "anyone");
+  eitherOf(ask(OF_REPOSITORY), "private", "some", "anyone");
 
 /** `refused` where the repository's plan leaves it out, which GitHub says in these words. */
 function notDone(answer: Answer): NotDone {
@@ -78,43 +70,11 @@ function notDone(answer: Answer): NotDone {
 
 const known = (why: NotDone): Unknown => ("refused" in why ? { unknown: why.refused } : why);
 
-/** Undefined where gh ended with an error or printed no JSON. */
-export function parsed(answer: Answer): unknown {
-  if (answer.status !== 0) return undefined;
-  try {
-    return JSON.parse(answer.stdout);
-  } catch {
-    return undefined;
-  }
-}
-
 const isTexts = (value: unknown): value is string[] =>
   Array.isArray(value) && value.every((each) => typeof each === "string");
 
-/** Several settings read the same answer, so each question is asked once, until something is written. */
-function remembering(ask: Ask): { read: (...args: string[]) => Answer; write: Ask; forget: () => void } {
-  const kept = new Map<string, Answer>();
-  return {
-    read(...args) {
-      const key = JSON.stringify(args);
-      const answer = kept.get(key) ?? ask(args);
-      kept.set(key, answer);
-      return answer;
-    },
-    write(args, input) {
-      kept.clear();
-      return ask(args, input);
-    },
-    forget: () => kept.clear(),
-  };
-}
-
-type Remembering = ReturnType<typeof remembering>;
-
-const ADMINISTERS = ".permissions.admin";
-
 const administers = ({ read }: Remembering): Said<"yes" | "no"> =>
-  either(read(REPOSITORY, "--jq", ADMINISTERS), "yes", "no");
+  eitherOf(read(...OF_REPOSITORY), "admin", "yes", "no");
 
 const HIDDEN: Unknown = {
   unknown: "GitHub shows it to whoever administers the repository, and not to gh's user",
@@ -144,12 +104,13 @@ const WAITS_MS = [500, 1000, 2000, 2000];
 
 const sleep = (ms: number): void => void Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
 
-function settling<S extends Setting>(host: Remembering, setting: S, pause: (ms: number) => void): S {
+function settling<S extends Setting>(host: Remembering, setting: S, begin: () => void, pause: (ms: number) => void): S {
   const { read, write } = setting;
   let taken = false;
   return {
     ...setting,
     read() {
+      begin();
       let is = read();
       for (const ms of taken ? WAITS_MS : []) {
         if (is !== "no") break;
@@ -175,12 +136,11 @@ const SQUASH = {
   squash_merge_commit_title: "PR_TITLE",
 };
 const DELETION = { delete_branch_on_merge: true };
-const FIELDS = `{${Object.keys({ ...SQUASH, ...DELETION }).join(",")}}`;
 
 function ofRepository(host: Remembering, wanted: Record<string, boolean | string>): Setting {
   return {
     read() {
-      const answer = host.read(REPOSITORY, "--jq", FIELDS);
+      const answer = host.read(...OF_REPOSITORY);
       const held = parsed(answer);
       if (!isObject(held)) return notDone(answer);
       // GitHub leaves these fields out of its answer to a user who may not write in the repository.
@@ -306,7 +266,9 @@ function classicOf(host: Remembering, branch: string): { protection: Record<stri
   const why = notDone(answer);
   if (/\bBranch not protected\b/i.test(errorOf(answer))) return { protection: null };
   // Only an administrator reads the protection; whether there is any, everyone who reads the repository does.
-  if (either(read(at, "--jq", ".protected"), "yes", "no") === "no") return { protection: null };
+  const said = read(at, "--jq", ".protected");
+  if (said.why !== undefined) return unknownBy(said);
+  if (either(said, "yes", "no") === "no") return { protection: null };
   return "unknown" in why && /\bHTTP 404\b/.test(errorOf(answer)) && administers(host) === "no" ? HIDDEN : why;
 }
 
@@ -325,11 +287,15 @@ function givenIn(value: unknown): Given | null {
   return names === null ? null : { names, ruleset_id: ruleset_id as number, ruleset_source_type };
 }
 
+const rulesQuestion = (branch: string): string[] => [
+  `${REPOSITORY}/rules/branches/${encodeURIComponent(branch)}?per_page=100`,
+  "--jq",
+  ofList(`[.[] | {type, ruleset_id, ruleset_source_type, checks: [.parameters.${CHECKS}[]?.context]}]`),
+];
+
 /** From every ruleset in force, those of the repository's organisation among them. */
 function rulesOf({ read }: Remembering, branch: string): Given[] | NotDone {
-  const at = `${REPOSITORY}/rules/branches/${encodeURIComponent(branch)}?per_page=100`;
-  const contexts = `checks: [.parameters.${CHECKS}[]?.context]`;
-  const answer = read(at, "--jq", ofList(`[.[] | {type, ruleset_id, ruleset_source_type, ${contexts}}]`));
+  const answer = read(...rulesQuestion(branch));
   const listed = parsed(answer);
   const rules = Array.isArray(listed) ? listed.map(givenIn) : [null];
   return rules.every((rule) => rule !== null) ? rules : notDone(answer);
@@ -503,25 +469,36 @@ export const saysOff = (list: Answer): boolean =>
  * `rights` tells the two apart. To that user `list` tells: GitHub gives it only where the alerts are on, and says so
  * where they are off.
  */
-export function warningsBy(alerts: Answer, rights: () => Answer, list: () => Answer): "yes" | "no" | NotDone {
+export function warningsBy(
+  alerts: Answer,
+  rights: () => Said<"yes" | "no">,
+  list: () => Answer,
+): "yes" | "no" | NotDone {
   // GitHub says that they are on by an answer that holds nothing.
   if (alerts.status === 0) return alerts.stdout.trim() === "" ? "yes" : unknownBy(alerts);
   const why = notDone(alerts);
   if ("refused" in why || !/\bHTTP 404\b/.test(errorOf(alerts))) return why;
-  const rightsSay = either(rights(), "yes", "no");
+  const rightsSay = rights();
   if (rightsSay === "yes") return "no";
   const listed = list();
   if (listed.status === 0) return /^\d+$/.test(listed.stdout.trim()) ? "yes" : unknownBy(listed);
   if (saysOff(listed)) return "no";
+  if (listed.why !== undefined) return unknownBy(listed);
   const hides = 'GitHub answers "not found" to a user who does not administer the repository, and';
   if (rightsSay === "no") return { unknown: `${hides} gh's user does not`, shownTo: "administrators" };
   return { unknown: `${hides} whether gh's user does is not known: ${rightsSay.unknown}` };
 }
 
-export function settingsBy(ask: Ask, branch: string, checks: string[] = [], pause = sleep): Settings {
-  const host = remembering(ask);
+/** The first setting that is read has asked together what each of them begins with. */
+export function settingsBy(ask: Ask | Remembering, branch: string, checks: string[] = [], pause = sleep): Settings {
+  const host = "read" in ask ? ask : remembering(ask);
   const alerts = `${REPOSITORY}/vulnerability-alerts`;
-  const settled = <S extends Setting>(setting: S): S => settling(host, setting, pause);
+  let hasBegun = false;
+  const begin = (): void => {
+    if (!hasBegun) host.ahead([OF_REPOSITORY, rulesQuestion(branch), [alerts]]);
+    hasBegun = true;
+  };
+  const settled = <S extends Setting>(setting: S): S => settling(host, setting, begin, pause);
   return {
     squash: settled(ofRepository(host, SQUASH)),
     deletion: settled(ofRepository(host, DELETION)),
@@ -532,7 +509,7 @@ export function settingsBy(ask: Ask, branch: string, checks: string[] = [], paus
       read: () =>
         warningsBy(
           host.read(alerts),
-          () => host.read(REPOSITORY, "--jq", ADMINISTERS),
+          () => administers(host),
           () => host.read(`${REPOSITORY}/dependabot/alerts?per_page=1`, "--jq", ofList("length")),
         ),
       write: () => send(host, "PUT", alerts),

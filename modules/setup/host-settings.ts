@@ -17,11 +17,15 @@ const APPLY_SECONDS = 60;
 export const BETWEEN =
   "between two reviews of the upkeep nothing else tells of a vulnerability that is found in a dependency the project holds already";
 
-interface Wanted {
+/** A setting that the plugin wants of the host, in words. */
+interface Point {
   key: keyof Settings;
-  setting: Setting | Rule;
   name: string;
   without: string;
+}
+
+interface Wanted extends Point {
+  setting: Setting | Rule;
 }
 
 interface State {
@@ -32,13 +36,13 @@ interface State {
   day?: string;
 }
 
-export function wantedOf({ warnings }: Pick<Host, "warnings">, project: Project, asked: Asking): Wanted[] {
+/** What the plugin wants there of this project, with nothing asked. */
+export function pointsOf({ warnings }: Pick<Host, "warnings">, project: Project): Point[] {
   const { profile } = project;
   const branch = `\`${profile.defaultBranch}\``;
   const on = modulesOn(profile);
   const checks = awaitedChecks(project);
-  const settings = asked.settings(profile.defaultBranch, checks);
-  const words: Record<keyof Settings, Pick<Wanted, "name" | "without">> = {
+  const words: Record<keyof Settings, Omit<Point, "key">> = {
     squash: {
       name: "the merge by a squash alone, under the title of the pull request",
       without: `a merge can bring each commit of a branch into ${branch}, under any title`,
@@ -65,11 +69,12 @@ export function wantedOf({ warnings }: Pick<Host, "warnings">, project: Project,
     ...(on.some(({ pullRequests }) => pullRequests === true) ? [] : (["pullRequest"] as const)),
     ...(checks.length > 0 ? [] : (["checks"] as const)),
   ]);
-  return OF_THE_HOST.filter((each) => !unasked.has(each)).map((key) => ({
-    key,
-    setting: settings[key],
-    ...words[key],
-  }));
+  return OF_THE_HOST.filter((each) => !unasked.has(each)).map((key) => ({ key, ...words[key] }));
+}
+
+export function wantedOf(host: Pick<Host, "warnings">, project: Project, asked: Asking): Wanted[] {
+  const settings = asked.settings(project.profile.defaultBranch, awaitedChecks(project));
+  return pointsOf(host, project).map((each) => ({ ...each, setting: settings[each.key] }));
 }
 
 /** Logs each setting that the person gave up and leaves it out, so that no run sets it. */

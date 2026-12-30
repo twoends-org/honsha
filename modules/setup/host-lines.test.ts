@@ -1,7 +1,7 @@
 import assert from "node:assert/strict";
-import { unknownHostLines, projectLines, readersLine } from "./host-lines.ts";
+import { unaskedLines, unknownHostLines, projectLines, readersLine } from "./host-lines.ts";
 import { type Pipeline, pipelineLine } from "../quality/pipeline.ts";
-import { asker, HOST_SECONDS, isPipeline, spawner, unknownBy } from "../../base/host.ts";
+import { asker, HOST_SECONDS, hostOf, isPipeline, spawner, unknownBy } from "../../base/host.ts";
 import type { SpawnSyncReturns } from "../../base/programs.ts";
 import { mustGit } from "../../base/git.ts";
 import { type Project, projectAt } from "../../base/project.ts";
@@ -235,6 +235,16 @@ test("a command that holds a backquote is shown whole as code", () => {
     "ok       a pipeline of the repository names `` echo `date` ``, by its text alone: what it runs is seen on the host",
   ]);
   assert.match(pipelineLine([command], [yaml("- run: other\n")], [])[0] ?? "", /none names `` echo `date` `` as the/);
+});
+
+test("without the host its module is not asked, not even to begin", () => {
+  const known = hostOf({ provider: "github" }) ?? assert.fail("GitHub is no host");
+  const host = { ...known, asked: () => assert.fail("the host is asked") };
+  const lines = unaskedLines(host, projectAt(joinedProject({ provider: "github", publishChecks: ["check"] })));
+  assert.equal(lines.length, 6);
+  // A host that nobody can ask says what it said before.
+  const other = projectAt(joinedProject({ provider: "other" }));
+  assert.deepEqual(projectLines(other, false), projectLines(other));
 });
 
 const never = (): Readers => assert.fail("no host is asked");

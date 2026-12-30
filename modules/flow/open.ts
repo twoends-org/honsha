@@ -3,6 +3,7 @@
 
 import { mkdirSync, readdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { momentOf } from "../../base/days.ts";
 import { cardsOf } from "../../base/cards.ts";
 import { kindIn, refuseLink } from "../../base/files.ts";
 import { git, hasBranch, mustGit, tryGit } from "../../base/git.ts";
@@ -19,7 +20,6 @@ import {
   isClosed,
   isLane,
   LANES,
-  momentOf,
   nameOfBranch,
   NOT_IN_QUICK,
   parseWork,

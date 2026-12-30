@@ -3,8 +3,10 @@
 import { git } from "../../base/git.ts";
 import { type Answer, type Ask, asker, spawner, unknownBy } from "../../base/host.ts";
 import type { Asking, Proposal } from "../../base/module.ts";
-import { alertsBy, codeAlertsBy } from "./alerts.ts";
+import { alertsBy, codeAlertsBy, FIRST_OF_ALERTS } from "./alerts.ts";
+import { limits } from "./limits.ts";
 import { failedChecksBy, pullRequestBy } from "./pull-requests.ts";
+import { remembering } from "./questions.ts";
 import { checkBy, readersBy, settingsBy } from "./settings.ts";
 
 /** A GitHub Enterprise server is known only by a name that says so, as `github.example.com`. */
@@ -74,20 +76,30 @@ function named(root: string, start: typeof spawner): Named {
  */
 const QUIET = { GH_DEBUG: "0" };
 
-export function asked(root: string, seconds?: number, start = spawner): Asking {
+/** Of this process: a command that asks from time to time holds to what GitHub refused before. */
+const LIMITS = limits();
+
+export function asked(root: string, seconds?: number, start = spawner, held = LIMITS): Asking {
   const origin = named(root, start);
   const ask: Ask =
     "why" in origin
       ? (): Answer => ({ status: null, stdout: "", stderr: "", why: origin.why })
-      : asker(start(["gh", "api"], root, { ...origin, ...QUIET }), seconds);
+      : asker(start(["gh", "api", "--include"], root, { ...origin, ...QUIET }), seconds, held);
+  const host = remembering(ask);
+  const once: Ask = (args) => host.read(...args);
+  /** Who asks for the one asks for the other too: it is the review of the upkeep. */
+  const ofAlerts = (): Ask => {
+    host.ahead(FIRST_OF_ALERTS);
+    return once;
+  };
   return {
-    readers: () => readersBy(ask),
-    settings: (branch, checks) => settingsBy(ask, branch, checks),
-    check: (commit, name) => checkBy(ask, commit, name),
-    pullRequest: (branch, base) => pullRequestBy(ask, branch, base),
-    failedChecks: (commit) => failedChecksBy(ask, commit),
-    vulnerabilities: () => alertsBy(ask),
-    codeAlerts: () => codeAlertsBy(ask, new Date()),
+    readers: () => readersBy(once),
+    settings: (branch, checks) => settingsBy(host, branch, checks),
+    check: (commit, name) => checkBy(once, commit, name),
+    pullRequest: (branch, base) => pullRequestBy(once, branch, base),
+    failedChecks: (commit) => failedChecksBy(once, commit),
+    vulnerabilities: () => alertsBy(ofAlerts()),
+    codeAlerts: () => codeAlertsBy(ofAlerts(), new Date()),
   };
 }
 

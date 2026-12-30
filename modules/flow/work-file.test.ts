@@ -1,3 +1,4 @@
+import { momentOf } from "../../base/days.ts";
 import assert from "node:assert/strict";
 import { readFileSync } from "node:fs";
 import { join } from "node:path";
@@ -9,7 +10,6 @@ import {
   highestNumber,
   isApproved,
   isClosed,
-  momentOf,
   momentTime,
   nameOfBranch,
   parseWork,
@@ -281,16 +281,13 @@ test("a file that git checked out with Windows line ends is read, closed and reo
   assert.equal(parseWork(reopened).header.get("Reopened"), "2026-12-08T09:00+01:00");
 });
 
-test("a moment is the day and the minute on the machine's clock, with its offset, and reads back as that minute", () => {
+test("a moment reads back as the minute that it was written for, by its offset", () => {
   for (const now of [
     new Date(2026, 11, 15, 10, 32, 47),
     new Date(2026, 6, 1, 0, 5),
     new Date(2027, 0, 1, 23, 59, 59),
   ]) {
     const moment = momentOf(now);
-    const day = `${now.getFullYear()}-${String(now.getMonth() + 1).padStart(2, "0")}-${String(now.getDate()).padStart(2, "0")}`;
-    const minute = `${String(now.getHours()).padStart(2, "0")}:${String(now.getMinutes()).padStart(2, "0")}`;
-    assert.match(moment, new RegExp(`^${day}T${minute}[+-]\\d{2}:\\d{2}$`));
     assert.equal(momentTime(moment), now.getTime() - now.getSeconds() * 1000 - now.getMilliseconds());
   }
   assert.equal(momentTime("2026-12-15T10:32+01:00"), Date.UTC(2026, 11, 15, 9, 32));

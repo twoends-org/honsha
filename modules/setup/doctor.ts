@@ -1,6 +1,7 @@
 // `honsha doctor`: says what the plugin finds on this machine and in this project, and places the git hooks that are
 // missing or old; it installs no tool. With `--read-only` it writes nothing in the project, and with `--json` it says
-// one object, for another program.
+// one object, for another program. With `--project` it leaves the machine out, and with `--without-host` it asks the
+// repository's host nothing.
 
 import { existsSync } from "node:fs";
 import { join } from "node:path";
@@ -105,6 +106,8 @@ function newerLines(today: string, plugin: string, home: string, ask?: (address:
 interface Options {
   /** Whether it may place the git hooks: without, it changes nothing in the project. */
   writes?: boolean;
+  looksAtMachine?: boolean;
+  asksHost?: boolean;
   json?: boolean;
   home?: string;
   today?: string;
@@ -115,24 +118,41 @@ interface Options {
 export const doctor = (folder: string, log: Log, { json = false, ...options }: Options = {}): void =>
   reported(log, json, (report) => look(folder, report, options));
 
+function sayPlugin(say: Report["say"], newer: string[], plugin: string): void {
+  for (const line of [pluginLine(plugin), ...newer]) say({ line, about: "plugin" });
+  const node = process.versions.node;
+  say({ line: `ok       Node.js ${node}`, about: "tool", name: "Node.js", version: node });
+}
+
 function look(
   folder: string,
   report: Report,
-  { writes = true, home = homeFolder(), today = dayOf(new Date()), plugin = PLUGIN_ROOT, ask }: Omit<Options, "json">,
+  {
+    writes = true,
+    looksAtMachine = true,
+    asksHost = true,
+    home = homeFolder(),
+    today = dayOf(new Date()),
+    plugin = PLUGIN_ROOT,
+    ask,
+  }: Omit<Options, "json">,
 ): void {
   const { say } = report;
   const root = findProjectRoot(folder);
-  report.machine();
-  for (const line of [pluginLine(plugin), ...newerLines(today, plugin, home, ask)]) say({ line, about: "plugin" });
-  const node = process.versions.node;
-  say({ line: `ok       Node.js ${node}`, about: "tool", name: "Node.js", version: node });
-  const hasGit = tool(GIT, say);
+  if (looksAtMachine) {
+    report.machine();
+    sayPlugin(say, newerLines(today, plugin, home, ask), plugin);
+  }
+  // Where the machine is not looked at, git itself says that it cannot be started.
+  const hasGit = !looksAtMachine || tool(GIT, say);
   if (root !== null && !hasGit) throw new Error("git is missing");
   // Where the profile cannot be read, every module still says its lines on the machine, before the error ends the run.
   const project = root === null ? null : read(() => projectAt(folder));
   const on = project === null || "why" in project ? allModules() : modulesOn(project.profile);
-  for (const each of on.flatMap(({ tools }) => tools ?? [])) tool(each, say);
-  for (const line of on.flatMap((module) => module.doctor?.machine?.(home) ?? [])) say(line);
+  if (looksAtMachine) {
+    for (const each of on.flatMap(({ tools }) => tools ?? [])) tool(each, say);
+    for (const line of on.flatMap((module) => module.doctor?.machine?.(home) ?? [])) say(line);
+  }
 
   if (project === null || root === null) {
     report.nowhere(folder);
@@ -153,7 +173,7 @@ function look(
     if (state === "not-a-repository") return;
   }
   const lines = withoutGivenUp(
-    on.flatMap((module) => module.doctor?.project?.(project, today) ?? []),
+    on.flatMap((module) => module.doctor?.project?.(project, today, asksHost) ?? []),
     project,
   );
   for (const line of lines) say(line);

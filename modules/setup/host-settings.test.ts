@@ -410,7 +410,11 @@ test("a record that cannot be read is said, stops nothing, and the next run writ
       broken,
     );
   }
-  assert.match(projectLines(projectAt(project)).join("\n"), /^wrong {4}what was seen of the host's settings: /m);
+  for (const asksHost of [true, false])
+    assert.match(
+      projectLines(projectAt(project), asksHost).join("\n"),
+      /^wrong {4}what was seen of the host's settings: /m,
+    );
   seenOn(project, hostWith({}), "2026-12-27");
   assert.equal(said(showSettings, project, hostWith({}).hostFor).lines.length, 5);
 });

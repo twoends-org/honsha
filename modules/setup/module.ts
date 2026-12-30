@@ -27,9 +27,9 @@ const setup: Module = {
   documents: ["docs/project"],
   start: (at) => (load("./topics.ts") as typeof import("./topics.ts")).topicsLine(at),
   doctor: {
-    project: (at) => [
+    project: (at, _, asksHost) => [
       ...(load("./standard.ts") as typeof import("./standard.ts")).standardLines(at),
-      ...(load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at),
+      ...(load("./host-lines.ts") as typeof import("./host-lines.ts")).projectLines(at, asksHost),
     ],
   },
   keys: KEYS,
@@ -102,15 +102,25 @@ const setup: Module = {
     },
     {
       name: "doctor",
-      takes: "[--read-only] [--json]",
+      takes: "[--read-only] [--project] [--without-host] [--json]",
       summary:
-        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old; with --read-only it says so of them and changes nothing in the project. With --json, it says it as one object, for another program.",
+        "Say which tools the plugin finds on this machine and what this project lacks, by each module that is on, with how to install what is missing; of a project on a host that it knows, how its settings stand and whether the profile says who can read it. It places the plugin's git hooks where they are missing or old; with --read-only it says so of them and changes nothing in the project. With --project it looks at nothing of the machine; with --without-host it asks the repository's host nothing, and says so of each thing that it does not know then. With --json, it says it as one object, for another program.",
       run(args, folder, log) {
         const { values } = parseArgs({
           args,
-          options: { "read-only": { type: "boolean" }, json: { type: "boolean" } },
+          options: {
+            "read-only": { type: "boolean" },
+            project: { type: "boolean" },
+            "without-host": { type: "boolean" },
+            json: { type: "boolean" },
+          },
         });
-        const options = { writes: values["read-only"] !== true, json: values.json === true };
+        const options = {
+          writes: values["read-only"] !== true,
+          looksAtMachine: values.project !== true,
+          asksHost: values["without-host"] !== true,
+          json: values.json === true,
+        };
         (load("./doctor.ts") as typeof import("./doctor.ts")).doctor(folder, log, options);
       },
     },

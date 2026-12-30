@@ -2,7 +2,7 @@
 // it is tested without a repository. Its headings are in English whatever the project's language, since this file reads
 // them.
 
-import { dayOf, two } from "../../base/days.ts";
+import { two } from "../../base/days.ts";
 import { fencesIn } from "../../base/markdown.ts";
 
 export const LANES = ["quick", "standard", "planned"] as const;
@@ -342,12 +342,6 @@ export function isClosed(text: string): boolean {
 // opened before the plugin wrote moments holds a day alone, which is no moment.
 const MOMENT = /^(\d{4})-(\d{2})-(\d{2})T(\d{2}):(\d{2})([+-])(\d{2}):(\d{2})$/;
 const MINUTE = 60_000;
-
-export function momentOf(now: Date): string {
-  const offset = -now.getTimezoneOffset();
-  const zone = `${offset < 0 ? "-" : "+"}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
-  return `${dayOf(now)}T${two(now.getHours())}:${two(now.getMinutes())}${zone}`;
-}
 
 /** In milliseconds, or null for a text that is no moment of the calendar and the clock. */
 export function momentTime(text: string): number | null {
