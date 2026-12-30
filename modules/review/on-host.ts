@@ -4,10 +4,10 @@
 import { askingOrigin, git, mustGit, withoutCredentials } from "../../base/git.ts";
 import { hostOf } from "../../base/host.ts";
 import type { Host } from "../../base/module.ts";
+import { pause } from "../../base/programs.ts";
 import type { Log, Project } from "../../base/project.ts";
 import { asCode } from "../../base/text.ts";
 import { checksToPass, settingsOf } from "./settings.ts";
-import { pause } from "./state.ts";
 
 /** The commit that this clone has on such a branch of origin's. */
 const PASSING = "refs/honsha/passing";

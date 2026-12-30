@@ -100,3 +100,10 @@ export function isThere(pid: number): boolean {
 export function hostEnvironment(): NodeJS.ProcessEnv {
   return { ...process.env, [VARIABLE]: HOST_SAYS };
 }
+
+/** Gives how many milliseconds went by, which are more where the machine slept meanwhile. */
+export function pause(ms: number): number {
+  const from = Date.now();
+  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
+  return Date.now() - from;
+}

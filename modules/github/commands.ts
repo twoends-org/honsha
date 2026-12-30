@@ -161,7 +161,9 @@ function mayRun(words: string[], group: string | undefined, action: string | und
  * all of `gh auth` is `account`: gh may hold the person's own beside the one of the sessions, and a token that is
  * printed gives an account to whoever has it.
  */
-export function refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null {
+export function refuses(
+  words: string[],
+): "merges" | "approves" | "settings" | "account" | "follows" | "unlisted" | null {
   const [group, action] = groupAndAction(words);
   if (mayRun(words, group, action)) return null;
   if (group === "pr" && action === "merge") return "merges";
@@ -170,5 +172,7 @@ export function refuses(words: string[]): "merges" | "approves" | "settings" | "
   if (group === "auth") return "account";
   if (group === "secret" || (group === "repo" && /^(edit|rename|archive|unarchive|delete)$/.test(action ?? "")))
     return "settings";
+  // `gh event listen` makes a subscription on the host.
+  if (group === "event") return "follows";
   return "unlisted";
 }

@@ -44,6 +44,19 @@ test("in a project a command that is the person's alone is refused with code 2 a
   assert.deepEqual(shell(repository, undefined), { status: 0, errors: "" });
 });
 
+test("a command that waits for the host is refused with the plugin's own, where a module that is on has one", () => {
+  const repository = temporaryRepository();
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "provider": "github"}\n');
+  const { status, errors } = shell(repository, "gh event listen");
+  assert.equal(status, 2);
+  assert.match(errors, /: run `honsha work wait` in the background/);
+  commitFile(repository, "honsha.json", '{"defaultBranch": "main", "provider": "github", "modulesOff": ["flow"]}\n');
+  const off = shell(repository, "gh event listen");
+  assert.equal(off.status, 2);
+  assert.match(off.errors, /is not on the list of what a session runs/);
+  assert.doesNotMatch(off.errors, /honsha work/);
+});
+
 test("git is not asked whether the folder is a repository where a `.git` lies beside the profile", () => {
   const repository = temporaryRepository();
   commitFile(repository, "honsha.json", "{}\n");

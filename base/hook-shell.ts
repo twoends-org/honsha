@@ -17,6 +17,9 @@ interface Judge extends ShellGuard {
   isOn(root: string): boolean;
 }
 
+const followsIn = (root: string): string | null =>
+  modulesOn(guardedProject(root)).find(({ follows }) => follows !== undefined)?.follows ?? null;
+
 function judgesOf({ name, guards, host }: Module): Judge[] {
   const judges: Judge[] = [];
   if (guards?.shell !== undefined)
@@ -28,7 +31,7 @@ function judgesOf({ name, guards, host }: Module): Judge[] {
   if (program !== undefined)
     judges.push({
       program: program.name,
-      refused: ({ commands }) => hostRefusal(program, commands),
+      refused: ({ root, commands }) => hostRefusal(program, commands, () => followsIn(root)),
       isOn: (root) => guardedHost(root, name),
     });
   return judges;

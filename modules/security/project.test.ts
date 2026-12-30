@@ -31,6 +31,8 @@ const hostWith =
       readers: () => "some",
       settings: () => assert.fail("nothing calls for the settings"),
       check: () => assert.fail("nothing calls for a check"),
+      pullRequest: () => assert.fail("nothing calls for a pull request"),
+      failedChecks: () => assert.fail("nothing calls for the checks"),
       vulnerabilities: () => warned,
       codeAlerts: () => inCode,
     }),

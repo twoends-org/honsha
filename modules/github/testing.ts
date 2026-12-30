@@ -85,6 +85,7 @@ export const EXAMPLES: HostExamples = {
     "gh auth status -h github.com -t",
     "gh auth status -at",
   ],
+  follows: ["gh event listen", "gh event listen --help=false", "gh -R acme/app event listen", "gh event $ACTION"],
   unlisted: [
     "gh repo deploy-key add key.pub --allow-write",
     "gh repo deploy-key delete 7",

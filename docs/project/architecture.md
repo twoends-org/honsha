@@ -130,6 +130,12 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   which writes the review and the verification down, commits and pushes the branch. The person merges, and
   `honsha work clear` takes away what the work left and runs the commands of `publish`: those of the profile that was
   merged, once for a merge, and only in the clone where the work was closed.
+- **From the pull request to the merge** (`modules/flow/wait.ts`): where the plugin knows the host, the session runs
+  `honsha work wait` in the background and ends its turn. It asks the host each minute, and after an hour every five, and
+  ends once the pull request is merged or closed, or a check of its last commit failed and none runs any more: Claude Code
+  then wakes the session, which the command tells what comes next. A failure is told once for a commit. It ends by itself
+  after a day, or after an hour in which the host gave no answer. What a session corrects after a failed check waits for no
+  yes, as long as it stays inside the approved plan.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does
   not hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to
   the default branch as one commit, only where the checks and the last round passed on that very commit, and then runs
@@ -185,7 +191,8 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 - A start of a program costs about a tenth of a second on Windows, and a session waits for each: what git answers on the
   commits and the refs is asked once in a process, until it starts a program that may change them (`reading` in
   `base/programs.ts`).
-- What asks the network has a limit of time, and counts then as failed. The checks have none: the person decides.
+- What asks the network has a limit of time, and counts then as failed. The checks have none: the person decides. The wait
+  for the person's merge has its own.
 - A command of the profile ends, with what it started, where the `honsha` that waits for it is ended (`base/supervise.ts`).
   What began a session of its own goes on, and what runs as another user, as by `sudo`. So does, on Windows, what a
   program of Windows left running as it ended, and on macOS what began a group of its own, as `timeout` does.

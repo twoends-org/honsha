@@ -49,6 +49,8 @@ export function hostWith(
         vulnerabilities: () => [],
         codeAlerts: () => [],
         check: () => "none",
+        pullRequest: () => "none",
+        failedChecks: () => [],
         settings: () => ({
           squash: setting("squash"),
           deletion: setting("deletion"),

@@ -5,6 +5,7 @@ import { join } from "node:path";
 import { isRunning, runAlone } from "../../base/alone.ts";
 import { readRecord } from "../../base/json.ts";
 import type { Asked } from "../../base/module.ts";
+import { pause } from "../../base/programs.ts";
 import { stateFolder } from "../../base/project.ts";
 import { type Checks, isChecks, isRoundRecord, type Round } from "./report.ts";
 import { slashes } from "../../base/text.ts";
@@ -62,13 +63,6 @@ export const checksRunning = (root: string, name: string): boolean => isRunning(
 /** Two runs at once would write one log and one coverage report, and each could fail for what the other did. */
 export const runChecksAlone = <T>(root: string, name: string, run: () => T): T =>
   runAlone(runningFile(root, name), "the checks of this change are running already: wait for their end", run);
-
-/** Gives how many milliseconds went by. */
-export function pause(ms: number): number {
-  const from = Date.now();
-  Atomics.wait(new Int32Array(new SharedArrayBuffer(4)), 0, 0, ms);
-  return Date.now() - from;
-}
 
 /** Where it is there, the round failed and nobody waits for its checks. */
 export const stopFile = (root: string, name: string, round: number): string =>

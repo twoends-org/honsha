@@ -27,7 +27,15 @@ function hostWith(check: Asking["check"]): Host {
     scan: "Scan",
     holds: () => false,
     propose: () => [],
-    asked: () => ({ readers: never, vulnerabilities: never, codeAlerts: never, settings: never, check }),
+    asked: () => ({
+      readers: never,
+      vulnerabilities: never,
+      codeAlerts: never,
+      settings: never,
+      check,
+      pullRequest: never,
+      failedChecks: never,
+    }),
   };
 }
 

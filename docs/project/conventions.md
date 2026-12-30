@@ -93,8 +93,7 @@ Each opens again only where the person opens it, or on the condition said.
 - Cards of practice for a technology, a `model:` in the agents, coverage in formats other than LCOV.
 - An option that skips a check, a size threshold for the quick lane, a limit of rounds in a review, but the one that the
   skill `honsha:upkeep` sets to its own corrections.
-- A proof that the person typed their yes, a session that starts others, a watch on the pull requests: the platform and
-  the host do each of these.
+- A proof that the person typed their yes, a session that starts others: the platform and the host do each of these.
 - A sturdier shell guard, or the hunt for the rare forms that it does not read.
 - A detector of duplicates, but for the sentences that `honsha upkeep` compares.
 - A store of lessons for what is proposed to the plugin, and a list of what is left over.

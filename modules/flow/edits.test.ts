@@ -71,7 +71,10 @@ test("a lane that does not exist opens nothing", () => {
 
 test("a closed work is edited again only once it is reopened", () => {
   const closed = workFile("standard", { approved: true, status: "closed" });
-  assert.match(attempt({ work: closed }) ?? "", /is closed.*honsha work reopen/);
+  assert.match(
+    attempt({ work: closed }) ?? "",
+    /is closed.+asks for more on it, or a check of its pull request failed, `honsha work reopen`/,
+  );
   assert.equal(attempt({ work: closed, path: FILE }), null);
 });
 

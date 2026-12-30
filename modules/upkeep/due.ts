@@ -129,8 +129,8 @@ export function firstAssessment(project: Project): string[] {
   const never = standingsOf(project).filter(({ assessor, last }) => last === null && assessor.days(project) > 0);
   if (never.length === 0) return [];
   return [
-    `The project was never assessed for ${never.map(({ assessor }) => assessor.what).join(" and for ")}. Tell the person that this comes next: when`,
-    `they say that the change is merged, and unless they say no, switch to ${defaultBranch}, or to its commit where another folder has it`,
+    `The project was never assessed for ${never.map(({ assessor }) => assessor.what).join(" and for ")}. Tell the person that this comes next: once`,
+    `the change is merged, and unless they say no, switch to ${defaultBranch}, or to its commit where another folder has it`,
     `(\`git switch --detach ${defaultBranch}\`), and follow the skill \`honsha:assessment\`.`,
   ];
 }
