@@ -5,7 +5,7 @@ import { existsSync, mkdirSync, readFileSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
 import { runAlone } from "../../base/alone.ts";
 import { hostOf } from "../../base/host.ts";
-import type { Host } from "../../base/module.ts";
+import type { Asking, Host, PullRequest } from "../../base/module.ts";
 import { pause } from "../../base/programs.ts";
 import { type Log, projectAt, stateFolder } from "../../base/project.ts";
 import { asData } from "../../base/text.ts";
@@ -47,12 +47,12 @@ export function workWait(folder: string, log: Log, waiting?: Waiting): void {
  */
 function follow(root: string, host: Host, branch: string, wait: Waiting["pause"], log: Log): void {
   const its = `the pull request of ${branch}`;
-  let [waited, silent, absent] = [0, 0, 0];
-  for (;;) {
+  let [silent, absent] = [0, 0];
+  let unsaid = "";
+  for (let waited = 0; ;) {
     const every = waited < HOUR ? MINUTE : 5 * MINUTE;
     const asking = host.asked(root);
     const found = asking.pullRequest(branch);
-    let unsaid = "";
     if (found === "none") {
       if (absent >= OPENED_WITHIN)
         throw new Error(
@@ -67,37 +67,19 @@ function follow(root: string, host: Host, branch: string, wait: Waiting["pause"]
       [silent, absent] = [silent + every, 0];
     } else {
       [silent, absent] = [0, 0];
-      if (found.state === "merged") {
-        log(`merged   ${its}, on ${host.label}`);
-        log("");
-        log(
-          "Next: run `honsha work clear`, do what it prints, then tell the person that the change is merged and cleared.",
-        );
+      const failed = found.state === "open" ? asking.failedChecks(found.commit) : [];
+      const lines = endedBy(root, found, failed, `${its}, on ${host.label}`);
+      if (lines !== null) {
+        for (const line of lines) log(line);
         return;
       }
-      if (found.state === "closed") {
-        log(`closed   ${its}, on ${host.label}, with no merge`);
-        log("");
-        log(
-          "Next: tell the person, and clear nothing: the work and its branch stay as they are until they say otherwise.",
-        );
-        return;
-      }
-      const failed = asking.failedChecks(found.commit);
-      if (Array.isArray(failed) && failed.length > 0 && !wasTold(root, found.commit)) {
-        log(
-          `failed   ${failed.map((name) => asData(name)).join(", ")}, on ${host.label}, on ${found.commit.slice(0, 7)}`,
-        );
-        log("");
-        for (const line of ONCE_FAILED) log(line);
-        writeFileSync(toldFile(root), found.commit);
-        return;
-      }
-      if (typeof failed === "object" && "unknown" in failed)
-        unsaid = `, and how its checks stand is not known: ${failed.unknown}`;
+      unsaid =
+        typeof failed === "object" && "unknown" in failed
+          ? `. How its checks stand is not known: ${failed.unknown}`
+          : "";
     }
     if (waited >= ENDS_AFTER) {
-      log(`waiting  ${its} is still open on ${host.label}, after a day${unsaid}`);
+      log(`waiting  ${its} was neither merged nor closed on ${host.label} in a day, as far as it said${unsaid}`);
       log("");
       log(
         "Next: tell the person in a line that the change waits for their merge, and end your turn. Run `honsha work wait` again when they next write to you, and not before.",
@@ -107,6 +89,31 @@ function follow(root: string, host: Host, branch: string, wait: Waiting["pause"]
     wait(every);
     waited += every;
   }
+}
+
+/** What a session is told where there is something for it to do, or null. */
+function endedBy(
+  root: string,
+  { state, commit }: PullRequest,
+  failed: ReturnType<Asking["failedChecks"]>,
+  its: string,
+): string[] | null {
+  if (state === "merged")
+    return [
+      `merged   ${its}`,
+      "",
+      "Next: run `honsha work clear`, do what it prints, then tell the person that the change is merged and cleared.",
+    ];
+  if (state === "closed")
+    return [
+      `closed   ${its}, with no merge`,
+      "",
+      "Next: tell the person, and clear nothing: the work and its branch stay as they are until they say otherwise.",
+    ];
+  if (!Array.isArray(failed) || failed.length === 0 || wasTold(root, commit)) return null;
+  writeFileSync(toldFile(root), commit);
+  const names = failed.map((name) => asData(name)).join(", ");
+  return [`failed   ${names}, of ${its}, at ${commit.slice(0, 7)}`, "", ...ONCE_FAILED];
 }
 
 /** The commit of the last failure that a session was told: it may have left it to the person, and waits on. */

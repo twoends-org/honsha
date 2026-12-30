@@ -96,8 +96,8 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
 7. `pullRequest` gives the last one that was opened from a branch, also once the branch is gone there: `merged` only where
    it was merged, `closed` where it ended without that, and `none` only where the host said that there is none. See that
    the answer is of that branch. `failedChecks` gives the names of the checks that failed on a commit, once none of them
-   runs any more: `running` until then. One that somebody stopped, or that waits for a person, did not fail. `honsha work
-wait` asks both every minute, and later every five, so each is to cost the host little.
+   runs any more: `running` until then. One that somebody stopped, or that waits for a person, did not fail. Both are
+   asked every minute, and later every five, for as long as a change waits for its merge: each is to cost the host little.
 8. Name no secret and ask for none: the program has its own sign-in, which the person makes.
 9. Add a test of your own for how you read the host's answers and what you write, as `modules/github/settings.test.ts`.
 10. Add the module to the table of modules in `README.md`, and to the steps of the map where it acts (`site/path.json`). Run

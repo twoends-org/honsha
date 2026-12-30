@@ -102,7 +102,10 @@ test("the wait ends on the checks that failed once none runs, and says when they
   const { shown, error, pauses } = wait(closedWork(), [OPEN], ["running", "running", ["part (1)", "a `b`\nc"]]);
   assert.equal(error, "");
   assert.equal(pauses.length, 2);
-  assert.match(shown, /^failed {3}`part \(1\)`, .+ on Example, on abcdef1\n/);
+  assert.match(
+    shown,
+    /^failed {3}`part \(1\)`, .+ of the pull request of work\/0001-add-login, on Example, at abcdef1\n/,
+  );
   assert.equal(shown.split("\n").filter((line) => line.startsWith("c")).length, 0, "a name opens a line of its own");
   assert.match(shown, /inside the approved plan, its Scope and its criteria.+`honsha work reopen`.+with no yes/);
   assert.match(shown, /what failed and what changed/);
@@ -122,7 +125,7 @@ test("a failure that was told on a commit ends no later wait on it, and one on a
 test("checks that are not known end nothing, and the end of the wait says why they are not", () => {
   const { shown } = wait(closedWork(), [OPEN], [FAILS]);
   assert.match(shown, /^waiting {2}/);
-  assert.match(shown, /how its checks stand is not known: HTTP 502/);
+  assert.match(shown, /How its checks stand is not known: HTTP 502/);
 });
 
 test("the host is asked each minute in the first hour and every five after, and the wait ends after a day", () => {
@@ -131,7 +134,10 @@ test("the host is asked each minute in the first hour and every five after, and 
   assert.deepEqual(new Set(pauses.slice(0, 60)), new Set([MINUTE]));
   assert.deepEqual(new Set(pauses.slice(60)), new Set([5 * MINUTE]));
   assert.equal(total(pauses), 24 * 60 * MINUTE);
-  assert.match(shown, /^waiting {2}the pull request of work\/0001-add-login is still open on Example, after a day\n/);
+  assert.match(
+    shown,
+    /^waiting {2}the pull request of work\/0001-add-login was neither merged nor closed on Example in a day, .+\n/,
+  );
   assert.match(shown, /^Next: tell the person .+ `honsha work wait` .+ next write/m);
   assert.doesNotMatch(shown, /not known/);
 });

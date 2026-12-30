@@ -127,7 +127,13 @@ Approved: the person approved the division into two works and this plan (2026-12
 
 ### What changed
 
-<what is true now, in a few lines>
+Where the plugin knows the host, `honsha work close` has the session run `honsha work wait` in the background and end its
+turn. The command ends once the person merged the pull request or closed it, or once a check of it failed and none runs any
+more, and says what the session does then; after a day, or an hour with no answer of the host, it ends by itself. A check that
+failed is corrected with no yes, inside the approved plan. The refusal of `gh event listen` names the command.
+
+Tried on GitHub, read only: the two questions, on the pull request of the work 0002, which is merged and whose branch is
+gone, and on a branch that has none. The wait itself is tried on this work's own pull request, once it is open.
 
 ### Deviations
 
