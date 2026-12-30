@@ -6,20 +6,28 @@ import type { PullRequest, Said } from "../../base/module.ts";
 import { isActions, MOST, ofList, parsed, REPOSITORY, wholeList } from "./settings.ts";
 
 /**
+ * The `head` of the question names an owner, who may have a copy of the repository with a branch of the same name: only
+ * one whose branch is in this repository counts.
+ *
  * GitHub passes over a `head` that it does not read and gives the pull requests of every branch, so the answer has to
  * name the two branches too.
  */
 export function pullRequestBy(ask: Ask, branch: string, base: string): PullRequest | Said<"none"> {
-  const last = `state=all&sort=created&direction=desc&per_page=1&base=${encodeURIComponent(base)}&head={owner}:${encodeURIComponent(branch)}`;
-  const fields = "state, merged: (.merged_at != null), branch: .head.ref, base: .base.ref, commit: .head.sha";
+  const last = `state=all&sort=created&direction=desc&per_page=${MOST}&base=${encodeURIComponent(base)}&head={owner}:${encodeURIComponent(branch)}`;
+  const fields =
+    "state, merged: (.merged_at != null), branch: .head.ref, base: .base.ref, commit: .head.sha, own: (.head.repo.id == .base.repo.id)";
   const answer = ask([`${REPOSITORY}/pulls?${last}`, "--jq", ofList(`[.[] | {${fields}}]`)]);
   const held = parsed(answer);
   if (!Array.isArray(held)) return unknownBy(answer);
-  if (held.length === 0) return "none";
-  const [found] = held as unknown[];
-  if (!isObject(found) || found.branch !== branch || found.base !== base || typeof found.commit !== "string")
+  if (!held.every(isObject) || held.some((each) => each.branch !== branch || each.base !== base))
     return unknownBy(answer);
+  const found = held.find(({ own }) => own === true);
+  if (found === undefined)
+    return held.length < MOST
+      ? "none"
+      : { unknown: `the last ${MOST} pull requests of a branch of this name are of copies of the repository` };
   const { state, merged, commit } = found;
+  if (typeof commit !== "string") return unknownBy(answer);
   if (merged === true) return { state: "merged", commit };
   return state === "open" || state === "closed" ? { state, commit } : unknownBy(answer);
 }

@@ -9,8 +9,7 @@ import { isReadersKept, type ReadersKept } from "../../base/readers.ts";
 import { linkLines, QUOTES } from "../../base/pack.ts";
 import { asSection, oneLine, quoted, shownName, withoutFolders } from "../../base/text.ts";
 
-/** How many rounds fail in a row before the author is told to look at the approach, and not at the findings alone. */
-export const RETHINK_AFTER = 3;
+const FAILED_ROUNDS_TO_A_STOP = 3;
 
 /**
  * Takes the fields of `git diff -z --name-status`, each name as git holds it. Git gives two names to `R` and `C` alone,
@@ -291,6 +290,15 @@ export const isComplete = (round: Round): boolean =>
   reviewersFailed(round) || (missingReports(round).length === 0 && round.checks !== null);
 
 export const roundPassed = (round: Round): boolean => round.checks?.problem === null && reviewersPassed(round);
+
+/** A round that still waits for a report or its checks is passed over. */
+export function failedInARow(rounds: Round[]): Round[] {
+  const complete = rounds.filter(isComplete);
+  return complete.slice(complete.findLastIndex(roundPassed) + 1);
+}
+
+/** Nothing keeps the person's answer: the round that follows a stop is the sign of it. */
+export const isStop = (failed: Round[]): boolean => failed.length > 0 && failed.length % FAILED_ROUNDS_TO_A_STOP === 0;
 
 function roundLine(round: Round, unverified: number): string {
   const verdicts = round.reviewers.map((reviewer) => {

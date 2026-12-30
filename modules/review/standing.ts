@@ -11,7 +11,9 @@ import { type Log, machineFolders, type Project, sharedStateFolder } from "../..
 import { heldBecause } from "../../base/readers.ts";
 import {
   type CriteriaStanding,
+  failedInARow,
   isComplete,
+  isStop,
   keptReview,
   missingReports,
   reviewRecord,
@@ -141,7 +143,16 @@ export const readAsItIs = (project: Project, change: Change, { head }: Round, at
 export const CORRECT =
   "correct in one go everything that fails it, each behaviour with a test that fails without its correction, commit";
 
-function problemOf(project: Project, asked: Asked, last: Round | undefined, wanted: string[]): string | null {
+/** For a command that is run after the one that said to stop, which cannot tell whether the person answered since. */
+export function correctOnceAnswered(rounds: Round[]): string {
+  const failed = failedInARow(rounds);
+  return isStop(failed)
+    ? `with it ${failed.length} rounds in a row have failed, so the person says first how the change goes on. Where they said to go on, ${CORRECT}`
+    : CORRECT;
+}
+
+function problemOf(project: Project, asked: Asked, rounds: Round[], wanted: string[]): string | null {
+  const last = rounds.at(-1);
   const again = "run `honsha review` again";
   const { change } = asked;
   if (last === undefined) return "the change has not been reviewed: run `honsha review`";
@@ -158,7 +169,8 @@ function problemOf(project: Project, asked: Asked, last: Round | undefined, want
   if (missing.length > 0)
     return `round ${last.round} of the review still lacks the report of the ${missing.join(" and the ")}`;
   if (!isComplete(last)) return `the checks of round ${last.round} did not end: run \`honsha review checks\``;
-  if (!roundPassed(last)) return `round ${last.round} of the review failed: ${CORRECT}, then ${again}`;
+  if (!roundPassed(last))
+    return `round ${last.round} of the review failed: ${correctOnceAnswered(rounds)}, then ${again}`;
   return null;
 }
 
@@ -182,7 +194,7 @@ export function verdictOn(project: Project, asked: Asked): Verdict {
   const problem = problemOf(
     project,
     asked,
-    last,
+    rounds,
     wanted.map(({ agent }) => agent),
   );
   const because = heldBecause(profile.public, last?.readers);

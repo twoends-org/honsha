@@ -69,6 +69,22 @@ test("a round whose reviewers pass the change fails where its checks fail, and s
   assert.throws(() => review(repository, () => {}), /round 1 failed, .+`honsha review checks` runs them again$/);
 });
 
+test("the checks that make the third round in a row fail stop the author too", () => {
+  const { repository, fails } = built();
+  for (const file of ["a.txt", "b.txt"]) {
+    keep(repository, "reviewer", "fail");
+    recorded(repository);
+    commitFile(repository, file, "fix\n");
+    capture((log) => review(repository, log));
+  }
+  fails();
+  const { shown } = checks(repository);
+  assert.match(shown, /so does round 3, .+ run `honsha review record`\. It says what comes next\.$/);
+  keep(repository, "reviewer", "pass");
+  assert.match(recorded(repository), /^3 rounds in a row have failed\. Stop here/m);
+  assert.match(checks(repository).shown, /^3 rounds in a row have failed\. Stop here/m);
+});
+
 test("the round passes only once both ended, whichever is the last, and that one says so", () => {
   const first = built().repository;
   const ran = checks(first);

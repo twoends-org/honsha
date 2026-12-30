@@ -95,7 +95,7 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    the setting `checks` is that rule.
 7. `pullRequest` gives the last one that was opened from a branch into another, also once the branch is gone there:
    `merged` only where it was merged, `closed` where it ended without that, and `none` only where the host said that there
-   is none. See that the answer is of those two branches. `failedChecks` gives the names of the checks that failed on a
+   is none. See that the answer is of those two branches, and that the first is in this repository and not in a copy. `failedChecks` gives the names of the checks that failed on a
    commit, once none of them runs any more: `running` until then. One that somebody stopped, or that waits for a person, did
    not fail, and one that a copy of the repository began counts for nothing. Both are asked every minute, and later every
    five, for as long as a change waits for its merge: each is to cost the host little.

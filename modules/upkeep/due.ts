@@ -7,7 +7,7 @@ import { kindIn } from "../../base/files.ts";
 import { diffArgs, git, tryGit } from "../../base/git.ts";
 import type { Project } from "../../base/project.ts";
 import { hostOf } from "../../base/host.ts";
-import { allModules, modulesOn } from "../../base/registry.ts";
+import { allModules } from "../../base/registry.ts";
 import type { Line } from "../../base/report.ts";
 import { cut } from "../../base/text.ts";
 import { CHECK_FORM, CHECKS_FILE, readChecks } from "./checks.ts";
@@ -130,8 +130,9 @@ export function firstAssessment(project: Project): string[] {
   const { defaultBranch } = profile;
   const never = standingsOf(project).filter(({ assessor, last }) => last === null && assessor.days(project) > 0);
   if (never.length === 0) return [];
-  const isFollowed = hostOf(profile) !== null && modulesOn(profile).some(({ follows }) => follows !== undefined);
-  const [when, merged] = isFollowed ? ["once", "the change is merged"] : ["when", "they say that the change is merged"];
+  // Where the host is known, the close has the pull request followed, and nobody says that it was merged.
+  const [when, merged] =
+    hostOf(profile) !== null ? ["once", "the change is merged"] : ["when", "they say that the change is merged"];
   return [
     `The project was never assessed for ${never.map(({ assessor }) => assessor.what).join(" and for ")}. Tell the person that this comes next: ${when}`,
     `${merged}, and unless they say no, switch to ${defaultBranch}, or to its commit where another folder has it`,

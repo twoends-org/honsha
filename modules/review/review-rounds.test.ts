@@ -5,9 +5,11 @@ import { mustGit } from "../../base/git.ts";
 import { PLUGIN_ROOT } from "../../base/paths.ts";
 import { spawnSync } from "../../base/programs.ts";
 import { commitFile, isolateGit, startsOfGit } from "../../base/testing.ts";
+import { workCheck } from "../flow/close.ts";
 import { closeOnYes } from "../flow/testing.ts";
 import { parseWork } from "../flow/work-file.ts";
 import {
+  capture,
   failRound,
   head,
   keep,
@@ -20,7 +22,7 @@ import {
   roundFile,
   NAME,
 } from "./review-testing.ts";
-import { review } from "./rounds.ts";
+import { review, reviewChecks } from "./rounds.ts";
 import { reviewAndCheck } from "./testing.ts";
 import { readRounds } from "./state.ts";
 import { test } from "node:test";
@@ -211,32 +213,65 @@ test("once security was reviewed it is reviewed in every later round", () => {
   assert.match(shown, /Read for security too, because of an earlier round of this change/);
 });
 
-test("rounds have no limit: from the third that fails in a row the author is told to look at the approach", () => {
+const STOPS = /rounds in a row have failed\. Stop here/;
+
+test("each third round that fails in a row stops the author, and the person says how the change goes on", () => {
   const repository = workWithChange();
   const fails = (): string => record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
-  for (const [number, fix] of ["fix-1.txt", "fix-2.txt", "fix-3.txt", "fix-4.txt"].entries()) {
-    assert.match(runReview(repository), new RegExp(`Round ${number + 1}, on commit`));
+  for (const number of [1, 2, 3, 4, 5, 6]) {
+    assert.match(runReview(repository), new RegExp(`Round ${number}, on commit`));
     const told = fails();
-    assert.match(
-      told,
-      new RegExp(
-        `Round ${number + 1} failed\\. Correct in one go .*, each behaviour with a test that fails without its correction, commit`,
-      ),
-    );
-    assert.doesNotMatch(told, /^slow /m);
-    if (number < 2) assert.doesNotMatch(told, /rounds in a row have failed/);
-    else
+    if (number % 3 === 0) {
+      assert.match(told, new RegExp(`^${number} rounds in a row have failed\\. Stop here, and ask the person`, "m"));
       assert.match(
         told,
-        new RegExp(`^${number + 1} rounds in a row have failed\\. .*the approach is what is wrong`, "m"),
+        /Until they answer correct nothing more and send nothing out: what is committed stays as it is\.$/m,
       );
-    commitFile(repository, fix, "fix\n");
+      assert.match(told, /unless they said already what comes at such a stop/);
+      assert.doesNotMatch(told, /Correct in one go|Before anyone reads the next round/);
+    } else {
+      assert.doesNotMatch(told, STOPS);
+      assert.match(
+        told,
+        new RegExp(
+          `Round ${number} failed\\. Correct in one go .*, each behaviour with a test that fails without its correction, commit`,
+        ),
+      );
+    }
+    assert.doesNotMatch(told, /^slow /m);
+    commitFile(repository, `fix-${number}.txt`, "fix\n");
   }
+});
+
+test("a round that passed begins the count of the failed ones anew", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
   runReview(repository);
   record(repository, "reviewer", "pass");
   commitFile(repository, "more.txt", "more\n");
   runReview(repository);
-  assert.doesNotMatch(fails(), /rounds in a row have failed/);
+  assert.doesNotMatch(record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong"), STOPS);
+});
+
+test("the stop says how much the change grew, what to tell the person and the three ways to put to them", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
+  runReview(repository);
+  const told = record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  assert.match(
+    told,
+    /^The change against its base: 1 file changed, 1 insertion\(\+\) in round 1; 3 files changed, 3 insertions\(\+\) in round 3\.$/m,
+  );
+  assert.match(
+    told,
+    /^Tell them how many rounds failed, what still fails, and how much the change grew .+ one that you recommend:$/m,
+  );
+  assert.match(told, /^- a smaller change: say what goes out of it;\n- going on as it is;\n- giving it up\.$/m);
+  assert.match(told, /the approach is what is wrong/);
+  assert.match(
+    told,
+    /smaller or as it is, have what is asked of it say what they decided, .+ run `honsha review`: the next stop is three more failed rounds away\.$/m,
+  );
 });
 
 test("after a round that failed, and no other, the author is told to look at the corrections before the next", () => {
@@ -283,17 +318,31 @@ test("a round is timed to the last answer of its reviewers, however late and by 
   assert.equal(round.at, new Date((packed + 90) * 1000).toISOString());
 });
 
-test("the approach is looked at again where the next review records the round that failed, and is said once", () => {
+test("the stop is said also where git no longer holds the commit of a round", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
+  runReview(repository);
+  const kept = roundFile(repository, 1, "meta.json");
+  const meta = JSON.parse(readFileSync(kept, "utf8")) as object;
+  writeFileSync(kept, JSON.stringify({ ...meta, head: "f".repeat(40) }));
+  const told = record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  assert.match(told, /^3 rounds in a row have failed\. Stop here/m);
+  assert.match(told, /^The change against its base: a size not known in round 1; 3 files changed, .+ in round 3\.$/m);
+});
+
+test("a review that records the third round that failed stops there, and builds the next one when it is run again", () => {
   const repository = workWithChange();
   for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
   runReview(repository);
   keep(repository, "reviewer", "fail");
   commitFile(repository, "c.txt", "c\n");
-  assert.match(
-    runReview(repository),
-    /^3 rounds in a row have failed\. .*tell them what made the change take so many/m,
-  );
-  assert.doesNotMatch(runReview(repository), /rounds in a row have failed/);
+  const stopped = capture((log) => review(repository, log));
+  assert.match(stopped, /^3 rounds in a row have failed\. Stop here/m);
+  assert.doesNotMatch(stopped, /Round 4|Before anyone reads the next round/);
+  assert.equal(readRounds(repository, NAME).length, 3);
+  const next = runReview(repository);
+  assert.match(next, /Round 4, on commit/);
+  assert.doesNotMatch(next, STOPS);
   // The round is made incomplete: its checks are still to come.
   const round = roundFile(repository, 4, "checks.json");
   assert.ok(existsSync(round));
@@ -301,5 +350,20 @@ test("the approach is looked at again where the next review records the round th
   keep(repository, "reviewer", "pass");
   const shown = runReview(repository);
   assert.match(shown, /^recorded reviewer: pass/m);
-  assert.doesNotMatch(shown, /rounds in a row have failed/);
+  assert.doesNotMatch(shown, STOPS);
+});
+
+test("after the stop no other command sends the author on before the person answered", () => {
+  const repository = workWithChange();
+  for (const file of ["a.txt", "b.txt"]) failRound(repository, file);
+  runReview(repository);
+  record(repository, "reviewer", "fail", "1. [medium] src.txt:1 — wrong");
+  const first =
+    /with it 3 rounds in a row have failed, so the person says first how the change goes on\. Where they said to go on, correct in one go/;
+  assert.throws(() => review(repository, () => {}), first);
+  assert.throws(() => reviewChecks(repository, () => {}), first);
+  assert.match(
+    capture((log) => assert.throws(() => workCheck(repository, log), /cannot be closed yet/)),
+    first,
+  );
 });

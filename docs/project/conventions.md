@@ -91,8 +91,8 @@ sentence behind its number, as `0001 Add the login`. One that breaks a form of `
 Each opens again only where the person opens it, or on the condition said.
 
 - Cards of practice for a technology, a `model:` in the agents, coverage in formats other than LCOV.
-- An option that skips a check, a size threshold for the quick lane, a limit of rounds in a review, but the one that the
-  skill `honsha:upkeep` sets to its own corrections.
+- An option that skips a check, a size threshold for the quick lane, a number of failed rounds after which a review
+  stops that a project sets for itself.
 - A proof that the person typed their yes, a session that starts others: the platform and the host do each of these.
 - A sturdier shell guard, or the hunt for the rare forms that it does not read.
 - A detector of duplicates, but for the sentences that `honsha upkeep` compares.

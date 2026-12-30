@@ -69,8 +69,8 @@ changes nothing: it writes no file, no lesson, and opens nothing.
      repository. What the paragraph below on the security keeps out of the files goes in none: tell it to the person
      alone, and that nothing here names it again by itself. A hole that an ordinary use meets you tell them at once, and
      they say whether it is corrected now.
-   - **A correction stops by itself where its third round of review fails**, also where the plugin or the project says
-     that the rounds go on until one passes. Each correction counts its own rounds, whatever number a command gives them.
+   - **A correction stops by itself where its third round of review fails**, and nobody is asked: where a command says there
+     to ask the person how the change goes on, their yes to the proposal answered already, with what is said here. Each correction counts its own rounds, whatever number a command gives them.
      Send none of its commits out, with this change or a later one. Where a part of it holds, make that part anew from the
      default branch, as the project makes a change, with nothing of the rest in its commits or in what is asked of it. It
      has one last round: where that one passes it goes out, and where it fails it does not. What did not go out remains,

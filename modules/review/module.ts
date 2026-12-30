@@ -16,7 +16,7 @@ const review: Module = {
   competences: [
     "The pack that the reviewers start from: the change, what the person asked, what the gates found, and never the author's account",
     "The project's checks, run while the reviewers read: a round passes only where they pass on its commit too, and one that a reviewer fails stops them",
-    "Rounds with no limit, until none finds a real problem; after three that fail in a row, the approach is looked at again",
+    "Rounds until none finds a real problem; at each third that fails in a row the author stops, and the person says whether the change is made smaller, goes on or is given up",
     "The answers of the reviewers, kept as their agents end, so that the author carries no verdict",
     "What the last round left open and did not verify, for the person to hear",
     "The publication of a change that no work holds, as one commit, once its checks and its review passed on that very commit",
@@ -29,7 +29,7 @@ const review: Module = {
     ...(isKept(project)
       ? []
       : [
-          "End no change that was not reviewed: `honsha review ask`, then `honsha review`, round after round until one passes.",
+          "End no change that was not reviewed: `honsha review ask`, then `honsha review`, until a round passes or says stop.",
         ]),
     ...(publishes(project) ? [OTHERS_FIRST] : []),
   ],
