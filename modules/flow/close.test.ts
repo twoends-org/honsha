@@ -420,11 +420,11 @@ test("a check that passed has the work closed with no further yes, in each lane 
 test("before a push the check names what waits for a yes: what others wrote, and a hole where anyone may read the correction", () => {
   const nowhere = checkedIn({ ...NO_HOST, public: true });
   assert.doesNotMatch(nowhere, /others wrote|the security|once they say yes/);
-  assert.doesNotMatch(nowhere, OF_A_HOLE);
+  assert.doesNotMatch(nowhere, /corrects a hole/);
   for (const said of [checkedIn(CLOSED_TO_ALL), checkedIn({ provider: "github" })]) {
     assert.match(said, OF_OTHERS);
     assert.doesNotMatch(said, /the security/);
-    assert.doesNotMatch(said, OF_A_HOLE);
+    assert.doesNotMatch(said, /corrects a hole/);
     assert.match(said, STOPS);
   }
   // The host is believed over the profile, which may be older than the day the repository was made public.

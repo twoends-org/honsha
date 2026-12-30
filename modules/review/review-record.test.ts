@@ -157,7 +157,6 @@ test("each criterion that the last round did not verify is said as the round pas
   const { repository, recorded } = partlyVerified();
   assert.ok(recorded.endsWith(`\n\n${UNVERIFIED}`), recorded);
   const checked = capture((log) => workCheck(repository, log));
-  // What changed since the approval comes last: the close sends the session to "the lines above".
   assert.ok(checked.includes(`\n\n${UNVERIFIED}\n\nWhat the work asks has changed since`), checked);
   assert.match(checked, /^The work can be closed: /m);
 
