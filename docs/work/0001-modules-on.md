@@ -79,7 +79,15 @@ Approved: the person approved this plan as it is, the removal of `docs/notes.md`
 
 ### What changed
 
-<what is true now, in a few lines>
+Every module of the plugin is on in its own repository. A change of it is a work, on a branch, with a pull request that the
+person merges; `honsha work clear` then updates the installed copy, by the commands of `publish`. The pipeline runs on a pull
+request alone. The instructions, the documents, the comments and the lesson that told another way say this one.
+`docs/notes.md` is gone.
+
+Criterion 2: the file was taken from the default branch of `honsha-hub` on 2026-12-30, by GitHub's API, and only the
+paragraph on the installed copy was written again. Criterion 4: a search of the repository for `honsha publish`,
+`publish/`, `publishChecks`, `modulesOff`, `published` and `notes.md` finds, outside this file, only what describes the
+plugin to other projects, its code and its tests.
 
 ### Deviations
 
@@ -87,7 +95,14 @@ none
 
 ### Left over
 
-nothing
+- `honsha-hub` and the copy that the two are compared with still hold the earlier paragraph on the installed copy, and
+  `honsha-hub` names no `publish` yet. Until they are changed the comparison says that the texts differ.
+- `base/alone.ts` looks for the file twice, so in the moment between two calls two `honsha work clear` can both begin, and
+  the commands of `publish` run twice. It is to take the file away only where it read the number of a process that ended.
+- `modules/flow/published.ts` passes in silence over every default branch whose name begins with `work/`, and not only over
+  one with the form of a work's branch.
+- Where the merged profile cannot be read, `honsha work clear` says that the commands of `publish` did not all run, also in a
+  project that has none.
 
 ### Review
 

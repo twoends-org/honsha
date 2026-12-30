@@ -174,9 +174,9 @@ test("each name that a file of a module exports is used by another file", () => 
       );
 });
 
-test("the last commit has a title in the form that the module `guards`, which is off here, holds a commit to", () => {
-  // On a branch `publish/…` it is the commit that `main` moves to, under the title that the change was given. One before
-  // it is not looked at, since no later change can correct it.
+test("the last commit has a title in the form that the hook of the module `guards` holds a commit to", () => {
+  // The hook runs only on a machine that has the plugin. A commit before the last is not looked at, since no later change
+  // can correct it.
   const message = join(temporaryFolder(), "message");
   const isTaken = (title: string): boolean => {
     writeFileSync(message, `${title}\n`);

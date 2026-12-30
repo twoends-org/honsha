@@ -14,9 +14,9 @@ const jobs = new Map(
     .map((job): [string, string] => [/^ {2}([\w-]+):$/m.exec(job)?.[1] ?? "", job]),
 );
 
-test("the checks run on what is to land, and not once more on main, which moves only to a commit that passed them", () => {
+test("the checks run on a pull request, and not once more on main, which takes only what passed them", () => {
   const on = /^on:\n((?: {2}.*\n)+)/m.exec(read(".github", "workflows", "check.yml"))?.[1];
-  assert.equal(on, '  push:\n    branches: ["publish/**"]\n  pull_request:\n');
+  assert.equal(on, "  pull_request:\n");
 });
 
 test("each file of tests is in one of the parts, whatever their number", () => {
@@ -33,9 +33,7 @@ test("each file of tests is in one of the parts, whatever their number", () => {
   );
 });
 
-test("the check that a publication waits for runs however the other jobs ended, and passes only where all of them did", () => {
-  const { publishChecks } = JSON.parse(read("honsha.json")) as { publishChecks: string[] };
-  assert.ok(publishChecks.includes("check"));
+test("the check that a merge waits for runs however the other jobs ended, and passes only where all of them did", () => {
   // It answers for the jobs that it waits for: one beside them could fail with nobody told.
   assert.deepEqual([...jobs.keys()], ["part", "check"]);
   const check = jobs.get("check") ?? "";

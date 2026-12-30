@@ -157,10 +157,11 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 ## Decisions
 
 - No package at run time, and no build: installing the plugin from its repository is enough.
-- Every commit of `main` is a published version, and `main` moves only to one that the pipeline passed (`publishChecks` in
-  `honsha.json`). The start of a session asks the plugin's repository for its last commit, once a day and for six seconds at
-  most, and only says that there is a newer one: the update is the person's to run.
-- The plugin uses itself on its own repository in the version that is installed, which is the last one published: a change
+- Every commit of `main` is a version, and `main` takes only a pull request that the pipeline passed and the person merged.
+  `honsha work clear` then brings the copy installed on their machine to it (`publish` in `honsha.json`). For whoever else
+  installed the plugin, the start of a session asks its repository for the last commit, once a day and for six seconds at
+  most, and only says that there is a newer one: the update is theirs to run.
+- The plugin uses itself on its own repository in the version that is installed, which is the last one merged: a change
   never approves itself.
 - The plugin names no technology of a project, no model, no person's project and no machine, and knows of no program that
   uses it. Of what crosses projects it reads the folders of lessons that the person shares, and writes in none from
