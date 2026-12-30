@@ -53,8 +53,10 @@ Out:
    that changed and has the session close the work at once, whoever can read the repository. It tells the session to show
    those lines in the message that says that the change waits for the merge.
 2. Where anyone can read the repository, or nothing says who can, the line on the security names only a hole that the
-   default branch has now and that somebody else could use against whoever runs that version. It says that what the work
-   brought in itself, a weak point, one that the person accepted and a known vulnerability of a dependency are none.
+   default branch has now and that somebody else could use against the project or whoever runs that version. It says that
+   what the work brought in itself, a weak point, one that the person accepted and nothing opened again, and a known
+   vulnerability of a dependency are none. The person decided on 2026-12-30 that the line names the project too, and that
+   what was accepted counts as such only until something opens it again.
 3. The other cases wait for a yes as before: others' words, commits that no scanner read, and what a review found of the
    security in the work's file or written there by the close.
 4. The skill `honsha:work` says that a change of the work's text is no reason to wait before the push, and that a correction
@@ -101,8 +103,8 @@ Approved: the person approved this plan as it is, and that a round of the review
 What changed in the work's text since its plan was approved no longer has a session wait before the push: `honsha work check`
 prints those lines, and has the session show them in the message that says that the change waits for the merge. For the
 security a session waits, where anyone may read the repository, only for a hole that the default branch has now and that
-somebody else could use against whoever runs that version. The other cases wait as before. The skill has a session go to the
-person before a correction rewrites the Scope or a criterion.
+somebody else could use against the project or whoever runs that version. The other cases wait as before. The skill has a
+session go to the person before a correction rewrites the Scope or a criterion.
 
 `modules/flow/module.ts`, `docs/reference.md` and `docs/hosts.md` were read again and stay as they were: they send to the
 cases that the check names.
