@@ -172,13 +172,14 @@ says which ones the plugin wants. It can only tighten what the host holds to.
   pack quotes, of the change or of the person, stands behind `>` or as code, so that none passes for the plugin's; and it names
   the symbolic links of the commit, for nobody to open one (`base/pack.ts`).
 - With `flow` on, the person approves a plan and merges: between the two a session goes on by itself, whoever can read the
-  repository. Before the push it waits for their yes again where what the work asks changed since the approval, and where the
-  change holds or answers what others wrote. In a repository that anyone can read, or of which nothing says who can, it
-  waits too where no scanner read for secrets all the commits that it sends, where the change corrects a hole in the security, and where
-  the work holds what was found of it, or the close would write it there. `honsha work check` finds by itself what changed,
-  what no scanner read and what the close would write. The rest the session judges, by the lines that the check prints: no
-  file says that a change corrects a hole, since the push would show it. Their yes is not proved: what enforces it is the
-  host.
+  repository. Before the push it waits for their yes again where the change holds or answers what others wrote. In a
+  repository that anyone can read, or of which nothing says who can, it waits too where no scanner read for secrets all the
+  commits that it sends, where the change corrects a hole that the default branch has now and that somebody else could use
+  against whoever runs that version, and where the work holds what was found of the security, or the close would write it
+  there. What the work asks and did not when its plan was approved waits for no yes: the session shows it to them with the
+  change that waits for the merge. `honsha work check` finds by itself what changed, what no scanner read and what the close
+  would write. The rest the session judges, by the lines that the check prints: no file says that a change corrects a hole,
+  since the push would show it. Their yes is not proved: what enforces it is the host.
 - What the plugin reads of a repository by itself it reads through no symbolic link, which may lead out of it.
 - The commands of the profile run in `sh` on every system.
 - A start of a program costs about a tenth of a second on Windows, and a session waits for each: what git answers on the

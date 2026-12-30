@@ -96,7 +96,6 @@ function heldClosed(root: string, work: CurrentWork): void {
 }
 
 interface Found {
-  changedSinceApproval: boolean;
   readForSecrets: boolean;
   closeWritesFindings: boolean;
 }
@@ -112,9 +111,7 @@ const pushesMore = (root: string, base: string): boolean =>
 function waitsFor(project: Project, found: Found, ask: typeof askReaders): { certain: string[]; forSession: string[] } {
   const readers = readersFor(project, ask);
   const because = heldBecause(project.profile.public, readers === undefined ? undefined : keptReaders(readers));
-  const certain = found.changedSinceApproval
-    ? ["what it asks is no longer what the person approved: show them the lines above as they are"]
-    : [];
+  const certain: string[] = [];
   const forSession = ["the change holds what others wrote, even in part, or answers others' words, such as an issue"];
   if (because === null) return { certain, forSession };
   if (!found.readForSecrets) certain.push(`no scanner read for secrets all the commits that it pushes, and ${because}`);
@@ -123,7 +120,8 @@ function waitsFor(project: Project, found: Found, ask: typeof askReaders): { cer
       `the close writes in the work's file what the review found of the security, in its words, and ${because}`,
     );
   forSession.push(
-    `the change corrects a hole in the security, and ${because}. A known vulnerability of a dependency is no such hole: it is public already`,
+    `the change corrects a hole that the default branch has now and that somebody else could use against whoever runs that version, and ${because}. ` +
+      "No such hole is one that this work brought in itself, a weak point, one that the person accepted already, or a known vulnerability of a dependency",
     "the work holds what a review or an assessment found of the security, and not its count alone",
   );
   return { certain, forSession };
@@ -135,8 +133,6 @@ function sayHowItCloses(project: Project, found: Found, ask: typeof askReaders, 
   if (project.profile.provider === "none") {
     log(`The work can be closed: ${atOnce}`);
     log("Their merge is their yes to it.");
-    if (found.changedSinceApproval)
-      log("Show them the lines above as they are: their approval was of the plan as it stood then.");
     return;
   }
   const { certain, forSession } = waitsFor(project, found, ask);
@@ -171,7 +167,7 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
   for (const line of tell.flatMap((lines) => [...lines, ""])) log(line);
-  // Last before the close's lines, which send the session to "the lines above".
+  // Last before the close's lines, since the last line sends the session to "the lines above".
   const { changedSinceApproval } = asked;
   if (changedSinceApproval !== null) {
     log(`What the work asks has changed since its plan was approved, in commit ${changedSinceApproval.commit}:`);
@@ -179,11 +175,15 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
     log("");
   }
   const found = {
-    changedSinceApproval: changedSinceApproval !== null,
     readForSecrets: readForSecrets && !pushesMore(root, asked.change.base),
     closeWritesFindings: verdicts.some(({ confidential }) => confidential),
   };
   sayHowItCloses(project, found, ask, log);
+  if (changedSinceApproval !== null) {
+    log(
+      "In the message that says that the change waits for their merge, show them the lines above as they are: what the work asks changed since they approved its plan. That waits for no yes.",
+    );
+  }
 }
 
 /**

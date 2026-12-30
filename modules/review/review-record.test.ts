@@ -284,7 +284,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
   assert.match(
     checked,
     new RegExp(
-      `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed: [\\s\\S]*Show them the lines above as they are`,
+      `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed: [\\s\\S]*show them the lines above as they are`,
     ),
   );
   closeOnYes(repository, NOW, () => {});

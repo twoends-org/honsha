@@ -79,9 +79,10 @@ session: you ask for them, and the session runs them.
 5. **The last checks run**: the search for secrets and for known vulnerabilities, and the project's tests where something
    changed since they passed.
 6. **The branch is pushed to GitHub, or to the host that you use, and a pull request is opened.** The session asks you
-   first only where what you approved changed since, or where the change holds or answers what others wrote; and, in a
-   repository that anyone can read or of which the plugin cannot tell, where the push would show a hole in the security,
-   or a commit that nothing read for secrets.
+   first only where the change holds or answers what others wrote; and, in a repository that anyone can read or of which the
+   plugin cannot tell, where the push would show a hole that others could use against those who run your default branch,
+   what a review found of the security, or a commit that nothing read for secrets. Where the text of the work changed since
+   you approved its plan, it shows you what changed with the pull request.
 7. **You merge**, or ask for something more.
 
 | Lane       | For                                                                                                                 | Plan        | Review                                                     |

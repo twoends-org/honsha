@@ -77,8 +77,9 @@ export const markOf = (sections: Asked["sections"]): string =>
   createHash("sha256").update(JSON.stringify(sections)).digest("hex").slice(0, 16);
 
 /**
- * A module that keeps the changes holds what is asked to what the person approved, so there a round that passed stands.
- * Elsewhere the session writes the request, and one written again after the round was read by no one.
+ * A module that keeps the changes shows the person what is asked and was not when they approved it, before they merge: so
+ * there a round that passed stands. Elsewhere the session writes the request, and one written again after the round was
+ * read by no one.
  */
 export const sameAsked = (project: Project, { sections }: Asked, round: Round): boolean =>
   isKept(project) || round.asked === markOf(sections);
