@@ -1,10 +1,12 @@
 # 0005 Ask the host each thing once, together and within its limits
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0005-ask-host-once
 - Reference: entry 0021
 - Opened: 2026-12-30T17:18+01:00
+- Closed: 2026-12-30T19:59+01:00
+- Development: 2h 41m
 
 ## Intent
 
@@ -164,8 +166,25 @@ on answers made for the tests, and no limit of GitHub's was reached.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on a03b6d9: reviewer fail (6 medium, 8 low); security-reviewer pass; the checks failed
+- Round 2, on db482b3: reviewer pass (5 low); security-reviewer pass; the checks failed
+- Round 3, on 818f47a: reviewer pass (2 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] base/beside.windows.test.ts:121 — "Longer than any system takes" holds for the two systems on which the project runs its tests, and not for macOS, which the plugin serves too: there the limit is about a million bytes for all the arguments together, so 200,000 signs start, and the test would fail with nothing wrong in the code. The new lesson (`docs/lessons/tests.md:19`) advises "an argument that is too long" and gives no length. Whoever takes 50,000 signs is refused by Windows (about 32,000) and not by Linux (131,072 for one argument), which is the very symptom that the lesson is about. A number in both places would end it. The limits are from my own knowledge, since I can run nothing.
+> 2. [low] base/days.ts:10 — the approved plan's list of what it writes still does not name this file, nor its new test. The move itself is sound, since two modules need `momentOf` and neither may import the other.
 
 ### Verification
 
-<written by `honsha work close`>
+- gitleaks: no secret in the change's commits
+- `pnpm check`: passed
+- `node dev/linux.ts`: passed
+- `node --test --test-reporter=dot "**/*.windows.test.ts"`: passed
+- `verify` took 2m 18s, on the machine that ran it
+- coverage: the tests run 100% of the 543 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: `base/beside.windows.test.ts`, `base/days.test.ts`, `base/host.test.ts`, `base/module.ts`, `modules/flow/close.test.ts`, `modules/flow/open.test.ts`, `modules/flow/reopen.test.ts`, `modules/flow/work-file.test.ts`, `modules/github/alerts.test.ts`, `modules/github/asked.test.ts`, `modules/github/github.test.ts`, `modules/github/limits.test.ts`, `modules/github/settings.test.ts`, `modules/setup/doctor.test.ts`, `modules/setup/host-lines.test.ts`, `modules/setup/host-settings.test.ts`
+- changed since the plan was approved, in commit af1c49d: Intent, Scope, Plan
+
+Verified on commit 818f47a by `honsha work check`, and closed on 2026-12-30 by `honsha work close`.
