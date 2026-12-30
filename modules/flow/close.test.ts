@@ -403,7 +403,10 @@ function checkedIn(
 
 const CLOSES = /^(?:The work can be closed: |Where none holds, )run `honsha work close`, then tell the person /m;
 const OF_OTHERS = /^- the change holds what others wrote, even in part, or answers others' words, such as an issue$/m;
-const OF_A_HOLE = /^- the change corrects a hole in the security, and .*\bany(?:one|body) c(?:an|ould)/m;
+const OF_A_HOLE =
+  /^- the change corrects a hole that the default branch has now and that somebody else could use against the project or whoever runs that version, and .*\bany(?:one|body) c(?:an|ould)/m;
+const NO_HOLE =
+  /\. No such hole is one that this work brought in itself, a weak point, one that the person accepted and nothing opened again, or a known vulnerability of a dependency$/m;
 const OF_WHAT_WAS_FOUND =
   /^- the work holds what a review or an assessment found of the security, and not its count alone$/m;
 const STOPS = /, and stop: run `honsha work close` once they say yes\.$/m;
@@ -415,10 +418,13 @@ test("a check that passed has the work closed with no further yes, in each lane 
 });
 
 test("before a push the check names what waits for a yes: what others wrote, and a hole where anyone may read the correction", () => {
-  assert.doesNotMatch(checkedIn({ ...NO_HOST, public: true }), /others wrote|the security|once they say yes/);
+  const nowhere = checkedIn({ ...NO_HOST, public: true });
+  assert.doesNotMatch(nowhere, /others wrote|the security|once they say yes/);
+  assert.doesNotMatch(nowhere, /corrects a hole/);
   for (const said of [checkedIn(CLOSED_TO_ALL), checkedIn({ provider: "github" })]) {
     assert.match(said, OF_OTHERS);
     assert.doesNotMatch(said, /the security/);
+    assert.doesNotMatch(said, /corrects a hole/);
     assert.match(said, STOPS);
   }
   // The host is believed over the profile, which may be older than the day the repository was made public.
@@ -430,29 +436,33 @@ test("before a push the check names what waits for a yes: what others wrote, and
   ]) {
     assert.match(said, OF_OTHERS);
     assert.match(said, OF_A_HOLE);
+    assert.match(said, NO_HOLE);
     assert.match(said, OF_WHAT_WAS_FOUND);
     assert.match(said, STOPS);
   }
 });
 
-test("a work that asks something else than its approved plan waits for a yes before any push, whoever can read it", () => {
+const SHOWS_THE_CHANGE =
+  /^What has changed in what the work asks waits for no yes of its own: show the person those lines, as they stand under "What the work asks has changed since its plan was approved", in the message that says that the change waits for their merge\.$/m;
+
+test("a work that asks something else than its approved plan closes at once, and its changed lines are shown with it", () => {
   const more = { lane: "standard", asksMore: true };
-  for (const profile of [CLOSED_TO_ALL, OPEN_TO_ALL]) {
+  for (const profile of [NO_HOST, CLOSED_TO_ALL, OPEN_TO_ALL]) {
     const said = checkedIn(profile, "some", more);
     assert.match(said, /^ {2}- 1\. It is done\.\n {2}\+ 1\. It is begun\.$/m);
-    assert.match(
-      said,
-      /^- what it asks is no longer what the person approved: show them the lines above as they are$/m,
-    );
-    assert.match(said, STOPS);
-    assert.doesNotMatch(said, CLOSES);
-    // A yes to the lines that changed is none to what else the push would show.
-    assert.match(said, OF_OTHERS);
-    assert.equal(OF_A_HOLE.test(said), profile === OPEN_TO_ALL);
+    assert.match(said, CLOSES);
+    assert.match(said, SHOWS_THE_CHANGE);
+    assert.doesNotMatch(said, /^- what it asks/m);
+    assert.doesNotMatch(checkedIn(profile), SHOWS_THE_CHANGE);
   }
-  const nowhere = checkedIn(NO_HOST, "some", more);
-  assert.match(nowhere, CLOSES);
-  assert.match(nowhere, /^Show them the lines above as they are/m);
+});
+
+test("a work whose text changed still waits for a yes where another case holds, and its changed lines are shown", () => {
+  const said = checkedIn(OPEN_TO_ALL, "some", { lane: "standard", asksMore: true, scanned: false });
+  assert.match(said, /^- no scanner read for secrets all the commits that it pushes, /m);
+  assert.match(said, STOPS);
+  assert.doesNotMatch(said, CLOSES);
+  assert.match(said, SHOWS_THE_CHANGE);
 });
 
 test("commits that go out and no scanner read for secrets wait for a yes where anyone may read them, and nowhere else", () => {

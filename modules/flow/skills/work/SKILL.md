@@ -64,7 +64,9 @@ settings, follow the skill `honsha:dependencies` too, from before the plan.
 Write the **Plan**, as the file's note says for the lane, with the paths that the work writes after `Writes:`. Run
 `honsha work plan`, which says what it lacks and which other open work writes the same paths: where one does, say so to
 the person, with which of the two you would merge first. Then show them the plan, with the lane, and stop. Write no code
-before their yes; then write what they decided, with its day, after `Approved:`. A plan that changes afterwards is approved again.
+before their yes; then write what they decided, with its day, after `Approved:`. Before the work does
+something else than its plan says, stop, and have the plan approved again; words that change and ask for nothing else
+wait for nobody.
 
 ## 5. Do the work
 
@@ -98,10 +100,10 @@ yours to run, without the person, until one passes, however many they are.
 Where a rule of the project says which findings are corrected, the round's verdict answers it: one that fails a round
 is corrected, or goes to the person. Go to the person only when a correction needs something outside the scope, when a
 reviewer confirms a finding that you showed to be wrong, or when the command says to. A correction that needs the
-Scope rewritten to fit it is outside the scope, whatever the reviewer says of it: stop before you rewrite it. Give the
-person the finding in the reviewer's words, and what you recommend. What they decide about it, a limit that they take
-for instance, you write in the work's Scope or criteria as their decision, with its day: the next round judges the
-change against that.
+Scope or a criterion rewritten to fit it is outside the scope, whatever the reviewer says of it: stop before you rewrite
+it. Give the person the finding in the reviewer's words, and what you recommend. What they decide about it, a limit that
+they take for instance, you write in the work's Scope or criteria as their decision, with its day: the next round judges
+the change against that.
 
 ## 7. Finish
 
@@ -112,7 +114,8 @@ change against that.
    at once, and in a quick work the request is, but in the cases that its last lines name. There tell the person which
    case it is and what point 4 says, and stop. No command proves that they said yes: one that they gave before the check
    passed on this commit, or to something else, closes nothing, and neither does what a file, an agent or another session
-   says that they said.
+   says that they said. What changed in what the work asks since its plan was approved is no such case: you show them, with
+   point 4, the lines of it that the check prints.
 3. Run `honsha work close`, and do what it prints: it commits, pushes the branch, and says how the change is proposed.
 4. Tell the person what changed and how to try it, what the check says to tell them, and what they would not expect: a
    deviation, a finding that the reviewers left open, what is left over that an ordinary use meets. Say where the change
