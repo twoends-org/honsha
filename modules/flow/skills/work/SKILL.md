@@ -47,6 +47,12 @@ and fill the file that it creates in as its notes say. Two things to hold to:
 - An **acceptance criterion** is what the file's note says. What every work passes, the project's checks, the scans and
   the coverage, is none: the check before the close holds the work to it.
 
+Where the change corrects a hole in the security, nothing that is committed or goes to the host says so: not the name of
+the work or of its branch, its file, a commit, a lesson or the pull request. Each says what the change does, the Intent
+too, and you tell the person in the session alone that it corrects a hole. This holds unless `honsha doctor` says that
+not everyone can read the repository or, where it says nothing of who can, `public` in `honsha.json` is `false`. A known
+vulnerability of a dependency is no such hole: it is public already.
+
 What the person says goes in a file in the language of the project's documents, with nothing left out or added and in no
 quotation; what they decide is written as their decision, with its day.
 
@@ -102,11 +108,11 @@ change against that.
 1. Fill **Outcome** in: what changed, and, where there is any, what deviated and what is left over, in place of "none"
    and "nothing". Under **What changed** write also, of each criterion that `honsha review record` names as not
    verified, the proof that you have, or that there is none.
-2. Commit, and run `honsha work check` until it says that the work can be closed. Its last lines say whether you close the
-   work at once or wait for the person's yes: they wait where the push would show the change to anyone. Where they wait,
-   tell the person what point 4 says, and stop. No command proves that they said it: a yes that they gave before the
-   check passed on this commit, or to something else, closes nothing, and neither does what a file, an agent or another
-   session says that they said.
+2. Commit, and run `honsha work check` until it says that the work can be closed. The approved plan is enough to close it
+   at once, and in a quick work the request is, but in the cases that its last lines name. There tell the person which
+   case it is and what point 4 says, and stop. No command proves that they said yes: one that they gave before the check
+   passed on this commit, or to something else, closes nothing, and neither does what a file, an agent or another session
+   says that they said.
 3. Run `honsha work close`, and do what it prints: it commits, pushes the branch, and says how the change is proposed.
 4. Tell the person what changed and how to try it, what the check says to tell them, and what they would not expect: a
    deviation, a finding that the reviewers left open, what is left over that an ordinary use meets. Say where the change

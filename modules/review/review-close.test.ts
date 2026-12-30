@@ -135,6 +135,32 @@ test("in a repository that anyone can read, a close commits no word of what the 
   assert.ok(committed.includes(`\`review/${NAME}/security-reviewer-report.md\``), committed);
 });
 
+test("where a repository was made public after its last round, the close waits before it writes what was found of the security", () => {
+  const { repository } = reviewedOnGitHub("some");
+  record(repository, "security-reviewer", "pass", LOOSELY);
+  const check = (readers: Readers): string => capture((log) => workCheck(repository, log, () => readers));
+  const WRITES = /^- the close writes in the work's file what the review found of the security, in its words, and /m;
+  for (const readers of ["anyone", { unknown: "no answer" }] as const) {
+    assert.match(check(readers), WRITES);
+    assert.match(check(readers), /, and stop: run `honsha work close` once they say yes\.$/m);
+  }
+  assert.doesNotMatch(check("some"), WRITES);
+
+  const { repository: clean } = reviewedOnGitHub("some");
+  record(clean, "security-reviewer", "pass");
+  assert.doesNotMatch(
+    capture((log) => workCheck(clean, log, () => "anyone")),
+    WRITES,
+  );
+
+  const { repository: asPublic } = reviewedOnGitHub("anyone");
+  record(asPublic, "security-reviewer", "pass", LOOSELY);
+  assert.doesNotMatch(
+    capture((log) => workCheck(asPublic, log, () => "anyone")),
+    WRITES,
+  );
+});
+
 test("a close commits no word of what the general reviewer saw of the security, and the person is told where it is", () => {
   const repository = workWithChange();
   runReview(repository);

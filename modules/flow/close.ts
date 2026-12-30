@@ -94,15 +94,64 @@ function heldClosed(root: string, work: CurrentWork): void {
   }
 }
 
+interface Found {
+  changedSinceApproval: boolean;
+  readForSecrets: boolean;
+  closeWritesFindings: boolean;
+}
+
+/** The scan reads the work's commits, and the push sends those of a default branch that is ahead of origin's too. */
+const pushesMore = (root: string, base: string): boolean =>
+  mustGit(root, "rev-list", "--max-count=1", base, "--not", "--remotes=origin") !== "";
+
 /**
- * Null where the close does not wait for the person's yes. It waits where anyone can read the repository, or who can is
- * not known, since the push would show the change before they saw it; the host is asked, as the profile may not say
- * that the repository was made public.
+ * The push may show a hole before those who use the project have the correction. The host is asked who can read the
+ * repository, as the profile, and a round of the review, may be older than the day it was made public.
  */
-function waitsBecause(project: Project, ask: typeof askReaders): string | null {
-  if (project.profile.provider === "none") return null;
+function waitsFor(project: Project, found: Found, ask: typeof askReaders): { certain: string[]; forSession: string[] } {
   const readers = readersFor(project, ask);
-  return heldBecause(project.profile.public, readers === undefined ? undefined : keptReaders(readers));
+  const because = heldBecause(project.profile.public, readers === undefined ? undefined : keptReaders(readers));
+  const certain = found.changedSinceApproval
+    ? ["what it asks is no longer what the person approved: show them the lines above as they are"]
+    : [];
+  const forSession = ["the change holds what others wrote, even in part, or answers others' words, such as an issue"];
+  if (because === null) return { certain, forSession };
+  if (!found.readForSecrets) certain.push(`no scanner read for secrets all the commits that it pushes, and ${because}`);
+  if (found.closeWritesFindings)
+    certain.push(
+      `the close writes in the work's file what the review found of the security, in its words, and ${because}`,
+    );
+  forSession.push(
+    `the change corrects a hole in the security, and ${because}. A known vulnerability of a dependency is no such hole: it is public already`,
+    "the work holds what a review or an assessment found of the security, and not its count alone",
+  );
+  return { certain, forSession };
+}
+
+function sayHowItCloses(project: Project, found: Found, ask: typeof askReaders, log: Log): void {
+  const atOnce = "run `honsha work close`, then tell the person what changed and how to try it.";
+  const onYes = "what changed and how to try it, and stop: run `honsha work close` once they say yes.";
+  if (project.profile.provider === "none") {
+    log(`The work can be closed: ${atOnce}`);
+    log("Their merge is their yes to it.");
+    if (found.changedSinceApproval)
+      log("Show them the lines above as they are: their approval was of the plan as it stood then.");
+    return;
+  }
+  const { certain, forSession } = waitsFor(project, found, ask);
+  if (certain.length > 0) {
+    log("The work can be closed, and the close pushes it once the person says yes:");
+    for (const line of certain) log(`- ${line}`);
+    log("See whether one of these holds too:");
+    for (const line of forSession) log(`- ${line}`);
+    log(`Tell the person each that holds, or of which you cannot tell, ${onYes}`);
+    return;
+  }
+  log("The work can be closed, and the close pushes it. It waits for the person's yes where one of these holds:");
+  for (const line of forSession) log(`- ${line}`);
+  log(`Where one holds, or you cannot tell, say which to the person, ${onYes}`);
+  log(`Where none holds, ${atOnce}`);
+  log("Their merge is their yes to it.");
 }
 
 export function workCheck(folder: string, log: Log, ask = askReaders): void {
@@ -116,8 +165,8 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   }
   // Before anything is examined: a check that fails leaves nothing of what an earlier one proved.
   forgetChecked(root);
-  const { asked, tell } = examine(project, work, log);
-  const { proves } = mustPassGates(project, asked.change, "end", STOPPED, log);
+  const { asked, verdicts, tell } = examine(project, work, log);
+  const { proves, readForSecrets } = mustPassGates(project, asked.change, "end", STOPPED, log);
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
   for (const line of tell.flatMap((lines) => [...lines, ""])) log(line);
@@ -128,16 +177,12 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
     for (const line of changedSinceApproval.changes) log(line);
     log("");
   }
-  const because = waitsBecause(project, ask);
-  if (because !== null) {
-    log(`The work can be closed, and the close pushes it: ${because}.`);
-    log("Tell the person what changed and how to try it, and stop: run `honsha work close` once they say yes.");
-  } else {
-    log("The work can be closed: run `honsha work close`, then tell the person what changed and how to try it.");
-    log("Their merge is their yes to it.");
-  }
-  if (changedSinceApproval !== null)
-    log("Show them the lines above as they are: their approval was of the plan as it stood then.");
+  const found = {
+    changedSinceApproval: changedSinceApproval !== null,
+    readForSecrets: readForSecrets && !pushesMore(root, asked.change.base),
+    closeWritesFindings: verdicts.some(({ confidential }) => confidential),
+  };
+  sayHowItCloses(project, found, ask, log);
 }
 
 /**

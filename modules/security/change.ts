@@ -24,7 +24,7 @@ export function secretsGate(root: string, change: Change, scan = scanSecrets): G
   const packed = [scanLine(result)];
   if (result.state === "clean") {
     const said = `gitleaks: ${result.detail}`;
-    return { line: `passed   ${said}`, problem: null, packed, proves: [said] };
+    return { line: `passed   ${said}`, problem: null, packed, proves: [said], readForSecrets: true };
   }
   if (result.state === "partial") {
     return stopped(`gitleaks could not read all of the change's commits: ${result.detail}`);

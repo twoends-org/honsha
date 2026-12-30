@@ -110,6 +110,8 @@ export interface GateOutcome {
   packed: string[];
   /** What it proves, as items for whoever records the change, without the hyphen. */
   proves: string[];
+  /** Only where a scanner read all of the change's commits for secrets. */
+  readForSecrets?: true;
 }
 
 /**
@@ -351,6 +353,8 @@ export interface Verdict {
   unproved: string[];
   /** What the person is told before the end. */
   tell: string[];
+  /** Whether `record` holds what a confidential reviewer found, in its words. */
+  confidential: boolean;
   /** Keeps the last reports where they outlive the change's folder. It throws where it cannot. */
   keep(): void;
 }

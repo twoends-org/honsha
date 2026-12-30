@@ -90,14 +90,14 @@ const flow: Module = {
       name: "work check",
       takes: "",
       summary:
-        "Say what the current work lacks before it can be closed, then pass it through its gates. Where they pass, it says whether the work is closed at once or on the person's yes, as where the push shows it to anyone. It makes no commit.",
+        "Say what the current work lacks before it can be closed, then pass it through its gates. Where they pass, it says whether the work is closed at once or in which cases it waits for the person's yes. It makes no commit.",
       run: (_, folder, log) => close().workCheck(folder, log),
     },
     {
       name: "work close",
       takes: "",
       summary:
-        "Record the work's review and verification, commit that and push the branch: once `honsha work check` passed, and on the person's yes where it says so.",
+        "Record the work's review and verification, commit that and push the branch: once `honsha work check` passed, and on the person's yes in the cases that it names.",
       run: (_, folder, log) => close().workClose(folder, new Date(), log),
     },
     {

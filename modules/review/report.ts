@@ -354,6 +354,7 @@ function countUnder(report: string, heading: string): number {
   return items.length > 0 ? items.length : lines.length;
 }
 
+export const leavesOpen = (report: string): boolean => LEFT_OPEN.some((heading) => partOf(report, heading).length > 0);
 export const thereBefore = (report: string): number => countUnder(report, "There before");
 export const seenOfSecurity = (report: string): number => countUnder(report, UNSAID);
 

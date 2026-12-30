@@ -25,6 +25,8 @@ export interface Gates {
   packed: string[];
   /** For the record of what was verified, one item each. */
   proves: string[];
+  /** False too where no gate looks for them. */
+  readForSecrets: boolean;
 }
 
 export const heldMeanwhile = (project: Project): string[] =>
@@ -56,7 +58,7 @@ function runEach(
   stopAt?: string,
 ): Gates & { problem: string | null } {
   const changed = changedFiles(project.root, change);
-  const passed: Gates = { packed: [], proves: [] };
+  const passed: Gates = { packed: [], proves: [], readForSecrets: false };
   for (const gate of gatesOf(project, step)) {
     const found = gate.run(project, change, changed, log, stopAt);
     if (found === null) continue;
@@ -64,6 +66,7 @@ function runEach(
     if (found.line !== "") log(found.line);
     passed.packed.push(...found.packed);
     passed.proves.push(...found.proves);
+    if (found.readForSecrets) passed.readForSecrets = true;
   }
   return { ...passed, problem: null };
 }

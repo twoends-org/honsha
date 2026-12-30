@@ -18,6 +18,7 @@ import {
   type Round,
   roundPassed,
   seenOfSecurity,
+  leavesOpen,
   thereBefore,
   verifiedCriteria,
 } from "./report.ts";
@@ -174,7 +175,7 @@ export function verdictOn(project: Project, asked: Asked): Verdict {
       .flatMap(({ reasons }) => reasons)
       .map((reason) => `${why}, and the change touches ${reason}: ${otherwise}`);
     if (rounds.length > 0) problems.push(`the change's review has begun, and ${why}: ${otherwise}`);
-    return { problems, record: [`None: ${why}.`], unproved: [], tell: [], keep: () => {} };
+    return { problems, record: [`None: ${why}.`], unproved: [], tell: [], confidential: false, keep: () => {} };
   }
   const last = rounds.at(-1);
   const problem = problemOf(
@@ -193,6 +194,7 @@ export function verdictOn(project: Project, asked: Asked): Verdict {
       ({ number, reason }) => `criterion ${number}, not verified by the review: ${reason}`,
     ),
     tell: [...(last === undefined ? [] : unwrittenLines(root, change.name, last)), ...unverifiedLines(criteria)],
+    confidential: held === null && confidentialReviewers().some((agent) => leavesOpen(last?.reports[agent] ?? "")),
     keep: () => keepReports(root, change.name, last),
   };
 }

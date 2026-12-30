@@ -313,6 +313,20 @@ test("the scan of a work's commits says that it passed, or that the scanner is m
   );
 });
 
+test("the commits count as read for secrets where the scanner ran, and not where it is missing", () => {
+  const { repository } = withWork();
+  const ended = (state: "clean" | "missing") =>
+    secretsGate(repository, changeOf(repository), () => ({
+      what: "secrets",
+      scanner: "gitleaks",
+      state,
+      detail: "why",
+      log: null,
+    }));
+  assert.equal(ended("missing").readForSecrets, undefined);
+  assert.equal(ended("clean").readForSecrets, true);
+});
+
 test("closing writes how the scan for secrets ended among what was verified", () => {
   const { repository, name } = withWork();
   const shown = capture((log) => closeOnYes(repository, NOW, log));

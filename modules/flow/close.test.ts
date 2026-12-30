@@ -15,6 +15,7 @@ import {
   temporaryOrigin,
   temporaryRepository,
 } from "../../base/testing.ts";
+import { allModules } from "../../base/registry.ts";
 import { hostOf, hostRefusal } from "../../base/host.ts";
 import { commandsIn } from "../../base/shell-line.ts";
 import { lessonAdd } from "../lessons/lesson.ts";
@@ -26,7 +27,7 @@ import { workNew } from "./open.ts";
 import { closeOnYes, fillWork } from "./testing.ts";
 import { momentOf, parseWork } from "./work-file.ts";
 import { capture, open, LATER, NOW, PASSES } from "./work-testing.ts";
-import { test } from "node:test";
+import { mock, test } from "node:test";
 
 isolateGit();
 
@@ -365,29 +366,113 @@ test("a reopened work that closes again gives its pull request the text with the
   assert.doesNotMatch(text, new RegExp(`Verified on commit ${first}`));
 });
 
-function checkedIn(profile: object, readers: Readers = "some"): string {
-  const repository = joinedProject({ verify: [PASSES], ...profile });
-  open(repository, "add-login");
+const [NO_HOST, CLOSED_TO_ALL, OPEN_TO_ALL] = [
+  { provider: "none" },
+  { provider: "other", public: false },
+  { provider: "other", public: true },
+];
+
+/** The scan for secrets answers as `scanned` says, since a machine may lack the scanner. */
+function checkedIn(
+  profile: object,
+  readers: Readers = "some",
+  { lane = "quick", asksMore = false, scanned = true, ahead = false } = {},
+): string {
+  const repository = joinedProject({ verify: [PASSES], modulesOff: ["review"], ...profile });
+  givenOrigin(repository, temporaryOrigin());
+  if (ahead) commitFile(repository, "unsent.txt", "one\n");
+  open(repository, "add-login", lane);
   fillWork(repository, "0001-add-login");
-  return capture((log) => workCheck(repository, log, () => readers));
+  if (asksMore) {
+    const file = join(repository, "docs/work/0001-add-login.md");
+    writeFileSync(file, readFileSync(file, "utf8").replace("1. It is done.", "1. It is begun."));
+    mustGit(repository, "commit", "--all", "--message", "docs(work): ask for less");
+  }
+  const gate = allModules()
+    .flatMap(({ gates }) => gates ?? [])
+    .find(({ name }) => name === "secrets");
+  assert.ok(gate);
+  const answer = { line: "", problem: null, packed: [], proves: [], ...(scanned ? { readForSecrets: true } : {}) };
+  const scan = mock.method(gate, "run", () => answer);
+  try {
+    return capture((log) => workCheck(repository, log, () => readers));
+  } finally {
+    scan.mock.restore();
+  }
 }
 
-test("a check that passed has the work closed at once, and has it wait for a yes where the push may show it to anyone", () => {
-  const atOnce = /^The work can be closed: run `honsha work close`, then tell the person /m;
-  assert.match(checkedIn({ provider: "none" }), atOnce);
-  assert.match(checkedIn({ provider: "none", public: true }), atOnce);
-  assert.match(checkedIn({ provider: "other", public: false }), atOnce);
-  assert.match(checkedIn({ provider: "github", public: false }), atOnce);
-  assert.match(checkedIn({ provider: "github" }), atOnce);
-  // The host is believed over the profile, which may be older than the day the repository was made public; where it
-  // cannot be asked, the push waits.
+const CLOSES = /^(?:The work can be closed: |Where none holds, )run `honsha work close`, then tell the person /m;
+const OF_OTHERS = /^- the change holds what others wrote, even in part, or answers others' words, such as an issue$/m;
+const OF_A_HOLE = /^- the change corrects a hole in the security, and .*\bany(?:one|body) c(?:an|ould)/m;
+const OF_WHAT_WAS_FOUND =
+  /^- the work holds what a review or an assessment found of the security, and not its count alone$/m;
+const STOPS = /, and stop: run `honsha work close` once they say yes\.$/m;
+
+test("a check that passed has the work closed with no further yes, in each lane and whoever can read the repository", () => {
+  for (const lane of ["quick", "standard", "planned"])
+    for (const profile of [NO_HOST, CLOSED_TO_ALL, OPEN_TO_ALL])
+      assert.match(checkedIn(profile, "some", { lane }), CLOSES, `${lane} ${JSON.stringify(profile)}`);
+});
+
+test("before a push the check names what waits for a yes: what others wrote, and a hole where anyone may read the correction", () => {
+  assert.doesNotMatch(checkedIn({ ...NO_HOST, public: true }), /others wrote|the security|once they say yes/);
+  for (const said of [checkedIn(CLOSED_TO_ALL), checkedIn({ provider: "github" })]) {
+    assert.match(said, OF_OTHERS);
+    assert.doesNotMatch(said, /the security/);
+    assert.match(said, STOPS);
+  }
+  // The host is believed over the profile, which may be older than the day the repository was made public.
   for (const said of [
-    checkedIn({ provider: "other", public: true }),
+    checkedIn(OPEN_TO_ALL),
     checkedIn({ provider: "other" }),
     checkedIn({ provider: "github", public: false }, "anyone"),
     checkedIn({ provider: "github", public: false }, { unknown: "no answer" }),
   ]) {
-    assert.match(said, /^The work can be closed, and the close pushes it: .*\bany(?:one|body) c(?:an|ould)/m);
-    assert.match(said, /^Tell the person .*, and stop: run `honsha work close` once they say yes\.$/m);
+    assert.match(said, OF_OTHERS);
+    assert.match(said, OF_A_HOLE);
+    assert.match(said, OF_WHAT_WAS_FOUND);
+    assert.match(said, STOPS);
   }
+});
+
+test("a work that asks something else than its approved plan waits for a yes before any push, whoever can read it", () => {
+  const more = { lane: "standard", asksMore: true };
+  for (const profile of [CLOSED_TO_ALL, OPEN_TO_ALL]) {
+    const said = checkedIn(profile, "some", more);
+    assert.match(said, /^ {2}- 1\. It is done\.\n {2}\+ 1\. It is begun\.$/m);
+    assert.match(
+      said,
+      /^- what it asks is no longer what the person approved: show them the lines above as they are$/m,
+    );
+    assert.match(said, STOPS);
+    assert.doesNotMatch(said, CLOSES);
+    // A yes to the lines that changed is none to what else the push would show.
+    assert.match(said, OF_OTHERS);
+    assert.equal(OF_A_HOLE.test(said), profile === OPEN_TO_ALL);
+  }
+  const nowhere = checkedIn(NO_HOST, "some", more);
+  assert.match(nowhere, CLOSES);
+  assert.match(nowhere, /^Show them the lines above as they are/m);
+});
+
+test("commits that go out and no scanner read for secrets wait for a yes where anyone may read them, and nowhere else", () => {
+  const UNREAD = /^- no scanner read for secrets all the commits that it pushes, /m;
+  const withoutScan = (profile: object): string[] => [
+    checkedIn(profile, "some", { scanned: false }),
+    checkedIn({ ...profile, modulesOff: ["review", "security"] }),
+    checkedIn(profile, "some", { ahead: true }),
+  ];
+  for (const said of withoutScan(OPEN_TO_ALL)) {
+    assert.match(
+      said,
+      /^- no scanner read for secrets all the commits that it pushes, and anyone can read this repository/m,
+    );
+    assert.match(said, STOPS);
+    assert.doesNotMatch(said, CLOSES);
+  }
+  for (const said of [NO_HOST, CLOSED_TO_ALL].flatMap(withoutScan)) {
+    assert.match(said, CLOSES);
+    assert.doesNotMatch(said, UNREAD);
+  }
+  assert.doesNotMatch(checkedIn(OPEN_TO_ALL), UNREAD);
 });

@@ -13,8 +13,8 @@ the person's:
 - they see to the host's settings: how a pull request is merged, the protection of the default branch, the warnings of
   vulnerable dependencies;
 - they say in the profile whether anyone can read the repository (`public`), and have that merged. Until then what a
-  review finds of the security is not committed, and a session waits for their yes before it pushes the branch of a
-  work.
+  review finds of the security is not committed, and a session waits for their yes before it pushes a work in the cases
+  that hold where anyone can read it, as `honsha work check` says them.
 
 Nor is a command of the host's own program refused to a session there: the plugin holds the program of a host whose module is
 on, and looks at no other. Where it cannot tell which host the profile names, as where `provider` is written wrong, it holds the
