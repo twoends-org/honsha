@@ -1,4 +1,4 @@
-# 0001 chore: work on this plugin with every module on
+# 0001 Work on this plugin with every module on
 
 - Lane: planned
 - Status: open
@@ -91,8 +91,11 @@ plugin to other projects, its code and its tests.
 
 ### Deviations
 
-- `dev/shape.test.ts` holds the title of the last work to the form of a commit too, which the plan did not name: the host
-  gives that title to the commit on `main`, and the instructions no longer ask for it.
+- `dev/shape.test.ts` no longer holds the last commit to the form of a commit's title, which the plan did not name. It held
+  the commit that `honsha publish` sent to `main`. What lands there now is the host's own commit, under the title of the
+  work, and the hook of `guards` holds those of a branch.
+- `README.md` and `SECURITY.md` say of `main` what holds for each change: that the pipeline passed it and whoever maintains
+  the plugin merged it.
 
 ### Left over
 

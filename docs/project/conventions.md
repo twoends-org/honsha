@@ -35,10 +35,12 @@
 ## Commits
 
 Conventional Commits: `<type>(<scope>): <subject>`, the subject imperative, lower case, with no full stop; the scope is
-the module, and is left out where the change is of none. `dev/shape.test.ts` holds the last commit to what the hook of
-`guards` asks: a type that it knows, a scope with no space, a subject that starts in lower case, no full stop, and nothing
-of a title that git writes itself, as for a merge or a revert. It holds the title of the last work to the same, since a
-work becomes one commit of `main` under its title. The mood, and a scope that is a module, are the writer's to keep.
+the module, and is left out where the change is of none. The hook of `guards` holds each commit to a type that it knows, a
+scope with no space, a subject that starts in lower case and no full stop, and lets a title pass that git writes itself, as
+for a merge or a revert. The mood, and a scope that is a module, are the writer's to keep.
+
+On `main` each work is one commit, which the host makes under the title of the pull request: the work's own, a plain
+sentence behind its number, as `0001 Add the login`.
 
 ## Rules
 

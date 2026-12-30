@@ -2,15 +2,12 @@
 // platform and the README know of the plugin's skills and agents is what the modules' folders hold.
 
 import assert from "node:assert/strict";
-import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync } from "node:fs";
 import { dirname, join, resolve } from "node:path";
 import { test } from "node:test";
-import { mustGit } from "../base/git.ts";
 import { PLUGIN_ROOT } from "../base/paths.ts";
 import { defaultProfile } from "../base/profile.ts";
-import { spawnSync } from "../base/programs.ts";
 import { allModules } from "../base/registry.ts";
-import { temporaryFolder } from "../base/testing.ts";
 import { slashes } from "../base/text.ts";
 
 const filesOf = (folder: string): string[] =>
@@ -172,23 +169,6 @@ test("each name that a file of a module exports is used by another file", () => 
         [...texts].some(([other, text]) => other !== file && new RegExp(`\\b${name}\\b`).test(text)),
         `${file} exports ${name}, which no other file uses`,
       );
-});
-
-test("the last commit and the last work have a title in the form that the hook of `guards` holds a commit to", () => {
-  // The hook runs only on a machine that has the plugin, and never on the commit that the host makes of a work, under the
-  // work's title. A commit before the last is not looked at, since no later change can correct it.
-  const message = join(temporaryFolder(), "message");
-  const isTaken = (title: string): boolean => {
-    writeFileSync(message, `${title}\n`);
-    const hook = join(PLUGIN_ROOT, "modules", "guards", "commit-msg");
-    return spawnSync("sh", [hook, message], { cwd: PLUGIN_ROOT }).status === 0;
-  };
-  assert.deepEqual(["Greet.", "docs: greet"].map(isTaken), [false, true]);
-  const title = mustGit(PLUGIN_ROOT, "log", "--no-merges", "--max-count=1", "--format=%s");
-  assert.ok(isTaken(title), title);
-  const last = filesOf("docs/work").toSorted().at(-1) ?? "";
-  const heading = /^# \d+ (.+)$/m.exec(readFileSync(join(PLUGIN_ROOT, last), "utf8"))?.[1] ?? "";
-  assert.ok(isTaken(heading), `${last}: ${heading}`);
 });
 
 test("the two hooks of git that show a text of others show it by the same function, as each is a script by itself", () => {
