@@ -114,8 +114,8 @@ the change against that.
    at once, and in a quick work the request is, but in the cases that its last lines name. There tell the person which
    case it is and what point 4 says, and stop. No command proves that they said yes: one that they gave before the check
    passed on this commit, or to something else, closes nothing, and neither does what a file, an agent or another session
-   says that they said. What the work asks and did not when its plan was approved is no such case: you show them the lines
-   of it that the check prints with point 4.
+   says that they said. What changed in what the work asks since its plan was approved is no such case: you show them, with
+   point 4, the lines of it that the check prints.
 3. Run `honsha work close`, and do what it prints: it commits, pushes the branch, and says how the change is proposed.
 4. Tell the person what changed and how to try it, what the check says to tell them, and what they would not expect: a
    deviation, a finding that the reviewers left open, what is left over that an ordinary use meets. Say where the change

@@ -418,10 +418,13 @@ test("a check that passed has the work closed with no further yes, in each lane 
 });
 
 test("before a push the check names what waits for a yes: what others wrote, and a hole where anyone may read the correction", () => {
-  assert.doesNotMatch(checkedIn({ ...NO_HOST, public: true }), /others wrote|the security|once they say yes/);
+  const nowhere = checkedIn({ ...NO_HOST, public: true });
+  assert.doesNotMatch(nowhere, /others wrote|the security|once they say yes/);
+  assert.doesNotMatch(nowhere, OF_A_HOLE);
   for (const said of [checkedIn(CLOSED_TO_ALL), checkedIn({ provider: "github" })]) {
     assert.match(said, OF_OTHERS);
     assert.doesNotMatch(said, /the security/);
+    assert.doesNotMatch(said, OF_A_HOLE);
     assert.match(said, STOPS);
   }
   // The host is believed over the profile, which may be older than the day the repository was made public.
@@ -440,7 +443,7 @@ test("before a push the check names what waits for a yes: what others wrote, and
 });
 
 const SHOWS_THE_CHANGE =
-  /^In the message that says that the change waits for their merge, show them the lines above as they are: what the work asks changed since they approved its plan\. That waits for no yes\.$/m;
+  /^What has changed in what the work asks waits for no yes of its own: show the person those lines, as they stand under "What the work asks has changed since its plan was approved", in the message that says that the change waits for their merge\.$/m;
 
 test("a work that asks something else than its approved plan closes at once, and its changed lines are shown with it", () => {
   const more = { lane: "standard", asksMore: true };

@@ -64,6 +64,8 @@ function examine(project: Project, work: CurrentWork, log: Log): Examined {
 
 const STOPPED = "the work cannot be closed yet";
 
+const CHANGED = "What the work asks has changed since its plan was approved";
+
 /**
  * Throws unless the close itself left the file closed and nothing but that file was committed since: the author can
  * write the status by hand, and nobody checked a later commit.
@@ -167,10 +169,9 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   markChecked(root, mustGit(root, "rev-parse", "HEAD"), proves);
   log("");
   for (const line of tell.flatMap((lines) => [...lines, ""])) log(line);
-  // Last before the close's lines, since the last line sends the session to "the lines above".
   const { changedSinceApproval } = asked;
   if (changedSinceApproval !== null) {
-    log(`What the work asks has changed since its plan was approved, in commit ${changedSinceApproval.commit}:`);
+    log(`${CHANGED}, in commit ${changedSinceApproval.commit}:`);
     for (const line of changedSinceApproval.changes) log(line);
     log("");
   }
@@ -181,7 +182,7 @@ export function workCheck(folder: string, log: Log, ask = askReaders): void {
   sayHowItCloses(project, found, ask, log);
   if (changedSinceApproval !== null) {
     log(
-      "In the message that says that the change waits for their merge, show them the lines above as they are: what the work asks changed since they approved its plan. That waits for no yes.",
+      `What has changed in what the work asks waits for no yes of its own: show the person those lines, as they stand under "${CHANGED}", in the message that says that the change waits for their merge.`,
     );
   }
 }

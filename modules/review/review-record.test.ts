@@ -284,7 +284,7 @@ test("what the work asks and did not when its plan was approved is shown to the 
   assert.match(
     checked,
     new RegExp(
-      `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed: [\\s\\S]*show them the lines above as they are`,
+      `has changed since its plan was approved, in commit ${approved}:\\nAcceptance criteria:\\n  - 1\\. It is done\\.\\n  \\+ 1\\. It is begun\\.\\n\\nThe work can be closed: [\\s\\S]*show the person those lines, as they stand under`,
     ),
   );
   closeOnYes(repository, NOW, () => {});
@@ -301,7 +301,7 @@ test("a work whose file asks what was approved says nothing of a change", () => 
   record(repository, "reviewer", "pass");
   assert.doesNotMatch(
     capture((log) => workCheck(repository, log)),
-    /since its plan was approved|lines above/,
+    /since its plan was approved|those lines/,
   );
 });
 
