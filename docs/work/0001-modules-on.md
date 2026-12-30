@@ -1,10 +1,12 @@
 # 0001 Work on this plugin with every module on
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0001-modules-on
 - Reference: entry 0014
 - Opened: 2026-12-30T12:45+01:00
+- Closed: 2026-12-30T13:14+01:00
+- Development: 0h 29m
 
 ## Intent
 
@@ -112,8 +114,29 @@ plugin to other projects, its code and its tests.
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 9ac1973: reviewer fail (2 medium, 1 low); security-reviewer pass
+- Round 2, on b5c8333: reviewer fail (2 medium, 1 low); security-reviewer pass
+- Round 3, on a7e6b93: reviewer fail (1 medium, 1 low); security-reviewer pass
+- Round 4, on 8ebb7b7: reviewer pass (2 low), 1 criterion not verified; security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] dev/shape.test.ts:173 — Still open from the last round: the test that stood here held the last commit to the form of a commit's title, and it is gone whole. The approved plan names only "the comments of `dev/shape.test.ts`" (point 4), and the pack gives no decision of the person on it. The reason is sound, since a title with a number would fail it on `main`. The effect is that a commit made where the hook of `guards` is not placed is refused by nothing in the pipeline.
+> 2. [low] docs/project/conventions.md:43 — The new sentence says again what `docs/programs.md:4-7` now says, that a work which breaks a form has `Breaking: ` in its title, while line 60 of the same file asks for each fact in one place. It also says that the title "opens with" the word, right after saying that the title stands behind its number, and only the example in `docs/programs.md:6` shows which comes first. If the mark changes in one file, the other goes untrue. A pointer to `docs/programs.md`, as `CLAUDE.md:14` has, would do.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`, or in the one merged before it). Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: `review/0001-modules-on/security-reviewer-report.md`.
 
 ### Verification
 
-<written by `honsha work close`>
+- gitleaks: no secret in the change's commits
+- `pnpm check`: passed
+- `node dev/linux.ts`: passed
+- `node --test --test-reporter=dot "**/*.windows.test.ts"`: passed
+- `verify` took 2m 4s, on the machine that ran it
+- coverage: the change adds no line that the coverage report counts; not in the coverage report, which names other files of their kind: `dev/pipeline.test.ts`, `dev/shape.test.ts`
+- changed since the plan was approved, in commit e6912df: Intent, Scope, Acceptance criteria, Plan
+- criterion 2, not verified by the review: not verifiable from the code — `.claude/rules/plugin.md:12-14` says that `honsha work clear` brings the installed copy to the merged version and that open sessions take it with `/reload-plugins`. I could not see that the rest is the other plugin's text and that this paragraph alone differs, since that text is in another repository. The proof is a comparison with the file on that plugin's default branch.
+
+Verified on commit 8ebb7b7 by `honsha work check`, and closed on 2026-12-30 by `honsha work close`.
