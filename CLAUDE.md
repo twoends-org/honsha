@@ -11,7 +11,7 @@ theirs. What is below holds here alone.
 - **The commands here run the installed version**, to which `honsha work clear` brings each merge: `node base/start.mjs cli <command>` runs
   the one that you are changing. A new key of the profile goes in this repository's own `honsha.json` once the version that
   knows it is merged and installed.
-- **A form that other programs read** (`docs/programs.md`) changes only where it has to, and the commit says so.
+- **A form that other programs read** (`docs/programs.md`) changes only where it has to, and the title of the work says so, as that file asks.
 - **A way past a guard** is no weakness by itself: `SECURITY.md` says what it is.
 
 | To                                        | Run                                                |

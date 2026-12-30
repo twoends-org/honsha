@@ -40,7 +40,7 @@ scope with no space, a subject that starts in lower case and no full stop, and l
 for a merge or a revert. The mood, and a scope that is a module, are the writer's to keep.
 
 On `main` each work is one commit, which the host makes under the title of the pull request: the work's own, a plain
-sentence behind its number, as `0001 Add the login`.
+sentence behind its number, as `0001 Add the login`. One that breaks a form of `docs/programs.md` opens with `Breaking: `.
 
 ## Rules
 

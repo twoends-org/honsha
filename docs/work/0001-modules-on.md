@@ -96,6 +96,8 @@ plugin to other projects, its code and its tests.
   work, and the hook of `guards` holds those of a branch.
 - `README.md` and `SECURITY.md` say of `main` what holds for each change: that the pipeline passed it and whoever maintains
   the plugin merged it.
+- `docs/programs.md`, which the plan did not name, says how the title of a work announces a form that breaks: the commit on
+  `main` no longer has the `!` of a commit's type.
 
 ### Left over
 
