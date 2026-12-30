@@ -3,7 +3,7 @@
 - Lane: planned
 - Status: open
 - Branch: work/0002-no-yes-for-rewording
-- Reference: entry 0017 of the hub
+- Reference: entry 0017
 - Opened: 2026-12-30T14:02+01:00
 
 ## Intent
