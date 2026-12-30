@@ -1,13 +1,10 @@
 # The plugin's own checks, on every change before it lands: the same commands as on a developer's machine, on Linux, and
 # the two scans that a machine's gates run, for a change that came through none of them. The evals are no part of it: each
-# of their runs is a call to a model. A branch `publish/…` holds a commit that `honsha publish` moves `main` to once this
-# passed, where `publishChecks` in `honsha.json` names it. A push to `main` begins none: the host's rule on it asks for
-# `check`, so what lands there has passed already.
+# of their runs is a call to a model. It reads a pull request joined with `main`. A push to `main` begins none: the host's
+# rule on it asks for `check` on a branch that is level with it, so what lands there has passed already.
 name: check
 
 on:
-  push:
-    branches: ["publish/**"]
   pull_request:
 
 permissions:
@@ -65,9 +62,8 @@ jobs:
         run: pnpm check
       - run: node --test --test-shard=${{ matrix.part }}/${{ strategy.job-total }}
 
-  # The one name that `publishChecks` and the host's rule on `main` ask for. GitHub takes a required job that was skipped
-  # for one that passed, so this one runs however the parts ended. `honsha publish` waits five minutes for it to begin:
-  # where the parts come near to that, `publishChecks` names them too.
+  # The one name that the host's rule on `main` asks for. GitHub takes a required job that was skipped for one that passed,
+  # so this one runs however the parts ended.
   check:
     needs: part
     if: always()

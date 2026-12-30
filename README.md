@@ -115,8 +115,8 @@ machines of those who installed it. Two cases differ: a project that keeps its g
 the plugin's there too, and they run for everyone; and what you put right with `honsha host apply` is on GitHub, which holds
 everyone to it.
 
-**What do I install?** The last commit of `main`, which moves only to what the agents reviewed and this repository's
-pipeline passed.
+**What do I install?** The last commit of `main`, which takes only what this repository's pipeline passed and whoever
+maintains the plugin merged. The agents reviewed it first, but for a change of a few lines that touches nothing sensitive.
 
 **How do I know that there is a newer version?** The session tells you when it starts: once a day the plugin asks its own
 repository on GitHub. You take it with `claude plugin update honsha@honsha`, in a terminal, and the sessions that you start

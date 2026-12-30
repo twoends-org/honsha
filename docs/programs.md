@@ -2,8 +2,9 @@
 
 A program may run the commands below in a project and read what they print with `--json`: one object, on one line. These
 forms are kept for it, and the text that they print without it is not: that is for whoever reads it. A change of a form
-breaks whoever reads it, so the commit that makes it says so in its first line, as `feat!: …`; a key that is added is no
-such change. Each test that holds a form says so.
+breaks whoever reads it, so the commit of `main` that makes it says so in its first line: `Breaking: ` comes behind the
+number of the work, as in `0001 Breaking: rename a key of the doctor`, or, in a commit made without a work, a `!` before
+the colon, as in `feat!: …`. A key that is added is no such change. Each test that holds a form says so.
 
 - Each command ends with 0 where it said what it was asked. With another status it prints no object, as `honsha upkeep`
   does outside a project, and says why on stderr: `honsha: ` opens every error, and
