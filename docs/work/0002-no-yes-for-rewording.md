@@ -98,7 +98,14 @@ Approved: the person approved this plan as it is, and that a round of the review
 
 ### What changed
 
-<what is true now, in a few lines>
+What changed in the work's text since its plan was approved no longer has a session wait before the push: `honsha work check`
+prints those lines, and has the session show them in the message that says that the change waits for the merge. For the
+security a session waits, where anyone may read the repository, only for a hole that the default branch has now and that
+somebody else could use against whoever runs that version. The other cases wait as before. The skill has a session go to the
+person before a correction rewrites the Scope or a criterion.
+
+`modules/flow/module.ts`, `docs/reference.md` and `docs/hosts.md` were read again and stay as they were: they send to the
+cases that the check names.
 
 ### Deviations
 
