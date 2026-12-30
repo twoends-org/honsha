@@ -14,7 +14,7 @@ export const REPOSITORY = "repos/{owner}/{repo}";
 export const ofList = (filter: string): string => `if type == "array" then ${filter} else false end`;
 
 /** GitHub gives a hundred in one answer, and the whole count beside them. */
-const MOST = 100;
+export const MOST = 100;
 
 /** The checks of a commit, an app's or a job's of GitHub Actions, that have this name. */
 const checkRuns = (commit: string, name: string): string =>
@@ -23,10 +23,10 @@ const checkRuns = (commit: string, name: string): string =>
 const pushedRuns = (commit: string): string =>
   `${REPOSITORY}/actions/runs?head_sha=${commit}&event=push&per_page=${MOST}`;
 
-const isActions = ({ app }: Record<string, unknown>): boolean => app === "github-actions";
+export const isActions = ({ app }: Record<string, unknown>): boolean => app === "github-actions";
 
 /** What `question` lists, all of it: a part of it could leave out the one that failed. */
-function wholeList(ask: Ask, question: string, list: string): Record<string, unknown>[] | { unknown: string } {
+export function wholeList(ask: Ask, question: string, list: string): Record<string, unknown>[] | { unknown: string } {
   const answer = ask([question, "--jq", `{total: .total_count, list: [${list}]}`]);
   const held = parsed(answer);
   if (!isObject(held) || !Array.isArray(held.list) || !held.list.every(isObject)) return unknownBy(answer);
@@ -79,7 +79,7 @@ function notDone(answer: Answer): NotDone {
 const known = (why: NotDone): Unknown => ("refused" in why ? { unknown: why.refused } : why);
 
 /** Undefined where gh ended with an error or printed no JSON. */
-function parsed(answer: Answer): unknown {
+export function parsed(answer: Answer): unknown {
   if (answer.status !== 0) return undefined;
   try {
     return JSON.parse(answer.stdout);

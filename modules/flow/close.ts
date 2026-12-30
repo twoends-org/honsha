@@ -12,6 +12,7 @@ import type { Asked, Verdict } from "../../base/module.ts";
 import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
 import { askReaders, heldBecause, keptReaders, readersFor } from "../../base/readers.ts";
 import { modulesOn } from "../../base/registry.ts";
+import { FOLLOW } from "./module.ts";
 import { closedByCommand, forgetClose, recordClose } from "./closed.ts";
 import { currentWork, type CurrentWork } from "./current.ts";
 import { askedOf, openOf } from "./keeper.ts";
@@ -233,7 +234,11 @@ function nextSteps(project: Project, work: CurrentWork, body: string | null): st
     title,
     file: shellQuoted(body),
   };
-  return [...host.propose(change), ...merge];
+  return [
+    ...host.propose(change),
+    `Once it is open, run \`${FOLLOW}\` in the background, tell the person that the change waits for their merge, and end your turn: that command ends when they merged it, when they closed it, or when a check of it failed, and says what comes next. Until then ask nobody whether it was merged.`,
+    ...merge,
+  ];
 }
 
 export const NOT_READY =
@@ -321,5 +326,7 @@ export function workReopen(folder: string, now: Date, log: Log): void {
   forgetClose(root);
   log(`reopened ${work.path}`);
   log("");
-  log("Next: do what the person asked, inside the work's scope, and finish as before.");
+  log(
+    "Next: do what the person asked, or correct the check that failed on the host, inside the work's scope, and finish as before.",
+  );
 }

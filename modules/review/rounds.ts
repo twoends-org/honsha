@@ -14,6 +14,7 @@ import { commitsArgs, diffArgs, git, linksIn, mustDiffNames, mustGit } from "../
 import { piped } from "../../base/input.ts";
 import { isKept, keeperOf, writeRequest } from "../../base/keeper.ts";
 import type { Asked } from "../../base/module.ts";
+import { pause } from "../../base/programs.ts";
 import { type Log, type Project, projectAt } from "../../base/project.ts";
 import {
   heldBecause,
@@ -49,7 +50,6 @@ import {
   checksRunning,
   counted,
   packFile,
-  pause,
   readRounds,
   reportFile,
   roundFolder,

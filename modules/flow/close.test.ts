@@ -107,6 +107,7 @@ test("closing records the verification in one commit of the file alone", () => {
   assert.equal(mustGit(repository, "show", "--name-only", "--format=", "HEAD"), "docs/work/0001-add-login.md");
   assert.equal(mustGit(repository, "status", "--porcelain"), "");
   assert.match(shown, /The person merges work\/0001-add-login into main: you never do/);
+  assert.doesNotMatch(shown, /honsha work wait/);
   // With no host there is no pull request.
   assert.ok(!existsSync(join(repository, ".git", "honsha", "pull-request")));
   assert.doesNotMatch(shown, /gh pr|merge request/);
@@ -185,12 +186,24 @@ test("where the repository has a host, closing pushes the branch and says how th
     ),
     shown,
   );
+  assert.match(
+    shown,
+    /\n {2}gh pr edit .+\nOnce it is open, run `honsha work wait` in the background, .+ end your turn: .+ ask nobody whether .+\nThe person merges /,
+  );
+  assert.match(
+    shown,
+    /Tell the person that this comes next: once\nthe change is merged, and unless they say no, switch/,
+  );
   const program = hostOf({ provider: "github" })?.program;
   assert.ok(program !== undefined);
   for (const line of [create, edit]) {
     const commands = commandsIn(line);
     assert.ok(typeof commands !== "string", line);
-    assert.equal(hostRefusal(program, commands), null, line);
+    assert.equal(
+      hostRefusal(program, commands, () => null),
+      null,
+      line,
+    );
   }
   const committed = mustGit(repository, "show", "HEAD:docs/work/0001-add-login.md");
   assert.equal(
@@ -320,6 +333,7 @@ test("a push that fails leaves the work closed, and closing again pushes it", ()
     ),
     shown,
   );
+  assert.doesNotMatch(shown, /honsha work wait/);
 });
 
 test("a push that the remote refuses at the close shows what was said without the credentials of an address", () => {

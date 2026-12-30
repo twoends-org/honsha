@@ -275,6 +275,12 @@ export interface CodeAlert {
   line: number;
 }
 
+/** The last pull request that was opened from one branch into another, with the last commit that it holds. */
+export interface PullRequest {
+  state: "open" | "merged" | "closed";
+  commit: string;
+}
+
 /** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
 export interface Asking {
   readers(): Said<"anyone" | "some">;
@@ -285,6 +291,14 @@ export interface Asking {
    * write in the repository counts for nothing, wherever the host tells it apart.
    */
   check(commit: string, name: string): Said<"passed" | "failed" | "running" | "none">;
+  /** `none` where the host says that none was opened from `branch`, which may be gone there since, into `base`. */
+  pullRequest(branch: string, base: string): PullRequest | Said<"none">;
+  /**
+   * The names of the checks that failed on a commit, once none runs any more: none where nothing failed, or nothing began
+   * yet. One that somebody stopped did not fail, and one that a copy of the repository began counts for nothing, wherever
+   * the host tells it apart. What others wrote, as each name, is data.
+   */
+  failedChecks(commit: string): string[] | Said<"running">;
   /**
    * What the host warns of on the default branch, but for what the person dismissed there: an empty list only where the
    * host said so, and why it is not known where it gave not all of them.
@@ -334,12 +348,13 @@ export interface HostProgram {
   /**
    * Why a session may not run a command of the program, by its words: null only for one that is on the module's list,
    * so `unlisted` is also one that the module does not know. `account` is a command that touches the program's sign-in:
-   * another account, other rights, a token that is printed.
+   * another account, other rights, a token that is printed. `follows` is one that waits for what happens on the host, for
+   * which a module may have a command of the plugin's.
    * What a command inside the line gives is not in `words`: a word that it gives alone is empty, and an option that it
    * goes on ends in `=`, since its value may be in it and is not the next word. A command that `xargs` starts is
    * refused without asking here, since the line does not show all its words.
    */
-  refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "unlisted" | null;
+  refuses(words: string[]): "merges" | "approves" | "settings" | "account" | "follows" | "unlisted" | null;
   /** What that list holds, in one line for a session that was refused. */
   runs(): string;
 }
@@ -487,6 +502,8 @@ export interface Module {
   merges?: ConflictMender[];
   /** What a session reads before a change begins. */
   opening?(project: Project): string[];
+  /** The command by which a session follows on the host a change that waits for the person's merge. */
+  follows?: string;
   /** What the session tells the person of a change that is about to end. */
   ending?(project: Project, change: OpenChange): string[];
   /** What comes after a change that ended, for the session to do or to tell. */

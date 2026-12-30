@@ -14,6 +14,8 @@ export interface HostExamples {
    * null where it holds no account.
    */
   accounts: string[] | null;
+  /** Lines that wait for what happens on the host: none where the program has no such command. */
+  follows: string[];
   /**
    * Lines of whatever else is not on the host's list: a command or a direct call to its interface that changes
    * something, one that may stand for another, and one of which the line does not say what it does.

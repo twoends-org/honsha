@@ -29,6 +29,9 @@ const REFUSALS = {
     `\`xargs\` gives \`${name}\` words that this line does not show, and one may turn a reading into what is not yours to ` +
     `run: you never start \`${name}\` by it, not even to read. Write its command whole, in a loop where there are many, with ` +
     'each value between double quotes, as "$value".',
+  follows: ({ name }: HostProgram, command: string | null) =>
+    `A session follows a change on the host by no command of \`${name}\`: run \`${command}\` in the background, which ends when ` +
+    "the person merged it, and says what comes next. It is for a change whose pull request is open.",
   unlisted: (program: HostProgram) =>
     `This command of \`${program.name}\`, as the line gives it, is not on the list of what a session runs: ${program.runs()}. ` +
     "Whatever else is the person's, and you take no other way to it. Where the change is ready to be merged or approved, " +
@@ -40,10 +43,19 @@ const REFUSALS = {
 const forHost = (word: string): string =>
   /^-[^=]*$/.test(word) && word.includes(SUBSTITUTED) ? `${withoutSubstituted(word)}=` : withoutSubstituted(word);
 
-export function hostRefusal(program: HostProgram, commands: ShellCommand[]): string | null {
+/** `follows` gives the command of the plugin's that follows a change, or null where no module that is on has one. */
+export function hostRefusal(
+  program: HostProgram,
+  commands: ShellCommand[],
+  follows: () => string | null,
+): string | null {
   for (const { words, startedByXargs } of commands) {
     if (!runs(words, program.name)) continue;
     const does = program.refuses(words.map(forHost)) ?? (startedByXargs ? "startedByXargs" : null);
+    if (does === "follows") {
+      const command = follows();
+      return command === null ? REFUSALS.unlisted(program) : REFUSALS.follows(program, command);
+    }
     if (does !== null) return REFUSALS[does](program);
   }
   return null;

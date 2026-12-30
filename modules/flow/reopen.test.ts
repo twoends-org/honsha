@@ -239,7 +239,10 @@ test("a closed work is reopened, worked on and closed again with a new verificat
   assert.equal(first.get("Development"), "2h 30m");
 
   const reopening = new Date(2026, 11, 9, 9, 0);
-  workReopen(repository, reopening, () => {});
+  assert.match(
+    capture((log) => workReopen(repository, reopening, log)),
+    /^Next: do what the person asked, or correct the check that failed on the host, inside the work's scope/m,
+  );
   const reopened = parseWork(readFileSync(file, "utf8")).header;
   assert.equal(reopened.get("Status"), "open");
   assert.ok(!reopened.has("Closed"));

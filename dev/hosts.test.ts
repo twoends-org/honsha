@@ -66,17 +66,17 @@ for (const host of hosts()) {
       const uses = starts || (module?.tools ?? []).length > 0;
       assert.equal(program !== undefined, uses, "a module gives the list of the program that it uses, and of no other");
       if (program === undefined) return;
-      const refused = (line: string): string | null => {
+      const refused = (line: string, follows: string | null = null): string | null => {
         const commands = commandsIn(line);
         assert.ok(typeof commands !== "string", line);
-        return hostRefusal(program, commands);
+        return hostRefusal(program, commands, () => follows);
       };
       assert.match(program.name, /^[a-z0-9-]+$/);
       assert.ok(
         module?.tools?.some(({ name }) => name === program.name),
         "its program is one of its tools",
       );
-      const { merges, approves, settings, accounts, unlisted, allowed } = EXAMPLES;
+      const { merges, approves, settings, accounts, follows, unlisted, allowed } = EXAMPLES;
       for (const lines of [merges, approves, settings, accounts, unlisted, allowed])
         assert.ok(lines === null || lines.length > 0);
       for (const line of merges) assert.match(refused(line) ?? "", /The person merges: you never do/, line);
@@ -95,7 +95,10 @@ for (const host of hosts()) {
         );
       const runs = program.runs();
       assert.match(runs, LINE);
-      for (const line of unlisted) {
+      for (const line of follows)
+        assert.match(refused(line, "honsha x") ?? "", /: run `honsha x` in the background, which ends when/, line);
+      // With no such command of the plugin's it is refused as any other.
+      for (const line of [...unlisted, ...follows]) {
         const why = refused(line) ?? "";
         assert.match(why, /is not on the list of what a session runs/, line);
         assert.ok(why.includes(runs), line);
@@ -134,6 +137,8 @@ for (const host of hosts()) {
           asked.vulnerabilities(),
           asked.codeAlerts(),
           asked.check("HEAD", "check"),
+          asked.pullRequest("work/0007-add-login", "main"),
+          asked.failedChecks("HEAD"),
           ...passing,
           ...settings.flatMap(({ read, write }) => [read(), write()]),
         ]) {

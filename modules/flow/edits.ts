@@ -34,7 +34,7 @@ export function editRefusal({ path, branch, defaultBranch, read }: EditAttempt):
   if (text === null)
     return `${file} is missing, and it is the file of this branch's work: restore it before you change anything else.`;
   if (isClosed(text)) {
-    return `The work ${name} is closed. If the person asks for more on it, \`honsha work reopen\` opens it again; anything else is a new work.`;
+    return `The work ${name} is closed. If the person asks for more on it, or a check of its pull request failed, \`honsha work reopen\` opens it again; anything else is a new work.`;
   }
   const problems = planProblems(parseWork(text));
   if (problems.length > 0) {

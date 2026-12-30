@@ -11,6 +11,8 @@ const close = () => load("./close.ts") as typeof import("./close.ts");
 const keeper = () => load("./keeper.ts") as typeof import("./keeper.ts");
 const upkeep = () => load("./upkeep.ts") as typeof import("./upkeep.ts");
 
+export const FOLLOW = "honsha work wait";
+
 const flow: Module = {
   name: "flow",
   title: "the workflow, from a request to a change that the person merges",
@@ -20,6 +22,7 @@ const flow: Module = {
     "The analysis of a large request, and its division into works that are merged one at a time",
     "The plan, which the person approves before any code is written, and which no edit goes before",
     "The check and the close: what was verified, what departed from the plan, what is left over",
+    "The pull request followed until the person merged or closed it, or until a check of it failed, which the session corrects",
     "The default branch brought into a work, and what merged works leave behind cleared",
   ],
   without:
@@ -38,6 +41,7 @@ const flow: Module = {
   documents: ["docs/work"],
   accounts: ["docs/work"],
   pullRequests: true,
+  follows: FOLLOW,
   unpublished: "a change ends as its open work does, and the person merges it",
   rules: () => ["Change nothing outside a piece of work: before the first change, follow the skill `honsha:work`."],
   guards: { edit: (root, path) => (load("./edits.ts") as typeof import("./edits.ts")).editRefused(root, path) },
@@ -101,9 +105,17 @@ const flow: Module = {
       run: (_, folder, log) => close().workClose(folder, new Date(), log),
     },
     {
+      name: "work wait",
+      takes: "",
+      summary:
+        "In the background, once the pull request of a closed work is open: wait until the person merged it or closed it, or a check of it failed, and say which, with what comes next. It ends by itself after a day.",
+      run: (_, folder, log) => (load("./wait.ts") as typeof import("./wait.ts")).workWait(folder, log),
+    },
+    {
       name: "work reopen",
       takes: "",
-      summary: "Open a closed work again, for what the person asks of it before they merge.",
+      summary:
+        "Open a closed work again, for what the person asks of it before they merge, or to correct a check that failed on its pull request.",
       run: (_, folder, log) => close().workReopen(folder, new Date(), log),
     },
     {
