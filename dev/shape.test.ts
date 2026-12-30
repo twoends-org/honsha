@@ -174,9 +174,9 @@ test("each name that a file of a module exports is used by another file", () => 
       );
 });
 
-test("the last commit has a title in the form that the hook of the module `guards` holds a commit to", () => {
-  // The hook runs only on a machine that has the plugin. A commit before the last is not looked at, since no later change
-  // can correct it.
+test("the last commit and the last work have a title in the form that the hook of `guards` holds a commit to", () => {
+  // The hook runs only on a machine that has the plugin, and never on the commit that the host makes of a work, under the
+  // work's title. A commit before the last is not looked at, since no later change can correct it.
   const message = join(temporaryFolder(), "message");
   const isTaken = (title: string): boolean => {
     writeFileSync(message, `${title}\n`);
@@ -186,6 +186,9 @@ test("the last commit has a title in the form that the hook of the module `guard
   assert.deepEqual(["Greet.", "docs: greet"].map(isTaken), [false, true]);
   const title = mustGit(PLUGIN_ROOT, "log", "--no-merges", "--max-count=1", "--format=%s");
   assert.ok(isTaken(title), title);
+  const last = filesOf("docs/work").toSorted().at(-1) ?? "";
+  const heading = /^# \d+ (.+)$/m.exec(readFileSync(join(PLUGIN_ROOT, last), "utf8"))?.[1] ?? "";
+  assert.ok(isTaken(heading), `${last}: ${heading}`);
 });
 
 test("the two hooks of git that show a text of others show it by the same function, as each is a script by itself", () => {

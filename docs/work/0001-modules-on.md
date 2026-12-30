@@ -91,7 +91,8 @@ plugin to other projects, its code and its tests.
 
 ### Deviations
 
-none
+- `dev/shape.test.ts` holds the title of the last work to the form of a commit too, which the plan did not name: the host
+  gives that title to the commit on `main`, and the instructions no longer ask for it.
 
 ### Left over
 
