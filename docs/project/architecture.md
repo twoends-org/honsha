@@ -128,7 +128,8 @@ says which ones the plugin wants. It can only tighten what the host holds to.
 - **A change in a work** (`flow` on): `honsha work new` opens the file and the branch, `honsha work plan` says what the
   plan lacks, and the edits wait for its approval. The review follows, then `honsha work check` and `honsha work close`,
   which writes the review and the verification down, commits and pushes the branch. The person merges, and
-  `honsha work clear` takes away what the work left.
+  `honsha work clear` takes away what the work left and runs the commands of `publish`: those of the profile that was
+  merged, once for a merge, and only in the clone where the work was closed.
 - **A change without a work** (`flow` off): the change is the commits that the default branch, as origin has it, does
   not hold, and `honsha review ask` keeps what the person asked. With `guards` off too, `honsha publish` pushes it to
   the default branch as one commit, only where the checks and the last round passed on that very commit, and then runs

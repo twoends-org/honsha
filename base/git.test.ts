@@ -245,10 +245,10 @@ test("a shell, which could start git by a line, is started by these scripts alon
   );
   const profileCommands = [
     "base/commands.ts",
+    "base/publish-commands.ts",
     "base/supervise.ts",
     "modules/dependencies/outdated.ts",
     "modules/quality/run.ts",
-    "modules/review/publish.ts",
   ];
   // The doctor asks each tool for its version, and the tests run in a container.
   assert.deepEqual(starting, [...profileCommands, "base/tools.ts", "dev/linux.ts"].toSorted());

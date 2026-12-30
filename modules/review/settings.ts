@@ -1,6 +1,6 @@
 // What a project's profile says of the publication of its changes.
 
-import { COMMANDS, isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
+import { isLine, type Key, ONE_LINE, settingsIn } from "../../base/profile.ts";
 import { mergedValue, type Project } from "../../base/project.ts";
 import { modulesOn } from "../../base/registry.ts";
 
@@ -16,8 +16,6 @@ const PUBLISH_CHECKS: Key<string[]> = {
 };
 
 export const KEYS = {
-  /** Run once the default branch is pushed: they bring what was published to where it is used. */
-  publish: COMMANDS,
   /** What the host has to say of the commit before the default branch moves to it. */
   publishChecks: PUBLISH_CHECKS,
 };

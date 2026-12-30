@@ -17,7 +17,7 @@ Each one prints what comes next, and `honsha help` prints them all. `honsha doct
 | `honsha work check`                    | `flow`         | Says what the work lacks, and where its gates pass, how it is closed.                                                                                                     |
 | `honsha work close`                    | `flow`         | Records review and verification, commits, pushes. On your yes only in the cases that `honsha work check` names.                                                           |
 | `honsha work reopen`                   | `flow`         | Opens a closed work again, for what you ask before you merge.                                                                                                             |
-| `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs.                                                                                                        |
+| `honsha work clear`                    | `flow`         | Clears what merged works left: worktrees, branches, origin's refs. Then runs the commands of `publish`, once for a merge.                                                 |
 | `honsha review`                        | `review`       | Looks for secrets and known vulnerabilities, builds the pack, names the reviewers to start.                                                                               |
 | `honsha review checks`                 | `review`       | Runs the project's checks on the commit that the reviewers are reading: where they fail, the round fails.                                                                 |
 | `honsha review record`                 | `review`       | Records the reviewers' answers, stops the checks of a round that these failed, and says what comes next.                                                                  |
@@ -63,7 +63,7 @@ The profile of a project is `honsha.json`, at the repository's root. Every key i
 | `sensitivePaths`          | `[]`     | Files and folders whose changes are always read for security, whatever the capitals of their names.                      |
 | `acceptedVulnerabilities` | `[]`     | The vulnerable dependencies that you took, each with the reason.                                                         |
 | `outdated`                | `[]`     | The commands that list which dependencies can be updated, and change nothing.                                            |
-| `publish`                 | `[]`     | Without `flow` and `guards`: what brings a published change to where it is used.                                         |
+| `publish`                 | `[]`     | Commands that bring a merged or published change to where it is used.                                                    |
 | `publishChecks`           | `[]`     | Checks of the host, by their names, that `honsha publish` waits for before the default branch moves.                     |
 | `securityAssessmentDays`  | `30`     | How long an assessment of the security is current; `0` asks for none. One stays current while nothing changes.           |
 | `qualityAssessmentDays`   | `90`     | The same, of the quality.                                                                                                |
@@ -110,6 +110,12 @@ the commands stop, a session is refused that line even where `modulesOff` names 
 where both turn it off. Until that branch holds one, the change's own says both, as in a project that joins, and has to
 name that branch. As soon as origin's own default branch holds one, that one is the merged one, and what you said counts
 no more.
+
+**Commands after a merge** (`publish`): with `flow` on, `honsha work clear` runs them once you merged a work, in the
+folder that has the default branch, which is to hold nothing that is not committed. They are those that the default
+branch holds, and run once for a merge, only in the clone where the work was closed. Where one fails the session tells
+you, and the next `honsha work clear` runs them again from the first: a command that may not run twice sees to that by
+itself. Without `flow` and `guards`, `honsha publish` runs them at its end.
 
 **What others wrote**: `honsha publish` makes one commit of a change, under the name that git gives in that clone. So it
 stops where a commit of the change has an author with another address, and names them. Such a change goes out by a

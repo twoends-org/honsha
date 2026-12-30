@@ -1,10 +1,10 @@
 // The rounds of a review as they are kept, in the plugin's folder inside git's own and never committed.
 
-import { existsSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from "node:fs";
+import { existsSync, readdirSync, readFileSync, statSync, writeFileSync } from "node:fs";
 import { join } from "node:path";
+import { isRunning, runAlone } from "../../base/alone.ts";
 import { readRecord } from "../../base/json.ts";
 import type { Asked } from "../../base/module.ts";
-import { isThere } from "../../base/programs.ts";
 import { stateFolder } from "../../base/project.ts";
 import { type Checks, isChecks, isRoundRecord, type Round } from "./report.ts";
 import { slashes } from "../../base/text.ts";
@@ -57,27 +57,11 @@ export const writeChecks = (root: string, name: string, round: number, checks: C
 
 const runningFile = (root: string, name: string): string => join(reviewFolder(root, name), "checks-running");
 
-/** A run that was ended leaves its file, so the process is looked for too. */
-export function checksRunning(root: string, name: string): boolean {
-  const file = runningFile(root, name);
-  const pid = existsSync(file) ? Number(readFileSync(file, "utf8")) : 0;
-  return pid > 0 && isThere(pid);
-}
+export const checksRunning = (root: string, name: string): boolean => isRunning(runningFile(root, name));
 
 /** Two runs at once would write one log and one coverage report, and each could fail for what the other did. */
-export function runAlone<T>(root: string, name: string, run: () => T): T {
-  const file = runningFile(root, name);
-  if (checksRunning(root, name))
-    throw new Error(
-      `the checks of this change are running already: wait for their end. Where nothing runs them, take ${slashes(file)} away`,
-    );
-  writeFileSync(file, String(process.pid));
-  try {
-    return run();
-  } finally {
-    rmSync(file, { force: true });
-  }
-}
+export const runChecksAlone = <T>(root: string, name: string, run: () => T): T =>
+  runAlone(runningFile(root, name), "the checks of this change are running already: wait for their end", run);
 
 /** Gives how many milliseconds went by. */
 export function pause(ms: number): number {

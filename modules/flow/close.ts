@@ -15,6 +15,7 @@ import { modulesOn } from "../../base/registry.ts";
 import { closedByCommand, forgetClose, recordClose } from "./closed.ts";
 import { currentWork, type CurrentWork } from "./current.ts";
 import { askedOf, openOf } from "./keeper.ts";
+import { awaitMerge } from "./published.ts";
 import {
   closeWork,
   isClosed,
@@ -208,6 +209,11 @@ function nextSteps(project: Project, work: CurrentWork, body: string | null): st
   const { profile } = project;
   const merge = [
     `The person merges ${work.branch} into ${profile.defaultBranch}: you never do.`,
+    ...(profile.publish.length === 0
+      ? []
+      : [
+          "Once they merged, run `honsha work clear`: it runs the commands of `publish`, which bring the change to where it is used, and takes away what the work left. The worktree of a session goes at a later one, once that session has ended.",
+        ]),
     ...modulesOn(profile).flatMap((module) => module.after?.(project) ?? []),
   ];
   if (body === null) return merge;
@@ -273,7 +279,8 @@ export function workClose(folder: string, now: Date, log: Log): void {
       record.length > 0 ? record : ["None: the module that reviews a change is off in this project."],
     );
     text = closeWork(reviewed, verification, momentOf(now), ready.ready);
-    // Written down before the file, so that a close cut short between the two finds what it left.
+    // Both before the file, so that a close cut short finds what it left, and its merge the commands of `publish`.
+    awaitMerge(root, work.name, text);
     recordClose(root, work.name, text, mustGit(root, "rev-parse", "HEAD"));
     writeFileSync(join(root, work.path), text);
     forgetChecked(root);

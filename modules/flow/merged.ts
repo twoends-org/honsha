@@ -41,7 +41,7 @@ export function catchUp(root: string, { defaultBranch, provider }: Project["prof
   log(`updated  ${defaultBranch} to ${remote}`);
 }
 
-function folderOf(root: string, ref: string): string | null {
+export function folderOf(root: string, ref: string): string | null {
   return worktrees(root)?.find((tree) => tree.branch === ref)?.folder ?? null;
 }
 

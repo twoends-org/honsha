@@ -110,7 +110,7 @@ const flow: Module = {
       name: "work clear",
       takes: "",
       summary:
-        "Clear what merged works left: their branches, origin's refs of them and their worktrees. A work is merged where the default branch holds its file and the whole of its branch, or all that the branch changes in commits of its own, as after a squash; one of which that is not sure is named and left.",
+        "Clear what merged works left: their branches, origin's refs of them and their worktrees. A work is merged where the default branch holds its file and the whole of its branch, or all that the branch changes in commits of its own, as after a squash; one of which that is not sure is named and left. Then, for a work that was closed in this clone and is merged, it runs the commands of the profile's `publish`, once for a merge.",
       run: (_, folder, log) => update().workClear(folder, log),
     },
   ],

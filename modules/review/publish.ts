@@ -1,19 +1,16 @@
 // `honsha publish`: sends out, as one commit, a change that was made on the default branch, where the project keeps no
 // work. It is the one way that a session pushes that branch, and has no option, so that none lets a change out unread.
 
-import { mkdirSync, readFileSync, rmSync } from "node:fs";
-import { join } from "node:path";
-import { runInShell } from "../../base/commands.ts";
 import { mustPassGates } from "../../base/gates.ts";
 import { askingOrigin, commitTree, git, mustGit, tryGit, withoutCredentials } from "../../base/git.ts";
 import { dropHooksOff } from "../../base/git-hooks.ts";
 import { keeperOf } from "../../base/keeper.ts";
-import { type Log, type Project, projectAt, stateFolder } from "../../base/project.ts";
+import { type Log, type Project, projectAt } from "../../base/project.ts";
+import { runPublishCommands } from "../../base/publish-commands.ts";
 import { modulesOn } from "../../base/registry.ts";
-import { asCode, asData, shownBranch } from "../../base/text.ts";
+import { asData, shownBranch } from "../../base/text.ts";
 import { keepTime } from "../../base/times.ts";
 import { dropPassing, mustPassOnHost, type Waiting } from "./on-host.ts";
-import { settingsOf } from "./settings.ts";
 import { askedOf } from "./standing.ts";
 import { readRounds, titleOf } from "./state.ts";
 
@@ -107,30 +104,14 @@ function notReady({ root, profile }: Project): string | null {
 
 /** The commands run in this folder, and so only where it holds the published commit, `out`, and nothing else. */
 function runAfter(project: Project, out: string, log: Log): void {
-  const { root } = project;
-  const { publish: commands } = settingsOf(project);
-  if (commands.length === 0) return;
+  const { root, profile } = project;
+  if (profile.publish.length === 0) return;
   if (mustGit(root, "rev-parse", "HEAD") !== out || mustGit(root, "status", "--porcelain") !== "")
     throw new Error(
       `the change is published, and the commands of \`publish\` did not run: this folder holds something else than ${out.slice(0, 7)}, which went out. Once it holds that commit alone, or the next change goes out, \`honsha publish\` runs them`,
     );
-  const folder = stateFolder(root);
-  mkdirSync(folder, { recursive: true });
-  const logFile = join(folder, "publish.log");
-  rmSync(logFile, { force: true });
-  for (const command of commands) {
-    const ended = runInShell(root, command, logFile);
-    if (ended.status === 0) {
-      log(`ran      ${command}`);
-      continue;
-    }
-    const why = ended.status === null ? ended.why : `it ended with status ${ended.status}`;
-    const printed =
-      ended.status === null && !ended.started ? "" : `\n${readFileSync(logFile, "utf8").trimEnd().slice(-2000)}`;
-    throw new Error(
-      `the change is published, and ${asCode(command)} did not do its part: ${why}. Tell the person${printed}`,
-    );
-  }
+  const problem = runPublishCommands(root, profile.publish, log);
+  if (problem !== null) throw new Error(`the change is published, and ${problem}`);
 }
 
 /** Only a test gives `waiting`. */

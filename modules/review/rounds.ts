@@ -53,7 +53,7 @@ import {
   readRounds,
   reportFile,
   roundFolder,
-  runAlone,
+  runChecksAlone,
   stopChecks,
   stopFile,
   titleOf,
@@ -153,7 +153,7 @@ export function reviewChecks(folder: string, log: Log): void {
 
   let problem: string | null = null;
   const stopAt = stopFile(root, name, round.round);
-  const isStopped = runAlone(root, name, () => {
+  const isStopped = runChecksAlone(root, name, () => {
     const said: string[] = [];
     const told = (line: string): void => {
       said.push(line);

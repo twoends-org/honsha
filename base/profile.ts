@@ -60,6 +60,8 @@ export interface Profile {
   /** What the file leaves unsaid of an activity is the default's, part by part. */
   activities: Record<Activity, Setting>;
   modulesOff: string[];
+  /** Commands that bring what was merged or published to where it is used. */
+  publish: string[];
 }
 
 const isText = (value: unknown): boolean => typeof value === "string" && value.trim() !== "";
@@ -184,6 +186,7 @@ const baseKeys = (modules: Module[]): Record<keyof Profile, Key> => {
         Array.isArray(value) && new Set(value).size === value.length && value.every((name) => names.includes(name)),
       expected: `a list of the modules that are off, each once, among ${names.join(", ")}`,
     },
+    publish: COMMANDS,
   };
 };
 

@@ -1,5 +1,5 @@
 // `honsha work update` brings what the person merged into the open work, and `honsha work clear` clears what merged
-// works left here.
+// works left here, and then runs the commands of `publish`.
 
 import { writeFileSync } from "node:fs";
 import { join } from "node:path";
@@ -11,14 +11,16 @@ import { modulesOn } from "../../base/registry.ts";
 import { asPath } from "../../base/text.ts";
 import { currentWork } from "./current.ts";
 import { catchUp, clearMerged } from "./merged.ts";
+import { publishMerged } from "./published.ts";
 import { isClosed } from "./work-file.ts";
 
 /**
- * It is run from a folder other than the worktrees to clear, once their sessions are archived: a folder that a program
- * stands in cannot be removed on Windows, and the one that runs the command never is.
+ * A worktree goes only where this is run from another folder and no program stands in it: Windows removes none in use,
+ * and the one that runs the command never is.
  */
 export function workClear(folder: string, log: Log): void {
-  const { root, profile } = projectAt(folder);
+  const project = projectAt(folder);
+  const { root, profile } = project;
   if (git(root, "rev-parse", "--verify", "--quiet", `refs/heads/${profile.defaultBranch}`) === null) {
     throw new Error(
       `\`${profile.defaultBranch}\`, the default branch that ${PROFILE_FILE} names, is not a branch here, so nothing is cleared: the person corrects \`defaultBranch\` there`,
@@ -28,6 +30,8 @@ export function workClear(folder: string, log: Log): void {
   if (clearMerged(root, profile.defaultBranch, log) === 0) {
     log("nothing to clear: no merged work left a branch or a worktree here");
   }
+  // Last, since a command that fails ends this run.
+  publishMerged(project, log);
 }
 
 const JUDGED_AGAIN = "`honsha work check` runs again, and says what else the change needs";

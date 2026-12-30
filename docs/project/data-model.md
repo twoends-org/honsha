@@ -24,7 +24,7 @@ each key is for and its default.
 | `activities`              | the base       | `plan`, `code` and `review`, each with a `model`, an `effort`, both or neither, by name; the model of `review` by its short name, of letters alone |
 | `modulesOff`              | the base       | names of modules, but `setup` and those of a host                                                                                                  |
 | `pointsOff`               | `setup`        | an object: under the name of a point of the standard, of 40 letters at most, the reason, on one line                                               |
-| `publish`                 | `review`       | commands, each on one line                                                                                                                         |
+| `publish`                 | the base       | commands, each on one line                                                                                                                         |
 | `publishChecks`           | `review`       | names of checks of the host, each once, of 100 signs at most and on one line                                                                       |
 | `verify`                  | `quality`      | commands, each on one line                                                                                                                         |
 | `coverageReport`          | `quality`      | a path inside the repository, on one line                                                                                                          |
@@ -116,6 +116,8 @@ reads.
 | `pull-request/<work>.md`                       | the text of the work's pull request                                                                                     |
 | `checked-commit.json`                          | the commit that passed the last check, what its gates proved, when it was ready                                         |
 | `closed-work.mark`                             | the close that a command made, from which one that was cut short goes on                                                |
+| `awaits-merge/<work>`, shared                  | when a work was closed in this clone, until its merge had the commands of `publish` run                                 |
+| `publish-running`, shared                      | the number of the process of `honsha work clear` that runs the commands of `publish`                                    |
 | `sent-back`                                    | the agents whose answer the hook sent back, each once                                                                   |
 | `host-seen.json`, shared                       | what the person's last runs of `honsha host apply` saw of the host's settings                                           |
 | `upkeep-review.json`, shared                   | the last review of the upkeep: `{ "date": "2026-12-22", "commit": "<the hash>" }`                                       |
