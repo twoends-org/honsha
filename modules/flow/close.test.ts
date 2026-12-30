@@ -190,6 +190,10 @@ test("where the repository has a host, closing pushes the branch and says how th
     shown,
     /\n {2}gh pr edit .+\nOnce it is open, run `honsha work wait` in the background, .+ end your turn: .+ ask nobody whether .+\nThe person merges /,
   );
+  assert.match(
+    shown,
+    /Tell the person that this comes next: once\nthe change is merged, and unless they say no, switch/,
+  );
   const program = hostOf({ provider: "github" })?.program;
   assert.ok(program !== undefined);
   for (const line of [create, edit]) {

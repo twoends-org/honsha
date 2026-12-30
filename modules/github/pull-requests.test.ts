@@ -102,10 +102,12 @@ test("a status in the older way counts as a check does", () => {
 const failsAt =
   (part: string): Ask =>
   (args) =>
-    args[0]?.includes(part) === true ? NOT_FOUND : printed({ total: 0, list: [] });
+    args[0]?.includes(part) === true
+      ? NOT_FOUND
+      : printed({ total: 1, list: [{ ...run("a", "failure"), app: "github-actions", suite: 1, own: true }] });
 
 test("checks that did not come, or not all of them, are not known", () => {
   assert.match((checks([run("a", "success")], [], 101) as { unknown: string }).unknown, /more than 100 of them/);
-  for (const part of ["/check-runs", "/status"])
+  for (const part of ["/check-runs", "/actions/runs", "/status"])
     assert.deepEqual(failedChecksBy(failsAt(part), COMMIT), { unknown: "`gh: Not Found (HTTP 404)`" });
 });

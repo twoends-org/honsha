@@ -137,8 +137,7 @@ gone, and on a branch that has none. The wait itself is tried on this work's own
 
 ### Deviations
 
-The line on the first assessment stays as it was, though step 5 of the plan names it: with no host the lines of the close
-are to be those of before.
+none
 
 ### Left over
 
