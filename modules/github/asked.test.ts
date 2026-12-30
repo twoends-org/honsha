@@ -58,7 +58,7 @@ function gitHub(changed: Answers = {}, held: Limits | undefined = limits()) {
     const isLines = args.includes("--paginate");
     const isCount = args.at(-1)?.includes("then length") === true;
     const body = isLines ? "" : `${JSON.stringify(isCount && Array.isArray(given) ? given.length : given)}\n`;
-    return { status: 0, stdout: `HTTP/2.0 200 OK\r\nServer: github.com\r\n\r\n${body}`, stderr: "" };
+    return { status: 0, stdout: `HTTP/2.0 200 OK\nServer: github.com\r\n\r\n${body}`, stderr: "" };
   };
   const start: typeof spawner = () =>
     Object.assign((args: string[]) => answer(args), {
@@ -134,7 +134,7 @@ test("who asks for one thing alone has nothing else asked", () => {
   assert.deepEqual(questions(), ["repos/{owner}/{repo}"]);
 });
 
-const NOT_READ = /it refused for a limit of its requests, and did not say when it can be asked again/;
+const NOT_READ = /it refused for a limit of its requests, and when it can be asked again is not known/;
 
 test("a refusal for a limit stops the questions of the doctor, and what was not read is said not to be known", () => {
   const { host, asked: questions } = gitHub({ "{repo}": REFUSED });
@@ -143,6 +143,14 @@ test("a refusal for a limit stops the questions of the doctor, and what was not 
   assert.deepEqual(addresses(questions()), ["", "rules/branches/main"]);
   for (const line of lines) assert.match(line, /^unknown /);
   assert.equal(lines.filter((line) => NOT_READ.test(line)).length, lines.length);
+});
+
+test("a refusal of the last question is said as one for a limit, though GitHub hid the answer before it", () => {
+  const { host } = gitHub({ "dependabot/alerts": REFUSED });
+  assert.match(doctorSays(host, onGitHub())[4] ?? "", NOT_READ);
+  const other = gitHub({ "rules/branches/main": [], "branches/main/protection": NOT_FOUND, "branches/main": REFUSED });
+  const lines = doctorSays(other.host, onGitHub());
+  for (const at of [2, 3]) assert.match(lines[at] ?? "", NOT_READ);
 });
 
 test("a refusal for a limit stops the questions of the upkeep, and neither the warnings nor the code pass for clean", () => {

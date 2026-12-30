@@ -9,7 +9,7 @@ const MINUTE = 60_000;
 
 /** As gh prints an answer with its headers. */
 const page = (status: string, headers: string[], body: string): string =>
-  [`HTTP/2.0 ${status}`, "Content-Type: application/json; charset=utf-8", ...headers, "", body].join("\r\n");
+  `HTTP/2.0 ${status}\n${["Content-Type: application/json; charset=utf-8", ...headers, "", body].join("\r\n")}`;
 const refused = (status: string, headers: string[], message = "Forbidden"): Answer => ({
   status: 1,
   stdout: page(status, headers, JSON.stringify({ message })),
@@ -17,8 +17,8 @@ const refused = (status: string, headers: string[], message = "Forbidden"): Answ
 });
 
 const from = (ms: number): string =>
-  `it refused for a limit of its requests, and can be asked again from ${momentOf(new Date(ms))}`;
-const UNSAID = "it refused for a limit of its requests, and did not say when it can be asked again";
+  `it refused for a limit of its requests, and it can be asked again from ${momentOf(new Date(ms))}`;
+const UNSAID = "it refused for a limit of its requests, and when it can be asked again is not known";
 const SECONDARY = "You have exceeded a secondary rate limit. Please wait a few minutes before you try again.";
 
 test("the headers go out of an answer, those of each page too, and nothing else does", () => {
@@ -43,6 +43,9 @@ test("a refusal for a limit says when GitHub can be asked again, by the header t
     // What remains by the hour says nothing of a limit for a moment.
     [refused("403 Forbidden", ["X-Ratelimit-Remaining: 12", `X-Ratelimit-Reset: ${reset}`], SECONDARY), UNSAID],
     [refused("429 Too Many Requests", []), UNSAID],
+    // Past already, by a clock that is ahead of GitHub's.
+    [refused("403 Forbidden", ["X-Ratelimit-Remaining: 0", `X-Ratelimit-Reset: ${NOW / 1000 - 5}`]), UNSAID],
+    [refused("429 Too Many Requests", ["Retry-After: 0"]), UNSAID],
     [refused("429 Too Many Requests", ["Retry-After: Wed, 30 Dec 2026 17:05:00 GMT"]), UNSAID],
     [refused("429 Too Many Requests", ["Retry-After: 999999999999"]), UNSAID],
     [{ status: 1, stdout: "", stderr: `gh: ${SECONDARY} (HTTP 403)\n` }, UNSAID],

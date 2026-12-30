@@ -15,5 +15,5 @@
 ## 2026-12-30, 0005-ask-host-once
 
 - Symptom: with `gh api --include --paginate` the output is no longer JSON lines: status lines and headers stand between the pages, and with `--jq` too
-- Cause: gh 2.108.0 prints a head before the body of each page, with CRLF ends, and of an error the body on stdout and its message on stderr
+- Cause: gh 2.108.0 prints a head before the body of each page, whose first line ends by LF alone and the others by CRLF, and of an error the body on stdout and its message on stderr
 - Do: take each head out before the body is read, and judge the answer by the last one, since the pages before it went well

@@ -15,10 +15,10 @@ itself.
 - A command asks for the same address once, and the requests that need no answer of another go together, a few at a time. The
   plan says whether the two commands can share an answer, and at what cost.
 - A program can ask for the project alone, without the checks of the machine, as the versions of the tools and whether a newer
-  version of the plugin is there. The portal of honsha-hub is to use it, by an entry of its own.
+  version of the plugin is there. The program that shows many projects is to use it, by an entry of its own.
 - GitHub's limits are weighed in the plan, with the numbers. For one user, over all that their account runs: 5,000 requests an
   hour, 100 at once, and 900 points a minute for one endpoint. Its guide advises requests one after the other, and warns that
-  who goes on while limited may be banned. So how many go together has a limit, low enough to hold also where honsha-hub reads
+  who goes on while limited may be banned. So how many go together has a limit, low enough to hold also where a program reads
   several projects side by side, with twenty projects too.
 - Where GitHub refuses for a limit, nothing more is asked in that run. What was not read is not known, with why and with when it
   can be asked again where GitHub says it, and is never counted as zero or as in order.
@@ -47,7 +47,7 @@ Out:
 - An answer that one command keeps for another: the plan says why.
 - The same option for `honsha upkeep`, whose part of the machine is texts and two versions, about a fifth of a second.
 - What takes time and asks GitHub nothing: git, and the scan of the dependencies.
-- How many projects honsha-hub reads at once, and its portal: they are its own.
+- How many projects such a program reads at once, and what it shows: they are its own.
 
 ## Acceptance criteria
 
@@ -104,7 +104,7 @@ request takes 0.5 to 0.9 s, and 0.1 of it is the start of `gh`.
   answers: under the last limit too. The table is of the reading of once a day.
 - So two together is the limit: it holds with nothing known of who runs the commands. On this repository the first requests take
   2.1 s one by one, 1.3 with two together and 0.9 with three.
-- The last limit is of the whole look, and not of how many go together: for the reading of once a day honsha-hub has to read few projects side by side, or
+- The last limit is of the whole look, and not of how many go together: for the reading of once a day a program has to read few projects side by side, or
   spread them.
 
 **Whether the two commands can share an answer**: they could share one alone, the repository's, by a file that the first writes and
@@ -152,7 +152,10 @@ on answers made for the tests, and no limit of GitHub's was reached.
 
 ### Deviations
 
-none
+- `momentOf`, which writes a moment, went from `modules/flow/` to `base/days.ts`, a file that the plan does not name: two modules
+  use it now.
+- Where the alerts of the code cannot be read, as where CodeQL never ran, the repository is one request more than before, as it
+  is where one of them is open.
 
 ### Left over
 

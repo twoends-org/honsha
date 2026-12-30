@@ -47,14 +47,18 @@ export function unknownHostLines(branch: string): Line[] {
 
 const UNASKED = "it was not asked, by `--without-host`";
 
-/** Each line that needs an answer of the host's, where none is to be asked for: none of them passes for being in order. */
-export const unaskedLines = (host: Host, project: Project): Line[] =>
-  [
+const unasked = (fact: Fact): Fact => ({ ...fact, asked: false });
+
+/** Where the host is not to be asked. None of what needs its answer passes for being in order. */
+export function unaskedLines(host: Host, project: Project): Line[] {
+  return [
     ...pointsOf(host, project).map(({ key, name }) =>
-      onPoint(key, name, `unknown  whether ${host.label} has ${name}: ${UNASKED}`),
+      unasked(onPoint(key, name, `unknown  whether ${host.label} has ${name}: ${UNASKED}`)),
     ),
-    ofReaders(`unknown  whether anyone can read the repository on ${host.label}: ${UNASKED}`),
-  ].map((fact) => ({ ...fact, asked: false }));
+    ...problemLines(lastSeen(project).problem),
+    unasked(ofReaders(`unknown  whether anyone can read the repository on ${host.label}: ${UNASKED}`)),
+  ];
+}
 
 export function hostLines(host: Host, project: Project): Line[] {
   const { root, profile } = project;

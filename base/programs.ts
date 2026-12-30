@@ -3,7 +3,7 @@
 
 import * as processes from "node:child_process";
 
-export type { SpawnSyncReturns } from "node:child_process";
+export type { ExecFileException, SpawnSyncReturns } from "node:child_process";
 
 const kept = new Map<string, unknown>();
 let isReading = false;
@@ -84,6 +84,15 @@ export function gitStarterEnvironment(more: NodeJS.ProcessEnv = {}): NodeJS.Proc
     ...Object.fromEntries(added),
     ...more,
   };
+}
+
+/** Ends a process, or finds that it has ended. */
+export function end(pid: number): void {
+  try {
+    process.kill(pid);
+  } catch (error) {
+    if (isThere(pid)) throw error;
+  }
 }
 
 /** A process that the system does not let this one signal is there too. */

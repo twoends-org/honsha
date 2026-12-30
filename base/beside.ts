@@ -2,7 +2,6 @@
 // plugin waits for whatever it starts, and a process that waits hears of nothing: so a thread starts them, and hands
 // over what each gave. The same file is the thread.
 
-import type { ExecFileException } from "node:child_process";
 import {
   isMainThread,
   MessageChannel,
@@ -11,9 +10,8 @@ import {
   Worker,
   workerData,
 } from "node:worker_threads";
-import { execFile, type SpawnSyncReturns } from "./programs.ts";
+import { end, execFile, type ExecFileException, type SpawnSyncReturns } from "./programs.ts";
 
-/** Which program, with its first arguments, and where it runs. */
 export interface Program {
   command: [string, ...string[]];
   cwd: string;
@@ -27,21 +25,21 @@ export interface Beside {
   start(id: number, args: string[], limitMs: number): void;
   /** Waits for one of those that were started. Null where none ended within `limitMs`. */
   next(limitMs: number): { id: number; ended: Ended } | null;
-  /** Nothing is waited for any more. */
+  /** Ends what is still running. */
   close(): void;
 }
 
 interface Held {
   program: Program;
   port: MessagePort;
-  /** How many ended. */
-  count: Int32Array<SharedArrayBuffer>;
+  endedCount: Int32Array<SharedArrayBuffer>;
 }
 
 interface Start {
   id: number;
   args: string[];
-  limitMs: number;
+  /** A moment, and not a time from the start: a thread that is slow to begin takes none of it anew. */
+  until: number;
 }
 
 /** In the form of `spawnSync`. An error is cloned as a plain one, so its code goes beside it. */
@@ -51,30 +49,51 @@ interface Told {
   code: string | null;
 }
 
+/** Told as it starts, since ending the thread would leave the program running. */
+interface Started {
+  id: number;
+  pid: number;
+}
+
 export function besideOf(program: Program): Beside {
   const { port1: port, port2 } = new MessageChannel();
-  const count = new Int32Array(new SharedArrayBuffer(4));
+  const endedCount = new Int32Array(new SharedArrayBuffer(4));
   const thread = new Worker(new URL(import.meta.url), {
-    workerData: { program, port: port2, count } satisfies Held,
+    workerData: { program, port: port2, endedCount } satisfies Held,
     transferList: [port2],
   });
   // A thread that does not end is not to hold the command.
   thread.unref();
+  const running = new Map<number, number>();
   let taken = 0;
+  /** The next one that ended, of those that the thread told of so far. */
+  function told(): Told | null {
+    for (;;) {
+      const message = (receiveMessageOnPort(port) as { message: Started | Told } | undefined)?.message;
+      if (message === undefined) return null;
+      if ("ended" in message) {
+        running.delete(message.id);
+        return message;
+      }
+      running.set(message.id, message.pid);
+    }
+  }
   return {
-    start: (id, args, limitMs) => port.postMessage({ id, args, limitMs } satisfies Start),
+    start: (id, args, limitMs) => port.postMessage({ id, args, until: Date.now() + limitMs } satisfies Start),
     next(limitMs) {
-      Atomics.wait(count, 0, taken, limitMs);
-      const told = (receiveMessageOnPort(port) as { message: Told } | undefined)?.message;
-      if (told === undefined) return null;
+      Atomics.wait(endedCount, 0, taken, limitMs);
+      const last = told();
+      if (last === null) return null;
       taken += 1;
-      const { id, ended, code } = told;
+      const { id, ended, code } = last;
       return {
         id,
         ended: code === null ? ended : { ...ended, error: Object.assign(new Error(ended.stderr), { code }) },
       };
     },
     close() {
+      while (told() !== null);
+      for (const pid of running.values()) end(pid);
       port.close();
       void thread.terminate();
     },
@@ -82,24 +101,36 @@ export function besideOf(program: Program): Beside {
 }
 
 function toldOf(id: number, error: ExecFileException | null, stdout: string, stderr: string): Told {
-  // With a number the program ended by itself, and with none it was ended or never started.
-  if (error === null || typeof error.code === "number")
-    return { id, ended: { status: Number(error?.code ?? 0), stdout, stderr }, code: null };
-  const code = error.code ?? (error.killed === true ? "ETIMEDOUT" : "");
-  return { id, ended: { status: null, stdout: "", stderr: error.message }, code };
+  const code = typeof error?.code === "string" ? error.code : error?.killed === true ? "ETIMEDOUT" : null;
+  if (error !== null && code !== null) return { id, ended: { status: null, stdout: "", stderr: error.message }, code };
+  // One that somebody else ended has no number.
+  const status = error === null ? 0 : typeof error.code === "number" ? error.code : null;
+  return { id, ended: { status, stdout, stderr }, code };
 }
 
 if (!isMainThread) {
-  const { program, port, count } = workerData as Held;
+  const { program, port, endedCount } = workerData as Held;
   const [file, ...first] = program.command;
-  port.on("message", ({ id, args, limitMs }: Start) => {
-    const options = { cwd: program.cwd, env: program.env, timeout: limitMs, windowsHide: true };
-    const child = execFile(file, [...first, ...args], { ...options, encoding: "utf8" }, (error, stdout, stderr) => {
+  port.on("message", ({ id, args, until }: Start) => {
+    const tell = (error: ExecFileException | null, stdout = "", stderr = ""): void => {
       port.postMessage(toldOf(id, error, stdout, stderr));
-      Atomics.add(count, 0, 1);
-      Atomics.notify(count, 0);
-    });
-    // As one that is started with nothing to read.
-    child.stdin?.end();
+      Atomics.add(endedCount, 0, 1);
+      Atomics.notify(endedCount, 0);
+    };
+    const limitMs = until - Date.now();
+    if (limitMs <= 0) {
+      tell(Object.assign(new Error("it was not started in time"), { code: "ETIMEDOUT", cmd: file }));
+      return;
+    }
+    const options = { cwd: program.cwd, env: program.env, timeout: limitMs, windowsHide: true };
+    try {
+      const child = execFile(file, [...first, ...args], { ...options, encoding: "utf8" }, tell);
+      if (child.pid !== undefined) port.postMessage({ id, pid: child.pid } satisfies Started);
+      // As one that is started with nothing to read.
+      child.stdin?.end();
+    } catch (error) {
+      // Some refusals of the system are thrown, and not told as the end of the program.
+      tell(error as ExecFileException);
+    }
   });
 }

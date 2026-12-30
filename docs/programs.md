@@ -14,9 +14,7 @@ the colon, as in `feat!: …`. A key that is added is no such change. Each test 
   profile names and keeps what they print in git's folder: whoever can change that profile then has a command run by
   whoever runs the program, with nobody looking.
 - With `--project` the doctor looks at nothing of the machine, so `machine` is empty: no version of a tool, and nothing on a
-  newer version of the plugin. With `--without-host` it asks the repository's host nothing. Each line that needs its answer is
-  in its place all the same, `unknown` and with `asked` false, which says nothing of how the thing stands: a program takes it
-  from another run. A line has that key there alone. The two go together, and with `--read-only`. A plugin older than them
+  newer version of the plugin. With `--without-host` it asks the repository's host nothing. Each line that needs its answer is in its place all the same, with `asked` false: `unknown`, or `off` where the person gave the point up. It says nothing of how the thing stands, which a program takes from another run. A line has that key there alone. The two go together, and with `--read-only`. A plugin older than them
   refuses them.
 - Where the host refuses for a limit of its requests, the command asks it nothing more. What it did not read is `unknown`, and
   the `text` says why and, where the host says it, from which moment it can be asked again. A program that runs these

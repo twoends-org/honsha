@@ -118,12 +118,10 @@ interface Options {
 export const doctor = (folder: string, log: Log, { json = false, ...options }: Options = {}): void =>
   reported(log, json, (report) => look(folder, report, options));
 
-/** The plugin's own lines, with those of what it cannot run without. Gives whether git is there. */
-function saysPlugin(say: Report["say"], newer: string[], plugin: string): boolean {
+function sayPlugin(say: Report["say"], newer: string[], plugin: string): void {
   for (const line of [pluginLine(plugin), ...newer]) say({ line, about: "plugin" });
   const node = process.versions.node;
   say({ line: `ok       Node.js ${node}`, about: "tool", name: "Node.js", version: node });
-  return tool(GIT, say);
 }
 
 function look(
@@ -141,9 +139,12 @@ function look(
 ): void {
   const { say } = report;
   const root = findProjectRoot(folder);
-  if (looksAtMachine) report.machine();
+  if (looksAtMachine) {
+    report.machine();
+    sayPlugin(say, newerLines(today, plugin, home, ask), plugin);
+  }
   // Where the machine is not looked at, git itself says that it cannot be started.
-  const hasGit = !looksAtMachine || saysPlugin(say, newerLines(today, plugin, home, ask), plugin);
+  const hasGit = !looksAtMachine || tool(GIT, say);
   if (root !== null && !hasGit) throw new Error("git is missing");
   // Where the profile cannot be read, every module still says its lines on the machine, before the error ends the run.
   const project = root === null ? null : read(() => projectAt(folder));

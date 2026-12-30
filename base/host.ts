@@ -96,7 +96,6 @@ type Ran = Pick<SpawnSyncReturns<string>, "status" | "stdout" | "stderr" | "erro
 /** Runs the host's program with some arguments, and waits for it. */
 export interface Run {
   (args: string[], limitMs: number, input?: string): Ran;
-  /** Runs it more than once at the same time. */
   beside?(): Beside;
 }
 

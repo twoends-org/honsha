@@ -6,7 +6,7 @@ import { type Answer, errorOf, type Limits } from "../../base/host.ts";
 
 const MINUTE = 60_000;
 
-/** GitHub counts by the hour: a longer time is none of its limits. */
+/** GitHub counts by the hour. A time past a day is a mistake, by which nothing would be asked for as long. */
 const MOST = 24 * 60 * MINUTE;
 
 /** By `--include` gh prints this before the body of each page. No body holds a line like the first: it is JSON. */
@@ -30,14 +30,15 @@ function limitedUntil(answer: Answer, status: string, headers: string, now: numb
   if (!byHeaders && !/\brate limit\b.*\(HTTP (403|429)\)/i.test(errorOf(answer))) return undefined;
   const reset = nothingRemains ? numberIn(header(headers, "x-ratelimit-reset")) : null;
   const until = seconds !== null ? now + seconds * 1000 : reset === null ? null : reset * 1000;
-  return until !== null && until - now <= MOST ? until : null;
+  // By a clock that is ahead of GitHub's the moment is past, though GitHub refuses still.
+  return until !== null && until > now && until - now <= MOST ? until : null;
 }
 
 const REFUSED = "it refused for a limit of its requests, and";
 
 /** Up to the next whole minute, since the seconds are not said. */
 const again = (until: number): string =>
-  `${REFUSED} can be asked again from ${momentOf(new Date(Math.ceil(until / MINUTE) * MINUTE))}`;
+  `${REFUSED} it can be asked again from ${momentOf(new Date(Math.ceil(until / MINUTE) * MINUTE))}`;
 
 /** Where GitHub names no time, a minute is waited for, and twice as long at each refusal that follows another. */
 export function limits(clock = Date.now): Limits {
@@ -58,7 +59,7 @@ export function limits(clock = Date.now): Limits {
       if (said !== null && (isNew || said > until)) [until, why] = [said, again(said)];
       else if (isNew) {
         until = now + MINUTE * 2 ** inARow;
-        why = `${REFUSED} did not say when it can be asked again`;
+        why = `${REFUSED} when it can be asked again is not known`;
       }
       if (isNew) inARow += 1;
       return { answer: read, closed: why };

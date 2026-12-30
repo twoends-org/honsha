@@ -266,7 +266,9 @@ function classicOf(host: Remembering, branch: string): { protection: Record<stri
   const why = notDone(answer);
   if (/\bBranch not protected\b/i.test(errorOf(answer))) return { protection: null };
   // Only an administrator reads the protection; whether there is any, everyone who reads the repository does.
-  if (either(read(at, "--jq", ".protected"), "yes", "no") === "no") return { protection: null };
+  const said = read(at, "--jq", ".protected");
+  if (said.why !== undefined) return unknownBy(said);
+  if (either(said, "yes", "no") === "no") return { protection: null };
   return "unknown" in why && /\bHTTP 404\b/.test(errorOf(answer)) && administers(host) === "no" ? HIDDEN : why;
 }
 
@@ -481,6 +483,7 @@ export function warningsBy(
   const listed = list();
   if (listed.status === 0) return /^\d+$/.test(listed.stdout.trim()) ? "yes" : unknownBy(listed);
   if (saysOff(listed)) return "no";
+  if (listed.why !== undefined) return unknownBy(listed);
   const hides = 'GitHub answers "not found" to a user who does not administer the repository, and';
   if (rightsSay === "no") return { unknown: `${hides} gh's user does not`, shownTo: "administrators" };
   return { unknown: `${hides} whether gh's user does is not known: ${rightsSay.unknown}` };
