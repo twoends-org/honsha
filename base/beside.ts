@@ -81,7 +81,7 @@ export function besideOf(program: Program): Beside {
   };
 }
 
-function told(id: number, error: ExecFileException | null, stdout: string, stderr: string): Told {
+function toldOf(id: number, error: ExecFileException | null, stdout: string, stderr: string): Told {
   // With a number the program ended by itself, and with none it was ended or never started.
   if (error === null || typeof error.code === "number")
     return { id, ended: { status: Number(error?.code ?? 0), stdout, stderr }, code: null };
@@ -95,7 +95,7 @@ if (!isMainThread) {
   port.on("message", ({ id, args, limitMs }: Start) => {
     const options = { cwd: program.cwd, env: program.env, timeout: limitMs, windowsHide: true };
     const child = execFile(file, [...first, ...args], { ...options, encoding: "utf8" }, (error, stdout, stderr) => {
-      port.postMessage(told(id, error, stdout, stderr));
+      port.postMessage(toldOf(id, error, stdout, stderr));
       Atomics.add(count, 0, 1);
       Atomics.notify(count, 0);
     });

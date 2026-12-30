@@ -22,17 +22,18 @@ function ended(beside: Beside, count: number): Map<number, { status: number | nu
   return all;
 }
 
+/** Each ends only once the other runs, so that one after the other would never end. */
+const meets = (own: string, other: string): string => `
+  const { existsSync, writeFileSync } = require("node:fs");
+  writeFileSync(${JSON.stringify(own)}, "");
+  const looks = setInterval(() => {
+    if (!existsSync(${JSON.stringify(other)})) return;
+    clearInterval(looks);
+    console.log(process.env.TOLD, ${JSON.stringify(own.at(-1))});
+  }, 10);`;
+
 test("two programs run at the same time, and each gives what it printed under its own number", () => {
   const beside = node({ TOLD: "told" });
-  // Each ends only once the other listens, so that one after the other would never end.
-  const meets = (own: string, other: string): string => `
-    const { existsSync, writeFileSync } = require("node:fs");
-    writeFileSync(${JSON.stringify(own)}, "");
-    const looks = setInterval(() => {
-      if (!existsSync(${JSON.stringify(other)})) return;
-      clearInterval(looks);
-      console.log(process.env.TOLD, ${JSON.stringify(own.at(-1))});
-    }, 10);`;
   const [one, two] = [`${slashes(temporaryFolder())}/1`, `${slashes(temporaryFolder())}/2`];
   try {
     beside.start(7, [meets(one, two)], PLENTY);

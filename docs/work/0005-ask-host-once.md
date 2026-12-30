@@ -130,7 +130,25 @@ Approved: 2026-12-30, the person approved the whole plan, with `--without-host` 
 
 ### What changed
 
-<what is true now, in a few lines>
+- `honsha doctor` and `honsha upkeep` ask GitHub each address once in a run, the repository's by one question that holds all
+  that is read of it. What waits for no other answer goes together, two at a time at most, by a thread that starts the
+  programs while the command waits (`base/beside.ts`).
+- Where GitHub refuses for a limit, the command asks nothing more, and says of each thing that it did not read why, and when
+  GitHub can be asked again where it says so. `honsha work wait` and `honsha publish` hold to the same moment, since it is
+  kept for the whole process: without one, a minute, doubled at each refusal in a row.
+- `honsha doctor --project` leaves the machine out, and `--without-host` asks the host nothing: each line that needs its
+  answer is there, `unknown` and with `asked` false. Whether anyone can read the repository is now found by `about: "readers"`.
+
+Measured on this machine in three projects, three runs each, before and after, with the lines on the project the same in
+all of them but for the new key of the readers' line:
+
+| Command         | Requests before | After | To the repository's address | Whole time before | After     |
+| --------------- | --------------- | ----- | --------------------------- | ----------------- | --------- |
+| `honsha doctor` | 6               | 4     | 3, then 1                   | 6.3–6.9 s         | 3.7–4.4 s |
+| `honsha upkeep` | 5, 5 and 3      | same  | 1, then 1                   | 4.1–7.8 s         | 3.7–6.5 s |
+
+In this repository `honsha doctor --project` takes 3.3 s, and 1.3 s with `--without-host` too, by one run each. The refusals were tried
+on answers made for the tests, and no limit of GitHub's was reached.
 
 ### Deviations
 
@@ -138,7 +156,8 @@ none
 
 ### Left over
 
-nothing
+- `honsha upkeep` asks `gh` and `claude` for their version twice in a run.
+- `modules/setup/doctor.test.ts` takes more than two minutes on Windows, where each test starts git many times.
 
 ### Review
 

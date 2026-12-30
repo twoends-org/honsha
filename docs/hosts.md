@@ -51,7 +51,11 @@ A folder `modules/<name>/`, whose name is what the profile writes as `provider`.
    other rights have each their list. Of all the rest, try what changes something, as a direct call to the host's
    interface, what may stand for another command, as an alias, and what the line does not say. Let a direct call through
    only where the line shows that it reads. Run `node --test dev/hosts.test.ts`, and go on until it passes.
-3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A question that has no
+3. Ask within the limit of `asker` (`base/host.ts`), which stops a program that does not answer. A command asks nothing twice
+   (`modules/github/questions.ts`), and what waits for no other answer goes together, by `together`: two at once and no more,
+   since a host counts what goes on at the same time for all that an account runs. Where the host refuses for a limit of its
+   requests, `Limits` tells `asker`, which asks nothing more, and holds the next command of the same process to it until the
+   moment that the host gave (`modules/github/limits.ts`). A question that has no
    answer gives `{ unknown: "<why>" }` and stops nothing: `unknownBy` takes the reason from what the program wrote as its
    error, shown as data, and never from what it printed, which others may have written: of an answer in a form that the
    module does not read it says that alone. To tell one error from another, read `errorOf`, which is not cut. In a reason

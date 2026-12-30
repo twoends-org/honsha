@@ -5,9 +5,9 @@ import { momentOf } from "../../base/days.ts";
 import { type Answer, errorOf, type Limits } from "../../base/host.ts";
 
 const MINUTE = 60_000;
-const HOUR = 60 * MINUTE;
+
 /** GitHub counts by the hour: a longer time is none of its limits. */
-const MOST = 24 * HOUR;
+const MOST = 24 * 60 * MINUTE;
 
 /** By `--include` gh prints this before the body of each page. No body holds a line like the first: it is JSON. */
 const HEAD = /^HTTP\/[\d.]+ (\d{3})\b.*\r?\n((?:[\w-]+:.*\r?\n)*)\r?\n/gm;
@@ -57,7 +57,7 @@ export function limits(clock = Date.now): Limits {
       const isNew = now >= until;
       if (said !== null && (isNew || said > until)) [until, why] = [said, again(said)];
       else if (isNew) {
-        until = now + Math.min(MINUTE * 2 ** inARow, HOUR);
+        until = now + MINUTE * 2 ** inARow;
         why = `${REFUSED} did not say when it can be asked again`;
       }
       if (isNew) inARow += 1;

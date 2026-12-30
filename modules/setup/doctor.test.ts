@@ -18,6 +18,7 @@ import {
 import { dueLines } from "../upkeep/due.ts";
 import { recordUpkeepReview } from "../upkeep/last-review.ts";
 import { doctor } from "./doctor.ts";
+import { hosts } from "../../base/host.ts";
 import {
   cpSync,
   existsSync,
@@ -776,30 +777,85 @@ test("its status says whether it said its lines, and an error on stderr begins w
   const asObject = cli(fresh, "doctor", "--read-only", "--json");
   assert.equal(asObject.status, 0, asObject.stderr);
   assert.ok(JSON.parse(asObject.stdout).root !== null);
+  const alone = cli(fresh, "doctor", "--read-only", "--project", "--without-host", "--json");
+  assert.equal(alone.status, 0, alone.stderr);
+  assert.deepEqual(JSON.parse(alone.stdout).machine, []);
   const refused = cli(temporaryFolder(), "doctor", "extra");
   assert.equal(refused.status, 1);
   assert.ok(refused.stderr.startsWith("honsha: "), refused.stderr);
 });
 
+interface Said {
+  root: string | null;
+  looked: string | null;
+  project: Record<string, unknown>[];
+  machine: Record<string, unknown>[];
+}
+
+const saidWith = (folder: string, options: Parameters<typeof doctor>[2] = {}): Said => {
+  const lines: string[] = [];
+  doctor(folder, (line) => lines.push(line), { json: true, home: temporaryFolder(), plugin: PLAIN, ...options });
+  assert.equal(lines.length, 1);
+  return JSON.parse(lines[0] ?? "") as Said;
+};
+
+const neverAsked = (): never => assert.fail("it asks whether a newer version is published");
+const place = ({ about, name }: Record<string, unknown>): unknown[] => [about, name];
+
+// Other programs read this form: docs/programs.md names it.
+test("of the project alone it says what it says of it with the machine, and looks at nothing of the machine", () => {
+  const project = joinedProject();
+  const alone = saidWith(project, { looksAtMachine: false, writes: false, ask: neverAsked });
+  const whole = saidWith(project, { writes: false });
+  assert.ok(whole.machine.length > 0);
+  assert.deepEqual(alone, { ...whole, machine: [] });
+  const lines: string[] = [];
+  doctor(project, (line) => lines.push(line), { looksAtMachine: false, writes: false, home: temporaryFolder() });
+  assert.match(lines[0] ?? "", /^In this project, /);
+  assert.ok(!lines.includes("On this machine:"));
+  const outside = temporaryFolder();
+  assert.deepEqual(saidWith(outside, { looksAtMachine: false }), {
+    root: null,
+    looked: slashed(outside),
+    project: [],
+    machine: [],
+  });
+});
+
+// Other programs read this form: docs/programs.md names it.
+test("without the host it asks it nothing, and each line that needs its answer is unknown and says that it was not asked", () => {
+  for (const { name, label } of hosts()) {
+    const project = joinedProject({ provider: name, pointsOff: { deletion: "Each branch is kept." } });
+    const { project: whole } = saidWith(project, { writes: false });
+    const { project: lines } = saidWith(project, { writes: false, asksHost: false });
+    const unasked = lines.filter(({ asked }) => asked === false);
+    // In the same places, so that a program finds each by its name.
+    assert.deepEqual(lines.map(place), whole.map(place));
+    assert.deepEqual(
+      unasked.map(({ about, name: point, word }) => [about, point, word]),
+      [
+        ["standard", "squash", "unknown"],
+        ["standard", "deletion", "off"],
+        ["standard", "history", "unknown"],
+        ["standard", "pullRequest", "unknown"],
+        ["standard", "warnings", "unknown"],
+        ["readers", undefined, "unknown"],
+      ],
+    );
+    for (const { word, text } of unasked)
+      if (word === "unknown")
+        assert.match(String(text), new RegExp(`${label}.*: it was not asked, by \`--without-host\`$`));
+    assert.ok(whole.every((line) => !("asked" in line)));
+  }
+});
+
 // Other programs read this form: docs/programs.md names it.
 test("with `json` it says one object, whose facts name each tool, the plugin, the modules that are off and the reviews", () => {
-  const said = (folder: string): Said => {
-    const lines: string[] = [];
-    doctor(folder, (line) => lines.push(line), { json: true, home: temporaryFolder(), plugin: PLAIN });
-    assert.equal(lines.length, 1);
-    return JSON.parse(lines[0] ?? "") as Said;
-  };
-  interface Said {
-    root: string | null;
-    looked: string | null;
-    project: Record<string, unknown>[];
-    machine: Record<string, unknown>[];
-  }
   const outside = temporaryFolder();
-  const nowhere = said(outside);
+  const nowhere = saidWith(outside);
   assert.deepEqual([nowhere.root, nowhere.looked, nowhere.project], [null, slashed(outside), []]);
   const project = joinedProject({ modulesOff: ["quality"] });
-  const { root, looked, project: lines, machine } = said(project);
+  const { root, looked, project: lines, machine } = saidWith(project);
   assert.deepEqual([root, looked], [slashed(project), null]);
   assert.equal(machine[0]?.about, "plugin");
   const node = machine.find(({ name }) => name === "Node.js");

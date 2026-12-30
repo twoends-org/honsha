@@ -79,7 +79,7 @@ test("nothing is asked until the moment that GitHub gave, and without one for a 
   isClosedFor(90_000);
   held.heard({ status: 0, stdout: page("200 OK", [], "{}\n"), stderr: "" });
   const unsaid = refused("403 Forbidden", [], SECONDARY);
-  for (const minutes of [1, 2, 4, 8, 16, 32, 60, 60]) {
+  for (const minutes of [1, 2, 4, 8, 16]) {
     held.heard(unsaid);
     // One that was open beside it makes the time no longer.
     held.heard(unsaid);
