@@ -167,6 +167,14 @@ export function upkeepOfCode(project: Project, hostFor = hostOf): Line[] {
   return found.map((alert) => alertSaid(by, alert));
 }
 
+/** Both parts are heard by one asking, which asks the host nothing twice. */
+export function upkeepOfSecurity(project: Project, scan = scanDependencies, hostFor = hostOf): Line[] {
+  const host = hostFor(project.profile);
+  let asking: Asking | undefined;
+  const once = host === null ? null : { ...host, asked: (root: string) => (asking ??= host.asked(root)) };
+  return [...upkeepOfDependencies(project, scan, () => once), ...upkeepOfCode(project, () => once)];
+}
+
 export function scansOf(project: Project, folder: string): Measured {
   const scans = runScans(project.root, folder);
   const taken = acceptedSaid(settingsOf(project).acceptedVulnerabilities, holesOf(scans));

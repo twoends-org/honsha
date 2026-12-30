@@ -130,6 +130,8 @@ const reading = (
   error: string | null = "",
   category: unknown = "/language:actions",
 ) => ({ commit_sha: commit, created_at: at, error, category });
+const ofRepository = (fields: object = {}): Answer =>
+  read(`${JSON.stringify({ private: false, default_branch: "main", ...fields })}\n`);
 const readings = (...all: ReturnType<typeof reading>[]): Answer => read(`${JSON.stringify(all)}\n`);
 
 /**
@@ -140,8 +142,7 @@ function codeAlerts(
   alerts: Answer,
   {
     analyses = readings(reading("2026-12-27T10:00:00Z")) as Answer | Answer[],
-    branch = read("main\n"),
-    isPrivate = read("false\n"),
+    repository = ofRepository(),
     head = read(`${HEAD}\n`),
   } = {},
 ): { said: ReturnType<typeof codeAlertsBy>; asked: string[] } {
@@ -154,8 +155,7 @@ function codeAlerts(
       return [analyses].flat()[page - 1] ?? assert.fail(`page ${page} was asked for`);
     }
     if (path.includes("/branches/")) return head;
-    if (args.includes(".private")) return isPrivate;
-    return path.includes("/alerts?") ? alerts : branch;
+    return path.includes("/alerts?") ? alerts : repository;
   }, new Date("2026-12-28T09:00:00Z"));
   return { said, asked };
 }
@@ -181,7 +181,11 @@ const answeredWith =
   (body: "{}" | "[]", question = "/alerts?") =>
   (args: string[]): Answer => {
     const [path = "", filter = ""] = args.filter((each) => !each.startsWith("--"));
-    return path.includes(question) ? read(printedOf(filter, body)) : read(path.includes("/alerts?") ? "" : "main\n");
+    return path.includes(question)
+      ? read(printedOf(filter, body))
+      : path.includes("/alerts?")
+        ? read("")
+        : ofRepository();
   };
 
 test("an empty object in the place of a list is not known, and never none", () => {
@@ -197,10 +201,10 @@ test("an empty object in the place of a list is not known, and never none", () =
 
 test("that CodeQL has no open alert is said only where it read the default branch", () => {
   // Git takes a space of another script in the name of a branch.
-  const wide = codeAlerts(read(""), { branch: read("release\u00a02\n") });
+  const wide = codeAlerts(read(""), { repository: ofRepository({ default_branch: "release\u00a02" }) });
   assert.deepEqual(wide.said, []);
   assert.match(wide.asked.at(-1) ?? "", /&ref=refs%2Fheads%2Frelease%C2%A02&/);
-  assert.deepEqual(codeAlerts(read(""), { branch: read("release/2&3\n") }), {
+  assert.deepEqual(codeAlerts(read(""), { repository: ofRepository({ default_branch: "release/2&3" }) }), {
     said: [],
     asked: [
       "repos/{owner}/{repo}/code-scanning/alerts?state=open&tool_name=CodeQL&per_page=100",
@@ -214,14 +218,14 @@ test("that CodeQL has no open alert is said only where it read the default branc
   assert.deepEqual(codeAlerts(NEVER_READ).said, never);
   const silent = { status: null, stdout: "", stderr: "" };
   // What gh printed before it failed is not said.
-  const cut = { status: null, stdout: "main\n", stderr: "" };
+  const cut = { ...ofRepository(), status: null };
   for (const none of [silent, cut]) {
     assert.deepEqual(codeAlerts(read(""), { analyses: none }).said, { unknown: "it gave no answer" });
-    assert.deepEqual(codeAlerts(read(""), { branch: none }).said, { unknown: "it gave no answer" });
+    assert.deepEqual(codeAlerts(read(""), { repository: none }).said, { unknown: "it gave no answer" });
   }
   // Asked of no branch, or of what is none, GitHub might answer that nothing was read.
-  for (const other of ["\n", "Sign in to the proxy\n", '{"message":"moved"}\n']) {
-    const { said, asked } = codeAlerts(read(""), { branch: read(other) });
+  for (const other of ["\n", "Sign in to the proxy\n", '{"message":"moved"}\n', '{"default_branch":"a b"}\n']) {
+    const { said, asked } = codeAlerts(read(""), { repository: read(other) });
     assert.deepEqual([said, asked.length], [OTHER_FORM, 2]);
   }
   for (const wrong of [
@@ -240,7 +244,11 @@ test("that CodeQL has no open alert is said only where it read the default branc
 
 test("a reading by CodeQL counts for the commit that the default branch stands on, and for any other for seven days", () => {
   const of = (analyses: Answer, head?: Answer) =>
-    codeAlerts(read(""), { analyses, branch: read("release/2&3\n"), ...(head === undefined ? {} : { head }) });
+    codeAlerts(read(""), {
+      analyses,
+      repository: ofRepository({ default_branch: "release/2&3" }),
+      ...(head === undefined ? {} : { head }),
+    });
   const old = "2026-12-21T08:59:59Z";
   const stopped = {
     unknown: "it last read the default branch on 2026-12-21, and not what came into it since",
@@ -405,7 +413,7 @@ test("the readings by CodeQL are asked for page after page, for thirty days and 
 });
 
 const refused = (said: string): Answer => ({ status: 1, stdout: "", stderr: `${said}\n` });
-const saidOf = (alerts: Answer, isPrivate: Answer) => codeAlerts(alerts, { isPrivate }).said;
+const saidOf = (alerts: Answer, repository: Answer) => codeAlerts(alerts, { repository }).said;
 
 test("that CodeQL is not on is no lack in a private repository alone, and only where GitHub says both", () => {
   const off = [
@@ -413,23 +421,26 @@ test("that CodeQL is not on is no lack in a private repository alone, and only w
     "gh: Advanced Security must be enabled for this repository to use code scanning. (HTTP 403)",
   ];
   for (const said of off) {
-    assert.deepEqual(saidOf(refused(said), read("true\n")), { off: "private" });
-    assert.deepEqual(saidOf(refused(said), read("false\n")), { unknown: `\`${said}\``, stands: true });
+    assert.deepEqual(saidOf(refused(said), ofRepository({ private: true })), { off: "private" });
+    assert.deepEqual(saidOf(refused(said), ofRepository({ private: false })), { unknown: `\`${said}\``, stands: true });
     // Whether it is private is not known, and may be so at the next try.
     const silent = { status: null, stdout: "", stderr: "" };
     assert.deepEqual(saidOf(refused(said), silent), { unknown: "it gave no answer" });
-    assert.deepEqual(saidOf(refused(said), { status: 1, stdout: "true\n", stderr: "" }), {
+    assert.deepEqual(saidOf(refused(said), { ...ofRepository({ private: true }), status: 1 }), {
       unknown: "it gave no answer",
     });
   }
   const hidden = "gh: Resource not accessible by personal access token (HTTP 403)";
-  assert.deepEqual(saidOf(refused(hidden), read("true\n")), { unknown: `\`${hidden}\``, stands: true });
-  assert.deepEqual(saidOf(NEVER_READ, read("true\n")), {
+  assert.deepEqual(saidOf(refused(hidden), ofRepository({ private: true })), {
+    unknown: `\`${hidden}\``,
+    stands: true,
+  });
+  assert.deepEqual(saidOf(NEVER_READ, ofRepository({ private: true })), {
     unknown: "it never read the code of the default branch",
     stands: true,
   });
   // Whoever names a file chooses these words: only an error of GitHub's says that the scan is not on.
   const path = "must be enabled for this repository to use code scanning (HTTP 403).js";
   const cut: Answer = { status: null, stdout: `${inCode({ location: { path, start_line: 1 } })}\n`, stderr: "" };
-  assert.deepEqual(saidOf(cut, read("true\n")), { unknown: "it gave no answer" });
+  assert.deepEqual(saidOf(cut, ofRepository({ private: true })), { unknown: "it gave no answer" });
 });

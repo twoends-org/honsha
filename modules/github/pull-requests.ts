@@ -3,7 +3,8 @@
 import { type Ask, unknownBy } from "../../base/host.ts";
 import { isObject } from "../../base/json.ts";
 import type { PullRequest, Said } from "../../base/module.ts";
-import { isActions, MOST, ofList, parsed, REPOSITORY, wholeList } from "./settings.ts";
+import { ofList, parsed, REPOSITORY } from "./questions.ts";
+import { isActions, MOST, wholeList } from "./settings.ts";
 
 /**
  * The `head` of the question names an owner, who may have a copy of the repository with a branch of the same name: only

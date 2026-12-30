@@ -7,6 +7,12 @@ export function dayOf(now: Date): string {
   return `${now.getFullYear()}-${two(now.getMonth() + 1)}-${two(now.getDate())}`;
 }
 
+export function momentOf(now: Date): string {
+  const offset = -now.getTimezoneOffset();
+  const zone = `${offset < 0 ? "-" : "+"}${two(Math.floor(Math.abs(offset) / 60))}:${two(Math.abs(offset) % 60)}`;
+  return `${dayOf(now)}T${two(now.getHours())}:${two(now.getMinutes())}${zone}`;
+}
+
 /** `Date.parse` takes a day that a month has not for one of the next, so what it read is compared with the text. */
 export function isDay(text: string): boolean {
   const time = Date.parse(`${text}T00:00:00Z`);

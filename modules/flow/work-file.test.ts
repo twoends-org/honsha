@@ -9,7 +9,6 @@ import {
   highestNumber,
   isApproved,
   isClosed,
-  momentOf,
   momentTime,
   nameOfBranch,
   parseWork,
@@ -498,3 +497,4 @@ test("a raised lane asks under Deviations why, in the place of none or after wha
   const own = complete("standard").replace("Add the form, then the session.", "### Deviations\n\nAdd the form.");
   assert.ok(raiseLane(own, "planned", template).includes("### Deviations\n\nAdd the form.\n\nApproved:"));
 });
+import { momentOf } from "../../base/days.ts";

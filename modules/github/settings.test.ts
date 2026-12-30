@@ -51,14 +51,14 @@ test("where GitHub finds no warnings, whether they are off says an administrator
     unknown: "`gh: Forbidden (HTTP 403)`",
   });
   assert.equal(
-    warningsBy(notFound, () => printed("true\n"), never),
+    warningsBy(notFound, () => "yes", never),
     "no",
   );
   const hidden = 'GitHub answers "not found" to a user who does not administer the repository, and ';
   const toOthers = (list: Answer) =>
     warningsBy(
       notFound,
-      () => printed("false\n"),
+      () => "no",
       () => list,
     );
   assert.equal(toOthers(printed("0\n")), "yes");
@@ -75,7 +75,7 @@ test("where GitHub finds no warnings, whether they are off says an administrator
   const unsure = (list: Answer) =>
     warningsBy(
       notFound,
-      () => failed("gh: Forbidden (HTTP 403)\n"),
+      () => ({ unknown: "`gh: Forbidden (HTTP 403)`" }),
       () => list,
     );
   assert.equal(unsure(printed("1\n")), "yes");
@@ -87,9 +87,14 @@ test("where GitHub finds no warnings, whether they are off says an administrator
 const REPOSITORY = "repos/{owner}/{repo}";
 const HISTORY = [{ type: "deletion" }, { type: "non_fast_forward" }];
 const NOT_FOUND = new Error("gh: Not Found (HTTP 404)");
+const shownOf = (question: string, answer: unknown): unknown =>
+  question === REPOSITORY && typeof answer === "boolean" ? { admin: answer } : answer;
 const PLAN = "gh: Upgrade to GitHub Pro or make this repository public to enable this feature. (HTTP 403)";
 
-/** Answers each question by the first key that it begins with. */
+/**
+ * Answers each question by the first key that it begins with. Of the repository itself, true or false says whether gh's
+ * user administers it.
+ */
 function gitHub(answers: Record<string, unknown>): { ask: Ask; asked: string[]; written: [string, unknown][] } {
   const asked: string[] = [];
   const written: [string, unknown][] = [];
@@ -99,7 +104,8 @@ function gitHub(answers: Record<string, unknown>): { ask: Ask; asked: string[]; 
     asked.push(question);
     if (writes) written.push([question, input === undefined ? undefined : JSON.parse(input)]);
     const found = Object.keys(answers).find((start) => question.startsWith(start));
-    const answer = found === undefined ? (writes ? {} : new Error("gh: Not Found (HTTP 404)")) : answers[found];
+    const answer =
+      found === undefined ? (writes ? {} : new Error("gh: Not Found (HTTP 404)")) : shownOf(question, answers[found]);
     // For a value that is not there gh's `--jq` prints an empty line, and not `null`.
     if (answer === null && args.includes("--jq")) return printed("\n");
     return answer instanceof Error ? failed(`${answer.message}\n`) : printed(`${JSON.stringify(answer)}\n`);
@@ -578,14 +584,14 @@ test("an error of gh's is cut where it is shown, and what GitHub says by it is s
   const notFound = long("(HTTP 404)");
   assert.deepEqual(either(failed(notFound), "yes", "no"), { unknown: cut });
   assert.equal(
-    warningsBy(failed(notFound), () => printed("true\n"), never),
+    warningsBy(failed(notFound), () => "yes", never),
     "no",
   );
   const off = failed(long("alerts are disabled for this repository. (HTTP 403)"));
   assert.equal(
     warningsBy(
       failed(notFound),
-      () => printed("false\n"),
+      () => "no",
       () => off,
     ),
     "no",

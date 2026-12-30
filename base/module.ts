@@ -281,7 +281,10 @@ export interface PullRequest {
   commit: string;
 }
 
-/** The questions to a host on one repository. Each is asked when it is called; a host that cannot be asked says so. */
+/**
+ * The questions to a host on one repository. Each is asked when it is called, and none twice, but for a setting that was
+ * written; what waits for no other answer may be asked with it. A host that cannot be asked says so.
+ */
 export interface Asking {
   readers(): Said<"anyone" | "some">;
   /** `branch` is the default branch, by the profile, and `checks` the names that the modules give by `awaits`. */
@@ -464,7 +467,11 @@ export interface Module {
   /** Its lines on this project in the start context, each a list's item. They are few and short. */
   start?(project: Project, today: string): string[];
   /** Its lines of `honsha doctor`, each after a word: `ok`, `off`, `old`, `missing`, `wrong`, `unknown`. */
-  doctor?: { machine?(home?: string): Line[]; project?(project: Project, today: string): Line[] };
+  doctor?: {
+    machine?(home?: string): Line[];
+    /** Where `asksHost` is false nothing is asked of the host, and a line that needs its answer says so. */
+    project?(project: Project, today: string, asksHost: boolean): Line[];
+  };
   guards?: Guards;
   /** The pack that waits for an agent, or null. Asked of every module, whosever the agent is. */
   pack?(project: Project, agent: string): string | null;

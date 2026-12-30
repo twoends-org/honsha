@@ -1,6 +1,7 @@
 // The host of a repository: the module that knows it, how it is asked within a limit of time, and which files are
 // pipelines of any host. What is particular to one host is in its module.
 
+import { type Beside, besideOf } from "./beside.ts";
 import type { Host, HostProgram } from "./module.ts";
 import { spawnSync, type SpawnSyncReturns, gitStarterEnvironment } from "./programs.ts";
 import { allModules } from "./registry.ts";
@@ -72,51 +73,107 @@ export interface Answer {
   why?: string;
 }
 
-export type Ask = (args: string[], input?: string) => Answer;
+export interface Ask {
+  (args: string[], input?: string): Answer;
+  /**
+   * Asks what waits for no other answer, `AT_ONCE` at a time, and gives the answers in the same order. Absent where the
+   * questions can go one after the other alone.
+   */
+  together?(questions: string[][]): Answer[];
+}
 
 /** How long the doctor waits for the host, all its questions together: past it, it says that it does not know. */
 export const HOST_SECONDS = 15;
 
+/**
+ * How many questions one command has open at once. A host counts them over all that an account runs, GitHub a hundred at
+ * most: with two, twenty projects can be read at the same moment by two commands each.
+ */
+export const AT_ONCE = 2;
+
+type Ran = Pick<SpawnSyncReturns<string>, "status" | "stdout" | "stderr" | "error">;
+
+/** Runs the host's program with some arguments, and waits for it. */
+export interface Run {
+  (args: string[], limitMs: number, input?: string): Ran;
+  /** Runs it more than once at the same time. */
+  beside?(): Beside;
+}
+
 /** Starts `command` with no shell between, so that the limit stops the program itself, though not what it started. */
-export const spawner =
-  (command: [string, ...string[]], cwd: string, environment: NodeJS.ProcessEnv = {}) =>
-  (args: string[], limitMs: number, input = ""): SpawnSyncReturns<string> =>
-    spawnSync(command[0], [...command.slice(1), ...args], {
-      cwd,
-      encoding: "utf8",
-      timeout: limitMs,
-      input,
-      env: gitStarterEnvironment(environment),
-    });
+export function spawner(command: [string, ...string[]], cwd: string, environment: NodeJS.ProcessEnv = {}): Run {
+  const env = gitStarterEnvironment(environment);
+  const run = (args: string[], limitMs: number, input = ""): Ran =>
+    spawnSync(command[0], [...command.slice(1), ...args], { cwd, encoding: "utf8", timeout: limitMs, input, env });
+  return Object.assign(run, { beside: () => besideOf({ command, cwd, env }) });
+}
+
+/** What a host's module knows of the limits by which the host refuses a question. */
+export interface Limits {
+  /** Why nothing is to be asked now, or null. */
+  closed(): string | null;
+  /** The answer as its readers know it, and why nothing more is to be asked after it, or null. */
+  heard(answer: Answer): { answer: Answer; closed: string | null };
+}
+
+const NO_LIMITS: Limits = { closed: () => null, heard: (answer) => ({ answer, closed: null }) };
+
+/** What is waited for beside the limit of time, for a program that it ended to be gone. */
+const GRACE_MS = 1000;
+
+const unanswered = (why: string): Answer => ({ status: null, stdout: "", stderr: "", why });
 
 /**
  * The questions share one deadline, so that a host that answers each just in time costs one limit, and not one for
- * each: past it an answer has no status, and the host is asked nothing more. A program that cannot be started leaves
- * its texts undefined, and the answer gives the error's message.
+ * each: past it an answer has no status, and the host is asked nothing more. So it is once the host refused one for a
+ * limit of its own. A program that cannot be started leaves its texts undefined, and the answer gives the error's
+ * message.
  */
-export function asker(
-  run: (args: string[], limitMs: number, input?: string) => SpawnSyncReturns<string>,
-  seconds = HOST_SECONDS,
-): Ask {
+export function asker(run: Run, seconds = HOST_SECONDS, limits = NO_LIMITS): Ask {
   const deadline = Date.now() + seconds * 1000;
-  const silent: Answer = { status: null, stdout: "", stderr: "", why: `it gave no answer within ${seconds} seconds` };
-  let gaveUp = false;
-  return (args, input) => {
-    const left = deadline - Date.now();
-    if (gaveUp || left <= 0) {
-      gaveUp = true;
-      return { ...silent };
-    }
-    const result = run(args, left, input);
-    if (result.error !== undefined) {
-      if ((result.error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
-        gaveUp = true;
-        return { ...silent };
-      }
-      return { status: null, stdout: "", stderr: result.error.message };
-    }
-    return { status: result.status, stdout: result.stdout ?? "", stderr: result.stderr ?? "" };
+  const late = `it gave no answer within ${seconds} seconds`;
+  let over = limits.closed();
+  const left = (): number => deadline - Date.now();
+  const isOver = (): boolean => {
+    if (left() <= 0) over ??= late;
+    return over !== null;
   };
+  const heard = ({ error, status, stdout, stderr }: Ran): Answer => {
+    if (error !== undefined && (error as NodeJS.ErrnoException).code === "ETIMEDOUT") {
+      over ??= late;
+      return unanswered(late);
+    }
+    if (error !== undefined) return { status: null, stdout: "", stderr: error.message };
+    const { answer, closed } = limits.heard({ status, stdout: stdout ?? "", stderr: stderr ?? "" });
+    over ??= closed;
+    return closed === null ? answer : unanswered(closed);
+  };
+  const ask = (args: string[], input?: string): Answer =>
+    isOver() ? unanswered(over ?? late) : heard(run(args, left(), input));
+
+  function together(questions: string[][]): Answer[] {
+    const beside = questions.length > 1 ? run.beside?.() : undefined;
+    if (beside === undefined) return questions.map((args) => ask(args));
+    const answers = new Map<number, Answer>();
+    try {
+      let next = 0;
+      for (let open = 0; ; open--) {
+        for (; open < AT_ONCE && next < questions.length && !isOver(); next++, open++)
+          beside.start(next, questions[next] ?? [], left());
+        if (open === 0) break;
+        const ended = beside.next(Math.max(left(), 0) + GRACE_MS);
+        if (ended === null) {
+          over ??= late;
+          break;
+        }
+        answers.set(ended.id, heard(ended.ended));
+      }
+    } finally {
+      beside.close();
+    }
+    return questions.map((_, at) => answers.get(at) ?? unanswered(over ?? late));
+  }
+  return Object.assign(ask, { together });
 }
 
 /** The review reads for security a change to what this or `PIPELINE_FILE` matches. */
