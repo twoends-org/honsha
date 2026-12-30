@@ -122,8 +122,8 @@ function waitsFor(project: Project, found: Found, ask: typeof askReaders): { cer
       `the close writes in the work's file what the review found of the security, in its words, and ${because}`,
     );
   forSession.push(
-    `the change corrects a hole that the default branch has now and that somebody else could use against whoever runs that version, and ${because}. ` +
-      "No such hole is one that this work brought in itself, a weak point, one that the person accepted already, or a known vulnerability of a dependency",
+    `the change corrects a hole that the default branch has now and that somebody else could use against the project or whoever runs that version, and ${because}. ` +
+      "No such hole is one that this work brought in itself, a weak point, one that the person accepted and nothing opened again, or a known vulnerability of a dependency",
     "the work holds what a review or an assessment found of the security, and not its count alone",
   );
   return { certain, forSession };

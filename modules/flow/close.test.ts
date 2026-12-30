@@ -404,9 +404,9 @@ function checkedIn(
 const CLOSES = /^(?:The work can be closed: |Where none holds, )run `honsha work close`, then tell the person /m;
 const OF_OTHERS = /^- the change holds what others wrote, even in part, or answers others' words, such as an issue$/m;
 const OF_A_HOLE =
-  /^- the change corrects a hole that the default branch has now and that somebody else could use against whoever runs that version, and .*\bany(?:one|body) c(?:an|ould)/m;
+  /^- the change corrects a hole that the default branch has now and that somebody else could use against the project or whoever runs that version, and .*\bany(?:one|body) c(?:an|ould)/m;
 const NO_HOLE =
-  /\. No such hole is one that this work brought in itself, a weak point, one that the person accepted already, or a known vulnerability of a dependency$/m;
+  /\. No such hole is one that this work brought in itself, a weak point, one that the person accepted and nothing opened again, or a known vulnerability of a dependency$/m;
 const OF_WHAT_WAS_FOUND =
   /^- the work holds what a review or an assessment found of the security, and not its count alone$/m;
 const STOPS = /, and stop: run `honsha work close` once they say yes\.$/m;
