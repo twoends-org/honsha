@@ -1,6 +1,5 @@
 import assert from "node:assert/strict";
-import { existsSync, readFileSync, writeFileSync } from "node:fs";
-import { join } from "node:path";
+import { existsSync, readFileSync } from "node:fs";
 import { test } from "node:test";
 import { type Beside, besideOf } from "./beside.ts";
 import { spawner } from "./host.ts";
@@ -81,22 +80,22 @@ test("a program that fails, one that reads, one that another ends and one that i
 const endless = (file: string): string =>
   `require("node:fs").writeFileSync(${JSON.stringify(file)}, String(process.pid)); setInterval(() => {}, 1000)`;
 
-/** Waits for the process that `file` names to be gone. */
-function isGone(file: string): boolean {
-  const pid = Number(readFileSync(file, "utf8"));
-  for (let tries = 0; tries < 100 && isThere(pid); tries++) pause(50);
-  return !isThere(pid);
+/** Which process wrote `file`, once it did. */
+function pidIn(file: string): number {
+  const read = (): number => (existsSync(file) ? Number(readFileSync(file, "utf8")) : 0);
+  for (let tries = 0; tries < 200 && read() === 0; tries++) pause(50);
+  return read() || assert.fail("the program did not begin");
 }
 
 test("a program that takes longer than its limit is ended, and is said to be late", () => {
   const beside = node();
   const file = `${slashes(temporaryFolder())}/pid`;
   try {
-    beside.start(0, [endless(file)], 1500);
+    beside.start(0, [endless(file)], 4000);
     assert.equal(beside.next(50), null);
     const late = beside.next(PLENTY) ?? assert.fail("it was not told");
     assert.equal((late.ended.error as NodeJS.ErrnoException).code, "ETIMEDOUT");
-    assert.ok(isGone(file));
+    assert.equal(isThere(pidIn(file)), false);
   } finally {
     beside.close();
   }
@@ -110,25 +109,21 @@ test("a program that still runs when nobody waits any more is ended, and one who
     beside.start(1, [endless(past)], 0);
     const { id, ended } = beside.next(PLENTY) ?? assert.fail("it was not told");
     assert.deepEqual([id, (ended.error as NodeJS.ErrnoException).code], [1, "ETIMEDOUT"]);
-    for (let tries = 0; tries < 200 && !existsSync(open); tries++) pause(50);
-    // Written, and not only made.
-    pause(200);
+    assert.equal(isThere(pidIn(open)), true);
   } finally {
     beside.close();
   }
-  assert.ok(isGone(open));
+  assert.equal(isThere(pidIn(open)), false);
   assert.equal(existsSync(past), false);
 });
 
 test("a program that the system refuses to start is told at once, whichever way Node.js tells of it", () => {
-  const folder = temporaryFolder();
-  // Windows starts no such file, and Linux none with a head that it does not know. Each is thrown.
-  const broken = join(folder, "broken.exe");
-  writeFileSync(broken, "\u0000\u0001 no program", { mode: 0o755 });
-  const alone = spawner([broken], folder)([], PLENTY);
-  const beside = besideOf({ command: [broken], cwd: folder, env: process.env });
+  // Longer than any system takes. Node.js throws this refusal, where it tells of a program that is not there.
+  const long = "x".repeat(200_000);
+  const alone = spawner([process.execPath, "-e"], process.cwd())([long], PLENTY);
+  const beside = node();
   try {
-    beside.start(0, [], PLENTY);
+    beside.start(0, [long], PLENTY);
     const { ended } = beside.next(PLENTY) ?? assert.fail("it was not told");
     assert.notEqual(codeOf(alone.error), undefined);
     assert.deepEqual([ended.status, codeOf(ended.error)], [null, codeOf(alone.error)]);

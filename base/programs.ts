@@ -86,15 +86,6 @@ export function gitStarterEnvironment(more: NodeJS.ProcessEnv = {}): NodeJS.Proc
   };
 }
 
-/** Ends a process, or finds that it has ended. */
-export function end(pid: number): void {
-  try {
-    process.kill(pid);
-  } catch (error) {
-    if (isThere(pid)) throw error;
-  }
-}
-
 /** A process that the system does not let this one signal is there too. */
 export function isThere(pid: number): boolean {
   try {

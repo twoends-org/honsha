@@ -36,8 +36,8 @@ const OPEN_ALERTS = allOf(OPEN, FIELDS);
 const OPEN_CODE_ALERTS = allOf(OPEN_IN_CODE, FIELDS_IN_CODE);
 
 /**
- * What `alertsBy` and `codeAlertsBy` begin with. The repository goes with them, though its answer is not needed where an
- * alert of the code is open, or where these cannot be read.
+ * What `alertsBy` and `codeAlertsBy` begin with. The repository goes with them, though its answer may not be needed, as
+ * where an alert of the code is open.
  */
 export const FIRST_OF_ALERTS = [OPEN_ALERTS, OPEN_CODE_ALERTS, OF_REPOSITORY];
 

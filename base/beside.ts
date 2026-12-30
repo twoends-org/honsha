@@ -10,7 +10,7 @@ import {
   Worker,
   workerData,
 } from "node:worker_threads";
-import { end, execFile, type ExecFileException, type SpawnSyncReturns } from "./programs.ts";
+import { execFile, type ExecFileException, type SpawnSyncReturns } from "./programs.ts";
 
 export interface Program {
   command: [string, ...string[]];
@@ -49,11 +49,8 @@ interface Told {
   code: string | null;
 }
 
-/** Told as it starts, since ending the thread would leave the program running. */
-interface Started {
-  id: number;
-  pid: number;
-}
+/** How long the command waits at its close for the thread to end what still runs. */
+const CLOSE_MS = 2000;
 
 export function besideOf(program: Program): Beside {
   const { port1: port, port2 } = new MessageChannel();
@@ -64,36 +61,30 @@ export function besideOf(program: Program): Beside {
   });
   // A thread that does not end is not to hold the command.
   thread.unref();
-  const running = new Map<number, number>();
+  let started = 0;
   let taken = 0;
-  /** The next one that ended, of those that the thread told of so far. */
-  function told(): Told | null {
-    for (;;) {
-      const message = (receiveMessageOnPort(port) as { message: Started | Told } | undefined)?.message;
-      if (message === undefined) return null;
-      if ("ended" in message) {
-        running.delete(message.id);
-        return message;
-      }
-      running.set(message.id, message.pid);
-    }
+  function next(limitMs: number): ReturnType<Beside["next"]> {
+    Atomics.wait(endedCount, 0, taken, limitMs);
+    const told = (receiveMessageOnPort(port) as { message: Told } | undefined)?.message;
+    if (told === undefined) return null;
+    taken += 1;
+    const { id, ended, code } = told;
+    return {
+      id,
+      ended: code === null ? ended : { ...ended, error: Object.assign(new Error(ended.stderr), { code }) },
+    };
   }
   return {
-    start: (id, args, limitMs) => port.postMessage({ id, args, until: Date.now() + limitMs } satisfies Start),
-    next(limitMs) {
-      Atomics.wait(endedCount, 0, taken, limitMs);
-      const last = told();
-      if (last === null) return null;
-      taken += 1;
-      const { id, ended, code } = last;
-      return {
-        id,
-        ended: code === null ? ended : { ...ended, error: Object.assign(new Error(ended.stderr), { code }) },
-      };
+    start(id, args, limitMs) {
+      started += 1;
+      port.postMessage({ id, args, until: Date.now() + limitMs } satisfies Start);
     },
+    next,
     close() {
-      while (told() !== null);
-      for (const pid of running.values()) end(pid);
+      // A thread that is ended leaves its programs running, so it ends them first.
+      if (taken < started) port.postMessage(null);
+      const until = Date.now() + CLOSE_MS;
+      while (taken < started && next(Math.max(until - Date.now(), 0)) !== null);
       port.close();
       void thread.terminate();
     },
@@ -111,7 +102,13 @@ function toldOf(id: number, error: ExecFileException | null, stdout: string, std
 if (!isMainThread) {
   const { program, port, endedCount } = workerData as Held;
   const [file, ...first] = program.command;
-  port.on("message", ({ id, args, until }: Start) => {
+  const children: ReturnType<typeof execFile>[] = [];
+  port.on("message", (message: Start | null) => {
+    if (message === null) {
+      for (const child of children) child.kill();
+      return;
+    }
+    const { id, args, until } = message;
     const tell = (error: ExecFileException | null, stdout = "", stderr = ""): void => {
       port.postMessage(toldOf(id, error, stdout, stderr));
       Atomics.add(endedCount, 0, 1);
@@ -125,7 +122,7 @@ if (!isMainThread) {
     const options = { cwd: program.cwd, env: program.env, timeout: limitMs, windowsHide: true };
     try {
       const child = execFile(file, [...first, ...args], { ...options, encoding: "utf8" }, tell);
-      if (child.pid !== undefined) port.postMessage({ id, pid: child.pid } satisfies Started);
+      children.push(child);
       // As one that is started with nothing to read.
       child.stdin?.end();
     } catch (error) {
