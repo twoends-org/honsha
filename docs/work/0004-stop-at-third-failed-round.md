@@ -1,10 +1,12 @@
 # 0004 Stop at the third round of a review that fails in a row
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0004-stop-at-third-failed-round
 - Reference: entry 0019
 - Opened: 2026-12-30T15:53+01:00
+- Closed: 2026-12-30T16:23+01:00
+- Development: 0h 26m
 
 ## Intent
 
@@ -116,8 +118,23 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 1702c3a: reviewer fail (3 medium, 4 low); security-reviewer fail (1 medium)
+- Round 2, on 622df9c: reviewer pass (1 low); security-reviewer pass; the checks failed
+- Round 3, on f3b48e1: reviewer pass (1 low); security-reviewer pass
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] modules/review/rounds.ts:479 — the new clause has the session write the person's decision into what is asked of the change also where they go on "as it is", a way that asks for nothing different. `modules/flow/skills/work/SKILL.md:110` says there only to correct, commit and run `honsha review`, so the two texts differ on that way. A session that follows the command puts "go on" in the work's Scope: the reviewers read it, the close shows it as changed since the approval, and `modules/review/rounds.ts:320` then builds a round though nothing was corrected. Asking for it only where the decision changes what is asked would do.
 
 ### Verification
 
-<written by `honsha work close`>
+- gitleaks: no secret in the change's commits
+- `pnpm check`: passed
+- `node dev/linux.ts`: passed
+- `node --test --test-reporter=dot "**/*.windows.test.ts"`: passed
+- `verify` took 1m 51s, on the machine that ran it
+- coverage: the tests run 100% of the 97 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: `modules/github/pull-requests.test.ts`, `modules/review/plain.test.ts`, `modules/review/review-checks.test.ts`, `modules/review/review-rounds.test.ts`
+
+Verified on commit f3b48e1 by `honsha work check`, and closed on 2026-12-30 by `honsha work close`.
