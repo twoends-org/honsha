@@ -1,10 +1,12 @@
 # 0003 Follow a pull request until it is merged, and correct what fails on it
 
 - Lane: planned
-- Status: open
+- Status: closed
 - Branch: work/0003-wait-for-merge
 - Reference: entry 0019
 - Opened: 2026-12-30T15:25+01:00
+- Closed: 2026-12-30T15:47+01:00
+- Development: 0h 22m
 
 ## Intent
 
@@ -145,8 +147,25 @@ nothing
 
 ### Review
 
-<written by `honsha work close`>
+- Round 1, on 385efc1: reviewer fail (2 medium, 3 low); security-reviewer pass (3 low)
+- Round 2, on bce2694: reviewer fail (1 medium, 2 low); security-reviewer pass (3 low)
+- Round 3, on eb25c17: reviewer pass (1 low); security-reviewer pass (4 low)
+
+What the last round left open, in the reviewers' words:
+
+**reviewer**, findings:
+
+> 1. [low] modules/upkeep/due.ts:133 — The second half of the condition, that a module that is on has `follows`, can never be false. `after` is called by the close of `flow` alone (`modules/flow/close.ts:219`), a command of a module that is off is refused (`base/cli.ts:35`), and `flow` always declares `follows` (`modules/flow/module.ts:44`). No test can reach the other case through a command, and a reader is led to look for one. `hostOf(profile) !== null` alone gives the same result, as `modules/flow/close.ts:223` already decides it.
+
+**security-reviewer**: what it left open is not written here, since anyone can read this repository (`public` in `honsha.json`, or in the one merged before it). Its report is kept on the machine that ended the change, in the plugin's folder inside git's own: `review/0003-wait-for-merge/security-reviewer-report.md`.
 
 ### Verification
 
-<written by `honsha work close`>
+- gitleaks: no secret in the change's commits
+- `pnpm check`: passed
+- `node dev/linux.ts`: passed
+- `node --test --test-reporter=dot "**/*.windows.test.ts"`: passed
+- `verify` took 1m 57s, on the machine that ran it
+- coverage: the tests run 100% of the 275 lines that the change adds and the coverage report counts, and the profile asks for 90%; not in the coverage report, which names other files of their kind: `base/hook-shell.test.ts`, `base/host-testing.ts`, `base/module.ts`, `dev/hosts.test.ts`, `modules/flow/close.test.ts`, `modules/flow/edits.test.ts`, `modules/flow/reopen.test.ts`, `modules/flow/wait.test.ts`, `modules/github/pull-requests.test.ts`, `modules/review/on-host.test.ts`, `modules/security/project.test.ts`
+
+Verified on commit eb25c17 by `honsha work check`, and closed on 2026-12-30 by `honsha work close`.
